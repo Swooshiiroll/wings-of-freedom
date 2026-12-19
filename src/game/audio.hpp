@@ -1,0 +1,161 @@
+#pragma once
+
+#include <SDL3/SDL.h>
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/mixer.hpp"
+#include "core/sound_recipe.hpp"
+#include "core/sound_space.hpp"
+
+namespace wof::game {
+
+// The audio engine (#210, design/sound.md): the recipes beside the game, read and re-read as
+// they change, and SDL's audio device, whose own thread runs the mixer (core/mixer.hpp).
+//
+// The audio thread (src/game/CLAUDE.md): SDL calls Audio's callback from its own thread, which
+// takes the main thread's commands from a lock-free ring (core/spsc_ring.hpp) and mixes. Nothing
+// in it allocates, frees or locks. Recipes are rendered on the main thread into banks that never
+// change once made; a new bank goes to the audio thread through the ring, and the one it replaces
+// comes back on a second ring once no voice plays from it, to be freed here. So audio keeps
+// playing through the main thread's stalls (a window drag on Windows).
+//
+// Tool modes (--shot, the sheets, the previews, --sound-sheet, --sound-board --shot) never make
+// an Audio: nothing they do can sound on the owner's machine.
+
+// ---- The recipes ----
+
+// One recipe as the game has it.
+struct SoundEntry {
+    std::string name; // its file's name without .txt: "engine-default"
+    std::string path; // the file read: custom/sound/ or assets/sound/
+    bool custom = false;
+    SDL_Time modified = 0;
+    bool read = false; // the file could be read
+    RecipeParse parse; // its recipe, and its mistakes by line
+    // Rendered: a one-shot whole, a loop's first `length` (its preview); none with mistakes.
+    std::vector<std::int16_t> samples;
+
+    [[nodiscard]] bool ok() const noexcept { return read && parse.ok(); }
+};
+
+// Every recipe in assets/sound/ beside the game (a file of the same name in custom/sound/ taking
+// its place), and the tunes in assets/music/ (wof-music's, played from M1).
+class SoundLibrary {
+  public:
+    // `base`: the game's folder (SDL_GetBasePath).
+    explicit SoundLibrary(std::string base);
+
+    // Reads every recipe and lists the tunes. A recipe with mistakes is logged with its line
+    // numbers and left silent.
+    void load();
+    // Every kWatchNs: reads again any recipe whose file changed (or that came or went), and the
+    // lists. True if anything changed.
+    bool watch();
+
+    [[nodiscard]] const std::vector<SoundEntry>& sounds() const noexcept { return sounds_; }
+    [[nodiscard]] const std::vector<std::string>& music() const noexcept { return music_; }
+    // A sound's place in sounds(), or -1.
+    [[nodiscard]] int find(std::string_view name) const noexcept;
+    // Goes up with every change (load and watch), so a user knows to look again.
+    [[nodiscard]] std::uint64_t version() const noexcept { return version_; }
+    [[nodiscard]] const std::string& base() const noexcept { return base_; }
+
+    static constexpr Uint64 kWatchNs = 500'000'000; // as often as the tuning file
+
+  private:
+    void read(SoundEntry& e, bool again);
+
+    std::string base_;
+    std::vector<SoundEntry> sounds_;
+    std::vector<std::string> music_;
+    std::uint64_t version_ = 0;
+    Uint64 last_check_ = 0;
+};
+
+// ---- The engine ----
+
+// A voice the caller controls (Audio::start): change it with set, and stop it when done with it
+// (a one-shot that has ended needs stopping too, to give its handle back).
+struct Voice {
+    std::uint16_t slot = 0;
+    std::uint16_t gen = 0; // 0: no voice
+
+    [[nodiscard]] constexpr bool valid() const noexcept { return gen != 0; }
+};
+
+class Audio {
+  public:
+    Audio();
+    ~Audio();
+    Audio(const Audio&) = delete;
+    Audio& operator=(const Audio&) = delete;
+
+    // Opens the default playback device (48 kHz stereo 16-bit; SDL converts for the device) with
+    // the voice caps in `params`, and starts mixing on SDL's audio thread. False if there's no
+    // device or SDL fails: the game runs silent, and it's logged once. Every call below does
+    // nothing until it's open.
+    bool open(const SoundParams& params);
+    [[nodiscard]] bool live() const noexcept { return stream_ != nullptr; }
+
+    // The settings (Options, Audio; the main session wires them): the volumes, 0 to 100 (played
+    // loudness-shaped, core/mixer.hpp volume_gain), the mute, the game in the background (Quiet
+    // in Background with the window unfocused: everything fades out), and pausing the effects.
+    void set_volumes(int master, int effects, int music);
+    void set_muted(bool muted);
+    void set_background(bool background);
+    void pause_effects(bool paused);
+    // The sound board plays whatever the mute says (design/sound.md, The sound board).
+    void ignore_mute(bool ignore);
+
+    // Once a frame on the main thread: hands the audio thread the library's sounds afresh when
+    // they've changed (a new bank), frees the banks it's done with, and sends what's waiting.
+    void update(const SoundLibrary& library);
+
+    // A sound's number in the latest bank (as update last handed it over), or -1.
+    [[nodiscard]] int sound(std::string_view name) const noexcept;
+    // Plays a sound and forgets it (a one-shot); a loop played this way never stops, so start
+    // those. Its bank is set here (PlayOptions::owner is ignored).
+    void play(int sound, const VoiceParams& params, const PlayOptions& how = {});
+    // Starts a sound the caller controls. No voice (not valid) if it isn't open, the sound isn't
+    // there, or every handle is out.
+    [[nodiscard]] Voice start(int sound, const VoiceParams& params, const PlayOptions& how = {});
+    void set(Voice voice, const VoiceParams& params);
+    // Stops it (a one-shot fades out, a loop is let go) and gives its handle back; `voice` is
+    // left not valid.
+    void stop(Voice& voice);
+    // Stops everything playing; handles still out stay the callers' to stop.
+    void stop_all();
+
+    static constexpr int kHandles = 256; // controlled voices at once
+
+  private:
+    struct Bank;
+    struct Command;
+    struct Engine;
+
+    static void SDLCALL feed(void* user, SDL_AudioStream* stream, int additional, int total);
+    void send(const Command& c);
+    void flush();
+    void mute();
+
+    std::unique_ptr<Engine> engine_;
+    SDL_AudioStream* stream_ = nullptr;
+    std::vector<std::unique_ptr<Bank>> banks_; // every bank made and not yet back for good
+    const Bank* published_ = nullptr;          // the latest handed over
+    std::uint64_t published_version_ = 0;
+    bool have_published_ = false;
+    std::vector<Command> backlog_; // commands that didn't fit in the ring yet, in order
+    bool dropped_said_ = false;
+    std::array<std::uint16_t, kHandles> gens_{};
+    std::vector<std::uint16_t> free_;
+    bool muted_ = false;
+    bool ignore_mute_ = false;
+};
+
+} // namespace wof::game

@@ -32,8 +32,11 @@ struct SoundParams {
     // A sound at the screen's edge is panned this share of the way to that side; further out, more,
     // up to fully.
     float pan_edge = 0.8f;
-    // Voices playing at once, at most; past it the quietest (and so the farthest) go first.
+    // Effects playing at once, at most; past it the quietest (and so the farthest) go first.
     int voice_cap = 32;
+    // The music's own voices on top, which effects never take (owner, 2026-12-19); past them the
+    // music drops its own quietest note.
+    int music_voices = 8;
 
     friend constexpr bool operator==(const SoundParams&, const SoundParams&) = default;
 };
@@ -82,5 +85,30 @@ struct SoundPoint {
 // octaves evenly with the damage past it, to muffle_depth octaves down at 1.
 [[nodiscard]] float muffle_hz(float cockpit_share, float wound_share,
                               const SoundParams& p) noexcept;
+
+// An engine's pitch from its throttle (0 to 1; design/sound.md, The sound board): a continuous
+// engine recipe sounds as written at full throttle, kRecipeRpm (the rev counter's top), and its
+// pitch follows the rpm (core/dashboard.hpp, engine_rpm): a sixth of it at idle.
+inline constexpr float kRecipeRpm = 3000.0f;
+[[nodiscard]] float throttle_pitch(float throttle) noexcept;
+
+// The sound board's fly-by: a sound flown past the listener at kFlyBySpeedUS (390 mph), from
+// kFlyByHalfU off to the left (on screen) to as far to the right, kFlyByPassU in front at its
+// closest, at the listener's height: kFlyBySeconds in all.
+inline constexpr float kFlyBySpeedUS = 250.0f;
+inline constexpr float kFlyByHalfU = 750.0f;
+inline constexpr float kFlyByPassU = 40.0f;
+inline constexpr float kFlyBySeconds = 2.0f * kFlyByHalfU / kFlyBySpeedUS;
+
+// How a sound is heard: its loudness (0 to 1), pan (-1 to 1) and pitch ratio.
+struct Heard {
+    float gain = 1.0f;
+    float pan = 0.0f;
+    float pitch = 1.0f;
+};
+// The fly-by `t` seconds in (0 to kFlyBySeconds, held there): its pan by where it is across the
+// screen (the screen's edges at kFlyByHalfU), its loudness by its distance and its Doppler pitch,
+// all as the game works them out.
+[[nodiscard]] Heard fly_by_heard(float t, const SoundParams& p) noexcept;
 
 } // namespace wof

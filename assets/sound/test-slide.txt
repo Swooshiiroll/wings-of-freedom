@@ -1,0 +1,8 @@
+sound 1
+# Test sound: a pitch slide. A sine from 220 Hz up to 880 Hz in a straight line over a
+# second, then held at 880 Hz for the last 0.2 s.
+length 1.2
+voice sine
+  pitch 220 -> 880 over 1.0
+  envelope attack 0.01 release 0.05
+  gain 0.5

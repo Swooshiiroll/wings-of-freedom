@@ -1,0 +1,6 @@
+sound 1
+# Test sound: noise. A plain hiss, a new value every sample: flat across the spectrum.
+length 1.0
+voice noise
+  envelope attack 0.01 release 0.05
+  gain 0.4

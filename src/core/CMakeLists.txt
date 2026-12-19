@@ -71,6 +71,7 @@ add_library(wof_core STATIC
   slot_list.cpp
   slots.cpp
   sound_recipe.cpp
+  sound_sheet.cpp
   sound_space.cpp
   synth.cpp
   hitbox.cpp

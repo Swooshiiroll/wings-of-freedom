@@ -99,6 +99,15 @@
 //     --layout-preview F  developer tool: save the annotated map of the layout --layout PATH
 //                     names to F (PNG) and exit (design/map_layout.md); --preview-scale U sets
 //                     its u per pixel (4-256, 32)
+//     --sound-board   developer tool: start on the sound board (design/sound.md, The sound
+//                     board): every recipe in assets/sound/ and tune in assets/music/, played
+//                     with Enter, flown past with F, muffled with M, a loop's throttle on
+//                     Left/Right; Esc quits. With --shot it draws the board (no audio device) to
+//                     the PNG and exits. Options, Audio opens it in the game too.
+//     --sound-sheet DIR  developer tool: render every recipe in assets/sound/ (custom/sound/
+//                     overrides) into DIR as NAME.wav (48 kHz mono 16-bit; a loop its length's
+//                     preview) and NAME.png (waveform and spectrum), with numbers.txt (length,
+//                     peak, RMS, pitch for each) and exit; needs no window and plays nothing
 //     --nation us|de|uk  skip the nation screen
 //     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a, p40b,
 //                     p40e, f4f4, p38f (US), ar65, he51b, bf109b, bf109e3, bf110c, bf109f4,
@@ -115,7 +124,8 @@
 // design/controller.md. Developer keys: F1 overlay, F11 fullscreen; in Training only, F4 bomb
 // marker, F5/F6 take hits, F7 repair, the number pad damages single parts (9 starts a fire). When
 // a run ends, Enter or R starts a new one.
-// The tuning file (tuning.txt next to the executable) is reloaded when it changes.
+// The tuning file (tuning.txt next to the executable) is reloaded when it changes, and so are the
+// sound recipes (assets/sound/, custom/sound/).
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -179,6 +189,8 @@
 #include "core/showcase.hpp"
 #include "core/slot_list.hpp"
 #include "core/slots.hpp"
+#include "core/sound_sheet.hpp"
+#include "core/synth.hpp"
 #include "core/targeting.hpp"
 #include "core/targets.hpp"
 #include "core/text.hpp"
@@ -195,6 +207,8 @@
 #include "core/wreck.hpp"
 #include "core/wreck_fx.hpp"
 #include "core/wreck_site.hpp"
+#include "game/asset_path.hpp"
+#include "game/audio.hpp"
 #include "game/bindings.hpp"
 #include "game/bomb_sprites.hpp"
 #include "game/dashboard_view.hpp"
@@ -211,6 +225,7 @@
 #include "game/rules_view.hpp"
 #include "game/showcase_view.hpp"
 #include "game/slots_view.hpp"
+#include "game/sound_board.hpp"
 #include "game/ui_draw.hpp"
 #include "net/crypto.hpp"
 #include "net/game_link.hpp"
@@ -340,6 +355,8 @@ struct Options {
     ViewsLayout views;                    // --views-scale, --views-half
     const char* bomb_sheet = nullptr;     // --bomb-sheet
     const char* crash_sheet = nullptr;    // --crash-sheet
+    const char* sound_sheet = nullptr;    // --sound-sheet DIR
+    bool sound_board = false;             // --sound-board: start on the sound board
     const char* layout_preview = nullptr; // --layout-preview
     const char* layout = nullptr;         // --layout: a layout file
     int preview_scale = 32;               // --preview-scale: u per pixel
@@ -456,6 +473,10 @@ int parse_options(int argc, char** argv, Options& out) {
             out.bomb_sheet = argv[++i];
         } else if (std::strcmp(argv[i], "--crash-sheet") == 0 && has_value) {
             out.crash_sheet = argv[++i];
+        } else if (std::strcmp(argv[i], "--sound-sheet") == 0 && has_value) {
+            out.sound_sheet = argv[++i];
+        } else if (std::strcmp(argv[i], "--sound-board") == 0) {
+            out.sound_board = true;
         } else if (std::strcmp(argv[i], "--layout-preview") == 0 && has_value) {
             out.layout_preview = argv[++i];
         } else if (std::strcmp(argv[i], "--layout") == 0 && has_value) {
@@ -842,6 +863,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--model-views FILE.png] [--views-scale N] [--views-half U] "
                          "[--bomb-sheet FILE.png] [--crash-sheet FILE.png] "
                          "[--layout-preview FILE.png --layout PATH] [--preview-scale U] "
+                         "[--sound-board] [--sound-sheet DIR] "
                          "[--game-dir DIR] "
                          "[--version]\n");
             return 2;
@@ -1138,6 +1160,68 @@ int save_crash_sheet(const char* out_path) {
     }
     SDL_DestroySurface(s);
     return ok ? 0 : 1;
+}
+
+// --sound-sheet: renders every recipe beside the game (assets/sound/, custom/sound/ taking a
+// name's place) into `dir`: NAME.wav, NAME.png (its waveform and spectrum) and numbers.txt, a line
+// for each (core/sound_sheet.hpp). Plays nothing. A recipe with mistakes is listed by line and
+// left out. 0 if every recipe was good and every file saved, as the process's exit code.
+int save_sound_sheet(const char* dir) {
+    const char* base = SDL_GetBasePath();
+    game::SoundLibrary library(base != nullptr ? base : "");
+    library.load();
+    if (!SDL_CreateDirectory(dir)) {
+        std::fprintf(stderr, "can't make %s: %s\n", dir, SDL_GetError());
+        return 1;
+    }
+    std::string folder = dir;
+    if (!folder.ends_with('/') && !folder.ends_with('\\')) {
+        folder += '/';
+    }
+    int result = 0;
+    std::string numbers;
+    for (const game::SoundEntry& e : library.sounds()) {
+        if (!e.ok()) {
+            for (const RecipeError& err : e.parse.errors) {
+                std::fprintf(stderr, "%s:%d: %s\n", e.path.c_str(), err.line, err.message.c_str());
+            }
+            numbers += e.name + "  MISTAKES, not rendered (" + e.path + ")\n";
+            result = 1;
+            continue;
+        }
+        const SoundNumbers n = sound_numbers(e.samples);
+        numbers +=
+            numbers_line(e.name, n, e.parse.recipe.loop) + (e.custom ? "  (custom)" : "") + "\n";
+        const std::vector<std::uint8_t> wav = wav_bytes(e.samples);
+        const std::string wav_path = folder + e.name + ".wav";
+        if (!SDL_SaveFile(wav_path.c_str(), wav.data(), wav.size())) {
+            SDL_Log("saving %s failed: %s", wav_path.c_str(), SDL_GetError());
+            result = 1;
+        }
+        std::string title = e.name;
+        std::transform(title.begin(), title.end(), title.begin(), [](char c) {
+            return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+        });
+        title += e.parse.recipe.loop ? "  (LOOP, ITS PREVIEW)" : "  (ONE-SHOT)";
+        const Canvas picture = sound_picture(title, e.samples, n);
+        std::vector<Colour> pixels = picture.pixels();
+        SDL_Surface* s =
+            SDL_CreateSurfaceFrom(picture.width(), picture.height(), SDL_PIXELFORMAT_ARGB8888,
+                                  pixels.data(), picture.width() * 4);
+        const std::string png_path = folder + e.name + ".png";
+        if (s == nullptr || !SDL_SavePNG(s, png_path.c_str())) {
+            SDL_Log("saving %s failed: %s", png_path.c_str(), SDL_GetError());
+            result = 1;
+        }
+        SDL_DestroySurface(s);
+    }
+    const std::string numbers_path = folder + "numbers.txt";
+    if (!SDL_SaveFile(numbers_path.c_str(), numbers.data(), numbers.size())) {
+        SDL_Log("saving %s failed: %s", numbers_path.c_str(), SDL_GetError());
+        result = 1;
+    }
+    SDL_Log("sound sheet: %zu recipes into %s", library.sounds().size(), folder.c_str());
+    return result;
 }
 
 // --layout-preview: reads the layout file, lists its mistakes (refusing it if it has any), and
@@ -2333,6 +2417,10 @@ int main(int argc, char** argv) {
     if (opts.crash_sheet != nullptr) {
         return save_crash_sheet(opts.crash_sheet);
     }
+    // Nor the sound sheet, which plays nothing either.
+    if (opts.sound_sheet != nullptr) {
+        return save_sound_sheet(opts.sound_sheet);
+    }
     // The annotated map needs no window: draw it and stop.
     if (opts.layout_preview != nullptr) {
         return save_layout_preview(opts.layout_preview, opts.layout, opts.preview_scale);
@@ -2677,6 +2765,28 @@ int main(int argc, char** argv) {
             Version v;
             return parse_version(WOF_BUILD, v) && release_type(v) == ReleaseType::Test;
         }();
+        // The sound (#210, design/sound.md): the recipes beside the game, re-read as they change,
+        // and the audio device, which shots and sheets never open (--sound-board --shot only
+        // draws the board). No device: the game runs silent.
+        const bool sound_wanted = !tool_mode || opts.sound_board;
+        game::SoundLibrary sound_library(exe_dir);
+        if (sound_wanted) {
+            sound_library.load();
+        }
+        std::optional<game::Audio> audio;
+        if (!tool_mode) {
+            audio.emplace();
+            audio->open(tuning.sound);
+            audio->update(sound_library);
+        }
+        game::Audio* const sound_out = audio ? &*audio : nullptr;
+        // The sound board (design/sound.md, The sound board): --sound-board starts on it (Esc
+        // quits), Options > Audio's SOUND BOARD opens it over whatever shows (Esc goes back).
+        game::SoundBoard sound_board;
+        bool board_open = opts.sound_board;
+        if (board_open) {
+            sound_board.open(sound_out);
+        }
         Menu menu;
         menu.home = nation;
         menu.test_build = test_build;
@@ -2839,9 +2949,10 @@ int main(int argc, char** argv) {
             }
         };
         // Before flying: the title and campaign modes, then the plane screen.
+        // (--sound-board --shot: the board over the title, saved at once.)
         bool at_front = (hangar_mode && !opts.training && !opts.show_hangar && !opts.host &&
                          opts.join == nullptr) ||
-                        opts.show_front;
+                        opts.show_front || (opts.sound_board && shot_mode && !opts.has_plane);
         Front front{opts.front, 0};
         bool in_hangar = opts.show_hangar;
         // The Hangar showcase, over the front screens (#310).
@@ -5112,6 +5223,11 @@ int main(int argc, char** argv) {
                 stand_down();
             } else if (action == MenuAction::Fit) {
                 open_fit(menu.page == MenuPage::Base ? FitFrom::Base : FitFrom::Training);
+            } else if (action == MenuAction::SoundBoard && !board_open) {
+                // The sound board, over whatever shows; Esc comes back to this Audio page as it
+                // was (#210, design/sound.md).
+                board_open = true;
+                sound_board.open(sound_out);
             }
             // Changes to the range take effect as the menu closes: a new plane or fits start
             // the flight again.
@@ -5841,8 +5957,18 @@ int main(int argc, char** argv) {
                     {text}, SDL_Color{236, 232, 200, 255});
             }
         };
+        // The sound board, over whatever shows (#210): drawn last into the view.
+        const auto draw_board = [&]() {
+            if (board_open) {
+                SDL_SetRenderTarget(renderer, screen.target);
+                sound_board.draw(renderer, sound_library, settings,
+                                 sound_out != nullptr && sound_out->live(), tuning.sound,
+                                 screen.fit.w, screen.fit.h);
+            }
+        };
         Uint64 presented = 0;
         const auto present = [&]() {
+            draw_board();
             count_frame();
             compose(nullptr, screen.fit.scale);
             SDL_RenderPresent(renderer);
@@ -5865,6 +5991,7 @@ int main(int argc, char** argv) {
                 SDL_Log("screenshot target failed: %s", SDL_GetError());
                 return false;
             }
+            draw_board();
             compose(shot, kShotScale);
             const bool ok = save_png(renderer, opts.shot);
             SDL_SetRenderTarget(renderer, screen.target);
@@ -5964,13 +6091,24 @@ int main(int argc, char** argv) {
             }
         };
 
+        // Esc on the sound board: back to what was showing (the Audio page as it was), or with
+        // --sound-board, out of the game.
+        const auto close_board = [&]() {
+            sound_board.close(sound_out);
+            board_open = false;
+            if (opts.sound_board) {
+                running = false;
+            }
+        };
+
         while (running) {
             // Training inside a save offers only its own planes (#310), whichever menu is open.
             menu.own = inside_save ? &progress : nullptr;
             const bool run_over = world.bodies[you].outcome != Outcome::Flying;
             const bool paused = menu.page != MenuPage::Closed;
             const auto busy = [&]() {
-                return at_front || in_hangar || fitting || menu.page != MenuPage::Closed;
+                return at_front || in_hangar || fitting || menu.page != MenuPage::Closed ||
+                       board_open;
             };
             // A slot's name being typed, or a line on the Multiplayer screens: letters are text,
             // not keys.
@@ -6006,6 +6144,20 @@ int main(int argc, char** argv) {
                 }
                 if (e.type == SDL_EVENT_QUIT) {
                     running = false;
+                } else if (board_open &&
+                           (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_MOUSE_MOTION ||
+                            e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+                            e.type == SDL_EVENT_MOUSE_WHEEL || e.type == SDL_EVENT_TEXT_INPUT)) {
+                    // The sound board takes the keys and the mouse while it's open (#210); the
+                    // game's own presses (held keys, the pad) come this way too.
+                    if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
+                        if (e.key.key == SDLK_F11 && e.key.which != kGameKeys) {
+                            toggle_fullscreen();
+                        } else if (sound_board.key(menu_input_of(e.key.scancode), e.key.scancode,
+                                                   sound_out, sound_library, tuning.sound)) {
+                            close_board();
+                        }
+                    }
                 } else if (offered && (e.type == SDL_EVENT_KEY_DOWN ||
                                        e.type == SDL_EVENT_MOUSE_BUTTON_DOWN)) {
                     if (e.type == SDL_EVENT_KEY_DOWN && e.key.which != kGameKeys) {
@@ -6222,7 +6374,8 @@ int main(int argc, char** argv) {
                     use(PadButton::DpadRight);
                 }
             }
-            if (pad_started.down(PadButton::Start) && !at_front && !in_hangar && !fitting) {
+            if (pad_started.down(PadButton::Start) && !at_front && !in_hangar && !fitting &&
+                !board_open) {
                 if (menu.page == MenuPage::Pause) {
                     apply_menu(menu_input(menu, MenuInput::Back, settings));
                 } else if (menu.page == MenuPage::Closed &&
@@ -6307,7 +6460,16 @@ int main(int argc, char** argv) {
                                               !rules_page && menu.page == MenuPage::Closed;
                     // (not under the PAINT showcase or the GAME RULES page)
                     const SDL_Scancode key = key_of(k);
-                    if (k == NavKey::PrevNation || k == NavKey::NextNation) {
+                    if (board_open) {
+                        // The sound board (#210): the d-pad, A and B as ever, X the fly-by (and
+                        // Y the muffle, below); the shoulders and triggers do nothing there.
+                        if (k == NavKey::Clear) {
+                            on_event(game_key(SDL_SCANCODE_F));
+                        } else if (k != NavKey::PrevNation && k != NavKey::NextNation &&
+                                   k != NavKey::PrevPage && k != NavKey::NextPage) {
+                            on_event(game_key(key));
+                        }
+                    } else if (k == NavKey::PrevNation || k == NavKey::NextNation) {
                         if (plane_screen) { // from anywhere on it, as Left/Right on its tab
                             hangar_do(k == NavKey::NextNation ? HangarAction::NextNation
                                                               : HangarAction::PrevNation);
@@ -6334,6 +6496,9 @@ int main(int argc, char** argv) {
                     if (menu.page == MenuPage::Controller && menu.capturing) {
                         break; // the next press is the binding
                     }
+                }
+                if (board_open && pad_started.down(PadButton::Y)) {
+                    on_event(game_key(SDL_SCANCODE_M)); // the sound board's muffle (#210)
                 }
             }
             pad_menu_live = busy();
@@ -6669,6 +6834,19 @@ int main(int argc, char** argv) {
                 tuning.rules.fits.assign(std::max<std::size_t>(1, world.seats.size()),
                                          Fit{player_type, player_fits});
                 tuning.rules.rederive();
+            }
+            // The sound (#210): the recipes re-read as they change and handed to the audio
+            // thread; the sound board's fly-by, clock and volumes.
+            if (sound_wanted && !shot_mode) {
+                (void)sound_library.watch();
+            }
+            if (sound_out != nullptr) {
+                sound_out->update(sound_library);
+            }
+            if (board_open) {
+                const bool focused = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+                sound_board.update(nav_dt, sound_out, sound_library, tuning.sound, settings,
+                                   focused);
             }
 
             // Join's saved servers (#388): each asked every kServerAskS at its IP and port (a host

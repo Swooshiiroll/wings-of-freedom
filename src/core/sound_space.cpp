@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/dashboard.hpp"
+
 namespace wof {
 
 float sound_pan(float view_x, float view_w, const SoundParams& p) noexcept {
@@ -67,6 +69,22 @@ float muffle_hz(float cockpit_share, float wound_share, const SoundParams& p) no
         return kOpenHz;
     }
     return std::max(10.0f, kOpenHz / std::exp2(p.muffle_depth * share));
+}
+
+float throttle_pitch(float throttle) noexcept {
+    return engine_rpm(throttle, true) / kRecipeRpm;
+}
+
+Heard fly_by_heard(float t, const SoundParams& p) noexcept {
+    const float x = -kFlyByHalfU + kFlyBySpeedUS * std::clamp(t, 0.0f, kFlyBySeconds);
+    const SoundPoint listener{};
+    const SoundPoint source{x, kFlyByPassU, 0.0f, kFlyBySpeedUS, 0.0f, 0.0f};
+    Heard h;
+    h.gain = sound_gain(listener, source, p);
+    // The screen from -kFlyByHalfU (its left edge) to kFlyByHalfU, two wide.
+    h.pan = sound_pan(1.0f + x / kFlyByHalfU, 2.0f, p);
+    h.pitch = doppler_ratio(listener, source, p);
+    return h;
 }
 
 } // namespace wof

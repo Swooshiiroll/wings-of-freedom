@@ -12,18 +12,15 @@ std::int32_t to_q16(float v, float lo, float hi) noexcept {
     return static_cast<std::int32_t>(std::lround(std::clamp(v, lo, hi) * 65536.0f));
 }
 
-std::int32_t percent_q16(int percent) noexcept {
-    return percent * kUnity / 100;
-}
-
 std::size_t index_of(Volume v) noexcept {
     return static_cast<std::size_t>(v);
 }
 
-// The volume a bus's voices go through.
-Volume volume_of(Bus b) noexcept {
-    return b == Bus::Music ? Volume::Music : Volume::Effects;
-}
+// The accumulators' thirds (kMixChunk frames x 2 sides each).
+constexpr std::size_t kHeldAcc = 0;              // the effects that pause
+constexpr std::size_t kFreeAcc = 2 * kMixChunk;  // the effects that don't
+constexpr std::size_t kMusicAcc = 4 * kMixChunk; // the music
+constexpr std::size_t kAccSize = 6 * kMixChunk;
 
 } // namespace
 
@@ -58,25 +55,24 @@ std::int32_t Mixer::Ramp::next() noexcept {
     return value();
 }
 
-Mixer::Mixer(int voice_cap)
-    : slots_(static_cast<std::size_t>(std::clamp(voice_cap, 1, kMaxVoiceCap))),
-      synth_buf_(static_cast<std::size_t>(kMixChunk)),
-      acc_(static_cast<std::size_t>(4 * kMixChunk)) {
+Mixer::Mixer(int voice_cap, int music_voices)
+    : slots_(static_cast<std::size_t>(std::clamp(voice_cap, 1, kMaxVoiceCap) +
+                                      std::clamp(music_voices, 1, kMaxVoiceCap))),
+      effects_cap_(std::clamp(voice_cap, 1, kMaxVoiceCap)),
+      synth_buf_(static_cast<std::size_t>(kMixChunk)), acc_(kAccSize) {
     for (Ramp& r : volume_) {
         r.jump(kUnity);
     }
+    pause_.jump(kUnity);
+}
+
+int Mixer::capacity(Bus bus) const noexcept {
+    return bus == Bus::Effects ? effects_cap_ : static_cast<int>(slots_.size()) - effects_cap_;
 }
 
 int Mixer::active() const noexcept {
     return static_cast<int>(
         std::count_if(slots_.begin(), slots_.end(), [](const Slot& s) { return s.active; }));
-}
-
-std::int64_t Mixer::audibility(const Slot& s) const noexcept {
-    if (s.stopping) {
-        return 0;
-    }
-    return std::int64_t{s.gain} * percent_[index_of(volume_of(s.bus))];
 }
 
 Mixer::Slot* Mixer::find(VoiceId id) noexcept {
@@ -135,22 +131,27 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
     }
 }
 
-VoiceId Mixer::start_slot(Bus bus, bool continuous, const VoiceParams& params) noexcept {
-    const std::int64_t mine =
-        std::int64_t{to_q16(params.gain, 0.0f, 2.0f)} * percent_[index_of(volume_of(bus))];
+VoiceId Mixer::start_slot(bool continuous, const VoiceParams& params,
+                          const PlayOptions& how) noexcept {
+    // Each bus picks from its own voices: the effects' first, then the music's.
+    const auto from = static_cast<std::size_t>(how.bus == Bus::Effects ? 0 : effects_cap_);
+    const auto to =
+        how.bus == Bus::Effects ? static_cast<std::size_t>(effects_cap_) : slots_.size();
+    const std::int64_t mine = to_q16(params.gain, 0.0f, 2.0f);
     Slot* pick = nullptr;
-    for (Slot& s : slots_) {
-        if (!s.active) {
-            pick = &s;
+    for (std::size_t i = from; i < to; ++i) {
+        if (!slots_[i].active) {
+            pick = &slots_[i];
             break;
         }
     }
     if (pick == nullptr) {
-        // Every voice is busy: the quietest goes, the oldest of equals; unless the new one would
-        // be the quietest.
+        // Every voice is busy: the quietest goes (one fading out first), the oldest of equals;
+        // unless the new one would be the quietest.
         std::int64_t quietest = 0;
-        for (Slot& s : slots_) {
-            const std::int64_t a = audibility(s);
+        for (std::size_t i = from; i < to; ++i) {
+            Slot& s = slots_[i];
+            const std::int64_t a = s.stopping ? 0 : s.gain;
             if (pick == nullptr || a < quietest ||
                 (a == quietest && static_cast<std::int32_t>(s.serial - pick->serial) < 0)) {
                 pick = &s;
@@ -164,7 +165,8 @@ VoiceId Mixer::start_slot(Bus bus, bool continuous, const VoiceParams& params) n
     *pick = Slot{};
     pick->active = true;
     pick->continuous = continuous;
-    pick->bus = bus;
+    pick->bus = how.bus;
+    pick->pauses = how.pauses;
     if (++next_serial_ == 0) {
         ++next_serial_; // 0 is no voice
     }
@@ -173,24 +175,25 @@ VoiceId Mixer::start_slot(Bus bus, bool continuous, const VoiceParams& params) n
     return {static_cast<std::uint32_t>(pick - slots_.data()), pick->serial};
 }
 
-VoiceId Mixer::play(const std::int16_t* samples, int length, Bus bus,
-                    const VoiceParams& params) noexcept {
+VoiceId Mixer::play(const std::int16_t* samples, int length, const VoiceParams& params,
+                    const PlayOptions& how) noexcept {
     if (samples == nullptr || length <= 0) {
         return {};
     }
-    const VoiceId id = start_slot(bus, false, params);
+    const VoiceId id = start_slot(false, params, how);
     if (Slot* s = find(id)) {
         s->samples = samples;
         s->length = length;
+        s->owner = how.owner;
     }
     return id;
 }
 
-VoiceId Mixer::play_continuous(const Recipe& recipe, Bus bus, const VoiceParams& params,
-                               std::uint32_t seed) noexcept {
-    const VoiceId id = start_slot(bus, true, params);
+VoiceId Mixer::play_continuous(const Recipe& recipe, const VoiceParams& params,
+                               const PlayOptions& how) noexcept {
+    const VoiceId id = start_slot(true, params, how);
     if (Slot* s = find(id)) {
-        s->synth.start(recipe, seed, to_q16(params.pitch, 0.125f, 8.0f));
+        s->synth.start(recipe, how.seed, to_q16(params.pitch, 0.125f, 8.0f));
     }
     return id;
 }
@@ -217,14 +220,29 @@ void Mixer::stop(VoiceId id) noexcept {
     }
 }
 
+void Mixer::stop_all() noexcept {
+    for (std::size_t i = 0; i < slots_.size(); ++i) {
+        const Slot& s = slots_[i];
+        if (s.active) {
+            stop({static_cast<std::uint32_t>(i), s.serial});
+        }
+    }
+}
+
 bool Mixer::playing(VoiceId id) const noexcept {
     return find(id) != nullptr;
+}
+
+bool Mixer::uses(const void* owner) const noexcept {
+    return owner != nullptr && std::any_of(slots_.begin(), slots_.end(), [owner](const Slot& s) {
+               return s.active && s.owner == owner;
+           });
 }
 
 void Mixer::set_volume(Volume which, int percent) noexcept {
     const std::size_t i = index_of(which);
     percent_[i] = std::clamp(percent, 0, 100);
-    volume_[i].to(which == Volume::Master && muted_ ? 0 : percent_q16(percent_[i]));
+    volume_[i].to(which == Volume::Master && muted_ ? 0 : volume_gain(percent_[i]));
 }
 
 int Mixer::volume(Volume which) const noexcept {
@@ -234,15 +252,21 @@ int Mixer::volume(Volume which) const noexcept {
 void Mixer::set_muted(bool muted) noexcept {
     muted_ = muted;
     const std::size_t i = index_of(Volume::Master);
-    volume_[i].to(muted ? 0 : percent_q16(percent_[i]));
+    volume_[i].to(muted ? 0 : volume_gain(percent_[i]));
 }
 
 void Mixer::set_background(bool background) noexcept {
     background_ = background;
 }
 
-void Mixer::mix_voice(Slot& s, int frames) noexcept {
-    std::int32_t* acc = acc_.data() + (s.bus == Bus::Music ? 2 * kMixChunk : 0);
+void Mixer::pause_effects(bool paused) noexcept {
+    if (paused != paused_) {
+        paused_ = paused;
+        pause_.to(paused ? 0 : kUnity);
+    }
+}
+
+void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
     if (s.continuous) {
         s.synth.render(synth_buf_.data(), frames);
     }
@@ -282,21 +306,35 @@ void Mixer::mix_voice(Slot& s, int frames) noexcept {
 }
 
 void Mixer::mix(std::int16_t* out, int frames) noexcept {
-    const std::int32_t* fx = acc_.data();
-    const std::int32_t* music = acc_.data() + 2 * kMixChunk;
+    const std::int32_t* held = acc_.data() + kHeldAcc;
+    const std::int32_t* unheld = acc_.data() + kFreeAcc;
+    const std::int32_t* music = acc_.data() + kMusicAcc;
     int done = 0;
     while (done < frames) {
         const int n = std::min(kMixChunk, frames - done);
         std::fill(acc_.begin(), acc_.end(), 0);
+        // Paused and faded right out: the effects that pause hold their place (unplayed), and one
+        // stopped meanwhile is gone at once (it's silent anyway).
+        const bool holding = paused_ && pause_.still() && pause_.value() == 0;
         for (Slot& s : slots_) {
-            if (s.active) {
-                mix_voice(s, n);
+            if (!s.active) {
+                continue;
             }
+            const bool pausing = s.bus == Bus::Effects && s.pauses;
+            if (pausing && holding) {
+                if (s.stopping) {
+                    s.active = false;
+                }
+                continue;
+            }
+            const std::size_t at = s.bus == Bus::Music ? kMusicAcc : pausing ? kHeldAcc : kFreeAcc;
+            mix_voice(s, acc_.data() + at, n);
         }
         for (int i = 0; i < n; ++i) {
             const std::int64_t master = volume_[index_of(Volume::Master)].next();
             const std::int64_t ve = volume_[index_of(Volume::Effects)].next();
             const std::int64_t vm = volume_[index_of(Volume::Music)].next();
+            const std::int64_t share = pause_.next();
             if (background_ && fade_ > 0) {
                 --fade_;
             } else if (!background_ && fade_ < kFadeFrames) {
@@ -305,7 +343,8 @@ void Mixer::mix(std::int16_t* out, int frames) noexcept {
             const std::int64_t all = (master * (std::int64_t{fade_} * kUnity / kFadeFrames)) >> 16;
             for (int side = 0; side < 2; ++side) {
                 const auto k = static_cast<std::size_t>(2 * i + side);
-                const std::int64_t mixed = (fx[k] * ve + music[k] * vm) >> 16;
+                const std::int64_t fx = ((held[k] * share) >> 16) + unheld[k];
+                const std::int64_t mixed = (fx * ve + music[k] * vm) >> 16;
                 out[2 * (done + i) + side] = saturate16((mixed * all) >> 16);
             }
         }

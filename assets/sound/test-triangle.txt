@@ -1,0 +1,8 @@
+sound 1
+# Test sound: the triangle wave. A 440 Hz triangle: only odd harmonics (1320, 2200 Hz ...),
+# falling fast, so it's soft next to the square.
+length 1.0
+voice triangle
+  pitch 440
+  envelope attack 0.01 release 0.05
+  gain 0.6

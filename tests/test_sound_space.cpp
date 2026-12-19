@@ -126,7 +126,8 @@ TEST_CASE("The sound.* tuning keys set SoundParams, kept within their ranges") {
     std::string errors;
     CHECK(from_tuning("sound.falloff_u = 800\nsound.range_u = 9000\nsound.height_factor = 8\n"
                       "sound.doppler = 1\nsound.speed_u_s = 400\nsound.muffle_from = 0.5\n"
-                      "sound.muffle_depth = 3\nsound.pan_edge = 0.6\nsound.voice_cap = 48\n",
+                      "sound.muffle_depth = 3\nsound.pan_edge = 0.6\nsound.voice_cap = 48\n"
+                      "sound.music_voices = 12\n",
                       t, errors));
     CHECK(t.sound.falloff_u == doctest::Approx(800.0f));
     CHECK(t.sound.range_u == doctest::Approx(9000.0f));
@@ -137,6 +138,7 @@ TEST_CASE("The sound.* tuning keys set SoundParams, kept within their ranges") {
     CHECK(t.sound.muffle_depth == doctest::Approx(3.0f));
     CHECK(t.sound.pan_edge == doctest::Approx(0.6f));
     CHECK(t.sound.voice_cap == 48);
+    CHECK(t.sound.music_voices == 12);
     Tuning back;
     errors.clear();
     CHECK(from_tuning(to_tuning(t), back, errors));
@@ -146,4 +148,61 @@ TEST_CASE("The sound.* tuning keys set SoundParams, kept within their ranges") {
     CHECK(t.sound.voice_cap == 256);
     CHECK(t.sound.doppler == doctest::Approx(2.0f));
     CHECK(errors.find("line 1: sound.voice_cap: clamped to 256") != std::string::npos);
+    // The music's own voices: 8 to start (owner, 2026-12-19), 1 to 64.
+    CHECK(SoundParams{}.music_voices == 8);
+    errors.clear();
+    CHECK_FALSE(from_tuning("sound.music_voices = 0\n", t, errors));
+    CHECK(t.sound.music_voices == 1);
+    CHECK_FALSE(from_tuning("sound.music_voices = 99\n", t, errors));
+    CHECK(t.sound.music_voices == 64);
+}
+
+TEST_CASE("An engine's pitch follows its rpm: as written at full throttle, a sixth at idle") {
+    CHECK(throttle_pitch(1.0f) == doctest::Approx(1.0f));
+    CHECK(throttle_pitch(0.0f) == doctest::Approx(500.0f / 3000.0f));
+    CHECK(throttle_pitch(0.5f) == doctest::Approx(1750.0f / 3000.0f));
+    CHECK(throttle_pitch(3.0f) == doctest::Approx(1.0f)); // the throttle kept to 0..1
+    float last = 0.0f;
+    for (float t = 0.0f; t <= 1.0f; t += 0.1f) {
+        CHECK(throttle_pitch(t) > last);
+        last = throttle_pitch(t);
+    }
+}
+
+TEST_CASE("The fly-by comes in from the left, loudest and passing pitch in the middle, out right") {
+    const SoundParams p;
+    const Heard start = fly_by_heard(0.0f, p);
+    const Heard middle = fly_by_heard(kFlyBySeconds * 0.5f, p);
+    const Heard end = fly_by_heard(kFlyBySeconds, p);
+    CHECK(kFlyBySeconds == doctest::Approx(6.0f));
+    // Pan: from the left edge, through the middle, to the right edge.
+    CHECK(start.pan == doctest::Approx(-p.pan_edge));
+    CHECK(middle.pan == doctest::Approx(0.0f));
+    CHECK(end.pan == doctest::Approx(p.pan_edge));
+    // Loudness by distance: 750 u away at each end, 40 u in the middle.
+    const float edge_gain = distance_gain(std::sqrt(750.0f * 750.0f + 40.0f * 40.0f), p);
+    CHECK(start.gain == doctest::Approx(edge_gain));
+    CHECK(end.gain == doctest::Approx(edge_gain));
+    CHECK(middle.gain == doctest::Approx(distance_gain(40.0f, p)));
+    // Doppler: up as it comes, none abreast, down as it goes (half real: c / (c -+ v / 2)).
+    const float c = p.sound_speed_u_s;
+    const float along = 750.0f / std::sqrt(750.0f * 750.0f + 40.0f * 40.0f);
+    CHECK(start.pitch == doctest::Approx(c / (c - 0.5f * kFlyBySpeedUS * along)));
+    CHECK(middle.pitch == doctest::Approx(1.0f));
+    CHECK(end.pitch == doctest::Approx(c / (c + 0.5f * kFlyBySpeedUS * along)));
+    // Steadily across, louder then quieter, its pitch only ever falling.
+    float pan = -2.0f;
+    float pitch = 3.0f;
+    for (float t = 0.0f; t <= kFlyBySeconds; t += 0.25f) {
+        const Heard h = fly_by_heard(t, p);
+        CAPTURE(t);
+        CHECK(h.pan > pan);
+        CHECK(h.pitch < pitch);
+        CHECK(h.gain <= middle.gain + 1e-6f);
+        pan = h.pan;
+        pitch = h.pitch;
+    }
+    // Held at its ends.
+    CHECK(fly_by_heard(-1.0f, p).pan == doctest::Approx(start.pan));
+    CHECK(fly_by_heard(99.0f, p).pan == doctest::Approx(end.pan));
 }

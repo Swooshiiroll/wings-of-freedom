@@ -1,4 +1,6 @@
 add_executable(wof
+  asset_path.cpp
+  audio.cpp
   bindings.cpp
   gamepad.cpp
   bomb_sprites.cpp
@@ -16,6 +18,7 @@ add_executable(wof
   pad_view.cpp
   rules_view.cpp
   slots_view.cpp
+  sound_board.cpp
   ui_draw.cpp)
 set_target_properties(wof PROPERTIES OUTPUT_NAME "WingsOfFreedom")
 # The build's full version (design/saves.md, Versions), which save slots are stamped with and the

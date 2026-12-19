@@ -228,12 +228,11 @@ TEST_CASE("A recipe must start with its format") {
 }
 
 TEST_CASE("Every recipe in assets/sound reads cleanly") {
-    // None yet: S1's second step brings them (design/sound.md, Phases).
     const std::filesystem::path dir = std::filesystem::path(WOF_ASSETS_DIR) / "sound";
     std::error_code ec;
-    if (!std::filesystem::is_directory(dir, ec)) {
-        return;
-    }
+    REQUIRE(std::filesystem::is_directory(dir, ec));
+    int read = 0;
+    bool engine_loops = false;
     for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
         if (entry.path().extension() != ".txt") {
             continue;
@@ -249,7 +248,12 @@ TEST_CASE("Every recipe in assets/sound reads cleanly") {
             CAPTURE(e.message);
             CHECK(false);
         }
+        engine_loops = engine_loops || (name == "engine-default.txt" && p.recipe.loop);
+        ++read;
     }
+    // S1's: a test sound for each wave and shape, two drafts and the default engine, a loop.
+    CHECK(read >= 11);
+    CHECK(engine_loops);
 }
 
 TEST_CASE("Each wave is written with its own word") {

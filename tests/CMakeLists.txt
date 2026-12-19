@@ -71,7 +71,9 @@ add_executable(wof_tests
   test_slot_list.cpp
   test_slots.cpp
   test_sound_recipe.cpp
+  test_sound_sheet.cpp
   test_sound_space.cpp
+  test_spsc_ring.cpp
   test_mixer.cpp
   test_synth.cpp
   test_version.cpp
@@ -100,5 +102,8 @@ add_executable(wof_tests
   test_wreck_site.cpp)
 target_compile_definitions(wof_tests PRIVATE WOF_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 # ENet too: the session tests play a raw peer, to send what no real game would (test_net_session).
-target_link_libraries(wof_tests PRIVATE wof_core wof_net enet doctest::doctest wof_warnings)
+# Threads: the audio ring's test hands items between two threads (test_spsc_ring).
+find_package(Threads REQUIRED)
+target_link_libraries(wof_tests PRIVATE wof_core wof_net enet doctest::doctest wof_warnings
+  Threads::Threads)
 add_test(NAME core COMMAND wof_tests)

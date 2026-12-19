@@ -730,7 +730,7 @@ constexpr std::array<FloatKey, 302> kFloats = {{
      5.0f},
 }};
 
-constexpr std::array<IntKey, 74> kInts = {{
+constexpr std::array<IntKey, 75> kInts = {{
     {"The SOS escort's fighters", "base.escorts",
      [](Tuning& t) -> int& { return t.rules.base.escorts; }, 0, 8},
     {"Network: the host sends the world this many times a second", "net.snapshot_hz",
@@ -860,8 +860,10 @@ constexpr std::array<IntKey, 74> kInts = {{
      100000},
     {"The front line's band of trenches across the map (u; 0: none)", "ground.front_depth_u",
      [](Tuning& t) -> int& { return t.ground.front_depth_u; }, 0, 4000},
-    {"Sound: voices playing at once, at most (past it the quietest go first)", "sound.voice_cap",
-     [](Tuning& t) -> int& { return t.sound.voice_cap; }, 4, 256},
+    {"Sound: effects playing at once, at most (past it the quietest go first), and the music's "
+     "own voices on top, which effects never take",
+     "sound.voice_cap", [](Tuning& t) -> int& { return t.sound.voice_cap; }, 4, 256},
+    {nullptr, "sound.music_voices", [](Tuning& t) -> int& { return t.sound.music_voices; }, 1, 64},
 }};
 
 void section(std::string& out, const char* name) {

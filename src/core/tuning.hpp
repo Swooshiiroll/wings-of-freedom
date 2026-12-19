@@ -149,7 +149,8 @@ struct Tuning {
 // 53 (#394): the targeting aid's height chevrons reach the ends of a plane's sides at
 // look.height_aid_full_u apart.
 // 54 (#210): where sounds are heard (sound.falloff_u, range_u, height_factor, doppler, speed_u_s,
-// muffle_from, muffle_depth, pan_edge, voice_cap).
+// muffle_from, muffle_depth, pan_edge), the effects' cap on voices (voice_cap) and the music's own
+// voices on top (music_voices).
 inline constexpr int kTuningFormat = 54;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
