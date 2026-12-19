@@ -6,6 +6,10 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+## [0.1.1-1] - 2026-12-19
+
+- With a pad, the RUNWAY CLOSED warning that pops up as you head back to base now shows your pad's SOS button, in place of a broken box.
+
 ## [0.1.1] - 2026-12-19
 
 - Controllers have a Stick layout option (Options > Controls > Controller): Twin stick turns and throttles on the left stick and dives and climbs on the right, so you can turn hard and dive at the same time. Classic, the old layout, stays the default.
