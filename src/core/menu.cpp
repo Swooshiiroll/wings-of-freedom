@@ -173,6 +173,9 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         s.pad.name = m.pads[static_cast<std::size_t>(m.pad)];
         return true;
     }
+    case kPadLayout:
+        s.pad.layout = cycled(s.pad.layout, kStickLayouts, dir);
+        return true;
     case kPadInvert:
         s.pad.invert = !s.pad.invert;
         return true;

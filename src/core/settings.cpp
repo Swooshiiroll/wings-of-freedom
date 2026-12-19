@@ -40,6 +40,7 @@ constexpr std::array<const char*, kPadButtons> kPadWords = {
 // A saved word keeps its name at the new sizes (owner, 2026-12-11).
 constexpr std::array<const char*, kDeadZones> kDeadZoneWords = {"none", "small", "medium", "large"};
 constexpr std::array<const char*, 2> kResponseWords = {"curved", "straight"};
+constexpr std::array<const char*, kStickLayouts> kLayoutWords = {"classic", "twin"}; // (#399)
 
 constexpr std::array<const char*, 4> kStyleWords = {"mixed", "turn", "dive", "head-on"};
 constexpr std::array<const char*, kRangeSkills> kSkillWords = {"rookie", "regular", "veteran",
@@ -515,6 +516,8 @@ std::string to_settings(const Settings& s) {
            kDeadZoneWords[static_cast<std::size_t>(s.pad.dead_zone)] + "\n";
     out += std::string("pad_response = ") +
            kResponseWords[static_cast<std::size_t>(s.pad.response)] + "\n";
+    out +=
+        std::string("pad_layout = ") + kLayoutWords[static_cast<std::size_t>(s.pad.layout)] + "\n";
     out += "pad = " + s.pad.name + "\n";
     for (std::size_t i = 0; i < kActions; ++i) {
         if (!pad_bindable(static_cast<Action>(i))) {
@@ -596,6 +599,13 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             for (std::size_t i = 0; i < kResponseWords.size(); ++i) {
                 if (value == kResponseWords[i]) {
                     s.pad.response = static_cast<StickResponse>(i);
+                    ok = true;
+                }
+            }
+        } else if (key == "pad_layout") {
+            for (std::size_t i = 0; i < kLayoutWords.size(); ++i) {
+                if (value == kLayoutWords[i]) {
+                    s.pad.layout = static_cast<StickLayout>(i);
                     ok = true;
                 }
             }

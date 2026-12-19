@@ -831,6 +831,35 @@ TEST_CASE("The Controller tab's dead zone goes round all four, from Small") {
     CHECK(s.pad.dead_zone == DeadZone::None);
 }
 
+TEST_CASE("The Controller tab's stick layout, below the pad: Classic and Twin stick either way, "
+          "kept by Reset (#399)") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    m.row = kOptionsControls;
+    press(m, s, MenuInput::Select);
+    menu_tab(m, ControlsTab::Controller);
+    REQUIRE(m.page == MenuPage::Controller);
+    CHECK(kPadLayout == kPadRow + 1); // just below the pad choice
+    press(m, s, MenuInput::Down);
+    REQUIRE(m.row == kPadLayout);
+    CHECK(s.pad.layout == StickLayout::Classic);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(s.pad.layout == StickLayout::Twin);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(s.pad.layout == StickLayout::Classic); // round again
+    CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
+    CHECK(s.pad.layout == StickLayout::Twin);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged); // Enter steps on
+    CHECK(s.pad.layout == StickLayout::Classic);
+    press(m, s, MenuInput::Right);
+    REQUIRE(s.pad.layout == StickLayout::Twin);
+    // Reset buttons puts back only the buttons.
+    m.row = kPadReset;
+    press(m, s, MenuInput::Select);
+    CHECK(s.pad.layout == StickLayout::Twin);
+}
+
 TEST_CASE("Auto-leveling offers Joystick Relative only with a pad, and changes the pad's choice "
           "(#325)") {
     Menu m;

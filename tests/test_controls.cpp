@@ -70,6 +70,73 @@ TEST_CASE("Stick forward dives, inverted climbs, and the right stick works the t
     CHECK(c.turn == kAxisFull);
 }
 
+TEST_CASE("Twin stick: the left stick turns and throttles, the right stick dives and climbs "
+          "(#399)") {
+    PadSettings s;
+    CHECK(s.layout == StickLayout::Classic); // the default
+    s.layout = StickLayout::Twin;
+
+    // Left stick forward opens the throttle; it no longer pitches.
+    PadState pad;
+    pad.left_x = -1.0f;
+    pad.left_y = -1.0f; // forward
+    InputCommand c = pad_command(pad, s);
+    CHECK(c.turn == -kAxisFull);
+    CHECK(c.throttle == kAxisFull);
+    CHECK(c.pitch == 0);
+    CHECK_FALSE(c.pitch_follows); // the pitch stick is centred: let go
+    pad.left_y = 1.0f;            // back closes it
+    CHECK(pad_command(pad, s).throttle == -kAxisFull);
+
+    // The right stick forward dives, the nose following it; it no longer throttles.
+    pad = PadState{};
+    pad.right_y = -1.0f;
+    c = pad_command(pad, s);
+    CHECK(c.pitch == -kAxisFull);
+    CHECK(c.pitch_follows);
+    CHECK(c.throttle == 0);
+    CHECK(c.turn == 0);
+    s.invert = true; // Invert flips the pitch stick wherever it is
+    CHECK(pad_command(pad, s).pitch == kAxisFull);
+
+    // A full dive and a full turn together, each on its own stick.
+    s.invert = false;
+    pad.left_x = 1.0f;
+    c = pad_command(pad, s);
+    CHECK(c.turn == kAxisFull);
+    CHECK(c.pitch == -kAxisFull);
+}
+
+TEST_CASE(
+    "Both layouts: the dead zone and response shape turn and pitch; the throttle is straight") {
+    for (const StickLayout layout : {StickLayout::Classic, StickLayout::Twin}) {
+        PadSettings s;
+        s.layout = layout;
+        s.response = StickResponse::Curved;
+        const bool twin = layout == StickLayout::Twin;
+        PadState pad;
+        pad.left_x = 0.6f;
+        (twin ? pad.right_y : pad.left_y) = 0.6f;  // the pitch stick
+        (twin ? pad.left_y : pad.right_y) = -0.6f; // the throttle stick, forward
+        const InputCommand curved = pad_command(pad, s);
+        s.response = StickResponse::Straight;
+        const InputCommand straight = pad_command(pad, s);
+        CHECK(curved.turn < straight.turn);
+        CHECK(curved.pitch < straight.pitch);
+        CHECK(curved.throttle == straight.throttle);
+        CHECK(curved.throttle > 0);
+        // Inside the dead zone each stick is let go.
+        pad = PadState{};
+        pad.left_x = 0.1f;
+        pad.left_y = 0.1f;
+        pad.right_y = 0.1f;
+        const InputCommand rest = pad_command(pad, s);
+        CHECK(rest.turn == 0);
+        CHECK(rest.pitch == 0);
+        CHECK(rest.throttle == 0);
+    }
+}
+
 TEST_CASE("The pad's buttons: RB guns, RT cannons, X heavy, LB maneuver") {
     PadState pad;
     pad.press(PadButton::RightShoulder);
@@ -155,10 +222,24 @@ TEST_CASE("The pad's options are saved and read back") {
     s.pad.invert = true;
     s.pad.dead_zone = DeadZone::Large;
     s.pad.response = StickResponse::Straight;
+    s.pad.layout = StickLayout::Twin;
     Settings read;
     std::string errors;
     CHECK(from_settings(to_settings(s), read, errors));
     CHECK(read.pad == s.pad);
+    // The stick layout (#399): its words, and a file from before it reads Classic.
+    CHECK(to_settings(s).find("pad_layout = twin\n") != std::string::npos);
+    CHECK(to_settings(Settings{}).find("pad_layout = classic\n") != std::string::npos);
+    Settings old;
+    CHECK(from_settings("pad_invert = on\n", old, errors));
+    CHECK(old.pad.layout == StickLayout::Classic);
+    Settings twin;
+    CHECK(from_settings("pad_layout = twin\n", twin, errors));
+    CHECK(twin.pad.layout == StickLayout::Twin);
+    Settings bad;
+    CHECK_FALSE(from_settings("pad_layout = sideways\n", bad, errors));
+    CHECK(bad.pad.layout == StickLayout::Classic);
+    errors.clear();
     for (const DeadZone z : {DeadZone::None, DeadZone::Small, DeadZone::Medium, DeadZone::Large}) {
         s.pad.dead_zone = z;
         Settings again;

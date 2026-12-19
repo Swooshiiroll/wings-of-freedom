@@ -159,7 +159,15 @@ inline constexpr std::array<Action, 14> kPadActions{
     Action::TightTurn,      Action::NextTarget,    Action::ZoomIn,     Action::ZoomOut,
     Action::AimForgiveness, Action::AutoTargeting, Action::Extinguish, Action::Sos,
     Action::NextWave,       Action::RadarRange};
-enum ControllerRow : int { kPadRow, kPadInvert, kPadDeadZone, kPadResponse, kPadFirstAction };
+// The stick layout's row sits just below the pad's (#399).
+enum ControllerRow : int {
+    kPadRow,
+    kPadLayout,
+    kPadInvert,
+    kPadDeadZone,
+    kPadResponse,
+    kPadFirstAction
+};
 inline constexpr int kPadReset = kPadFirstAction + static_cast<int>(kPadActions.size());
 inline constexpr int kPadBack = kPadReset + 1;
 inline constexpr int kPadRows = kPadBack + 1;
