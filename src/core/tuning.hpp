@@ -152,7 +152,9 @@ struct Tuning {
 // muffle_from, muffle_depth, pan_edge), the effects' cap on voices (voice_cap) and the music's own
 // voices on top (music_voices).
 // 55 (#407): a twin's two engines apart in rpm, so they beat (sound.twin_detune).
-inline constexpr int kTuningFormat = 55;
+// 56 (#407): the engines in flight: your own engine's loudness (sound.own_engine) and how many
+// other planes' engines are heard at once (sound.engine_voices).
+inline constexpr int kTuningFormat = 56;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

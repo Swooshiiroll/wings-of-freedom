@@ -1,0 +1,54 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "core/body.hpp"
+#include "core/engine_listen.hpp"
+#include "core/sound_recipe.hpp"
+#include "core/sound_space.hpp"
+#include "game/audio.hpp"
+
+namespace wof {
+struct Rules;
+}
+
+namespace wof::game {
+
+// The engines in flight (#407, design/sound.md, Engines in flight): core/engine_listen plans which
+// planes are heard and how; this carries the plan out on Audio's voices, one for each plane heard,
+// started, set and stopped as planes come and go, their engines stop and their fits change. It
+// reads the world and never changes it. Main thread only; with no audio (a tool mode, no device)
+// it does nothing at all.
+class EngineSounds {
+  public:
+    EngineSounds();
+
+    // Once a frame while a flight shows (the battle, the training range, the run's opening, a
+    // network game): `bodies` as the view draws them, `listener` the plane the view follows.
+    void update(Audio* audio, const SoundLibrary& library, std::span<const Body> bodies,
+                const Rules& rules, const Listener& listener, const SoundParams& p);
+    // No flight under the screen (the title, the hangar, the save slots): every engine stops.
+    void stop(Audio* audio);
+
+  private:
+    void read_recipes(const SoundLibrary& library);
+    void run(Audio& audio);
+
+    EngineListen listen_;
+    std::vector<EngineAction> actions_;
+    std::array<Voice, kEngineSlots> voices_{};
+    // The engine recipes as last read (their copies, so the plan's pointers stay good until the
+    // next change), each family's then engine-default's.
+    std::array<Recipe, kEngineFamilies + 1> kept_{};
+    EngineRecipes recipes_;
+    std::array<std::string, kEngineFamilies + 1> names_;
+    std::uint64_t library_seen_ = 0;
+    bool read_ = false;
+    std::array<bool, kEngineFamilies> said_{}; // a family playing engine-default, logged once
+};
+
+} // namespace wof::game

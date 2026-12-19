@@ -1,0 +1,550 @@
+#include "core/engine_listen.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "core/iso.hpp"
+#include "core/upgrades.hpp"
+#include "core/world.hpp"
+
+#include <doctest/doctest.h>
+
+using namespace wof;
+
+namespace {
+
+// An engine loop written at 3,000 rpm (a jet's with an idle share), standing in for every
+// family's recipe.
+Recipe engine_recipe(std::int32_t idle = 0) {
+    Recipe r;
+    r.loop = true;
+    r.length = kSampleRate;
+    r.rpm = 3000;
+    r.idle = idle;
+    RecipeVoice v;
+    v.wave = Wave::Noise;
+    r.voices.push_back(v);
+    return r;
+}
+
+// A plane in level flight.
+Body flying(PlaneId type, float x, float y, float z, float heading_deg, float speed_u_s) {
+    Body b;
+    b.type = static_cast<std::uint8_t>(type);
+    b.x = x;
+    b.y = y;
+    b.z = z;
+    b.heading_deg = heading_deg;
+    b.speed_u_s = speed_u_s;
+    b.throttle = 1.0f;
+    return b;
+}
+
+// The engines as a front end has them: the plan, carried out on a voice per slot.
+struct Rig {
+    Rules rules;
+    std::vector<Body> bodies;
+    Recipe recipe = engine_recipe();
+    EngineRecipes recipes;
+    SoundParams p;
+    EngineListen listen;
+    std::array<bool, kEngineSlots> on{};
+    std::array<int, kEngineSlots> body{};
+    std::array<VoiceParams, kEngineSlots> heard{};
+
+    Rig() {
+        recipes.recipe.fill(&recipe);
+        body.fill(-1);
+    }
+
+    // The view following body `who`, 640 view pixels wide.
+    [[nodiscard]] Listener listener(int who) const {
+        const Body& b = bodies[static_cast<std::size_t>(who)];
+        Listener l;
+        l.body = who;
+        l.xf = make_view(to_screen(b.x, b.y, b.z), b.z, 600.0f, 0.25f, 640, 360);
+        l.view_w = 640.0f;
+        return l;
+    }
+
+    std::vector<EngineAction> frame(int who = 0) {
+        std::vector<EngineAction> out;
+        listen.plan(bodies, rules, listener(who), recipes, p, out);
+        carry_out(out);
+        return out;
+    }
+
+    void carry_out(const std::vector<EngineAction>& out) {
+        for (const EngineAction& a : out) {
+            const auto s = static_cast<std::size_t>(a.slot);
+            switch (a.kind) {
+            case EngineAction::Kind::Start:
+                CHECK_FALSE(on[s]); // never over a voice still playing
+                on[s] = true;
+                body[s] = a.body;
+                heard[s] = a.params;
+                break;
+            case EngineAction::Kind::Set:
+                CHECK(on[s]);
+                CHECK(body[s] == a.body);
+                heard[s] = a.params;
+                break;
+            case EngineAction::Kind::Stop:
+                CHECK(on[s]);
+                on[s] = false;
+                body[s] = -1;
+                break;
+            }
+        }
+    }
+
+    // The slot playing body `b`'s engine, or -1.
+    [[nodiscard]] int slot_of(int b) const {
+        for (std::size_t s = 0; s < body.size(); ++s) {
+            if (on[s] && body[s] == b) {
+                return static_cast<int>(s);
+            }
+        }
+        return -1;
+    }
+
+    [[nodiscard]] const VoiceParams& of(int b) const {
+        return heard[static_cast<std::size_t>(slot_of(b))];
+    }
+
+    [[nodiscard]] int playing() const {
+        return static_cast<int>(std::count(on.begin(), on.end(), true));
+    }
+};
+
+int count_kind(const std::vector<EngineAction>& out, EngineAction::Kind k, int body = -1) {
+    return static_cast<int>(std::count_if(out.begin(), out.end(), [&](const EngineAction& a) {
+        return a.kind == k && (body < 0 || a.body == body);
+    }));
+}
+
+} // namespace
+
+TEST_CASE("A plane is heard moving at its airspeed along its flight path") {
+    const SoundParams p; // height_factor 20
+    Body b = flying(PlaneId::Spitfire9, 10.0f, 20.0f, 100.0f, 90.0f, 300.0f);
+    SoundPoint s = body_point(b, p);
+    CHECK(s.x == 10.0f);
+    CHECK(s.y == 20.0f);
+    CHECK(s.z == 100.0f);
+    CHECK(s.vx == doctest::Approx(300.0f));
+    CHECK(s.vy == doctest::Approx(0.0f).epsilon(0.001));
+    CHECK(s.vz == doctest::Approx(0.0f));
+
+    // A climb: its airspeed's up part, given in u of height (each counts 20 across), so the
+    // listener hears 150 u/s of it, not the squeezed height it gains.
+    b.pitch_deg = 30.0f;
+    s = body_point(b, p);
+    CHECK(s.vx == doctest::Approx(300.0f * std::cos(30.0f * 3.14159265f / 180.0f)));
+    CHECK(s.vz == doctest::Approx(150.0f / 20.0f));
+    CHECK(s.vz * p.height_factor == doctest::Approx(150.0f));
+
+    // Stalled and sinking: it falls at its own rate, wherever the nose is.
+    b.sinking = true;
+    b.climb_u_s = -50.0f;
+    CHECK(body_point(b, p).vz == doctest::Approx(-50.0f / 20.0f));
+
+    // Going down: along its course and dive, whatever it faces.
+    Body down = flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 90.0f, 200.0f);
+    down.damage.going_down = true;
+    down.damage.course_deg = 180.0f;
+    down.damage.dive_deg = -90.0f;
+    s = body_point(down, p);
+    CHECK(std::abs(s.vx) < 0.01f);
+    CHECK(std::abs(s.vy) < 0.01f);
+    CHECK(s.vz == doctest::Approx(-200.0f / 20.0f));
+
+    // A plane on the ground is still.
+    down.outcome = Outcome::Crashed;
+    s = body_point(down, p);
+    CHECK(s.vx == 0.0f);
+    CHECK(s.vy == 0.0f);
+    CHECK(s.vz == 0.0f);
+}
+
+TEST_CASE("An engine is heard while its plane flies with it running") {
+    Body b = flying(PlaneId::Hurricane1, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f);
+    CHECK(engine_running(b));
+    b.damage.going_down = true; // a wing gone, the engine still turning
+    CHECK(engine_running(b));
+    b.engine_on = false; // shot out, burned out, out of fuel
+    CHECK_FALSE(engine_running(b));
+    b.engine_on = true;
+    for (const Outcome o : {Outcome::Crashed, Outcome::LeftArea, Outcome::ReturnedHome,
+                            Outcome::ShotDown, Outcome::PilotKilled}) {
+        b.outcome = o;
+        CHECK_FALSE(engine_running(b));
+    }
+}
+
+TEST_CASE("A plane sounds with its own fit's engine, an enemy with its type's as built") {
+    Rules rules;
+    const int merlin66 = rules.add_fit(Fit{PlaneId::Spitfire9, outfit_with(FitPart::Engine, 1)});
+    Body yours = new_plane(rules, PlaneId::Spitfire9, 0.0f, 0.0f, 0.0f, merlin66);
+    CHECK(std::string(body_engine(yours, rules).engine) == "MERLIN 66");
+    Body stock = new_plane(rules, PlaneId::Spitfire9, 0.0f, 0.0f, 0.0f);
+    CHECK(std::string(body_engine(stock, rules).engine) == "MERLIN 61");
+    // A fit of another type isn't this plane's: its own as built.
+    Body other = new_plane(rules, PlaneId::Hurricane1, 0.0f, 0.0f, 0.0f);
+    other.fit = static_cast<std::int8_t>(merlin66);
+    CHECK(body_engine(other, rules) == engine_sound(PlaneId::Hurricane1, Outfit{}));
+    // A twin's two engines.
+    const Body mossie = new_plane(rules, PlaneId::Mosquito6, 0.0f, 0.0f, 0.0f);
+    CHECK(body_engine(mossie, rules).engines == 2);
+}
+
+TEST_CASE("Your own engine is the bed: own_engine loud, centred, following the throttle") {
+    const SoundParams p; // own_engine 0.4
+    const Recipe piston = engine_recipe();
+    Body b = flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 250.0f);
+    const EngineTune tune = engine_tune(engine_sound(PlaneId::Spitfire9, Outfit{}), piston, 0.0f);
+    VoiceParams v = own_engine_heard(b, tune, piston, p);
+    CHECK(v.gain == doctest::Approx(0.4f));
+    CHECK(v.pan == 0.0f);
+    CHECK(v.pitch == 1.0f); // no Doppler from the cockpit
+    CHECK(v.muffle_hz == kOpenHz);
+    CHECK(v.engine == tune);
+    CHECK(v.rpm == doctest::Approx(1.0f)); // full throttle: as written
+    b.throttle = 0.0f;
+    CHECK(own_engine_heard(b, tune, piston, p).rpm == doctest::Approx(500.0f / 3000.0f));
+    b.throttle = 0.5f;
+    CHECK(own_engine_heard(b, tune, piston, p).rpm == doctest::Approx(engine_share(0.5f, 0.0f)));
+    // The jet idles at its recipe's share.
+    const Recipe jet = engine_recipe(q16_of_micros(600'000));
+    b.throttle = 0.0f;
+    CHECK(own_engine_heard(b, tune, jet, p).rpm == doctest::Approx(0.6f).epsilon(0.001));
+    SoundParams loud = p;
+    loud.own_engine = 1.0f;
+    CHECK(own_engine_heard(b, tune, piston, loud).gain == 1.0f);
+}
+
+TEST_CASE("Another plane pans by its place on the view, falls off with distance and height, "
+          "and its pitch moves by Doppler") {
+    const SoundParams p; // falloff 400, height_factor 20, pan_edge 0.8
+    const Recipe r = engine_recipe();
+    const EngineTune tune;
+    const SoundPoint at{0.0f, 0.0f, 100.0f};
+    const ViewXf xf = make_view(to_screen(0.0f, 0.0f, 100.0f), 100.0f, 600.0f, 0.25f, 640, 360);
+    const auto heard = [&](float x, float y, float z, float heading, float speed) {
+        return engine_heard(flying(PlaneId::Spitfire9, x, y, z, heading, speed), at, xf, 640.0f,
+                            tune, r, p);
+    };
+    // 400 u east: half as loud, to the right; as far west, as far to the left.
+    const VoiceParams east = heard(400.0f, 0.0f, 100.0f, 0.0f, 0.0f);
+    const VoiceParams west = heard(-400.0f, 0.0f, 100.0f, 0.0f, 0.0f);
+    CHECK(east.gain == doctest::Approx(0.5f));
+    CHECK(east.pan > 0.5f);
+    CHECK(west.pan == doctest::Approx(-east.pan).epsilon(0.02));
+    CHECK(west.gain == doctest::Approx(0.5f));
+    // 20 u above (400 u, height counting 20 times): as quiet, and in the middle across.
+    const VoiceParams above = heard(0.0f, 0.0f, 120.0f, 0.0f, 0.0f);
+    CHECK(above.gain == doctest::Approx(0.5f));
+    CHECK(std::abs(above.pan) < 0.01f);
+    // Out of range: nothing.
+    CHECK(heard(7000.0f, 0.0f, 100.0f, 0.0f, 0.0f).gain == 0.0f);
+    // Coming at you from the east (heading west) it's higher; going away, lower.
+    CHECK(heard(400.0f, 0.0f, 100.0f, 270.0f, 250.0f).pitch > 1.1f);
+    CHECK(heard(400.0f, 0.0f, 100.0f, 90.0f, 250.0f).pitch < 0.9f);
+    CHECK(heard(400.0f, 0.0f, 100.0f, 0.0f, 250.0f).pitch == doctest::Approx(1.0f));
+    // Its rpm share is its own throttle's.
+    Body slow = flying(PlaneId::Spitfire9, 400.0f, 0.0f, 100.0f, 0.0f, 100.0f);
+    slow.throttle = 0.0f;
+    CHECK(engine_heard(slow, at, xf, 640.0f, tune, r, p).rpm == doctest::Approx(500.0f / 3000.0f));
+}
+
+TEST_CASE("A voice's settings are sent again only when they've moved enough") {
+    VoiceParams a;
+    a.gain = 0.5f;
+    VoiceParams b = a;
+    CHECK_FALSE(worth_sending(a, b));
+    b.gain = 0.505f; // 1%
+    CHECK_FALSE(worth_sending(a, b));
+    b.gain = 0.52f; // 4%
+    CHECK(worth_sending(a, b));
+    b = a;
+    b.pan = 0.005f;
+    CHECK_FALSE(worth_sending(a, b));
+    b.pan = 0.02f;
+    CHECK(worth_sending(a, b));
+    b = a;
+    b.pitch = 1.0005f;
+    CHECK_FALSE(worth_sending(a, b));
+    b.pitch = 1.003f;
+    CHECK(worth_sending(a, b));
+    b = a;
+    b.rpm = 0.99f;
+    CHECK(worth_sending(a, b));
+    b = a;
+    b.engine.detune = 262;
+    CHECK(worth_sending(a, b)); // any change of tune
+    b = a;
+    b.muffle_hz = 5000.0f;
+    CHECK(worth_sending(a, b));
+}
+
+TEST_CASE("The planes heard are the nearest, at most a cap, the same every time") {
+    SoundParams p; // range 6000
+    std::vector<Body> bodies;
+    bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f)); // you
+    // Planes 1..12 at 900, 800, ... 100... u: in no particular order.
+    for (const float d : {900.0f, 300.0f, 1200.0f, 100.0f, 700.0f, 500.0f, 1100.0f, 200.0f, 1000.0f,
+                          400.0f, 600.0f, 800.0f}) {
+        bodies.push_back(flying(PlaneId::Bf109E3, d, 0.0f, 100.0f, 0.0f, 200.0f));
+    }
+    std::vector<HeardRank> scratch;
+    std::vector<int> out;
+    const SoundPoint at{0.0f, 0.0f, 100.0f};
+    choose_heard(bodies, 0, at, {}, 4, p, scratch, out);
+    CHECK(out == std::vector<int>{4, 8, 2, 10}); // 100, 200, 300, 400 u
+    choose_heard(bodies, 0, at, {}, 0, p, scratch, out);
+    CHECK(out.empty());
+    // The listener's own plane is never among them; nor a stopped engine, a crashed plane or one
+    // out of range.
+    bodies[4].engine_on = false;
+    bodies[8].outcome = Outcome::Crashed;
+    bodies[2].x = 6500.0f;
+    choose_heard(bodies, 0, at, {}, 3, p, scratch, out);
+    CHECK(out == std::vector<int>{10, 6, 11}); // 400, 500, 600 u
+    // Two at the same distance: the lower body first.
+    bodies[11].x = 500.0f;
+    choose_heard(bodies, 0, at, {}, 3, p, scratch, out);
+    CHECK(out == std::vector<int>{10, 6, 11});
+    // A plane heard keeps its voice against one a little nearer, but not one much nearer.
+    std::vector<Body> two;
+    two.push_back(bodies[0]);
+    two.push_back(flying(PlaneId::Bf109E3, 520.0f, 0.0f, 100.0f, 0.0f, 200.0f));
+    two.push_back(flying(PlaneId::Bf109E3, 500.0f, 0.0f, 100.0f, 0.0f, 200.0f));
+    const std::array<int, 1> was{1};
+    choose_heard(two, 0, at, was, 1, p, scratch, out);
+    CHECK(out == std::vector<int>{1});
+    two[2].x = 300.0f;
+    choose_heard(two, 0, at, was, 1, p, scratch, out);
+    CHECK(out == std::vector<int>{2});
+    // Never heard yet and barely audible: not started.
+    p.falloff_u = 1.0f;
+    two[1].x = 2000.0f; // 1 / 2001: under kStartGain
+    two[2].x = 100.0f;  // 1 / 101: over it
+    choose_heard(two, 0, at, {}, 1, p, scratch, out);
+    CHECK(out == std::vector<int>{2});
+    two[2].x = 3000.0f;
+    choose_heard(two, 0, at, {}, 2, p, scratch, out);
+    CHECK(out.empty());
+    choose_heard(two, 0, at, was, 2, p, scratch, out); // a heard one is kept while it's in range
+    CHECK(out == std::vector<int>{1});
+}
+
+TEST_CASE("A fly-past: its engine starts, pans left to right, swells and fades, and its Doppler "
+          "falls as it passes; your own engine sits under it") {
+    Rig rig;
+    // You, holding still at 5,000 ft; a Bf 109 crossing your nose from left to right at 250 u/s
+    // (390 mph), 40 u ahead, at your height.
+    rig.bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 0.0f));
+    rig.bodies.push_back(flying(PlaneId::Bf109E3, -1500.0f, 40.0f, 100.0f, 90.0f, 250.0f));
+    std::vector<EngineAction> out = rig.frame();
+    CHECK(count_kind(out, EngineAction::Kind::Start) == 2);
+    REQUIRE(rig.slot_of(0) >= 0);
+    REQUIRE(rig.slot_of(1) >= 0);
+    // Yours: the bed, from the cockpit, as its own engine plays the recipe.
+    const VoiceParams bed = rig.of(0);
+    CHECK(bed.gain == doctest::Approx(0.4f));
+    CHECK(bed.pan == 0.0f);
+    CHECK(bed.pitch == 1.0f);
+    CHECK(bed.rpm == doctest::Approx(1.0f));
+    CHECK(bed.engine ==
+          engine_tune(engine_sound(PlaneId::Spitfire9, Outfit{}), rig.recipe, rig.p.twin_detune));
+    // Its: far off to the left, coming closer.
+    CHECK(rig.of(1).pan < -0.7f);
+    CHECK(rig.of(1).pitch > 1.2f);
+    CHECK(rig.of(1).gain == doctest::Approx(400.0f / (400.0f + 1500.5f)).epsilon(0.01));
+    CHECK(rig.of(1).engine ==
+          engine_tune(engine_sound(PlaneId::Bf109E3, Outfit{}), rig.recipe, rig.p.twin_detune));
+    for (const EngineAction& a : out) {
+        if (a.kind == EngineAction::Kind::Start) {
+            const EngineFamily f =
+                body_engine(rig.bodies[static_cast<std::size_t>(a.body)], rig.rules).family;
+            CHECK(a.family == f);
+            CHECK(a.recipe == rig.recipes.key_of(f));
+        }
+    }
+    CHECK(out[0].seed != out[1].seed); // two engines don't hiss in step
+
+    // 12 s at 60 frames a second, from 1,500 u left to 1,500 u right.
+    float last_pan = rig.of(1).pan;
+    float loudest = 0.0f;
+    float loudest_x = 0.0f;
+    int sets = 0;
+    for (int f = 1; f <= 720; ++f) {
+        rig.bodies[1].x += 250.0f / 60.0f;
+        out = rig.frame();
+        CHECK(count_kind(out, EngineAction::Kind::Start) == 0);
+        CHECK(count_kind(out, EngineAction::Kind::Stop) == 0);
+        CHECK(count_kind(out, EngineAction::Kind::Set, 0) == 0); // the bed hasn't moved
+        sets += count_kind(out, EngineAction::Kind::Set);
+        const VoiceParams& v = rig.of(1);
+        CHECK(v.pan >= last_pan); // only ever further right
+        last_pan = v.pan;
+        if (v.gain > loudest) {
+            loudest = v.gain;
+            loudest_x = rig.bodies[1].x;
+        }
+        const float x = rig.bodies[1].x;
+        if (x < -100.0f) {
+            CHECK(v.pitch > 1.0f); // closing
+        } else if (x > 100.0f) {
+            CHECK(v.pitch < 1.0f); // parting
+        }
+    }
+    CHECK(last_pan > 0.7f);
+    CHECK(loudest == doctest::Approx(400.0f / 440.0f).epsilon(0.03)); // 40 u off at its closest
+    CHECK(std::abs(loudest_x) < 60.0f);                               // (sent when it has moved 2%)
+    CHECK(rig.of(1).gain < 0.25f);
+    CHECK(rig.of(1).pitch < 0.85f);
+    CHECK(sets <= 720); // at most one a frame for it, none for the bed
+
+    // Nothing moves: nothing is sent.
+    CHECK(rig.frame().empty());
+
+    // Your throttle closed: the bed falls to the rev counter's idle, a sixth.
+    rig.bodies[0].throttle = 0.0f;
+    out = rig.frame();
+    REQUIRE(count_kind(out, EngineAction::Kind::Set, 0) == 1);
+    CHECK(rig.of(0).rpm == doctest::Approx(500.0f / 3000.0f));
+    // Its throttle too.
+    rig.bodies[1].throttle = 0.5f;
+    out = rig.frame();
+    REQUIRE(count_kind(out, EngineAction::Kind::Set, 1) == 1);
+    CHECK(rig.of(1).rpm == doctest::Approx(engine_share(0.5f, 0.0f)));
+
+    // Its engine shot out: its voice is let go, once.
+    rig.bodies[1].engine_on = false;
+    out = rig.frame();
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 1) == 1);
+    CHECK(rig.slot_of(1) < 0);
+    CHECK(rig.frame().empty());
+
+    // Your plane crashes: the bed goes too.
+    rig.bodies[0].outcome = Outcome::Crashed;
+    out = rig.frame();
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 0) == 1);
+    CHECK(rig.playing() == 0);
+}
+
+TEST_CASE("A big wave: only the nearest engine_voices are heard, with your own") {
+    Rig rig;
+    rig.bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f));
+    for (int i = 0; i < 30; ++i) {
+        // 30 enemies from 3,100 u in to 200 u, each 100 u nearer.
+        rig.bodies.push_back(flying(PlaneId::Bf109E3, 3100.0f - 100.0f * static_cast<float>(i),
+                                    300.0f, 100.0f, 180.0f, 200.0f));
+    }
+    std::vector<EngineAction> out = rig.frame();
+    CHECK(count_kind(out, EngineAction::Kind::Start) == 9);
+    CHECK(rig.playing() == 9);
+    CHECK(rig.slot_of(0) >= 0);
+    for (int b = 23; b <= 30; ++b) {
+        CHECK(rig.slot_of(b) >= 0); // the nearest 8
+    }
+    // Fewer heard: the farthest heard go.
+    rig.p.engine_voices = 2;
+    out = rig.frame();
+    CHECK(count_kind(out, EngineAction::Kind::Stop) == 6);
+    CHECK(rig.slot_of(29) >= 0);
+    CHECK(rig.slot_of(30) >= 0);
+    CHECK(rig.slot_of(28) < 0);
+    // The same world planned again gives the same voices.
+    Rig again;
+    again.bodies = rig.bodies;
+    again.p.engine_voices = 2;
+    const std::vector<EngineAction> first = again.frame();
+    REQUIRE(first.size() == 3);
+    for (const EngineAction& a : first) {
+        CHECK(again.slot_of(a.body) >= 0);
+        CHECK((a.body == 0 || a.body == 29 || a.body == 30));
+    }
+}
+
+TEST_CASE("A voice starts again when its plane's engine or recipe changes, and stops when the "
+          "plane's gone") {
+    Rig rig;
+    rig.bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f));
+    rig.bodies.push_back(flying(PlaneId::Hurricane1, 300.0f, 0.0f, 100.0f, 0.0f, 200.0f));
+    (void)rig.frame();
+    const int slot = rig.slot_of(1);
+    REQUIRE(slot >= 0);
+    // Another plane in that body (a respawn in another type): its engine, started afresh.
+    rig.bodies[1].type = static_cast<std::uint8_t>(PlaneId::Bf109E3);
+    std::vector<EngineAction> out = rig.frame();
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 1) == 1);
+    CHECK(count_kind(out, EngineAction::Kind::Start, 1) == 1);
+    CHECK(rig.slot_of(1) >= 0);
+    // Its family's recipe changed (read again): started on the new one.
+    rig.recipes.generation[static_cast<std::size_t>(EngineFamily::Db60x)]++;
+    out = rig.frame();
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 1) == 1);
+    CHECK(count_kind(out, EngineAction::Kind::Start, 1) == 1);
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 0) == 0); // the Merlin plays on
+    // Its family's recipe gone: engine-default plays it.
+    rig.recipes.recipe[static_cast<std::size_t>(EngineFamily::Db60x)] = nullptr;
+    out = rig.frame();
+    REQUIRE(count_kind(out, EngineAction::Kind::Start, 1) == 1);
+    for (const EngineAction& a : out) {
+        if (a.kind == EngineAction::Kind::Start) {
+            CHECK(a.recipe == kFallbackRecipe);
+            CHECK(a.family == EngineFamily::Db60x);
+        }
+    }
+    // No recipe at all: silent.
+    rig.recipes.recipe[kFallbackRecipe] = nullptr;
+    out = rig.frame();
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 1) == 1);
+    CHECK(rig.slot_of(1) < 0);
+    CHECK(rig.frame().empty());
+    // The world made afresh with fewer planes: the one gone is let go.
+    rig.recipes.recipe.fill(&rig.recipe);
+    (void)rig.frame();
+    REQUIRE(rig.slot_of(1) >= 0);
+    rig.bodies.resize(1);
+    out = rig.frame();
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 1) == 1);
+    CHECK(rig.playing() == 1);
+    // No flight: everything stops.
+    out.clear();
+    rig.listen.stop_all(out);
+    rig.carry_out(out);
+    CHECK(rig.playing() == 0);
+    CHECK(rig.listen.voices()[0].on == false);
+}
+
+TEST_CASE("Watching a teammate: you hear from their cockpit, your own plane by distance") {
+    Rig rig;
+    rig.bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f));
+    rig.bodies.push_back(flying(PlaneId::Hurricane1, 400.0f, 0.0f, 100.0f, 0.0f, 200.0f));
+    rig.bodies[0].outcome = Outcome::Crashed; // you're down
+    (void)rig.frame(1);
+    CHECK(rig.slot_of(0) < 0);
+    REQUIRE(rig.slot_of(1) >= 0);
+    CHECK(rig.of(1).gain == doctest::Approx(0.4f));
+    CHECK(rig.of(1).pan == 0.0f);
+    // Back in the air, watched from your own plane again: theirs by distance, yours the bed.
+    rig.bodies[0].outcome = Outcome::Flying;
+    (void)rig.frame(0);
+    CHECK(rig.of(1).gain == doctest::Approx(0.5f));
+    CHECK(rig.of(1).pan > 0.5f);
+    CHECK(rig.of(0).gain == doctest::Approx(0.4f));
+    // No plane to listen from: nothing.
+    std::vector<EngineAction> out;
+    Listener none;
+    rig.listen.plan(rig.bodies, rig.rules, none, rig.recipes, rig.p, out);
+    rig.carry_out(out);
+    CHECK(rig.playing() == 0);
+}

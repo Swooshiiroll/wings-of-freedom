@@ -220,6 +220,7 @@
 #include "game/bomb_sprites.hpp"
 #include "game/dashboard_view.hpp"
 #include "game/effects.hpp"
+#include "game/engine_sounds.hpp"
 #include "game/front_view.hpp"
 #include "game/game_dir.hpp"
 #include "game/gamepad.hpp"
@@ -2855,6 +2856,19 @@ int main(int argc, char** argv) {
                              opts.board_as != nullptr ? opts.board_as : "");
             }
         }
+        // The engines in flight (#407, design/sound.md, Engines in flight): every plane's, heard
+        // from the plane the view follows; none with no flight under the screen.
+        game::EngineSounds engine_sounds;
+        // The world's sounds pause while the game does (a menu holding the battle, or a
+        // singleplayer world waiting under the base panel or the end screens), and resume after
+        // (Audio::pause_effects, sent only as it changes).
+        bool effects_held = false;
+        const auto hold_effects = [&](bool held) {
+            if (sound_out != nullptr && held != effects_held) {
+                sound_out->pause_effects(held);
+                effects_held = held;
+            }
+        };
         Menu menu;
         menu.home = nation;
         menu.test_build = test_build;
@@ -6759,12 +6773,15 @@ int main(int argc, char** argv) {
                         break;
                     } else if (n.kind == net::JoinNews::Kind::Welcomed) {
                         // Everyone flies by the host's numbers. The fits stay until the battle's
-                        // own come (the waiting world's plane flies one).
+                        // own come (the waiting world's plane flies one). The sound's numbers
+                        // stay your own: sound is front-end only (owner, 2026-12-19, #407).
                         const std::vector<Fit> fits = tuning.rules.fits;
+                        const SoundParams own_sound = tuning.sound;
                         std::string errors;
                         if (!from_tuning(n.tuning, tuning, errors)) {
                             SDL_Log("multiplayer: the host's tuning: %s", errors.c_str());
                         }
+                        tuning.sound = own_sound;
                         tuning.rules.fits = fits;
                         tuning.rules.rederive();
                         SDL_Log("multiplayer: in, seat %d", n.seat);
@@ -7032,6 +7049,9 @@ int main(int argc, char** argv) {
 
             if (at_front || in_hangar) {
                 playing = false;
+                // No flight under these screens: no engines (#407), and nothing held.
+                engine_sounds.stop(sound_out);
+                hold_effects(false);
                 SDL_SetRenderTarget(renderer, screen.target);
                 if (at_front && opts.show_mp) {
                     // Multiplayer's screens, from samples: the mock-ups (#338).
@@ -7531,6 +7551,13 @@ int main(int argc, char** argv) {
                 drawn.push_back(i < previous.size() ? between(previous[i], world.bodies[i], alpha)
                                                     : world.bodies[i]);
             }
+            // The engines (#407): heard from the plane the view follows (yours, or the teammate
+            // you watch), as the view draws them; held while a menu holds the battle or a
+            // singleplayer world waits (the base panel, the death and end screens).
+            hold_effects(held_still || waiting);
+            const Listener listener{static_cast<int>(eye_body), xf, static_cast<float>(area.w)};
+            engine_sounds.update(sound_out, sound_library, drawn, tuning.rules, listener,
+                                 tuning.sound);
             draw_scene(renderer, xf, world, shown, drawn, you, sprites, bomb_sprites, effects,
                        tuning, marker && !opening, scene_alpha);
             if (overlay) {

@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 303> kFloats = {{
+constexpr std::array<FloatKey, 304> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -448,6 +448,9 @@ constexpr std::array<FloatKey, 303> kFloats = {{
     {nullptr, "sound.pan_edge", [](Tuning& t) -> float& { return t.sound.pan_edge; }, 0.0f, 1.0f},
     {"A twin's second engine runs this share faster than its first, so the two beat (#407)",
      "sound.twin_detune", [](Tuning& t) -> float& { return t.sound.twin_detune; }, 0.0f, 0.05f},
+    {"Your own engine in flight: the steady bed under the fight, heard from the cockpit at this "
+     "gain (#407)",
+     "sound.own_engine", [](Tuning& t) -> float& { return t.sound.own_engine; }, 0.0f, 2.0f},
     {"Damage (each plane's HP is its own, design/planes.md): the pilot's wound size, what's left "
      "at 1 HP (shares), the leak (s for a tank), collisions (u), going down (degrees/s, degrees)",
      "damage.wound_damage", [](Tuning& t) -> float& { return t.rules.damage.wound_damage; }, 0.1f,
@@ -732,7 +735,7 @@ constexpr std::array<FloatKey, 303> kFloats = {{
      5.0f},
 }};
 
-constexpr std::array<IntKey, 75> kInts = {{
+constexpr std::array<IntKey, 76> kInts = {{
     {"The SOS escort's fighters", "base.escorts",
      [](Tuning& t) -> int& { return t.rules.base.escorts; }, 0, 8},
     {"Network: the host sends the world this many times a second", "net.snapshot_hz",
@@ -866,6 +869,8 @@ constexpr std::array<IntKey, 75> kInts = {{
      "own voices on top, which effects never take",
      "sound.voice_cap", [](Tuning& t) -> int& { return t.sound.voice_cap; }, 4, 256},
     {nullptr, "sound.music_voices", [](Tuning& t) -> int& { return t.sound.music_voices; }, 1, 64},
+    {"Sound: other planes' engines heard at once, the nearest first (#407)", "sound.engine_voices",
+     [](Tuning& t) -> int& { return t.sound.engine_voices; }, 0, 32},
 }};
 
 void section(std::string& out, const char* name) {

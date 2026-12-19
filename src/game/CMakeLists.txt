@@ -6,6 +6,7 @@ add_executable(wof
   bomb_sprites.cpp
   dashboard_view.cpp
   effects.cpp
+  engine_sounds.cpp
   ground_view.cpp
   front_view.cpp
   showcase_view.cpp

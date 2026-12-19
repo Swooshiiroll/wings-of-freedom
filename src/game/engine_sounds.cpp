@@ -1,0 +1,85 @@
+#include "game/engine_sounds.hpp"
+
+#include <cstddef>
+
+namespace wof::game {
+
+EngineSounds::EngineSounds() {
+    for (int k = 0; k < kEngineFamilies; ++k) {
+        names_[static_cast<std::size_t>(k)] = family_recipe(static_cast<EngineFamily>(k));
+    }
+    names_[kFallbackRecipe] = std::string(kDefaultEngineRecipe);
+    actions_.reserve(2 * kEngineSlots);
+}
+
+void EngineSounds::read_recipes(const SoundLibrary& library) {
+    for (std::size_t k = 0; k < names_.size(); ++k) {
+        const int at = library.find(names_[k]);
+        const SoundEntry* e = at >= 0 ? &library.sounds()[static_cast<std::size_t>(at)] : nullptr;
+        // Only a loop plays as an engine; one with mistakes stays silent until it's fixed.
+        if (e == nullptr || !e->ok() || !e->parse.recipe.loop) {
+            if (recipes_.recipe[k] != nullptr) {
+                ++recipes_.generation[k];
+            }
+            recipes_.recipe[k] = nullptr;
+            continue;
+        }
+        // A changed recipe: the engines playing it start again on it.
+        if (recipes_.recipe[k] == nullptr || !(kept_[k] == e->parse.recipe)) {
+            kept_[k] = e->parse.recipe;
+            ++recipes_.generation[k];
+        }
+        recipes_.recipe[k] = &kept_[k];
+    }
+}
+
+void EngineSounds::run(Audio& audio) {
+    for (const EngineAction& a : actions_) {
+        Voice& v = voices_[static_cast<std::size_t>(a.slot)];
+        switch (a.kind) {
+        case EngineAction::Kind::Start: {
+            const auto family = static_cast<std::size_t>(a.family);
+            if (a.recipe == kFallbackRecipe && family < said_.size() && !said_[family]) {
+                SDL_Log("sound: no %s recipe to play; its engines play %s", names_[family].c_str(),
+                        names_[kFallbackRecipe].c_str());
+                said_[family] = true;
+            }
+            PlayOptions how;
+            how.seed = a.seed; // a world's sound: it pauses with the game
+            v = audio.start(audio.sound(names_[static_cast<std::size_t>(a.recipe)]), a.params, how);
+            break;
+        }
+        case EngineAction::Kind::Set:
+            audio.set(v, a.params);
+            break;
+        case EngineAction::Kind::Stop:
+            audio.stop(v);
+            break;
+        }
+    }
+    actions_.clear();
+}
+
+void EngineSounds::update(Audio* audio, const SoundLibrary& library, std::span<const Body> bodies,
+                          const Rules& rules, const Listener& listener, const SoundParams& p) {
+    if (audio == nullptr || !audio->live()) {
+        return;
+    }
+    if (!read_ || library.version() != library_seen_) {
+        read_recipes(library);
+        library_seen_ = library.version();
+        read_ = true;
+    }
+    listen_.plan(bodies, rules, listener, recipes_, p, actions_);
+    run(*audio);
+}
+
+void EngineSounds::stop(Audio* audio) {
+    if (audio == nullptr || !audio->live()) {
+        return;
+    }
+    listen_.stop_all(actions_);
+    run(*audio);
+}
+
+} // namespace wof::game

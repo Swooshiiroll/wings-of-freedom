@@ -105,7 +105,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   on voices, the intensity distances and hold time) are (start) values in the tuning file.
   - **Where:** `SoundParams` with `sound.*` keys, and `MusicParams` with `music.*` keys.
   - **Changing one:** bumps `kTuningFormat`.
-  - **The sound keys (#210, format 54; #407, format 55):**
+  - **The sound keys (#210, format 54; #407, formats 55 and 56):**
 
     | Key | Start | What |
     |---|---|---|
@@ -120,9 +120,56 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.voice_cap` | 32 | Effects playing at once; past it the quietest effect goes first |
     | `sound.music_voices` | 8 | The music's own voices, on top of `voice_cap`: effects never take them, and music past them drops its own quietest (owner, 2026-12-19) |
     | `sound.twin_detune` | 0.004 | A twin's second engine runs this share faster than its first, so the two beat (0 to 0.05; #407, owner 2026-12-19): 1.2 beats a second on a 300 Hz firing note at full throttle, slower as the throttle falls |
+    | `sound.own_engine` | 0.4 | Your own engine in flight, the bed under the fight, heard at this gain (-8 dB; 0 to 2; #407) |
+    | `sound.engine_voices` | 8 | Other planes' engines heard at once, the nearest first, with your own on top (0 to 32; #407) |
 
     The voice caps are read when the audio device opens: a change to them is heard after a
     restart. The others apply at once.
+
+### Engines in flight (#407)
+
+Every plane's engine is heard in flight (`core/engine_listen.*` plans it each frame, pure and
+unit-tested; `game/engine_sounds.*` plays the plan on `Audio`'s voices). It reads the world and the
+fits, and never changes them.
+
+- **The listener** is the plane the view follows (`main.cpp`'s `view_body`): yours, the seat's own
+  body in multiplayer; while you wait to respawn or to join, the teammate you watch; down in
+  singleplayer, your plane where it fell; landed, your plane at base. You hear from its cockpit:
+  its engine is the bed, and everything else is heard from where it is.
+- **Your own engine, the bed:** always there while the plane flies with its engine running, at
+  `sound.own_engine` (0.4), centred, with no falloff and no Doppler. It plays your fitted engine
+  (`Rules::fits[body.fit]`, `engine_sound`) with its rpm factor, prop beat and twin beat, at your
+  throttle's rpm share (`engine_share`). Kept under the action, so guns, hits and planes passing
+  close cut through it.
+- **Every other plane** (enemies, escorts, bombers, teammates, bots) plays its own engine's recipe
+  by its own fit (a plane with no fit of its type, its type's as built):
+  - panned by where the view draws it (`ViewXf::at`, `sound_pan`);
+  - quieter with distance and height apart (`sound_gain`);
+  - its pitch moved by Doppler from the closing speed (`doppler_ratio`): each plane's velocity is
+    its airspeed along its flight path (a falling plane's course and dive, a stalled one's sink),
+    so a climb is heard at the plane's airspeed, not at the squeezed height it gains (Height in
+    `design/planes.md`);
+  - a twin's two engines beat (`sound.twin_detune`).
+- **Which are heard:** of the planes flying with their engines running and in range, the nearest
+  `sound.engine_voices` (8), so the loudest. Ranked by heard loudness; one already heard counts
+  25% louder (2 dB), so two at nearly the same distance don't trade a voice back and forth; one not
+  yet heard starts only from 1/256 (-48 dB); equals go by body. Past `sound.voice_cap` the mixer
+  drops the quietest effect, as ever.
+- **Changes are sent** only when they've moved enough: the gain by 2%, the pan by 0.01, the pitch
+  and rpm share by 0.1%, the tune at any change. Each frame costs a pass over the bodies (a
+  distance each), a sort of those in range, and at most one command a heard plane.
+- **A plane whose engine or recipe changes** (another plane in its body, a recipe read again)
+  starts again on it. A family with no recipe plays `engine-default`, logged once.
+- **Stopping:** a stopped engine (shot out, burned out, out of fuel: `engine_on` false), and a
+  plane crashed, landed or gone, is let go over its recipe's releases. Coughing, seizing and
+  windmilling come in phase 4.
+- **Pausing** (`Audio::pause_effects`): the effects pause while a menu holds the battle (the pause
+  menu, Options, Training Options) and while a singleplayer world waits (the base panel, the death
+  and end screens), and resume as it flies on. A network game never pauses: its engines play on
+  under its menus.
+- **Where engines play:** the battle, the training range (its drones have none), the run's opening
+  and co-op (each client hears its own world). The title, the hangar (the multiplayer Hangar too,
+  its battle going on unheard) and the save slots have none. Tool modes open no device.
 
 ## Interactions
 
@@ -375,6 +422,8 @@ voice sine                   # a turbo: rises faster than the crank
 | Recipes | `core/sound_recipe.*` | The recipe text format, with errors by line number. Pure: the front end reads the files. (`wof-sound`) |
 | Sound space | `core/sound_space.*` | Pan, loudness by distance and height, Doppler and muffling, as pure maths; `SoundParams`; an engine's rpm share (`engine_share`). (`wof-sound`) |
 | Engine sounds | `core/engine_sound.*` | Every plane and engine step's real engine, family, rated rpm, prop and engines (#407, `design/sound_engines.md`); its recipe's name, its rpm factor, its blade-pass and its `EngineTune` for a continuous voice. Reads the planes and fits, never changes them. (`wof-sound`) |
+| Engines in flight | `core/engine_listen.*` | Which planes' engines are heard and how (#407, Engines in flight): the listener, the bed, the heard planes, each one's `VoiceParams`, and the voices' starts, sets and stops as a plan. Pure. (`wof-sound`) |
+| Engine voices | `game/engine_sounds.*` | Plays the plan on `Audio`'s voices, one a heard plane; reads the engine recipes from the library (`wof-sound`) |
 | Mixer | `core/mixer.*` | The voice pools, the effects and music buses, the volumes (squared, `volume_gain`), the mute, the background fade and pausing the effects; the commands that drive it from the main thread (`MixerCommand`) and which may be thinned (`thin_commands`). Pure; `mix()` allocates nothing and takes no lock, as SDL's audio thread calls it. (`wof-sound`) |
 | Audio ring | `core/spsc_ring.hpp` | A fixed-size lock-free queue for one writer and one reader, the main thread's way to the audio thread and back. (`wof-sound`) |
 | Sound sheet | `core/sound_sheet.*` | `--sound-sheet`'s and `--ref-sheet`'s pure parts: a sound's WAV bytes, reading a WAV back (`read_wav`), its numbers, its pulse and its picture. (`wof-sound`) |

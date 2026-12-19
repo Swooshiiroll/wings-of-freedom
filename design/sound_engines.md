@@ -220,7 +220,7 @@ step 0 and every engine step of every ladder its row, and nothing else (`tests/t
 |  | 1 | DB 601E | DB 60x | 2,700 | 3 | 0.645 | 87.1 | 1.04 |
 |  | 2 | DB 601E | DB 60x | 2,700 | 3 | 0.645 | 87.1 | 1.04 |
 | fw190a3 | 0 | BMW 801D-2 | BMW 801 | 2,450 | 3 | 0.543 | 66.5 | 0.91 |
-|  | 1 | BMW 801D-2 | BMW 801 | 2,450* | 3 | 0.543 | 66.5 | 0.91 |
+|  | 1 | BMW 801D-2 | BMW 801 | 2,700 (owner) | 3 | 0.543 | 73.3 | 1.00 |
 |  | 2 | DB 603A | DB 60x | 2,700 | 3 | 0.517* | 69.8 | 1.04 |
 | bf110c (twin) | 0 | DB 601A | DB 60x | 2,400 | 3 | 0.645 | 77.4 | 0.92 |
 |  | 1 | DB 601N | DB 60x | 2,600 | 3 | 0.645 | 83.8 | 1.00 |
@@ -295,7 +295,8 @@ step 0 and every engine step of every ladder its row, and nothing else (`tests/t
 - **The R-2800's 0.5 reduction** (Double Wasp, Facts).
 - **The V-1650-3's and -7's 0.479** (Merlin two-stage, Facts), and **p51b's step 4** named the
   V-1650-3: its ladder's +25 LB, the RAF Mustang III's boost, read as the V-1650-3's (it plays
-  exactly as the Merlin 100 before it, so the name is all that's in doubt).
+  exactly as the Merlin 100 before it, so the name is all that's in doubt; the owner keeps it,
+  question 13).
 - **The Merlin XX's 0.42** on the Hurricane IIC and spitfire1's step 2 (the bomber Merlins'
   gear; a fighter XX's not found).
 - **The Jumo 210's 0.645** (given as 1:1.55 or 1:1.63), **the Jumo 213's 0.417, the DB 603A's
@@ -303,8 +304,10 @@ step 0 and every engine step of every ladder its row, and nothing else (`tests/t
   2,400 and 3,000).
 - **The Mercury VIII's, VIIIA's and IX's 2,750 rpm** and **the Hercules XI's and VI's 2,800**
   (only the VI-S's and the II's ratings found).
-- **fw190a3's step 1 at 2,450 rpm:** its 1.42 ata clearance (late 1942) may have come with
-  2,700, the A-8's figure.
+
+**The owner's choice** (2026-12-19, question 12): fw190a3's step 1, the BMW 801D-2 cleared to
+1.42 ata in October 1942, plays at **2,700 rpm,** its take-off and emergency rating
+(`design/planes/fw190a3.md`), against step 0's de-rated 2,450.
 
 ## Splits and merges
 
@@ -536,8 +539,8 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
 
 ### 11. BMW 801
 
-- **Planes:** fw190a3, fw190a8, fw190f8 (801D-2); fits fw190a3 1 (1.42 ata: same), fw190a8 1-2
-  (GM-1, 801 TS), fw190f8 1 (801 TS).
+- **Planes:** fw190a3, fw190a8, fw190f8 (801D-2); fits fw190a3 1 (1.42 ata: 2,700 rpm, the
+  owner's choice), fw190a8 1-2 (GM-1, 801 TS), fw190f8 1 (801 TS).
 - **Facts** [17]: 14-cylinder two-row radial, 156 x 156 mm, 41.8 L, 2,700 rpm (de-rated 2,450
   until October 1942, `design/planes/fw190a3.md`). Two-speed supercharger. A 12-blade cooling fan
   (10 on early engines) at 1.72 times crank speed (3.17 times the prop's), so the prop turns at
@@ -835,15 +838,18 @@ recording implies, as its plane (factor, prop and twin), 3 s with the last 2 pic
 9. The jet's throttle? **Its own idle share** (answer 9).
 10. Recordings with no free licence? **Left out;** free licences only (answer 10).
 
-**Open** (from the recipes, #407):
+**Answered** (the owner, 2026-12-19, from the recipes, #407):
 
-11. **Prop fits that change nothing:** bf109b's HAMILTON PROPELLER is 2 blades for 2 (metal for
-    wooden), and p47d's PADDLE-BLADE PROP 4 for 4, so their blade-pass, and their sound, don't
-    change. Leave them so, or should a prop fit change something else (the prop voice's loudness
-    or tone)?
-12. **fw190a3's step 1** (BMW 801D-2 at 1.42 ata): 2,450 rpm, as its step 0, or 2,700?
-13. **p51b's step 4** is named the V-1650-3 (the RAF's +25 lb Mustang III); it plays exactly as
-    the step before. Keep the name, or name it as step 3's Merlin 100?
+11. **Prop fits that change nothing** (bf109b's HAMILTON PROPELLER, 2 blades for 2; p47d's
+    PADDLE-BLADE PROP, 4 for 4)? **Left as they are:** the real blade count and gearing didn't
+    change, so neither does the beat.
+12. **fw190a3's step 1** (BMW 801D-2 at 1.42 ata): 2,450 rpm or 2,700? **2,700,** its take-off and
+    emergency rating (the table above).
+13. **p51b's step 4,** named the V-1650-3 (the RAF's +25 lb Mustang III), playing as the step
+    before? **The name stays.**
+
+**Open** (from the recipes, #407; for the owner's ear in the test build):
+
 14. **The twin's beat:** `sound.twin_detune` 0.004 beats 1.2 times a second at full throttle on a
     300 Hz note. By ear on the board.
 15. **Loudness:** the new recipes are about 5.6 dB quieter in RMS than `engine-default` (-17.7

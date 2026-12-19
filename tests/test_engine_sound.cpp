@@ -131,6 +131,10 @@ TEST_CASE("The owner's splits: each fit step sounds as its own real engine") {
     CHECK(fam(PlaneId::F6F3, 0) == EngineFamily::DoubleWasp);
     // The Fw 190A-3's DB 603A trial.
     CHECK(fam(PlaneId::Fw190A3, 2) == EngineFamily::Db60x);
+    // Its step 1, cleared to 1.42 ata, at its take-off and emergency 2,700 rpm against step 0's
+    // de-rated 2,450 (owner, 2026-12-19).
+    CHECK(engine_entry(PlaneId::Fw190A3, 0)->sound.rpm == 2450);
+    CHECK(engine_entry(PlaneId::Fw190A3, 1)->sound.rpm == 2700);
     CHECK(fam(PlaneId::F22A, 0) == EngineFamily::Jet);
 }
 

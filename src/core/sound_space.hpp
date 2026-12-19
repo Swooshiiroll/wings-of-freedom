@@ -36,8 +36,14 @@ struct SoundParams {
     // the two beat as unsynchronised twins do: 0.004 beats 1.2 times a second on a 300 Hz firing
     // note at full throttle, and slower as the throttle falls.
     float twin_detune = 0.004f;
+    // Your own engine in flight (#407): a steady bed under the fight, heard from the cockpit at
+    // this gain (0.4, -8 dB), so guns, hits and planes passing close cut through it.
+    float own_engine = 0.4f;
     // Effects playing at once, at most; past it the quietest (and so the farthest) go first.
     int voice_cap = 32;
+    // Other planes' engines heard at once (#407): the nearest, so the loudest, this many (up to
+    // core/engine_listen.hpp's kMaxEngineVoices), with your own on top.
+    int engine_voices = 8;
     // The music's own voices on top, which effects never take (owner, 2026-12-19); past them the
     // music drops its own quietest note.
     int music_voices = 8;

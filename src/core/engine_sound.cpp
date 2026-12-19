@@ -109,7 +109,8 @@ constexpr std::array kEntries{
     at(P::Bf109F4, 1, "DB 601E", F::Db60x, 2700, 3, 6450),
     at(P::Bf109F4, 2, "DB 601E", F::Db60x, 2700, 3, 6450),
     at(P::Fw190A3, 0, "BMW 801D-2", F::Bmw801, 2450, 3, 5430),
-    at(P::Fw190A3, 1, "BMW 801D-2", F::Bmw801, 2450, 3, 5430),
+    // 1.42 ata: cleared for 2,700 rpm, take-off and emergency (owner's choice, 2026-12-19).
+    at(P::Fw190A3, 1, "BMW 801D-2", F::Bmw801, 2700, 3, 5430),
     at(P::Fw190A3, 2, "DB 603A", F::Db60x, 2700, 3, 5170),
     at(P::Bf110C, 0, "DB 601A", F::Db60x, 2400, 3, 6450),
     at(P::Bf110C, 1, "DB 601N", F::Db60x, 2600, 3, 6450),
