@@ -5,6 +5,17 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Stick layout: Classic or Twin stick** (#399): a Controller page row, just below the pad
+  choice. Classic (the default) is as before: the left stick turns and dives and climbs, the
+  right stick's forward/back throttles. Twin stick: the left stick turns and its forward/back is
+  the throttle (forward opens it); the right stick's forward/back dives and climbs, its
+  left/right unused, so a full turn and a full dive go together. The pitch stick keeps all its
+  rules wherever it is (the nose follows it, centred is let go, Invert, Dead zone and Stick
+  response); the throttle stays straight. Saved as `pad_layout`; Reset buttons leaves it. The
+  page's stick captions follow the layout, and the lit row shows its hint. `--stick-layout
+  classic|twin` sets it for a shot. The Controller page's key line moves down to clear its 21
+  rows, and a row's value that would run into its label drops the spaces inside its arrows
+  (`<TWIN STICK>`; Stick response's `<STRAIGHT>` overlapped its label before).
 - **Height chevrons, part of the Targeting Aid** (#394): a pair of chevrons, `>  plane  <`, on
   every plane within your guns' reach (and Training's drones) slides up and down its sides to mark
   where you are against it: low when it's above you, high when below, at the middle when level,

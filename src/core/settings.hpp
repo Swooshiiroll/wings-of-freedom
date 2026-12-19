@@ -94,7 +94,8 @@ bool parse_auto_targeting(std::string_view text, AutoTargeting& out) noexcept;
 [[nodiscard]] const char* cockpit_mode_name(CockpitMode m) noexcept; // "full", "looks", "off"
 bool parse_cockpit_mode(std::string_view text, CockpitMode& out) noexcept;
 
-// A pad's buttons for the actions, a PadButton each, -1 for none. The sticks keep their jobs.
+// A pad's buttons for the actions, a PadButton each, -1 for none. The sticks keep their jobs, in
+// one of two layouts (StickLayout, #399).
 using PadBindings = std::array<std::int8_t, kActions>;
 [[nodiscard]] PadBindings default_pad_buttons() noexcept;
 // Whether an action takes a pad button (the stick actions don't).
@@ -105,11 +106,18 @@ using PadBindings = std::array<std::int8_t, kActions>;
 enum class DeadZone : std::uint8_t { None, Small, Medium, Large };
 inline constexpr int kDeadZones = 4;
 enum class StickResponse : std::uint8_t { Curved, Straight };
+// Which stick does what (#399, owner 2026-12-18). Classic: the left stick turns and dives and
+// climbs, the right stick's forward/back is the throttle. Twin stick: the left stick turns and
+// its forward/back is the throttle (forward opens it); the right stick's forward/back dives and
+// climbs, and its left/right does nothing.
+enum class StickLayout : std::uint8_t { Classic, Twin };
+inline constexpr int kStickLayouts = 2;
 
 struct PadSettings {
     bool invert = false; // forward climbs
     DeadZone dead_zone = DeadZone::Small;
     StickResponse response = StickResponse::Curved;
+    StickLayout layout = StickLayout::Classic;
     std::string name; // which pad is yours; empty: the first one connected
     PadBindings buttons = default_pad_buttons();
 

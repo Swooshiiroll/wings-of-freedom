@@ -159,7 +159,15 @@ inline constexpr std::array<Action, 14> kPadActions{
     Action::TightTurn,      Action::NextTarget,    Action::ZoomIn,     Action::ZoomOut,
     Action::AimForgiveness, Action::AutoTargeting, Action::Extinguish, Action::Sos,
     Action::NextWave,       Action::RadarRange};
-enum ControllerRow : int { kPadRow, kPadInvert, kPadDeadZone, kPadResponse, kPadFirstAction };
+// The stick layout's row sits just below the pad's (#399).
+enum ControllerRow : int {
+    kPadRow,
+    kPadLayout,
+    kPadInvert,
+    kPadDeadZone,
+    kPadResponse,
+    kPadFirstAction
+};
 inline constexpr int kPadReset = kPadFirstAction + static_cast<int>(kPadActions.size());
 inline constexpr int kPadBack = kPadReset + 1;
 inline constexpr int kPadRows = kPadBack + 1;
@@ -257,10 +265,16 @@ struct MenuLayout {
 [[nodiscard]] MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training = false,
                                      bool preflight = false, bool foe_choice = false) noexcept;
 
-// A row's value is shown as "< value >" at its right end, in 8 px characters. The way a click at
-// `px` steps it: back (-1) on the "<", else on (1). `value_chars` is the value's length, 0 for a
-// row with none.
-[[nodiscard]] int arrow_dir(const MenuLayout& l, int value_chars, float px) noexcept;
+// A row's value is shown as "< value >" at its right end, in 8 px characters, or "<value>" when
+// `tight` (value_tight). The way a click at `px` steps it: back (-1) on the "<", else on (1).
+// `value_chars` is the value's length, 0 for a row with none.
+[[nodiscard]] int arrow_dir(const MenuLayout& l, int value_chars, float px,
+                            bool tight = false) noexcept;
+
+// Whether a Controller row's "< value >" would run into its label, both `*_chars` long in 8 px
+// characters, on a row `row_w` wide with 4 px in at each end and a character's gap between: then
+// it's drawn "<value>", the spaces inside its arrows dropped (owner, 2026-12-18, #399).
+[[nodiscard]] bool value_tight(int label_chars, int value_chars, float row_w) noexcept;
 
 // The row (and key column) under a view position; row -1 if none.
 struct MenuHit {

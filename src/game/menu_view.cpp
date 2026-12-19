@@ -348,6 +348,10 @@ void controller_row(const Menu& m, const Settings& s, int i, std::string& label,
         value = m.pads.empty() ? "NO PAD CONNECTED"
                                : m.pads[static_cast<std::size_t>(m.pad)].substr(0, 18);
         break;
+    case kPadLayout: // (#399)
+        label = "Stick layout";
+        value = s.pad.layout == StickLayout::Twin ? "Twin stick" : "Classic";
+        break;
     case kPadInvert:
         label = "Invert dive/climb";
         value = s.pad.invert ? "On" : "Off";
@@ -521,6 +525,18 @@ int menu_value_chars(const Menu& m, const Settings& s, int row) {
     return static_cast<int>(value.size());
 }
 
+bool menu_value_tight(const Menu& m, const Settings& s, int row) {
+    if (m.page != MenuPage::Controller || row < 0 || row >= menu_rows(m)) {
+        return false; // only the Controller page's rows tighten (#399)
+    }
+    std::string label;
+    std::string value;
+    row_text(m, s, row, label, value);
+    return !value.empty() &&
+           value_tight(static_cast<int>(label.size()), static_cast<int>(value.size()),
+                       menu_layout(m, 480, 270).w);
+}
+
 void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponParams& weapons,
                int view_w, int view_h) {
     if (m.page == MenuPage::Closed) {
@@ -541,6 +557,13 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
         page.buttons = s.pad.buttons;
         page.tabs = true; // the Controls page's tab (#358): the tabs are its title
         page.on_tabs = m.on_tabs;
+        // The stick layout (#399): the sticks' captions, and its row's hint while it's lit.
+        page.layout = s.pad.layout;
+        if (!m.on_tabs && !m.capturing && m.row == kPadLayout) {
+            page.row_hint = s.pad.layout == StickLayout::Twin
+                                ? "Left turns and throttles, right pitches"
+                                : "Left stick flies, right stick throttle";
+        }
         for (int i = 0; i < rows; ++i) {
             ControllerRow row;
             row_text(m, s, i, row.label, row.value);

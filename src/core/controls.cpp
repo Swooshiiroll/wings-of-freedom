@@ -75,14 +75,19 @@ InputCommand pad_command(const PadState& pad, const PadSettings& s) noexcept {
         return b && pad.down(*b);
     };
     InputCommand c;
+    // The layout (#399): Classic pitches on the left stick and throttles on the right; Twin stick
+    // swaps those two. The left stick turns in both, and the right stick's left/right is unused.
+    const bool twin = s.layout == StickLayout::Twin;
+    const float pitch_stick = twin ? pad.right_y : pad.left_y;
+    const float throttle_stick = twin ? pad.left_y : pad.right_y;
     c.turn = as_axis(shape_stick(pad.left_x, s.dead_zone, s.response));
     // Forward dives, as Up does, unless inverted.
-    const float pitch = shape_stick(pad.left_y, s.dead_zone, s.response);
+    const float pitch = shape_stick(pitch_stick, s.dead_zone, s.response);
     c.pitch = as_axis(s.invert ? -pitch : pitch);
     // The nose goes where the stick is held, as the bank does (owner, 2026-12-10).
     c.pitch_follows = c.pitch != 0;
-    // The throttle is a rate: half the stick, half as fast.
-    c.throttle = as_axis(-shape_stick(pad.right_y, s.dead_zone, StickResponse::Straight));
+    // The throttle is a rate: half the stick, half as fast; forward opens it.
+    c.throttle = as_axis(-shape_stick(throttle_stick, s.dead_zone, StickResponse::Straight));
     c.guns = held(Action::Guns);
     c.cannons = held(Action::Cannons);
     c.heavy = held(Action::Heavy);

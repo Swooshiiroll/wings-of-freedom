@@ -173,6 +173,9 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         s.pad.name = m.pads[static_cast<std::size_t>(m.pad)];
         return true;
     }
+    case kPadLayout:
+        s.pad.layout = cycled(s.pad.layout, kStickLayouts, dir);
+        return true;
     case kPadInvert:
         s.pad.invert = !s.pad.invert;
         return true;
@@ -843,14 +846,23 @@ MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir) {
     return select(m, s);
 }
 
-int arrow_dir(const MenuLayout& l, int value_chars, float px) noexcept {
+int arrow_dir(const MenuLayout& l, int value_chars, float px, bool tight) noexcept {
     constexpr float kChar = 8.0f;
     if (value_chars <= 0) {
         return 1;
     }
-    // "< " and " >" round the value, 6 px in from the row's end (the front end draws it so).
-    const float left = l.x + l.w - static_cast<float>(value_chars + 4) * kChar - 6.0f;
-    return px >= left - kChar && px < left + 2.0f * kChar ? -1 : 1;
+    // "< " and " >" round the value, or "<" and ">" when tight, 6 px in from the row's end (the
+    // front end draws it so).
+    const int arrows = tight ? 2 : 4;
+    const float left = l.x + l.w - static_cast<float>(value_chars + arrows) * kChar - 6.0f;
+    const float reach = tight ? kChar : 2.0f * kChar;
+    return px >= left - kChar && px < left + reach ? -1 : 1;
+}
+
+bool value_tight(int label_chars, int value_chars, float row_w) noexcept {
+    constexpr float kChar = 8.0f;
+    // The label, a character's gap, and "< value >", inside the row's 4 px at each end.
+    return static_cast<float>(label_chars + 1 + value_chars + 4) * kChar > row_w - 8.0f;
 }
 
 MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training, bool preflight,

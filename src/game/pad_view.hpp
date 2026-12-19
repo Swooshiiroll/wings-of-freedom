@@ -30,6 +30,8 @@ struct ControllerPage {
     PadBindings buttons = default_pad_buttons(); // for the picture's words
     bool tabs = false;    // the Controls page's tab (#358): its tabs, drawn over it, are the title
     bool on_tabs = false; // the cursor on the tabs
+    StickLayout layout = StickLayout::Classic; // the sticks' captions (#399)
+    std::string row_hint; // the lit row's hint, in place of the keys; "" for the keys
 };
 
 void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_w, int view_h);
