@@ -186,8 +186,8 @@ struct LanGame {
 };
 
 // Join's saved servers (#388, owner 2026-12-18): a name of your choosing and an address, kept in
-// multiplayer.txt in the order you added them. The LAN list is hidden for now (its network side,
-// net::LanSearch's broadcast, is kept for when it comes back).
+// servers.txt (owner: a file of their own) in the order you added them. The LAN list is hidden for
+// now (its network side, net::LanSearch's broadcast, is kept for when it comes back).
 struct SavedServer {
     std::string name;    // the slot-name rules (FieldKind::Name), never empty
     std::string address; // as typed: an IPv4 address or a host name, with :port

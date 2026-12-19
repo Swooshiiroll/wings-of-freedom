@@ -705,7 +705,10 @@ bool Client::join(const Address& to, const Player& me, std::string version, std:
     leave();
     m.end();
     ENetAddress address;
-    if (enet_address_set_host(&address, to.host.c_str()) != 0) {
+    // An IPv4 address is read as one, never asked of DNS (Windows' resolver may try); only a host
+    // name (the command line's --join NAME) is looked up here, waiting (#388).
+    if (enet_address_set_host_ip(&address, to.host.c_str()) != 0 &&
+        enet_address_set_host(&address, to.host.c_str()) != 0) {
         return false;
     }
     address.port = to.port;

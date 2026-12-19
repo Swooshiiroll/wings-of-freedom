@@ -91,7 +91,7 @@ struct MpFront {
     LobbySettings settings;              // Host setup's
     int host_row = kHostMode;            // the first row (#361)
     std::string version; // this game's: a server of another version is greyed in the list
-    // Join's saved servers (#388) in the order added, each with its status; the one lit (-1 with
+    // Join's saved servers (#388) in the order added, each with its status; the one lit (0 with
     // none), the first shown.
     std::vector<ServerRow> servers;
     int join_row = 0;
@@ -187,7 +187,7 @@ enum class MpAction : std::uint8_t {
     OpenLobby,    // host a game with `settings`
     Join,         // join `joining`, with `password`
     Refresh,      // ask the saved servers again, at once
-    ServersSaved, // a saved server added, changed or removed: keep them (multiplayer.txt, #388)
+    ServersSaved, // a saved server added, changed or removed: keep them (servers.txt, #388)
     CancelJoin,   // stop joining
     Ready,        // Ready, or not
     Start,        // the host starts the battle now
@@ -260,7 +260,7 @@ void mp_to_join(MpFront& f) noexcept;
 void mp_to_lobby(MpFront& f) noexcept;
 void mp_joining(MpFront& f, std::string address, std::string host);
 void mp_notice(MpFront& f, std::string title, std::string why, std::string advice, MpPage back);
-// Join's saved servers (#388): set from multiplayer.txt (all ASKING, the lit one kept in range),
+// Join's saved servers (#388): set from servers.txt (all ASKING, the lit one kept in range),
 // and back out to keep them.
 void mp_set_servers(MpFront& f, const std::vector<SavedServer>& servers);
 [[nodiscard]] std::vector<SavedServer> mp_saved_servers(const MpFront& f);
@@ -372,7 +372,8 @@ inline constexpr int kMpListShown = 5; // the most saved servers the list shows 
 // The mouse at a view point: lights what's under it; a click (`clicks` 2 for a double) does it.
 MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const LobbyView& lobby,
                   int view_w, int view_h);
-// The wheel: on the GAME RULES page the list scrolls `notches` lines, as the slot's page (#361).
+// The wheel: on the GAME RULES page the list scrolls `notches` lines, as the slot's page (#361);
+// on Join, its saved servers, the lit one staying lit (#388).
 void mp_wheel(MpFront& f, int notches, const LobbyView& lobby);
 
 } // namespace wof

@@ -377,7 +377,7 @@ void remove_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
 // A game with a password: ENTER PASSWORD (owner, 2026-12-18, #388: no name, as a saved server's
 // could read HARRIER'S'S).
 void password_dialog(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
-    join_screen(r, m, w, h, false);
+    join_screen(r, m, w, h, false, false); // (its keys are the box's)
     const SDL_FRect b = dialog(r, w, h, 260.0f, 90.0f);
     centred(r, b.x, b.w, b.y + 8.0f, "ENTER PASSWORD", kTitle);
     field_box(r, rect(mp_password_field(w, h)), m.password, true, caret);
@@ -388,7 +388,7 @@ void password_dialog(SDL_Renderer* r, const MpSample& m, int w, int h, bool care
 }
 
 void joining_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
-    join_screen(r, m, w, h, false);
+    join_screen(r, m, w, h, false, false); // (its keys are the box's)
     const SDL_FRect b = dialog(r, w, h, 260.0f, 64.0f);
     centred(r, b.x, b.w, b.y + 8.0f, "JOINING " + fit_text(m.dialog_host, 22) + "...", kTitle);
     centred(r, b.x, b.w, b.y + 22.0f, "Waiting for the host's answer.", kDim);
@@ -407,7 +407,7 @@ void notice_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
     case MpScreen::Password:
     case MpScreen::Join:
     default:
-        join_screen(r, m, w, h, false);
+        join_screen(r, m, w, h, false, false); // (its keys are the box's)
         break;
     }
     const SDL_FRect b = dialog(r, w, h, 340.0f, 84.0f);

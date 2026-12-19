@@ -196,26 +196,26 @@ MpAction server_input(MpFront& f, MenuInput in) {
             f.server_row = in == MenuInput::Left && ok ? kServerOk : kServerBack;
         }
         return MpAction::None;
-    case MenuInput::Select:
-        switch (f.server_row) {
-        case kServerName:
-            f.server_row = kServerAddress;
-            return MpAction::None;
-        case kServerAddress: // on to OK, or back to a line that isn't usable yet
-            f.server_row = ok                         ? static_cast<int>(kServerOk)
-                           : !field_ok(f.server_name) ? static_cast<int>(kServerName)
-                                                      : static_cast<int>(kServerAddress);
-            return MpAction::None;
-        case kServerOk:
-            return server_save(f);
-        default: // BACK
-            f.page = MpPage::Join;
-            return MpAction::None;
-        }
     case MenuInput::Clear: // (Delete is a key binding's, not a line's)
         return MpAction::None;
+    case MenuInput::Select:
+        break; // below
     }
-    return MpAction::None;
+    switch (f.server_row) {
+    case kServerName:
+        f.server_row = kServerAddress;
+        return MpAction::None;
+    case kServerAddress: // on to OK, or back to a line that isn't usable yet
+        f.server_row = ok                         ? static_cast<int>(kServerOk)
+                       : !field_ok(f.server_name) ? static_cast<int>(kServerName)
+                                                  : static_cast<int>(kServerAddress);
+        return MpAction::None;
+    case kServerOk:
+        return server_save(f);
+    default: // BACK
+        f.page = MpPage::Join;
+        return MpAction::None;
+    }
 }
 
 // REMOVE <NAME>?: YES takes the server lit off the list; NO (lit as it opens) or Esc keeps it.
@@ -1792,11 +1792,10 @@ void mp_wheel(MpFront& f, int notches, const LobbyView& lobby) {
     if (f.page == MpPage::Rules) {
         rules_wheel(f.rules_page, lobby_rules_ctx(lobby), lobby.rules, notches, f.rules_area);
     } else if (f.page == MpPage::Join) {
-        // Join's saved servers scroll (#388, owner 2026-12-18), the lit one kept on screen.
+        // Join's saved servers scroll (#388, owner 2026-12-18); the lit one stays lit, out of
+        // sight or not (as GAME RULES', owner), and the keys bring it back into view.
         const int n = server_count(f);
         f.join_top = std::clamp(f.join_top + notches, 0, std::max(0, n - kMpListShown));
-        f.join_row = std::clamp(f.join_row, f.join_top,
-                                std::max(f.join_top, std::min(n, f.join_top + kMpListShown) - 1));
     }
 }
 

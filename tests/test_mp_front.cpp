@@ -577,7 +577,7 @@ TEST_CASE("An answer is heard by every server asked where it came from, and no o
                            games()[0]) == 1);
 }
 
-TEST_CASE("The mouse wheel scrolls Join's list, the lit server kept on screen") {
+TEST_CASE("The mouse wheel scrolls Join's list; the lit server stays lit, out of sight or not") {
     MpFront f = at_menu();
     std::vector<SavedServer> many;
     for (int i = 0; i < 12; ++i) {
@@ -589,16 +589,22 @@ TEST_CASE("The mouse wheel scrolls Join's list, the lit server kept on screen") 
     REQUIRE(f.join_row == 0);
     mp_wheel(f, 3, {});
     CHECK(f.join_top == 3);
-    CHECK(f.join_row == 3); // pushed down with the list
+    CHECK(f.join_row == 0); // scrolled out of sight, still the one JOIN, EDIT and REMOVE take
     mp_wheel(f, 50, {});
     CHECK(f.join_top == 12 - kMpListShown); // to the end, no further
-    CHECK(f.join_row == f.join_top);
-    f.join_row = 11;
-    mp_wheel(f, -2, {});
-    CHECK(f.join_top == 12 - kMpListShown - 2);
-    CHECK(f.join_row == f.join_top + kMpListShown - 1); // pulled up with the list
+    CHECK(f.join_row == 0);
+    // A key brings it back into view.
+    key(f, MenuInput::Down);
+    CHECK(f.join_row == 1);
+    CHECK(f.join_top == 1);
     mp_wheel(f, -50, {});
     CHECK(f.join_top == 0);
+    CHECK(f.join_row == 1);
+    // A click on a row in view lights it.
+    mp_wheel(f, 4, {});
+    const MpBox fifth = mp_join_game(kW, 0); // the first shown: BOX 4
+    mp_point(f, mid_x(fifth), mid_y(fifth), true, 1, {}, kW, kH);
+    CHECK(f.join_row == 4);
     // A short list doesn't scroll.
     MpFront g = at_menu();
     open_join(g);
