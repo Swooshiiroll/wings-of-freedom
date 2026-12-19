@@ -38,6 +38,9 @@ struct LookParams {
     // After a crash of yours the death screen waits this long, the battle going on, so you see your
     // plane burning on the ground (design/crash_sites.md, Your crash and the death screen).
     float death_wait_s = 1.5f;
+    // The height chevrons (#394, core/height_aid.hpp) reach the ends of a plane's sides at this
+    // height apart: about 5,000 ft.
+    float height_aid_full_u = 100.0f;
 
     friend constexpr bool operator==(const LookParams&, const LookParams&) = default;
 };
@@ -141,7 +144,9 @@ struct Tuning {
 // pick_turn_u, break_s); and the bots' own collision look-ahead, the same at every level
 // (bots.avoid_share); finishing their shot before a break (bots.shot_deg); and the cone of their
 // tail (bots.tail_deg).
-inline constexpr int kTuningFormat = 52;
+// 53 (#394): the targeting aid's height chevrons reach the ends of a plane's sides at
+// look.height_aid_full_u apart.
+inline constexpr int kTuningFormat = 53;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.
