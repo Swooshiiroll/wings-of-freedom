@@ -624,7 +624,8 @@ TEST_CASE("Aiming, a player's game has the others where they are at its own plan
     for (int t = 0; t < 60; ++t) {
         static_cast<void>(c.tick(InputCommand{}, r));
     }
-    const Body& capped = c.aim_world(r).bodies[2];
+    const World later = c.aim_world(r);
+    const Body& capped = later.bodies[2];
     CHECK(capped.heading_deg ==
           doctest::Approx(46.0f + 0.5f * static_cast<float>(ClientSync::kAimAheadTicks))
               .epsilon(0.001));
