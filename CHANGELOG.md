@@ -5,6 +5,15 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+## [0.1.1-1] - 2026-12-19
+
+- **The runway pop-up's pad button** (#403; owner, 2026-12-19, "The SOS banner has a texture
+  error"). With the pad used last, the RUNWAY CLOSED pop-up's `HOLD <button>: SOS` drew the pad
+  button's token, a byte from 0x80, through SDL's debug font, which showed it as a checkered box.
+  `draw_text_block` and `draw_text_centred` now draw through `game::ui::text`, as the menus do, so
+  the token is drawn as the button's picture, and they measure lines with `ui::width_of`.
+  Keyboard text draws as before: the pop-up's shot is byte-identical.
+
 ## [0.1.1] - 2026-12-19
 
 - **Stick layout: Classic or Twin stick** (#399): a Controller page row, just below the pad
