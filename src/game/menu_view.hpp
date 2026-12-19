@@ -17,6 +17,8 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
 
 // How many characters a row's value has (0 for none), to find its arrows (core/menu.hpp).
 [[nodiscard]] int menu_value_chars(const Menu& m, const Settings& s, int row);
+// Whether a row's value is drawn "<value>", its arrows tight (core/menu.hpp, value_tight; #399).
+[[nodiscard]] bool menu_value_tight(const Menu& m, const Settings& s, int row);
 
 // A scancode's name for the player's keyboard layout, or "-" for none.
 [[nodiscard]] std::string key_label(int scancode);

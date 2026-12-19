@@ -50,8 +50,8 @@ owner wants a pad to do everything the keyboard does, with a layout of their own
   is. Unknown pads are treated as Xbox-style.
 - **The 2015 Steam Controller** has two ways in:
   - **Through Steam Input,** with the game (or the launcher) added to Steam as a non-Steam game.
-    Its right trackpad stands in for the right stick (throttle) in Steam's standard Gamepad
-    layout.
+    Its right trackpad stands in for the right stick (the throttle in Classic, dive and climb in
+    Twin stick, #399) in Steam's standard Gamepad layout.
   - **Without Steam,** through SDL's own Steam Controller driver, on by default on Windows and
     Linux. It takes the controller out of its keyboard-and-mouse mode while the game has it open.
   - **To check in phase 1,** on the owner's controller: both ways, and what the right trackpad

@@ -6,6 +6,7 @@
 
 #include "core/canvas.hpp"
 #include "core/colour.hpp"
+#include "core/menu.hpp"
 #include "game/ui_draw.hpp"
 
 namespace wof::game {
@@ -117,12 +118,11 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
         ui::text(r, left + 4.0f, y + 1.0f, row.label, c);
         if (!row.value.empty()) {
             // A value that would run into its label loses the spaces inside its arrows (owner,
-            // 2026-12-18: STICK LAYOUT's <TWIN STICK>, #399).
-            const std::string spaced = "< " + row.value + " >";
-            const bool fits =
-                ui::width_of(row.label) + ui::kGlyph + ui::width_of(spaced) <= kListW - 8.0f;
-            ui::text_right(r, left + kListW - 4.0f, y + 1.0f, fits ? spaced : "<" + row.value + ">",
-                           c);
+            // 2026-12-18: STICK LAYOUT's <TWIN STICK>, #399); a click's "<" (arrow_dir) agrees.
+            const bool tight = value_tight(static_cast<int>(row.label.size()),
+                                           static_cast<int>(row.value.size()), kListW);
+            ui::text_right(r, left + kListW - 4.0f, y + 1.0f,
+                           tight ? "<" + row.value + ">" : "< " + row.value + " >", c);
         } else if (lit && page.capturing) {
             ui::text_right(r, left + kListW - 4.0f, y + 1.0f, "...", c);
         } else if (row.button >= 0) {

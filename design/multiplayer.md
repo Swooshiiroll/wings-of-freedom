@@ -736,6 +736,7 @@ Phase 1's were answered on 2026-12-12 (owner). Left:
 8. ~~**The screens:** the flow above, and the look of each, from a mock-up.~~ Answered: the
    mock-ups were approved on 2026-12-12 and built in #338 PR 6a. (phase 1)
 9. **The wheel on the pad:** L3 is the left stick's click, and the left stick flies the plane
-    (the right stick is the throttle). Which stick points while the wheel is open? Does the plane
+    (the right stick is the throttle; in Twin stick the left stick turns and throttles and the
+    right one dives and climbs, #399). Which stick points while the wheel is open? Does the plane
     fly on, or hold its controls? Is L3 held, or tapped to open? (phase 2)
 10. **The push-to-talk key** and pad button. (phase 2)

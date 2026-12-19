@@ -441,6 +441,14 @@ TEST_CASE("Clicking a value's < steps back; anywhere else on the row steps on") 
     CHECK(arrow_dir(l, chars, l.x + 10.0f) == 1); // on the name
     CHECK(arrow_dir(l, 0, left + 3.0f) == 1);     // no value, no arrows
 
+    // A tight value, "<value>" (#399): its "<" sits two characters further right.
+    const MenuLayout pad = menu_layout(MenuPage::Controller, 480, 270);
+    const int twin = 10; // "TWIN STICK"
+    const float tight_left = pad.x + pad.w - static_cast<float>(twin + 2) * 8.0f - 6.0f; // the "<"
+    CHECK(arrow_dir(pad, twin, tight_left + 3.0f, true) == -1);
+    CHECK(arrow_dir(pad, twin, tight_left + 3.0f) == 1);        // taken for spaced, it'd step on
+    CHECK(arrow_dir(pad, twin, tight_left + 12.0f, true) == 1); // the value itself steps on
+
     const AutoLevel start = s.auto_level;
     CHECK(menu_click(m, kGameplayAutoLevel, 0, s, 1) == MenuAction::SettingsChanged);
     const AutoLevel next = s.auto_level;
@@ -858,6 +866,17 @@ TEST_CASE("The Controller tab's stick layout, below the pad: Classic and Twin st
     m.row = kPadReset;
     press(m, s, MenuInput::Select);
     CHECK(s.pad.layout == StickLayout::Twin);
+}
+
+TEST_CASE("A Controller row's value too wide for its label drops its arrows' spaces (#399)") {
+    const float w = menu_layout(MenuPage::Controller, 480, 270).w;
+    CHECK(value_tight(12, 10, w));      // STICK LAYOUT <TWIN STICK>
+    CHECK_FALSE(value_tight(12, 7, w)); // STICK LAYOUT < CLASSIC >
+    CHECK(value_tight(14, 8, w));       // STICK RESPONSE <STRAIGHT>, which overlapped before
+    CHECK_FALSE(value_tight(14, 6, w)); // STICK RESPONSE < CURVED >
+    CHECK_FALSE(value_tight(3, 16, w)); // PAD < NO PAD CONNECTED >
+    CHECK(value_tight(3, 18, w));       // PAD <an 18-character pad name>
+    CHECK_FALSE(value_tight(17, 3, w)); // INVERT DIVE/CLIMB < OFF >
 }
 
 TEST_CASE("Auto-leveling offers Joystick Relative only with a pad, and changes the pad's choice "

@@ -525,6 +525,18 @@ int menu_value_chars(const Menu& m, const Settings& s, int row) {
     return static_cast<int>(value.size());
 }
 
+bool menu_value_tight(const Menu& m, const Settings& s, int row) {
+    if (m.page != MenuPage::Controller || row < 0 || row >= menu_rows(m)) {
+        return false; // only the Controller page's rows tighten (#399)
+    }
+    std::string label;
+    std::string value;
+    row_text(m, s, row, label, value);
+    return !value.empty() &&
+           value_tight(static_cast<int>(label.size()), static_cast<int>(value.size()),
+                       menu_layout(m, 480, 270).w);
+}
+
 void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponParams& weapons,
                int view_w, int view_h) {
     if (m.page == MenuPage::Closed) {

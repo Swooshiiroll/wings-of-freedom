@@ -6055,7 +6055,8 @@ int main(int argc, char** argv) {
                         const MenuHit hit = menu_hit(menu, screen.fit.w, screen.fit.h, at.x, at.y);
                         const int dir =
                             arrow_dir(menu_layout(menu, screen.fit.w, screen.fit.h),
-                                      game::menu_value_chars(menu, settings, hit.row), at.x);
+                                      game::menu_value_chars(menu, settings, hit.row), at.x,
+                                      game::menu_value_tight(menu, settings, hit.row));
                         apply_menu(menu_click(menu, hit.row, hit.slot, settings, dir));
                     }
                 } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
