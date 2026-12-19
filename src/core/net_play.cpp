@@ -1,7 +1,10 @@
 #include "core/net_play.hpp"
 
+#include "core/iso.hpp"
+
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace wof {
 
@@ -177,6 +180,7 @@ void ClientSync::on_snapshot(const Snapshot& s, const Rules& rules) {
         return; // not started, not ours, or older than one we have
     }
     newest_ = s.tick;
+    ack_ = s.ack;
     world_.waves = s.waves;
     world_.base = s.base;
     {
@@ -466,6 +470,49 @@ Body ClientSync::drawn_own() const noexcept {
     b.y += ease_y_;
     b.z += ease_z_;
     return b;
+}
+
+World ClientSync::aim_world(const Rules& rules) const {
+    constexpr float kToRad = std::numbers::pi_v<float> / 180.0f;
+    World w = world_;
+    const std::uint32_t now = newest_ + ahead(); // your plane's time, in the host's ticks
+    for (std::size_t i = 0; i < history_.size() && i < w.bodies.size(); ++i) {
+        const auto& h = history_[i];
+        if (static_cast<int>(i) == you_ || h.empty()) {
+            continue;
+        }
+        const auto& [t1, b1] = h.back();
+        if (!in_the_fight(b1)) {
+            w.bodies[i] = b1; // out as soon as the host has it out, not kBehindTicks later
+            continue;
+        }
+        float turn = 0.0f; // degrees a tick, as between its last two snapshots
+        if (h.size() >= 2) {
+            const auto& [t0, b0] = h[h.size() - 2];
+            if (t1 > t0 && in_the_fight(b0)) {
+                turn = std::remainder(b1.heading_deg - b0.heading_deg, 360.0f) /
+                       static_cast<float>(t1 - t0);
+            }
+        }
+        // Flown on as core/flight.cpp moves a plane, with its speed, pitch and climb held.
+        Body b = b1;
+        const FlightParams& flight = plane_of(rules, b).flight;
+        const float pitch = b.pitch_deg * kToRad;
+        const float climb = b.sinking ? b.climb_u_s : b.speed_u_s * std::sin(pitch);
+        const std::uint32_t ticks = std::min(now > t1 ? now - t1 : 0u, kAimAheadTicks);
+        for (std::uint32_t k = 0; k < ticks; ++k) {
+            b.heading_deg = wrap_heading(b.heading_deg + turn);
+            const float heading = b.heading_deg * kToRad;
+            const float across = b.speed_u_s * std::cos(pitch) * kTickSeconds;
+            b.x += std::sin(heading) * across;
+            b.y += std::cos(heading) * across;
+            const float rise =
+                climb * flight.height_share * (climb > 0.0f ? ceiling_fade(b.z, flight) : 1.0f);
+            b.z = std::min(b.z + rise * kTickSeconds, flight.ceiling_u);
+        }
+        w.bodies[i] = b;
+    }
+    return w;
 }
 
 } // namespace wof

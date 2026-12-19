@@ -2796,6 +2796,16 @@ int main(int argc, char** argv) {
         AssistState steering;  // auto-targeting's hold on it
         CockpitDamage cockpit; // the damage your panel shows
         NeedleWag wag;         // its needles' springs
+        // What the targeting gauge and auto-targeting aim in (#391): the world, or in a player's
+        // game the others where they are at your plane's time rather than where they're shown.
+        World aim_view;
+        const auto aim_in = [&]() -> const World& {
+            if (!mp_join || !joined) {
+                return world;
+            }
+            aim_view = join_link.sync().aim_world(tuning.rules);
+            return aim_view;
+        };
         // The run's opening (design/flight.md, A run's opening): the world waits, and your
         // controls with it, until it's over. A shot skips it unless --intro asks for it.
         Intro intro = intro_live_now();
@@ -6752,7 +6762,7 @@ int main(int argc, char** argv) {
                 // Yours in your seat's place; in a --seats shot the others fly hands-off.
                 std::vector<InputCommand> commands(std::max(world.seats.size(), you + 1));
                 commands[you] = hands_off ? InputCommand{}
-                                          : assist(steering, world, tuning.rules, you, lock.body,
+                                          : assist(steering, aim_in(), tuning.rules, you, lock.body,
                                                    auto_targeting_in_use(settings), asked);
                 switch_pressed = false;
                 next_pressed = false;
@@ -7088,7 +7098,7 @@ int main(int argc, char** argv) {
                                              tuning.rules.scale);
             }
             if (settings.targeting && plane.outcome == Outcome::Flying) {
-                const AimSolution aim = aim_at(world, tuning.rules, you, lock.body);
+                const AimSolution aim = aim_at(aim_in(), tuning.rules, you, lock.body);
                 gauges.locked = aim.locked;
                 gauges.aim_turn_deg = aim.turn_deg;
                 gauges.aim_pitch_deg = aim.pitch_deg;
