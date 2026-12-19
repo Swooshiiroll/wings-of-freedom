@@ -80,6 +80,32 @@ with the owner before writing any code.
 4. The release workflow checks, tests, builds and publishes it, with that changelog section as the
    notes. Game releases carry only the game, and are never GitHub's "Latest".
 
+**Three release types** (owner, #386; design/launcher.md, The version list): STABLE `vX.Y.Z`
+(above), FIX `vX.Y.Z-N` (below) and TEST `vX.Y.Z-pre.N` (test builds of feature work). Fixes go to
+FIX, feature development goes to TEST: a bug in a released stable, or a small change to its UI or
+functionality, is a FIX; a bug only in unreleased work is fixed in the next TEST build.
+
+**Releasing a fix** (`vX.Y.Z-N`, a full release, never tested first: another go is the next N):
+1. **The first fix of a stable** starts its branch from the stable's tag:
+   `git push origin "vX.Y.Z^{commit}:refs/heads/release/X.Y.Z"`. Ask the owner to protect it like
+   main (pull requests and CI only). v0.1.0's tree knows nothing of fixes, so a first pull request
+   into `release/0.1.0` brings #386's game parts: `core/version` (reading a fix's tag),
+   `core/slots` and `game/slots_view` (a stable and its fixes share saves), `net/session` and
+   `core/mp_screens` (`server_other_version`) where the stable has multiplayer (they play together), `release.yml` and
+   `tools/release-notes.sh`. The launcher's parts stay on main: it's released from there.
+2. **Each fix:** a `fix/<issue>-slug` branch from `release/X.Y.Z`, and a pull request into it with
+   its notes under a new `## [X.Y.Z-N] - date` heading in `CHANGELOG.md` and `CHANGES.md`.
+   `VERSION` stays `X.Y.Z`. Merge on the owner's word, then tag the release branch:
+   `git tag vX.Y.Z-N && git push origin vX.Y.Z-N`. The workflow refuses a fix that doesn't come
+   after `vX.Y.Z` or isn't on `release/X.Y.Z`, and publishes it as a full release with its own
+   sections as the notes.
+3. **Into main too:** the same fix in a pull request to main, its notes under the same
+   `## [X.Y.Z-N]` heading (not Unreleased), so later versions keep it.
+
+A stable and its fixes join each other's multiplayer games, so a fix that changes a message, or
+anything both ends must share (plane or fit lists, ids in `GameStart`), bumps `kNetProtocol`
+(`core/net_msg.hpp`): then the protocol check keeps them apart.
+
 **Releasing the launcher** (its own releases, design/launcher.md; stable only, from main only):
 1. A pull request that changes the launcher adds a line under Unreleased in
    `LAUNCHER_CHANGELOG.md` and bumps `LAUNCHER_VERSION`, so installed launchers see a newer one.
@@ -159,7 +185,8 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   sets the dashboard's units; `--zoom close|medium|far` the play area (a shot is composed as at
   1080p); the cockpit clock reads 10:10 in a shot.
 - **The launcher** (`src/launcher`, design/launcher.md): `WingsOfFreedomLauncher --shot out/l.png`
-  draws its screen as a 1080p window shows it, from samples (`--page main|delete|busy|message|saves|restore`,
+  draws its screen as a 1080p window shows it, from samples (`--page main|types|delete|busy|message|saves|restore`,
+  `types` with the keys on the FIX box,
   or `splash-check|splash-download|splash-install` for the update splash an installed launcher opens
   with; with `--game-dir`, that `launcher.txt`'s `text_size`). With
   `--game-dir DIR` (never the real game directory in tests) it uses DIR; `--releases FILE` reads

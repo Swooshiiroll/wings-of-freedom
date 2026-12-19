@@ -19,7 +19,8 @@ enum class SlotMode : std::uint8_t {
     Browse,
     Naming,        // typing a name: for a new slot, a rename or a copy
     ConfirmDelete, // "Delete <name>?"
-    WarnOlder,     // saved by an older version: Play (with a backup) or Back
+    WarnOlder,     // saved by an older version, or another build of the same stable (#386):
+                   // Play (with a backup) or Back
     Blocked,       // saved by a newer version: Back only
 };
 enum class Naming : std::uint8_t { New, Rename, Copy };

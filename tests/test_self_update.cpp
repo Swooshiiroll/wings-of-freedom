@@ -76,7 +76,7 @@ TEST_CASE("the launcher updates from GitHub's Latest release when it's a newer l
     REQUIRE_MESSAGE(parse_release(kLatest, latest, error), error);
     CHECK(latest.tag == "launcher-v1.0.2");
     CHECK(latest.version == Version{1, 0, 2, BuildStage::Release, 0});
-    CHECK_FALSE(latest.test);
+    CHECK(latest.type == ReleaseType::Stable);
     CHECK(latest.date == "2026-12-10");
 
     const Version v101{1, 0, 1, BuildStage::Release, 0};

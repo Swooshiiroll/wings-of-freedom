@@ -29,6 +29,12 @@ void panel(SDL_Renderer* r, SDL_FRect box, bool focused) {
     frame(r, box, focused ? kTitle : kOff);
 }
 
+// The release types' marks (#386): STABLE green, FIX blue, TEST amber.
+constexpr SDL_Color kFix{120, 170, 240, 255};
+SDL_Color type_colour(ReleaseType t) noexcept {
+    return t == ReleaseType::Stable ? kGood : t == ReleaseType::Fix ? kFix : kWarn;
+}
+
 void draw_header(SDL_Renderer* r, const LauncherScreen& s, SDL_Texture* icon,
                  const LauncherLayout& l, float w) {
     float title_x = l.margin;
@@ -66,7 +72,7 @@ void draw_banner(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout&
 
 void draw_list(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout& l) {
     const SDL_FRect box{l.list_x, l.panel_y, l.list_w, l.panel_h};
-    panel(r, box, s.focus == LauncherFocus::List);
+    panel(r, box, s.focus == LauncherFocus::List || s.focus == LauncherFocus::Types);
     const float left = box.x + 6.0f;
     const float right = box.x + box.w - 6.0f;
     text(r, left, box.y + 5.0f, "VERSIONS", kTitle);
@@ -86,9 +92,7 @@ void draw_list(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout& l
             fill(r, {box.x + 1.0f, y - 2.0f, box.w - 2.0f, l.row_h}, kLitFill);
         }
         text(r, left, y, v.tag, lit ? kTitle : kText);
-        if (v.test) {
-            text(r, left + 112.0f, y, "TEST", kWarn);
-        }
+        text(r, left + 112.0f, y, std::string(release_type_name(v.type)), type_colour(v.type));
         if (v.installed) {
             tick(r, right - 7.0f, y + 1.0f, kGood);
         } else if (v.fresh) {
@@ -101,13 +105,24 @@ void draw_list(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout& l
     if (s.top + l.rows < static_cast<int>(s.rows.size())) {
         text_right(r, right, l.check_y, "V", kDim); // under the "^", clear of the box's words
     }
-    // The Show test builds box.
-    const SDL_FRect tickbox{left, l.check_y, 8.0f, 8.0f};
-    frame(r, tickbox, kText);
-    if (s.show_test) {
-        fill(r, {tickbox.x + 2.0f, tickbox.y + 2.0f, 4.0f, 4.0f}, kTitle);
+    // The type boxes (#386): `[x] STABLE  [ ] FIX  [ ] TEST`. The one the keys are on is lit as a
+    // row is, its word bright, unless the mouse has moved off it.
+    for (int b = 0; b < kTypeBoxes; ++b) {
+        const auto i = static_cast<std::size_t>(b);
+        const ReleaseType type = kTypeOfBox[i];
+        const bool lit = !s.unlit && s.focus == LauncherFocus::Types && s.type_box == b &&
+                         s.mode == LauncherMode::Main;
+        if (lit) {
+            fill(r, {l.type_x[i] - 2.0f, l.check_y - 2.0f, l.type_w[i] + 4.0f, 12.0f}, kLitFill);
+        }
+        const SDL_FRect tickbox{l.type_x[i], l.check_y, 8.0f, 8.0f};
+        frame(r, tickbox, kText);
+        if (shows(s.shown, type)) {
+            fill(r, {tickbox.x + 2.0f, tickbox.y + 2.0f, 4.0f, 4.0f}, kTitle);
+        }
+        text(r, l.type_x[i] + 14.0f, l.check_y, std::string(release_type_name(type)),
+             lit ? kTitle : kText);
     }
-    text(r, left + 14.0f, l.check_y, "SHOW TEST BUILDS (T)", kText);
 }
 
 // A scroll bar down the right of a panel, when `total` lines don't fit in `shown`.
@@ -137,10 +152,9 @@ void draw_notes(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout& 
     constexpr float kGap = 8.0f;
     text(r, left, box.y + 5.0f, v->tag, kTitle);
     float title_w = width_of(v->tag);
-    if (v->test) {
-        text(r, left + title_w + kGap, box.y + 5.0f, "TEST", kWarn);
-        title_w += kGap + width_of("TEST");
-    }
+    const std::string mark(release_type_name(v->type));
+    text(r, left + title_w + kGap, box.y + 5.0f, mark, type_colour(v->type));
+    title_w += kGap + width_of(mark);
     // The status sits right of the title. On a narrow panel it moves down beside the date, unless
     // a remark is there ("NO LINUX BUILD" says enough); the date then drops "RELEASED" if need be.
     const std::string status = v->installed ? "INSTALLED" : "NOT INSTALLED";

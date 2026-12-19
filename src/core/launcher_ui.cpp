@@ -86,18 +86,21 @@ void focus_buttons(LauncherScreen& s, int want) noexcept {
     s.button = pick_button(s, want);
 }
 
-// Tab's order: the banner (when shown), the list, the notes, the buttons.
+// Tab's order: the banner (when shown), the list, the type boxes under it, the notes, the
+// buttons.
 void cycle_focus(LauncherScreen& s, int step) noexcept {
-    constexpr std::array<LauncherFocus, 4> kOrder = {LauncherFocus::Banner, LauncherFocus::List,
-                                                     LauncherFocus::Notes, LauncherFocus::Buttons};
+    constexpr std::array<LauncherFocus, 5> kOrder = {LauncherFocus::Banner, LauncherFocus::List,
+                                                     LauncherFocus::Types, LauncherFocus::Notes,
+                                                     LauncherFocus::Buttons};
+    constexpr int kCount = static_cast<int>(kOrder.size());
     int at = 0;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kCount; ++i) {
         if (kOrder[static_cast<std::size_t>(i)] == s.focus) {
             at = i;
         }
     }
-    for (int k = 0; k < 4; ++k) {
-        at = (at + step + 4) % 4;
+    for (int k = 0; k < kCount; ++k) {
+        at = (at + step + kCount) % kCount;
         const LauncherFocus f = kOrder[static_cast<std::size_t>(at)];
         if (f != LauncherFocus::Banner || launcher_banner_shown(s)) {
             if (f == LauncherFocus::Buttons) {
@@ -108,6 +111,22 @@ void cycle_focus(LauncherScreen& s, int step) noexcept {
             return;
         }
     }
+}
+
+// Ticks or unticks a type box (#386): the front end keeps it in launcher.txt and lists again.
+LauncherAction toggle_type(LauncherScreen& s, int box) noexcept {
+    switch (kTypeOfBox[static_cast<std::size_t>(clamp_int(box, 0, kTypeBoxes - 1))]) {
+    case ReleaseType::Stable:
+        s.shown.stable = !s.shown.stable;
+        break;
+    case ReleaseType::Fix:
+        s.shown.fix = !s.shown.fix;
+        break;
+    case ReleaseType::Test:
+        s.shown.test = !s.shown.test;
+        break;
+    }
+    return {LauncherDo::ToggleTypes, {}, false};
 }
 
 LauncherAction press(LauncherScreen& s, int button) {
@@ -218,6 +237,8 @@ LauncherAction saves_key(LauncherScreen& s, LauncherKey k, const LauncherLayout&
         return {};
     case LauncherKey::PageUp:
     case LauncherKey::PageDown:
+    case LauncherKey::ToggleStable:
+    case LauncherKey::ToggleFix:
     case LauncherKey::ToggleTest:
         return {};
     }
@@ -226,9 +247,12 @@ LauncherAction saves_key(LauncherScreen& s, LauncherKey k, const LauncherLayout&
 
 LauncherAction main_key(LauncherScreen& s, LauncherKey k, const LauncherLayout& l) {
     switch (k) {
+    case LauncherKey::ToggleStable:
+        return toggle_type(s, kTypeStable);
+    case LauncherKey::ToggleFix:
+        return toggle_type(s, kTypeFix);
     case LauncherKey::ToggleTest:
-        s.show_test = !s.show_test;
-        return {LauncherDo::ToggleTest, {}, false};
+        return toggle_type(s, kTypeTest);
     case LauncherKey::PageUp:
     case LauncherKey::PageDown:
         scroll_notes(s, l, (k == LauncherKey::PageUp ? -1 : 1) * std::max(1, l.lines - 1));
@@ -264,7 +288,7 @@ LauncherAction main_key(LauncherScreen& s, LauncherKey k, const LauncherLayout& 
             if (s.row < n - 1) {
                 launcher_light(s, s.row + 1);
             } else {
-                focus_buttons(s, s.button);
+                s.focus = LauncherFocus::Types; // the type boxes under the list (#386)
             }
         } else if (k == LauncherKey::Right) {
             s.focus = LauncherFocus::Notes;
@@ -273,6 +297,20 @@ LauncherAction main_key(LauncherScreen& s, LauncherKey k, const LauncherLayout& 
             // Install one that isn't.
             const LauncherRow* lit = launcher_lit(s);
             focus_buttons(s, lit->installed ? kLauncherPlay : kLauncherInstall);
+        }
+        return {};
+    case LauncherFocus::Types:
+        // The type boxes (#386): Left and Right move between them, Enter ticks the lit one. Up
+        // goes back to the list, its lit version unchanged; Down to the buttons.
+        if (k == LauncherKey::Left || k == LauncherKey::Right) {
+            s.type_box =
+                clamp_int(s.type_box + (k == LauncherKey::Left ? -1 : 1), 0, kTypeBoxes - 1);
+        } else if (k == LauncherKey::Up) {
+            s.focus = LauncherFocus::List;
+        } else if (k == LauncherKey::Down) {
+            focus_buttons(s, s.button);
+        } else if (k == LauncherKey::Enter) {
+            return toggle_type(s, s.type_box);
         }
         return {};
     case LauncherFocus::Notes:
@@ -294,7 +332,7 @@ LauncherAction main_key(LauncherScreen& s, LauncherKey k, const LauncherLayout& 
         if (k == LauncherKey::Left || k == LauncherKey::Right) {
             s.button = next_button(s, s.button, k == LauncherKey::Left ? -1 : 1);
         } else if (k == LauncherKey::Up) {
-            s.focus = LauncherFocus::List;
+            s.focus = LauncherFocus::Types;
         } else if (k == LauncherKey::Enter) {
             return press(s, s.button);
         }
@@ -362,9 +400,12 @@ Hit hit(const LauncherScreen& s, const LauncherLayout& l, float x, float y) noex
         const int i = s.top + static_cast<int>((y - top) / l.row_h);
         return i < row_count(s) ? Hit{Spot::Row, i} : Hit{};
     }
-    // The box and its words: 14 pixels, then "SHOW TEST BUILDS (T)".
-    if (inside(x, y, l.list_x + 6.0f, l.check_y - 2.0f, 14.0f + 20.0f * 8.0f, 12.0f)) {
-        return {Spot::Check, 0};
+    // The type boxes and their words (#386).
+    for (int b = 0; b < kTypeBoxes; ++b) {
+        const auto i = static_cast<std::size_t>(b);
+        if (inside(x, y, l.type_x[i], l.check_y - 2.0f, l.type_w[i], 12.0f)) {
+            return {Spot::Check, b};
+        }
     }
     if (launcher_lit(s) != nullptr && inside(x, y, l.notes_x, l.link_y - 3.0f, l.notes_w, 14.0f)) {
         return {Spot::Link, 0};
@@ -394,6 +435,15 @@ LauncherLayout launcher_layout(int view_w, int view_h) noexcept {
     l.panel_h = l.buttons_y - 6.0f - l.panel_y;
     l.rows_y = l.panel_y + 18.0f;
     l.check_y = l.panel_y + l.panel_h - 14.0f;
+    // The type boxes, side by side: `[x] STABLE  [ ] FIX  [ ] TEST` (#386).
+    float type_left = l.list_x + 6.0f;
+    for (int b = 0; b < kTypeBoxes; ++b) {
+        const auto i = static_cast<std::size_t>(b);
+        const std::string_view word = release_type_name(kTypeOfBox[i]);
+        l.type_x[i] = type_left;
+        l.type_w[i] = 14.0f + 8.0f * static_cast<float>(word.size());
+        type_left += l.type_w[i] + 12.0f;
+    }
     l.rows = std::max(1, static_cast<int>((l.check_y - 4.0f - l.rows_y) / l.row_h));
     l.notes_x = l.list_x + l.list_w + 8.0f;
     l.notes_w = w - l.margin - l.notes_x;
@@ -617,6 +667,10 @@ void launcher_point(LauncherScreen& s, float x, float y) {
         s.focus = LauncherFocus::Buttons;
         s.button = h.index;
         s.unlit = false;
+    } else if (h.spot == Spot::Check) {
+        s.focus = LauncherFocus::Types; // a type box lights like a button (#386)
+        s.type_box = h.index;
+        s.unlit = false;
     }
 }
 
@@ -639,8 +693,9 @@ LauncherAction launcher_click(LauncherScreen& s, float x, float y, bool double_c
         }
         return {};
     case Spot::Check:
-        s.show_test = !s.show_test;
-        return {LauncherDo::ToggleTest, {}, false};
+        s.focus = LauncherFocus::Types;
+        s.type_box = h.index;
+        return toggle_type(s, h.index);
     case Spot::Notes:
         s.focus = LauncherFocus::Notes;
         return {};

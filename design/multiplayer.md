@@ -316,7 +316,8 @@ The host's PC runs the battle; the others join it. Built in this order:
    address, and REMOVE asks REMOVE <NAME>? with NO lit. Join opens on the first one (owner). Each
    server is asked for its status every 2 s (REFRESH: at once): ASKING... until it answers, then
    its save or mode, players, and OPEN or PASSWORD (a server of another version: its version in
-   red, greyed, and JOIN can't take it, though it still lights for EDIT and REMOVE); OFFLINE after
+   red, greyed, and JOIN can't take it, though it still lights for EDIT and REMOVE; a build of the
+   same stable isn't another, as Versions below says); OFFLINE after
    6 s of silence, which JOIN still tries. Five show at once; the keys and the mouse wheel
    (owner) scroll the rest. A host name is looked up off the main thread, for the status and for
    JOIN (the joining screen waits for it). The password box says just ENTER PASSWORD (owner). The
@@ -337,6 +338,9 @@ Then:
 - **The port:** (proposed) 47815 by default, changeable on the host screen.
 - **Versions:** a player whose version differs from the host's is **refused**. The message names
   both (THE HOST RUNS v0.1.2; YOU HAVE v0.1.1), and the player switches version with the launcher.
+  A stable and its fixes play together (owner, #386): v0.1.0, v0.1.0-1 and v0.1.0-2 join each
+  other, and Join's saved servers (and the LAN list, when it comes back) show their games as
+  joinable, as long as the network protocol matches.
 - **Password:** optional, set by the host.
 - **Ping limit:** a lobby setting, **off** by default. Players above it can't join (judged once,
   at join: The host's powers).

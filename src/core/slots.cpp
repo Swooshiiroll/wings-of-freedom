@@ -188,7 +188,56 @@ SlotOpen slot_open(std::string_view game_version, std::string_view slot_version)
     if (game.stage == BuildStage::Dev || slot.stage == BuildStage::Dev) {
         return SlotOpen::WarnOlder; // never blocked, never newer
     }
+    if (same_stable(game, slot)) {
+        return SlotOpen::WarnOlder; // a stable and its fixes share saves (#386): never blocked
+    }
     return compare_versions(slot, game) < 0 ? SlotOpen::WarnOlder : SlotOpen::Block;
+}
+
+namespace {
+
+// Another build of the same stable (#386): both read, the same W.X.Y, not the same build.
+bool other_build(std::string_view game_version, std::string_view slot_version, Version& game,
+                 Version& slot) {
+    return parse_version(game_version, game) && parse_version(slot_version, slot) &&
+           same_stable(game, slot) && !(game == slot);
+}
+
+} // namespace
+
+std::string slot_version_mark(std::string_view game_version, std::string_view slot_version) {
+    switch (slot_open(game_version, slot_version)) {
+    case SlotOpen::Open:
+        return "";
+    case SlotOpen::WarnOlder: {
+        Version game;
+        Version slot;
+        const bool newer =
+            other_build(game_version, slot_version, game, slot) && compare_versions(slot, game) > 0;
+        return newer ? " newer" : " older";
+    }
+    case SlotOpen::Block:
+        break;
+    }
+    return " NEWER";
+}
+
+std::string slot_warn_text(std::string_view name, std::string_view slot_version,
+                           std::string_view game_version) {
+    Version game;
+    Version slot;
+    if (other_build(game_version, slot_version, game, slot)) {
+        Version stable = slot;
+        stable.stage = BuildStage::Release;
+        stable.number = 0;
+        return std::string(name) + " was saved by v" + version_text(slot) + ", another build of v" +
+               version_text(stable) + ". A backup is kept before it opens.";
+    }
+    const std::string by = slot_version.empty()
+                               ? "an unknown version"
+                               : "v" + std::string(slot_version) + ", an older version";
+    return std::string(name) + " was saved by " + by + ". It will be updated to v" +
+           std::string(game_version) + "; a backup of it is kept.";
 }
 
 void sort_slots(std::vector<SlotInfo>& slots) {

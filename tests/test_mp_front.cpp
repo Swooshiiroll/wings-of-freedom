@@ -204,6 +204,18 @@ TEST_CASE("Join lists the saved servers: every one lights, JOIN takes this versi
     CHECK(f.join_row == 0);
     CHECK(join_row_open(f, 0));
     CHECK_FALSE(join_row_open(f, 1)); // v0.1.2
+    // A build of the same stable can be joined (#386): this game is v0.1.1.
+    std::vector<LanGame> fixes = games();
+    fixes[1].version = "0.1.1-2";
+    mp_server_heard(f, 1, fixes[1]);
+    CHECK(join_row_open(f, 1));
+    fixes[1].version = "0.1.1-pre.4"; // a test build before it: not the same stable
+    mp_server_heard(f, 1, fixes[1]);
+    CHECK_FALSE(join_row_open(f, 1));
+    fixes[1].version = "0.1.1-2?"; // the same stable on another protocol: the game marks it so
+    mp_server_heard(f, 1, fixes[1]);
+    CHECK_FALSE(join_row_open(f, 1));
+    mp_server_heard(f, 1, games()[1]);
     // Another version's server lights (EDIT and REMOVE take it), but nothing joins it.
     key(f, MenuInput::Down);
     CHECK(f.join_row == 1);

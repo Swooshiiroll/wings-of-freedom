@@ -218,7 +218,8 @@ struct ServerRow {
 void server_tick(ServerRow& row, float dt) noexcept;
 // Its answer came: Up, with what it said, its clock from 0.
 void server_heard(ServerRow& row, LanGame game);
-// Whether an Up row runs another version than `version` (greyed, JOIN can't take it).
+// Whether an Up row runs a version that can't play with `version` (greyed, JOIN can't take it). A
+// build of the same stable can (#386, `play_together`).
 [[nodiscard]] bool server_other_version(const ServerRow& row, std::string_view version) noexcept;
 
 // A scoreboard row (design/multiplayer.md, The scoreboard).

@@ -534,6 +534,31 @@ them under its version (see CLAUDE.md, "Releasing").
     Down from the last), Q/E or LB/RB. Controls opens on the tab of the device used last (the
     prompts' `pad_last`), and Back from either returns to Options on Controls.
   - `--menu gameplay` shows the new page; `--menu controls` and `controller` show the two tabs.
+- **Release types: STABLE, FIX and TEST** (#386): a third kind of game release beside stables
+  (`vX.Y.Z`) and test builds (`vX.Y.Z-pre.N`): a **fix**, `vX.Y.Z-N`, for bugs and small UI or
+  functionality changes to a released stable, made on its `release/X.Y.Z` branch and released
+  straight away (CLAUDE.md, Releasing a fix).
+  - **Versions** (`core/version`): `0.1.0-1` reads as v0.1.0's first fix, ordered after v0.1.0
+    and before v0.1.1's test builds; `release_type` gives STABLE, FIX or TEST, and `same_stable`
+    tells a stable and its fixes.
+  - **The launcher** (1.0.5): every row is marked STABLE (green), FIX (blue) or TEST (amber), and
+    three boxes under the list, `[x] STABLE  [ ] FIX  [ ] TEST`, pick which are listed (S, F, T,
+    a click, or Down from the list and Enter; `launcher.txt`'s `show_stable` and `show_fix`).
+    The update banner offers the newest ticked STABLE or FIX, never a test build, and installed
+    test builds don't count against it, unless they're all that's installed: an older stable is
+    never offered over them. The type is read from the tag, not GitHub's flag. The list is read
+    a page of 100 at a time, up to 10 pages, so older stables no longer fall off it.
+  - **Multiplayer:** a stable and its fixes join each other's games (`play_together`), and Join's
+    saved servers show them as joinable (`server_other_version`); the network protocol must still
+    match.
+  - **Saves:** a stable and its fixes open each other's slots with a warning and a backup, never
+    blocked ("My campaign was saved by v0.1.0-1, another build of v0.1.0."). The warning for a
+    slot with no version no longer reads "saved by van unknown".
+  - **The release workflow:** a `vX.Y.Z-N` tag is a full release (not a pre-release) whose notes
+    are its own `[X.Y.Z-N]` sections, refused unless it comes after `vX.Y.Z`, is on
+    `release/X.Y.Z` and `VERSION` says `X.Y.Z`; a tag the game couldn't read (`v0.1.0-01`) is
+    refused.
+  - `--page types` draws the launcher with the keys on the FIX box.
 - **Join: saved servers** (#388, owner 2026-12-18): Join lists your saved servers in place of the
   LAN list (hidden for now; its broadcast is kept), with ADD, EDIT and REMOVE beside the list.
   - **A server** is a name (save-name letters, up to 24) and an address (an IP or a host name,

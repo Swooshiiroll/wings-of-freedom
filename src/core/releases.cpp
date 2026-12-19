@@ -40,12 +40,13 @@ bool is_installed(const std::vector<std::string>& installed, std::string_view ta
     return std::find(installed.begin(), installed.end(), tag) != installed.end();
 }
 
-// The newest installed version, if any parses.
-bool newest_installed(const std::vector<std::string>& installed, Version& out) {
+// The newest installed version, if any parses; with `skip_tests`, the newest STABLE or FIX build.
+bool newest_installed(const std::vector<std::string>& installed, Version& out, bool skip_tests) {
     bool any = false;
     for (const std::string& tag : installed) {
         Version v;
-        if (parse_version(tag, v) && (!any || compare_versions(v, out) > 0)) {
+        if (parse_version(tag, v) && !(skip_tests && release_type(v) == ReleaseType::Test) &&
+            (!any || compare_versions(v, out) > 0)) {
             out = v;
             any = true;
         }
@@ -53,9 +54,16 @@ bool newest_installed(const std::vector<std::string>& installed, Version& out) {
     return any;
 }
 
-bool listed(const Release& r, bool show_test, bool all_builds) noexcept {
-    return (show_test || !r.test) &&
-           (all_builds || compare_versions(r.version, kOldestListed) >= 0);
+// What a STABLE or FIX must be newer than to be offered, and marked NEW (owner, #386): the newest
+// installed STABLE or FIX, so installed test builds don't count; but with none of those
+// installed, the newest installed test build, so an older stable is never offered over it. False
+// with nothing installed.
+bool update_floor(const std::vector<std::string>& installed, Version& out) {
+    return newest_installed(installed, out, true) || newest_installed(installed, out, false);
+}
+
+bool listed(const Release& r, const ShownTypes& shown, bool all_builds) noexcept {
+    return shows(shown, r.type) && (all_builds || compare_versions(r.version, kOldestListed) >= 0);
 }
 
 // One release object, whatever its tag (the version is left to the caller). False for a draft.
@@ -64,7 +72,6 @@ bool read_release(const Json& item, Release& r) {
         return false;
     }
     r.tag = std::string(item.text("tag_name"));
-    r.test = item.flag("prerelease");
     r.date = std::string(item.text("published_at").substr(0, 10));
     r.notes = std::string(item.text("body"));
     if (const Json* assets = item.get("assets");
@@ -100,6 +107,7 @@ bool parse_release(std::string_view json, Release& out, std::string& error) {
         error = "the release's tag isn't a version: " + r.tag;
         return false;
     }
+    r.type = release_type(r.version);
     out = std::move(r);
     error.clear();
     return true;
@@ -120,6 +128,15 @@ bool parse_releases(std::string_view json, std::vector<Release>& out, std::strin
         if (!read_release(item, r) || !parse_version(r.tag, r.version)) {
             continue;
         }
+        // A tag already read is left out (#386): pages joined from GitHub can repeat one when a
+        // release comes out between them, and a short read is topped up from the kept copy.
+        if (std::any_of(releases.begin(), releases.end(),
+                        [&](const Release& seen) { return seen.tag == r.tag; })) {
+            continue;
+        }
+        // The type is the tag's (#386): a fix is a full release, and a test build is tagged -pre.N
+        // whatever GitHub's pre-release flag says.
+        r.type = release_type(r.version);
         releases.push_back(std::move(r));
     }
     std::stable_sort(releases.begin(), releases.end(), [](const Release& a, const Release& b) {
@@ -128,6 +145,33 @@ bool parse_releases(std::string_view json, std::vector<Release>& out, std::strin
     out = std::move(releases);
     error.clear();
     return true;
+}
+
+int releases_on_page(std::string_view json) {
+    Json doc;
+    std::string error;
+    if (!parse_json(json, doc, error) || doc.kind != Json::Kind::Array) {
+        return -1;
+    }
+    return static_cast<int>(doc.items.size());
+}
+
+std::string join_release_pages(const std::vector<std::string>& pages) {
+    std::string out = "[";
+    bool any = false;
+    for (const std::string& page : pages) {
+        if (releases_on_page(page) <= 0) {
+            continue; // not a list, or an empty one
+        }
+        // Between the page's own brackets: its releases, as GitHub wrote them.
+        const auto open = page.find('[');
+        const auto close = page.rfind(']');
+        out += any ? "," : "";
+        out += page.substr(open + 1, close - open - 1);
+        any = true;
+    }
+    out += "]";
+    return out;
 }
 
 const ReleaseAsset* game_download(const Release& r, Platform p) noexcept {
@@ -161,22 +205,26 @@ bool launcher_version_of(std::string_view asset_name, Version& out) noexcept {
 }
 
 std::vector<VersionEntry> version_list(const std::vector<Release>& releases,
-                                       const std::vector<std::string>& installed, bool show_test,
-                                       bool all_builds) {
+                                       const std::vector<std::string>& installed,
+                                       const ShownTypes& shown, bool all_builds) {
     Version newest{};
-    const bool any_installed = newest_installed(installed, newest);
+    const bool any_installed = newest_installed(installed, newest, false);
+    Version floor{}; // what a STABLE or FIX must be newer than (update_floor)
+    const bool any_floor = update_floor(installed, floor);
     std::vector<VersionEntry> rows;
     for (const Release& r : releases) {
         const bool mine = is_installed(installed, r.tag);
-        if (!mine && !listed(r, show_test, all_builds)) {
+        if (!mine && !listed(r, shown, all_builds)) {
             continue;
         }
         VersionEntry e;
         e.tag = r.tag;
         e.version = r.version;
-        e.test = r.test;
+        e.type = r.type;
         e.installed = mine;
-        e.fresh = !mine && any_installed && compare_versions(r.version, newest) > 0;
+        e.fresh = !mine && (r.type == ReleaseType::Test
+                                ? any_installed && compare_versions(r.version, newest) > 0
+                                : any_floor && compare_versions(r.version, floor) > 0);
         e.release = &r;
         rows.push_back(std::move(e));
     }
@@ -191,7 +239,7 @@ std::vector<VersionEntry> version_list(const std::vector<Release>& releases,
         VersionEntry e;
         e.tag = tag;
         e.version = v;
-        e.test = is_test_build(v);
+        e.type = release_type(v);
         e.installed = true;
         rows.push_back(std::move(e));
     }
@@ -202,14 +250,14 @@ std::vector<VersionEntry> version_list(const std::vector<Release>& releases,
 }
 
 const Release* update_available(const std::vector<Release>& releases,
-                                const std::vector<std::string>& installed, bool show_test,
+                                const std::vector<std::string>& installed, const ShownTypes& shown,
                                 bool all_builds) {
-    Version newest{};
-    const bool any_installed = newest_installed(installed, newest);
+    Version floor{};
+    const bool any_floor = update_floor(installed, floor);
     const Release* best = nullptr;
     for (const Release& r : releases) {
-        if (!listed(r, show_test, all_builds) ||
-            (any_installed && compare_versions(r.version, newest) <= 0)) {
+        if (r.type == ReleaseType::Test || !listed(r, shown, all_builds) ||
+            (any_floor && compare_versions(r.version, floor) <= 0)) {
             continue;
         }
         if (best == nullptr || compare_versions(r.version, best->version) > 0) {

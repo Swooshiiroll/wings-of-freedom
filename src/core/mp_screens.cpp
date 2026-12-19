@@ -7,6 +7,7 @@
 #include "core/mp_front.hpp"
 #include "core/slots.hpp"
 #include "core/units.hpp"
+#include "core/version.hpp"
 #include "core/world.hpp"
 
 namespace wof {
@@ -372,7 +373,8 @@ void server_heard(ServerRow& row, LanGame game) {
 }
 
 bool server_other_version(const ServerRow& row, std::string_view version) noexcept {
-    return row.state == ServerState::Up && row.game.version != version;
+    // A build of the same stable plays with this one (#386: v0.1.1, v0.1.1-1, v0.1.1-2).
+    return row.state == ServerState::Up && !play_together(row.game.version, version);
 }
 
 bool over_battle(MpScreen s) noexcept {

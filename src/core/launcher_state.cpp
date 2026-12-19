@@ -18,7 +18,9 @@ bool parse_flag(std::string_view value, bool& out) noexcept {
 
 std::string to_launcher_state(const LauncherState& s) {
     std::string out = "# Wings of Freedom Launcher: its own choices (design/launcher.md).\n";
-    out += std::string("show_test = ") + (s.show_test ? "1" : "0") + "\n";
+    out += std::string("show_stable = ") + (s.shown.stable ? "1" : "0") + "\n";
+    out += std::string("show_fix = ") + (s.shown.fix ? "1" : "0") + "\n";
+    out += std::string("show_test = ") + (s.shown.test ? "1" : "0") + "\n";
     out += "last_played = " + s.last_played + "\n";
     out += std::string("fullscreen = ") + (s.fullscreen ? "1" : "0") + "\n";
     out += "text_size = " + std::to_string(s.text_size) + "\n";
@@ -36,8 +38,12 @@ bool from_launcher_state(std::string_view text, LauncherState& s, std::string& e
         const std::string_view key = lines.key();
         const std::string_view value = lines.value();
         bool ok = false;
-        if (key == "show_test") {
-            ok = parse_flag(value, s.show_test);
+        if (key == "show_stable") {
+            ok = parse_flag(value, s.shown.stable);
+        } else if (key == "show_fix") {
+            ok = parse_flag(value, s.shown.fix);
+        } else if (key == "show_test") {
+            ok = parse_flag(value, s.shown.test);
         } else if (key == "fullscreen") {
             ok = parse_flag(value, s.fullscreen);
         } else if (key == "text_size") {

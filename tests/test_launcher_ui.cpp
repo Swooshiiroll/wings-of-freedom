@@ -13,7 +13,7 @@ namespace {
 LauncherRow row(const char* tag, bool installed, bool installable = true) {
     LauncherRow r;
     r.tag = tag;
-    r.test = true;
+    r.type = ReleaseType::Test;
     r.installed = installed;
     r.installable = installable;
     r.released = "2026-12-07";
@@ -91,7 +91,8 @@ TEST_CASE("Play follows the lit version when it's installed, else stays on the l
     CHECK(s.last_played == "v0.1.0-pre.81");
 }
 
-TEST_CASE("Arrows walk the list, then the buttons; Enter on a version goes to its button") {
+TEST_CASE("Arrows walk the list, the type boxes, then the buttons; Enter on a version goes to its "
+          "button") {
     LauncherScreen s = screen();
     s.update = "v0.1.0-pre.82";
     launcher_light(s, 0);
@@ -103,7 +104,9 @@ TEST_CASE("Arrows walk the list, then the buttons; Enter on a version goes to it
     launcher_key(s, LauncherKey::Down);
     launcher_key(s, LauncherKey::Down);
     CHECK(s.row == 3);
-    launcher_key(s, LauncherKey::Down); // past the last row
+    launcher_key(s, LauncherKey::Down); // past the last row: the type boxes (#386)
+    CHECK(s.focus == LauncherFocus::Types);
+    launcher_key(s, LauncherKey::Down);
     CHECK(s.focus == LauncherFocus::Buttons);
     CHECK(s.button == kLauncherPlay);
     launcher_key(s, LauncherKey::Left); // Delete is off (pre.79 isn't installed): skipped
@@ -116,6 +119,8 @@ TEST_CASE("Arrows walk the list, then the buttons; Enter on a version goes to it
     CHECK_FALSE(a.banner);
 
     launcher_key(s, LauncherKey::Up);
+    CHECK(s.focus == LauncherFocus::Types);
+    launcher_key(s, LauncherKey::Up);
     CHECK(s.focus == LauncherFocus::List);
     launcher_light(s, 1);
     launcher_key(s, LauncherKey::Enter);
@@ -126,6 +131,8 @@ TEST_CASE("Arrows walk the list, then the buttons; Enter on a version goes to it
 TEST_CASE("Tab goes round the parts, skipping the banner when there's none") {
     LauncherScreen s = screen();
     CHECK(s.focus == LauncherFocus::List);
+    launcher_key(s, LauncherKey::Tab);
+    CHECK(s.focus == LauncherFocus::Types); // the type boxes under the list (#386)
     launcher_key(s, LauncherKey::Tab);
     CHECK(s.focus == LauncherFocus::Notes);
     launcher_key(s, LauncherKey::Tab);
@@ -158,11 +165,16 @@ TEST_CASE("The banner: Install says it came from the banner; Not now hides it fo
     CHECK_FALSE(launcher_banner_shown(s));
 }
 
-TEST_CASE("T shows test builds; Page Up and Down scroll the notes") {
+TEST_CASE("S, F and T tick the type boxes; Page Up and Down scroll the notes") {
     LauncherScreen s = screen();
-    const LauncherAction a = launcher_key(s, LauncherKey::ToggleTest);
-    CHECK(a.what == LauncherDo::ToggleTest);
-    CHECK(s.show_test);
+    REQUIRE(s.shown == ShownTypes{true, false, false});
+    CHECK(launcher_key(s, LauncherKey::ToggleTest).what == LauncherDo::ToggleTypes);
+    CHECK(s.shown == ShownTypes{true, false, true});
+    CHECK(launcher_key(s, LauncherKey::ToggleFix).what == LauncherDo::ToggleTypes);
+    CHECK(s.shown == ShownTypes{true, true, true});
+    CHECK(launcher_key(s, LauncherKey::ToggleStable).what == LauncherDo::ToggleTypes);
+    CHECK(s.shown == ShownTypes{false, true, true});
+    CHECK(s.focus == LauncherFocus::List); // the keys stay where they were
 
     std::vector<LauncherRow> rows = s.rows;
     std::string long_notes;
@@ -301,10 +313,87 @@ TEST_CASE("The mouse: a click lights a version, a double click plays it; buttons
     CHECK(s.button == kLauncherInstall);
     CHECK(launcher_click(s, p.x, p.y, false).what == LauncherDo::Install);
 
+    // A type box, or its word, ticks it (#386).
     const LauncherLayout l = launcher_layout(s.view_w, s.view_h);
-    CHECK(launcher_click(s, l.list_x + 30.0f, l.check_y + 3.0f, false).what ==
-          LauncherDo::ToggleTest);
-    CHECK(s.show_test);
+    CHECK(launcher_click(s, l.type_x[kTypeTest] + 30.0f, l.check_y + 3.0f, false).what ==
+          LauncherDo::ToggleTypes);
+    CHECK(s.shown.test);
+    CHECK(s.focus == LauncherFocus::Types);
+    CHECK(s.type_box == kTypeTest);
+    CHECK(launcher_click(s, l.type_x[kTypeFix] + 3.0f, l.check_y + 3.0f, false).what ==
+          LauncherDo::ToggleTypes);
+    CHECK(s.shown.fix);
+    CHECK(launcher_click(s, l.type_x[kTypeStable] + 3.0f, l.check_y + 3.0f, false).what ==
+          LauncherDo::ToggleTypes);
+    CHECK_FALSE(s.shown.stable);
+    // Between the boxes: nothing.
+    CHECK(launcher_click(s, l.type_x[kTypeFix] - 6.0f, l.check_y + 3.0f, false).what ==
+          LauncherDo::None);
+}
+
+TEST_CASE("The type boxes: reached from the list, moved along, ticked with Enter (#386)") {
+    LauncherScreen s = screen();
+    s.focus = LauncherFocus::List;
+    launcher_light(s, 3); // the last row
+    launcher_key(s, LauncherKey::Down);
+    CHECK(s.focus == LauncherFocus::Types);
+    CHECK(s.type_box == kTypeStable);
+    launcher_key(s, LauncherKey::Left); // stays on the first
+    CHECK(s.type_box == kTypeStable);
+    launcher_key(s, LauncherKey::Right);
+    CHECK(s.type_box == kTypeFix);
+    CHECK(launcher_key(s, LauncherKey::Enter).what == LauncherDo::ToggleTypes);
+    CHECK(s.shown == ShownTypes{true, true, false});
+    launcher_key(s, LauncherKey::Right);
+    launcher_key(s, LauncherKey::Right); // stays on the last
+    CHECK(s.type_box == kTypeTest);
+    CHECK(launcher_key(s, LauncherKey::Enter).what == LauncherDo::ToggleTypes);
+    CHECK(s.shown.test);
+
+    // Up goes back to the list, its lit version unchanged; Down to the buttons, and Up from
+    // the buttons comes back here.
+    launcher_key(s, LauncherKey::Up);
+    CHECK(s.focus == LauncherFocus::List);
+    CHECK(s.row == 3);
+    launcher_key(s, LauncherKey::Down);
+    REQUIRE(s.focus == LauncherFocus::Types);
+    launcher_key(s, LauncherKey::Down);
+    CHECK(s.focus == LauncherFocus::Buttons);
+    launcher_key(s, LauncherKey::Up);
+    CHECK(s.focus == LauncherFocus::Types);
+
+    // Tab: the list, the boxes, the notes, the buttons.
+    s.focus = LauncherFocus::List;
+    launcher_key(s, LauncherKey::Tab);
+    CHECK(s.focus == LauncherFocus::Types);
+    launcher_key(s, LauncherKey::Tab);
+    CHECK(s.focus == LauncherFocus::Notes);
+    launcher_key(s, LauncherKey::BackTab);
+    launcher_key(s, LauncherKey::BackTab);
+    CHECK(s.focus == LauncherFocus::List);
+}
+
+TEST_CASE("The type boxes fit in the list's width, side by side, at the smallest view") {
+    const LauncherLayout l = launcher_layout(480, 270);
+    for (int b = 0; b + 1 < kTypeBoxes; ++b) {
+        const auto i = static_cast<std::size_t>(b);
+        CHECK(l.type_x[i] + l.type_w[i] < l.type_x[i + 1]);
+    }
+    const auto last = static_cast<std::size_t>(kTypeBoxes - 1);
+    // Clear of the list's "V" (8 px at its right, 6 px in).
+    CHECK(l.type_x[last] + l.type_w[last] <= l.list_x + l.list_w - 6.0f - 8.0f - 4.0f);
+    CHECK(l.type_x[0] == l.list_x + 6.0f);
+}
+
+TEST_CASE("The mouse over a type box lights it like a button") {
+    LauncherScreen s = screen();
+    const LauncherLayout l = launcher_layout(s.view_w, s.view_h);
+    launcher_point(s, l.type_x[kTypeFix] + 3.0f, l.check_y + 3.0f);
+    CHECK(s.focus == LauncherFocus::Types);
+    CHECK(s.type_box == kTypeFix);
+    CHECK_FALSE(s.unlit);
+    launcher_point(s, 1.0f, 1.0f); // off it
+    CHECK(s.unlit);
 }
 
 TEST_CASE("A button is lit only while the mouse is over it; a key shows the focus again") {

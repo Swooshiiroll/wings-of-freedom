@@ -8,6 +8,7 @@
 
 #include "core/ip_list.hpp"
 #include "core/slots.hpp"
+#include "core/version.hpp"
 
 #include <enet/enet.h>
 
@@ -293,7 +294,8 @@ void Host::Impl::on_hello(ENetPeer* peer, Joiner& j, std::span<const std::uint8_
     }
     if (hello.protocol != kNetProtocol) {
         refuse(peer, j, RefuseReason::Protocol);
-    } else if (hello.version != options.version) {
+    } else if (!play_together(hello.version, options.version)) {
+        // Another version; a stable and its fixes play together (#386).
         refuse(peer, j, RefuseReason::Version);
     } else if (check_slot_name(hello.name, {}) != NameProblem::None ||
                name_taken(hello.name, &hello.key)) {

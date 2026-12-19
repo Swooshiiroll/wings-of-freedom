@@ -938,6 +938,7 @@ bool host_row_open(const MpFront& f, int row) noexcept {
 }
 
 bool join_row_open(const MpFront& f, int i) noexcept {
+    // Another version's server can't be joined, unless it's a build of the same stable (#386).
     return i >= 0 && i < server_count(f) &&
            !server_other_version(f.servers[static_cast<std::size_t>(i)], f.version);
 }
