@@ -52,17 +52,6 @@ std::string ip_of(const ENetAddress& a) {
     return enet_address_get_host_ip(&a, buf, sizeof buf) == 0 ? std::string(buf) : std::string();
 }
 
-// A LAN answer goes only to this network's own: loopback, the private ranges (RFC 1918),
-// link-local, and the shared range VPNs such as Tailscale use (100.64/10). Never to the internet,
-// where the port may be forwarded.
-bool local_sender(const ENetAddress& a) noexcept {
-    std::array<std::uint8_t, 4> o{};
-    std::memcpy(o.data(), &a.host, o.size()); // network order: a.b.c.d in memory
-    return o[0] == 127 || o[0] == 10 || (o[0] == 172 && (o[1] & 0xf0u) == 16) ||
-           (o[0] == 192 && o[1] == 168) || (o[0] == 169 && o[1] == 254) ||
-           (o[0] == 100 && (o[1] & 0xc0u) == 64);
-}
-
 } // namespace
 
 bool startup() {
@@ -153,14 +142,30 @@ struct Host::Impl {
     HostOptions options;
     std::vector<ENetPeer*> seats; // a player's connection by seat; the host's own (0) is empty
     std::vector<std::unique_ptr<Joiner>> joiners;
+    std::uint32_t bots = 0; // the bots' seats (#361 step 3): a bit per seat
 
-    [[nodiscard]] int free_seat() const noexcept {
+    [[nodiscard]] bool bot_seat(std::size_t s) const noexcept {
+        return s < 32 && ((bots >> s) & 1u) != 0;
+    }
+
+    // A joiner's seat: the first with nobody in it; with none, a random bot's (#361 step 3C,
+    // owner: the bot gives it up). -1: every seat is a player's, the game is full.
+    [[nodiscard]] int free_seat() const {
+        std::vector<int> bot_seats;
         for (std::size_t s = 1; s < seats.size(); ++s) {
-            if (seats[s] == nullptr) {
+            if (seats[s] != nullptr) {
+                continue;
+            }
+            if (!bot_seat(s)) {
                 return static_cast<int>(s);
             }
+            bot_seats.push_back(static_cast<int>(s));
         }
-        return -1;
+        if (bot_seats.empty()) {
+            return -1;
+        }
+        const auto pick = random_bytes()[0] % bot_seats.size();
+        return bot_seats[pick];
     }
 
     // A player in (or the host) with this name, other than one with this key.
@@ -211,12 +216,16 @@ struct Host::Impl {
         r.version = options.version;
         r.host = options.name;
         r.mode = options.mode;
-        r.players =
-            static_cast<std::uint8_t>(1 + std::count_if(seats.begin(), seats.end(),
-                                                        [](ENetPeer* p) { return p != nullptr; }));
+        // The players in, and the bots: the most players counts both (#361, owner).
+        int in = 1;
+        for (std::size_t s = 1; s < seats.size(); ++s) {
+            in += seats[s] != nullptr || bot_seat(s) ? 1 : 0;
+        }
+        r.players = static_cast<std::uint8_t>(in);
         r.max_players = static_cast<std::uint8_t>(options.max_players);
         r.password = !options.password.empty();
         r.port = host != nullptr ? host->address.port : options.port;
+        r.save = options.save;
         return r;
     }
 
@@ -243,17 +252,20 @@ namespace {
 // The hosts open now, for the LAN answer (ENet's intercept has no room for our own pointer).
 std::vector<std::pair<ENetHost*, Host::Impl*>> g_hosts;
 
-// Answers a LAN query on the game's own port; anything else goes on to ENet.
+// Answers a status question (a saved server's, or the LAN list's) on the game's own port; anything
+// else goes on to ENet. From anywhere, the internet too (#388, owner 2026-12-18), but not to an IP
+// the host's lists keep out (HostOptions::answers). The question is padded to the answer's size
+// (kLanQueryBytes), so a forged sender can't use the answer to multiply traffic at someone.
 int ENET_CALLBACK intercept(ENetHost* h, ENetEvent* /*event*/) {
     const std::span<const std::uint8_t> msg(h->receivedData, h->receivedDataLength);
     if (!decode_lan_query(msg)) {
         return 0;
     }
-    if (!local_sender(h->receivedAddress)) {
-        return 1; // swallowed: no answers to the internet
-    }
     for (const auto& [host, impl] : g_hosts) {
         if (host == h) {
+            if (impl->options.answers && !impl->options.answers(ip_of(h->receivedAddress))) {
+                return 1; // swallowed: kept out, the host shows OFFLINE to them
+            }
             const std::vector<std::uint8_t> reply = encode(impl->lan_reply());
             ENetBuffer buf;
             buf.data = const_cast<std::uint8_t*>(reply.data());
@@ -505,6 +517,7 @@ bool Host::open(const HostOptions& options) {
     m.host->intercept = intercept;
     g_hosts.emplace_back(m.host, &m);
     m.seats.assign(static_cast<std::size_t>(m.options.max_players), nullptr);
+    m.bots = 0;
     return true;
 }
 
@@ -647,6 +660,10 @@ int Host::players() const noexcept {
                                           [](ENetPeer* p) { return p != nullptr; }));
 }
 
+void Host::set_bot_seats(std::uint32_t bots) noexcept {
+    impl_->bots = bots & ~1u; // (never the host's own seat)
+}
+
 // --- Client -------------------------------------------------------------------------------------
 
 struct Client::Impl {
@@ -690,7 +707,10 @@ bool Client::join(const Address& to, const Player& me, std::string version, std:
     leave();
     m.end();
     ENetAddress address;
-    if (enet_address_set_host(&address, to.host.c_str()) != 0) {
+    // An IPv4 address is read as one, never asked of DNS (Windows' resolver may try); only a host
+    // name (the command line's --join NAME) is looked up here, waiting (#388).
+    if (enet_address_set_host_ip(&address, to.host.c_str()) != 0 &&
+        enet_address_set_host(&address, to.host.c_str()) != 0) {
         return false;
     }
     address.port = to.port;

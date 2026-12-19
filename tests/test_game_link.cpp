@@ -6,6 +6,7 @@
 #include <thread>
 #include <vector>
 
+#include "core/bot_ai.hpp"
 #include "core/seats.hpp"
 #include "core/tuning.hpp"
 #include "core/world.hpp"
@@ -216,6 +217,199 @@ TEST_CASE("Players meet in the lobby, Ready up, fly the battle, and come back to
     run(h, p, [&] { return p.link.playing() && p.link.sync().newest() > 30; });
     REQUIRE(p.link.playing());
     CHECK(p.link.world().tick < 600); // this battle's, not the last one's
+}
+
+TEST_CASE("BANKED's figures reach a player as they join, and again when they change (#380)") {
+    Net net;
+    LobbyHost h(3);
+    Banked figures{{1450, -1, -1}, -1};
+    h.link.bank(figures); // sent to nobody: nobody's in yet
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    CHECK(p.link.banked() == Banked{}); // none heard yet
+    // The game banks the figures every frame: unchanged, they still go to the newcomer.
+    const auto until_heard = [&] {
+        run(h, p, [&] {
+            h.link.bank(figures);
+            return p.link.banked() == figures;
+        });
+        CHECK(p.link.banked() == figures);
+    };
+    until_heard();
+    // WREN's save found: their figure.
+    figures.seats[1] = 600;
+    until_heard();
+    // Banks Shared: nobody's own, the vault alone.
+    figures = Banked{{-1, -1, -1}, 3200};
+    until_heard();
+    // A pilot who left in the air: their name, for the players' games whose roster has cleared it.
+    figures.left = {"", "", "OSPREY"};
+    until_heard();
+}
+
+TEST_CASE("A bot in the lobby: a player sees it marked, joins past it, and flies with it") {
+    // (#361 step 3; design/bots_and_rules.md, Bots.)
+    Net net;
+    LobbyHost h(3);
+    REQUIRE(h.link.add_bot(1, "ROBIN", PlaneId::P12E, BotSetup{}));
+    CHECK_FALSE(h.link.add_bot(1, "SWIFT", PlaneId::P12E, BotSetup{})); // a bot's already
+    CHECK_FALSE(h.link.add_bot(0, "SWIFT", PlaneId::P12E, BotSetup{})); // the host's
+    CHECK(h.link.names()[1] == "ROBIN");
+    CHECK(h.link.bots() == 0b10u);
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    run(h, p, [&] { return p.link.has_lobby() && lobby_count(p.link.lobby()) == 3; });
+    REQUIRE(p.link.has_lobby());
+    CHECK(p.link.seat() == 2); // never the bot's seat
+    REQUIRE(p.link.lobby().seats.size() == 3);
+    CHECK(p.link.lobby().seats[1].bot);
+    CHECK(p.link.lobby().seats[1].ready);
+    CHECK(p.link.lobby().seats[1].name == "ROBIN");
+    CHECK_FALSE(p.link.lobby().seats[2].bot);
+    run(h, p, [&] { return p.link.names().size() == 3 && p.link.names()[1] == "ROBIN"; });
+    CHECK(p.link.bots() == 0b10u); // the roster says so: no JOINED news for it
+    // Renamed (a player came in with its name): everyone's roster has the new one.
+    h.link.rename_bot(1, "SWIFT");
+    CHECK(h.link.lobby().seats[1].name == "SWIFT");
+    run(h, p, [&] { return p.link.names()[1] == "SWIFT"; });
+    CHECK(p.link.names()[1] == "SWIFT");
+    // The battle: the bot's seat flies, and the player's world has its mark.
+    h.start();
+    seat_bot(h.w, h.rules, 1, BotSetup{});
+    run(h, p, [&] { return p.link.playing() && p.link.sync().newest() > 30; });
+    REQUIRE(p.link.playing());
+    CHECK(h.w.seats[1].state == SeatState::Flying);
+    REQUIRE(p.link.world().seats.size() == 3);
+    CHECK(p.link.world().seats[1].bot);
+    CHECK_FALSE(p.link.world().seats[2].bot);
+    // In a battle it stays: changed or taken out only in the lobby (owner).
+    CHECK_FALSE(h.link.remove_bot(1));
+    CHECK_FALSE(h.link.change_bot(1, BotSetup{BotBehaviour::Hunter}, PlaneId::P12E));
+    // Back in the lobby, it's taken out: the seat is free, for everyone.
+    h.link.end();
+    CHECK(h.link.lobby().seats[1].ready); // (still Ready after the battle)
+    CHECK(h.link.remove_bot(1));
+    CHECK(h.link.bots() == 0u);
+    CHECK(h.link.names()[1].empty());
+    CHECK_FALSE(h.link.remove_bot(1));
+    run(h, p, [&] { return p.link.names()[1].empty() && !p.link.lobby().seats[1].taken; });
+    CHECK(p.link.bots() == 0u);
+    CHECK_FALSE(p.link.lobby().seats[1].taken);
+}
+
+TEST_CASE("A full lobby: a joiner takes the bot's seat, and it's back when they leave") {
+    // (#361 step 3C; owner: in the lobby too.)
+    Net net;
+    LobbyHost h(2);
+    REQUIRE(h.link.add_bot(1, "ROBIN", PlaneId::P12E, BotSetup{BotBehaviour::Hunter}));
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    run(h, p, [&] { return p.link.has_lobby() && h.link.names()[1] == "WREN"; });
+    REQUIRE(h.link.names()[1] == "WREN");
+    CHECK(p.link.seat() == 1); // the bot's, the only one
+    CHECK(h.link.benched(1));
+    CHECK(h.link.bots() == 0u);
+    CHECK_FALSE(h.link.lobby().seats[1].bot);
+    CHECK(h.link.take_returned().empty());
+    // WREN leaves: ROBIN is back in its seat, as it was.
+    p.link.leave();
+    run(h, p, [&] { return h.link.lobby().seats[1].bot; });
+    REQUIRE(h.link.lobby().seats[1].bot);
+    CHECK(h.link.lobby().seats[1].name == "ROBIN");
+    CHECK(h.link.lobby().seats[1].ready);
+    CHECK(h.link.lobby().seats[1].setup.behaviour == BotBehaviour::Hunter);
+    CHECK(h.link.names()[1] == "ROBIN");
+    CHECK(h.link.bots() == 0b10u);
+    CHECK_FALSE(h.link.benched(1));
+    CHECK(h.link.take_returned() == std::vector<int>{1});
+}
+
+TEST_CASE("In a battle a joiner takes a bot's seat; it flies on, and carries on if they leave") {
+    // (#361 step 3C.)
+    Net net;
+    LobbyHost h(2);
+    REQUIRE(h.link.add_bot(1, "ROBIN", PlaneId::P12E, BotSetup{}));
+    lobby_ready(h.link.lobby(), 0, true);
+    h.start();
+    seat_bot(h.w, h.rules, 1, BotSetup{});
+    for (int i = 0; i < 30; ++i) {
+        h.frame();
+    }
+    REQUIRE(h.w.seats[1].bot);
+    PlayerGame p;
+    p.leave_hangar = false; // they stay in the Hangar: never off the ground
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    run(h, p, [&] { return h.link.names()[1] == "WREN"; });
+    REQUIRE(h.link.names()[1] == "WREN");
+    // Their seat, in the Hangar; the bot flying on off it.
+    CHECK(h.w.seats[1].state == SeatState::Joining);
+    CHECK_FALSE(h.w.seats[1].bot);
+    const auto loose = std::find_if(h.w.pilots.begin(), h.w.pilots.end(),
+                                    [](const Pilot& pl) { return pl.bot && pl.bot_seat == 1; });
+    REQUIRE(loose != h.w.pilots.end());
+    CHECK_FALSE(loose->leaving);
+    // They leave before taking off: the bot carries on in its seat.
+    p.link.leave();
+    run(h, p, [&] { return h.w.seats[1].bot; });
+    CHECK(h.w.seats[1].bot);
+    CHECK(h.w.seats[1].state == SeatState::Flying);
+    CHECK(std::none_of(h.w.pilots.begin(), h.w.pilots.end(),
+                       [](const Pilot& pl) { return pl.bot && !pl.leaving; }));
+    CHECK(h.link.names()[1] == "ROBIN");
+    CHECK(h.link.take_returned() == std::vector<int>{1});
+}
+
+TEST_CASE("In a battle: a joiner who took off leaves, and the bot comes back by the Life Rule") {
+    // (#361 step 3C: once their plane is down; a joiner coming meanwhile takes it again.)
+    Net net;
+    LobbyHost h(2);
+    REQUIRE(h.link.add_bot(1, "ROBIN", PlaneId::P12E, BotSetup{}));
+    lobby_ready(h.link.lobby(), 0, true);
+    h.start();
+    seat_bot(h.w, h.rules, 1, BotSetup{});
+    h.w.seats[1].tally.fighters = 3; // its row so far
+    PlayerGame p;                    // out of the Hangar at once: no wave up, they take off
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    run(h, p,
+        [&] { return h.link.names()[1] == "WREN" && h.w.seats[1].state == SeatState::Flying; });
+    REQUIRE(h.w.seats[1].state == SeatState::Flying); // WREN, flying
+    CHECK_FALSE(h.w.seats[1].bot);
+    // They leave in the air: their plane goes down; once it's down, ROBIN is back, down by the
+    // Life Rule (Time Delay), its row as it was.
+    p.link.leave();
+    run(h, p, [&] { return h.w.seats[1].bot; }, 15.0);
+    REQUIRE(h.w.seats[1].bot);
+    CHECK(h.w.seats[1].state == SeatState::Down);
+    CHECK(h.w.seats[1].tally.fighters == 3);
+    CHECK(h.link.names()[1] == "ROBIN");
+    CHECK(h.link.take_returned() == std::vector<int>{1});
+}
+
+TEST_CASE("A battle's end with a bot's return still due: it's back in the lobby") {
+    Net net;
+    LobbyHost h(2);
+    REQUIRE(h.link.add_bot(1, "ROBIN", PlaneId::P12E, BotSetup{}));
+    lobby_ready(h.link.lobby(), 0, true);
+    h.start();
+    seat_bot(h.w, h.rules, 1, BotSetup{});
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    run(h, p,
+        [&] { return h.link.names()[1] == "WREN" && h.w.seats[1].state == SeatState::Flying; });
+    REQUIRE(h.w.seats[1].state == SeatState::Flying);
+    p.link.leave();
+    run(h, p, [&] { return h.link.lobby().seats[1].bot; });
+    REQUIRE(h.link.lobby().seats[1].bot); // its lobby seat at once; the battle's still to come
+    h.link.end();                         // the battle over before WREN's plane is down
+    CHECK(h.link.names()[1] == "ROBIN");
+    CHECK(h.link.lobby().seats[1].ready);
+    CHECK(h.link.take_returned() == std::vector<int>{1});
 }
 
 TEST_CASE("In the lobby a battle's requests are ignored: there's no battle for them") {
@@ -551,4 +745,91 @@ TEST_CASE("The host sends a pilot away: their seat's key and IP known, the news 
     CHECK(h.link.take_news() == std::vector<std::string>{"WREN WAS BANNED"});
     CHECK(h.link.peer(1) == nullptr);
     h.link.remove(1, false); // nobody there: nothing happens
+}
+
+namespace {
+
+// Three seats, two players besides the host, each with their own key, name and IP.
+struct Remembering {
+    Rules r;
+    World w;
+    std::vector<PeerInfo> peers = std::vector<PeerInfo>(3);
+    Remembering() {
+        for (int s = 0; s < 3; ++s) {
+            r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+        }
+        start_seats(w, r, 3, 0b111u);
+        w.match.rules.life = LifeRule::Permadeath;
+        for (int s = 1; s < 3; ++s) {
+            PeerInfo& p = peers[static_cast<std::size_t>(s)];
+            p.seat = s;
+            p.key.fill(static_cast<std::uint8_t>(s));
+            p.name = s == 1 ? "WREN" : "OSPREY";
+            p.ip = "192.168.0." + std::to_string(20 + s);
+        }
+    }
+};
+
+} // namespace
+
+TEST_CASE("The host remembers who is out for good and whose SOS is spent (#361)") {
+    Remembering g;
+    g.w.seats[1].state = SeatState::Down;   // shot down
+    g.w.bodies[2].damage.going_down = true; // falling: leaving now wouldn't escape it
+    g.w.seats[2].sos_used = true;           // and spent their own SOS
+    net::PilotMemory memory;
+    memory.note(g.w, g.peers);
+    CHECK(memory.of(g.peers[1]).out);
+    CHECK(memory.of(g.peers[2]).out);
+    CHECK(memory.of(g.peers[2]).sos_used);
+    // The same pilot by name from the same IP, with a new key (as a save is found, owner).
+    PeerInfo again = g.peers[1];
+    again.key.fill(7);
+    CHECK(memory.of(again).out);
+    again.ip = "10.0.0.9"; // another IP: someone else
+    CHECK_FALSE(memory.of(again).out);
+    PeerInfo stranger;
+    stranger.seat = 1;
+    stranger.key.fill(9);
+    stranger.name = "KESTREL";
+    stranger.ip = "192.168.0.21";
+    CHECK_FALSE(memory.of(stranger).out); // a new player has their own
+    // Back in an empty seat: down, watching; and their SOS still spent.
+    g.w.seats[1] = Seat{};
+    const net::PilotMemory::Kept back = memory.of(g.peers[1]);
+    join_seat(g.w, 1, true, back.out, back.sos_used);
+    CHECK(g.w.seats[1].state == SeatState::Down);
+    g.w.seats[2] = Seat{};
+    join_seat(g.w, 2, true, false, true);
+    CHECK(g.w.seats[2].state == SeatState::Joining);
+    CHECK(g.w.seats[2].sos_used);
+    memory.clear();
+    CHECK_FALSE(memory.of(g.peers[1]).out);
+}
+
+TEST_CASE("Leaving in the air under Permadeath is out; a newcomer isn't blamed for that plane") {
+    Remembering g;
+    net::PilotMemory memory;
+    memory.left(g.w, g.peers[1], 1); // WREN leaves, flying (owner: it counts)
+    leave_seat(g.w, g.r, 1);
+    CHECK(memory.of(g.peers[1]).out);
+    // A newcomer gets WREN's seat while the plane still falls: never their plane, nor their SOS.
+    g.w.seats[1].sos_used = true;
+    PeerInfo newcomer;
+    newcomer.seat = 1;
+    newcomer.key.fill(5);
+    newcomer.name = "HARRIER";
+    newcomer.ip = "192.168.0.40";
+    g.peers[1] = newcomer;
+    memory.note(g.w, g.peers);
+    CHECK_FALSE(memory.of(newcomer).out);
+    CHECK_FALSE(memory.of(newcomer).sos_used);
+    // Outside Permadeath leaving isn't out, though a spent SOS still counts.
+    Remembering easy;
+    easy.w.match.rules.life = LifeRule::TimeDelay;
+    easy.w.seats[2].sos_used = true;
+    net::PilotMemory calm;
+    calm.left(easy.w, easy.peers[2], 2);
+    CHECK_FALSE(calm.of(easy.peers[2]).out);
+    CHECK(calm.of(easy.peers[2]).sos_used);
 }

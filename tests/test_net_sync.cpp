@@ -230,6 +230,18 @@ TEST_CASE("A snapshot crosses whole, and is cut to the player") {
         step(w, cmds, r);
     }
     REQUIRE(w.bodies.size() > 3); // a wave is up
+    // The runway's state under the game rules (#361), off its defaults.
+    w.base.closed_s = 75.5f;
+    w.base.shut_for_wave = true;
+    w.base.pending = true;
+    w.base.window_s = 12.25f;
+    w.base.window_sos = true;
+    w.base.landers = 0b101u;
+    w.base.landed = 0b111u;
+    w.base.out_s = 3.5f;
+    w.base.window_cleared = true;
+    w.seats[2].sos_used = true; // Once per Player
+    w.seats[2].bot = true;      // a bot's seat (#361 step 3)
     // Seat 1 has snapshots up to 60 ticks in.
     const std::vector<std::uint32_t> ended(w.bodies.size(), 0);
     const Snapshot s = make_snapshot(w, 1, 77, 60, ended);
@@ -272,7 +284,11 @@ TEST_CASE("A snapshot crosses whole, and is cut to the player") {
         CHECK(got.seats[i].score == s.seats[i].score);
         CHECK(got.seats[i].tally == s.seats[i].tally);
         CHECK(got.seats[i].deaths == s.seats[i].deaths);
+        CHECK(got.seats[i].sos_used == s.seats[i].sos_used);
+        CHECK(got.seats[i].bot == s.seats[i].bot);
     }
+    CHECK(got.seats[2].bot);
+    CHECK_FALSE(got.seats[1].bot);
     CHECK(got.own == s.own);
     REQUIRE(got.others.size() == s.others.size());
     for (std::size_t i = 0; i < s.others.size(); ++i) {
@@ -367,10 +383,29 @@ TEST_CASE("The battle's setup, a tick's events and the flak cross whole") {
     g.seed = 0x1234567890abcdefull;
     g.enemy = Nation::Japan;
     g.occupied = 0b1011;
-    g.friendly_fire = false;
-    g.teamkill_penalty = true;
-    g.enemy_collisions = false;
-    g.enemy_height_rule = HeightRule::Strict;
+    // The game rules (#361), every row off its default.
+    g.rules.enemy_nations = kEnemyUS | kEnemyUK;
+    g.rules.style = FightStyle::HitRun;
+    g.rules.waves = WaveScaling::Double;
+    g.rules.friendly_fire = FriendlyFire::CollisionsOnly;
+    g.rules.penalty = Penalty::PlusMinus;
+    g.rules.enemy_aim = EnemyAim::Tight;
+    g.rules.player_aim = PlayerAim::None;
+    g.rules.collisions = Collisions::Off;
+    g.rules.life = LifeRule::WaveClear;
+    g.rules.delay_s = 25;
+    g.rules.runway_time_s = 60;
+    g.rules.runway = RunwayUsage::Once;
+    g.rules.return_window_s = 90;
+    g.rules.cooldown_s = 150;
+    g.rules.sos = SosRule::OncePerPlayer;
+    g.rules.voting = SosVoting::Open;
+    g.rules.vote_s = 30;
+    g.rules.sos_window_s = 60;
+    g.rules.points = PointsRule::Split;
+    g.rules.banks = BanksRule::Shared;
+    g.rules.multiplier = MultiplierRule::Persistent;
+    g.rules.mult_timer_s = 45;
     g.opening = true; // the co-op opening (#233)
     Fit fit{PlaneId::Bf109E3, Outfit{}};
     fit.outfit.step[2] = 3;
@@ -389,6 +424,14 @@ TEST_CASE("The battle's setup, a tick's events and the flak cross whole") {
     GameStart none = g;
     none.fits.clear();
     CHECK_FALSE(decode(encode(none), g2)); // a game has a seat at least
+    GameStart unticked = g;                // one enemy nation always stays ticked
+    unticked.rules.enemy_nations = 0;
+    CHECK_FALSE(decode(encode(unticked), g2));
+    GameStart untimed = g; // a time not one of its row's choices
+    untimed.rules.mult_timer_s = 0;
+    CHECK_FALSE(decode(encode(untimed), g2));
+    untimed.rules.mult_timer_s = 25;
+    CHECK_FALSE(decode(encode(untimed), g2));
 
     TickEvents e;
     e.tick = 4242;
@@ -405,6 +448,8 @@ TEST_CASE("The battle's setup, a tick's events and the flak cross whole") {
     field.destroyed = 2;
     field.guns.resize(3);
     field.guns[1].kind = FlakKind::Heavy;
+    field.guns[1].nation = Nation::UK; // each gun's own (#361)
+    field.guns[2].nation = Nation::US;
     field.guns[1].x = 500.0f;
     field.guns[1].y = 600.0f;
     field.guns[2].alive = false;
@@ -415,6 +460,9 @@ TEST_CASE("The battle's setup, a tick's events and the flak cross whole") {
     CHECK(same_guns(n2, news));
     CHECK(n2.nation == Nation::Italy);
     CHECK(n2.destroyed == 2);
+    REQUIRE(n2.guns.size() == 3);
+    CHECK(n2.guns[1].nation == Nation::UK);
+    CHECK(n2.guns[2].nation == Nation::US);
     cut_and_padded_fail<FlakNews>(encode(news));
     FlakField moved = field;
     moved.guns[0].alive = false;
@@ -422,6 +470,9 @@ TEST_CASE("The battle's setup, a tick's events and the flak cross whole") {
     moved = field;
     moved.guns[0].wait_s = 3.0f; // not news: nobody sees it
     CHECK(same_guns(flak_news(moved), news));
+    moved = field;
+    moved.guns[1].nation = Nation::Germany;
+    CHECK_FALSE(same_guns(flak_news(moved), news));
 }
 
 TEST_CASE("Another plane's fall and fire cost bytes only while it has them") {

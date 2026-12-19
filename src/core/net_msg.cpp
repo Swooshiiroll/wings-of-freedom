@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <limits>
 #include <utility>
 
 #include "core/slots.hpp"
@@ -414,12 +415,73 @@ std::vector<std::uint8_t> encode_bye() {
     return start_msg(MsgKind::Bye).take();
 }
 
+namespace {
+
+// A figure that may be -1 (none), as a varint of one more.
+void write_figure(ByteWriter& w, int v) {
+    w.varint(
+        static_cast<std::uint32_t>(std::clamp(v, -1, std::numeric_limits<int>::max() - 1) + 1));
+}
+[[nodiscard]] int read_figure(ByteReader& r) noexcept {
+    const std::uint32_t v = r.varint();
+    if (v > static_cast<std::uint32_t>(std::numeric_limits<int>::max())) {
+        r.fail();
+        return -1;
+    }
+    return static_cast<int>(v) - 1;
+}
+
+} // namespace
+
+std::vector<std::uint8_t> encode(const Banked& m) {
+    ByteWriter w = start_msg(MsgKind::Banked);
+    w.varint(static_cast<std::uint32_t>(m.seats.size()));
+    for (const int v : m.seats) {
+        write_figure(w, v);
+    }
+    write_figure(w, m.vault);
+    w.varint(static_cast<std::uint32_t>(m.left.size()));
+    for (const std::string& n : m.left) {
+        w.str(n);
+    }
+    return w.take();
+}
+
+bool decode(std::span<const std::uint8_t> msg, Banked& out) {
+    ByteReader r(msg);
+    if (!open_msg(msg, MsgKind::Banked, r)) {
+        return false;
+    }
+    Banked m;
+    const std::uint32_t n = r.varint();
+    if (n > 64) {
+        return false;
+    }
+    for (std::uint32_t i = 0; i < n && r.ok(); ++i) {
+        m.seats.push_back(read_figure(r));
+    }
+    m.vault = read_figure(r);
+    const std::uint32_t gone = r.varint();
+    if (gone > 64) {
+        return false;
+    }
+    for (std::uint32_t i = 0; i < gone && r.ok(); ++i) {
+        m.left.push_back(r.str(kSlotNameMax));
+    }
+    if (!r.done()) {
+        return false;
+    }
+    out = std::move(m);
+    return true;
+}
+
 std::vector<std::uint8_t> encode(const Roster& m) {
     ByteWriter w = start_msg(MsgKind::Roster);
     w.varint(static_cast<std::uint32_t>(m.names.size()));
     for (const std::string& n : m.names) {
         w.str(n);
     }
+    w.u32(m.bots);
     return w.take();
 }
 
@@ -436,6 +498,7 @@ bool decode(std::span<const std::uint8_t> msg, Roster& out) {
     for (std::uint32_t i = 0; i < n && r.ok(); ++i) {
         m.names.push_back(r.str(kSlotNameMax));
     }
+    m.bots = r.u32();
     if (!r.done()) {
         return false;
     }
@@ -468,6 +531,7 @@ std::vector<std::uint8_t> encode(const SaveText& m, MsgKind kind) {
     w.u8(static_cast<std::uint8_t>(m.nation));
     w.str(m.progress);
     w.varint(m.change);
+    w.u8(m.refused ? 1 : 0);
     return w.take();
 }
 
@@ -483,9 +547,11 @@ bool decode(std::span<const std::uint8_t> msg, MsgKind kind, SaveText& out) {
     const std::uint8_t nation = r.u8();
     m.progress = r.str(kSaveTextMax);
     m.change = r.varint();
-    if (!r.done() || std::none_of(kRosterNations.begin(), kRosterNations.end(), [nation](Nation n) {
-            return static_cast<std::uint8_t>(n) == nation;
-        })) {
+    const std::uint8_t refused = r.u8();
+    m.refused = refused == 1;
+    if (!r.done() || refused > 1 ||
+        std::none_of(kRosterNations.begin(), kRosterNations.end(),
+                     [nation](Nation n) { return static_cast<std::uint8_t>(n) == nation; })) {
         return false;
     }
     m.nation = static_cast<Nation>(nation);
@@ -543,6 +609,7 @@ std::vector<std::uint8_t> encode(const LanReply& m) {
     w.u8(m.max_players);
     w.u8(m.password ? 1 : 0);
     w.u16(m.port);
+    w.str(std::string_view(m.save).substr(0, kSlotNameMax)); // (#361; clipped as it is read)
     return w.take();
 }
 
@@ -561,6 +628,9 @@ bool decode(std::span<const std::uint8_t> msg, LanReply& out) {
     m.max_players = r.u8();
     const std::uint8_t password = r.u8();
     m.port = r.u16();
+    if (r.ok() && !r.done()) {
+        m.save = r.str(kSlotNameMax); // a co-op save's name (protocol 9)
+    }
     // Whatever a newer host adds after is skipped (ok, not done), so it still lists, greyed.
     if (!r.ok() || magic != kLanMagic || password > 1) {
         return false;

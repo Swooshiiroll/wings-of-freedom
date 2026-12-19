@@ -98,6 +98,9 @@ class ClientSync {
     static constexpr int kEaseTicks = 6;
     static constexpr std::size_t kRing = 128;   // commands kept for flying on again
     static constexpr std::size_t kHistory = 16; // each plane's snapshots kept
+    // The furthest aim_world flies a plane on (half a second): past that it's a lag spike, and a
+    // guess that far out is worse than none.
+    static constexpr std::uint32_t kAimAheadTicks = 30;
 
     // The battle starts: the host's setup, and `you` (your seat). `rules` must be the host's
     // tuning with g.fits added in order (add_fits).
@@ -113,6 +116,18 @@ class ClientSync {
     [[nodiscard]] int you() const noexcept { return you_; }
     // Your plane as drawn: where it's flown to, plus what's left of a correction being eased in.
     [[nodiscard]] Body drawn_own() const noexcept;
+    // The world to aim in (#391): the others where they are at your plane's time. They're shown
+    // kBehindTicks behind the newest snapshot, and your plane flies ahead of it by the commands
+    // the host hasn't flown yet, so the targeting gauge and auto-targeting, aiming at the others
+    // as shown, aimed where they were a moment ago, and a turning enemy got away. Here each other
+    // plane still in the fight is flown on from its newest snapshot to your plane's time (at most
+    // kAimAheadTicks), turning as it turned between its last two. Your plane is as flown here,
+    // and a plane the newest snapshot has out of the fight is as it has it, so the aim lets go of
+    // a kill at once. Nothing is drawn from it.
+    [[nodiscard]] World aim_world(const Rules& rules) const;
+    // How many ticks your plane is ahead of the newest snapshot: the commands the host hadn't
+    // flown when it sent it.
+    [[nodiscard]] std::uint32_t ahead() const noexcept { return ack_ <= seq_ ? seq_ - ack_ : 0; }
     [[nodiscard]] std::uint32_t newest() const noexcept { return newest_; }
     // The host tick the other planes are shown at.
     [[nodiscard]] std::uint32_t shown() const noexcept { return shown_; }
@@ -151,6 +166,7 @@ class ClientSync {
     std::uint32_t seq_ = 0;
     std::array<Slot, kRing> ring_{};
     std::uint32_t newest_ = 0;
+    std::uint32_t ack_ = 0; // the last of your commands the host had flown, by the newest snapshot
     std::uint32_t shown_ = 0;
     std::uint32_t shots_through_ = 0; // rounds and bombs fired before this tick are in hand
     std::vector<std::deque<std::pair<std::uint32_t, Body>>> history_; // by body

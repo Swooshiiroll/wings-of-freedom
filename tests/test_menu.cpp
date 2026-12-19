@@ -59,16 +59,11 @@ TEST_CASE("Gameplay settings: values change with left, right and select, and Bac
     press(m, s, MenuInput::Down);
     press(m, s, MenuInput::Left);
     CHECK(s.your_aim == HeightRule::AutoAim);
-    press(m, s, MenuInput::Down);
-    press(m, s, MenuInput::Right);
-    CHECK(s.enemy_aim == HeightRule::Strict);
-    CHECK(s.your_aim == HeightRule::AutoAim); // separate
-    press(m, s, MenuInput::Down);             // mid-air collisions
-    press(m, s, MenuInput::Right);
-    CHECK_FALSE(s.collisions);
-    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
+    // Enemy Aim and Collisions are the save slot's game rules now (#361): not here.
+    CHECK(s.enemy_aim == HeightRule::Forgiving);
     CHECK(s.collisions);
     press(m, s, MenuInput::Down); // the targeting gauge
+    REQUIRE(m.row == kGameplayTargeting);
     press(m, s, MenuInput::Right);
     CHECK_FALSE(s.targeting);
     press(m, s, MenuInput::Down); // auto-targeting: it needs the gauge, so it stays put

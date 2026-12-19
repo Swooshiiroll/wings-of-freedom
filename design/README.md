@@ -19,3 +19,5 @@ Each doc has: purpose, rules and numbers, interactions, UI, edge cases, scope, a
 `crash_sites.md`: the wreck, fire and smoke a crash leaves, collisions that fall, the death-screen wait (#236).
 `controller.md`: controller support: pads in flight and every menu, pad prompts, the Controller page, a pad keyboard, rumble, the launcher (#307).
 `multiplayer.md`: multiplayer: Co-op Escalation, Versus free-for-all and Squadrons, up to 8 players, the host running the battle, multiplayer saves, chat (#336).
+`bots_and_rules.md`: AI teammates and the GAME RULES page, the lobby's and each save slot's (#361; Red-Settings removed, #389).
+`coop_saves.md`: co-op saves the host keeps, their rules fixed after the first battle, each player's data file in them, Banks Individual and Shared (#361, owner 2026-12-15).

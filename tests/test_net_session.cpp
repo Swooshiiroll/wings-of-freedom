@@ -230,6 +230,35 @@ TEST_CASE("A full game, or the host's own rule (a ban), refuses") {
     CHECK(full->refuse.reason == RefuseReason::Full);
 }
 
+TEST_CASE("A joiner takes an empty seat first; with none, a bot's; full only with players") {
+    // (#361 step 3C: a joiner with no empty seat takes a random bot's, owner.)
+    Net net;
+    Host h;
+    REQUIRE(h.open(options())); // four seats
+    h.set_bot_seats(0b0110u);   // bots in seats 1 and 2, seat 3 empty
+    std::vector<HostEvent> events;
+    Client first;
+    const auto in = join(h, first, player("Osprey", 5), events);
+    REQUIRE(in);
+    REQUIRE(in->kind == ClientEvent::Kind::Welcomed);
+    CHECK(in->welcome.seat == 3); // the empty seat, not a bot's
+    Client second;
+    const auto bot1 = join(h, second, player("Wren", 7), events);
+    REQUIRE(bot1);
+    REQUIRE(bot1->kind == ClientEvent::Kind::Welcomed);
+    const int took = bot1->welcome.seat;
+    CHECK((took == 1 || took == 2)); // a bot's
+    Client third;
+    const auto bot2 = join(h, third, player("Kite", 8), events);
+    REQUIRE(bot2);
+    REQUIRE(bot2->kind == ClientEvent::Kind::Welcomed);
+    CHECK(bot2->welcome.seat == 3 - took); // the other bot's
+    Client fourth;
+    const auto full = join(h, fourth, player("Hawk", 9), events);
+    REQUIRE(full);
+    CHECK(full->refuse.reason == RefuseReason::Full); // every seat a player's
+}
+
 TEST_CASE("Inputs reach the host from their seat, and the host's data reaches the player") {
     Net net;
     Host h;
@@ -317,6 +346,42 @@ TEST_CASE("A LAN search finds the host, with its name, players, version and pass
     CHECK(found.front().reply.password);
     CHECK(found.front().reply.port == h.port());
     CHECK(found.front().ip == "127.0.0.1");
+    CHECK(found.front().port == h.port()); // where it answered from: the port it was asked at
+}
+
+TEST_CASE("A host answers a saved server's question unless its IP list keeps the asker out") {
+    Net net;
+    for (const bool kept_out : {true, false}) {
+        CAPTURE(kept_out);
+        Host h;
+        HostOptions o = options();
+        std::string asked_by;
+        o.answers = [&](std::string_view ip) {
+            asked_by = std::string(ip);
+            return !kept_out;
+        };
+        REQUIRE(h.open(o));
+        LanSearch search;
+        REQUIRE(search.start());
+        search.ask(at(h));
+        std::vector<LanGame> found;
+        // Kept out: nothing comes back however long it's given; else the answer, at once.
+        const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(600);
+        while (found.empty() && std::chrono::steady_clock::now() < end) {
+            (void)h.service();
+            found = search.found();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK(asked_by == "127.0.0.1");
+        CHECK(found.size() == (kept_out ? 0u : 1u));
+    }
+}
+
+TEST_CASE("A host name is looked up to its address (no real DNS asked: localhost)") {
+    Net net;
+    CHECK(lookup("127.0.0.1") == "127.0.0.1");
+    CHECK(lookup("localhost") == "127.0.0.1");
+    CHECK(lookup("").empty());
 }
 
 TEST_CASE("A player the host sends away isn't counted as timed out, and hears why") {

@@ -157,7 +157,7 @@ bool slot_button_lit(const SlotList& l, int button) noexcept {
 
 void slot_begin_new(SlotList& l) {
     if (l.mode == SlotMode::Browse) {
-        start_naming(l, Naming::New, next_slot_name(all_names(l)));
+        start_naming(l, Naming::New, next_slot_name(all_names(l), l.new_base));
     }
 }
 

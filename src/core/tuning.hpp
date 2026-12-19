@@ -38,6 +38,9 @@ struct LookParams {
     // After a crash of yours the death screen waits this long, the battle going on, so you see your
     // plane burning on the ground (design/crash_sites.md, Your crash and the death screen).
     float death_wait_s = 1.5f;
+    // The height chevrons (#394, core/height_aid.hpp) reach the ends of a plane's sides at this
+    // height apart: about 5,000 ft.
+    float height_aid_full_u = 100.0f;
 
     friend constexpr bool operator==(const LookParams&, const LookParams&) = default;
 };
@@ -128,7 +131,22 @@ struct Tuning {
 // flickers alive at half brightness, and the needles come up slowly; and the co-op opening's
 // formation fly-in and camera glide (intro.co_op_fly_in_s, co_op_glide_s).
 // (44 and 45 were never used on main.)
-inline constexpr int kTuningFormat = 48;
+// 49 (#361): the game rules set what mp.base_s, mp.respawn_s, mp.sos_confirm_s, base.closed_s
+// and score.chain_window_s did (Runway Time, Delay, Vote Timer, Runway Cooldown, Mult. Timer), so
+// those keys go.
+// 50 (#361): the bots' skills, "low" and flying (bots.rookie_wave, seasoned_wave, veteran_wave,
+// ace_aim_deg, ace_reaction_s, low_fuel, low_hp, wing_right_u, wing_back_u, wing_back_step_u,
+// base_circle_u, circle_round_u, circle_speed).
+// 51 (#361 step 3B): a bot's wait before calling an SOS again (bots.sos_retry_s).
+// 52 (#375): bots fly and fight like players: by skill, Maneuver, speed and noticing an enemy on
+// its tail (bots.<level>_maneuver_deg, _speed_margin, _regain_pitch_deg, _notice_s); and picking
+// and keeping targets and the break (bots.attack_u, attack_deg, drop_u, wing_drop_share,
+// pick_turn_u, break_s); and the bots' own collision look-ahead, the same at every level
+// (bots.avoid_share); finishing their shot before a break (bots.shot_deg); and the cone of their
+// tail (bots.tail_deg).
+// 53 (#394): the targeting aid's height chevrons reach the ends of a plane's sides at
+// look.height_aid_full_u apart.
+inline constexpr int kTuningFormat = 53;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 259> kFloats = {{
+constexpr std::array<FloatKey, 294> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -269,13 +269,16 @@ constexpr std::array<FloatKey, 259> kFloats = {{
     {"The death screen waits this long after a crash of yours (s), the battle going on, so you see "
      "your plane burning on the ground",
      "look.death_wait_s", [](Tuning& t) -> float& { return t.look.death_wait_s; }, 0.0f, 10.0f},
-    {"Base visits: the runway closes this long after a take-off (s), longer by this for each "
-     "bomber through; the strip warns this many seconds' flying out; the SOS escort arrives "
+    {"The targeting aid's height chevrons reach the ends of a plane's sides at this height apart "
+     "(u; 100 is about 5,000 ft)",
+     "look.height_aid_full_u", [](Tuning& t) -> float& { return t.look.height_aid_full_u; }, 10.0f,
+     1300.0f},
+    {"Base visits (the runway's cooldown is a game rule): each bomber through adds this to a "
+     "closed runway (s); the strip warns this many seconds' flying out; the SOS escort arrives "
      "after (s) and stays after an SOS take-off (s), appearing this far south (u), and goes for "
      "enemies this near you (u); you take off this far north of the edge (u)",
-     "base.closed_s", [](Tuning& t) -> float& { return t.rules.base.closed_s; }, 0.0f, 3600.0f},
-    {nullptr, "base.bomber_delay_s",
-     [](Tuning& t) -> float& { return t.rules.base.bomber_delay_s; }, 0.0f, 600.0f},
+     "base.bomber_delay_s", [](Tuning& t) -> float& { return t.rules.base.bomber_delay_s; }, 0.0f,
+     600.0f},
     {nullptr, "base.warning_s", [](Tuning& t) -> float& { return t.rules.base.warning_s; }, 0.0f,
      600.0f},
     {nullptr, "base.sos_escort_s", [](Tuning& t) -> float& { return t.rules.base.sos_escort_s; },
@@ -288,23 +291,109 @@ constexpr std::array<FloatKey, 259> kFloats = {{
      0.0f, 10000.0f},
     {nullptr, "base.takeoff_u", [](Tuning& t) -> float& { return t.rules.base.takeoff_u; }, 10.0f,
      5000.0f},
-    {"Multiplayer (design/multiplayer.md): at base this long while the battle goes on (s), a "
-     "respawn this long after your crash (s), each player after the first adds this share to a "
-     "wave, an SOS request waits this long for the others (s), take-off spots this far apart "
-     "across and back (u), and the lobby's countdown (s)",
-     "mp.base_s", [](Tuning& t) -> float& { return t.rules.mp.base_s; }, 0.0f, 600.0f},
-    {nullptr, "mp.respawn_s", [](Tuning& t) -> float& { return t.rules.mp.respawn_s; }, 0.0f,
-     600.0f},
-    {nullptr, "mp.wave_per_player", [](Tuning& t) -> float& { return t.rules.mp.wave_per_player; },
-     0.0f, 4.0f},
-    {nullptr, "mp.sos_confirm_s", [](Tuning& t) -> float& { return t.rules.mp.sos_confirm_s; },
-     1.0f, 120.0f},
+    {"Multiplayer (design/multiplayer.md; the time at base, the respawn and the SOS vote are game "
+     "rules): each player after the first adds this share to a wave, take-off spots this far "
+     "apart across and back (u), and the lobby's countdown (s)",
+     "mp.wave_per_player", [](Tuning& t) -> float& { return t.rules.mp.wave_per_player; }, 0.0f,
+     4.0f},
     {nullptr, "mp.formation_right_u",
      [](Tuning& t) -> float& { return t.rules.mp.formation_right_u; }, 20.0f, 500.0f},
     {nullptr, "mp.formation_back_u",
      [](Tuning& t) -> float& { return t.rules.mp.formation_back_u; }, 0.0f, 500.0f},
     {nullptr, "mp.countdown_s", [](Tuning& t) -> float& { return t.rules.mp.countdown_s; }, 0.0f,
      60.0f},
+    {"Bots (#361, design/bots_and_rules.md): the waves whose enemies Rookie, Seasoned and Veteran "
+     "fly as; Ace's aim error (degrees) and time between looks (s); and \"low\", when a bot goes "
+     "home to land: fuel under this share, or hit points under this share",
+     "bots.rookie_wave", [](Tuning& t) -> float& { return t.rules.bots.rookie_wave; }, 1.0f, 20.0f},
+    {nullptr, "bots.seasoned_wave", [](Tuning& t) -> float& { return t.rules.bots.seasoned_wave; },
+     1.0f, 20.0f},
+    {nullptr, "bots.veteran_wave", [](Tuning& t) -> float& { return t.rules.bots.veteran_wave; },
+     1.0f, 20.0f},
+    {nullptr, "bots.ace_aim_deg", [](Tuning& t) -> float& { return t.rules.bots.ace_aim_deg; },
+     0.0f, 20.0f},
+    {nullptr, "bots.ace_reaction_s",
+     [](Tuning& t) -> float& { return t.rules.bots.ace_reaction_s; }, 0.02f, 2.0f},
+    {nullptr, "bots.low_fuel", [](Tuning& t) -> float& { return t.rules.bots.low_fuel; }, 0.0f,
+     1.0f},
+    {nullptr, "bots.low_hp", [](Tuning& t) -> float& { return t.rules.bots.low_hp; }, 0.0f, 1.0f},
+    {"Bots' flying: a wingman's station, this far out per place, this far behind and this much "
+     "further behind per place out (u); with no player flying, circling over the base this far "
+     "north of the south edge (u), round it within this (u), at this share of top level speed",
+     "bots.wing_right_u", [](Tuning& t) -> float& { return t.rules.bots.wing_right_u; }, 20.0f,
+     500.0f},
+    {nullptr, "bots.wing_back_u", [](Tuning& t) -> float& { return t.rules.bots.wing_back_u; },
+     0.0f, 500.0f},
+    {nullptr, "bots.wing_back_step_u",
+     [](Tuning& t) -> float& { return t.rules.bots.wing_back_step_u; }, 0.0f, 500.0f},
+    {nullptr, "bots.base_circle_u", [](Tuning& t) -> float& { return t.rules.bots.base_circle_u; },
+     100.0f, 10000.0f},
+    {nullptr, "bots.circle_round_u",
+     [](Tuning& t) -> float& { return t.rules.bots.circle_round_u; }, 50.0f, 5000.0f},
+    {nullptr, "bots.circle_speed", [](Tuning& t) -> float& { return t.rules.bots.circle_speed; },
+     0.3f, 1.0f},
+    {"Bots' SOS: a bot's call that lapsed or was turned down, and it waits this long to call again "
+     "(s)",
+     "bots.sos_retry_s", [](Tuning& t) -> float& { return t.rules.bots.sos_retry_s; }, 0.0f,
+     600.0f},
+    {"Bots' fighting by skill (#375): Maneuver held while the turn wanted is past this (degrees); "
+     "let go below this times the stall speed in a full Maneuver turn; so slow, the nose at least "
+     "this far down to win speed back (degrees); an enemy on its tail noticed after this long (s)",
+     "bots.rookie_maneuver_deg", [](Tuning& t) -> float& { return t.rules.bots.maneuver_deg[0]; },
+     0.0f, 180.0f},
+    {nullptr, "bots.seasoned_maneuver_deg",
+     [](Tuning& t) -> float& { return t.rules.bots.maneuver_deg[1]; }, 0.0f, 180.0f},
+    {nullptr, "bots.veteran_maneuver_deg",
+     [](Tuning& t) -> float& { return t.rules.bots.maneuver_deg[2]; }, 0.0f, 180.0f},
+    {nullptr, "bots.ace_maneuver_deg",
+     [](Tuning& t) -> float& { return t.rules.bots.maneuver_deg[3]; }, 0.0f, 180.0f},
+    {nullptr, "bots.rookie_speed_margin",
+     [](Tuning& t) -> float& { return t.rules.bots.speed_margin[0]; }, 0.5f, 3.0f},
+    {nullptr, "bots.seasoned_speed_margin",
+     [](Tuning& t) -> float& { return t.rules.bots.speed_margin[1]; }, 0.5f, 3.0f},
+    {nullptr, "bots.veteran_speed_margin",
+     [](Tuning& t) -> float& { return t.rules.bots.speed_margin[2]; }, 0.5f, 3.0f},
+    {nullptr, "bots.ace_speed_margin",
+     [](Tuning& t) -> float& { return t.rules.bots.speed_margin[3]; }, 0.5f, 3.0f},
+    {nullptr, "bots.rookie_regain_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.bots.regain_pitch_deg[0]; }, 0.0f, 30.0f},
+    {nullptr, "bots.seasoned_regain_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.bots.regain_pitch_deg[1]; }, 0.0f, 30.0f},
+    {nullptr, "bots.veteran_regain_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.bots.regain_pitch_deg[2]; }, 0.0f, 30.0f},
+    {nullptr, "bots.ace_regain_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.bots.regain_pitch_deg[3]; }, 0.0f, 30.0f},
+    {nullptr, "bots.rookie_notice_s", [](Tuning& t) -> float& { return t.rules.bots.notice_s[0]; },
+     0.0f, 10.0f},
+    {nullptr, "bots.seasoned_notice_s",
+     [](Tuning& t) -> float& { return t.rules.bots.notice_s[1]; }, 0.0f, 10.0f},
+    {nullptr, "bots.veteran_notice_s", [](Tuning& t) -> float& { return t.rules.bots.notice_s[2]; },
+     0.0f, 10.0f},
+    {nullptr, "bots.ace_notice_s", [](Tuning& t) -> float& { return t.rules.bots.notice_s[3]; },
+     0.0f, 10.0f},
+    {"Bots' targets (#375): an enemy is attacking a plane within this of it (u), its nose within "
+     "this of it (degrees); a Hunter lets its target go past this (u), a Wingman past this share "
+     "of the cover range from its player; each degree off the nose counts this far when picking "
+     "the best shot (u); a break from an enemy on its tail lasts this long (s)",
+     "bots.attack_u", [](Tuning& t) -> float& { return t.rules.bots.attack_u; }, 50.0f, 5000.0f},
+    {nullptr, "bots.attack_deg", [](Tuning& t) -> float& { return t.rules.bots.attack_deg; }, 1.0f,
+     90.0f},
+    {nullptr, "bots.drop_u", [](Tuning& t) -> float& { return t.rules.bots.drop_u; }, 100.0f,
+     20000.0f},
+    {nullptr, "bots.wing_drop_share",
+     [](Tuning& t) -> float& { return t.rules.bots.wing_drop_share; }, 1.0f, 5.0f},
+    {nullptr, "bots.pick_turn_u", [](Tuning& t) -> float& { return t.rules.bots.pick_turn_u; },
+     0.0f, 100.0f},
+    {nullptr, "bots.break_s", [](Tuning& t) -> float& { return t.rules.bots.break_s; }, 0.0f,
+     10.0f},
+    {"Bots' tail (#375): an enemy attacking a bot from within this of its tail is on its tail "
+     "(degrees)",
+     "bots.tail_deg", [](Tuning& t) -> float& { return t.rules.bots.tail_deg; }, 10.0f, 120.0f},
+    {"Bots finish their shot (#375): with their target in reach and within this of the nose "
+     "(degrees), they break from an enemy on their tail only once the shot is over",
+     "bots.shot_deg", [](Tuning& t) -> float& { return t.rules.bots.shot_deg; }, 0.0f, 90.0f},
+    {"Bots' collisions (#375): every bot looks this share of ai.avoid_s ahead, whatever its skill",
+     "bots.avoid_share", [](Tuning& t) -> float& { return t.rules.bots.avoid_share; }, 0.0f, 1.0f},
     {"Network: a player silent this long drops out (s)", "net.timeout_s",
      [](Tuning& t) -> float& { return t.net.timeout_s; }, 1.0f, 120.0f},
     {"Cockpit damage: a mark for each of this share of your hit points lost; the share of marks "
@@ -473,12 +562,10 @@ constexpr std::array<FloatKey, 259> kFloats = {{
      1000.0f},
     {nullptr, "wave.edge_inset_u", [](Tuning& t) -> float& { return t.rules.wave.edge_inset_u; },
      0.0f, 2000.0f},
-    {"Points: a kill within the window keeps the chain, raising the multiplier by the step up to "
-     "the most; getting home adds up to the condition share, plus the wave share per wave",
-     "score.chain_window_s", [](Tuning& t) -> float& { return t.rules.score.chain_window_s; }, 1.0f,
-     600.0f},
-    {nullptr, "score.chain_step", [](Tuning& t) -> float& { return t.rules.score.chain_step; },
-     0.0f, 10.0f},
+    {"Points (the chain's window is the Multiplier game rule's): each kill in the chain raises the "
+     "multiplier by the step up to the most; getting home adds up to the condition share, plus "
+     "the wave share per wave",
+     "score.chain_step", [](Tuning& t) -> float& { return t.rules.score.chain_step; }, 0.0f, 10.0f},
     {nullptr, "score.chain_max", [](Tuning& t) -> float& { return t.rules.score.chain_max; }, 1.0f,
      100.0f},
     {nullptr, "score.tier_untouched",

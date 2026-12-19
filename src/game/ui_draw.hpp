@@ -36,6 +36,9 @@ void set_prompting(std::optional<PadFamily> family) noexcept;
 // Navigation Tips (#358): whether the menus show their key-prompt lines, set from the settings.
 void set_tips(bool shown) noexcept;
 [[nodiscard]] bool tips() noexcept;
+// All text in capitals (#381): the game turns it on; the launcher, which shares this drawing,
+// leaves it off. Only what's drawn changes: the strings themselves (a typed name) stay as they are.
+void set_capitals(bool on) noexcept;
 // A key-prompt line: the hint as prompt() has it, or "" with Navigation Tips off.
 [[nodiscard]] std::string tip(std::string hint);
 // A hint written for the keyboard, with the pad's buttons in place of the keys while prompting.

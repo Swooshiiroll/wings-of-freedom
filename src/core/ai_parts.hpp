@@ -1,0 +1,57 @@
+#pragma once
+
+#include <cstdint>
+
+#include "core/ai.hpp"
+#include "core/fire.hpp"
+#include "core/input.hpp"
+
+namespace wof {
+
+struct World;
+struct Rules;
+struct Body;
+struct PlaneRules;
+struct FlightParams;
+
+// The enemy pilots' own pieces (core/ai.cpp), shared with the bots' fighting (core/bot_fight.hpp,
+// #375) so a bot steers, keeps clear of collisions, the ground and the stall, and holds fire with a
+// teammate in line just as they do. Internal to core: nothing outside the pilots uses them.
+// (on_fire, a burning engine, is core/fire.hpp's.)
+namespace ai_parts {
+
+// What a pilot wants to do this tick.
+struct Wish {
+    float heading = 0.0f;
+    float pitch = 0.0f;
+    bool shoot = false;
+    bool slow = false;
+};
+
+// An angle in degrees as -180..180.
+[[nodiscard]] float wrap180(float deg) noexcept;
+// The compass bearing of a ground offset.
+[[nodiscard]] float bearing(float dx, float dy) noexcept;
+// -1..1 as an axis of an input command.
+[[nodiscard]] std::int8_t to_axis(float v) noexcept;
+// The nose angle for gaining or losing `dz` of height.
+[[nodiscard]] float climb_pitch(float dz) noexcept;
+// The throttle to hold a speed: up when slow, back when fast.
+[[nodiscard]] std::int8_t throttle_for(float speed, float want) noexcept;
+// The controls for a wish: the stick toward its heading and pitch, and the throttle.
+void steer(InputCommand& c, const Wish& w, const Body& self, const FlightParams& f,
+           std::int8_t throttle) noexcept;
+// The flying every duty shares at the end: not into the ground (a pull-up, Phase::Recover) or a
+// stall.
+void keep_flying(Pilot& p, const Body& self, const PlaneRules& plane, const AiParams& a,
+                 Wish& w) noexcept;
+// Evading collisions (design/flight.md, Enemies): true while it's evading (Phase::Break), its
+// wish's heading and pitch the escape's.
+bool evade(Pilot& p, const World& world, const Rules& rules, const Body& self, Wish& w) noexcept;
+// Another plane close enough in front to be in the way of this pilot's rounds: for a bot, a
+// teammate its rounds could hit.
+[[nodiscard]] bool friend_in_line(const World& w, const Pilot& p, const Body& self,
+                                  float range) noexcept;
+
+} // namespace ai_parts
+} // namespace wof

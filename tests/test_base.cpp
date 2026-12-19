@@ -181,7 +181,7 @@ TEST_CASE("Taking off: serviced, just north of the edge, the runway closed behin
     CHECK(me.z == doctest::Approx(fresh.z));
     CHECK(me.fuel == doctest::Approx(1.0f));
     CHECK(damage_share(me, plane_of(r, me).damage) == doctest::Approx(0.0f));
-    CHECK(w.base.closed_s == doctest::Approx(r.base.closed_s));
+    CHECK(w.base.closed_s == doctest::Approx(static_cast<float>(w.match.rules.cooldown_s)));
     CHECK(w.bodies[1].x == bandit.x); // the battle as you left it
     CHECK(w.bodies[1].y == bandit.y);
 }

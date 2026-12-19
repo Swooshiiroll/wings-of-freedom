@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "core/ai.hpp"
+#include "core/bots.hpp"
+#include "core/game_rules.hpp"
 #include "core/input.hpp"
 #include "core/score.hpp"
 #include "core/weapons.hpp"
@@ -21,10 +23,7 @@ struct Rules;
 
 // tuning.txt `mp.*`, all (start) values.
 struct MpParams {
-    float base_s = 30.0f;            // at base this long while the battle goes on, then back up
-    float respawn_s = 10.0f;         // after your crash, this long until you take off again
     float wave_per_player = 0.5f;    // each player after the first adds this share to a wave
-    float sos_confirm_s = 15.0f;     // an SOS request waits this long for the others to confirm
     float formation_right_u = 60.0f; // take-off spots: this far apart across,
     float formation_back_u = 40.0f;  // and each rank this far behind the one ahead
     float countdown_s = 10.0f;       // the lobby's countdown once everyone is ready
@@ -36,8 +35,8 @@ enum class SeatState : std::uint8_t {
     Empty,   // nobody in it: its plane parked off the battle
     Joining, // in the game, waiting for the wave to be cleared to take off
     Flying,
-    AtBase, // landed: serviced and shopping for mp.base_s
-    Down,   // crashed: respawning in mp.respawn_s
+    AtBase, // landed: serviced and shopping for the Runway Time (#361)
+    Down,   // crashed: back by the Life Rule (#361)
 };
 
 // How a seat's plane takes off (core/base.hpp, take_off).
@@ -53,6 +52,7 @@ struct Seat {
     float timer_s = 0.0f;                   // AtBase: until the take-off; Down: until the respawn
     HeightRule aim = HeightRule::Forgiving; // this player's own aim height rule
     bool sos_landing = false;               // the last landing was under the SOS
+    bool sos_used = false;                  // SOS Once per Player: this player's is used (#361)
     bool go_now = false;                    // asked to take off before its time at base is up
     bool leaving = false;                   // leaving the game: empty once down or landed
     // Joining: still in the Hangar, choosing a plane (owner, 2026-12-13: a late joiner goes there
@@ -66,21 +66,33 @@ struct Seat {
     // What has hit this plane since it took off: the body (or -2 for flak) and how much. The
     // teamkill rule reads it when the plane goes down.
     std::vector<std::pair<int, float>> hurt_by;
+    // A bot's seat (#361 step 3; design/bots_and_rules.md, Bots): an AI teammate flies it, and
+    // the rules for players leave it out where the spec says (it's never paid, keeps nobody's
+    // multiplier going, and doesn't keep the game going). The rest is the host's alone, never
+    // sent: its panel's setup; its pilot, which is never in World::pilots, so its plane stays a
+    // teammate's (Team::Player), not the escort's; and the player its kills pay under Points
+    // Individual while it's on a wing (core/bot_ai.hpp; -1: hunting, its kills split).
+    bool bot = false;
+    BotSetup setup{};
+    Pilot brain{};
+    int pays = -1;
+    float sos_wait_s = 0.0f; // a bot's call lapsed or turned down: until it may call again (3B)
 };
 
-// An SOS asked for and waiting for the other players to confirm it (owner, 2026-12-12).
+// An SOS asked for and waiting for the others flying to confirm it (owner, 2026-12-12): the
+// players by holding SOS, the bots by their vote (#361 step 3B). The caller may be a bot.
 struct SosRequest {
     int caller = -1; // -1: none
     float timer_s = 0.0f;
     std::uint32_t confirmed = 0; // a bit per seat
 };
 
-// The game's own rules, set in the lobby, and where it's up to.
+// The game's own rules, and where it's up to.
 struct Match {
-    bool friendly_fire = true;     // players' fire, blasts and collisions reach each other
-    bool teamkill_penalty = false; // a teamkill takes its plane's kill value off the killer
-    bool enemy_collisions = true;  // players and enemies collide (the Mid-air collisions option)
-    bool over = false;             // every player was down at once
+    // The game rules (design/bots_and_rules.md, #361): the host's from the lobby in multiplayer,
+    // the save slot's in singleplayer. Fixed for a battle.
+    GameRules rules{};
+    bool over = false; // every player was down at once
     // The tick the co-op opening ends (design/multiplayer.md, start_opening): until then a late
     // joiner out of the Hangar waits. The host's alone: it isn't sent.
     std::int64_t opening_until = 0;
@@ -97,10 +109,13 @@ struct Match {
 [[nodiscard]] bool seated(const World& w) noexcept;
 // The seat flying `body`, or -1 (an AI's plane, or singleplayer).
 [[nodiscard]] int seat_of(const World& w, int body) noexcept;
-// Players in the game: every seat that isn't empty, flying or not.
+// Players in the game: every seat that isn't empty, flying or not (bots too: they grow the waves,
+// #361).
 [[nodiscard]] int players_in_game(const World& w) noexcept;
-// Players flying now.
+// Players flying now, bots not counted (#361: a bot keeps nobody's multiplier going).
 [[nodiscard]] int players_flying(const World& w) noexcept;
+// Seats flying now, players' and bots' (the SOS escort comes for either).
+[[nodiscard]] int seats_flying(const World& w) noexcept;
 // A number of enemies grown for the players in the game: each after the first adds
 // mp.wave_per_player of it, rounded half up. One player (or singleplayer) leaves it as it is.
 [[nodiscard]] int scaled_for_players(int n, int players, float per_player) noexcept;
@@ -115,8 +130,11 @@ struct Match {
 void start_seats(World& w, const Rules& rules, int count, std::uint32_t occupied);
 // A player arrives in an empty seat: they take off when the current wave is cleared. `hangar`:
 // they go to the Hangar first (a late joiner, owner 2026-12-13), and take off only once out of it,
-// and never while the co-op opening plays (start_opening).
-void join_seat(World& w, int s, bool hangar = false);
+// and never while the co-op opening plays (start_opening). A player shot down under Permadeath who
+// left comes back `out_for_good`: down, watching, until the game ends; `sos_used`: their own SOS
+// under Once per Player is spent (#361: the host knows them by their key, owner).
+void join_seat(World& w, int s, bool hangar = false, bool out_for_good = false,
+               bool sos_used = false);
 // The co-op opening, `opening_s` long from now (design/multiplayer.md, The co-op opening). The
 // battle's clock runs through it, since a network game never pauses, so the first wave waits its
 // length too (wave 1 still comes its delay after the controls go live), and a late joiner out of
@@ -132,17 +150,23 @@ void leave_seat(World& w, const Rules& rules, int s);
 // A player at base asks to take off before their time there is up.
 void request_take_off(World& w, int s) noexcept;
 
-// The SOS from the players' commands this tick (step() calls it): a request any player flying
-// starts, which the others flying confirm; with nobody else flying it's called at once.
+// The SOS from the seats' commands this tick (step() calls it), by the SOS and SOS Voting rules
+// (#361): under Democratic a request anyone flying starts, which the others flying confirm within
+// the Vote Timer (with nobody else flying it's called at once); under Open it's called at once.
+// Bots (step 3B) call one when low (core/bot_ai.hpp), never under Once per Player; a bot flying
+// votes at once, yes if it or the caller is low, else no, which ends the call (SosRefused). A
+// bot's call that came to nothing waits bots.sos_retry_s before its next.
 void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> commands);
 // A collision's damage, `amount` of hit points lost by body `body` to body `by`: a player's for the
 // teamkill rule, or an enemy's against the player who rammed it (its kill goes by damage done).
 void note_hurt(World& w, int body, int by, float amount);
-// This tick's points from its events (seats_tick runs it): every kill and flak gun pays every
-// player in the game; the kill counts for its `by`; the escort's kills go into the SOS's pot.
+// This tick's points from its events (seats_tick runs it): every kill and flak gun pays by the
+// Points rule (#361), at x1 and building no multiplier while no player is in the air; the kill
+// counts for its `by`; the escort's kills go into the SOS's pot.
 void seats_score(World& w, const Rules& rules);
-// One tick, at the end of step(): the players' landings, crashes and take-offs, their points
-// (everyone's, the kill counted for whoever did the most damage), the middle, and the game's end.
+// One tick, at the end of step(): the players' landings, crashes and take-offs (by the Life Rule
+// and Runway Time), their points (seats_score: the kill counted for whoever did the most damage),
+// the middle, and the game's end.
 void seats_tick(World& w, const Rules& rules);
 
 } // namespace wof

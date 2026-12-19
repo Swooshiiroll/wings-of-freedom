@@ -5,6 +5,8 @@ add_library(wof_core STATIC
   blast_fx.cpp
   bomb_model.cpp
   bomb_sheet.cpp
+  bot_ai.cpp
+  bot_fight.cpp
   bots.cpp
   camera.cpp
   canopy.cpp
@@ -28,8 +30,11 @@ add_library(wof_core STATIC
   flak.cpp
   flight.cpp
   game_rules.cpp
+  rules_page.cpp
+  coop_saves.cpp
   ground.cpp
   gunners.cpp
+  height_aid.cpp
   front.cpp
   hangar.cpp
   insignia.cpp

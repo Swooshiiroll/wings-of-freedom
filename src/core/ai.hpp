@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "core/body.hpp"
+#include "core/bots.hpp"
 #include "core/gunners.hpp"
 #include "core/input.hpp"
 #include "core/rng.hpp"
@@ -39,6 +40,7 @@ enum class Phase : std::uint8_t {
     Course,  // a bomber holding its course
     Guard,   // an escort with its bombers
     Douse,   // diving to blow out its engine fire
+    Defend,  // a bot breaking from an enemy on its tail (#375)
 };
 
 // What a pilot is for.
@@ -62,9 +64,10 @@ enum class Team : std::uint8_t { Player, Escort, Enemy };
 // escorts'. Gunners fire only at the other side.
 [[nodiscard]] bool opposed(const World& w, int a, int b) noexcept;
 
-// Whether planes `a` and `b` can run into each other at all, by who they are: not your escort and
-// you or itself, nothing training keeps unhurt, and with the Mid-air collisions option off nothing
-// with a player. collide() (core/world.cpp) uses it too, so pilots evade exactly what can hit them.
+// Whether planes `a` and `b` can run into each other at all, by who they are and the game rules
+// (#361): not your escort and you or itself, nothing training keeps unhurt; enemies with each other
+// unless Collisions is Off, an enemy with a player or the SOS escort only under On, teammates by
+// Friendly Fire. collide() (core/world.cpp) uses it too, so pilots evade exactly what can hit them.
 [[nodiscard]] bool can_collide(const World& w, const Rules& rules, int a, int b) noexcept;
 [[nodiscard]] const char* phase_name(Phase p) noexcept;
 
@@ -168,8 +171,30 @@ struct Pilot {
     bool hurt = false;      // the player has damaged or rammed it
     bool counted = false;   // already counted as a kill
     bool friendly = false;  // your escort, not an enemy
-    bool leaving = false;   // the escort heading home
-    int escort_by = -1;     // an escort plane that has damaged or rammed it
+    bool leaving = false;   // the escort heading home (a bot: home to land)
+    // A bot's pilot (#361 step 3, core/bot_ai.hpp). A seat's is kept in its seat, never in
+    // World::pilots, so its plane is a teammate's; its orders (bot_command) pick its target and
+    // ward, and it holds fire with a teammate in line its rounds could hit. (A loose bot's, below,
+    // is in World::pilots.)
+    bool bot = false;
+    // A bot flying on off its seat (step 3C): a player joined into seat `bot_seat` and waits in
+    // the Hangar. It's in World::pilots, `friendly`, flown as the escort is (its orders
+    // fly_bots's); `leaving` once that player takes off (neutral: home, and no enemy's target).
+    int bot_seat = -1;
+    // A bot's fight (#375, core/bot_fight.hpp), the host's alone and never sent: its skill's
+    // level, which sets how it flies; the enemy on its tail, how long it's been there, and whether
+    // it has noticed it (and acted); what's left of its break, and the enemy it breaks from; and,
+    // on a wing, the enemy seen attacking the player it guards (`wing_ward`), that player's
+    // attacker till it's down or gone.
+    BotSkill bot_level = BotSkill::Seasoned;
+    int attacker = -1;
+    float attacker_s = 0.0f;
+    bool noticed = false;
+    float break_s = 0.0f;
+    int break_from = -1;
+    int wing_threat = -1;
+    int wing_ward = -1;
+    int escort_by = -1; // an escort plane that has damaged or rammed it
     // Multiplayer (core/seats.hpp): the player an escort covers, and how much damage each player
     // has done to this plane (its kill goes to whoever did the most).
     int ward = 0;
@@ -182,6 +207,30 @@ struct Pilot {
 // What the pilot asks of its plane this tick.
 [[nodiscard]] InputCommand ai_command(Pilot& p, const World& world, const Rules& rules,
                                       Rng& rng) noexcept;
+
+// A bot's orders for a tick (core/bot_ai.hpp, #361 step 3): what its pilot is to do.
+enum class BotDo : std::uint8_t {
+    Hunt,   // go after plane `body`, as an enemy fighter goes after you
+    Guard,  // keep station on plane `body`'s wing (Pilot::station_*), fighting what comes near it
+    Home,   // fly south, to land over the edge
+    Circle, // circle over (x, y) at height z, fighting what comes near
+};
+struct BotOrder {
+    BotDo what = BotDo::Guard;
+    int body = 0;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+};
+// What a bot's pilot asks of its plane this tick, on its orders: on a Hunt, the fight a player
+// would fly (bot_fight, core/bot_fight.hpp, #375); on station, home or circling, the escort's
+// flying (ai_command). Its Turn-Fight style and skill are its own. With `hold_fire` (out of
+// rounds) it stays by the one it guards, whatever comes.
+[[nodiscard]] InputCommand bot_command(Pilot& p, const BotOrder& o, const World& world,
+                                       const Rules& rules, Rng& rng) noexcept;
+// Body `body` is a bot gone neutral (#361 step 3C): on its way home, and no target of the enemy's
+// (fighters, flak or gunners), though stray rounds can hit it (owner).
+[[nodiscard]] bool neutral_bot(const World& w, int body) noexcept;
 
 // After a tick's moves and hits: an attack plane on its run that a player's or an escort's round
 // hit this tick (not a bomb's blast), or with a player or escort within attack_break_u of it, is

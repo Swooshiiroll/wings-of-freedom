@@ -5,12 +5,21 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Height chevrons, part of the Targeting Aid** (#394): a pair of chevrons, `>  plane  <`, on
+  every plane within your guns' reach (and Training's drones) slides up and down its sides to mark
+  where you are against it: low when it's above you, high when below, at the middle when level,
+  stopping at the ends at 100 u apart (`look.height_aid_full_u`, tuning format 53). Inside your
+  Aiming Tolerance's margin (Loose 10, Tight 3, Auto 40 u) they become flat bars: gold on a
+  target, white chevrons otherwise; friendlies' stay in their own colour (teammates') or the
+  escort arrows' green, never gold. They show and hide with the Targeting Aid; no new setting.
+  `design/flight.md` and `game.md` drop "shadows only, no height markers". `core/height_aid.*`;
+  `lead_on` (the gauge's lead on a plane as it flies) shared from `core/targeting`.
 - **Design: bots and the game rules** (#361): `design/bots_and_rules.md`, the spec for AI
   teammates in multiplayer (the host fills an empty lobby seat with a bot, which copies a player's
   plane, flies by its behaviour and skill, and gives its seat to a player who joins) and a GAME
   RULES page in the lobby (enemies, wave scaling, friendly fire and its penalty, aim tolerances,
   collisions, the life rule, the runway, the SOS, points, banks and the multiplier), which
-  singleplayer runs get too. Easier choices show red (Red-Settings), and the paint looks are
+  singleplayer runs get too. Easier choices show red (Red-Settings, removed by #389), and the paint looks are
   earned only without them. Defaults are today's game, apart from a few differences the doc
   lists. No code yet.
 - **Bots and the game rules, the screens' mock-ups** (#361, step 1): `--shot` with `--menu
@@ -18,12 +27,277 @@ them under its version (see CLAUDE.md, "Releasing").
   `mp-bot-fill`, `mp-bot-panel`, `mp-bot-edit`, `scoreboard-bots`, `players-bots` and `rules`
   (a save slot's page over the campaign plane screen; `--nation de` for a German pilot's), and
   `--runway once` (RUNWAY CLOSED - CLEAR THE WAVE), drawn from samples for the owner's approval.
-  The rules' data (`core/game_rules.*`: rows, defaults, greying, Red-Settings, hints, the lobby's
+  The rules' data (`core/game_rules.*`: rows, defaults, greying, Red-Settings (removed by #389), hints, the lobby's
   summary) and the bots' (`core/bots.*`: behaviours, skills, the owner's 46 callsigns) are in the
   core for step 2. `--tips off` turns Navigation Tips off for a shot. In the game, only the co-op
   scoreboard and PLAYERS change (owner, from the mock-ups): no shade over the battle behind them,
   as the end screen, and PLAYERS 232 px wide (was 300) and tight at the bottom (a line taller
   only while it asks KICK X? PRESS AGAIN).
+- **The game rules in the battle** (#361, step 2A): `Match::rules` (a `GameRules`) replaces
+  the lobby's three flags and `Rules::enemy_height_rule`/`player_collisions`, and the simulation
+  runs every row: enemy nations (per fighter and per flak gun in a network game), fighting style,
+  wave scaling, friendly fire, penalty (1:1, +1:-1), enemy and player aiming tolerance,
+  collisions (Off, Enemies Only, On), the life rule, runway time and usage with multiplayer's
+  Return Window, the SOS rule, voting and SOS Window, points (Individual, Split, Shared) and the
+  multiplier (Timed, Per Wave, Persistent). Singleplayer still takes its two rules from
+  `settings.txt` and the host from the lobby's settings until the pages go live (B, C). The
+  singleplayer trace (`test_trace.cpp`, skipped) is the same hash as on main. Multiplayer's
+  defaults change by the spec's Scope list: a landing keeps your multiplier, the windows run
+  their full time (the runway no longer shuts at a take-off), the SOS ends with its window, and
+  kills while no player is in the air pay x1 and build nothing. A window closes early once its
+  landers are off again and nobody flying is left who hasn't landed in it, its cooldown then from
+  the last take-off (otherwise from the window's end); under Once, a clear during the window
+  leaves the runway open (the owner's answers to the review, written into the spec with four
+  more for later steps). On today's non-default settings:
+  the lobby's Teamkill penalty On is now 1:1 (docks what the victim lost, not a fighter's worth),
+  Enemy Aim's Auto-aim acts as Loose (Forgiving), and Mid-air collisions Off (Enemies Only) stops
+  the SOS escort colliding with or dodging enemies too, as the spec has it. A raid's escorts fly
+  its bombers' nation. Tuning keys `mp.base_s`, `mp.respawn_s`, `mp.sos_confirm_s`,
+  `base.closed_s` and `score.chain_window_s` are gone (tuning format 49); Training keeps its
+  2-minute runway. `GameStart` carries the rules (checked against each row's choices,
+  `rules_valid`), FlakNews each gun's nation, and the snapshot the runway's new state and each
+  seat's SOS (network protocol 7); a player's game keeps the rules through its snapshots. The
+  runway dial's numbers are `runway_dial` (core/base).
+- **Singleplayer's GAME RULES page, live** (#361, step 2B): the campaign plane screen's buttons
+  are FLY, RULES, RESET PROGRESS, QUIT (`kHangarSlotRules`, `HangarAction::SlotRules`). RULES
+  opens the save slot's page over it, with keys (Left/Right tick a nation too), the mouse (a click
+  steps a rule, back on and around its "<"), the wheel (it scrolls the list) and the pad
+  (`core/rules_page.*`: `rules_open`, `rules_input`, `rules_step`, `rules_hit`, `rules_click`,
+  `rules_wheel`; `slot_rules_from` and `run_rules` decide a slot's and a run's rules). Each change is saved at once: a slot keeps its rules
+  as `rules.*` lines (`SlotStamp::rules`, `rules_to_text`/`rule_from_text`, which C's
+  multiplayer.txt will share). A slot from before them takes Enemy Aim and Collisions from
+  settings.txt once; new slots start on the defaults. A run flies the slot's rules (Training
+  only their Enemy Aim and Collisions) and fights one of its ticked nations (`pick_run_enemy`:
+  both ticked is today's draw); the per-frame settings mapping from A is gone. (Until #389) red rules earn no
+  looks or bests (`note_unlocks`). Options > Gameplay loses Enemy Aim and Collisions (settings.txt
+  keeps the keys), and the aim rules are named loose/tight/auto (forgiving and strict still read).
+- **Multiplayer's GAME RULES, live** (#361, step 2C): `LobbySettings::rules` replaces its enemy,
+  friendly fire, penalty, enemy aim and collisions; Host setup keeps Mode, Players, Password, IP
+  list, Ping limit and Port (`kHostRows` 8, its hints by row name, and its mouse no longer steps
+  back on a click left of "<"). The live lobby is #361's (`lobby_361`): the GAME RULES button
+  (`mp_lobby_rules`; keys: Up from KICK, BAN, SAVE or LEAVE, owner) opens `MpPage::Rules` over
+  it, the host's to change (the lobby's own rules; `MpAction::RulesChanged`: `lobby_rules` clears
+  every Ready and the countdown, never in a battle, and only the rules go to `multiplayer.txt`)
+  and a player's to read; a player whose Ready a change cancelled is told RULES CHANGED - READY
+  CANCELED until they're Ready again (`mp_lobby_seen`, owner). Its words are the owner's.
+  Host setup's row enum `MpHostRow` moved to core/mp_screens.hpp, beside its hints. The lobby message carries the rules (protocol 8); `multiplayer.txt` keeps
+  them as `host.rules.*` and reads the old game rows by the spec's mapping. Under Permadeath and
+  Once per Player the host remembers who's out (shot down, or left in the air) and whose SOS is
+  spent, by key or by name from the same IP (`net::PilotMemory`, never a seat's leftover plane;
+  `join_seat`'s `out_for_good` and `sos_used`). A raid is one ticked nation at random. The strip while down is
+  OUT: 7 / OUT: STAND-BY / DEAD by the Life Rule; the aim key under a forced Player Aiming
+  Tolerance says AIMING TOLERANCE: X (GAME RULE); a pilot whose own SOS is spent can still hold
+  to confirm a teammate's; red rules earn no looks on multiplayer saves either
+  (`seat_save_tick`'s `looks`; both removed by #389). Under Once, RUNWAY OPEN joins WAVE N CLEARED on the banner and the
+  jet panel reads CLOSED (owner); a bomber adds RUNWAY +30 S only while a cooldown runs.
+- **Design: co-op saves** (#361, `design/coop_saves.md`, owner 2026-12-15): Co-op Escalation's
+  games become saves the host keeps, their rules fixed after the first battle, each player's
+  planes, fits, paint and points in a data file inside each save, Banks Shared a vault on the save
+  that is never split. It replaces step 2D. No code.
+- **A slot's GAME RULES fixed after its first campaign run** (#361, owner 2026-12-15): the slot
+  keeps `rules.locked`, set as a campaign run starts (Training never sets it); a slot from before
+  the rules is locked at once (`slot_rules_locked`), and so is one whose rules pre.18 or pre.19
+  wrote (no lock line); a lock line not understood fails closed. Until then the page shows a yellow
+  ! RULES CANNOT BE CHANGED LATER ! (`RulesContext::fixed_later`) in place of its old THIS SAVE
+  SLOT'S RULES line; once locked it's read-only, as a player reads the host's, BACK back to the
+  plane screen.
+- **Co-op saves** (#361, `design/coop_saves.md`, step F1): Host game opens CO-OP SAVES
+  (`MpPage::CoopSaves`, the slot list's own model and drawing in its co-op words, one-line
+  rows; `MpAction::CoopSaves`/`CoopSave`), then Host setup. Each save is
+  `mp_saves/coop/<name>/save.txt` (`core/coop_saves.*`: the rules and their lock, the vault, the
+  best wave) and `pilots/`, the players' files the host reads and writes in place of the old ones
+  loose in `mp_saves/` (`GameDir::*_coop`, folder copy and delete; ADD PILOT lists every save's
+  pilots). A save's first battle fixes its rules (`lock_coop`; the lobby page read-only for the
+  host too, the yellow warning before, then BACK's "Rules are locked."), each wave cleared can
+  raise its best wave, and a rule change is kept in it;
+  `multiplayer.txt` no longer keeps the rules. The lobby message and the LAN reply carry the save's
+  name (protocol 9; an older host's reply still reads), shown in the lobby's subtitle and the
+  Join list. `--host` plays `--coop NAME` ("Co-op 1" by default). New saves are named "Co-op N"
+  (`next_slot_name`'s base, `SlotList::new_base`); an older version's save is backed up whole to
+  `mp_saves/backups/coop/<name>/` (outside the saves, so no name collides), a newer one's
+  blocked, `--coop` included. Co-op saves from test builds pre.21 and pre.22 (`coop_saves/`,
+  `coop_backups/`) are moved into `mp_saves/` once, at start (`move_old_coop_saves`). A save.txt
+  with no lock line counts as locked; a folder with a name a save can't have isn't listed, and the
+  name is sent cut to 24 characters.
+- **The vault** (#361, `design/coop_saves.md`, step F2): under Banks Shared, landings bank into the
+  co-op save's vault (`seat_save_tick`'s `vault`), never split. The copy a player is sent shows it
+  on every nation's tab (`vault_view`); a Hangar purchase on one tab takes it down on them all
+  (`even_vault`); the host replays the purchases on the vault's view and takes their total across
+  the tabs from it (`hangar_change_from_vault`; more than it holds is refused whole), the buyer's
+  file keeping its own points. A vault change is kept in save.txt and every copy sent again; the
+  host's own Hangar takes its copy next frame. The Hangar and fitting screen show VAULT for POINTS
+  (`Hangar::vault`, `Fitting::vault`; `--menu mp-hangar-vault`). The host reads Banks from its co-op
+  save's rules (so its own first copy has the vault); a Hangar whose copy changed only in its
+  figure keeps its place, a purchase waiting on its second press too; a plane the host refused
+  closes its fitting screen. A refused change's answer says so (`SaveText::refused`, protocol 10),
+  and the Hangar or fitting screen shows INSUFFICIENT FUNDS for 3 seconds (`Hangar::refused`,
+  `Fitting::refused`; `--menu mp-hangar-refused`).
+- **Bots, in the lobby and the battle** (#361, step 3A, `design/bots_and_rules.md`):
+  - **The lobby:**
+    - The host lights any seat in the pilot list, which now lists every seat in seat order.
+      Enter or a click on a free one asks ADD A BOT? (`MpPage::BotFill`). YES opens the bot's panel
+      (`MpPage::BotPanel`: BEHAVIOUR, SKILL, PLANE; ADD BOT, CANCEL), its callsign drawn from the
+      owner's list (`draw_callsign`).
+    - A bot's row reopens it (DONE, REMOVE). Its dialogs' places are `mp_fill_*` and `mp_bot_*`,
+      shared by the mouse and the drawing.
+    - `LobbySeat::bot`/`setup` (`lobby_add_bot`, `lobby_set_bot`, `lobby_remove_bot`,
+      `lobby_bots`). A bot is always Ready, and the most players counts it. KICK, BAN and SAVE are
+      greyed for one (`LobbyView::bots`), PLAYERS too.
+    - The session puts no joiner in a bot's seat (`Host::set_bot_seats`). Until step 3C a game
+      whose only free seats are bots' is full.
+  - **Its plane:** a bot copies its player's plane and fits, plain, taking their changes at its
+    next take-off (`bots_follow`). When that player leaves, in the lobby or a battle, it keeps the
+    plane and a Wingman hunts (owner).
+  - **In the battle,** a bot is a seat flown by a pilot kept in it (`Seat::brain`, never in
+    `World::pilots`, so it's a teammate):
+    - `fly_bots` (new `core/bot_ai.*`) fills its command before `step()` on the host. It is
+      hands-off in the opening; low (every gun empty, fuel under 25%, hit points under 50%) and
+      the runway open, home to land; otherwise as a Hunter, Wingman or Wingman-then-hunter.
+    - Its flying and fighting are `ai.cpp`'s `bot_command` (Turn-Fight, owner; skill by
+      `bot_skill`). A Hunter with no enemy up forms up on the nearest player (owner).
+    - The rules leave it out: never paid, its kills paying the players by the Points rule
+      (Individual: a wingman's to its player, `Seat::pays`, a hunter's split). It keeps nobody's
+      multiplier going and doesn't keep the game going. Its teamkills move no points, and its
+      crash resets nobody under Persistent. No SOS vote yet (3B). Its rounds use the Enemy
+      Aiming Tolerance, and the escort's nations are the players'.
+  - **On the network:** a bot's mark in the lobby message, the roster (no JOINED news for one)
+    and the snapshot's seats (BOT on the scoreboard): protocol 11.
+  - **The game's end:** once it's over, bots fly hands-off and the seats stay as they were
+    (`seats_tick` stops), so the host's end screen is final while bots are still up.
+  - **Tuning:** `bots.*` (the skills' waves, Ace's aim and reaction, "low", a wingman's station,
+    the circle over the base), format 50.
+  - **Shots:** `--seats N --bots` (`--bot`, `--bot-skill`), and `--host --lobby --bots`.
+- **Bots and the SOS** (#361, step 3B, `design/bots_and_rules.md`):
+  - **A bot calls one:** low with the runway shut, it calls an SOS (`fly_bots` presses it). It
+    uses the team's SOS under Once per Game and Every Wave, or any time under Unlimited; never
+    under Once per Player (owner). The players confirm its call as anyone's.
+  - **Bots vote at once** (`seats_sos`): yes when the bot or the caller is low, else no. A no ends
+    the call with `EventKind::SosRefused`, and the strip says OSPREY CALLS SOS - ROBIN SAYS NO.
+    Bots count among the others flying.
+  - **Calling again:** a bot's call that lapses or is turned down waits `bots.sos_retry_s` (60 s,
+    owner) before its next (`Seat::sos_wait_s`).
+  - **The escort:** for a bot's call, its planes are still the players' nations (the first
+    player's, with none flying).
+  - Protocol 12 (the new event), tuning format 51.
+- **A joiner takes a bot's seat** (#361, step 3C, `design/bots_and_rules.md`, Seats):
+  - **Which seat:** with no empty seat, a joiner takes a random bot's (`free_seat`), in the lobby
+    or a battle. GAME FULL only when every seat is a player's.
+  - **The bot benched:** `HostLink` keeps its callsign, setup and plane. In a battle its plane
+    flies on off the seat (`displace_bot`) as a loose bot, a friendly pilot in `World::pilots`
+    (`Pilot::bot`, `bot_seat`), with a Hunter's orders from `fly_bots`. The joiner waits in the
+    Hangar as any late joiner.
+  - **While it flies on:**
+    - It's no wave plane (`enemies_alive`), and enemies don't take it for the escort
+      (`pick_prey`).
+    - With nobody to hunt or guard, it circles the base (`circle_over`, shared with a seat's
+      bot).
+    - Its plane flies stock (fit -1).
+  - **When they take off,** it turns neutral (`bots_neutral`, `neutral_bot`):
+    - home over the south edge;
+    - no target for enemy fighters, flak or bomber gunners, and it provokes no attack plane;
+    - nothing counted if it's shot down.
+
+    The escort's dismissal leaves it alone, and its kills pay as a hunter's.
+  - **When they leave,** the bot is back, its scoreboard row as it was:
+    - in the lobby, at once;
+    - in a battle, once their plane is down (`bot_back`).
+
+    If they never took off (`HostLink::stepped` notes a take-off), it carries on as it was
+    (owner): flying where it is, or at base or down. Otherwise it's down, back by the Life Rule.
+    The game hears it through `HostLink::take_returned`: its plane (its copied player's as it is
+    now, plain), its save state, and a callsign taken meanwhile.
+  - **A joiner's seat:** a plane due to it for its last pilot (`due_fit`) isn't theirs.
+  - **News:** a player's game words JOINED and LEFT with `roster_notice`, a bot's coming and
+    going being no news.
+- **The target button cycles by distance** (#396; owner, 2026-12-19). `update_lock` orders by
+  distance across the ground: the first lock (nothing locked before) is the closest, as it
+  already was for a lost one, and T's tap steps to the next further out, from the farthest back
+  round to the closest (it stepped outwards from the nose). T held 1 s (`sighted`, was `closest`)
+  takes the one nearest the nose (it took the closest). The Controls row is now "Next / sighted
+  target" and the hold's fill SIGHTED TARGET. `design/dashboard.md`, `controller.md` and
+  `flight.md` say so. No setting, save, tuning or protocol change.
+- **Multiplayer: auto-targeting and the targeting gauge work for players who join** (#391, bug).
+  A player's game aimed at the other planes where it shows them, `ClientSync::kBehindTicks`
+  behind the newest snapshot, while its own plane flies ahead of the host by the commands the
+  host hasn't flown yet. So it aimed where an enemy was 0.1–0.3 s ago: Hard chased a turning
+  enemy and never lined up (in the network harness, 13° off on a LAN and 22° at ~150 ms, with no
+  ticks on target), and the gauge's on-target light misled the same way.
+  - **`ClientSync::aim_world`:** the world with each other plane still in the fight flown on from
+    its newest snapshot to your plane's time (`ahead()`: the commands the host hasn't flown,
+    from the snapshot's `ack`), turning as it turned between its last two snapshots, its speed,
+    pitch and climb held (the climb fading near the ceiling, as `core/flight.cpp`), at most
+    `kAimAheadTicks` (30, a network constant beside `kBehindTicks`). A plane the newest
+    snapshot has out of the fight is as it has it, so the aim lets go of a kill at once. Your
+    plane is as flown; nothing is drawn from it.
+  - **The game** aims auto-targeting (`assist`) and the gauge (`aim_at`) in it for a player's
+    game (`aim_in`); the host, bots, singleplayer and the lock's choice still use the world.
+    Now 3.0°, 3.2°, 3.5° and 5.1° off at 0/0, 2/2, 4/5 and 9/9 ticks of delay, on target on
+    326, 275, 256 and 140 of 330 ticks. `design/multiplayer.md` (Edge cases, Lag) says so. No
+    tuning, save, setting or protocol change.
+- **Red-Settings removed** (#389; owner, 2026-12-18): both halves.
+  - **No red values:** `RuleLine::red`, `SummaryLine::red` and `rules_red` are gone, so the Rules
+    page, the lobby's GAME RULES and its summary draw every choice alike.
+  - **Looks under any rules:** the Ace/Experte and Tour Complete looks and the bests are earned
+    under any game rules. Singleplayer's `run_red` is gone, and multiplayer's `seat_save_tick`
+    loses its `looks` flag.
+  - The design docs (`bots_and_rules.md`, `paint_unlocks.md`, `coop_saves.md`, `multiplayer.md`)
+    say so, keeping the old red choices as history. No save, setting, tuning or protocol change.
+- **The Hangar paint menu takes the fitting screen's keys, and a BACK button** (#383; owner,
+  2026-12-17). `ShowcaseRow` (nation row, planes, BACK) and `showcase_side`:
+  - **Keys:** Right opens a plane's looks, and Left goes back from them or leaves from the planes.
+    Enter opens or equips. Esc leaves from anywhere; it used to go from the looks back to the
+    planes.
+  - **Nation:** Up from the first plane lights the nation row, whose Left/Right switch nation, and
+    Q/E switch it from anywhere, the looks included (the pad's LT/RT too).
+  - **BACK:** fixed in the bottom-left corner, reached with Down from the last plane, wrapping
+    round to the nation row.
+  - **Mouse:** `showcase_hit` returns a `ShowcaseHit`, so it can light BACK and the nation row; a
+    click on the row's left or right half steps the nation.
+- **All the game's text in capitals** (#381; owner, 2026-12-17): `ui::set_capitals`, turned on by
+  the game at start-up, draws every run of menu text through `capitals()` (`core/text.hpp`: a to z
+  only, so pad tokens and the length stay). The title's version line, the Hangar showcase and the
+  dev text blocks draw through it too. Typed names show in capitals and are saved as typed. The
+  launcher shares `ui_draw` and leaves it off, so its screens are unchanged.
+- **The scoreboard's BANKED is the points to spend** (#380, `design/multiplayer.md`, The
+  scoreboard; owner, 2026-12-17): each player's save's points for the nation they fly, in place of
+  everything banked this game. The game's end table shows the same.
+  - **Banks Shared:** every row's BANKED is blank, with `VAULT 3,200` under the table.
+  - **A pilot who left in the air** (owner, 2026-12-18) keeps their row while their plane falls:
+    - their name, where the row used to read `PILOT 3`;
+    - `DIS.` in the PING column;
+    - their BANKED as it was, even if a newcomer is waiting for that seat.
+
+    How it works: the host's `table_keep` remembers each seat's name and figure, and `Banked`
+    carries the names to the players' games (`table_left`). PLAYERS keeps the roster's names. New
+    mock-up: `--menu scoreboard-left`.
+  - **From the host:** it keeps the saves, so it sends the figures to everyone in a new `Banked`
+    message, when they change and when a player joins. Protocol 13.
+  - **Code:** `banked_points` (core/mp_files) works them out; `live_sample` takes them;
+    `MpSample::vault` is the line. New mock-up: `--menu scoreboard-vault`.
+- **Lobby: Left and Right between the seats and GAME RULES** (#378, `design/bots_and_rules.md`,
+  GAME RULES): Right in the pilot list goes to GAME RULES, and Left goes back to the seat that was
+  lit. Players light the seats too, only to look (Enter does nothing, the seats' actions stay the
+  host's), and `mp_settle` keeps their lit seat. New key lines for the list.
+- **Leaving the lobby asks first** (#377, `design/multiplayer.md`, The lobby): Esc, the pad's back
+  button and LEAVE open LEAVE THE GAME? (the host's CLOSE THE GAME?, with what closing does) over
+  the lobby, YES or NO with NO lit. Esc again is NO. A battle starting closes it unanswered. New
+  `MpPage::LeaveAsk`, and the mock-ups `--menu mp-leave` and `mp-leave-host`.
+- **Bots fly and fight like players** (#375, `design/bots_and_rules.md`, Flying and fighting like
+  a player). These rules are for bots only: enemy pilots and the SOS escort fly as before, and the
+  singleplayer fingerprint is unchanged.
+  - **Maneuver:** they hold it when the turn needs it, let go to win speed back, and never hold it
+    as the dive brakes.
+  - **Targets:** they commit to one. Hunters take threats to a teammate first, then the best
+    shot. Wingmen go for their player's attackers, switching to one from any other fight.
+  - **Aim:** they aim with the targeting gauge's lead (`lead_of`), and fire on its `on_target`.
+  - **Defending:** with an enemy on their tail, they break and fight it, but first they finish a
+    shot they have lined up (`bots.shot_deg`). Without that, an Ace dropped its fight for every
+    enemy passing behind it.
+  - **Skill:** it now sets how they fly too, from a per-level ladder (`bots.<level>_*`).
+  - **Collision look-ahead:** bots have their own, the same at every level (`bots.avoid_share`,
+    0.6 s), in place of the wave's. The longer look-ahead made better bots swerve off their own
+    targets, so Aces lost to Rookies.
+  - Tuning format 52.
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front
@@ -274,8 +548,9 @@ them under its version (see CLAUDE.md, "Releasing").
     test builds don't count against it, unless they're all that's installed: an older stable is
     never offered over them. The type is read from the tag, not GitHub's flag. The list is read
     a page of 100 at a time, up to 10 pages, so older stables no longer fall off it.
-  - **Multiplayer:** a stable and its fixes join each other's games (`play_together`), and the
-    LAN list shows them as joinable; the network protocol must still match.
+  - **Multiplayer:** a stable and its fixes join each other's games (`play_together`), and Join's
+    saved servers show them as joinable (`server_other_version`); the network protocol must still
+    match.
   - **Saves:** a stable and its fixes open each other's slots with a warning and a backup, never
     blocked ("My campaign was saved by v0.1.0-1, another build of v0.1.0."). The warning for a
     slot with no version no longer reads "saved by van unknown".
@@ -284,6 +559,38 @@ them under its version (see CLAUDE.md, "Releasing").
     `release/X.Y.Z` and `VERSION` says `X.Y.Z`; a tag the game couldn't read (`v0.1.0-01`) is
     refused.
   - `--page types` draws the launcher with the keys on the FIX box.
+- **Join: saved servers** (#388, owner 2026-12-18): Join lists your saved servers in place of the
+  LAN list (hidden for now; its broadcast is kept), with ADD, EDIT and REMOVE beside the list.
+  - **A server** is a name (save-name letters, up to 24) and an address (an IP or a host name,
+    `:port` from 1 to 65535 when not 47815: `address_ok`), in the order added, at most 50, kept in
+    a file of their own, `servers.txt` (owner: older builds rewriting `multiplayer.txt` would drop
+    them), as `server = <address> <name>` lines (`core/mp_files` `to_servers`/`from_servers`).
+  - **ADD A SERVER / EDIT SERVER** (`MpPage::ServerEdit`): NAME and ADDRESS lines, OK greyed until
+    both are usable; Enter goes on to the next line. EDIT changes the server where it is, and a
+    changed address asks again from the start. **REMOVE** (`MpPage::ServerRemove`) asks
+    REMOVE <NAME>? with NO lit.
+  - **Each row** shows the name, the save or mode, players, and OPEN, PASSWORD, ASKING... or
+    OFFLINE; another version's shows its version in red, greyed, and lights (for EDIT and REMOVE)
+    but can't be joined. ASKING and OFFLINE servers can be joined. The lit one's whole name and
+    address show under the list. Five rows show (four before); the keys and the mouse wheel
+    (owner) scroll the rest. Join opens on the first one (owner).
+  - **Keys:** Up/Down over the list, Down past it to the address line; Right to ADD, EDIT and
+    REMOVE (`JoinFocus::Add|Edit|Remove`), Up/Down among them, Left back; Up from the address
+    line with an empty list is ADD. The mouse: a click lights a server, a double click joins it;
+    the side buttons light by pointing once the keys are among them, as the bottom row.
+  - **The status:** the game asks each server every 2 s (`kServerAskS`; REFRESH: at once) with
+    `LanSearch::ask(Address)`, now IPv4 only. A host name is looked up first by `net::lookup` on
+    a detached thread filling a promise, one at a time for each name, so neither a frame nor
+    quitting ever waits on DNS. Answers are matched by the IP and port they came from
+    (`net::LanGame::port`, new; `mp_server_answer`). OFFLINE after 6 s of silence
+    (`kServerOfflineS`), without a network too.
+  - **JOIN to a host name** (saved or typed) waits for its lookup on the joining screen, so it
+    never holds up a frame (CAN'T FIND <NAME> if it can't be found).
+  - **The password box** says just ENTER PASSWORD (owner), for every join.
+  - **The host's answer:** to anyone, the internet too (was LAN and VPN addresses only), but not
+    to an IP its IP list keeps out (`status_answered`, `HostOptions::answers`). The question was
+    already padded to the answer's size. No message or protocol change.
+  - `--menu mp-server-add`, `mp-server-edit` and `mp-server-remove`; `mp-join` shows the list.
 
 ## [0.1.0] - 2026-12-12
 

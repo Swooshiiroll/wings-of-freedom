@@ -7,6 +7,11 @@ here. Numbers are **(start)** values, set in `tuning.txt` and changed by playtes
 **(proposed)** is a suggestion for the owner to confirm with this spec. Anything still to decide is
 in Open questions; nothing there is built until it's answered.
 
+**Co-op saves** (owner, 2026-12-15, `coop_saves.md`): Co-op Escalation's games become saves the
+host keeps, with their rules fixed after the first battle and each player's planes, fits, paint
+and points in a data file inside each save; today's one-per-player multiplayer saves below start
+fresh.
+
 **Game rules and bots** (#361, `bots_and_rules.md`, 2026-12-14): many of Co-op's fixed rules below
 (the respawn, the 30 s at base, the runway, the team SOS and its confirming, points, the waves'
 growth) become **game rules** the host sets in the lobby, with the values here as their defaults;
@@ -28,7 +33,8 @@ squadron against squadron with AI pilots in the empty seats.
 
 - **In:**
   - three modes: **Co-op Escalation**, **Versus free-for-all** and **Squadrons**;
-  - ways to connect: direct IP, a LAN list, a server program, and players on the same PC;
+  - ways to connect: direct IP, saved servers (#388; a LAN list hidden for now), a server
+    program, and players on the same PC;
   - multiplayer saves;
   - the lobby;
   - the scoreboard, text chat, a quick-message wheel and voice chat;
@@ -66,14 +72,14 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
     2026-12-13), and it has no Quit.
   - **Paint looks:** PAINT picks any look your multiplayer save owns, and multiplayer games
     **earn** the Ace and Tour Complete looks into it, by singleplayer's goals (owner, 2026-12-13).
-    (#361: only under default or harder game rules; easier choices show red, Red-Settings;
-    `bots_and_rules.md`.)
+    Under any game rules (`bots_and_rules.md`; Red-Settings, which needed default or harder
+    rules, was removed: #389.)
   - **At base the clock runs on** in the Hangar (owner, 2026-12-13), and shows there (BACK IN THE
     AIR IN 0:17): at 0 you take off with what you've picked, and the Hangar closes. Each change
     goes to the host as it's made.
 - **The battle never pauses** for a landing. (proposed) The Esc menu doesn't pause it either.
 - **Landing:** crossing the south edge lands you, as in singleplayer, with full service
-  (`base.md`). The battle goes on, and after **30 s** at base (`mp.base_s`) you're put back in
+  (`base.md`). The battle goes on, and after **30 s** at base (the Runway Time game rule; was `mp.base_s`) you're put back in
   the air. The panel (owner, 2026-12-12):
   - **Take off** leaves sooner;
   - **Hangar** opens the hangar on your multiplayer save, for fits and a change of plane (it
@@ -96,9 +102,12 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
       button for a pad player), with the time left. An alert sound comes with sound (v0.3).
     - **Every other player flying** must hold SOS to confirm. Then the runway opens and the
       escort comes.
-    - Not confirmed in **15 s** (`mp.sos_confirm_s`), the request lapses, and the team's SOS is
+    - Not confirmed in **15 s** (the Vote Timer game rule; was `mp.sos_confirm_s`), the request lapses, and the team's SOS is
       still unused.
     - With nobody else flying, the caller's SOS is called at once.
+    - **Bots** (`bots_and_rules.md`, #361 step 3B) count among the others flying, and vote at
+      once: yes if the bot or the caller is low, otherwise no, which ends the call (`<NAME> CALLS
+      SOS - <BOT> SAYS NO`). A low bot calls one too, and the players confirm it as anyone's.
   - It opens the runway until the next take-off from a landing closes it. **Everyone who lands
     meanwhile** gets an SOS landing: half the sortie's points banked, no shop.
   - **The escort's kills** pay half their value to **anyone who lands under that SOS** (owner).
@@ -126,11 +135,12 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
     flak). With no kills yet, or a tie, it's a random pick among the tied players, and the pick
     holds while that player is still among the most. (#361: bots count too, a neutral bot never;
     `bots_and_rules.md`.)
-- **Shot down:** you **respawn 10 s after your crash** (`mp.respawn_s`; owner: from the plane
+- **Shot down:** you **respawn 10 s after your crash** (the Delay game rule; was `mp.respawn_s`; owner: from the plane
   hitting the ground, not from being shot down), taking off from your formation spot. Meanwhile
   the view **follows a teammate's plane**, Left and Right to switch. The countdown and whom you're
-  watching are on the dashboard's **message strip** (owner, 2026-12-12): `RESPAWN IN 7 - WATCHING
-  OSPREY - LEFT/RIGHT: SWITCH`. What you earned since your last landing is lost, as in
+  watching are on the dashboard's **message strip** (owner, 2026-12-12): `OUT: 7 - WATCHING: OSPREY -
+  LEFT/RIGHT: SWITCH` (worded by the Life Rule since #361: `OUT: STAND-BY` under Wave Clear, `DEAD`
+  under Permadeath; it was `RESPAWN IN 7 - WATCHING OSPREY`). What you earned since your last landing is lost, as in
   singleplayer.
 - **Joining a game already flying:** you join when the current wave is cleared, and take off in
   the break before the next one. Until then the view follows a teammate, as the respawn view does
@@ -259,10 +269,12 @@ planes each squadron has, and the teams.
 - **Telling players apart:** a host knows you by your **name, your IP address and your key**
   (owner). The IP identifies you, and it's what the host's IP list works by (The host's powers).
 - **Multiplayer saves live on the host** (the server program, or a player's PC when they host).
-  - The host keeps one save for each player who has played there, in its game directory under
-    `mp_saves/` (proposed).
+  - The host keeps one save for each player who has played there, inside each of its **co-op
+    saves** (`mp_saves/coop/<name>/pilots/`, `coop_saves.md`, #361; before that, one loose in
+    `mp_saves/`, now left unread).
   - Each save also records the name, the public key and the last IP.
-  - So a player's multiplayer progress is per host: a new host means a new save.
+  - So a player's multiplayer progress is per host and per co-op save: a new host, or a new
+    co-op save, means a new data file.
 - **A lost key file** (a new PC, a reinstall):
   - joining with the **same name from the same IP** as on record hands the save to the new key by
     itself;
@@ -271,9 +283,11 @@ planes each squadron has, and the teams.
 - **A new multiplayer save** starts like a new singleplayer slot: each nation's first fighter,
   its factory fits, no points.
 - **Format:** the slot format (`saves.md`), stamped with the version that wrote it.
-  - (proposed) A newer version backs up and updates a host's multiplayer saves, as it does slots.
-  - (proposed) Names follow the slot-name rules (`saves.md`, Slots).
-  - `saves.md`'s table of game-directory files has `multiplayer.txt` and `mp_saves/` (#338).
+  - A newer version backs up a co-op save whole before opening it, and a newer version's can't be
+    opened, as with slots (`coop_saves.md`, owner).
+  - A co-op save's name follows the slot-name rules (`saves.md`, Slots; owner).
+  - `saves.md`'s table of game-directory files has `multiplayer.txt`, `mp_saves/coop/` and the
+    old files loose in `mp_saves/` (#338, #361).
   - Each save also keeps the nation tab it flies from.
 - **Banking:** saved on the host at each landing, as singleplayer slots are. Points go to the
   nation of the plane flown.
@@ -284,7 +298,8 @@ planes each squadron has, and the teams.
   copy a landing hadn't reached yet still buys what the save affords. Anything else is refused,
   and the save stays as it was: a modified game can't buy what it can't afford. Paint looks and
   bests only ever come from the host's own judging (earned). A Hangar shown a copy the host didn't
-  keep takes the host's, once the host has taken its last change (each change is numbered).
+  keep takes the host's, once the host has taken its last change (each change is numbered); if
+  the host refused that change, the Hangar says INSUFFICIENT FUNDS (`coop_saves.md`, owner).
 - **The host's own multiplayer save** is kept on their PC like anyone else's.
 - **Players on one PC** (phase 4) each need a name, a key and a save (Open questions 6).
 
@@ -293,7 +308,20 @@ planes each squadron has, and the teams.
 The host's PC runs the battle; the others join it. Built in this order:
 
 1. **Direct IP:** type the host's address (a LAN, a VPN, or the internet).
-2. **The LAN list:** games hosted on your network show up by themselves.
+2. **Saved servers** (#388, owner 2026-12-18, in place of the LAN list for now): Join lists the
+   servers you've saved, each a name of your choosing and an address (an IP or a host name, with
+   `:port` from 1 to 65535 when it isn't 47815), in the order you added them, at most 50, kept in
+   `servers.txt`, a file of their own (owner: older builds rewriting `multiplayer.txt` would drop
+   them). ADD, EDIT and REMOVE sit beside the list; ADD and EDIT ask for the name and the
+   address, and REMOVE asks REMOVE <NAME>? with NO lit. Join opens on the first one (owner). Each
+   server is asked for its status every 2 s (REFRESH: at once): ASKING... until it answers, then
+   its save or mode, players, and OPEN or PASSWORD (a server of another version: its version in
+   red, greyed, and JOIN can't take it, though it still lights for EDIT and REMOVE); OFFLINE after
+   6 s of silence, which JOIN still tries. Five show at once; the keys and the mouse wheel
+   (owner) scroll the rest. A host name is looked up off the main thread, for the status and for
+   JOIN (the joining screen waits for it). The password box says just ENTER PASSWORD (owner). The
+   line to type an address stays, for a one-off join. **The LAN list** (games on your network
+   showing up by themselves) is hidden for now; its broadcast is kept, to come back.
 3. **The server program:** a small program of its own, built from the same simulation code. It
    runs games and keeps their saves, with no window (phase 4).
 4. **Same PC:** one monitor for each player. Each extra player brings a pad or their own keyboard.
@@ -310,7 +338,8 @@ Then:
 - **Versions:** a player whose version differs from the host's is **refused**. The message names
   both (THE HOST RUNS v0.1.2; YOU HAVE v0.1.1), and the player switches version with the launcher.
   A stable and its fixes play together (owner, #386): v0.1.0, v0.1.0-1 and v0.1.0-2 join each
-  other, and the LAN list shows their games as joinable, as long as the network protocol matches.
+  other, and Join's saved servers (and the LAN list, hidden for now) show their games as joinable,
+  as long as the network protocol matches.
 - **Password:** optional, set by the host.
 - **Ping limit:** a lobby setting, **off** by default. Players above it can't join (judged once,
   at join: The host's powers).
@@ -322,9 +351,10 @@ Then:
 ```
 TITLE ──► Multiplayer ──► (the first time) YOUR NAME
                       ──► MULTIPLAYER MENU
-                            ├─► Host game ──► HOST SETUP (the mode, its settings, the port and
-                            │                  your addresses) ──► LOBBY
-                            ├─► Join game ──► JOIN (the LAN list, and an address to type)
+                            ├─► Host game ──► CO-OP SAVES (pick, or + NEW SAVE; coop_saves.md)
+                            │                  ──► HOST SETUP (the mode, its settings, the port
+                            │                  and your addresses) ──► LOBBY
+                            ├─► Join game ──► JOIN (the saved servers, and an address to type)
                             │                  ──► (the password) ──► LOBBY
                             ├─► Pilot name ──► YOUR NAME
                             ├─► Options
@@ -349,27 +379,49 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
 
 - **Ready:** players mark themselves **Ready**. When everyone is, a **10 s countdown** starts
   (`mp.countdown_s`). The host can also start at once, once everyone is Ready.
-- **The host's settings** (#361: the game's rows move to the lobby's GAME RULES page, and Host
-  setup keeps the connection; `bots_and_rules.md`):
+- **The host's settings** (Host setup since #361: the connection; the game's own rows, the enemy
+  nations, friendly fire, the penalty, the aiming tolerances and collisions, are the lobby's GAME
+  RULES, `bots_and_rules.md`):
   - the mode;
   - the most players (owner): 1 to 8 in Co-op (16 in Squadrons);
-  - the enemy nation (Co-op);
-  - friendly fire, which covers teammate collisions too;
-  - the teamkill penalty;
-  - the enemy height rule and Mid-air collisions with enemies (below, Interactions);
-  - the password, the IP list's mode, and the ping limit;
+  - the password, the IP list's mode, the ping limit and the port;
   - the win rule and its time or kill count (the versus modes);
   - squadrons, planes per squadron and teams (Squadrons);
   - the lowest and highest plane rank, and planes allowed or denied (the versus modes).
   - They're set on Host setup and remembered for next time, the password too (owner,
     2026-12-13), in `multiplayer.txt`. The lobby shows them; to change them, the host goes back
-    to Host setup (which closes the lobby).
+    to Host setup (which closes the lobby). The GAME RULES are changed in the lobby itself and kept
+    in the co-op save, until its first battle fixes them (`coop_saves.md`; a change cancels
+    everyone's Ready, #361).
 - **Each player** sees the list of players and picks their plane (Co-op) with the lobby's
   **HANGAR** button: the singleplayer hangar's own screen, on their multiplayer save (owner,
   2026-12-12).
 - **Colours:** each player gets a colour of their own, in lobby order. It marks their edge arrow,
   their name tag and their scoreboard row. There are 8; players 9 to 16 (Squadrons) take them again
   with a mark on their tag and arrow (owner, 2026-12-12).
+- **Bots** (`bots_and_rules.md`, #361 step 3):
+  - The pilot list shows every seat in seat order, a free one as "—". Right in it goes to GAME
+    RULES and Left comes back to the same seat; players light seats too, only to look (#378,
+    `bots_and_rules.md`, GAME RULES).
+  - The host lights a free seat and fills it with a bot (ADD A BOT?, then its panel). Lighting a
+    bot reopens its panel, to change or REMOVE it.
+  - Bots are always Ready, and the most players counts them.
+  - A joiner with no free seat takes a random bot's seat (step 3C), in the lobby or a battle. The
+    bot is back when they leave. The game is full only when every seat is a player's.
+- **Leaving asks first** (#377; owner, 2026-12-17). The lobby's Esc, the pad's back button and
+  its LEAVE button all open a box over the lobby with **YES** and **NO**. Nothing leaves the lobby
+  without it.
+  - **A player** sees **LEAVE THE GAME?**. **The host** sees **CLOSE THE GAME?**, with *All players
+    will be disconnected.* under it (owner's words).
+  - **NO is lit** as it opens. Left and Right, or the mouse, pick, and Enter or a click chooses.
+    **Esc or back again is NO**: the box closes, and the lobby is as it was (the button lit, and
+    your Ready). The hint line reads `ARROWS OR MOUSE   ENTER: CHOOSE   ESC: NO`.
+  - **YES** leaves, as leaving always has: a player leaves the game, and the host closes it.
+  - **While it's open,** a battle starting (the countdown running out, or START) closes it
+    unanswered, and the battle starts as usual (owner). Being kicked or banned, or the host closing
+    the game, shows its usual notice in its place.
+  - Leaving a battle (the pause menu's Main menu) doesn't ask; it's unchanged.
+  - Mock-ups: `--menu mp-leave` (a player's) and `mp-leave-host`.
 
 ## In the game
 
@@ -389,8 +441,26 @@ open question 2. One row a player:
 - name;
 - plane and nation;
 - kills and deaths;
-- points: Co-op shows the sortie's and what they've banked this game; the versus modes show the
-  kill score;
+- points:
+  - Co-op shows the **sortie's**, and under **BANKED** the points the player can spend (owner,
+    2026-12-17, #380). That's their save's points for the nation they fly, as their Hangar shows
+    POINTS, not everything banked this game. It goes up with a landing and down with a purchase.
+  - Under **Banks Shared**, BANKED is blank on every row, and one line under the table reads
+    `VAULT 3,200`: the vault everyone spends from (owner). The game's end shows the same.
+  - A bot's points are blank, and so is a player whose save the host hasn't found yet.
+  - **A pilot who left in the air** keeps their row while their plane falls (owner, 2026-12-18):
+    - their name, whole;
+    - `DIS.` in the PING column;
+    - their BANKED as it was, even if a newcomer is waiting for that seat.
+
+    The row goes once the plane is down. The host's PLAYERS panel still lists each seat's pilot
+    as they are now, the one KICK and BAN act on. Only the host sees at once who left in the air,
+    so it sends their names in the `Banked` message.
+  - The figures keep updating on the game's end too: players back in the lobby may be spending
+    (owner, 2026-12-18).
+  - The host keeps the saves, so it sends everyone the figures (the `Banked` message) when they
+    change and when a player joins.
+  - The versus modes show the kill score.
 - ping (ms).
 
 In Squadrons, the team totals sit at the top.
@@ -527,9 +597,13 @@ Built in #338's PR 7; the owner's answers of 2026-12-13 are marked (owner).
 - **Transport (proposed):** UDP through **ENet** (MIT licence, small, with reliable and unreliable
   channels).
   - It's pulled in by CMake like SDL3 and doctest.
-  - The LAN list is a UDP broadcast on the game's port. Hosts answer with their name, mode,
-    players and version, and whether the game has a password: PASSWORD or OPEN in the list
-    (owner).
+  - A status question goes to the game's port: to each saved server's address (#388), or as a
+    broadcast for the LAN list (hidden for now). Hosts answer with their name, mode, players and
+    version, and whether the game has a password: PASSWORD or OPEN in the list (owner). They
+    answer anyone, the internet too (owner, 2026-12-18; until #388 only LAN and VPN addresses),
+    but not an IP their IP list keeps out (a ban's IP, or in whitelist mode one not listed), to
+    whom the host shows OFFLINE. The question is padded to the answer's size, so it can't be used
+    to multiply traffic aimed at someone else.
 - **The secure connection** (owner, 2026-12-13, #338). Joining proves who you are and agrees a
   secret only the two ends know; everything after it is locked to that secret.
   - **The keys:** a player's key, and the host's own (its multiplayer key from `multiplayer.txt`).
@@ -557,7 +631,8 @@ Built in #338's PR 7; the owner's answers of 2026-12-13 are marked (owner).
     - nobody listening on the network sees the password's hash, to guess it offline;
     - nobody can slip in messages as another player.
   - **Open, as there's nothing secret in them:** the Hello, the Challenge, a refusal at the Hello
-    (another version, a taken name, a full game) and the LAN list.
+    (another version, a taken name, a full game), and the status question and answer (the saved
+    servers' and the LAN list's).
   - **ENet's own connection control stays open too:** someone on the path can cut a link (a forged
     disconnect), never speak on it.
   - **It doesn't solve** a lost key by name and IP behind a shared router (The host's powers).
@@ -593,10 +668,10 @@ Built in #338's PR 7; the owner's answers of 2026-12-13 are marked (owner).
     Tolerance can now set it for everyone; its default, User, keeps this);
   - **the enemy height rule** and **Mid-air collisions** (with enemies) become lobby settings.
     Friendly fire covers teammates.
-- **Tuning** (format 43, #338): `mp.base_s`, `mp.respawn_s`, `mp.wave_per_player`,
-  `mp.sos_confirm_s`, `mp.formation_right_u`, `mp.formation_back_u`, `mp.countdown_s`,
+- **Tuning** (format 43, #338): `mp.wave_per_player`, `mp.formation_right_u`, `mp.formation_back_u`, `mp.countdown_s`,
   `net.snapshot_hz` and `net.timeout_s`. The host's tuning is the game's: the host sends its
-  numbers at join, so everyone flies by the same rules.
+  numbers at join, so everyone flies by the same rules. (`mp.base_s`, `mp.respawn_s` and
+  `mp.sos_confirm_s` went in format 49: the game rules set them, #361.)
 - **The base, SOS and escort** (`base.md`): one runway and one SOS for the team in Co-op.
 - **Waves** (`flight.md`, Waves): more per player, from the players' middle, never called early.
 - **The mission intro** (#233): the co-op opening at the game's start (above, Co-op Escalation);
@@ -611,7 +686,8 @@ Built in #338's PR 7; the owner's answers of 2026-12-13 are marked (owner).
 - **Two players with the same name:** the second is refused (owner, 2026-12-13), unless their
   key, or the name and IP, match the save that has it (The host's powers, Names).
 - **Lag:** a laggy player's own plane still answers at once (prediction). Only their view of
-  others is late.
+  others is late. The targeting gauge and auto-targeting don't aim at that late view: they aim
+  at the others flown on to your plane's time (`ClientSync::aim_world`, #391).
 - **Players on Windows and Linux together:** supported, and tested (Acceptance).
 - **The host on a VPN or LAN:** works with no port forwarding.
 

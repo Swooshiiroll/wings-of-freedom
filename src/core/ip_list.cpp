@@ -56,6 +56,17 @@ std::optional<RefuseReason> list_refuses(const IpList& lists, bool whitelist, co
     return std::nullopt;
 }
 
+bool status_answered(const IpList& lists, bool whitelist, std::string_view ip, bool own) noexcept {
+    if (own) {
+        return true;
+    }
+    const auto listed = [ip](const IpEntry& e) { return e.ip == ip; };
+    if (std::any_of(lists.bans.begin(), lists.bans.end(), listed)) {
+        return false;
+    }
+    return !whitelist || std::any_of(lists.allowed.begin(), lists.allowed.end(), listed);
+}
+
 int ping_step(int ms, int dir) noexcept {
     if (dir > 0) {
         for (const int s : kPingSteps) {

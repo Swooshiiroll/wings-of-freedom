@@ -6,6 +6,7 @@
 #include <set>
 #include <string>
 
+#include "core/mp_front.hpp"
 #include "core/slots.hpp"
 
 #include <doctest/doctest.h>
@@ -49,7 +50,7 @@ TEST_CASE("Long text is cut with a mark, so two long names don't look the same")
     CHECK(fit_text("ABC", 0).empty());
 }
 
-TEST_CASE("The host setup lists every setting the lobby has, with a word on the lit one") {
+TEST_CASE("Host setup lists the connection's settings, with a word on the lit one") {
     LobbySettings s;
     s.ping_limit_ms = 150;
     s.whitelist = true;
@@ -60,11 +61,13 @@ TEST_CASE("The host setup lists every setting the lobby has, with a word on the 
         return it == rows.end() ? std::string("missing") : it->value;
     };
     CHECK(value("MODE") == "CO-OP ESCALATION");
-    CHECK(value("ENEMY") == "GERMANY");
-    CHECK(value("FRIENDLY FIRE") == "ON");
-    CHECK(value("TEAMKILL PENALTY") == "OFF");
-    CHECK(value("ENEMY AIM") == "FORGIVING");
-    CHECK(value("ENEMY COLLISIONS") == "ON");
+    // The game's own rows are the lobby's GAME RULES now (#361).
+    for (const char* gone :
+         {"ENEMY", "FRIENDLY FIRE", "TEAMKILL PENALTY", "ENEMY AIM", "ENEMY COLLISIONS"}) {
+        CHECK(value(gone) == "missing");
+    }
+    CHECK(rows.size() == 6);
+    CHECK(rows.size() + 2 == static_cast<std::size_t>(kHostRows)); // then OPEN LOBBY and BACK
     CHECK(value("PASSWORD") == "NONE");
     CHECK(value("IP LIST") == "WHITELIST");
     CHECK(value("PING LIMIT") == "150 MS");
@@ -72,7 +75,8 @@ TEST_CASE("The host setup lists every setting the lobby has, with a word on the 
     for (int row = 0; row < static_cast<int>(rows.size()); ++row) {
         CHECK_FALSE(host_hint(s, row).empty());
     }
-    CHECK(host_hint(s, 8) == "Only listed IPs join. Enter or click IP LIST: the list.");
+    CHECK(host_hint(s, kHostIpList) == "Only listed IPs join. Enter or click IP LIST: the list.");
+    CHECK(host_hint(s, kHostPort) == "The port players join on (UDP).");
 }
 
 TEST_CASE("The lobby shows host setup's settings by the same labels, the password as yes or no") {
@@ -84,11 +88,10 @@ TEST_CASE("The lobby shows host setup's settings by the same labels, the passwor
     for (const SettingRow& r : rows) {
         labels.push_back(r.label);
     }
-    CHECK(labels == std::vector<std::string>{"ENEMY", "PLAYERS", "FRIENDLY FIRE",
-                                             "TEAMKILL PENALTY", "ENEMY AIM", "ENEMY COLLISIONS",
-                                             "PASSWORD", "PING LIMIT"});
-    CHECK(rows[6].value == "YES");
-    CHECK(rows[7].value == "150 MS");
+    CHECK(labels == std::vector<std::string>{"PLAYERS", "PASSWORD", "PING LIMIT"});
+    REQUIRE(rows.size() == 3);
+    CHECK(rows[1].value == "YES");
+    CHECK(rows[2].value == "150 MS");
 }
 
 TEST_CASE("The lobby's countdown waits for everyone to be ready, and says who it waits for") {
@@ -140,11 +143,39 @@ TEST_CASE("Every multiplayer screen has a --menu name, and the battle's are draw
     CHECK(over_battle(MpScreen::Base));
     CHECK(over_battle(MpScreen::BaseSos));
     CHECK(over_battle(MpScreen::Summary));
+    CHECK(over_battle(MpScreen::ScoreboardVault));
     CHECK_FALSE(over_battle(MpScreen::Lobby));
     CHECK_FALSE(over_battle(MpScreen::Password));
 }
 
-TEST_CASE("The mock-ups' samples have players in their own colours, and you aren't on the LAN") {
+TEST_CASE("The scoreboard under Banks Shared: BANKED blank, the vault the one figure (#380)") {
+    const MpSample each = mp_sample_for(MpScreen::Scoreboard);
+    CHECK(each.vault == -1);
+    CHECK(each.scores[0].banked == 1450); // what KESTREL can spend
+    MpScreen s = MpScreen::Menu;
+    REQUIRE(parse_mp_screen("scoreboard-vault", s));
+    CHECK(s == MpScreen::ScoreboardVault);
+    const MpSample m = mp_sample_for(MpScreen::ScoreboardVault);
+    CHECK(m.settings.rules.banks == BanksRule::Shared);
+    CHECK(m.vault == 3200);
+    REQUIRE(m.scores.size() == each.scores.size());
+    for (const ScoreRow& row : m.scores) {
+        CHECK(row.banked == -1);
+    }
+    // A pilot who left in the air (owner, 2026-12-18): DIS. for their ping, the name whole, their
+    // BANKED kept.
+    const MpSample left = mp_sample_for(MpScreen::ScoreboardLeft);
+    CHECK(over_battle(MpScreen::ScoreboardLeft));
+    CHECK(left.scores[3].left);
+    CHECK(left.scores[3].name == "BADGER");
+    CHECK(ping_text(left.scores[3]) == "DIS.");
+    CHECK(left.scores[3].banked == each.scores[3].banked);
+    // The game's end makes room for the vault's line: its button a row lower.
+    CHECK(mp_summary_panel(1920, 4, true).h == mp_summary_panel(1920, 5).h);
+    CHECK(mp_summary_button(1920, 4, true).y == mp_summary_button(1920, 4).y + 13.0f);
+}
+
+TEST_CASE("The mock-ups' samples have players in their own colours, and you host none of Join's") {
     const MpSample m = mp_sample();
     REQUIRE(m.players.size() == 4);
     CHECK(m.players.front().host);
@@ -155,8 +186,65 @@ TEST_CASE("The mock-ups' samples have players in their own colours, and you aren
     CHECK(colours.size() == m.players.size());
     CHECK(m.scores.size() == m.players.size());
     CHECK(field_ok(m.name));
-    CHECK(std::none_of(m.lan.begin(), m.lan.end(),
-                       [&](const LanGame& g) { return g.host == m.name.text; }));
+    CHECK(std::none_of(m.servers.begin(), m.servers.end(),
+                       [&](const ServerRow& s) { return s.game.host == m.name.text; }));
+    // Join's saved servers (#388) show each state: up, asking, offline and another version's.
+    REQUIRE(m.servers.size() == 5);
+    CHECK(m.servers[0].state == ServerState::Up);
+    CHECK(m.servers[2].state == ServerState::Asking);
+    CHECK(m.servers[3].state == ServerState::Offline);
+    CHECK(server_other_version(m.servers[4], m.version));
+    CHECK_FALSE(server_other_version(m.servers[0], m.version));
+    for (const ServerRow& s : m.servers) {
+        CHECK(field_ok(TextField{FieldKind::Name, s.server.name}));
+        CHECK(field_ok(TextField{FieldKind::Address, s.server.address}));
+    }
+}
+
+TEST_CASE("A saved server's status: ASKING..., its answer, then OFFLINE after 6 s of silence") {
+    ServerRow row{{"THURSDAY CREW", "203.0.113.7"}};
+    CHECK(row.state == ServerState::Asking);
+    server_tick(row, kServerOfflineS - 0.1f);
+    CHECK(row.state == ServerState::Asking);
+    server_tick(row, 0.2f);
+    CHECK(row.state == ServerState::Offline);
+    LanGame g{"OSPREY", MpMode::CoopEscalation, 3, 8, "0.1.1", true, "10.9.9.9"};
+    server_heard(row, g);
+    CHECK(row.state == ServerState::Up);
+    CHECK(row.quiet_s == 0.0f);
+    CHECK(row.game.host == "OSPREY");
+    CHECK(row.game.locked);
+    CHECK(row.game.address == "203.0.113.7"); // joined as saved
+    server_tick(row, kServerOfflineS - 0.1f);
+    CHECK(row.state == ServerState::Up); // still up until 6 s of silence
+    server_tick(row, 0.2f);
+    CHECK(row.state == ServerState::Offline);
+    CHECK_FALSE(server_other_version(row, "0.1.2")); // offline: no version to judge by
+}
+
+TEST_CASE("A saved server's address must be joinable as written: a host, and a port 1-65535") {
+    for (const char* good : {"203.0.113.7", "203.0.113.7:47815", "harrier.example.net:1", "my-box",
+                             "localhost:65535", "10.0.0.1:00047"}) {
+        CAPTURE(good);
+        CHECK(address_ok(good));
+    }
+    for (const char* bad : {"", ":47815", "203.0.113.7:", "host:0", "host:65536", "host:99999",
+                            "host:123456", "a:b:c", "a:b", "host_name", "203.0.113.7:4781x"}) {
+        CAPTURE(bad);
+        CHECK_FALSE(address_ok(bad));
+    }
+}
+
+TEST_CASE("Join's new mock-ups have names") {
+    MpScreen s{};
+    CHECK(parse_mp_screen("mp-server-add", s));
+    CHECK(s == MpScreen::ServerAdd);
+    CHECK(parse_mp_screen("mp-server-edit", s));
+    CHECK(s == MpScreen::ServerEdit);
+    CHECK(parse_mp_screen("mp-server-remove", s));
+    CHECK(s == MpScreen::ServerRemove);
+    CHECK(std::string(mp_screen_name(MpScreen::ServerRemove)) == "mp-server-remove");
+    CHECK_FALSE(over_battle(MpScreen::ServerAdd));
 }
 
 TEST_CASE("A plane's short name is its model's, as the hangar shows it") {
@@ -173,9 +261,13 @@ TEST_CASE("A plane's short name is its model's, as the hangar shows it") {
 }
 
 TEST_CASE("Waiting to respawn, the message strip counts down and says whom you're watching") {
-    CHECK(spectate_message("OSPREY", 6.2f) ==
-          "RESPAWN IN 7 - WATCHING OSPREY - LEFT/RIGHT: SWITCH");
-    CHECK(spectate_message("WREN", -1.0f).starts_with("RESPAWN IN 0 - WATCHING WREN"));
+    CHECK(spectate_message("OSPREY", 6.2f) == "OUT: 7 - WATCHING: OSPREY - LEFT/RIGHT: SWITCH");
+    CHECK(spectate_message("WREN", -1.0f).starts_with("OUT: 0 - WATCHING: WREN"));
+    // By the Life Rule (owner, 2026-12-15, #361): no countdown under Wave Clear or Permadeath.
+    CHECK(spectate_message("WREN", 0.0f, LifeRule::WaveClear) ==
+          "OUT: STAND-BY - WATCHING: WREN - LEFT/RIGHT: SWITCH");
+    CHECK(spectate_message("WREN", 0.0f, LifeRule::Permadeath) ==
+          "DEAD - WATCHING: WREN - LEFT/RIGHT: SWITCH");
 }
 
 TEST_CASE("A late joiner's strip says when they come in, and whom they watch meanwhile") {
@@ -221,13 +313,17 @@ TEST_CASE("The live screens' data comes from the seats: each player's row, your 
     w.seats[2].last.tier_share = 0.25f;
     w.seats[2].last.wave_share = 0.1f;
     const std::vector<std::string> names = {"KESTREL", "WREN", "", ""};
-    const MpSample m = live_sample(w, 2, names, {0, 35, 12, 0}, 2);
+    const MpSample m = live_sample(w, 2, names, {0, 35, 12, 0}, 2, {1450, 2100, -1, -1});
     REQUIRE(m.scores.size() == 3);
     CHECK(m.scores[0].name == "KESTREL");
     CHECK(m.scores[0].host);
     CHECK(m.scores[0].kills == 6); // banked 4 + 1, and 1 this sortie
     CHECK(m.scores[0].sortie == 150);
-    CHECK(m.scores[0].banked == 900);
+    // BANKED is what they can spend, the host's figure, not the 900 banked this game (#380).
+    CHECK(m.scores[0].banked == 1450);
+    CHECK(m.scores[1].banked == 2100);
+    CHECK(m.scores[2].banked == -1); // their save not found yet: blank
+    CHECK(m.vault == -1);
     CHECK(m.scores[1].down);
     CHECK(m.scores[1].deaths == 2);
     CHECK(m.scores[1].ping_ms == 35);
@@ -245,6 +341,12 @@ TEST_CASE("The live screens' data comes from the seats: each player's row, your 
     const MpSample down = live_sample(w, 1, names, {}, 0);
     CHECK(down.respawn_s == 6.5f);
     CHECK(down.base_left_s == 0.0f);
+    CHECK(down.scores[0].banked == -1); // no figures heard yet: blank
+    // Banks Shared: every row blank, and the vault the one figure (#380, owner).
+    const MpSample shared = live_sample(w, 0, names, {}, 0, {-1, -1, -1, -1}, 3200);
+    CHECK(std::all_of(shared.scores.begin(), shared.scores.end(),
+                      [](const ScoreRow& s) { return s.banked == -1; }));
+    CHECK(shared.vault == 3200);
     Payout sos;
     sos.sos = true;
     sos.points = 100;
@@ -252,4 +354,64 @@ TEST_CASE("The live screens' data comes from the seats: each player's row, your 
     CHECK(landing_report(sos) == std::vector<std::string>{"SORTIE: 100 POINTS",
                                                           "SOS LANDING: A SHARE BANKED",
                                                           "BANKED 340"});
+}
+
+TEST_CASE("A pilot who left in the air keeps their name and BANKED while the plane falls (#380)") {
+    Rules r;
+    for (int s = 0; s < 3; ++s) {
+        r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    }
+    World w;
+    start_seats(w, r, 3, 0b0111u);
+    TableKept kept;
+    // The host, in the game: the names and figures as they are, kept, and nobody left.
+    std::vector<std::string> names = {"KESTREL", "WREN", "OSPREY"};
+    Banked b{{1450, 600, 2100}, -1};
+    table_keep(kept, w, names, b);
+    CHECK(names == std::vector<std::string>{"KESTREL", "WREN", "OSPREY"});
+    CHECK(b.seats == std::vector<int>{1450, 600, 2100});
+    CHECK(b.left.empty());
+    // WREN leaves in the air: the roster clears their name at once, the plane still falling.
+    leave_seat(w, r, 1);
+    REQUIRE(w.seats[1].leaving);
+    names = {"KESTREL", "", "OSPREY"};
+    table_keep(kept, w, names, b);
+    CHECK(names[1] == "WREN");
+    CHECK(b.seats[1] == 600);
+    CHECK(b.left == std::vector<std::string>{"", "WREN", ""}); // for the players' games
+    const MpSample m = live_sample(w, 0, names, {}, 0, b.seats);
+    CHECK(m.scores[1].name == "WREN"); // the name whole (owner)
+    CHECK(m.scores[1].left);
+    CHECK(ping_text(m.scores[1]) == "DIS."); // in the PING column (owner, 2026-12-18)
+    CHECK(m.scores[1].banked == 600);        // their points stay (owner)
+    CHECK_FALSE(m.scores[0].left);
+    CHECK(ping_text(m.scores[0]) == "HOST");
+    // A newcomer waiting for that plane to come down: the row is still WREN's, and their figure.
+    names = {"KESTREL", "HARRIER", "OSPREY"};
+    b = Banked{{1450, 75, 2100}, -1};
+    table_keep(kept, w, names, b);
+    CHECK(names[1] == "WREN");
+    CHECK(b.seats[1] == 600);
+    CHECK(b.left[1] == "WREN");
+    // A player's game takes the host's names, whatever its roster says or the order they come in.
+    std::vector<std::string> theirs = {"KESTREL", "HARRIER", "OSPREY"};
+    table_left(b, theirs);
+    CHECK(theirs == std::vector<std::string>{"KESTREL", "WREN", "OSPREY"});
+    theirs = {"KESTREL", ""};
+    table_left(Banked{{}, -1, {"", "", "OSPREY"}}, theirs); // a short roster: made room
+    CHECK(theirs == std::vector<std::string>{"KESTREL", "", "OSPREY"});
+    // The plane down: the seat empties, and nobody is kept.
+    w.seats[1] = Seat{};
+    names = {"KESTREL", "HARRIER", "OSPREY"};
+    b = Banked{{1450, 75, 2100}, -1};
+    table_keep(kept, w, names, b);
+    CHECK(b.left.empty());
+    CHECK(names[1] == "HARRIER");
+    // Others' rows: BOT, and a ping.
+    ScoreRow bot;
+    bot.bot = true;
+    CHECK(ping_text(bot) == "BOT");
+    ScoreRow far;
+    far.ping_ms = 120;
+    CHECK(ping_text(far) == "120");
 }

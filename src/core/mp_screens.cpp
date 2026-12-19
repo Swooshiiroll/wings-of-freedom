@@ -4,8 +4,10 @@
 #include <array>
 #include <cmath>
 
+#include "core/mp_front.hpp"
 #include "core/slots.hpp"
 #include "core/units.hpp"
+#include "core/version.hpp"
 #include "core/world.hpp"
 
 namespace wof {
@@ -85,6 +87,32 @@ bool field_ok(const TextField& f) noexcept {
     return false;
 }
 
+bool address_ok(std::string_view text) noexcept {
+    std::string_view host = text;
+    const auto colon = text.rfind(':');
+    if (colon != std::string_view::npos) {
+        const std::string_view port = text.substr(colon + 1);
+        if (port.empty() || port.size() > 5) {
+            return false;
+        }
+        int p = 0;
+        for (const char c : port) {
+            if (c < '0' || c > '9') {
+                return false;
+            }
+            p = p * 10 + (c - '0');
+        }
+        if (p < 1 || p > 65535) {
+            return false;
+        }
+        host = text.substr(0, colon);
+    }
+    return !host.empty() && std::all_of(host.begin(), host.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+               c == '.' || c == '-';
+    });
+}
+
 std::string fit_text(std::string_view s, std::size_t chars) {
     if (s.size() <= chars || chars == 0) {
         return std::string(s.substr(0, chars));
@@ -102,18 +130,6 @@ const char* mp_mode_name(MpMode m) noexcept {
 
 namespace {
 
-std::string upper(std::string_view s) {
-    std::string out(s);
-    for (char& c : out) {
-        c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
-    }
-    return out;
-}
-
-std::string on_off(bool on) {
-    return on ? "ON" : "OFF";
-}
-
 std::string ping_limit(int ms) {
     return ms <= 0 ? "OFF" : std::to_string(ms) + " MS";
 }
@@ -123,12 +139,7 @@ std::string ping_limit(int ms) {
 std::vector<SettingRow> host_rows(const LobbySettings& s) {
     return {
         {"MODE", mp_mode_name(s.mode)},
-        {"ENEMY", upper(nation_name(s.enemy))},
         {"PLAYERS", std::to_string(s.max_players)},
-        {"FRIENDLY FIRE", on_off(s.friendly_fire)},
-        {"TEAMKILL PENALTY", on_off(s.teamkill_penalty)},
-        {"ENEMY AIM", upper(height_rule_name(s.enemy_height_rule))},
-        {"ENEMY COLLISIONS", on_off(s.enemy_collisions)},
         {"PASSWORD", s.password.empty() ? "NONE" : std::string(s.password.size(), '*')},
         {"IP LIST", s.whitelist ? "WHITELIST" : "BLACKLIST"},
         {"PING LIMIT", ping_limit(s.ping_limit_ms)},
@@ -137,31 +148,20 @@ std::vector<SettingRow> host_rows(const LobbySettings& s) {
 }
 
 std::string host_hint(const LobbySettings& s, int row) {
-    switch (row) {
-    case 0:
+    switch (row) { // by Host setup's rows (MpHostRow)
+    case kHostMode:
         return "Co-op Escalation: the waves, together.";
-    case 1:
-        return "The nation the waves come from.";
-    case 2:
+    case kHostPlayers:
         return "The most players, you included: 1 to 8.";
-    case 3:
-        return s.friendly_fire ? "Your fire and collisions reach your teammates."
-                               : "Your fire and planes pass through your teammates.";
-    case 4:
-        return "A teamkill costs that plane's kill value.";
-    case 5:
-        return "How the enemy's rounds judge height.";
-    case 6:
-        return "Whether players and enemies collide.";
-    case 7:
+    case kHostPassword:
         return "Players type it to join. None: anyone can.";
-    case 8:
+    case kHostIpList:
         // (Enter, or a click on the row's name, opens the list; #338 PR 7.)
         return s.whitelist ? "Only listed IPs join. Enter or click IP LIST: the list."
                            : "All but the banned join. Enter or click IP LIST: the list.";
-    case 9:
+    case kHostPingLimit:
         return "Players slower than this can't join (judged as they join).";
-    case 10:
+    case kHostPort:
         return "The port players join on (UDP).";
     default:
         return "";
@@ -234,10 +234,12 @@ const char* nation_tag(Nation n) noexcept {
     return "?";
 }
 
-std::string spectate_message(const std::string& watching, float respawn_s) {
+std::string spectate_message(const std::string& watching, float respawn_s, LifeRule life) {
     const int left = static_cast<int>(std::ceil(std::max(0.0f, respawn_s)));
-    return "RESPAWN IN " + std::to_string(left) + " - WATCHING " + watching +
-           " - LEFT/RIGHT: SWITCH";
+    const std::string state = life == LifeRule::Permadeath  ? "DEAD"
+                              : life == LifeRule::WaveClear ? "OUT: STAND-BY"
+                                                            : "OUT: " + std::to_string(left);
+    return state + " - WATCHING: " + watching + " - LEFT/RIGHT: SWITCH";
 }
 
 std::string joining_message(const std::string& watching) {
@@ -246,6 +248,24 @@ std::string joining_message(const std::string& watching) {
         said += " - WATCHING " + watching + " - LEFT/RIGHT: SWITCH";
     }
     return said;
+}
+
+std::string roster_notice(const std::string& was, bool was_bot, const std::string& now,
+                          bool now_bot) {
+    if (was == now && was_bot == now_bot) {
+        return "";
+    }
+    if (!now.empty() && !now_bot && (was != now || was_bot)) {
+        return now + " JOINED";
+    }
+    if (!was.empty() && !was_bot && (now.empty() || now_bot)) {
+        return was + " LEFT";
+    }
+    return "";
+}
+
+std::string sos_refused_message(const std::string& caller, const std::string& bot) {
+    return caller + " CALLS SOS - " + bot + " SAYS NO";
 }
 
 bool base_row_open(int row, bool sos, bool hangar_open) noexcept {
@@ -271,7 +291,11 @@ constexpr std::array<const char*, kMpScreens> kScreenNames = {
     "mp-ip-add", "mp-ip-pilots", "players",
     // #361's mock-ups
     "mp-rules", "mp-rules-mid", "mp-rules-end", "mp-rules-guest", "mp-lobby-bots", "mp-lobby-ruled",
-    "mp-bot-fill", "mp-bot-panel", "mp-bot-edit", "scoreboard-bots", "players-bots"};
+    "mp-bot-fill", "mp-bot-panel", "mp-bot-edit", "scoreboard-bots", "players-bots",
+    "mp-coop-saves",                                        // (design/coop_saves.md)
+    "mp-leave", "mp-leave-host",                            // (#377)
+    "scoreboard-vault", "scoreboard-left",                  // (#380)
+    "mp-server-add", "mp-server-edit", "mp-server-remove"}; // (#388)
 
 // #361's samples: a lobby of three players and two bots, three seats free (one between them).
 void with_bots(MpSample& m) {
@@ -302,7 +326,7 @@ void with_bots(MpSample& m) {
         {"WREN", 4, PlaneId::P26A, 1, 2, 0, 600, 61, true, false},
         swift_score,
     };
-    // Some rules changed, one of them red.
+    // Some rules changed.
     m.rules.waves = WaveScaling::Half;
     m.rules.life = LifeRule::Permadeath;
     m.rules.points = PointsRule::Split;
@@ -334,19 +358,53 @@ bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept {
     return false;
 }
 
+void server_tick(ServerRow& row, float dt) noexcept {
+    row.quiet_s += dt;
+    if (row.quiet_s >= kServerOfflineS) {
+        row.state = ServerState::Offline;
+    }
+}
+
+void server_heard(ServerRow& row, LanGame game) {
+    row.state = ServerState::Up;
+    row.game = std::move(game);
+    row.game.address = row.server.address; // joined as saved, whatever answered
+    row.quiet_s = 0.0f;
+}
+
+bool server_other_version(const ServerRow& row, std::string_view version) noexcept {
+    // A build of the same stable plays with this one (#386: v0.1.1, v0.1.1-1, v0.1.1-2).
+    return row.state == ServerState::Up && !play_together(row.game.version, version);
+}
+
 bool over_battle(MpScreen s) noexcept {
     return s == MpScreen::Scoreboard || s == MpScreen::Spectate || s == MpScreen::Base ||
            s == MpScreen::BaseSos || s == MpScreen::Summary || s == MpScreen::Players ||
-           s == MpScreen::ScoreboardBots || s == MpScreen::PlayersBots;
+           s == MpScreen::ScoreboardBots || s == MpScreen::PlayersBots ||
+           s == MpScreen::ScoreboardVault || s == MpScreen::ScoreboardLeft;
 }
 
 MpSample mp_sample() {
     MpSample m;
     m.settings.password = "hawk";
-    m.lan = {
-        {"OSPREY", MpMode::CoopEscalation, 3, 8, "0.1.1", false, "192.168.1.20"},
-        {"HARRIER", MpMode::CoopEscalation, 6, 8, "0.1.1", true, "192.168.1.22"},
-        {"WREN", MpMode::CoopEscalation, 2, 4, "0.1.2", false, "192.168.1.23"},
+    m.settings.save_name = "THURSDAY CREW";
+    // Join's saved servers (#388): each of the list's states, THURSDAY CREW lit.
+    const auto up = [](std::string name, std::string address, LanGame g) {
+        ServerRow row{{std::move(name), std::move(address)}};
+        server_heard(row, std::move(g));
+        return row;
+    };
+    const ServerRow asking{{"MIKE'S BOX", "mikesbox.example.net"}};
+    ServerRow offline{{"OLD BOX", "10.0.0.12"}};
+    server_tick(offline, kServerOfflineS);
+    m.servers = {
+        up("THURSDAY CREW", "203.0.113.7",
+           {"OSPREY", MpMode::CoopEscalation, 3, 8, "0.1.1", false, "", "THURSDAY CREW"}),
+        up("HARRIER'S", "harrier.example.net:47900",
+           {"HARRIER", MpMode::CoopEscalation, 6, 8, "0.1.1", true, ""}),
+        asking,
+        offline,
+        up("WREN", "198.51.100.4", {"WREN", MpMode::CoopEscalation, 2, 4, "0.1.2", false, ""}),
     };
     m.players = {
         {"KESTREL", 0, PlaneId::P36A, true, true, 0},
@@ -398,16 +456,16 @@ MpSample mp_sample_for(MpScreen s) {
     // #361's mock-ups (design/bots_and_rules.md).
     const RulesContext host;
     switch (s) {
-    case MpScreen::Rules: // two nations ticked, half the enemies (red), Wave Scaling lit
+    case MpScreen::Rules: // two nations ticked, half the enemies, Wave Scaling lit
         with_bots(m);
         m.rules.enemy_nations = kEnemyGermany | kEnemyUK;
         rules_on(m, host, RuleId::Waves, RuleId::Gameplay);
         break;
-    case MpScreen::RulesMid: // the runway always open (red): the SOS rows greyed, never red
+    case MpScreen::RulesMid: // the runway always open: the SOS rows greyed
         with_bots(m);
         m.rules.runway = RunwayUsage::Open;
         m.rules.life = LifeRule::TimeDelay;
-        m.rules.delay_s = 5; // under 10 s: red
+        m.rules.delay_s = 5; // Delay shows under Time Delay
         rules_on(m, host, RuleId::Runway, RuleId::Collisions);
         break;
     case MpScreen::RulesEnd: // the points rows, Per Wave greying Mult. Timer
@@ -479,6 +537,65 @@ MpSample mp_sample_for(MpScreen s) {
         m.players_button = -1;
         m.players_says.clear(); // no line for a bot lit (owner, 2026-12-14)
         break;
+    case MpScreen::CoopSaves: { // two saves, the first lit (design/coop_saves.md)
+        std::vector<SlotInfo> saves(2);
+        saves[0].name = "THURSDAY CREW";
+        saves[0].version = m.version;
+        saves[0].saved = "2026-12-14 21:05";
+        saves[0].pilots = 3;
+        saves[0].best_wave = 12;
+        saves[1].name = "RAID NIGHT";
+        saves[1].version = m.version;
+        saves[1].saved = "2026-12-10 20:30";
+        saves[1].pilots = 5;
+        saves[1].best_wave = 7;
+        m.coop = open_slot_list(std::move(saves), m.version);
+        m.coop.new_base = "Co-op";
+        m.coop.coop = true;
+        slot_select(m.coop, "THURSDAY CREW");
+        break;
+    }
+    case MpScreen::LeaveAsk: // OSPREY pressed Esc: LEAVE THE GAME?, NO lit (#377)
+        with_bots(m);
+        m.you = 1;
+        m.lobby_button = kLobbyLeave;
+        m.leave_button = 1;
+        break;
+    case MpScreen::LeaveAskHost: // KESTREL, the host: CLOSE THE GAME?
+        with_bots(m);
+        m.lobby_button = kLobbyLeave;
+        m.leave_button = 1;
+        break;
+    case MpScreen::ScoreboardVault: // Banks Shared: BANKED blank, the vault under it (#380)
+        m.settings.rules.banks = BanksRule::Shared;
+        for (ScoreRow& row : m.scores) {
+            row.banked = -1;
+        }
+        m.vault = 3200;
+        break;
+    case MpScreen::ScoreboardLeft: // BADGER left in the air: DIS., their BANKED kept (#380)
+        m.scores[3].left = true;
+        break;
+    case MpScreen::ServerAdd: // ADD A SERVER, the address being typed (#388)
+        m.join_focus = static_cast<int>(JoinFocus::Add);
+        m.server_new = true;
+        m.server_name.text = "THURSDAY CREW";
+        m.server_address.text = "203.0.113.7";
+        m.server_row = 1;
+        break;
+    case MpScreen::ServerEdit: // EDIT SERVER on HARRIER'S, its name lit
+        m.join_focus = static_cast<int>(JoinFocus::Edit);
+        m.join_row = 1;
+        m.server_new = false;
+        m.server_name.text = "HARRIER'S";
+        m.server_address.text = "harrier.example.net:47900";
+        m.server_row = 0;
+        break;
+    case MpScreen::ServerRemove: // REMOVE OLD BOX? with NO lit (owner)
+        m.join_focus = static_cast<int>(JoinFocus::Remove);
+        m.join_row = 3;
+        m.remove_button = 1;
+        break;
     default:
         break;
     }
@@ -503,12 +620,50 @@ std::vector<std::string> landing_report(const Payout& paid) {
     return out;
 }
 
+std::string ping_text(const ScoreRow& row) {
+    return row.bot    ? std::string("BOT")
+           : row.left ? std::string("DIS.") // (owner, 2026-12-18)
+           : row.host ? std::string("HOST")
+                      : std::to_string(row.ping_ms);
+}
+
+void table_keep(TableKept& kept, const World& w, std::vector<std::string>& names, Banked& b) {
+    const std::size_t n = w.seats.size();
+    kept.names.resize(n);
+    kept.banked.resize(n, -1);
+    names.resize(std::max(names.size(), n));
+    b.seats.resize(std::max(b.seats.size(), n), -1);
+    b.left.clear();
+    for (std::size_t s = 0; s < n; ++s) {
+        const Seat& seat = w.seats[s];
+        if (seat.leaving) { // as they were before they left
+            names[s] = kept.names[s];
+            b.seats[s] = kept.banked[s];
+            b.left.resize(n);
+            b.left[s] = kept.names[s];
+        } else if (seat.state != SeatState::Empty && !names[s].empty()) {
+            kept.names[s] = names[s];
+            kept.banked[s] = b.seats[s];
+        }
+    }
+}
+
+void table_left(const Banked& b, std::vector<std::string>& names) {
+    for (std::size_t s = 0; s < b.left.size(); ++s) {
+        if (!b.left[s].empty()) {
+            names.resize(std::max(names.size(), s + 1));
+            names[s] = b.left[s];
+        }
+    }
+}
+
 MpSample live_sample(const World& w, std::size_t you, const std::vector<std::string>& names,
-                     const std::vector<int>& pings, int watching) {
+                     const std::vector<int>& pings, int watching, const std::vector<int>& banked,
+                     int vault) {
     MpSample m;
     m.scores.clear();
     m.players.clear();
-    m.lan.clear();
+    m.servers.clear();
     m.watching = 0;
     for (std::size_t s = 0; s < w.seats.size() && s < w.bodies.size(); ++s) {
         const Seat& seat = w.seats[s];
@@ -527,12 +682,15 @@ MpSample live_sample(const World& w, std::size_t you, const std::vector<std::str
             seat.tally.fighters + seat.tally.bombers + seat.score.fighters + seat.score.bombers;
         row.deaths = seat.deaths;
         row.sortie = seat.score.points;
-        row.banked = seat.tally.banked;
+        row.banked = s < banked.size() ? banked[s] : -1; // the points to spend (#380, owner)
         row.ping_ms = s < pings.size() ? pings[s] : 0;
         row.down = seat.state == SeatState::Down;
         row.host = s == 0;
+        row.bot = seat.bot;      // BOT for its ping, its points blank (#361 step 3)
+        row.left = seat.leaving; // its pilot gone, the plane falling: DIS. (#380)
         m.scores.push_back(std::move(row));
     }
+    m.vault = vault;
     m.wave = w.waves.current;
     if (you < w.seats.size()) {
         const Seat& mine = w.seats[you];

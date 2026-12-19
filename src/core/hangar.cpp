@@ -1,6 +1,7 @@
 #include "core/hangar.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 
 #include "core/planes.hpp"
@@ -8,12 +9,16 @@
 namespace wof {
 
 int hangar_buttons(const Hangar& h) noexcept {
-    return h.multiplayer ? 2 : 3;
+    return h.multiplayer ? 2 : h.training ? 3 : 4;
 }
 
 int hangar_button(const Hangar& h, int slot) noexcept {
     if (h.multiplayer) {
         return slot == 0 ? kHangarReset : kHangarFly; // PAINT, then DONE
+    }
+    if (!h.training) { // Fly, Rules, Reset progress, Quit (owner, #361)
+        constexpr std::array<int, 4> kRows{kHangarFly, kHangarSlotRules, kHangarReset, kHangarQuit};
+        return kRows[static_cast<std::size_t>(std::clamp(slot, 0, 3))];
     }
     return kHangarFly + slot;
 }
@@ -112,6 +117,9 @@ HangarRow hangar_row(int row) noexcept {
     }
     if (row == kHangarPage) {
         return {HangarKind::Page, 0};
+    }
+    if (row == kHangarSlotRules) {
+        return {HangarKind::Rules, 0};
     }
     return {row == kHangarQuit ? HangarKind::Quit : HangarKind::Nation, 0};
 }
@@ -299,6 +307,8 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) {
             return HangarAction::Changed;
         }
         return HangarAction::None;
+    case HangarKind::Rules:
+        return HangarAction::SlotRules;
     case HangarKind::Quit:
         return HangarAction::Quit;
     }
@@ -354,6 +364,8 @@ HangarAction hangar_select_training(Hangar& h, RangeSetup& s, const NationProgre
         return HangarAction::Rules;
     case HangarKind::Quit:
         return HangarAction::Quit;
+    case HangarKind::Rules: // the campaign's only
+        return HangarAction::None;
     }
     return HangarAction::None;
 }

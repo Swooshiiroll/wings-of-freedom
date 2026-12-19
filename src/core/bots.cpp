@@ -1,6 +1,25 @@
 #include "core/bots.hpp"
 
+#include <algorithm>
+#include <vector>
+
+#include "core/slots.hpp"
+
 namespace wof {
+
+std::string draw_callsign(std::span<const std::string> in_use, Rng& rng) {
+    std::vector<const char*> free;
+    for (const char* name : kBotCallsigns) {
+        if (std::none_of(in_use.begin(), in_use.end(),
+                         [name](const std::string& n) { return same_name(n, name); })) {
+            free.push_back(name);
+        }
+    }
+    if (free.empty()) {
+        return "";
+    }
+    return free[rng.next_below(static_cast<std::uint32_t>(free.size()))];
+}
 
 const char* bot_behaviour_name(BotBehaviour b) noexcept {
     switch (b) {

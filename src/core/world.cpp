@@ -476,7 +476,9 @@ void count_through(World& w, const Rules& rules) {
         if (raider && !p.through && b.outcome == Outcome::ReturnedHome) {
             p.through = true;
             ++w.waves.through;
-            if (w.base.closed_s > 0.0f) {
+            // While a cooldown runs; under Once, or before a cooldown has started, it's decided
+            // with #248 (owner), so nothing yet.
+            if (w.base.closed_s > 0.0f && !w.base.pending) {
                 w.base.closed_s += rules.base.bomber_delay_s;
             }
             w.events.push_back(Event{EventKind::BomberThrough, p.body, -1, b.x, b.y, b.z, 0.0f});
@@ -512,7 +514,7 @@ void fly_body(World& world, const Rules& rules, std::size_t i, InputCommand cmd,
     // The south edge turns you back while the runway is closed, and your escort back until it's
     // heading home.
     const bool closed =
-        pilot == nullptr ? world.base.closed_s > 0.0f : pilot->friendly && !pilot->leaving;
+        pilot == nullptr ? runway_shut(world.base) : pilot->friendly && !pilot->leaving;
     apply_edges(world.bodies[i], rules.edge, kTickSeconds, closed);
     Body& moved = world.bodies[i];
     const float north = std::min(moved.heading_deg, 360.0f - moved.heading_deg);

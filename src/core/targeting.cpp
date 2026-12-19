@@ -43,18 +43,18 @@ constexpr float kToDeg = 180.0f / std::numbers::pi_v<float>;
 
 } // namespace
 
-void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next, bool closest) {
+void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next, bool sighted) {
     if (me >= w.bodies.size()) {
         lock.body = -1;
         return;
     }
     const bool held = lockable(w, me, lock.body);
-    if (held && !next && !closest) {
+    if (held && !next && !sighted) {
         return;
     }
-    // The one you had is down or gone: the closest takes its place. Otherwise the enemies from
-    // the nose outwards (nearer first when equally far off it).
-    const bool lost = closest || (!held && lock.body >= 0);
+    // By distance (#396): the closest first, with none locked or the one you had down or gone,
+    // and a tap steps to the next one further out (nearer the nose first when equally far).
+    // Held, the one nearest the nose (nearer first when equally far off it).
     std::vector<std::pair<std::pair<float, float>, int>> order;
     const Body& self = w.bodies[me];
     for (const Pilot& p : w.pilots) {
@@ -64,7 +64,7 @@ void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next, bo
         const Body& o = w.bodies[static_cast<std::size_t>(p.body)];
         const float off = off_nose(self, o);
         const float away = std::hypot(o.x - self.x, o.y - self.y);
-        order.push_back({{lost ? away : off, lost ? off : away}, p.body});
+        order.push_back({{sighted ? off : away, sighted ? away : off}, p.body});
     }
     if (order.empty()) {
         lock.body = -1;
@@ -72,7 +72,7 @@ void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next, bo
     }
     std::sort(order.begin(), order.end());
     std::size_t take = 0;
-    if (held && !closest) {
+    if (held && !sighted) {
         for (std::size_t i = 0; i < order.size(); ++i) {
             if (order[i].second == lock.body) {
                 take = (i + 1) % order.size();
@@ -82,46 +82,60 @@ void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next, bo
     lock.body = order[take].second;
 }
 
-AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int target) {
-    AimSolution s;
-    if (me >= w.bodies.size() || !lockable(w, me, target)) {
-        return s;
-    }
-    const Body& self = w.bodies[me];
-    const Body& them = w.bodies[static_cast<std::size_t>(target)];
+Lead lead_of(const Rules& rules, const Body& self, float x, float y, float z, float vx, float vy,
+             float vz) noexcept {
     const PlaneRules& mine = plane_of(rules, self);
-    s.locked = true;
-    s.range_u = std::hypot(them.x - self.x, them.y - self.y);
-
     // Your first gun's rounds: how fast, and how long they last.
     const auto calibre =
         static_cast<std::size_t>(mine.gun_count > 0 ? mine.guns[0].calibre : Calibre::Rifle);
     const CalibreParams& gun = rules.weapon.calibres[calibre];
     const float speed = std::max(1.0f, gun.speed_u_s + self.speed_u_s);
 
-    // Where the enemy will be when a round gets there (the sum the enemy pilots use), refined once.
+    // Where the enemy will be when a round gets there, refined three times.
+    Lead l{x, y, z, 0.0f, false};
+    for (int i = 0; i < 3; ++i) {
+        const float across = std::hypot(l.x - self.x, l.y - self.y);
+        const float path = std::hypot(across, l.z - self.z);
+        l.flight_s = std::max(0.0f, path - rules.weapon.muzzle_u) / speed;
+        l.x = x + vx * l.flight_s;
+        l.y = y + vy * l.flight_s;
+        l.z = z + vz * l.flight_s;
+    }
+    l.reach = l.flight_s <= gun.life_s;
+    return l;
+}
+
+Lead lead_on(const Rules& rules, const Body& self, const Body& them) noexcept {
     const float h = them.heading_deg * kToRad;
     const float pitch = them.pitch_deg * kToRad;
     const float level = them.speed_u_s * std::cos(pitch);
     const float vx = std::sin(h) * level;
     const float vy = std::cos(h) * level;
     const float vz = them.speed_u_s * std::sin(pitch) * plane_of(rules, them).flight.height_share;
-    float lx = them.x;
-    float ly = them.y;
-    float lz = them.z;
-    float flight_s = 0.0f;
-    for (int i = 0; i < 3; ++i) {
-        const float across = std::hypot(lx - self.x, ly - self.y);
-        const float path = std::hypot(across, lz - self.z);
-        flight_s = std::max(0.0f, path - rules.weapon.muzzle_u) / speed;
-        lx = them.x + vx * flight_s;
-        ly = them.y + vy * flight_s;
-        lz = them.z + vz * flight_s;
+    return lead_of(rules, self, them.x, them.y, them.z, vx, vy, vz);
+}
+
+AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int target) {
+    return aim_at(w, rules, me, target, rules.height_rule);
+}
+
+AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int target,
+                   HeightRule rule) {
+    AimSolution s;
+    if (me >= w.bodies.size() || !lockable(w, me, target)) {
+        return s;
     }
-    s.lead = flight_s <= gun.life_s;
-    const float ax = s.lead ? lx : them.x;
-    const float ay = s.lead ? ly : them.y;
-    const float az = s.lead ? lz : them.z;
+    const Body& self = w.bodies[me];
+    const Body& them = w.bodies[static_cast<std::size_t>(target)];
+    s.locked = true;
+    s.range_u = std::hypot(them.x - self.x, them.y - self.y);
+
+    // Where the enemy will be when a round gets there (lead_on).
+    const Lead l = lead_on(rules, self, them);
+    s.lead = l.reach;
+    const float ax = s.lead ? l.x : them.x;
+    const float ay = s.lead ? l.y : them.y;
+    const float az = s.lead ? l.z : them.z;
     s.aim_z = az;
     const float across = std::max(1.0f, std::hypot(ax - self.x, ay - self.y));
     s.turn_deg = wrap180(std::atan2(ax - self.x, ay - self.y) * kToDeg - self.heading_deg);
@@ -141,13 +155,13 @@ AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int targe
                    self.y + std::cos(nose) * reach)) {
         return s;
     }
-    if (rules.height_rule == HeightRule::AutoAim) {
+    if (rule == HeightRule::AutoAim) {
         s.on_target = std::abs(s.turn_deg) <= rules.weapon.autoaim_cone_deg &&
                       std::abs(them.z - self.z) <= rules.weapon.autoaim_height_u;
         return s;
     }
-    const float band = rules.height_rule == HeightRule::Strict ? rules.weapon.band_strict_u
-                                                               : rules.weapon.band_forgiving_u;
+    const float band =
+        rule == HeightRule::Strict ? rules.weapon.band_strict_u : rules.weapon.band_forgiving_u;
     const float there = self.z + std::tan(self.pitch_deg * kToRad) * across;
     s.on_target = std::abs(there - az) <= band;
     return s;

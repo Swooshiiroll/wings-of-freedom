@@ -75,6 +75,30 @@ TEST_CASE("A ban keeps out its key or its IP, in either mode; a whitelist only i
     CHECK_FALSE(list_refuses(own_ip, false, key_of(3), "127.0.0.1", true));
 }
 
+TEST_CASE("A host answers a status question from anyone but those its lists keep out (#388)") {
+    IpList lists;
+    lists.bans.push_back({"203.0.113.7", "BADGER", key_of(9)}); // BAN's: by key, and its IP
+    lists.bans.push_back({"192.0.2.66", "", std::nullopt});     // an IP typed in
+    lists.allowed.push_back({"10.0.0.5", "OSPREY", std::nullopt});
+    // Blacklist: the internet too (owner), but not a banned IP, whichever way it was banned.
+    CHECK(status_answered(lists, false, "198.51.100.20", false));
+    CHECK(status_answered(lists, false, "192.168.1.30", false));
+    CHECK_FALSE(status_answered(lists, false, "203.0.113.7", false));
+    CHECK_FALSE(status_answered(lists, false, "192.0.2.66", false));
+    // Whitelist: only the listed IPs; a ban still holds.
+    CHECK(status_answered(lists, true, "10.0.0.5", false));
+    CHECK_FALSE(status_answered(lists, true, "198.51.100.20", false));
+    CHECK_FALSE(status_answered(lists, true, "192.168.1.30", false)); // a LAN's too
+    lists.allowed.push_back({"192.0.2.66", "", std::nullopt});
+    CHECK_FALSE(status_answered(lists, true, "192.0.2.66", false));
+    // The host's own PC: always.
+    CHECK(status_answered(lists, true, "127.0.0.1", true));
+    IpList own_ip;
+    own_ip.bans.push_back({"127.0.0.1", "", std::nullopt});
+    CHECK(status_answered(own_ip, false, "127.0.0.1", true));
+    CHECK(status_answered(IpList{}, false, "8.8.8.8", false)); // no lists: everyone
+}
+
 TEST_CASE("The ping limit steps OFF, 50 to 300 ms, and stays at the ends") {
     CHECK(ping_step(0, 1) == 50);
     CHECK(ping_step(50, 1) == 75);

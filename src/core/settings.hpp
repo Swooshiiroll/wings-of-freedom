@@ -33,7 +33,7 @@ enum class Action : std::uint8_t {
     Heavy,
     SwitchHeavy,
     NextWave,       // call the next wave, once it can be
-    NextTarget,     // move the targeting gauge's lock on; held, the closest
+    NextTarget,     // the gauge's lock to the next further out; held, the one nearest the nose
     AimForgiveness, // cycle your gun aim
     AutoTargeting,  // cycle auto-targeting; held, the targeting aid on or off
     Extinguish,     // the fire extinguisher (design/damage.md)
@@ -129,7 +129,7 @@ struct Settings {
     HeightRule your_aim = HeightRule::Forgiving;
     HeightRule enemy_aim = HeightRule::Forgiving;
     bool collisions = true; // whether planes can collide with yours in mid-air
-    bool targeting = true;  // the targeting gauge and its bracket
+    bool targeting = true;  // the targeting gauge, its bracket and the height chevrons (#394)
     AutoTargeting auto_targeting = AutoTargeting::Off; // your choice; needs the gauge
     CockpitMode cockpit = CockpitMode::Full;           // cockpit damage in flight
     RangeSetup range;                                  // what the training range has on it

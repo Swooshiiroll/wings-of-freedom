@@ -209,12 +209,6 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     case kGameplayAim:
         s.your_aim = cycled(s.your_aim, kHeightRules, dir);
         return true;
-    case kGameplayEnemyAim:
-        s.enemy_aim = cycled(s.enemy_aim, kHeightRules, dir);
-        return true;
-    case kGameplayCollisions:
-        s.collisions = !s.collisions;
-        return true;
     case kGameplayTargeting:
         s.targeting = !s.targeting;
         return true;

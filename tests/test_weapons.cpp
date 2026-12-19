@@ -537,12 +537,20 @@ TEST_CASE("The same commands give exactly the same rounds, bombs and hits") {
 
 TEST_CASE("Height rules have names for the option and the command line") {
     HeightRule h = HeightRule::Forgiving;
-    CHECK(parse_height_rule("strict", h));
+    CHECK(parse_height_rule("tight", h));
     CHECK(h == HeightRule::Strict);
+    h = HeightRule::AutoAim;
+    CHECK(parse_height_rule("loose", h));
+    CHECK(h == HeightRule::Forgiving);
+    CHECK(parse_height_rule("strict", h)); // the old names still read (#361)
+    CHECK(h == HeightRule::Strict);
+    CHECK(parse_height_rule("forgiving", h));
+    CHECK(h == HeightRule::Forgiving);
     CHECK(parse_height_rule("auto", h));
     CHECK(h == HeightRule::AutoAim);
     CHECK_FALSE(parse_height_rule("sometimes", h));
-    CHECK(std::string(height_rule_name(HeightRule::Forgiving)) == "forgiving");
+    CHECK(std::string(height_rule_name(HeightRule::Forgiving)) == "loose");
+    CHECK(std::string(height_rule_name(HeightRule::Strict)) == "tight");
 }
 
 TEST_CASE("A bomb leaves with the plane's real up or down speed; a round keeps the nose angle") {
@@ -568,8 +576,7 @@ TEST_CASE("Your rounds follow your aim rule, an AI pilot's the enemy's") {
     for (const bool ai : {false, true}) {
         Rules r = fifty_rules();
         r.height_rule = HeightRule::Strict;
-        r.enemy_height_rule = HeightRule::Forgiving;
-        World w = one_plane(r);
+        World w = one_plane(r); // the enemy's rule: the game rules' default, Loose (Forgiving)
         if (ai) {
             Pilot p;
             p.body = 0;
@@ -582,6 +589,36 @@ TEST_CASE("Your rounds follow your aim rule, an AI pilot's the enemy's") {
         }
         CAPTURE(ai);
         CHECK((w.targets[0].hits > 0) == ai);
+    }
+}
+
+TEST_CASE("Player Aiming Tolerance: the host's rule for every player's rounds, or their own") {
+    // The same drone 6 u above the line of fire: Loose (Forgiving) hits it, Tight (Strict) doesn't.
+    // The seat's own choice is the opposite of the rule each time, so only the rule can decide.
+    struct Case {
+        PlayerAim rule;
+        HeightRule own;
+        bool hits;
+    };
+    for (const Case c : {Case{PlayerAim::Loose, HeightRule::Strict, true},
+                         Case{PlayerAim::Tight, HeightRule::Forgiving, false},
+                         Case{PlayerAim::User, HeightRule::Forgiving, true},
+                         Case{PlayerAim::User, HeightRule::Strict, false}}) {
+        Rules r = fifty_rules();
+        r.height_rule = HeightRule::AutoAim; // singleplayer's own: not a seat's
+        World w = one_plane(r);
+        w.seats.resize(1); // a network game's seat 0, flying body 0
+        w.seats[0].state = SeatState::Flying;
+        w.seats[0].aim = c.own;
+        w.match.rules.player_aim = c.rule;
+        w.targets.push_back(drone_at(1440.0f, 2150.0f, 106.0f));
+        fire_weapons(w, 0, fire(true), r);
+        for (int i = 0; i < 50; ++i) {
+            move_projectiles(w, r);
+        }
+        CAPTURE(static_cast<int>(c.rule));
+        CAPTURE(static_cast<int>(c.own));
+        CHECK((w.targets[0].hits > 0) == c.hits);
     }
 }
 

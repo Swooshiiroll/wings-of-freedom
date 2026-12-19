@@ -70,25 +70,30 @@ void follow(World& w, const AimSolution& s) {
 
 } // namespace
 
-TEST_CASE("The lock takes the enemy nearest your nose, keeps it, and T moves outwards") {
+TEST_CASE("The lock takes the closest enemy, keeps it, and T steps further out, going round") {
     const Rules r;
     World w = you(r);
-    const int side = enemy(w, r, 600.0f, 600.0f, 0.0f, 0.0f);  // 45 degrees off
-    const int ahead = enemy(w, r, 100.0f, 900.0f, 0.0f, 0.0f); // 6 degrees off
-    const int behind = enemy(w, r, 0.0f, -300.0f, 0.0f, 0.0f); // 180
+    const int side = enemy(w, r, 600.0f, 600.0f, 0.0f, 0.0f);  // 45 degrees off, 849 u
+    const int ahead = enemy(w, r, 100.0f, 900.0f, 0.0f, 0.0f); // 6 degrees off, 906 u
+    const int behind = enemy(w, r, 0.0f, -300.0f, 0.0f, 0.0f); // 180, 300 u
     TargetLock lock;
     update_lock(lock, w, 0, false);
-    CHECK(lock.body == ahead);
-    w.bodies[0].heading_deg = 45.0f; // another is now nearer the nose: still locked
+    CHECK(lock.body == behind); // nothing locked: the closest, not the one on the nose (#396)
+    w.bodies[static_cast<std::size_t>(side)].y = w.bodies[0].y; // now closer still: still locked
+    w.bodies[static_cast<std::size_t>(side)].x = w.bodies[0].x + 200.0f;
     update_lock(lock, w, 0, false);
-    CHECK(lock.body == ahead);
-    w.bodies[0].heading_deg = 0.0f;
-    update_lock(lock, w, 0, true);
+    CHECK(lock.body == behind);
+    w.bodies[static_cast<std::size_t>(side)].x = w.bodies[0].x + 600.0f; // back, 849 u
+    w.bodies[static_cast<std::size_t>(side)].y = w.bodies[0].y + 600.0f;
+    update_lock(lock, w, 0, true); // T: the next further out
     CHECK(lock.body == side);
     update_lock(lock, w, 0, true);
-    CHECK(lock.body == behind);
+    CHECK(lock.body == ahead); // the farthest
     update_lock(lock, w, 0, true);
-    CHECK(lock.body == ahead); // round again
+    CHECK(lock.body == behind); // round again to the closest
+    update_lock(lock, w, 0, true);
+    update_lock(lock, w, 0, true);
+    REQUIRE(lock.body == ahead);
     w.bodies[static_cast<std::size_t>(ahead)].damage.going_down = true;
     update_lock(lock, w, 0, false);
     CHECK(lock.body == behind); // the closest, 300 u back, not the one nearer the nose
@@ -499,9 +504,11 @@ TEST_CASE("Shoot down the locked enemy and the closest one takes the lock") {
               plane_of(r, w.bodies[static_cast<std::size_t>(target)]).damage);
     update_lock(lock, w, 0, false);
     CHECK(lock.body == close_wide);
-    // With nothing locked before, the nose still decides.
+    // With nothing locked before, the closest too (#396); held, T takes the one on the nose.
     TargetLock fresh;
     update_lock(fresh, w, 0, false);
+    CHECK(fresh.body == close_wide);
+    update_lock(fresh, w, 0, false, true);
     CHECK(fresh.body == far_ahead);
 }
 
@@ -541,14 +548,21 @@ TEST_CASE("Steering onto a turning enemy as a pilot would, Hard takes hold and k
     }
 }
 
-TEST_CASE("Held, the target button jumps to the closest enemy, not the one nearest the nose") {
+TEST_CASE("Held, the target button jumps to the enemy nearest the nose, not the closest (#396)") {
     const Rules r;
     World w = you(r);
     const int ahead = enemy(w, r, 0.0f, 600.0f, 0.0f, 0.0f);
     const int behind = enemy(w, r, 0.0f, -200.0f, 0.0f, 0.0f);
+    const int wide = enemy(w, r, 400.0f, 400.0f, 0.0f, 0.0f); // 45 degrees off, 566 u
     TargetLock lock;
     update_lock(lock, w, 0, false);
-    CHECK(lock.body == ahead);
+    CHECK(lock.body == behind); // the closest
     update_lock(lock, w, 0, false, true);
+    CHECK(lock.body == ahead);
+    update_lock(lock, w, 0, false, true); // held again: it stays
+    CHECK(lock.body == ahead);
+    update_lock(lock, w, 0, true); // a tap goes on by distance: from the farthest, round
     CHECK(lock.body == behind);
+    update_lock(lock, w, 0, true);
+    CHECK(lock.body == wide);
 }

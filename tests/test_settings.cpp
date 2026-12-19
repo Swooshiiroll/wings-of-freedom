@@ -177,6 +177,7 @@ TEST_CASE("Navigation Tips: on by default, saved, and on for a file from before 
 TEST_CASE("The aiming actions carry the owner's names (#358)") {
     CHECK(std::string(action_name(Action::AimForgiveness)) == "Aiming tolerance");
     CHECK(std::string(action_name(Action::AutoTargeting)) == "Target assistance / aid");
+    CHECK(std::string(action_name(Action::NextTarget)) == "Next / sighted target"); // #396
 }
 
 TEST_CASE("Space is the tight turn, and gives way to a key you've already put there") {

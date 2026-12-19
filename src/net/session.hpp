@@ -49,11 +49,12 @@ struct HostOptions {
     int max_players = 8;               // the host's own seat (0) included
     std::string version;               // this game's: a player with another is refused
     std::string password;              // empty: none
-    std::string name;                  // the host's pilot name, for the LAN list
+    std::string name;                  // the host's pilot name, for its status answer
+    std::string save{};                // the co-op save it plays, for its status answer
     // The host's own key (its multiplayer key), which signs each join; none: a new one for the
     // game.
     KeyPair keys;
-    std::uint8_t mode = 0;            // its MpMode (core/mp_screens.hpp), for the LAN list
+    std::uint8_t mode = 0;            // its MpMode (core/mp_screens.hpp), for its status
     std::uint32_t timeout_ms = 20000; // a player silent this long drops out (net.timeout_s)
     std::string tuning;               // sent to each player at Welcome
     // Who may come in, once their key checks out: nothing to let them in, or why not (a ban, the
@@ -64,6 +65,10 @@ struct HostOptions {
     // The ping limit in ms (0: none): judged once, as a player joins, on the middle of
     // kPingChecks pings sent after their key checks out (core/ip_list.hpp; owner, 2026-12-13).
     int ping_limit_ms = 0;
+    // Whether a status question (a saved server's or the LAN list's) from this IP gets the
+    // host's answer: the game's IP list (core/ip_list.hpp status_answered; #388). Unset: everyone,
+    // the internet too.
+    std::function<bool(std::string_view ip)> answers;
 };
 
 struct HostEvent {
@@ -109,6 +114,9 @@ class Host {
     // A player's round trip in ms, or -1.
     [[nodiscard]] int ping_ms(int seat) const noexcept;
     [[nodiscard]] int players() const noexcept; // in, the host's own seat not counted
+    // The seats the host's bots fill (#361 step 3; a bit per seat): a joiner takes one only when
+    // no seat is empty (a random one, step 3C), and its status answer counts them.
+    void set_bot_seats(std::uint32_t bots) noexcept;
 
   private:
     std::unique_ptr<Impl> impl_;

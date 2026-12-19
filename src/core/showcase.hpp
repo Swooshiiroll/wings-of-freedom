@@ -14,12 +14,26 @@ namespace wof {
 // from above. Selecting a plane moves to its looks: Plain, then the Ace (Experte) and the Tour
 // Complete look once earned, each with its name and year; a locked look isn't shown (owner,
 // 2026-12-10). Selecting a look equips it for the save. No SDL; the front end draws it.
+//
+// Its keys are the fitting screen's (#383, owner 2026-12-17): Up/Down through the list, Right
+// into the lit plane's looks and Left back out of them (Left from the planes leaves, as Left
+// from fitting's parts does), Enter to open or equip, and Esc out from anywhere. Above the
+// planes is the nation row, whose Left/Right switch nation (as the plane screen's tab), and Q/E
+// switch it from anywhere; below them, BACK, in the bottom-left corner.
+
+// What the keys are on, outside the looks.
+enum class ShowcaseRow : std::uint8_t {
+    Nation, // the < NATION > row at the top
+    Planes, // the plane list (`Showcase::plane` lit)
+    Back,   // the BACK button, bottom left
+};
 
 struct Showcase {
     int nation = 0;        // nation_slot() of the nation shown
     int plane = 0;         // the lit plane: its step in the nation's line (always one you own)
     bool in_looks = false; // moving through the lit plane's looks
     int look = 0;          // the lit look, a Look's number
+    ShowcaseRow row = ShowcaseRow::Planes; // where the keys are, outside the looks (#383)
 
     friend constexpr bool operator==(const Showcase&, const Showcase&) = default;
 };
@@ -29,9 +43,12 @@ struct Showcase {
 
 // The lit plane's id.
 [[nodiscard]] PlaneId showcase_plane(const Showcase& s) noexcept;
-// Up/Down: to the next owned plane round the list (never one you don't own), or the next look.
+// Up/Down: in the looks, the next look round them. Outside them, through the nation row, the
+// planes you own (never one you don't) and BACK, round: Up from the first plane lights the
+// nation row, Down from the last lights BACK, and Down from BACK comes round to the nation row.
 void showcase_move(Showcase& s, const Progress& g, int by) noexcept;
-// Left/Right in the planes: the next playable nation round, on its plane you fly.
+// Q/E (and the pad's LT/RT), from anywhere, or Left/Right on the nation row: the next playable
+// nation round, on its plane you fly, its looks closed. The nation row or BACK stays lit.
 void showcase_nation(Showcase& s, const Progress& g, int by) noexcept;
 
 enum class ShowcaseAction : std::uint8_t {
@@ -39,14 +56,20 @@ enum class ShowcaseAction : std::uint8_t {
     Equipped, // a look was put on: the save should be written
     Back,     // out of the Hangar: to the Singleplayer Menu
 };
-// Enter: in the planes, open the lit plane's looks, on the look it wears (a plane without looks
-// has only Plain). In the looks, equip the lit look.
+// Left/Right (#383), as on the fitting screen. On the nation row: switch nation. On a plane:
+// Right opens its looks, Left leaves the Hangar. In the looks: Left goes back to the planes. On
+// BACK: Left leaves.
+ShowcaseAction showcase_side(Showcase& s, const Progress& g, int dir) noexcept;
+// Enter: on a plane, open its looks, on the look it wears (a plane without looks has only
+// Plain). In the looks, equip the lit look. On BACK, leave; on the nation row, nothing.
 ShowcaseAction showcase_select(Showcase& s, Progress& g) noexcept;
-// Esc: from the looks back to the planes; from the planes out of the Hangar.
+// Esc: out of the Hangar from anywhere, looks and all (as fitting's Esc, #383).
 ShowcaseAction showcase_back(Showcase& s) noexcept;
-// The mouse: lights a plane (by its step), or a look by its row in the looks shown.
+// The mouse: lights a plane (by its step), a look by its row in the looks shown, BACK, or the
+// nation row.
 void showcase_point_plane(Showcase& s, const Progress& g, int step) noexcept;
 void showcase_point_look(Showcase& s, const Progress& g, int row) noexcept;
+void showcase_point_row(Showcase& s, ShowcaseRow row) noexcept;
 
 // The lit plane's looks shown, in order: Plain, then the ones earned (Ace or Experte, Tour
 // Complete); a plane without looks has only Plain. How many, and the look at a row (Plain past
