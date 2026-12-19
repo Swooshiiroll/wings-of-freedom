@@ -5,6 +5,8 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-19
+
 - **Stick layout: Classic or Twin stick** (#399): a Controller page row, just below the pad
   choice. Classic (the default) is as before: the left stick turns and dives and climbs, the
   right stick's forward/back throttles. Twin stick: the left stick turns and its forward/back is

@@ -88,7 +88,8 @@ functionality, is a FIX; a bug only in unreleased work is fixed in the next TEST
 **Releasing a fix** (`vX.Y.Z-N`, a full release, never tested first: another go is the next N):
 1. **The first fix of a stable** starts its branch from the stable's tag:
    `git push origin "vX.Y.Z^{commit}:refs/heads/release/X.Y.Z"`. Ask the owner to protect it like
-   main (pull requests and CI only). v0.1.0's tree knows nothing of fixes, so a first pull request
+   main (pull requests and CI only). v0.1.0's tree knows nothing of fixes (v0.1.1 and later
+   already do, so their release branches need none of this), so a first pull request
    into `release/0.1.0` brings #386's game parts: `core/version` (reading a fix's tag),
    `core/slots` and `game/slots_view` (a stable and its fixes share saves), `net/session` and
    `core/mp_screens` (`server_other_version`) where the stable has multiplayer (they play together), `release.yml` and
@@ -114,7 +115,7 @@ anything both ends must share (plane or fit lists, ids in `GameStart`), bumps `k
 4. `launcher-release.yml` refuses a tag off main or unlike `LAUNCHER_VERSION`. Otherwise it checks,
    tests, builds the signed setup and the Linux tar.gz, and publishes them as GitHub's Latest
    release, which installed launchers update from.
-5. A launcher change never takes a game test-build tag (`v0.1.0-pre.N`). Try it from its pull
+5. A launcher change never takes a game test-build tag (`vX.Y.Z-pre.N`). Try it from its pull
    request's CI artifact instead.
 
 ## Commands (`tools/dev.sh`, or `tools/dev.ps1` from PowerShell)

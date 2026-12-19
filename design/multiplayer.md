@@ -338,7 +338,7 @@ Then:
 - **The port:** (proposed) 47815 by default, changeable on the host screen.
 - **Versions:** a player whose version differs from the host's is **refused**. The message names
   both (THE HOST RUNS v0.1.2; YOU HAVE v0.1.1), and the player switches version with the launcher.
-  A stable and its fixes play together (owner, #386): v0.1.0, v0.1.0-1 and v0.1.0-2 join each
+  A stable and its fixes play together (owner, #386): v0.1.1, v0.1.1-1 and v0.1.1-2 join each
   other, and Join's saved servers (and the LAN list, when it comes back) show their games as
   joinable, as long as the network protocol matches.
 - **Password:** optional, set by the host.
