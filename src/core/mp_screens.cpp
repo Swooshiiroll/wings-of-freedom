@@ -297,7 +297,7 @@ void with_bots(MpSample& m) {
         {"WREN", 4, PlaneId::P26A, 1, 2, 0, 600, 61, true, false},
         swift_score,
     };
-    // Some rules changed, one of them red.
+    // Some rules changed.
     m.rules.waves = WaveScaling::Half;
     m.rules.life = LifeRule::Permadeath;
     m.rules.points = PointsRule::Split;

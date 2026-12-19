@@ -108,7 +108,7 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
             break;
         case RuleKind::Row:
         case RuleKind::Tick: {
-            // Greyed: doesn't apply, never lit, never red (owner).
+            // Greyed: doesn't apply, never lit (owner).
             const SDL_Color label = l.greyed ? kOff : lit ? kTitle : kText;
             text(r, x + 6.0f + (l.sub ? kSubIndent : 0.0f), ty, l.label, label);
             std::string value =

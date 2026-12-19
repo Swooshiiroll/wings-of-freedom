@@ -10,7 +10,7 @@ them under its version (see CLAUDE.md, "Releasing").
   plane, flies by its behaviour and skill, and gives its seat to a player who joins) and a GAME
   RULES page in the lobby (enemies, wave scaling, friendly fire and its penalty, aim tolerances,
   collisions, the life rule, the runway, the SOS, points, banks and the multiplier), which
-  singleplayer runs get too. Easier choices show red (Red-Settings), and the paint looks are
+  singleplayer runs get too. Easier choices show red (Red-Settings, removed by #389), and the paint looks are
   earned only without them. Defaults are today's game, apart from a few differences the doc
   lists. No code yet.
 - **Bots and the game rules, the screens' mock-ups** (#361, step 1): `--shot` with `--menu
@@ -18,7 +18,7 @@ them under its version (see CLAUDE.md, "Releasing").
   `mp-bot-fill`, `mp-bot-panel`, `mp-bot-edit`, `scoreboard-bots`, `players-bots` and `rules`
   (a save slot's page over the campaign plane screen; `--nation de` for a German pilot's), and
   `--runway once` (RUNWAY CLOSED - CLEAR THE WAVE), drawn from samples for the owner's approval.
-  The rules' data (`core/game_rules.*`: rows, defaults, greying, Red-Settings, hints, the lobby's
+  The rules' data (`core/game_rules.*`: rows, defaults, greying, Red-Settings (removed by #389), hints, the lobby's
   summary) and the bots' (`core/bots.*`: behaviours, skills, the owner's 46 callsigns) are in the
   core for step 2. `--tips off` turns Navigation Tips off for a shot. In the game, only the co-op
   scoreboard and PLAYERS change (owner, from the mock-ups): no shade over the battle behind them,
@@ -59,7 +59,7 @@ them under its version (see CLAUDE.md, "Releasing").
   multiplayer.txt will share). A slot from before them takes Enemy Aim and Collisions from
   settings.txt once; new slots start on the defaults. A run flies the slot's rules (Training
   only their Enemy Aim and Collisions) and fights one of its ticked nations (`pick_run_enemy`:
-  both ticked is today's draw); the per-frame settings mapping from A is gone. Red rules earn no
+  both ticked is today's draw); the per-frame settings mapping from A is gone. (Until #389) red rules earn no
   looks or bests (`note_unlocks`). Options > Gameplay loses Enemy Aim and Collisions (settings.txt
   keeps the keys), and the aim rules are named loose/tight/auto (forgiving and strict still read).
 - **Multiplayer's GAME RULES, live** (#361, step 2C): `LobbySettings::rules` replaces its enemy,
@@ -79,7 +79,7 @@ them under its version (see CLAUDE.md, "Releasing").
   OUT: 7 / OUT: STAND-BY / DEAD by the Life Rule; the aim key under a forced Player Aiming
   Tolerance says AIMING TOLERANCE: X (GAME RULE); a pilot whose own SOS is spent can still hold
   to confirm a teammate's; red rules earn no looks on multiplayer saves either
-  (`seat_save_tick`'s `looks`). Under Once, RUNWAY OPEN joins WAVE N CLEARED on the banner and the
+  (`seat_save_tick`'s `looks`; both removed by #389). Under Once, RUNWAY OPEN joins WAVE N CLEARED on the banner and the
   jet panel reads CLOSED (owner); a bomber adds RUNWAY +30 S only while a cooldown runs.
 - **Design: co-op saves** (#361, `design/coop_saves.md`, owner 2026-12-15): Co-op Escalation's
   games become saves the host keeps, their rules fixed after the first battle, each player's
