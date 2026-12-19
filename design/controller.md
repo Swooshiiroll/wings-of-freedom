@@ -200,7 +200,8 @@ Today every gun a plane carries fires on one key. Now (owner, 2026-12-09):
 - **Auto-targeting strength:** cycles Off, Slight, Hard, with a banner. Since #358 the setting is
   **Target Assistance**: the action is `Target assistance / aid`, the banner `TARGET ASSISTANCE:
   ...` and the button's job `ASSIST`.
-- **Targeting aid:** the targeting gauge and its bracket on or off, with a banner.
+- **Targeting aid:** the targeting gauge, its bracket and its height chevrons (#394) on or off,
+  with a banner.
 - **With the targeting aid off,** cycling auto-targeting changes nothing; the banner says
   `TARGETING AID OFF` in red (owner, 2026-12-09).
 - All three are your settings, the same ones the Options pages change. They are saved in

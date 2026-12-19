@@ -6,6 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- The Targeting Aid now shows your height against other planes: a pair of chevrons on each plane in gun range slides up its sides when you're above it and down when you're below, and turns into gold bars when you're level enough to hit it. Teammates' and escorts' stay in their own colours.
 - Game rules no longer show easier choices in red, and the Ace and Tour Complete paint looks (and your bests) are earned whatever rules you play under, in singleplayer and multiplayer.
 - The Hangar's paint menu works like the fitting screen: Right opens a plane's paint, Left goes back (or leaves from the plane list), Enter equips, and Esc leaves from anywhere. Change nation with Q/E, or on the nation row at the top (Up from the first plane). A BACK button sits in the bottom-left corner.
 - All the game's text is in capitals now: menus, hints and messages. Names you type show in capitals too, but are kept as you typed them.

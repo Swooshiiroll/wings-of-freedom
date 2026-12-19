@@ -198,8 +198,27 @@ big dial in the middle of the panel, under your plane.
   auto-targeting, and held 1 s turns the aid on or off; with the aid off a press changes nothing
   and says TARGETING AID OFF in red (owner, 2026-12-09).
 - **On screen:** corner brackets round it; when it's off screen, its edge arrow is white.
+- **Height chevrons** (#394, owner 2026-12-18; `src/core/height_aid.*`): shadows alone made it
+  hard to judge your height against another plane, so the aid marks it.
+  - **The shape:** a pair, `>  plane  <`, on every plane within your guns' reach (the gauge's
+    LEAD reach), their tips just outside the bracket's sides.
+  - **They mark where you are** on that plane's height. It's above you: they sit low on its
+    sides. Below you: high. Level: the middle.
+  - **Travel:** in a straight line with the gap (centre to centre, as the gun band measures),
+    stopping at the bracket's corners at **100 u** (about 5,000 ft) apart
+    (`look.height_aid_full_u`).
+  - **Lined up:** inside your Aiming Tolerance's margin (Loose 10 u, Tight 3 u, Auto 40 u) they
+    become **flat bars** at the middle, **gold** (the bracket's amber) on a target. Off it, a
+    target's are **white**, as the bracket.
+  - **Who gets them:** enemy fighters and bombers, and Training's drones, white and gold.
+    Friendlies never turn gold: a teammate's or seat bot's in their own colour, an AI escort's
+    in the escort arrows' green. None on you, a seat not flying, an escort heading home, or a
+    plane going down.
+  - **A fixed size**, 3 x 5 pixel chevrons and 4 x 1 bars at any depth; only their places scale.
+  - **Hidden** with the aid off, during a run's opening and while your plane isn't flying.
+    Off-screen planes keep their edge arrows' height marks.
 - **Off** (owner, 2026-11-29): the dial and its centre ring stay, with LEAD above the ring and
-  OFF below it. No needles, range or brackets.
+  OFF below it. No needles, range, brackets or height chevrons.
 - The gauge itself only reads; only auto-targeting, below, steers.
 - `src/core/targeting.*` does the sums; each player will have their own lock in co-op.
 

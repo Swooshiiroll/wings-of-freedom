@@ -5,6 +5,15 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Height chevrons, part of the Targeting Aid** (#394): a pair of chevrons, `>  plane  <`, on
+  every plane within your guns' reach (and Training's drones) slides up and down its sides to mark
+  where you are against it: low when it's above you, high when below, at the middle when level,
+  stopping at the ends at 100 u apart (`look.height_aid_full_u`, tuning format 53). Inside your
+  Aiming Tolerance's margin (Loose 10, Tight 3, Auto 40 u) they become flat bars: gold on a
+  target, white chevrons otherwise; friendlies' stay in their own colour (teammates') or the
+  escort arrows' green, never gold. They show and hide with the Targeting Aid; no new setting.
+  `design/flight.md` and `game.md` drop "shadows only, no height markers". `core/height_aid.*`;
+  `lead_on` (the gauge's lead on a plane as it flies) shared from `core/targeting`.
 - **Design: bots and the game rules** (#361): `design/bots_and_rules.md`, the spec for AI
   teammates in multiplayer (the host fills an empty lobby seat with a bot, which copies a player's
   plane, flies by its behaviour and skill, and gives its seat to a player who joins) and a GAME
