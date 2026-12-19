@@ -55,6 +55,36 @@ std::int32_t Mixer::Ramp::next() noexcept {
     return value();
 }
 
+void Mixer::Sweep::jump(std::int32_t mhz) noexcept {
+    target = std::clamp(mhz, kMinCutoffMhz, kMaxCutoffMhz);
+    fine = std::int64_t{target} << 8;
+    ratio = std::int64_t{1} << 30;
+    left = 0;
+}
+
+void Mixer::Sweep::to(std::int32_t mhz) noexcept {
+    target = std::clamp(mhz, kMinCutoffMhz, kMaxCutoffMhz);
+    const std::int64_t want = std::int64_t{target} << 8;
+    if (want == fine || fine <= 0) {
+        jump(target); // there already (or never set: no glide from nothing)
+        return;
+    }
+    // The same ratio each frame: the kRampFrames-th root of the whole change (at most 2000 times
+    // either way, so a frame's at most 1.03 times: fine x ratio stays well inside 64 bits).
+    ratio = std::llround(
+        std::pow(static_cast<double>(want) / static_cast<double>(fine), 1.0 / kRampFrames) *
+        1073741824.0);
+    left = kRampFrames;
+}
+
+std::int32_t Mixer::Sweep::next() noexcept {
+    if (left > 0) {
+        --left;
+        fine = left == 0 ? std::int64_t{target} << 8 : (fine * ratio) >> 30;
+    }
+    return value();
+}
+
 Mixer::Mixer(int voice_cap, int music_voices)
     : slots_(static_cast<std::size_t>(std::clamp(voice_cap, 1, kMaxVoiceCap) +
                                       std::clamp(music_voices, 1, kMaxVoiceCap))),
@@ -116,17 +146,31 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
     } else {
         s.pitch = static_cast<std::uint32_t>(pitch);
     }
-    if (p.muffle_hz >= kOpenHz) {
-        s.muffled = false;
-    } else {
-        const auto mhz =
-            static_cast<std::int32_t>(std::lround(std::max(10.0f, p.muffle_hz) * 1000.0f));
-        if (!s.muffled) {
-            s.muffled = true;
-            s.settle = true;
+    // The muffle, so neither way clicks: coming on, its cutoff sweeps down from open as the
+    // filtered sound fades in over the plain one (so the filter's start is never heard); going
+    // off, the cutoff sweeps up to open, then the plain sound fades back in before the filter goes
+    // (mix_voice).
+    const std::int32_t cut =
+        p.muffle_hz >= kOpenHz
+            ? kMaxCutoffMhz
+            : std::min(kMaxCutoffMhz, static_cast<std::int32_t>(
+                                          std::lround(std::max(10.0f, p.muffle_hz) * 1000.0f)));
+    if (!s.muffled && cut < kMaxCutoffMhz) {
+        s.muffled = true;
+        s.settle = true;
+        s.cut.jump(glide ? kMaxCutoffMhz : cut);
+        s.plain.jump(glide ? kUnity : 0); // a voice started muffled is muffled from its start
+    }
+    if (s.muffled) {
+        if (glide) {
+            s.cut.to(cut);
+        } else {
+            s.cut.jump(cut);
         }
-        if (mhz != s.muffle.cutoff()) {
-            s.muffle.set_cutoff(mhz);
+        if (cut < kMaxCutoffMhz) {
+            s.plain.to(0); // the filtered sound (again, if it was going off)
+        } else if (s.plain.target == 0) {
+            s.plain.jump(s.plain.value()); // off before it was fully on: held till it's open
         }
     }
 }
@@ -289,11 +333,26 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
             s.pos += s.pitch;
         }
         if (s.muffled) {
+            const std::int32_t cut = s.cut.next();
             if (s.settle) {
                 s.muffle.settle(x);
                 s.settle = false;
             }
-            x = s.muffle.low(x);
+            if (cut != s.muffle.cutoff()) {
+                s.muffle.set_cutoff(cut);
+            }
+            const std::int32_t filtered = s.muffle.low(x);
+            // Glided open, the filter still lags the plain sound a little (a tenth of a radian at
+            // 4 kHz), so the plain sound fades in over kRampFrames before the filter goes.
+            const bool open = cut >= kMaxCutoffMhz && s.cut.still();
+            if (open && s.plain.target != kUnity) {
+                s.plain.to(kUnity);
+            }
+            const std::int32_t plain = s.plain.next();
+            x = filtered + static_cast<std::int32_t>(((std::int64_t{x} - filtered) * plain) >> 16);
+            if (open && plain == kUnity && s.plain.still()) {
+                s.muffled = false; // the plain sound: the filter goes
+            }
         }
         const std::int64_t l = s.left.next();
         const std::int64_t r = s.right.next();
@@ -350,6 +409,52 @@ void Mixer::mix(std::int16_t* out, int frames) noexcept {
         }
         done += n;
     }
+}
+
+void thin_commands(std::vector<MixerCommand>& waiting) {
+    using Kind = MixerCommand::Kind;
+    static_assert(static_cast<int>(Kind::Pause) - static_cast<int>(Kind::Volumes) == 3,
+                  "the four settings kinds come together, Volumes first");
+    // From the back, so each command knows what comes after it.
+    std::vector<bool> handle_later(std::size_t{1} << 16u, false); // a later Set or Stop
+    std::array<bool, 4> kind_later{}; // a later Volumes, Mute, Background, Pause
+    std::vector<bool> drop(waiting.size(), false);
+    for (std::size_t i = waiting.size(); i-- > 0;) {
+        const MixerCommand& c = waiting[i];
+        switch (c.kind) {
+        case Kind::Play:
+            drop[i] = true;
+            break;
+        case Kind::Set:
+            drop[i] = handle_later[c.handle];
+            handle_later[c.handle] = true;
+            break;
+        case Kind::Stop:
+            handle_later[c.handle] = true;
+            break;
+        case Kind::Volumes:
+        case Kind::Mute:
+        case Kind::Background:
+        case Kind::Pause: {
+            const auto k =
+                static_cast<std::size_t>(c.kind) - static_cast<std::size_t>(Kind::Volumes);
+            drop[i] = kind_later[k];
+            kind_later[k] = true;
+            break;
+        }
+        case Kind::Start:
+        case Kind::StopAll:
+        case Kind::Bank:
+            break; // never dropped
+        }
+    }
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i < waiting.size(); ++i) {
+        if (!drop[i]) {
+            waiting[kept++] = waiting[i];
+        }
+    }
+    waiting.resize(kept);
 }
 
 } // namespace wof

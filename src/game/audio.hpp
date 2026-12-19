@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -38,7 +39,8 @@ struct SoundEntry {
     SDL_Time modified = 0;
     bool read = false; // the file could be read
     RecipeParse parse; // its recipe, and its mistakes by line
-    // Rendered: a one-shot whole, a loop's first `length` (its preview); none with mistakes.
+    // Rendered (core/synth.hpp, render): a one-shot whole, a loop's preview (its first `length`,
+    // fading out at the end); none with mistakes.
     std::vector<std::int16_t> samples;
 
     [[nodiscard]] bool ok() const noexcept { return read && parse.ok(); }
@@ -110,7 +112,8 @@ class Audio {
     void set_muted(bool muted);
     void set_background(bool background);
     void pause_effects(bool paused);
-    // The sound board plays whatever the mute says (design/sound.md, The sound board).
+    // The sound board plays even with Mute on ("MUTED IN GAME" shows; design/sound.md, The sound
+    // board): the mute is ignored while it's open.
     void ignore_mute(bool ignore);
 
     // Once a frame on the main thread: hands the audio thread the library's sounds afresh when
@@ -136,11 +139,14 @@ class Audio {
 
   private:
     struct Bank;
-    struct Command;
     struct Engine;
 
+    // Commands waiting for room in the ring: past this many, the stale ones are thinned out
+    // (core/mixer.hpp, thin_commands), never a start, a stop or a bank.
+    static constexpr std::size_t kBacklogMax = 8192;
+
     static void SDLCALL feed(void* user, SDL_AudioStream* stream, int additional, int total);
-    void send(const Command& c);
+    void send(const MixerCommand& c);
     void flush();
     void mute();
 
@@ -150,8 +156,11 @@ class Audio {
     const Bank* published_ = nullptr;          // the latest handed over
     std::uint64_t published_version_ = 0;
     bool have_published_ = false;
-    std::vector<Command> backlog_; // commands that didn't fit in the ring yet, in order
-    bool dropped_said_ = false;
+    std::vector<MixerCommand> backlog_; // commands that didn't fit in the ring yet, in order
+    // Thinned again at this many (twice what was left, so a backlog of only keepers isn't thinned
+    // on every command); back to kBacklogMax once the backlog has gone.
+    std::size_t thin_at_ = kBacklogMax;
+    bool thinned_said_ = false;
     std::array<std::uint16_t, kHandles> gens_{};
     std::vector<std::uint16_t> free_;
     bool muted_ = false;

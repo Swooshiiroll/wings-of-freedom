@@ -141,9 +141,13 @@ TEST_CASE("The sine table is a whole cycle of sin, worked out with integers") {
 TEST_CASE("The synth gives the same samples on every compiler (golden hash)") {
     // Pinned on MSVC and GCC. If the synth changes on purpose, update these in the same change and
     // say why.
+    // - 2026-12-19 (#210): a square is centred at every duty (owner: a pulse has no offset), and
+    //   both recipes have one off 0.5 (0.3 and 0.4), so both hashes moved. (Letting a loop's
+    //   preview go at its end changes neither: the one-shot was let go already, and the
+    //   continuous voice here is played, not rendered.)
     const std::vector<std::int16_t> one_shot = render(recipe_of(kGolden));
     CHECK(one_shot.size() == 12000);
-    CHECK(hash_samples(one_shot) == 0x2412ce3c7e42b2dcull);
+    CHECK(hash_samples(one_shot) == 0xd404cd2a2e828423ull);
 
     // A continuous voice block by block, its pitch and gain changing live, then let go.
     ContinuousVoice engine;
@@ -163,7 +167,7 @@ TEST_CASE("The synth gives the same samples on every compiler (golden hash)") {
         all.insert(all.end(), b.begin(), b.end());
     }
     CHECK(engine.finished());
-    CHECK(hash_samples(all) == 0x51d1777ce5756c98ull);
+    CHECK(hash_samples(all) == 0xe34cc85908b8b82eull);
 }
 
 TEST_CASE("A one-shot is its length long and the same every time") {
@@ -177,9 +181,9 @@ TEST_CASE("A one-shot is its length long and the same every time") {
 }
 
 TEST_CASE("An envelope rises, falls to its sustain, holds, and is let go to end with the sound") {
-    // A square at 1 Hz, high for 99% of its cycle: its samples are the envelope itself.
+    // A square at 1 Hz is high for its first half second: its samples are the envelope itself.
     const std::vector<std::int16_t> s =
-        render(recipe_of("sound 1\nlength 0.2\nvoice square\npitch 1\nduty 0.99\n"
+        render(recipe_of("sound 1\nlength 0.2\nvoice square\npitch 1\n"
                          "envelope attack 0.01 decay 0.02 sustain 0.5 release 0.1\n"));
     REQUIRE(s.size() == 9600);
     CHECK(s[0] == 0);        // the attack starts from silence
@@ -198,7 +202,7 @@ TEST_CASE("An envelope rises, falls to its sustain, holds, and is let go to end 
 
 TEST_CASE("A short or missing release is 2 ms, so nothing ends with a click") {
     const std::vector<std::int16_t> s =
-        render(recipe_of("sound 1\nlength 0.1\nvoice square\npitch 1\nduty 0.99\n"));
+        render(recipe_of("sound 1\nlength 0.1\nvoice square\npitch 1\n"));
     REQUIRE(s.size() == 4800);
     CHECK(s[4800 - kMinReleaseSamples - 1] == 32767);
     CHECK(s[4800 - kMinReleaseSamples / 2] == 16383);
@@ -262,10 +266,11 @@ TEST_CASE("Noise is the same every time, changes at its pitch, and has no lean")
     CHECK(changes > 23900); // a new value nearly every sample
     CHECK(rms(a, 0, a.size()) > 15000.0);
 
-    // At 1000 Hz it holds each value for 48 samples: 1000 changes a second (a loop, so no release
-    // changes its last samples).
-    const std::vector<std::int16_t> slow =
-        render(recipe_of("sound 1\nloop\nlength 1\nvoice noise\npitch 1000\n"));
+    // At 1000 Hz it holds each value for 48 samples: 1000 changes a second (played as a loop, so
+    // no release changes its last samples).
+    ContinuousVoice steady;
+    steady.start(recipe_of("sound 1\nloop\nlength 1\nvoice noise\npitch 1000\n"));
+    const std::vector<std::int16_t> slow = play(steady, 48000);
     int slow_changes = 0;
     for (std::size_t i = 1; i < slow.size(); ++i) {
         slow_changes += slow[i] != slow[i - 1] ? 1 : 0;
@@ -384,9 +389,70 @@ TEST_CASE("A continuous voice let go falls silent over its release, then it's fi
     CHECK(std::all_of(after.begin(), after.end(), [](std::int16_t s) { return s == 0; }));
 }
 
-TEST_CASE("A loop renders its first samples as it starts, never let go") {
-    const std::vector<std::int16_t> s =
-        render(recipe_of("sound 1\nloop\nlength 0.1\nvoice square\npitch 1\nduty 0.99\n"));
+TEST_CASE("A loop's preview is its first samples, fading out with its release at the end") {
+    // A square at 1 Hz: high, so the samples are the envelope. Let go 0.02 s before the end.
+    const std::vector<std::int16_t> s = render(
+        recipe_of("sound 1\nloop\nlength 0.1\nvoice square\npitch 1\nenvelope release 0.02\n"));
     REQUIRE(s.size() == 4800);
-    CHECK(s.back() == 32767);
+    CHECK(s[3839] == 32767); // as it plays, up to its release
+    CHECK(s[3840] == 32767); // let go here
+    CHECK(s[4320] == 16383); // halfway down
+    CHECK(s.back() <= 70);   // and silent at the end: no click
+    for (std::size_t i = 3841; i < s.size(); ++i) {
+        CHECK(s[i] < s[i - 1]);
+    }
+    // No release line: 2 ms, as a one-shot's.
+    const std::vector<std::int16_t> bare =
+        render(recipe_of("sound 1\nloop\nlength 0.1\nvoice square\npitch 1\n"));
+    CHECK(bare[4800 - kMinReleaseSamples - 1] == 32767);
+    CHECK(bare.back() < 400);
+
+    // A release longer than the preview fades over the voice's second half instead: it's still
+    // heard, and still silent at the end.
+    const std::vector<std::int16_t> long_tail = render(recipe_of(
+        "sound 1\nloop\nlength 0.1\nvoice square\npitch 1\nstart 0.02\nenvelope release 0.5\n"));
+    CHECK(long_tail[959] == 0);      // not begun
+    CHECK(long_tail[960] == 32767);  // begun
+    CHECK(long_tail[2879] == 32767); // its second half starts at 0.06 s
+    CHECK(long_tail[3840] == 16383); // halfway down
+    CHECK(long_tail.back() <= 30);   // silent at the end
+}
+
+TEST_CASE("A square is centred at any duty: no offset, full scale twice from low to high") {
+    for (const char* duty : {"0.1", "0.25", "0.5", "0.75", "0.9"}) {
+        CAPTURE(duty);
+        // At half gain, so even a narrow pulse's short part stays under full scale; a second at
+        // 110 Hz, whose cycles don't fall on whole samples, so their edges average out.
+        ContinuousVoice v;
+        v.start(recipe_of((std::string("sound 1\nloop\nlength 1\nvoice square\npitch 110\n"
+                                       "gain 0.5\nduty ") +
+                           duty + "\n")
+                              .c_str()));
+        const std::vector<std::int16_t> s = play(v, 48000);
+        double mean = 0.0;
+        for (const std::int16_t x : s) {
+            mean += x;
+        }
+        mean /= static_cast<double>(s.size());
+        CHECK(std::abs(mean) < 20.0); // nothing left over but rounding (it was 0.8 x 16384 at 0.9)
+        // The high part is (1 - duty) of full scale twice, the low part duty of it.
+        const double d = std::atof(duty);
+        const int hi = *std::max_element(s.begin(), s.end());
+        const int lo = *std::min_element(s.begin(), s.end());
+        CHECK(std::abs(hi - 32767.0 * (1.0 - d)) <= 2.0);
+        CHECK(std::abs(lo + 32767.0 * d) <= 2.0);
+    }
+    // Half duty is full scale each way, as before.
+    ContinuousVoice half;
+    half.start(recipe_of("sound 1\nloop\nlength 1\nvoice square\npitch 100\n"));
+    const std::vector<std::int16_t> s = play(half, 480);
+    CHECK(s[0] == 32767);
+    CHECK(s[200] == 32767);
+    CHECK(s[300] == -32767);
+    // A narrow pulse at full gain: its short part is held at full scale.
+    ContinuousVoice narrow;
+    narrow.start(recipe_of("sound 1\nloop\nlength 1\nvoice square\npitch 100\nduty 0.25\n"));
+    const std::vector<std::int16_t> n = play(narrow, 480);
+    CHECK(n[0] == 32767);    // 1.5 times full scale, held
+    CHECK(n[300] == -16384); // a quarter of full scale twice, low
 }

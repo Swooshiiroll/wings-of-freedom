@@ -448,6 +448,13 @@ RecipeParse parse_recipe(std::string_view text) {
         }
         if (length_line != 0 && v.start >= r.length) {
             fail(vs.line, "this voice starts at or after the sound's end");
+        } else if (length_line != 0 && !r.loop &&
+                   std::int64_t{v.start} + std::max(v.envelope.release, kMinReleaseSamples) >=
+                       r.length) {
+            // A one-shot's voice is let go its release before the end: here that's at or before
+            // its start, so it would be silent.
+            fail(vs.line, "this voice's release (2 ms at least) doesn't fit between its start and "
+                          "the sound's end");
         }
         // Slides and sweeps with no "over" take until the sound's end.
         for (Slide* s : {&v.pitch, &v.lowpass.cutoff, &v.highpass.cutoff}) {

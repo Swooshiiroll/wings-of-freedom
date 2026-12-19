@@ -19,6 +19,18 @@ std::vector<std::int16_t> render_text(const char* text) {
     return render(p.recipe);
 }
 
+// A loop's first `length` samples as the game plays it, never let go (so no release changes its
+// end, as one in a preview would).
+std::vector<std::int16_t> steady_text(const char* text) {
+    const RecipeParse p = parse_recipe(text);
+    REQUIRE(p.ok());
+    ContinuousVoice v;
+    v.start(p.recipe);
+    std::vector<std::int16_t> out(static_cast<std::size_t>(p.recipe.length));
+    v.render(out.data(), p.recipe.length);
+    return out;
+}
+
 std::uint32_t u32_at(const std::vector<std::uint8_t>& b, std::size_t at) {
     std::uint32_t v = 0;
     for (std::size_t i = 4; i > 0; --i) {
@@ -50,9 +62,9 @@ TEST_CASE("A WAV is the 44-byte header for 48 kHz mono 16-bit, then the samples 
 }
 
 TEST_CASE("The numbers of a known tone: its length, peak, loudness and pitch") {
-    // A 1 kHz sine at half scale for half a second, a loop so no release changes its end.
+    // A 1 kHz sine at half scale for half a second, played steady.
     const std::vector<std::int16_t> tone =
-        render_text("sound 1\nloop\nlength 0.5\nvoice sine\npitch 1000\ngain 0.5\n");
+        steady_text("sound 1\nloop\nlength 0.5\nvoice sine\npitch 1000\ngain 0.5\n");
     const SoundNumbers n = sound_numbers(tone);
     CHECK(n.seconds == doctest::Approx(0.5));
     CHECK(n.peak == doctest::Approx(16384).epsilon(0.001));
@@ -65,10 +77,10 @@ TEST_CASE("The numbers of a known tone: its length, peak, loudness and pitch") {
 
     // A pitch an octave lower reads an octave lower; a full-scale square clips and reads 0 dB.
     CHECK(
-        sound_numbers(render_text("sound 1\nloop\nlength 0.5\nvoice sine\npitch 220\n")).pitch_hz ==
+        sound_numbers(steady_text("sound 1\nloop\nlength 0.5\nvoice sine\npitch 220\n")).pitch_hz ==
         doctest::Approx(220.0).epsilon(0.01));
     const SoundNumbers square =
-        sound_numbers(render_text("sound 1\nloop\nlength 0.2\nvoice square\npitch 100\n"));
+        sound_numbers(steady_text("sound 1\nloop\nlength 0.2\nvoice square\npitch 100\n"));
     CHECK(square.rms_db == doctest::Approx(0.0).epsilon(0.01));
     CHECK(square.at_full == 9600); // every sample at full scale, either way
     CHECK(square.pitch_hz == doctest::Approx(100.0).epsilon(0.02));
@@ -118,7 +130,7 @@ TEST_CASE("The waveform's columns are each column's lowest and highest sample") 
 TEST_CASE("The picture is the sheet's size, with the waveform drawn where the sound is") {
     // A cycle (48 samples) in each of the waveform's 1000 columns.
     const std::vector<std::int16_t> tone =
-        render_text("sound 1\nloop\nlength 1\nvoice sine\npitch 1000\ngain 0.8\n");
+        steady_text("sound 1\nloop\nlength 1\nvoice sine\npitch 1000\ngain 0.8\n");
     const Canvas c = sound_picture("TEST-SINE", tone, sound_numbers(tone));
     CHECK(c.width() == kSheetW);
     CHECK(c.height() == kSheetH);

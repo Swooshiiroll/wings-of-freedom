@@ -55,6 +55,9 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   - **Finding a plane's recipe:** it's found by the plane's id, `assets/sound/engine-<id>.txt`.
   - **A plane with no recipe yet** plays `engine-default.txt`, and the game logs it once.
   - **Your engine follows the throttle:** pitch and roar follow RPM.
+  - **A recipe is written at full throttle** (owner, 2026-12-19): it sounds as written at
+    3000 rpm (the rev counter's top, `kRecipeRpm` in `core/sound_space.hpp`), and the game plays
+    it lower as the rpm falls, in step with it: at idle (500 rpm) at a sixth of its pitch.
   - **Damage:** it coughs when damaged and goes silent when it stops.
 - **Explosions and bombs, flak bursts, and hits** on planes.
 - **Cockpit and menus:** which warnings and lamps get sounds is an open question, since period
@@ -102,9 +105,10 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
 
 ## Interactions
 
-- **Tool modes stay silent.** `--shot`, `--sprite-sheet`, `--model-views`, `--layout-preview` and
-  `--sound-sheet` never open an audio device, so an agent's renders never play on the owner's
-  machine.
+- **Tool modes stay silent.** `--shot`, the sheets (`--sprite-sheet`, `--bomb-sheet`,
+  `--crash-sheet`, `--sound-sheet`), the previews (`--model-views`, `--layout-preview`) and
+  `--sound-board --shot` never open an audio device, so an agent's renders never play on the
+  owner's machine.
 - **The sound board** is the only thing that plays sound outside a game. The agents never run it;
   they check its look with `--sound-board --shot`.
 - **The audio thread:** SDL calls the mixer from its own thread.
@@ -163,18 +167,19 @@ page and its settings are the main session's, like the other menus.
     | Up / Down | d-pad | Pick a sound (what plays stops) |
     | Enter | A | Play it; a loop plays until Enter again |
     | F | X | Fly it past: from the left to the right over 6 s, 750 u each way, 40 u from you at its closest, at 250 u/s, with its pan, distance falloff and Doppler (`core/sound_space`, `fly_by_heard`) |
-    | M | Y | Muffle what plays (the low-pass at its worst, 625 Hz by default) |
+    | M | Y | Muffle what plays (the low-pass at its worst, 625 Hz by default), gliding on and off (How the engine runs, What glides) |
     | Left / Right | d-pad | A loop's throttle, in tens of percent: its pitch from the engine's rpm (`engine_rpm`); a recipe sounds as written at full throttle, 3000 rpm, and at a sixth of its pitch at idle |
     | Esc | B | Back |
 
-  - **Volumes:** it follows Master, Effects and Music and Quiet in Background, and plays whatever
-    the Mute says ("MUTED IN GAME" shows). Its sounds don't pause with the game's effects.
+  - **Volumes:** it follows Master, Effects and Music and Quiet in Background, and plays even with
+    Mute on ("MUTED IN GAME" shows). Its sounds don't pause with the game's effects.
   - **The agents** only ever save it with `--sound-board --shot FILE.png`, which opens no audio
     device.
 - **`--sound-sheet DIR`:** renders every sound and tune, each as a WAV, a waveform and spectrum
   PNG, and its numbers. The agents use it to check their work, and the owner to listen anywhere.
-  - **Each sound:** `NAME.wav` (48 kHz mono 16-bit; a loop's `length` preview) and `NAME.png`
-    (its waveform, its spectrum over time from 20 Hz to 24 kHz, and its spectrum as a whole).
+  - **Each sound:** `NAME.wav` (48 kHz mono 16-bit; a loop's preview: its first `length`, faded
+    out at the end with its release, so it doesn't click) and `NAME.png` (its waveform, its
+    spectrum over time from 20 Hz to 24 kHz, and its spectrum as a whole).
   - **`numbers.txt`:** a line for each: its length, peak and RMS in dBFS (and how many samples
     are at full scale, if any), its main pitch (the spectrum's strongest frequency) and centre
     (its mean), when it's loudest and when it has fallen 40 dB from that.
@@ -206,12 +211,12 @@ voice noise
 | Line | What it sets |
 |---|---|
 | `sound 1` | The format. Always the first line. |
-| `length S` | Seconds, above 0 and up to 60. A one-shot's whole length; for a loop, how long the sound board's preview plays. |
+| `length S` | Seconds, above 0 and up to 60. A one-shot's whole length. For a loop, its preview's: the waveform the sound board shows and the WAV `--sound-sheet` saves, faded out at the end with the loop's release. The board itself plays a loop until Enter again. |
 | `loop` | A continuous sound (an engine, the wind), synthesized as it plays for as long as the game wants it. Without it the sound is a one-shot, rendered when it loads. |
 | `voice WAVE` | Starts a voice: `square`, `triangle`, `saw`, `sine` or `noise`. The lines after it, up to the next voice, set it. Up to 8 voices. |
 | `pitch HZ` | 1 to 20000 Hz; every voice but noise needs one. For noise it's how often it changes (up to 48000); without it, every sample (a plain hiss). |
 | `pitch A -> B over S` | A slide from A to B, in a straight line in Hz, over S seconds, then held. Without `over` it takes until the sound's end. `440->220` needs no spaces. |
-| `duty SHARE` | Square only: the share of each cycle it's high, 0.01 to 0.99 (0.5). |
+| `duty SHARE` | Square only: the share of each cycle it's high, 0.01 to 0.99 (0.5). The synth centres it, so it has no offset at any duty (owner, 2026-12-19): it still swings full scale twice from low to high, so off 0.5 its short part reaches past full scale at gain 1 (1.5 times at 0.25), and is held there. |
 | `envelope attack S decay S sustain LEVEL release S` | Rises to full over the attack, falls to the sustain level (0 to 1) over the decay, holds, and falls silent over the release once let go. Any of the four, in any order; the defaults are 0, 0, 1 and 0. |
 | `filter lowpass HZ`, `filter highpass HZ` | 10 to 20000 Hz, 12 dB an octave: a low-pass cuts what's above it, a high-pass what's below. `filter lowpass A -> B over S` sweeps like a slide. One of each a voice. |
 | `gain SHARE` | The voice's loudness, 0 to 1 (1). |
@@ -220,17 +225,23 @@ voice noise
 - **How a voice is made:** its wave, then the low-pass, the high-pass, the envelope and the gain.
   The voices are added together. Past full scale a sample is held at full scale, never wrapped.
 - **Letting go:**
-  - **A one-shot's voices** are let go their release before its end, so each ends with it.
+  - **A one-shot's voices** are let go their release before its end, so each ends with it. A
+    voice whose start and release reach the end would be silent, so it's a mistake.
   - **A loop's** are let go when the game stops it.
+  - **A loop's preview** (its `length`) lets them go their release before the preview's end, as if
+    the game stopped it there. A voice whose release doesn't fit after its start fades over its
+    second half instead (no mistake: the loop itself is fine).
   - **A release** is never shorter than 2 ms, so nothing ends with a click.
 - **A loop as it plays:**
   - Its attack and decay play as it starts, and its sustain holds for as long as it plays.
   - Its slides and sweeps run once from its start, then hold.
-  - The game changes its pitch and loudness live (the throttle, Doppler), each gliding over
-    10 ms.
+  - The game changes its pitch and loudness live (the throttle, Doppler): its pitch glides over
+    10 ms (480 samples), its loudness and pan over 256 samples (How the engine runs, What
+    glides).
 - **Mistakes:** every one is listed with its line, and the good lines are still read. They include
-  a wrong word, a number out of range, a setting given twice, a voice with no pitch, and a voice
-  that starts at or after the sound's end. A sound with mistakes stays silent.
+  a wrong word, a number out of range, a setting given twice, a voice with no pitch, a voice that
+  starts at or after the sound's end, and a one-shot's voice whose release (2 ms at least) doesn't
+  fit between its start and the sound's end. A sound with mistakes stays silent.
 - **Integer maths:** numbers are read in millionths with integer maths, so every compiler reads a
   recipe the same way. Times become 48 kHz samples, pitches milli-Hz, and shares 1/65536ths.
 
@@ -241,7 +252,7 @@ voice noise
 | Synth | `core/synth.*` | Voices, envelopes, noise and filters, integer-only; renders a recipe to 48 kHz 16-bit samples, and plays a loop block by block with a live pitch and gain (the continuous voice). Pure and deterministic, pinned by a golden hash. (`wof-sound`) |
 | Recipes | `core/sound_recipe.*` | The recipe text format, with errors by line number. Pure: the front end reads the files. (`wof-sound`) |
 | Sound space | `core/sound_space.*` | Pan, loudness by distance and height, Doppler and muffling, as pure maths; `SoundParams`. (`wof-sound`) |
-| Mixer | `core/mixer.*` | The voice pools, the effects and music buses, the volumes (squared, `volume_gain`), the mute, the background fade and pausing the effects. Pure; `mix()` allocates nothing and takes no lock, as SDL's audio thread calls it. (`wof-sound`) |
+| Mixer | `core/mixer.*` | The voice pools, the effects and music buses, the volumes (squared, `volume_gain`), the mute, the background fade and pausing the effects; the commands that drive it from the main thread (`MixerCommand`) and which may be thinned (`thin_commands`). Pure; `mix()` allocates nothing and takes no lock, as SDL's audio thread calls it. (`wof-sound`) |
 | Audio ring | `core/spsc_ring.hpp` | A fixed-size lock-free queue for one writer and one reader, the main thread's way to the audio thread and back. (`wof-sound`) |
 | Sound sheet | `core/sound_sheet.*` | `--sound-sheet`'s pure parts: a sound's WAV bytes, its numbers and its picture. (`wof-sound`) |
 | Audio engine | `game/audio.*` | The recipes (`SoundLibrary`: read beside the game, `custom/sound/` first, re-read when they change) and SDL3's audio stream (`Audio`); feeding the mixer from the world's events and the planes (S2). (`wof-sound`) |
@@ -256,8 +267,28 @@ voice noise
   calls `Audio`'s callback, which runs the commands and mixes.
 - **The command ring:** play, start, change, stop, stop all, the volumes, the mute, the
   background, pausing and a new bank go from the main thread to the audio thread through a
-  lock-free ring (`core/spsc_ring.hpp`, 2048 commands) of plain values. If it's full, commands
-  wait on the main thread, in order, and go next frame.
+  lock-free ring (`core/spsc_ring.hpp`, 2048 commands) of plain values (`MixerCommand`,
+  `core/mixer.hpp`). If it's full, commands wait on the main thread, in order, and go next frame.
+- **When the audio thread isn't keeping up** (8192 commands waiting, then each time what's left
+  has doubled; `thin_commands`), only the stale ones go, logged once, and the rest keep their
+  order:
+  - every play: a one-shot that late would sound at the wrong moment anyway;
+  - a voice's change followed by a later change or the stop of the same voice;
+  - the volumes, the mute, the background or the pause followed by a later one of its kind.
+
+  A start, a stop, stop all and a new bank are never dropped: a lost stop would leave a loop
+  playing for good, and a lost bank would never be freed.
+- **What glides, so nothing clicks** (`core/mixer.hpp`):
+  - a voice's gain and pan: 256 samples (5.3 ms);
+  - the muffle's cutoff: 256 samples, evenly in octaves. Coming on, it sweeps down from open
+    hearing as the muffled sound fades in over the plain one. Going off, it sweeps up to open,
+    then the plain sound fades back in over another 256 (even open, the filter lags it a
+    little), and only then is the filter dropped;
+  - a loop's pitch: 480 samples (10 ms);
+  - a one-shot's pitch changes at once: it's resampled, so its wave goes on unbroken, only faster
+    or slower;
+  - a stop: a one-shot fades out over 256 samples, a loop over its recipe's releases;
+  - the volumes, the mute and pausing the effects: 256 samples; the background: 0.1 s.
 - **Banks:** the main thread renders every recipe into a bank, which never changes once made, and
   hands it over through the ring. The bank it replaces stays with the audio thread until no voice
   plays from it (`Mixer::uses`), then comes back on a second ring, and the main thread frees it.

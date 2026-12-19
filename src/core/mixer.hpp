@@ -19,7 +19,18 @@ namespace wof {
 // A voice plays a rendered one-shot (samples in a bank owned elsewhere, which must outlive it and
 // not change) or a continuous recipe synthesized as it plays (core/synth.hpp). Each voice has a
 // gain, a pan, a pitch ratio (a one-shot is resampled; a continuous voice changes its synth's
-// pitch) and a muffling low-pass; a change glides over kRampFrames, so it never clicks.
+// pitch) and a muffling low-pass. What a change does, so none clicks:
+// - the gain and the pan glide over kRampFrames (256 frames, 5.3 ms);
+// - the muffle's cutoff glides over kRampFrames too, evenly in octaves. Switched on, it sweeps
+//   down from open hearing (kOpenHz) as the filtered sound fades in over the plain one, so the
+//   filter's start is never heard. Switched off, it sweeps up to open, then the plain sound fades
+//   back in over another kRampFrames (even open, the filter lags it a little), and only then is
+//   the filter dropped;
+// - a continuous voice's pitch glides over kGlideSamples (480, 10 ms; core/synth.hpp);
+// - a one-shot's pitch changes at once: it's resampled, so its wave goes on unbroken, only faster
+//   or slower;
+// - stopping fades a one-shot out over kRampFrames, and lets a continuous voice go over its
+//   recipe's releases (2 ms at least).
 //
 // Two buses, effects and music, each with its own voices (the music's are kept for it: effects
 // never take them, owner 2026-12-19) and its volume; then the master volume, the mute, and the
@@ -30,8 +41,8 @@ namespace wof {
 enum class Bus : std::uint8_t { Effects, Music };
 enum class Volume : std::uint8_t { Master, Effects, Music };
 
-// A voice's gain changes, pan changes, stops and the effects' pause glide over this many frames
-// (about 5 ms).
+// A voice's gain, pan and muffle changes, a one-shot's stop, the volumes, the mute and the
+// effects' pause glide over this many frames (5.3 ms).
 inline constexpr int kRampFrames = 256;
 // The background fade: 0.1 s.
 inline constexpr int kFadeFrames = kSampleRate / 10;
@@ -100,7 +111,8 @@ class Mixer {
     VoiceId play_continuous(const Recipe& recipe, const VoiceParams& params,
                             const PlayOptions& how = {}) noexcept;
 
-    // Changes how a voice is heard; it glides there.
+    // Changes how a voice is heard: it glides there, but for a one-shot's pitch (the top of this
+    // file says how).
     void set(VoiceId id, const VoiceParams& params) noexcept;
     // Stops a voice: a one-shot fades out over kRampFrames; a continuous voice is let go and
     // falls silent over its recipe's releases.
@@ -148,12 +160,30 @@ class Mixer {
         [[nodiscard]] bool still() const noexcept { return left == 0; }
     };
 
+    // The muffle's cutoff (milli-Hz, kMinCutoffMhz..kMaxCutoffMhz) gliding to a target over
+    // kRampFrames, evenly in octaves (the same ratio each frame, as the muffling deepens by
+    // octaves), landing on it exactly. Integer each frame; the ratio is worked out as it's set.
+    struct Sweep {
+        std::int64_t fine = 0; // the cutoff << 8
+        std::int32_t target = 0;
+        std::int64_t ratio = 0; // each frame's, Q30
+        int left = 0;
+
+        void jump(std::int32_t mhz) noexcept;
+        void to(std::int32_t mhz) noexcept;
+        std::int32_t next() noexcept;
+        [[nodiscard]] std::int32_t value() const noexcept {
+            return static_cast<std::int32_t>(fine >> 8);
+        }
+        [[nodiscard]] bool still() const noexcept { return left == 0; }
+    };
+
     struct Slot {
         bool active = false;
         bool continuous = false;
         bool stopping = false;
-        bool muffled = false;
-        bool settle = false; // the muffle was just switched on: start it from the next sample
+        bool muffled = false; // the muffle's filter is in its path (until it has glided open)
+        bool settle = false;  // the muffle was just switched on: start it from the next sample
         bool pauses = true;
         Bus bus = Bus::Effects;
         std::uint32_t serial = 0;
@@ -165,6 +195,8 @@ class Mixer {
         std::int32_t gain = kUnity; // the gain set (Q16), for the drop order
         Ramp left;                  // gain times pan, each side (Q16)
         Ramp right;
+        Sweep cut;  // the muffle's cutoff, gliding; kMaxCutoffMhz is open
+        Ramp plain; // going off: the plain sound's share against the filtered (Q16)
         Svf muffle;
         ContinuousVoice synth;
     };
@@ -189,5 +221,42 @@ class Mixer {
     bool paused_ = false;
     Ramp pause_; // the pausing effects' share: kUnity playing, 0 held
 };
+
+// ---- Commands ----
+
+// What the game's main thread asks of the audio thread, which runs a Mixer (game/audio,
+// design/sound.md, How the engine runs): plain values, so they go through a lock-free ring
+// (core/spsc_ring.hpp). While the ring is full they wait on the main thread, in order.
+struct MixerCommand {
+    enum class Kind : std::uint8_t {
+        Play,       // a sound from the bank, forgotten (one-shots)
+        Start,      // a sound from the bank, its voice kept in `handle`'s place
+        Set,        // `handle`'s voice: `params`
+        Stop,       // `handle`'s voice
+        StopAll,    // every voice
+        Volumes,    // `values`: master, effects, music
+        Mute,       // `flag`
+        Background, // `flag`
+        Pause,      // `flag`: the effects
+        Bank,       // `bank`: the new bank
+    };
+    Kind kind = Kind::Play;
+    std::uint16_t handle = 0;
+    std::int32_t sound = -1; // Play and Start: its number in the bank
+    VoiceParams params;
+    PlayOptions how;
+    std::array<int, 3> values{};
+    bool flag = false;
+    const void* bank = nullptr; // the front end's own bank
+};
+
+// When too many commands wait (the audio thread isn't keeping up), the stale ones go, the rest
+// keeping their order (design/sound.md, How the engine runs):
+// - every Play: a one-shot that late would sound at the wrong moment anyway;
+// - a Set followed by a later Set or Stop of the same handle;
+// - Volumes, Mute, Background or Pause followed by a later one of its kind.
+// A Start, a Stop, StopAll and a Bank are never dropped: a lost stop would leave a loop playing
+// for good, and a lost bank would never be freed. Main thread only (it allocates).
+void thin_commands(std::vector<MixerCommand>& waiting);
 
 } // namespace wof

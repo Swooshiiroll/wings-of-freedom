@@ -10,12 +10,13 @@
 namespace wof::game {
 namespace {
 
+using Command = MixerCommand;
+
 constexpr int kFrameBytes = 4;     // a frame: left and right, 16 bits each
 constexpr int kBlockFrames = 1024; // the callback mixes this many at a time
 constexpr std::size_t kCommands = 2048;
 constexpr std::size_t kReturns = 16;
 constexpr std::size_t kRetiring = 8; // banks waiting for their last voice; also the most banks out
-constexpr std::size_t kBacklogMax = 8192;
 
 // A handle's next generation, never 0 (no voice).
 constexpr std::uint16_t next_gen(std::uint16_t gen) noexcept {
@@ -150,30 +151,6 @@ struct Audio::Bank {
     std::vector<Sound> sounds;
 };
 
-// What the main thread asks of the audio thread: plain values only.
-struct Audio::Command {
-    enum class Kind : std::uint8_t {
-        Play,  // a sound, forgotten
-        Start, // a sound, kept in `handle`'s place
-        Set,
-        Stop,
-        StopAll,
-        Volumes,
-        Mute,
-        Background,
-        Pause,
-        Bank, // the new bank
-    };
-    Kind kind = Kind::Play;
-    std::uint16_t handle = 0;
-    std::int32_t sound = -1;
-    VoiceParams params;
-    PlayOptions how;
-    std::array<int, 3> values{};
-    bool flag = false;
-    const Bank* bank = nullptr;
-};
-
 // The audio thread's side. Everything is set aside up front; nothing here allocates.
 struct Audio::Engine {
     Engine(int voice_cap, int music_voices) : mixer(voice_cap, music_voices) {}
@@ -245,7 +222,7 @@ void Audio::Engine::run(const Command& c) noexcept {
                 bank = nullptr;
             }
         }
-        bank = c.bank;
+        bank = static_cast<const Bank*>(c.bank);
         break;
     }
 }
@@ -325,12 +302,19 @@ void Audio::send(const Command& c) {
     if (backlog_.empty() && engine_->commands.push(c)) {
         return;
     }
-    if (backlog_.size() >= kBacklogMax) {
-        if (!dropped_said_) {
-            SDL_Log("sound: the audio thread isn't keeping up; dropping commands");
-            dropped_said_ = true;
+    // The ring's full: it waits here, in order, and goes next frame (flush). Past kBacklogMax
+    // waiting, the stale ones go: plays and settings a later one replaces, never a start, a stop
+    // or a bank (design/sound.md, How the engine runs).
+    if (backlog_.size() >= thin_at_) {
+        const std::size_t was = backlog_.size();
+        thin_commands(backlog_);
+        thin_at_ = std::max(kBacklogMax, 2 * backlog_.size());
+        if (!thinned_said_) {
+            SDL_Log("sound: the audio thread isn't keeping up; %zu stale commands dropped (plays "
+                    "and old settings; never a start, a stop or a bank)",
+                    was - backlog_.size());
+            thinned_said_ = true;
         }
-        return;
     }
     backlog_.push_back(c);
 }
@@ -341,6 +325,9 @@ void Audio::flush() {
         ++sent;
     }
     backlog_.erase(backlog_.begin(), backlog_.begin() + static_cast<std::ptrdiff_t>(sent));
+    if (backlog_.empty()) {
+        thin_at_ = kBacklogMax;
+    }
 }
 
 void Audio::update(const SoundLibrary& library) {
@@ -423,7 +410,7 @@ Voice Audio::start(int sound, const VoiceParams& params, const PlayOptions& how)
 }
 
 void Audio::set(Voice voice, const VoiceParams& params) {
-    if (!voice.valid() || gens_[voice.slot] != voice.gen) {
+    if (!voice.valid() || voice.slot >= kHandles || gens_[voice.slot] != voice.gen) {
         return;
     }
     Command c;

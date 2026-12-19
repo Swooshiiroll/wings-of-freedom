@@ -43,13 +43,11 @@ std::vector<std::string> hints() {
 } // namespace
 
 void SoundBoard::open(Audio* audio) {
+    // It plays even with Mute on ("MUTED IN GAME" shows); the volumes and Quiet in Background are
+    // main.cpp's to send, board open or not.
     if (audio != nullptr) {
         audio->ignore_mute(true);
     }
-    sent_master_ = -1;
-    sent_effects_ = -1;
-    sent_music_ = -1;
-    sent_background_ = -1;
 }
 
 void SoundBoard::close(Audio* audio) {
@@ -167,23 +165,7 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
     return false;
 }
 
-void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p,
-                        const Settings& s, bool focused) {
-    // It follows the volumes and Quiet in Background (and plays whatever the mute says: open).
-    if (audio != nullptr) {
-        if (s.master_volume != sent_master_ || s.effects_volume != sent_effects_ ||
-            s.music_volume != sent_music_) {
-            audio->set_volumes(s.master_volume, s.effects_volume, s.music_volume);
-            sent_master_ = s.master_volume;
-            sent_effects_ = s.effects_volume;
-            sent_music_ = s.music_volume;
-        }
-        const int background = s.quiet_in_background && !focused ? 1 : 0;
-        if (background != sent_background_) {
-            audio->set_background(background != 0);
-            sent_background_ = background;
-        }
-    }
+void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p) {
     // The lists changed (a recipe read again, one added): the same row by name, and a loop
     // playing starts again with its new recipe.
     if (library.version() != seen_) {

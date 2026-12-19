@@ -202,6 +202,38 @@ TEST_CASE("Each setting comes once, and a voice line's mistakes don't hide its s
     CHECK(p.recipe.voices[0].gain == kUnity / 2);
 }
 
+TEST_CASE("A one-shot's voice whose release doesn't fit before the sound's end is a mistake") {
+    // It's let go its release before the end: at or before its start, it would be silent.
+    const RecipeParse p = parse_recipe("sound 1\n"                  // 1
+                                       "length 0.1\n"               // 2
+                                       "voice sine\n"               // 3: release past the start
+                                       "  pitch 440\n"              // 4
+                                       "  envelope release 0.2\n"   // 5
+                                       "voice sine\n"               // 6: release just fits
+                                       "  pitch 440\n"              // 7
+                                       "  envelope release 0.099\n" // 8
+                                       "voice square\n"             // 9: in the last 2 ms
+                                       "  pitch 440\n"              // 10
+                                       "  start 0.099\n"            // 11
+                                       "voice noise\n"              // 12: release ends it
+                                       "  start 0.05\n"             // 13
+                                       "  envelope release 0.05\n"  // 14
+                                       "voice noise\n"              // 15: starts at the end
+                                       "  start 0.1\n");            // 16
+    CHECK(has_error(p, 3, "release (2 ms at least) doesn't fit between its start and the sound's"));
+    CHECK(has_error(p, 9, "doesn't fit"));
+    CHECK(has_error(p, 12, "doesn't fit"));
+    CHECK(has_error(p, 15, "starts at or after the sound's end")); // that one only
+    CHECK(p.errors.size() == 4);
+
+    // 2 ms and a sample before the end: it fits.
+    CHECK(parse_recipe("sound 1\nlength 0.1\nvoice sine\npitch 440\nstart 0.09798\n").ok());
+    // A loop's voices are let go when the game stops them: no such mistake.
+    CHECK(parse_recipe("sound 1\nloop\nlength 0.1\nvoice sine\npitch 440\n"
+                       "envelope release 0.2\n")
+              .ok());
+}
+
 TEST_CASE("A sound has at most 8 voices, a length and a voice") {
     std::string text = "sound 1\nlength 1\n";
     for (int i = 0; i < 9; ++i) {

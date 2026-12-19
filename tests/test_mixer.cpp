@@ -491,3 +491,133 @@ TEST_CASE("Muffling quietens high sounds, and an open cutoff leaves a sound as i
     CHECK(rms_left(mix(low_muffled, 4800), 1000, 4800) ==
           doctest::Approx(rms_left(mix(low_open, 4800), 1000, 4800)).epsilon(0.03));
 }
+
+TEST_CASE("The muffle glides on and off without a jump, and once off leaves the sound as it was") {
+    // A 4 kHz tone: 12 samples a cycle, at its peak on the 3rd of each 12. Muffled at 600 Hz it's
+    // almost gone, so switching it straight off at a peak would jump nearly its whole height.
+    const std::vector<std::int16_t> tone =
+        render(recipe_of("sound 1\nlength 1\nvoice sine\npitch 4000\ngain 0.5\n"));
+    const auto n = static_cast<int>(tone.size());
+    Mixer clear(4, 4);
+    clear.play(tone.data(), n, at(1.0f, -1.0f));
+    const std::vector<std::int16_t> open = mix(clear, 4800);
+    // A jump shows as a sample far from where the tone would carry on from the two before it (a
+    // sine's x[n] is 2 cos(w) x[n-1] - x[n-2]). The muffle changing the tone's height and phase
+    // moves it a little; a click moves it by the click's height.
+    const auto jumpiest = [](const std::vector<std::int16_t>& out) {
+        const double c = 2.0 * std::cos(2.0 * 3.14159265358979 * 4000.0 / 48000.0);
+        const auto frames = static_cast<int>(out.size() / 2);
+        double most = 0.0;
+        for (int i = 2; i < frames; ++i) {
+            most =
+                std::max(most, std::abs(left(out, i) - (c * left(out, i - 1) - left(out, i - 2))));
+        }
+        return most;
+    };
+    CHECK(jumpiest(open) < 4.0); // the tone itself: only rounding
+    // Under a sixteenth of its height (it's about a fiftieth; dropping the filter at once, even
+    // after sweeping it open, jumps about a tenth, and switching it straight off nearly all of it).
+    const double most = 16383.0 / 16.0;
+    const auto run = [](Mixer& m, std::vector<std::int16_t>& into, int frames) {
+        const std::vector<std::int16_t> more = mix(m, frames);
+        into.insert(into.end(), more.begin(), more.end());
+    };
+
+    // Off: the cutoff sweeps up to open over kRampFrames, the plain sound fades back in over
+    // another, then the filter goes.
+    Mixer m(4, 4);
+    VoiceParams dull = at(1.0f, -1.0f);
+    dull.muffle_hz = 600.0f;
+    const VoiceId id = m.play(tone.data(), n, dull);
+    std::vector<std::int16_t> off = mix(m, 1203); // the next frame is a peak
+    CHECK(rms_left(off, 600, 1200) < 0.05 * rms_left(open, 600, 1200));
+    m.set(id, at(1.0f, -1.0f));
+    run(m, off, 1200);
+    CHECK(jumpiest(off) < most);
+    for (int i = 1203 + 2 * kRampFrames; i < 2403; ++i) {
+        CAPTURE(i);
+        CHECK(left(off, i) == left(open, i)); // the filter has gone: exactly as clear
+    }
+
+    // On again: its cutoff sweeps down from open as the filtered sound fades in, no jump either.
+    std::vector<std::int16_t> on(off.end() - 4, off.end()); // the two frames before
+    m.set(id, dull);
+    run(m, on, 1200);
+    CHECK(jumpiest(on) < most);
+    CHECK(rms_left(on, kRampFrames + 300, 1200) < 0.05 * rms_left(open, 600, 1200));
+
+    // On, then off again before it has got there: still no jump, and back to the plain sound.
+    Mixer quick(4, 4);
+    const VoiceId q = quick.play(tone.data(), n, at(1.0f, -1.0f));
+    std::vector<std::int16_t> both = mix(quick, 1203);
+    quick.set(q, dull);
+    run(quick, both, kRampFrames / 2);
+    quick.set(q, at(1.0f, -1.0f));
+    run(quick, both, 1200);
+    CHECK(jumpiest(both) < most);
+    CHECK(left(both, 2400) == left(open, 2400));
+}
+
+TEST_CASE("Thinning waiting commands drops plays and stale settings, never a start, stop or bank") {
+    using Kind = MixerCommand::Kind;
+    const auto cmd = [](Kind kind, std::uint16_t handle = 0, int value = 0) {
+        MixerCommand c;
+        c.kind = kind;
+        c.handle = handle;
+        c.values = {value, value, value};
+        c.flag = value != 0;
+        return c;
+    };
+    std::vector<MixerCommand> waiting{
+        cmd(Kind::Play),             // dropped: a one-shot that late
+        cmd(Kind::Set, 1, 10),       // dropped: its voice's stop follows
+        cmd(Kind::Volumes, 0, 30),   // dropped: later volumes follow
+        cmd(Kind::Stop, 1),          // kept
+        cmd(Kind::Start, 1),         // kept: the handle again, a new voice
+        cmd(Kind::Set, 2, 20),       // dropped: a later setting of 2 follows
+        cmd(Kind::Mute, 0, 1),       // dropped: a later mute follows
+        cmd(Kind::Set, 1, 40),       // kept: the new voice's latest
+        cmd(Kind::Bank),             // kept
+        cmd(Kind::Set, 2, 50),       // kept
+        cmd(Kind::Volumes, 0, 60),   // kept
+        cmd(Kind::StopAll),          // kept
+        cmd(Kind::Play),             // dropped
+        cmd(Kind::Mute, 0, 0),       // kept
+        cmd(Kind::Pause, 0, 1),      // kept
+        cmd(Kind::Background, 0, 1), // kept
+    };
+    thin_commands(waiting);
+    struct Want {
+        Kind kind;
+        std::uint16_t handle;
+        int value;
+    };
+    const std::vector<Want> want{
+        {Kind::Stop, 1, 0},  {Kind::Start, 1, 0},      {Kind::Set, 1, 40},    {Kind::Bank, 0, 0},
+        {Kind::Set, 2, 50},  {Kind::Volumes, 0, 60},   {Kind::StopAll, 0, 0}, {Kind::Mute, 0, 0},
+        {Kind::Pause, 0, 1}, {Kind::Background, 0, 1},
+    };
+    REQUIRE(waiting.size() == want.size());
+    for (std::size_t i = 0; i < want.size(); ++i) {
+        CAPTURE(i);
+        CHECK(waiting[i].kind == want[i].kind);
+        CHECK(waiting[i].handle == want[i].handle);
+        CHECK(waiting[i].values[0] == want[i].value);
+    }
+
+    // However many wait, a start, a stop, stop all and a bank all stay, in order.
+    std::vector<MixerCommand> keepers;
+    for (int i = 0; i < 10000; ++i) {
+        keepers.push_back(cmd(i % 4 == 0   ? Kind::Start
+                              : i % 4 == 1 ? Kind::Stop
+                              : i % 4 == 2 ? Kind::StopAll
+                                           : Kind::Bank,
+                              static_cast<std::uint16_t>(i % 256), i));
+    }
+    thin_commands(keepers);
+    REQUIRE(keepers.size() == 10000);
+    CHECK(keepers[9999].values[0] == 9999);
+    std::vector<MixerCommand> none;
+    thin_commands(none);
+    CHECK(none.empty());
+}

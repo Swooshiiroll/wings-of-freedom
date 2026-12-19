@@ -6847,7 +6847,7 @@ int main(int argc, char** argv) {
                 tuning.rules.rederive();
             }
             // The sound (#210): the recipes re-read as they change and handed to the audio
-            // thread; the sound board's fly-by, clock and volumes.
+            // thread; the sound board's fly-by and clock.
             if (sound_wanted && !shot_mode) {
                 (void)sound_library.watch();
             }
@@ -6867,9 +6867,7 @@ int main(int argc, char** argv) {
                 sound_out->update(sound_library);
             }
             if (board_open) {
-                const bool focused = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
-                sound_board.update(nav_dt, sound_out, sound_library, tuning.sound, settings,
-                                   focused);
+                sound_board.update(nav_dt, sound_out, sound_library, tuning.sound);
             }
 
             // Join's saved servers (#388): each asked every kServerAskS at its IP and port (a host

@@ -72,10 +72,12 @@ std::int32_t next_noise(std::uint32_t& s) noexcept {
     return std::max(-32767, static_cast<std::int32_t>(s >> 16u) - 32768);
 }
 
-std::int32_t wave_at(Wave w, std::uint32_t phase, std::uint32_t edge) noexcept {
+// A centred wave's value at `phase` (the square's is the voice's own, with its duty).
+std::int32_t wave_at(Wave w, std::uint32_t phase) noexcept {
     switch (w) {
     case Wave::Square:
-        return phase < edge ? 32767 : -32767;
+    case Wave::Noise:
+        break;
     case Wave::Saw:
         return std::max(-32767, static_cast<std::int32_t>(phase >> 16u) - 32768);
     case Wave::Triangle: {
@@ -84,8 +86,6 @@ std::int32_t wave_at(Wave w, std::uint32_t phase, std::uint32_t edge) noexcept {
     }
     case Wave::Sine:
         return static_cast<std::int32_t>(sine_q31(phase) >> 16);
-    case Wave::Noise:
-        break;
     }
     return 0;
 }
@@ -187,6 +187,13 @@ void ContinuousVoice::start(const Recipe& recipe, std::uint32_t seed, std::int32
         s.step_from = phase_step(s.v.pitch.from);
         s.step_to = phase_step(s.v.pitch.to);
         s.edge = static_cast<std::uint32_t>(static_cast<std::uint64_t>(s.v.duty) << 16u);
+        // Centred (owner, 2026-12-19): full scale twice from low to high, as at half duty, moved
+        // down by its mean, so a pulse at any duty has no offset: its high part times the duty
+        // equals its low part times the rest.
+        const auto down =
+            static_cast<std::int32_t>((std::int64_t{2 * 32767} * s.v.duty + 32768) >> 16);
+        s.high = 2 * 32767 - down;
+        s.low = -down;
         s.release = std::max(s.v.envelope.release, kMinReleaseSamples);
         // Each voice's own noise, the same every time for the same seed.
         s.noise = static_cast<std::uint32_t>(
@@ -220,7 +227,16 @@ void ContinuousVoice::release() noexcept {
 void ContinuousVoice::finish_by(std::int64_t end) noexcept {
     for (int k = 0; k < count_; ++k) {
         VoiceState& s = voices_[static_cast<std::size_t>(k)];
-        s.off_at = std::min(s.off_at, end - s.release);
+        const std::int64_t room = end - s.v.start; // the voice's time before the end
+        std::int64_t at = end - s.release;
+        if (at <= s.v.start && room > 1) {
+            // Its release doesn't fit after its start: it fades over its second half instead, so
+            // it's still heard and still ends by `end` (a loop's preview shorter than its release;
+            // a one-shot like that is a recipe mistake).
+            at = s.v.start + room / 2;
+            s.release = static_cast<std::int32_t>(end - at);
+        }
+        s.off_at = std::min(s.off_at, at);
     }
 }
 
@@ -274,7 +290,7 @@ std::int32_t ContinuousVoice::sample(VoiceState& s, std::int64_t ratio) noexcept
         }
         x = s.held;
     } else {
-        x = wave_at(v.wave, s.phase, s.edge);
+        x = v.wave == Wave::Square ? (s.phase < s.edge ? s.high : s.low) : wave_at(v.wave, s.phase);
         s.phase += static_cast<std::uint32_t>(std::clamp<std::int64_t>(step, 0, 0x7fffffff));
     }
     s.begun = true;
@@ -316,9 +332,9 @@ std::vector<std::int16_t> render(const Recipe& recipe) {
     std::vector<std::int16_t> out(static_cast<std::size_t>(std::max(0, recipe.length)));
     ContinuousVoice voice;
     voice.start(recipe);
-    if (!recipe.loop) {
-        voice.finish_by(recipe.length);
-    }
+    // A one-shot ends there; a loop's preview fades out there as if the game stopped it, so its
+    // WAV and picture end without a click (owner, 2026-12-19).
+    voice.finish_by(recipe.length);
     voice.render(out.data(), static_cast<int>(out.size()));
     return out;
 }

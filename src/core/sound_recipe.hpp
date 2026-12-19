@@ -18,7 +18,8 @@ namespace wof {
 //
 //   sound 1                    the format's version: the first line, always
 //   length 0.40                seconds: a one-shot's whole length, or how long a loop's preview
-//                              lasts on the sound board
+//                              lasts (--sound-sheet's WAV, the sound board's picture; the board
+//                              plays the loop itself until it's stopped)
 //   loop                       a continuous sound (an engine, the wind), synthesized as it plays
 //                              for as long as the game wants it; without it, a one-shot
 //
@@ -28,14 +29,19 @@ namespace wof {
 //     pitch 440 -> 220 over 0.3  straight line in Hz, then holds; without "over" it takes until
 //                              the sound's end. Noise: how often it changes (Hz, up to 48000);
 //                              without it, every sample (a plain hiss)
-//     duty 0.25                square only: the share of each cycle it's high (0.01-0.99; 0.5)
+//     duty 0.25                square only: the share of each cycle it's high (0.01-0.99; 0.5).
+//                              The synth centres it, so it has no offset at any duty: it still
+//                              swings full scale twice from low to high, so off 0.5 its short
+//                              part reaches past full scale at gain 1 (1.5 times at 0.25)
 //     envelope attack 0.005 decay 0.1 sustain 0.6 release 0.2
 //                              seconds to rise to full, to fall to the sustain level (0-1), and
 //                              to fall silent once let go (any of the four, in any order; the
 //                              defaults are 0, 0, 1 and 0). A one-shot's voices are let go their
-//                              release before its end, so each ends with it; a loop's are let go
-//                              when the game stops it. A release is never under 2 ms, so nothing
-//                              ends with a click.
+//                              release before its end, so each ends with it (a voice whose start
+//                              and release reach the end is a mistake: it would be silent); a
+//                              loop's are let go when the game stops it, and its preview's their
+//                              release before the preview's end. A release is never under 2 ms,
+//                              so nothing ends with a click.
 //     filter lowpass 2000      Hz (10-20000): cut what's above it, 12 dB an octave; "highpass"
 //     filter lowpass 2000 -> 400 over 0.3   cuts what's below. A sweep moves like a slide. One
 //                              of each a voice.
@@ -55,6 +61,8 @@ inline constexpr std::int32_t kMaxToneMhz = 20'000'000;  // 20 kHz
 inline constexpr std::int32_t kMaxNoiseMhz = 48'000'000; // a new value every sample
 inline constexpr std::int32_t kMinCutoffMhz = 10'000;    // 10 Hz
 inline constexpr std::int32_t kMaxCutoffMhz = 20'000'000;
+// Every voice's release lasts at least this long (2 ms), so nothing ends with a click.
+inline constexpr std::int32_t kMinReleaseSamples = 96;
 
 enum class Wave : std::uint8_t { Square, Triangle, Saw, Sine, Noise };
 inline constexpr int kWaves = 5;

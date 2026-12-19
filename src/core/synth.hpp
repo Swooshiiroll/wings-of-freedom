@@ -41,8 +41,6 @@ inline constexpr int kSineSize = 1024;
     return static_cast<std::int16_t>(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
 }
 
-// Every voice's release lasts at least this long (2 ms), so nothing ends with a click.
-inline constexpr std::int32_t kMinReleaseSamples = 96;
 // A continuous voice's pitch and gain glide to a new value over this long (10 ms), so a change
 // never clicks.
 inline constexpr std::int32_t kGlideSamples = 480;
@@ -98,7 +96,9 @@ class ContinuousVoice {
     // Lets every voice go now: each falls silent over its release.
     void release() noexcept;
     // Lets each voice go its own release before sample `end` (from the start), so the sound ends
-    // there: how a one-shot ends.
+    // there: how a one-shot ends, and a loop's preview. A voice whose release doesn't fit between
+    // its start and `end` fades over its second half instead (a loop's preview shorter than its
+    // release; in a one-shot that's a recipe mistake, core/sound_recipe.hpp).
     void finish_by(std::int64_t end) noexcept;
 
     // Whether it has been let go, and whether every voice has gone silent since.
@@ -130,6 +130,8 @@ class ContinuousVoice {
         std::int64_t step_from = 0; // phase steps a sample at the pitch slide's ends
         std::int64_t step_to = 0;
         std::uint32_t edge = 0; // square: where in the cycle it goes low
+        std::int32_t high = 0;  // square: its two levels, centred (no offset at any duty)
+        std::int32_t low = 0;
         std::uint32_t phase = 0;
         std::uint64_t noise_clock = 0;
         std::uint32_t noise = 1;      // the shift register
@@ -154,9 +156,10 @@ class ContinuousVoice {
     bool released_ = false;
 };
 
-// A recipe's samples: `length` of them. A one-shot ends there, each voice let go its release
-// before; a loop's are its first `length` samples as it starts playing (the sound board's
-// preview).
+// A recipe's samples: `length` of them, each voice let go its release before the end (finish_by),
+// so it ends there without a click. For a one-shot that's the sound; for a loop it's its preview
+// (--sound-sheet's WAV and picture, the sound board's picture): its first `length` samples as it
+// starts playing, fading out at the end as if the game stopped it.
 [[nodiscard]] std::vector<std::int16_t> render(const Recipe& recipe);
 
 } // namespace wof

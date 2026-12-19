@@ -20,7 +20,8 @@ namespace wof::game {
 // it: Enter plays (a loop: Enter again stops it), F flies it past the listener (core/sound_space,
 // fly_by_heard), M muffles what plays, Left and Right set a loop's throttle (its pitch from the
 // engine's rpm), Esc goes back. It follows the Master, Effects and Music volumes and Quiet in
-// Background, and plays whatever the mute says ("MUTED IN GAME" shows).
+// Background (main.cpp sends them to the audio every frame they change, board open or not), and
+// plays even with Mute on ("MUTED IN GAME" shows).
 //
 // `audio` is null in a shot (--sound-board --shot): it only draws.
 class SoundBoard {
@@ -33,10 +34,9 @@ class SoundBoard {
     // Enter or Space, Esc), else the key itself (F, M). True for Back (Esc): close the board.
     bool key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audio,
              const SoundLibrary& library, const SoundParams& p);
-    // Each frame: the fly-by and the play clock, the settings' volumes, and a recipe that has just
-    // changed (a loop playing starts again with it).
-    void update(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p,
-                const Settings& s, bool focused);
+    // Each frame: the fly-by and the play clock, and a recipe that has just changed (a loop
+    // playing starts again with it).
+    void update(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p);
     void draw(SDL_Renderer* r, const SoundLibrary& library, const Settings& s, bool has_audio,
               const SoundParams& p, int view_w, int view_h) const;
 
@@ -59,11 +59,6 @@ class SoundBoard {
     float fly_s_ = 0.0f;
     bool muffle_ = false;
     int throttle_ = 100; // percent: a loop sounds as written at full throttle
-    // The settings last handed to the audio.
-    int sent_master_ = -1;
-    int sent_effects_ = -1;
-    int sent_music_ = -1;
-    int sent_background_ = -1;
 };
 
 } // namespace wof::game
