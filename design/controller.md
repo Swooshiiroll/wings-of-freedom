@@ -29,7 +29,8 @@ owner wants a pad to do everything the keyboard does, with a layout of their own
     The design keeps it possible (Players and co-op, below).
   - The multiplayer scoreboard itself: Select is kept for it (owner, 2026-12-09), but the
     scoreboard comes with multiplayer.
-  - Rebinding the sticks: they keep their jobs; only buttons and triggers are rebound.
+  - Rebinding the sticks freely: only buttons and triggers are rebound. The sticks come in two
+    layouts, Classic and Twin stick (#399, The sticks, below).
   - Joysticks, flight sticks and wheels that SDL doesn't know as a gamepad.
   - Motion controls, touchpads and trackpads as pointers, adaptive triggers, light bars.
   - Developer tools (F1 to F12, the number pad's damage keys): keyboard only.
@@ -105,8 +106,8 @@ the Controls page (keys) and the Controller page (pad).
 | Pad | Action | Key |
 |---|---|---|
 | Left stick, left/right | Turn | Left / Right |
-| Left stick, forward/back | Dive / climb (forward dives) | Up / Down |
-| Right stick, forward/back | Throttle up / down, while held | Shift / Ctrl |
+| Left stick, forward/back | Dive / climb (forward dives); Twin stick: throttle | Up / Down |
+| Right stick, forward/back | Throttle up / down, while held; Twin stick: dive / climb | Shift / Ctrl |
 | RB / R1 | Guns (machine guns), held | Z |
 | RT / R2 | Cannons, held | **A** (new) |
 | X / Square | Heavy weapon, held | X |
@@ -125,6 +126,28 @@ the Controls page (keys) and the Controller page (pad).
 
 ### The sticks
 
+- **Two layouts** (#399, owner 2026-12-18: "Having turn and pitch on the same stick is strange";
+  and in a stick's round gate a corner gives each axis only about 70%, so a hard turn and a steep
+  dive couldn't go together). **Stick layout** on the Controller page picks:
+
+  | Layout | Left stick | Right stick |
+  |---|---|---|
+  | **Classic** (default) | left/right turns, forward/back dives and climbs | forward/back throttle; left/right nothing |
+  | **Twin stick** | left/right turns, forward/back throttle (forward opens it) | forward/back dives and climbs; left/right nothing |
+
+  - The **pitch stick** keeps every rule below wherever it is: the nose follows it, centred is let
+    go, and Invert, Dead zone and Stick response all apply to it.
+  - The **throttle** is a rate and always straight, wherever it is.
+  - Saved as `pad_layout = classic | twin`; a file without it reads Classic. Reset buttons
+    leaves it. The menus move with the left stick and the D-pad in both.
+  - The page's captions say the sticks' jobs: Classic "L STICK: FLY" and "R: THROTTLE", Twin stick
+    "L: TURN/THROT." and "R: DIVE/CLIMB". Lit, the row's hint is "Left stick flies, right stick
+    throttle" or "Left turns and throttles, right pitches".
+  - On the row Twin stick reads `<TWIN STICK>`: any Controller row's value that would run into
+    its label drops the spaces inside its arrows (owner, 2026-12-18), as Stick response's
+    `<STRAIGHT>` now does too.
+  - In the rules below, "the left stick" pitching means Classic's; in Twin stick it's the right
+    stick's forward/back, and the throttle is the left stick's.
 - **Part-way works:** the flight model already takes part-way input, so half stick gives half the
   bank. **The nose follows the stick** (owner, 2026-12-10): where the left stick is held forward or
   back is the nose's angle, full stick the plane's pitch limit (40 degrees), and the nose gets there
@@ -151,6 +174,7 @@ the Controls page (keys) and the Controller page (pad).
 
 | Option | Choices (default first) |
 |---|---|
+| Stick layout | Classic, Twin stick (#399, above) |
 | Invert dive/climb | Off (stick forward dives, like Up), On |
 | Dead zone | Small, None, Medium, Large (15%, 8%, 25%, 35% of the stick's travel; None is just enough to catch drift, owner, 2026-12-11) |
 | Stick response | Curved (gentler near the middle for fine aim, full stick the same), Straight (half stick = half) |
@@ -296,9 +320,10 @@ grouped. Controls opens on this tab when a pad was touched last; LB/RB switch ta
 
 - **Rows, top to bottom:**
   1. **Pad:** which is yours (Which pad is yours, above). With none connected: `NO PAD CONNECTED`.
-  2. **Invert dive/climb**, **Dead zone**, **Stick response** (The sticks, above).
-  3. **Rumble** (below): the row arrives with the rumble itself (phase 4; owner, 2026-12-10).
-  4. **The flying actions**, each with its pad button.
+  2. **Stick layout:** Classic or Twin stick (#399; The sticks, above).
+  3. **Invert dive/climb**, **Dead zone**, **Stick response** (The sticks, above).
+  4. **Rumble** (below): the row arrives with the rumble itself (phase 4; owner, 2026-12-10).
+  5. **The flying actions**, each with its pad button.
 - **Binding:** A on an action waits for a pad button, and the button pressed is bound. Any button
   but Start can be bound, A, B and X included; Start (or Esc) cancels the wait, and Delete clears.
 - **Each button's job:** listed beside the rows, in two columns, each button by its icon. It follows

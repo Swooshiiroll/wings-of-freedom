@@ -276,13 +276,15 @@ struct Options {
     bool lobby = false;                // --lobby: the host opens its lobby, not the battle at once
     std::string coop;   // --coop NAME: the co-op save --host plays (none: "Co-op 1"; made if new)
     bool ready = false; // --ready: Ready in the lobby at once (hidden tests)
-    const char* join = nullptr;        // --join ADDRESS[:PORT]
-    std::string pilot_name;            // --name NAME: yours in it
-    std::string password;              // --password P
-    float runway_s = 0.0f;             // --runway S: start with it closed
-    bool runway_once = false;          // --runway once: shut until the wave's clear (#361 mock-up)
-    bool tips_off = false;             // --tips off: Navigation Tips off, for a shot (#358)
-    bool targeting_off = false;        // --targeting off: the Targeting Aid off, for a shot (#394)
+    const char* join = nullptr;    // --join ADDRESS[:PORT]
+    std::string pilot_name;        // --name NAME: yours in it
+    std::string password;          // --password P
+    float runway_s = 0.0f;         // --runway S: start with it closed
+    bool runway_once = false;      // --runway once: shut until the wave's clear (#361 mock-up)
+    bool tips_off = false;         // --tips off: Navigation Tips off, for a shot (#358)
+    bool targeting_off = false;    // --targeting off: the Targeting Aid off, for a shot (#394)
+    bool has_stick_layout = false; // --stick-layout classic|twin: the pad's (#399)
+    StickLayout stick_layout = StickLayout::Classic;
     float intro_s = -1.0f;             // --intro S: a shot S seconds into the mission intro
     bool sos = false;                  // --sos: call it at the start
     bool hold_fire = false;            // --shot: hold the guns
@@ -566,6 +568,15 @@ int parse_options(int argc, char** argv, Options& out) {
                 return 2;
             }
             out.targeting_off = std::strcmp(argv[i], "off") == 0;
+        } else if (std::strcmp(argv[i], "--stick-layout") == 0 && has_value) {
+            ++i;
+            if (std::strcmp(argv[i], "classic") != 0 && std::strcmp(argv[i], "twin") != 0) {
+                std::fprintf(stderr, "--stick-layout takes classic or twin\n");
+                return 2;
+            }
+            out.has_stick_layout = true;
+            out.stick_layout =
+                std::strcmp(argv[i], "twin") == 0 ? StickLayout::Twin : StickLayout::Classic;
         } else if (std::strcmp(argv[i], "--sos") == 0) {
             out.sos = true;
         } else if (std::strcmp(argv[i], "--range") == 0 && has_value) {
@@ -2654,6 +2665,9 @@ int main(int argc, char** argv) {
         }
         if (opts.targeting_off) {
             settings.targeting = false;
+        }
+        if (opts.has_stick_layout) {
+            settings.pad.layout = opts.stick_layout;
         }
         Menu menu;
         menu.home = nation;

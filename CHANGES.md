@@ -6,6 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- Controllers have a Stick layout option (Options > Controls > Controller): Twin stick turns and throttles on the left stick and dives and climbs on the right, so you can turn hard and dive at the same time. Classic, the old layout, stays the default.
 - A stable release and its fixes (v0.1.0, v0.1.0-1, v0.1.0-2) open each other's saves, with a warning and a backup, and can play multiplayer together.
 - The target button (T, or B on a pad) now goes by distance: the first target is the closest, and each tap moves to the next one further away, then back round to the closest. Hold it for a second to take the enemy nearest your nose instead (its Controls row is now "Next / sighted target").
 - Auto-targeting works for players who join a multiplayer game: it used to aim where an enemy had been a moment before, so it never lined up a shot. The targeting gauge's on-target light is right for them now too.

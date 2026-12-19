@@ -116,7 +116,13 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
         const SDL_Color c = lit ? ui::kTitle : ui::kText;
         ui::text(r, left + 4.0f, y + 1.0f, row.label, c);
         if (!row.value.empty()) {
-            ui::text_right(r, left + kListW - 4.0f, y + 1.0f, "< " + row.value + " >", c);
+            // A value that would run into its label loses the spaces inside its arrows (owner,
+            // 2026-12-18: STICK LAYOUT's <TWIN STICK>, #399).
+            const std::string spaced = "< " + row.value + " >";
+            const bool fits =
+                ui::width_of(row.label) + ui::kGlyph + ui::width_of(spaced) <= kListW - 8.0f;
+            ui::text_right(r, left + kListW - 4.0f, y + 1.0f, fits ? spaced : "<" + row.value + ">",
+                           c);
         } else if (lit && page.capturing) {
             ui::text_right(r, left + kListW - 4.0f, y + 1.0f, "...", c);
         } else if (row.button >= 0) {
@@ -139,9 +145,10 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
     jobs(art_x + 12.0f, kLeftButtons);
     jobs(art_x + 128.0f, kRightButtons);
 
-    // The sticks themselves, which can't be rebound.
-    ui::text(r, art_x + 12.0f, oy + 122.0f, "L STICK: FLY", ui::kDim);
-    ui::text(r, art_x + 128.0f, oy + 122.0f, "R: THROTTLE", ui::kDim);
+    // The sticks themselves, which can't be rebound: their jobs by the layout (#399).
+    const bool twin = page.layout == StickLayout::Twin;
+    ui::text(r, art_x + 12.0f, oy + 122.0f, twin ? "L: TURN/THROT." : "L STICK: FLY", ui::kDim);
+    ui::text(r, art_x + 128.0f, oy + 122.0f, twin ? "R: DIVE/CLIMB" : "R: THROTTLE", ui::kDim);
 
     const std::string a{pad_token(PadButton::A)};
     const std::string x{pad_token(PadButton::X)};
@@ -155,10 +162,13 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
     const std::string keys =
         page.on_tabs ? d_left + d_right + " Keyboard or Controller   " + b + " back"
                      : a + " rebind   " + x + " clear   " + lb + rb + " tabs   " + b + " back";
-    const std::string hint = page.capturing ? "PRESS A BUTTON   " + start + " cancel"
-                             : ui::tips()   ? keys
-                                            : std::string();
-    prompt_centred(r, w * 0.5f, oy + 252.0f, hint, family, ui::kDim);
+    // A lit row's own hint takes the keys' place, as on the Gameplay page (#399).
+    const std::string hint = page.capturing           ? "PRESS A BUTTON   " + start + " cancel"
+                             : !page.row_hint.empty() ? page.row_hint
+                             : ui::tips()             ? keys
+                                                      : std::string();
+    // Below the last of the rows (21 since the stick layout's, #399), inside the panel.
+    prompt_centred(r, w * 0.5f, oy + 257.0f, hint, family, ui::kDim);
 }
 
 void draw_pad_offer(SDL_Renderer* r, PadFamily f, const std::string& pad, int view_w, int view_h) {
