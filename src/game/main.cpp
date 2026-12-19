@@ -260,6 +260,7 @@ struct Options {
     float runway_s = 0.0f;             // --runway S: start with it closed
     bool runway_once = false;          // --runway once: shut until the wave's clear (#361 mock-up)
     bool tips_off = false;             // --tips off: Navigation Tips off, for a shot (#358)
+    bool targeting_off = false;        // --targeting off: the Targeting Aid off, for a shot (#394)
     float intro_s = -1.0f;             // --intro S: a shot S seconds into the mission intro
     bool sos = false;                  // --sos: call it at the start
     bool hold_fire = false;            // --shot: hold the guns
@@ -536,6 +537,13 @@ int parse_options(int argc, char** argv, Options& out) {
                 return 2;
             }
             out.tips_off = std::strcmp(argv[i], "off") == 0;
+        } else if (std::strcmp(argv[i], "--targeting") == 0 && has_value) {
+            ++i;
+            if (std::strcmp(argv[i], "off") != 0 && std::strcmp(argv[i], "on") != 0) {
+                std::fprintf(stderr, "--targeting takes on or off\n");
+                return 2;
+            }
+            out.targeting_off = std::strcmp(argv[i], "off") == 0;
         } else if (std::strcmp(argv[i], "--sos") == 0) {
             out.sos = true;
         } else if (std::strcmp(argv[i], "--range") == 0 && has_value) {
@@ -1581,11 +1589,8 @@ void draw_target_bracket(SDL_Renderer* r, const ViewXf& xf, const Body& b, bool 
     const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
     const float half = bracket_half(xf, b);
     const float arm = std::max(3.0f, half * 0.4f);
-    if (holding) {
-        SDL_SetRenderDrawColor(r, 240, 188, 60, 255); // the gauge's amber
-    } else {
-        SDL_SetRenderDrawColor(r, 255, 255, 255, 220);
-    }
+    const SDL_Color c = sdl_colour(holding ? kTargetingGold : kTargetingWhite);
+    SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
     for (const float sx : {-1.0f, 1.0f}) {
         for (const float sy : {-1.0f, 1.0f}) {
             const float x = std::round(at.x + sx * half);
@@ -1603,12 +1608,13 @@ void draw_target_bracket(SDL_Renderer* r, const ViewXf& xf, const Body& b, bool 
 void draw_height_aid(SDL_Renderer* r, const ViewXf& xf, const Body& b, const ChevronPlace& mark,
                      SDL_Color c) {
     const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
-    const float half = std::round(bracket_half(xf, b));
-    const float cx = std::round(at.x);
+    const float half = bracket_half(xf, b);
+    // Rounded as the bracket's corners are, so the ends of the travel meet them exactly.
     const float cy = std::round(at.y - mark.share * half); // up the view is up its sides
     SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
     for (const float sx : {-1.0f, 1.0f}) {
-        const float tip = cx + sx * (half + 2.0f); // a pixel clear of the bracket's side
+        // A pixel clear of the bracket's side.
+        const float tip = std::round(at.x + sx * half) + sx * 2.0f;
         if (mark.level) {
             const SDL_FRect bar{sx < 0.0f ? tip - 3.0f : tip, cy, 4.0f, 1.0f};
             SDL_RenderFillRect(r, &bar);
@@ -2608,6 +2614,9 @@ int main(int argc, char** argv) {
         }
         if (opts.tips_off) {
             settings.nav_tips = false;
+        }
+        if (opts.targeting_off) {
+            settings.targeting = false;
         }
         Menu menu;
         menu.home = nation;

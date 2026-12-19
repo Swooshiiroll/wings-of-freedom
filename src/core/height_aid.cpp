@@ -73,7 +73,7 @@ Colour height_aid_colour(int side, bool level) noexcept {
     if (side >= kPlayerArrows) {
         return player_colour(side - kPlayerArrows);
     }
-    return level ? kHeightAidGold : kHeightAidWhite;
+    return level ? kTargetingGold : kTargetingWhite;
 }
 
 } // namespace wof

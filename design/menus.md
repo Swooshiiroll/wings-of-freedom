@@ -112,13 +112,14 @@ Back from any of its pages returns to Options on that page's row.
 ### Gameplay settings
 
 The settings that change how the game plays, under the owner's names. Each row keeps its old
-value, hint and `settings.txt` key.
+value, hint and `settings.txt` key (the Targeting Aid's hint names its height chevrons since
+#394).
 
 | Row (was) | Choices (default first) |
 |---|---|
 | Auto-Leveling (Auto-leveling) | On, Assisted, Assist + Glide, Off; Joystick Rel. too with a pad (`controller.md`) |
 | Aiming Tolerance (Your gun aim) | Loose, Tight, Auto-aim (Forgiving and Strict before #361) |
-| Targeting Aid | On, Off |
+| Targeting Aid | On, Off (the gauge, its bracket and the height chevrons, #394) |
 | Target Assistance (Auto-targeting) | Off, Slight, Hard; fixed while the Targeting Aid is off |
 | Cockpit Damage | Full, Looks only, Off |
 | Navigation Tips (new) | On, Off |

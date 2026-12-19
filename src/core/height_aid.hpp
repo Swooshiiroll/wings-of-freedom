@@ -43,10 +43,13 @@ struct ChevronPlace {
 // Whether a practice drone is within your guns' reach (it gets an enemy's chevrons).
 [[nodiscard]] bool drone_in_reach(const Rules& rules, const Body& self, const Target& t) noexcept;
 
+// The targeting aid's two colours: its bracket's white, and amber while auto-targeting holds;
+// a target's chevrons share them.
+inline constexpr Colour kTargetingWhite = rgb(255, 255, 255, 220);
+inline constexpr Colour kTargetingGold = rgb(240, 188, 60);
+
 // The chevrons' colour for a side: an enemy's white, gold when level; an escort's green and a
 // teammate's own colour (core/mp_screens.hpp), level or not.
-inline constexpr Colour kHeightAidWhite = rgb(255, 255, 255, 220); // as the target bracket
-inline constexpr Colour kHeightAidGold = rgb(240, 188, 60);        // the bracket's amber
 [[nodiscard]] Colour height_aid_colour(int side, bool level) noexcept;
 
 } // namespace wof

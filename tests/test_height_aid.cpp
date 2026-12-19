@@ -150,8 +150,8 @@ TEST_CASE("Practice drones in your guns' reach get an enemy's chevrons") {
 }
 
 TEST_CASE("The chevrons are white for a target, gold when level; a friend's never gold") {
-    CHECK(height_aid_colour(kEnemyArrows, false) == kHeightAidWhite);
-    CHECK(height_aid_colour(kEnemyArrows, true) == kHeightAidGold);
+    CHECK(height_aid_colour(kEnemyArrows, false) == kTargetingWhite);
+    CHECK(height_aid_colour(kEnemyArrows, true) == kTargetingGold);
     CHECK(height_aid_colour(kEscortArrows, false) == kEscortArrow);
     CHECK(height_aid_colour(kEscortArrows, true) == kEscortArrow);
     for (int seat = 0; seat < 8; ++seat) {

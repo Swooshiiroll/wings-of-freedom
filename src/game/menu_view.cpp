@@ -278,11 +278,10 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
             const std::optional<PadButton> next = pad_button_of(s.pad, Action::NextTarget);
             // The dial, and the height chevrons on the planes near you (#394).
             if (!ui::prompting()) {
-                return "A dial and height chevrons to line up (T: next)";
+                return "A dial and height chevrons (T: next)";
             }
-            return next ? std::string("A dial and height chevrons to line up (") +
-                              pad_token(*next) + ": next)"
-                        : std::string("A dial and height chevrons to line up");
+            return next ? std::string("A dial and height chevrons (") + pad_token(*next) + ": next)"
+                        : std::string("A dial and height chevrons");
         }
         case kGameplayAssistance:
             return !s.targeting ? "Turn the targeting aid on to use it"
