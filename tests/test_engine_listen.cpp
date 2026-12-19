@@ -62,22 +62,26 @@ struct Rig {
         body.fill(-1);
     }
 
-    // The view following body `who`, 640 view pixels wide.
-    [[nodiscard]] Listener listener(int who) const {
-        const Body& b = bodies[static_cast<std::size_t>(who)];
+    // Your plane `you`, and the view following body `eye`, 640 view pixels wide.
+    [[nodiscard]] Listener listener(int eye, int you = 0) const {
+        const Body& b = bodies[static_cast<std::size_t>(eye)];
         Listener l;
-        l.body = who;
+        l.you = you;
+        l.eye = eye;
         l.xf = make_view(to_screen(b.x, b.y, b.z), b.z, 600.0f, 0.25f, 640, 360);
         l.view_w = 640.0f;
         return l;
     }
 
-    std::vector<EngineAction> frame(int who = 0) {
+    std::vector<EngineAction> plan(const Listener& l) {
         std::vector<EngineAction> out;
-        listen.plan(bodies, rules, listener(who), recipes, p, out);
+        listen.plan(bodies, rules, l, recipes, p, out);
         carry_out(out);
         return out;
     }
+
+    // A frame with the view following `eye` (your plane, 0, unless you watch someone else).
+    std::vector<EngineAction> frame(int eye = 0, int you = 0) { return plan(listener(eye, you)); }
 
     void carry_out(const std::vector<EngineAction>& out) {
         for (const EngineAction& a : out) {
@@ -525,26 +529,187 @@ TEST_CASE("A voice starts again when its plane's engine or recipe changes, and s
     CHECK(rig.listen.voices()[0].on == false);
 }
 
-TEST_CASE("Watching a teammate: you hear from their cockpit, your own plane by distance") {
+TEST_CASE("You hear from your cockpit while the view follows your plane flying with its engine "
+          "running, and from the camera at any other time") {
+    const SoundParams p;
+    std::vector<Body> bodies;
+    bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f)); // you
+    bodies.push_back(flying(PlaneId::Hurricane1, 400.0f, 300.0f, 120.0f, 90.0f, 250.0f));
+    const auto ear = [&](int eye) {
+        Listener l;
+        l.you = 0;
+        l.eye = eye;
+        return ear_of(bodies, l, p);
+    };
+    const auto hears_from = [](const Ear& e, const SoundPoint& s) {
+        return e.at.x == s.x && e.at.y == s.y && e.at.z == s.z && e.at.vx == s.vx &&
+               e.at.vy == s.vy && e.at.vz == s.vz;
+    };
+
+    // Flying with your engine running: your cockpit, your engine the bed.
+    Ear e = ear(0);
+    CHECK(e.from == HearFrom::Cockpit);
+    CHECK(e.bed == 0);
+    CHECK(hears_from(e, body_point(bodies[0], p)));
+    // Going down with the engine still turning: still the cockpit, until it stops or hits.
+    bodies[0].damage.going_down = true;
+    bodies[0].damage.course_deg = 0.0f;
+    bodies[0].damage.dive_deg = -45.0f;
+    CHECK(ear(0).from == HearFrom::Cockpit);
+    CHECK(ear(0).bed == 0);
+    // Its engine stopped as it falls: the camera, riding down with it, and no bed.
+    bodies[0].engine_on = false;
+    e = ear(0);
+    CHECK(e.from == HearFrom::Camera);
+    CHECK(e.bed == -1);
+    CHECK(hears_from(e, body_point(bodies[0], p)));
+    CHECK(e.at.vz < 0.0f);
+    // Down in singleplayer: the camera on your plane where it fell, still.
+    bodies[0].outcome = Outcome::Crashed;
+    e = ear(0);
+    CHECK(e.from == HearFrom::Camera);
+    CHECK(e.bed == -1);
+    CHECK(hears_from(e, SoundPoint{0.0f, 0.0f, 100.0f}));
+    // Landed at base in co-op (home over the line, its engine still on): the camera on your plane
+    // where it came home, still.
+    bodies[0] = flying(PlaneId::Spitfire9, 50.0f, -4.0f, 30.0f, 180.0f, 200.0f);
+    bodies[0].outcome = Outcome::ReturnedHome;
+    e = ear(0);
+    CHECK(e.from == HearFrom::Camera);
+    CHECK(e.bed == -1);
+    CHECK(hears_from(e, SoundPoint{50.0f, -4.0f, 30.0f}));
+    // Down and watching a teammate: the camera riding with them, at their place and speed.
+    bodies[0].outcome = Outcome::Crashed;
+    e = ear(1);
+    CHECK(e.from == HearFrom::Camera);
+    CHECK(e.bed == -1);
+    CHECK(hears_from(e, body_point(bodies[1], p)));
+    CHECK(e.at.vx == doctest::Approx(250.0f));
+    // The view on another plane is always the camera, whatever your own does.
+    bodies[0].outcome = Outcome::Flying;
+    bodies[0].engine_on = true;
+    CHECK(ear(1).from == HearFrom::Camera);
+    CHECK(ear(1).bed == -1);
+    // The view following no plane: nothing is heard.
+    CHECK(ear(-1).from == HearFrom::Nowhere);
+    CHECK(ear(2).from == HearFrom::Nowhere);
+}
+
+TEST_CASE("Watching a teammate: no bed; their engine is heard from the camera at full loudness, "
+          "and every other plane by its pan, falloff and Doppler from the camera") {
     Rig rig;
+    rig.p.own_engine = 1.5f; // the bed's gain: not the watched plane's
+    // You, down; your teammate 2,000 u east flying north at 200 u/s; an enemy 400 u ahead of them
+    // coming at them head-on at 250 u/s; another 150 u west of them, near nothing of yours.
     rig.bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f));
-    rig.bodies.push_back(flying(PlaneId::Hurricane1, 400.0f, 0.0f, 100.0f, 0.0f, 200.0f));
-    rig.bodies[0].outcome = Outcome::Crashed; // you're down
-    (void)rig.frame(1);
-    CHECK(rig.slot_of(0) < 0);
+    rig.bodies[0].outcome = Outcome::Crashed;
+    rig.bodies.push_back(flying(PlaneId::Hurricane1, 2000.0f, 0.0f, 100.0f, 0.0f, 200.0f));
+    rig.bodies.push_back(flying(PlaneId::Bf109E3, 2000.0f, 400.0f, 100.0f, 180.0f, 250.0f));
+    rig.bodies.push_back(flying(PlaneId::Bf109E3, 1850.0f, 0.0f, 100.0f, 0.0f, 200.0f));
+    const Listener watching = rig.listener(1);
+    std::vector<EngineAction> out = rig.plan(watching);
+    CHECK(count_kind(out, EngineAction::Kind::Start) == 3);
+    CHECK(rig.slot_of(0) < 0); // your wreck: nothing
     REQUIRE(rig.slot_of(1) >= 0);
-    CHECK(rig.of(1).gain == doctest::Approx(0.4f));
-    CHECK(rig.of(1).pan == 0.0f);
-    // Back in the air, watched from your own plane again: theirs by distance, yours the bed.
-    rig.bodies[0].outcome = Outcome::Flying;
-    (void)rig.frame(0);
-    CHECK(rig.of(1).gain == doctest::Approx(0.5f));
-    CHECK(rig.of(1).pan > 0.5f);
-    CHECK(rig.of(0).gain == doctest::Approx(0.4f));
+    REQUIRE(rig.slot_of(2) >= 0);
+    REQUIRE(rig.slot_of(3) >= 0);
+    const SoundPoint camera = body_point(rig.bodies[1], rig.p);
+
+    // The teammate: like any other plane from the camera riding with them, so at full loudness
+    // (not own_engine's), by its place on the view, and with no Doppler (they move together).
+    const VoiceParams& mate = rig.of(1);
+    CHECK(mate.gain == 1.0f);
+    CHECK(mate.pitch == 1.0f);
+    CHECK(mate.pan == doctest::Approx(sound_pan(watching.xf.at(2000.0f, 0.0f, 100.0f).x,
+                                                watching.view_w, rig.p)));
+    CHECK(std::abs(mate.pan) < 0.01f); // the view is on it
+    CHECK(mate.engine ==
+          engine_tune(engine_sound(PlaneId::Hurricane1, Outfit{}), rig.recipe, rig.p.twin_detune));
+
+    // Head-on, 400 u from the camera: half as loud, and its pitch up by both closing speeds (the
+    // camera's 200 u/s at the teammate's speed and its own 250), Doppler at half strength.
+    const VoiceParams& ahead = rig.of(2);
+    CHECK(ahead.gain == doctest::Approx(0.5f));
+    CHECK(ahead.pitch == doctest::Approx((488.0f + 100.0f) / (488.0f - 125.0f)).epsilon(0.002));
+    CHECK(ahead.pitch ==
+          doctest::Approx(doppler_ratio(camera, body_point(rig.bodies[2], rig.p), rig.p)));
+    // 150 u west of the camera (1,850 u from your wreck): measured from the camera, and to the
+    // left on the view.
+    const VoiceParams& west = rig.of(3);
+    CHECK(west.gain == doctest::Approx(400.0f / 550.0f));
+    CHECK(west.pan < -0.4f);
+    CHECK(west.pan == doctest::Approx(sound_pan(watching.xf.at(1850.0f, 0.0f, 100.0f).x,
+                                                watching.view_w, rig.p)));
+    CHECK(west.pitch ==
+          doctest::Approx(doppler_ratio(camera, body_point(rig.bodies[3], rig.p), rig.p)));
+
+    // The watched plane pans by where the view draws it: with the view 100 u east of it, it's
+    // heard to the left, still at full loudness.
+    Listener shifted = watching;
+    shifted.xf = make_view(to_screen(2100.0f, 0.0f, 100.0f), 100.0f, 600.0f, 0.25f, 640, 360);
+    out = rig.plan(shifted);
+    CHECK(count_kind(out, EngineAction::Kind::Set, 1) == 1);
+    CHECK(rig.of(1).pan < -0.3f);
+    CHECK(rig.of(1).pan == doctest::Approx(sound_pan(shifted.xf.at(2000.0f, 0.0f, 100.0f).x,
+                                                     shifted.view_w, rig.p)));
+    CHECK(rig.of(1).gain == 1.0f);
+
+    // From the camera the watched plane is one of engine_voices, the loudest: with one, only it.
+    rig.p.engine_voices = 1;
+    out = rig.frame(1);
+    CHECK(count_kind(out, EngineAction::Kind::Stop) == 2);
+    CHECK(rig.playing() == 1);
+    CHECK(rig.slot_of(1) >= 0);
+
     // No plane to listen from: nothing.
-    std::vector<EngineAction> out;
     Listener none;
-    rig.listen.plan(rig.bodies, rig.rules, none, rig.recipes, rig.p, out);
-    rig.carry_out(out);
+    (void)rig.plan(none);
     CHECK(rig.playing() == 0);
+}
+
+TEST_CASE("Going down and back: the bed stops, the teammate watched carries on from the camera, "
+          "and the cockpit comes back with the respawn") {
+    Rig rig;
+    rig.bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f));    // you
+    rig.bodies.push_back(flying(PlaneId::Hurricane1, 400.0f, 0.0f, 100.0f, 0.0f, 200.0f)); // mate
+    rig.bodies.push_back(flying(PlaneId::Spitfire9, 800.0f, 0.0f, 100.0f, 0.0f, 200.0f));  // mate
+    (void)rig.frame();
+    REQUIRE(rig.slot_of(0) >= 0);
+    CHECK(rig.of(0).gain == doctest::Approx(0.4f)); // the bed
+    CHECK(rig.of(1).gain == doctest::Approx(0.5f)); // 400 u east, to the right
+    CHECK(rig.of(1).pan > 0.5f);
+    const int mate_slot = rig.slot_of(1);
+
+    // You crash, and the view goes to the nearer teammate: your bed stops, theirs carries on in
+    // its voice, now at full loudness from the camera; the other is heard 400 u from it.
+    rig.bodies[0].outcome = Outcome::Crashed;
+    std::vector<EngineAction> out = rig.frame(1);
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 0) == 1);
+    CHECK(count_kind(out, EngineAction::Kind::Start) == 0);
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 1) == 0);
+    CHECK(count_kind(out, EngineAction::Kind::Set, 1) == 1);
+    CHECK(rig.slot_of(0) < 0);
+    CHECK(rig.slot_of(1) == mate_slot);
+    CHECK(rig.of(1).gain == 1.0f);
+    CHECK(std::abs(rig.of(1).pan) < 0.01f);
+    CHECK(rig.of(2).gain == doctest::Approx(0.5f));
+    CHECK(rig.of(2).pan > 0.5f);
+
+    // Watching the other (Left and Right): each heard from the camera on it.
+    out = rig.frame(2);
+    CHECK(count_kind(out, EngineAction::Kind::Start) == 0);
+    CHECK(count_kind(out, EngineAction::Kind::Stop) == 0);
+    CHECK(rig.of(2).gain == 1.0f);
+    CHECK(rig.of(1).gain == doctest::Approx(0.5f));
+    CHECK(rig.of(1).pan < -0.5f); // west of it
+
+    // Respawned, the view back on your plane: your cockpit and the bed again; theirs by distance.
+    rig.bodies[0].outcome = Outcome::Flying;
+    out = rig.frame(0);
+    CHECK(count_kind(out, EngineAction::Kind::Start, 0) == 1);
+    CHECK(count_kind(out, EngineAction::Kind::Start) == 1);
+    CHECK(rig.of(0).gain == doctest::Approx(0.4f));
+    CHECK(rig.of(0).pan == 0.0f);
+    CHECK(rig.of(1).gain == doctest::Approx(0.5f));
+    CHECK(rig.of(2).gain == doctest::Approx(400.0f / 1200.0f));
 }

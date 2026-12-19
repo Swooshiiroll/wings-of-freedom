@@ -28,7 +28,9 @@ class EngineSounds {
     EngineSounds();
 
     // Once a frame while a flight shows (the battle, the training range, the run's opening, a
-    // network game): `bodies` as the view draws them, `listener` the plane the view follows.
+    // network game): `bodies` as the view draws them, `listener` your plane and the plane the view
+    // follows (core/engine_listen.hpp, ear_of: your cockpit while the view follows your plane
+    // flying with its engine running, else the camera, with no bed).
     void update(Audio* audio, const SoundLibrary& library, std::span<const Body> bodies,
                 const Rules& rules, const Listener& listener, const SoundParams& p);
     // No flight under the screen (the title, the hangar, the save slots): every engine stops.

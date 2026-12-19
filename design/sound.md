@@ -132,11 +132,37 @@ Every plane's engine is heard in flight (`core/engine_listen.*` plans it each fr
 unit-tested; `game/engine_sounds.*` plays the plan on `Audio`'s voices). It reads the world and the
 fits, and never changes them.
 
-- **The listener** is the plane the view follows (`main.cpp`'s `view_body`): yours, the seat's own
-  body in multiplayer; while you wait to respawn or to join, the teammate you watch; down in
-  singleplayer, your plane where it fell; landed, your plane at base. You hear from its cockpit:
-  its engine is the bed, and everything else is heard from where it is.
-- **Your own engine, the bed:** always there while the plane flies with its engine running, at
+- **The listener** is the local player's view (`ear_of`, from your plane and the plane the view
+  follows, `main.cpp`'s `view_body`). It hears from one of two places (owner, 2026-12-19):
+  - **Your cockpit,** while the view follows your own plane (the seat's own body in multiplayer)
+    and it flies with its engine running: your engine is the bed, and everything else is heard
+    from your plane, at its place and speed. Going down with the engine still turning counts: the
+    bed plays on until the engine stops or the plane hits the ground.
+  - **The camera,** at any other time: there's no bed, and every plane flying with its engine
+    running is heard as another plane, the one the view follows too. The camera rides with the
+    plane the view follows, at its place and its speed through the air (a wreck or a landed plane
+    is still). So that plane is heard at full loudness (gain 1, not `sound.own_engine`), panned by
+    where the view draws it, with no Doppler (they move together); every other plane's pan,
+    falloff and Doppler are measured from the camera, its speed counting toward the Doppler.
+- **Case by case:**
+  - **Flying** (singleplayer, co-op, the training range, the run's opening): your cockpit. In the
+    co-op opening the camera waits for the leader and glides to you, but your plane is flying with
+    its engine running, so it's still your cockpit, the others panned by where the view draws them.
+  - **Down in co-op, watching a teammate** (waiting to respawn, or a late joiner waiting to take
+    off; Left and Right switch): the camera on the teammate you watch, who is heard at full
+    loudness. Switching to another teammate moves the camera; a plane heard before and after keeps
+    its voice and is set to how it's heard now.
+  - **Waiting in co-op with no teammate in the air:** the view stays on your own plane (down, where
+    it fell), and so does the camera: no bed, the battle heard from there.
+  - **Down in singleplayer:** the camera on your plane where it fell. While it falls with its
+    engine stopped, the camera rides down with it (its fall in the Doppler); on the ground it's
+    still. No bed; the others are heard from there. The death screen then holds everything silent
+    (Pausing, below).
+  - **Landed at base in co-op:** the camera on your plane where it came home over the line, still;
+    no bed, and the battle goes on heard from there, by distance, under the base panel (a network
+    game never pauses). Opening the multiplayer Hangar stops every engine.
+  - **Landed in singleplayer:** the base panel holds everything silent (Pausing, below).
+- **Your own engine, the bed:** always there while you hear from your cockpit, at
   `sound.own_engine` (0.4), centred, with no falloff and no Doppler. It plays your fitted engine
   (`Rules::fits[body.fit]`, `engine_sound`) with its rpm factor, prop beat and twin beat, at your
   throttle's rpm share (`engine_share`). Kept under the action, so guns, hits and planes passing
@@ -153,7 +179,8 @@ fits, and never changes them.
 - **Which are heard:** of the planes flying with their engines running and in range, the nearest
   `sound.engine_voices` (8), so the loudest. Ranked by heard loudness; one already heard counts
   25% louder (2 dB), so two at nearly the same distance don't trade a voice back and forth; one not
-  yet heard starts only from 1/256 (-48 dB); equals go by body. Past `sound.voice_cap` the mixer
+  yet heard starts only from 1/256 (-48 dB); equals go by body. From the camera, the plane it rides
+  with is one of them (the loudest), as there's no bed on top. Past `sound.voice_cap` the mixer
   drops the quietest effect, as ever.
 - **Changes are sent** only when they've moved enough: the gain by 2%, the pan by 0.01, the pitch
   and rpm share by 0.1%, the tune at any change. Each frame costs a pass over the bodies (a

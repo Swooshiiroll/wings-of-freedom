@@ -7551,11 +7551,14 @@ int main(int argc, char** argv) {
                 drawn.push_back(i < previous.size() ? between(previous[i], world.bodies[i], alpha)
                                                     : world.bodies[i]);
             }
-            // The engines (#407): heard from the plane the view follows (yours, or the teammate
-            // you watch), as the view draws them; held while a menu holds the battle or a
-            // singleplayer world waits (the base panel, the death and end screens).
+            // The engines (#407): heard from your cockpit while the view follows your plane flying
+            // with its engine running; else from the camera, riding with the plane the view
+            // follows (the teammate you watch, your plane where it fell or landed), with no bed.
+            // As the view draws them; held while a menu holds the battle or a singleplayer world
+            // waits (the base panel, the death and end screens).
             hold_effects(held_still || waiting);
-            const Listener listener{static_cast<int>(eye_body), xf, static_cast<float>(area.w)};
+            const Listener listener{static_cast<int>(you), static_cast<int>(eye_body), xf,
+                                    static_cast<float>(area.w)};
             engine_sounds.update(sound_out, sound_library, drawn, tuning.rules, listener,
                                  tuning.sound);
             draw_scene(renderer, xf, world, shown, drawn, you, sprites, bomb_sprites, effects,

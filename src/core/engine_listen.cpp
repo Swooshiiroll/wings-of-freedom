@@ -51,6 +51,23 @@ bool engine_running(const Body& b) noexcept {
     return b.outcome == Outcome::Flying && b.engine_on;
 }
 
+Ear ear_of(std::span<const Body> bodies, const Listener& listener, const SoundParams& p) noexcept {
+    Ear ear;
+    const auto count = static_cast<int>(bodies.size());
+    if (listener.eye < 0 || listener.eye >= count) {
+        return ear;
+    }
+    const Body& eye = bodies[static_cast<std::size_t>(listener.eye)];
+    ear.at = body_point(eye, p);
+    if (listener.eye == listener.you && engine_running(eye)) {
+        ear.from = HearFrom::Cockpit;
+        ear.bed = listener.you;
+    } else {
+        ear.from = HearFrom::Camera;
+    }
+    return ear;
+}
+
 EngineSound body_engine(const Body& b, const Rules& rules) noexcept {
     const auto type = static_cast<PlaneId>(std::min<int>(b.type, kPlaneTypes - 1));
     if (b.fit >= 0) {
@@ -106,7 +123,7 @@ bool worth_sending(const VoiceParams& sent, const VoiceParams& now) noexcept {
            moved(sent.muffle_hz, now.muffle_hz, kPitchStep, 0.0f);
 }
 
-void choose_heard(std::span<const Body> bodies, int listener, const SoundPoint& at,
+void choose_heard(std::span<const Body> bodies, int bed, const SoundPoint& at,
                   std::span<const int> before, int cap, const SoundParams& p,
                   std::vector<HeardRank>& scratch, std::vector<int>& out) {
     out.clear();
@@ -117,7 +134,7 @@ void choose_heard(std::span<const Body> bodies, int listener, const SoundPoint& 
     for (std::size_t i = 0; i < bodies.size(); ++i) {
         const Body& b = bodies[i];
         const int body = static_cast<int>(i);
-        if (body == listener || !engine_running(b)) {
+        if (body == bed || !engine_running(b)) {
             continue;
         }
         const float gain = distance_gain(heard_distance(b.x - at.x, b.y - at.y, b.z - at.z, p), p);
@@ -160,25 +177,24 @@ void EngineListen::stop_all(std::vector<EngineAction>& out) {
 void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const Listener& listener,
                         const EngineRecipes& recipes, const SoundParams& p,
                         std::vector<EngineAction>& out) {
-    const int count = static_cast<int>(bodies.size());
-    const int you = listener.body >= 0 && listener.body < count ? listener.body : -1;
-    if (you < 0) {
+    const Ear ear = ear_of(bodies, listener, p);
+    if (ear.from == HearFrom::Nowhere) {
         stop_all(out);
         return;
     }
-    const SoundPoint at = body_point(bodies[static_cast<std::size_t>(you)], p);
 
-    // Who's heard now: the listener's own engine, the bed, then the others, loudest first.
+    // Who's heard now: your own engine, the bed (from the cockpit only), then the others, loudest
+    // first (from the camera, the plane it rides with among them).
     before_.clear();
     for (const Voice& v : voices_) {
-        if (v.on && v.body != you) {
+        if (v.on && v.body != ear.bed) {
             before_.push_back(v.body);
         }
     }
-    choose_heard(bodies, you, at, before_, std::clamp(p.engine_voices, 0, kMaxEngineVoices), p,
-                 ranked_, heard_);
-    if (engine_running(bodies[static_cast<std::size_t>(you)])) {
-        heard_.insert(heard_.begin(), you);
+    choose_heard(bodies, ear.bed, ear.at, before_, std::clamp(p.engine_voices, 0, kMaxEngineVoices),
+                 p, ranked_, heard_);
+    if (ear.bed >= 0) {
+        heard_.insert(heard_.begin(), ear.bed);
     }
 
     // Let go of those no longer heard, and those whose engine or recipe has changed (they start
@@ -227,9 +243,9 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
         }
         const Recipe& recipe = *recipes.recipe[static_cast<std::size_t>(key)];
         const EngineTune tune = engine_tune(engine, recipe, p.twin_detune);
-        const VoiceParams heard =
-            body == you ? own_engine_heard(b, tune, recipe, p)
-                        : engine_heard(b, at, listener.xf, listener.view_w, tune, recipe, p);
+        const VoiceParams heard = body == ear.bed ? own_engine_heard(b, tune, recipe, p)
+                                                  : engine_heard(b, ear.at, listener.xf,
+                                                                 listener.view_w, tune, recipe, p);
         EngineAction a;
         a.slot = static_cast<int>(slot - voices_.begin());
         a.body = body;
