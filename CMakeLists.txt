@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.28)
 
 # The version line is read and written by tools/dev.sh (stack_get_version / stack_set_version):
 # keep "project(wings_of_freedom VERSION x.y.z" on one line.
-project(wings_of_freedom VERSION 0.1.0
+project(wings_of_freedom VERSION 0.1.1
   DESCRIPTION "A pixel-art isometric air-combat game"
   LANGUAGES C CXX)
 
