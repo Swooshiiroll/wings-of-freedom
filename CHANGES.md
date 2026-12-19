@@ -8,7 +8,7 @@ changes the game adds a line under Unreleased.
 
 ## [0.1.1-1] - 2026-12-19
 
-- The RUNWAY CLOSED warning that pops up as you head back to base shows your pad's SOS button again, in place of a broken box, when you're playing with a pad.
+- With a pad, the RUNWAY CLOSED warning that pops up as you head back to base now shows your pad's SOS button, in place of a broken box.
 
 ## [0.1.1] - 2026-12-19
 
