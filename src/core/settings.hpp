@@ -129,6 +129,10 @@ struct PadSettings {
 bool bind_pad(PadSettings& pad, Action a, PadButton b) noexcept;
 void clear_pad(PadSettings& pad, Action a) noexcept;
 
+// A volume's step and its top (Options, Audio: a 10-block bar, owner 2026-12-19).
+inline constexpr int kVolumeStep = 10;
+inline constexpr int kVolumeMax = 100;
+
 struct Settings {
     AutoLevel auto_level = AutoLevel::On; // the keyboard's choice, the one saved
     // With your pad connected, the auto-leveling in use (#325): Joystick Relative from each
@@ -150,6 +154,13 @@ struct Settings {
     bool vsync = true;
     bool needle_wag = true; // the dashboard's needles wag (design/dashboard.md)
     bool nav_tips = true;   // the menus' key-prompt lines (Navigation Tips, #358)
+    // Options, Audio (#210, design/sound.md): each volume 0 to 100 in steps of kVolumeStep (owner,
+    // 2026-12-19).
+    int master_volume = 100;
+    int effects_volume = 100;
+    int music_volume = 70;
+    bool mute = false;
+    bool quiet_in_background = true; // silent while the game's window isn't focused
     KeyBindings keys = default_keys();
     PadSettings pad;
 

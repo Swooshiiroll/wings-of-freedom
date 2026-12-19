@@ -101,8 +101,7 @@ Grouped with the owner on 2026-12-13 (#358). **Options**, from the title, the pa
 end menu, has five rows:
 
 1. **Display...** (below).
-2. **Audio...**: greyed and can't be chosen until the sound arrives (#210), whose page is named
-   Audio. Up/Down skip it and the mouse can't light it.
+2. **Audio...**: the volumes and the sound board (below, #210).
 3. **Controls...**: the keys and the pad, on two tabs (below).
 4. **Gameplay...**: the Gameplay settings page (below).
 5. **Back**.
@@ -138,6 +137,27 @@ RULES; settings.txt keeps their keys, which a slot from before them reads once.)
   binding's wait. The slot list has no bottom line; its dialogs keep their `ENTER: OK   ESC:
   CANCEL`, as the dialog's buttons. It's saved as `navigation_tips = on|off` in `settings.txt`; a
   file without it reads On.
+
+### Audio
+
+Settled with the owner on 2026-12-19 (#210, `sound.md`).
+
+| Row | Choices (default first) |
+|---|---|
+| Master | A 10-block bar, `< ■■■■■■■■■■ >`: 0 to 100% in steps of 10. Default 100 |
+| Effects | The same. Default 100 |
+| Music | The same. Default 70 |
+| Mute | Off, On. While it's on, the three volumes are dimmed, have no arrows and stay put |
+| Quiet in Background | On, Off: silent while the game's window isn't the one in use |
+| Sound Board... | Test builds only (pre, alpha and dev; never a stable or a fix): opens the sound board |
+
+- **The bars** step one block per Left/Right (held, they repeat) and stop at either end; Select
+  steps up, and a click on `<` steps down. They're drawn as blocks between the arrows.
+- **No mute key:** muting is this row only (owner).
+- **Saved** in `settings.txt` as `master_volume`, `effects_volume` and `music_volume` (0-100; a
+  value between steps goes to the nearest), `mute = on|off` and `quiet_in_background = on|off`. A
+  file from before them reads the defaults.
+- **Without the Sound Board row,** Back moves up into its place.
 
 ### Controls
 
@@ -186,8 +206,8 @@ Controls page.
 title|slots|modes|hangar|training-hangar` with `--shot` saves those screens (`--menu display` for
 Display, over the flight); `slots` shows a sample list (nothing lit), `slots-pick` the same with a
 slot lit, and `slots-name`, `slots-older`, `slots-newer` and `slots-delete` open that dialog over
-it (lighting the slot the dialog is about). `--menu options`, `gameplay`, `controls` and
-`controller` show Options, the Gameplay settings and the two Controls tabs over the flight
+it (lighting the slot the dialog is about). `--menu options`, `audio`, `gameplay`, `controls` and
+`controller` show Options, Audio, the Gameplay settings and the two Controls tabs over the flight
 (`--pad xbox|ps|steam|steam2015|deck` shows that pad's prompts). `--zoom close|medium|far` sets the play
 area; a shot is composed as on a 1080p screen. `--game-dir DIR` keeps the save slots and
 `settings.txt` in DIR instead of the game directory.

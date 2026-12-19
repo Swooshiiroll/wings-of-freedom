@@ -509,6 +509,11 @@ std::string to_settings(const Settings& s) {
     out += std::string("vsync = ") + (s.vsync ? "on" : "off") + "\n";
     out += std::string("needle_wag = ") + (s.needle_wag ? "on" : "off") + "\n";
     out += std::string("navigation_tips = ") + (s.nav_tips ? "on" : "off") + "\n";
+    out += "master_volume = " + std::to_string(s.master_volume) + "\n";
+    out += "effects_volume = " + std::to_string(s.effects_volume) + "\n";
+    out += "music_volume = " + std::to_string(s.music_volume) + "\n";
+    out += std::string("mute = ") + (s.mute ? "on" : "off") + "\n";
+    out += std::string("quiet_in_background = ") + (s.quiet_in_background ? "on" : "off") + "\n";
     out += std::string("nation = ") + nation_word(s.nation) + "\n";
     out += range_lines(s.range);
     out += std::string("pad_invert = ") + (s.pad.invert ? "on" : "off") + "\n";
@@ -578,6 +583,16 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             ok = parse_switch(value, s.needle_wag);
         } else if (key == "navigation_tips") {
             ok = parse_switch(value, s.nav_tips);
+        } else if (key == "master_volume" || key == "effects_volume" || key == "music_volume") {
+            int& set = key == "master_volume"    ? s.master_volume
+                       : key == "effects_volume" ? s.effects_volume
+                                                 : s.music_volume;
+            ok = parse_count(value, kVolumeMax, set);
+            set = (set + kVolumeStep / 2) / kVolumeStep * kVolumeStep; // onto the bar's steps
+        } else if (key == "mute") {
+            ok = parse_switch(value, s.mute);
+        } else if (key == "quiet_in_background") {
+            ok = parse_switch(value, s.quiet_in_background);
         } else if (key == "panel_size") {
             ok = true; // the size option of before the pixel dashboard: ignored
         } else if (key == "nation") {

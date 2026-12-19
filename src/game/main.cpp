@@ -32,7 +32,7 @@
 //     --wreck-plane ID  developer tool: --wrecks lays that plane's crash sites, any plane by
 //                     its --plane id, bombers too (b10b, he111b, b6a, do23g)
 //     --menu PAGE     developer tool: start with a menu page open (pause, options, display,
-//     gameplay, controls or controller: the Controls page's two tabs), or
+//     audio, gameplay, controls or controller: the Controls page's two tabs), or
 //                     with --shot, hangar: the hangar; end: a run just ended (#234); slots: the
 //                     save slots with a sample list (slots-pick has a slot lit; slots-name,
 //                     -older, -newer or -delete have that dialog open)
@@ -187,6 +187,7 @@
 #include "core/units.hpp"
 #include "core/unlocks.hpp"
 #include "core/upgrades.hpp"
+#include "core/version.hpp"
 #include "core/view.hpp"
 #include "core/view_xf.hpp"
 #include "core/weapons.hpp"
@@ -631,6 +632,7 @@ int parse_options(int argc, char** argv, Options& out) {
                        : page == "controls"   ? MenuPage::Controls
                        : page == "controller" ? MenuPage::Controller
                        : page == "display"    ? MenuPage::Display
+                       : page == "audio"      ? MenuPage::Audio
                        : page == "gameplay"   ? MenuPage::Gameplay
                        : page == "training"   ? MenuPage::Training
                        : page == "upgrades"   ? MenuPage::Training
@@ -642,7 +644,7 @@ int parse_options(int argc, char** argv, Options& out) {
                 !out.show_mp) {
                 std::fprintf(stderr,
                              "--menu takes title, slots, single, modes, showcase, showcase-looks, "
-                             "pause, options, display, gameplay, controls, controller, "
+                             "pause, options, display, audio, gameplay, controls, controller, "
                              "hangar, fitting, fits, training-hangar, training, upgrades, base, "
                              "shop, end, mp-name, mp, mp-host, mp-join, mp-password, "
                              "mp-refused, mp-lobby, scoreboard, spectate, mp-base, mp-base-sos, "
@@ -828,7 +830,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--targets] [--wave N] [--host [PORT] [--players N] [--lobby] [--coop "
                          "NAME] | --join "
                          "ADDRESS[:PORT]] [--ready] [--name NAME] "
-                         "[--password P] [--menu pause|options|controls|controller|gameplay] "
+                         "[--password P] [--menu pause|options|audio|controls|controller|gameplay] "
                          "[--fire] [--bomb] "
                          "[--wrecks AGE] [--wreck-plane ID] "
                          "[--nation us|de|uk] [--plane ID] [--fits LIST] [--points N] "
@@ -2669,8 +2671,15 @@ int main(int argc, char** argv) {
         if (opts.has_stick_layout) {
             settings.pad.layout = opts.stick_layout;
         }
+        // A test build (pre, alpha or dev) has the sound board on Options > Audio (#210); a stable
+        // or a fix never does.
+        const bool test_build = [] {
+            Version v;
+            return parse_version(WOF_BUILD, v) && release_type(v) == ReleaseType::Test;
+        }();
         Menu menu;
         menu.home = nation;
+        menu.test_build = test_build;
         if (opts.menu != MenuPage::Closed) {
             open_menu(menu);
             menu.page = opts.menu;
@@ -4745,6 +4754,7 @@ int main(int argc, char** argv) {
             training = false;
             menu = Menu{};
             menu.home = nation;
+            menu.test_build = test_build;
             open_training_screen();
         };
         const auto to_title = [&]() {
@@ -4753,6 +4763,7 @@ int main(int argc, char** argv) {
             training = false;
             menu = Menu{};
             menu.home = nation;
+            menu.test_build = test_build;
             // Inside a save, Main menu and Quit come back to its Singleplayer Menu (#310).
             front = inside_save ? single_menu() : Front{};
         };
