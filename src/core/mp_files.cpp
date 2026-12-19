@@ -453,8 +453,7 @@ bool hangar_change_from_vault(Progress& save, const Progress& wanted, const Pric
     return true;
 }
 
-bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared, bool looks,
-                    int* vault) {
+bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared, int* vault) {
     const auto i = static_cast<std::size_t>(seat);
     if (seat < 0 || i >= w.seats.size() || i >= w.bodies.size()) {
         return false;
@@ -475,7 +474,7 @@ bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared,
         }
     }
     const int step = line_step(flown);
-    if (looks && s.state == SeatState::Flying && step >= 0 && has_looks(flown) &&
+    if (s.state == SeatState::Flying && step >= 0 && has_looks(flown) &&
         !plane_type(flown).secret) {
         PlaneProgress& p = n.planes[static_cast<std::size_t>(step)];
         const PlaneProgress before = p;

@@ -26,7 +26,8 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   - singleplayer's GAME RULES page, opened from the campaign plane screen;
   - bots in Co-op Escalation, and in Versus free-for-all when it comes (phase 3);
   - renaming the aim rules Loose and Tight everywhere;
-  - **Red-Settings:** easier choices shown in red, and the looks earned only without them.
+  - ~~Red-Settings~~ (easier choices shown in red, the looks earned only without them): removed by
+    the owner on 2026-12-18 (#389). The looks are earned under any rules.
 - **Out:**
   - bots in singleplayer;
   - changing the rules during a battle (owner: lobby only);
@@ -64,7 +65,7 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 
 - **Multiplayer** (owner): a **GAME RULES** button in the lobby.
   - The host changes the rules there **between battles**, without closing the lobby. Players
-    open it to read: for them every row is shown, red values included, but can't be changed
+    open it to read: for them every row is shown, but can't be changed
     (owner).
   - The rules can't be changed during a battle (owner).
   - **Fixed per co-op save** (owner, 2026-12-15; `coop_saves.md`): a Co-op Escalation game is a
@@ -101,7 +102,7 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     kill value, goes), off → None.
   - A change to a rule clears everyone's Ready and stops the countdown, so nobody starts under
     rules they haven't seen. The lobby's settings panel shows a short summary of the rules (owner):
-    only the rules changed from their defaults, red values in red; DEFAULT RULES when none is;
+    only the rules changed from their defaults; DEFAULT RULES when none is;
     and past the panel's lines, + N MORE (owner).
 - **Singleplayer** (owner): below, Singleplayer's page.
 
@@ -121,8 +122,7 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 - **One style for both pages** (owner, from the step-1 mock-ups): a large framed panel over the
   screen it opens from (the lobby, or the campaign plane screen), shaded behind. With Navigation
   Tips off the list also takes the key line's room.
-- **Red-Settings** (owner): each choice in the Red column of the table in Red-Settings and the
-  looks (below) shows its value in red.
+- Every choice is drawn alike: no value shows in red (Red-Settings removed, owner 2026-12-18, #389).
 
 ### Gameplay
 
@@ -166,7 +166,7 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   - **Today's third choice for the enemy, Auto-aim, goes:** the owner's list has only Loose and
     Tight. A kept `enemy_aim = auto` (`settings.txt`) or `host.enemy_aim = auto`
     (`multiplayer.txt`) reads as Loose (owner): auto-aimed rounds are tested with the forgiving
-    band, and Tight would be a red choice.
+    band, and Tight would make the game easier.
 - **Player Aiming Tolerance:** None / Loose / Tight / User. Default: **User**.
   - The height rule for every player's own rounds.
   - **None:** auto-aim (owner): rounds angle toward the target's height, so no tolerance is
@@ -422,8 +422,8 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   - `settings.txt` **keeps carrying** `enemy_aim` and `mid_air_collisions`, though Options no
     longer shows them, so an older slot imports them whenever it's first opened, however late
     (owner). A save file is only touched when it's opened.
-  - A slot that comes in with Tight or Enemies Only shows them red and, its rules fixed at once,
-    keeps them: it earns no looks from then on (owner, 2026-12-15).
+  - A slot that comes in with Tight or Enemies Only keeps them, its rules fixed at once (owner,
+    2026-12-15). It still earns the looks (Red-Settings removed, #389).
   - A slot whose rules were written by v0.1.1-pre.18 or pre.19 (no lock mark) counts as fixed
     (owner, 2026-12-15).
 - **Training** keeps its own Rules page. Its runway and SOS keep today's numbers, and its enemy aim
@@ -431,42 +431,23 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 - **The multiplier alone:** a landing is everyone on the ground, so in singleplayer a landing
   resets it under every choice, as today; Persistent lasts until you land.
 
-### Red-Settings and the looks
+### The looks under any rules (Red-Settings removed)
 
-- **The looks** (owner): the Ace and Tour Complete looks (`paint_unlocks.md`) are earned only under
-  rules that are the defaults **or harder**, in singleplayer and multiplayer alike (owner). Any
-  choice in the table's Red column stops them for that run or game. Points and planes are earned
-  as usual under any rules. A red run sets no bests either (BEST n in the looks' goals; owner,
-  2026-12-15).
-- **Red-Settings** (owner): each choice in the table's Red column shows its value in **red**, on
-  both pages: the
-  lobby's GAME RULES (players reading it see the red too) and singleplayer's Rules page. Only the
-  value turns red; there's no notice line (owner).
-- **The red choices** (owner). Every other choice, the default's and harder ones, isn't red:
-
-  | Row | Red (easier: no looks) | Not red besides the default |
-  |---|---|---|
-  | Wave Scaling | 1:4, 1:2 | 2:1 |
-  | Enemy Aiming Tolerance | Tight | none |
-  | Collisions | Off, Enemies Only | none |
-  | Runway Usage, Runway Cooldown | Open; Cooldown under 2 min | Once; Cooldown over 2 min |
-  | SOS | Unlimited | Disabled, Once per Game, Once per Player (multiplayer) |
-  | Player Aiming Tolerance (multiplayer) | None (auto-aim) | Loose, Tight |
-  | Life Rule, Delay (multiplayer) | Instant; Time Delay under 10 s | Wave Clear, Permadeath; Delay over 10 s |
-  | Return Window (multiplayer) | over 30 s | 15 s |
-  | SOS Voting (multiplayer) | Open | none |
-  | SOS Window (multiplayer) | over 30 s | 15 s |
-
-- **A greyed row is never red** (owner): it doesn't apply, so its value can't make the game
-  easier. SOS Voting Open with SOS Disabled, for example, isn't red and doesn't stop the looks.
-- **Rows never red** (owner), whatever their choice: Enemy Nation(s), Enemy Fighting Style,
-  Friendly Fire, Penalty, Runway Time, Vote Timer, Points, Banks, Multiplier and Mult. Timer. (The
-  points rows can't matter: the looks count kills and waves, not points.)
-- **Bots never make a game red** (owner): they fill seats players would, and the waves grow with
-  them.
-- Under Player Aiming Tolerance User, each player's own Options choice, auto-aim included, doesn't
-  stop the looks, as in singleplayer: only the host forcing None on everyone is red. (This
-  follows from the owner's choice that User isn't red.)
+- **Removed (owner, 2026-12-18, #389):** Red-Settings is gone.
+  - No choice is drawn in red: not on the lobby's GAME RULES, not on singleplayer's Rules page,
+    and not in the lobby's summary.
+  - The Ace and Tour Complete looks (`paint_unlocks.md`) and the bests (BEST n in the looks' goals)
+    are earned under any game rules, in singleplayer and multiplayer alike, as points and planes
+    always were.
+- **History:** until #389, each choice easier than the defaults showed red and stopped the looks
+  and bests for that run or game (owner, 2026-12-14 and 2026-12-15). Those choices were:
+  - 1:4 or 1:2 waves;
+  - Tight enemy aim;
+  - Collisions Off or Enemies Only;
+  - an Open runway, or a Cooldown under 2 min;
+  - Unlimited SOS;
+  - in multiplayer: Player Aiming Tolerance None, an Instant life rule or a Time Delay under 10 s,
+    a Return Window or SOS Window over 30 s, and Open SOS voting.
 
 ### Aim rule names
 
@@ -771,8 +752,8 @@ The owner's rule (2026-12-14):
   option's choices.
 - **`menus.md`:** the campaign plane screen's Rules button; Options > Gameplay loses Enemy Aim and
   Collisions, and says Loose and Tight.
-- **`paint_unlocks.md`:** the looks need default or harder rules, in singleplayer and multiplayer
-  (Red-Settings).
+- **`paint_unlocks.md`:** the looks under any rules, in singleplayer and multiplayer (Red-Settings,
+  which needed default or harder rules, was removed: #389).
 - **`saves.md`:** each slot keeps its game rules (owner), which `saves.md` had left out ("per-slot
   settings" were out of its scope). The slot format changes: an older slot reads as the defaults,
   with Enemy Aim and Collisions from `settings.txt` (owner).
@@ -811,10 +792,9 @@ The owner's rule (2026-12-14):
   trace on main and on the branch (as #338's PR 1 checked), apart from the differences listed in
   Scope. Each of those gets a test of its own.
 - Each rule's choices do what this doc says, and unit tests check each.
-- **Red-Settings:** each red choice in the table shows red and stops the looks; every other choice
-  doesn't, in singleplayer and multiplayer; bots never do.
-- **Singleplayer:** each slot keeps its own rules; the looks come only under default or harder
-  rules.
+- **No Red-Settings** (#389): no choice shows red, and the looks and bests come under any rules, in
+  singleplayer and multiplayer.
+- **Singleplayer:** each slot keeps its own rules; the looks come under any of them.
 - **Bots:** filled, changed and removed in the lobby; they fly, land, respawn by the Life Rule,
   call and vote on SOS, and score by the Points rule; a joiner takes a bot's seat, and the bot comes
   back when they leave.

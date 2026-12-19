@@ -298,7 +298,7 @@ void with_bots(MpSample& m) {
         {"WREN", 4, PlaneId::P26A, 1, 2, 0, 600, 61, true, false},
         swift_score,
     };
-    // Some rules changed, one of them red.
+    // Some rules changed.
     m.rules.waves = WaveScaling::Half;
     m.rules.life = LifeRule::Permadeath;
     m.rules.points = PointsRule::Split;
@@ -396,16 +396,16 @@ MpSample mp_sample_for(MpScreen s) {
     // #361's mock-ups (design/bots_and_rules.md).
     const RulesContext host;
     switch (s) {
-    case MpScreen::Rules: // two nations ticked, half the enemies (red), Wave Scaling lit
+    case MpScreen::Rules: // two nations ticked, half the enemies, Wave Scaling lit
         with_bots(m);
         m.rules.enemy_nations = kEnemyGermany | kEnemyUK;
         rules_on(m, host, RuleId::Waves, RuleId::Gameplay);
         break;
-    case MpScreen::RulesMid: // the runway always open (red): the SOS rows greyed, never red
+    case MpScreen::RulesMid: // the runway always open: the SOS rows greyed
         with_bots(m);
         m.rules.runway = RunwayUsage::Open;
         m.rules.life = LifeRule::TimeDelay;
-        m.rules.delay_s = 5; // under 10 s: red
+        m.rules.delay_s = 5; // Delay shows under Time Delay
         rules_on(m, host, RuleId::Runway, RuleId::Collisions);
         break;
     case MpScreen::RulesEnd: // the points rows, Per Wave greying Mult. Timer

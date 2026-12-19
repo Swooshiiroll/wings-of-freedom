@@ -172,8 +172,7 @@ struct RuleLine {
     std::string label;
     std::string value;   // a row's choice; a tick's "X" or ""
     bool sub = false;    // indented under the row it belongs to
-    bool greyed = false; // doesn't apply now: never lit, and never red
-    bool red = false;    // easier than the defaults (Red-Settings): its value is drawn red
+    bool greyed = false; // doesn't apply now: never lit
     bool fixed = false;  // shown but can't be changed: an Allied pilot's GERMANY
 };
 
@@ -186,18 +185,17 @@ struct RuleLine {
 [[nodiscard]] int line_of(const std::vector<RuleLine>& lines, RuleId id) noexcept;
 // What the page says about the lit line's choice: the owner's hints where the spec gives them.
 [[nodiscard]] std::string rule_hint(const RulesContext& ctx, RuleId id, const GameRules& r);
-// Whether any rule is red: the game earns no looks (design/bots_and_rules.md, Red-Settings).
-[[nodiscard]] bool rules_red(const RulesContext& ctx, const GameRules& r);
+// (Red-Settings, easier choices drawn red and earning no looks, was removed: owner, 2026-12-18,
+// #389. Every choice is drawn alike, and the looks and bests are earned under any rules.)
 
-// The lobby's short summary (owner, 2026-12-14): the rules changed from their defaults, red ones
-// flagged, fitted to `lines` lines of `chars` characters. A value that doesn't fit beside its
-// label, two spaces apart, goes on the next line, right-aligned (an empty label). A rule greyed
-// (it doesn't apply) isn't listed. DEFAULT RULES when none is changed; the last line says + N
-// MORE when they don't all fit.
+// The lobby's short summary (owner, 2026-12-14): the rules changed from their defaults, fitted to
+// `lines` lines of `chars` characters. A value that doesn't fit beside its label, two spaces
+// apart, goes on the next line, right-aligned (an empty label). A rule greyed (it doesn't apply)
+// isn't listed. DEFAULT RULES when none is changed; the last line says + N MORE when they don't
+// all fit.
 struct SummaryLine {
     std::string label;
     std::string value;
-    bool red = false;
 };
 [[nodiscard]] std::vector<SummaryLine> rules_summary(const GameRules& r, std::size_t lines,
                                                      std::size_t chars);

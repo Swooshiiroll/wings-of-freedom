@@ -485,19 +485,24 @@ TEST_CASE("A seat's battle tick: the paint looks its plane earns, by singleplaye
     CHECK_FALSE(seat_save_tick(other, w, 1, 0));
 }
 
-TEST_CASE("Under red game rules a seat still banks, but earns no looks or bests (#361)") {
+TEST_CASE("Under any game rules a seat banks, and earns its looks and bests (#389)") {
     Tuning t;
     World w = two_seats(t.rules);
+    // Easier rules than the defaults: they used to stop the looks (Red-Settings, removed #389).
+    w.match.rules.waves = WaveScaling::Quarter;
+    w.match.rules.collisions = Collisions::Off;
+    w.match.rules.runway = RunwayUsage::Open;
     const PlaneId plane = PlaneId::P12E;
     REQUIRE(has_looks(plane));
     Progress save;
     w.seats[1].score.fighters = ace_goal(plane);
     w.events.push_back(Event{EventKind::SeatLanded, 1, -1, 0.0f, 0.0f, 0.0f, 500.0f});
-    CHECK(seat_save_tick(save, w, 1, tour_goal(plane), false));
+    CHECK(seat_save_tick(save, w, 1, tour_goal(plane)));
     CHECK(us(save).points == 500); // banked
-    CHECK_FALSE(owns_look(us(save).planes[0], Look::Ace));
-    CHECK_FALSE(owns_look(us(save).planes[0], Look::Tour));
-    CHECK(us(save).planes[0].best_kills == 0);
+    CHECK(owns_look(us(save).planes[0], Look::Ace));
+    CHECK(owns_look(us(save).planes[0], Look::Tour));
+    CHECK(us(save).planes[0].best_kills == ace_goal(plane));
+    CHECK(us(save).planes[0].best_wave == tour_goal(plane));
 }
 
 // --- Banks Shared: the co-op save's vault (design/coop_saves.md, #361 step F2) ---
@@ -509,10 +514,10 @@ TEST_CASE("Under Banks Shared a landing banks into the vault, not the save") {
     us(save).points = 40; // from before (Individual): left as it is
     int vault = 100;
     w.events.push_back(Event{EventKind::SeatLanded, 1, -1, 0.0f, 0.0f, 0.0f, 1234.0f});
-    CHECK(seat_save_tick(save, w, 1, 0, true, &vault));
+    CHECK(seat_save_tick(save, w, 1, 0, &vault));
     CHECK(vault == 1334);
     CHECK(us(save).points == 40);
-    CHECK_FALSE(seat_save_tick(save, w, 0, 0, true, &vault)); // seat 0 didn't land
+    CHECK_FALSE(seat_save_tick(save, w, 0, 0, &vault)); // seat 0 didn't land
     CHECK(vault == 1334);
 }
 
@@ -635,8 +640,8 @@ TEST_CASE("Banks Shared: two landings in one tick, in two nations' planes, both 
     int vault = 0;
     w.events.push_back(Event{EventKind::SeatLanded, 0, -1, 0.0f, 0.0f, 0.0f, 300.0f});
     w.events.push_back(Event{EventKind::SeatLanded, 1, -1, 0.0f, 0.0f, 0.0f, 700.0f});
-    CHECK(seat_save_tick(first, w, 0, 0, true, &vault));
-    CHECK(seat_save_tick(second, w, 1, 0, true, &vault));
+    CHECK(seat_save_tick(first, w, 0, 0, &vault));
+    CHECK(seat_save_tick(second, w, 1, 0, &vault));
     CHECK(vault == 1'000);
     for (const Progress* p : {&first, &second}) {
         for (const NationProgress& n : p->nations) {

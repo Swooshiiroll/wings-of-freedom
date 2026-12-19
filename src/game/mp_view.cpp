@@ -401,7 +401,7 @@ void lobby_361(SDL_Renderer* r, const MpSample& m, int w, int h, const char* key
         // A rule's name dim, as the settings' are; DEFAULT RULES and + N MORE plain.
         const bool note = s.label == "DEFAULT RULES" || s.label.starts_with("+ ");
         text(r, px + 6.0f, y, s.label, note ? kText : kDim);
-        text_right(r, px + pw - 6.0f, y, s.value, s.red ? kBad : kText);
+        text_right(r, px + pw - 6.0f, y, s.value, kText);
         y += 10.0f;
     }
 

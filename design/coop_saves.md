@@ -9,7 +9,7 @@ Status: **confirmed by the owner (2026-12-15); being built.** The owner's answer
 the main session's proposals among them once the owner accepted them. Steps F1 (the saves, the
 list, the lock, the best wave, the names in the lobby and LAN list) and F2 (the vault) are built.
 
-Related: `bots_and_rules.md` (the game rules, Red-Settings), `multiplayer.md` (Co-op Escalation,
+Related: `bots_and_rules.md` (the game rules), `multiplayer.md` (Co-op Escalation,
 the lobby, saves on the host), `saves.md` (singleplayer slots), `menus.md`.
 
 ## Why
@@ -43,8 +43,8 @@ data file for the save.
   nation's first plane.
 - **Known as today's multiplayer saves are:** by key, or by name from the same IP (a lost key's
   path, the lobby's SAVE button), within that save.
-- **Red-Settings** as today: a save whose rules are red earns no paint looks or bests for anyone in
-  it; points and planes as usual.
+- **The paint looks and bests** are earned under any rules, as points and planes are
+  (Red-Settings, which stopped them under easier rules, was removed: owner 2026-12-18, #389).
 
 ## Banks
 
