@@ -8,6 +8,7 @@
 #include "core/ground.hpp"
 #include "core/intro.hpp"
 #include "core/needle_wag.hpp"
+#include "core/sound_space.hpp"
 #include "core/world.hpp"
 #include "core/wreck.hpp"
 #include "core/wreck_site.hpp"
@@ -63,6 +64,7 @@ struct Tuning {
     CockpitParams cockpit;
     NetParams net;
     IntroParams intro; // the mission intro (intro.*)
+    SoundParams sound; // where sounds are heard (sound.*)
 
     friend bool operator==(const Tuning&, const Tuning&) = default;
 };
@@ -146,7 +148,9 @@ struct Tuning {
 // tail (bots.tail_deg).
 // 53 (#394): the targeting aid's height chevrons reach the ends of a plane's sides at
 // look.height_aid_full_u apart.
-inline constexpr int kTuningFormat = 53;
+// 54 (#210): where sounds are heard (sound.falloff_u, range_u, height_factor, doppler, speed_u_s,
+// muffle_from, muffle_depth, pan_edge, voice_cap).
+inline constexpr int kTuningFormat = 54;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

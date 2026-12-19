@@ -1,0 +1,261 @@
+#include "core/sound_recipe.hpp"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <system_error>
+
+#include <doctest/doctest.h>
+
+using namespace wof;
+
+namespace {
+
+// Whether any error is on `line` and mentions `words`.
+bool has_error(const RecipeParse& p, int line, const std::string& words) {
+    return std::any_of(p.errors.begin(), p.errors.end(), [&](const RecipeError& e) {
+        return e.line == line && e.message.find(words) != std::string::npos;
+    });
+}
+
+constexpr const char* kSketch = R"(sound 1
+length 0.40
+voice square
+  pitch 440 -> 220 over 0.30
+  duty 0.25
+  envelope attack 0.005 decay 0.10 sustain 0.6 release 0.20
+  gain 0.8
+voice noise
+  envelope attack 0 decay 0.15 sustain 0 release 0
+  filter lowpass 2000 -> 400
+  gain 0.5
+)";
+
+} // namespace
+
+TEST_CASE("A recipe reads its voices, slides, envelopes and filters into the synth's units") {
+    const RecipeParse p = parse_recipe(kSketch);
+    REQUIRE(p.ok());
+    const Recipe& r = p.recipe;
+    CHECK(r.length == 19200); // 0.4 s at 48 kHz
+    CHECK_FALSE(r.loop);
+    REQUIRE(r.voices.size() == 2);
+
+    const RecipeVoice& sq = r.voices[0];
+    CHECK(sq.wave == Wave::Square);
+    CHECK(sq.pitch == Slide{440'000, 220'000, 14400}); // milli-Hz, over 0.3 s
+    CHECK(sq.duty == 16384);                           // 0.25 in Q16
+    CHECK(sq.envelope == Envelope{240, 4800, 39322, 9600});
+    CHECK(sq.gain == 52429); // 0.8, rounded
+    CHECK(sq.start == 0);
+    CHECK_FALSE(sq.lowpass.on);
+    CHECK_FALSE(sq.highpass.on);
+
+    const RecipeVoice& n = r.voices[1];
+    CHECK(n.wave == Wave::Noise);
+    CHECK(n.pitch == Slide{}); // no pitch: a new value every sample
+    CHECK(n.envelope == Envelope{0, 7200, 0, 0});
+    CHECK(n.lowpass.on);
+    CHECK(n.lowpass.cutoff == Slide{2'000'000, 400'000, 19200}); // no "over": to the end
+    CHECK_FALSE(n.highpass.on);
+    CHECK(n.gain == kUnity / 2);
+}
+
+TEST_CASE("A recipe reads a loop, every wave, high-passes, starts and the defaults") {
+    const RecipeParse p = parse_recipe("sound 1\n"
+                                       "loop # a continuous sound\n"
+                                       "length 2\n"
+                                       "\n"
+                                       "voice triangle\n"
+                                       "pitch 110\n"
+                                       "voice saw\n"
+                                       "  pitch 55->82.5 over 1   # an arrow needs no spaces\n"
+                                       "  start 0.5\n"
+                                       "  filter highpass 200\n"
+                                       "voice sine\n"
+                                       "  pitch 1.5\n"
+                                       "  filter lowpass 800 -> 3000 over 0.25\n"
+                                       "  filter highpass 100\n"
+                                       "voice noise\n"
+                                       "  pitch 8000\n");
+    REQUIRE(p.ok());
+    const Recipe& r = p.recipe;
+    CHECK(r.loop);
+    CHECK(r.length == 96000);
+    REQUIRE(r.voices.size() == 4);
+    CHECK(r.voices[0].wave == Wave::Triangle);
+    CHECK(r.voices[0].pitch == Slide{110'000, 110'000, 0});
+    CHECK(r.voices[0].duty == kUnity / 2);
+    CHECK(r.voices[0].envelope == Envelope{}); // full, all the while
+    CHECK(r.voices[0].gain == kUnity);
+    CHECK(r.voices[1].wave == Wave::Saw);
+    CHECK(r.voices[1].pitch == Slide{55'000, 82'500, 48000});
+    CHECK(r.voices[1].start == 24000);
+    CHECK(r.voices[1].highpass.on);
+    CHECK(r.voices[1].highpass.cutoff == Slide{200'000, 200'000, 0});
+    CHECK(r.voices[2].wave == Wave::Sine);
+    CHECK(r.voices[2].pitch.from == 1500); // milli-Hz
+    CHECK(r.voices[2].lowpass.cutoff == Slide{800'000, 3'000'000, 12000});
+    CHECK(r.voices[2].highpass.cutoff.from == 100'000);
+    CHECK(r.voices[3].wave == Wave::Noise);
+    CHECK(r.voices[3].pitch.from == 8'000'000);
+}
+
+TEST_CASE("A slide with no \"over\" takes from its voice's start to the sound's end") {
+    const RecipeParse p = parse_recipe("sound 1\nlength 0.5\nvoice square\nstart 0.1\n"
+                                       "pitch 100 -> 200\nfilter lowpass 400 -> 4000\n");
+    REQUIRE(p.ok());
+    CHECK(p.recipe.voices[0].pitch.over == 19200); // 0.4 s
+    CHECK(p.recipe.voices[0].lowpass.cutoff.over == 19200);
+}
+
+TEST_CASE("Recipe numbers are plain decimals, read in millionths and rounded half up") {
+    const RecipeParse p = parse_recipe("sound 1\nlength 1.\n"
+                                       "voice square\npitch 440.0004\nduty 0.333\n"
+                                       "gain 0.0000005\nstart 0.0000105\n"
+                                       "voice square\npitch 440\nstart 0.0000104\n");
+    REQUIRE(p.ok());
+    const RecipeVoice& v = p.recipe.voices[0];
+    CHECK(p.recipe.length == 48000);
+    CHECK(v.pitch.from == 440'000); // 440,000.4 milli-Hz
+    CHECK(v.duty == 21823);
+    CHECK(v.gain == 0); // a millionth is nothing in Q16
+    CHECK(v.start ==
+          1); // 11 microseconds (the seventh decimal rounds up) is half a sample and more
+    CHECK(p.recipe.voices[1].start == 0); // 10 is under half
+}
+
+TEST_CASE("Recipe mistakes are all reported, each with its line") {
+    const RecipeParse p = parse_recipe("sound 1\n"                      // 1
+                                       "length 0.5\n"                   // 2
+                                       "pitch 440\n"                    // 3: before a voice
+                                       "voice organ\n"                  // 4: unknown wave
+                                       "voice square\n"                 // 5: (no pitch, below)
+                                       "  pitch 30000\n"                // 6: too high
+                                       "  duty 1.5\n"                   // 7: out of range
+                                       "  envelope attack 0.1 boom 2\n" // 8: unknown stage
+                                       "  filter bandpass 300\n"        // 9: unknown filter
+                                       "  gain -1\n"                    // 10: no signs
+                                       "  wobble 3\n"                   // 11: unknown word
+                                       "  pitch 440 -> 220 under 0.2\n" // 12: bad slide
+                                       "voice triangle\n"               // 13: needs its pitch
+                                       "  duty 0.5\n"                   // 14: square only
+                                       "voice sine\n"                   // 15: starts at the end
+                                       "  pitch 220\n"                  // 16
+                                       "  start 0.5\n"                  // 17
+                                       "length 1\n"                     // 18: twice
+                                       "loop forever\n"                 // 19: takes nothing
+                                       "sound 1\n");                    // 20: twice
+    CHECK_FALSE(p.ok());
+    CHECK(has_error(p, 3, "belongs to a voice"));
+    CHECK(has_error(p, 4, "square, triangle, saw, sine or noise"));
+    CHECK(has_error(p, 5, "needs its pitch"));
+    CHECK(has_error(p, 6, "1 to 20000"));
+    CHECK(has_error(p, 7, "0.01 to 0.99"));
+    CHECK(has_error(p, 8, "boom"));
+    CHECK(has_error(p, 9, "lowpass or highpass"));
+    CHECK(has_error(p, 10, "gain"));
+    CHECK(has_error(p, 11, "wobble"));
+    CHECK(has_error(p, 12, "440 -> 220 over"));
+    CHECK(has_error(p, 13, "needs its pitch"));
+    CHECK(has_error(p, 14, "square voices"));
+    CHECK(has_error(p, 15, "starts at or after the sound's end"));
+    CHECK(has_error(p, 18, "one length"));
+    CHECK(has_error(p, 19, "loop takes nothing"));
+    CHECK(has_error(p, 20, "once"));
+    CHECK(p.errors.size() == 16);
+    // In line order, and the good lines around them are still read.
+    CHECK(
+        std::is_sorted(p.errors.begin(), p.errors.end(),
+                       [](const RecipeError& a, const RecipeError& b) { return a.line < b.line; }));
+    CHECK(p.recipe.length == 24000);
+    REQUIRE(p.recipe.voices.size() == 4);
+    CHECK(p.recipe.voices[3].pitch.from == 220'000);
+}
+
+TEST_CASE("Each setting comes once, and a voice line's mistakes don't hide its settings' own") {
+    const RecipeParse p = parse_recipe("sound 1\n"                          // 1
+                                       "length 1\n"                         // 2
+                                       "voice noise\n"                      // 3
+                                       "pitch 100\n"                        // 4
+                                       "pitch 200\n"                        // 5: twice
+                                       "filter lowpass 300\n"               // 6
+                                       "filter lowpass 400\n"               // 7: twice
+                                       "filter highpass 5\n"                // 8: below 10 Hz
+                                       "envelope release 0.1 release 0.2\n" // 9: stage twice
+                                       "envelope attack\n"                  // 10: no number
+                                       "gain 0.5\n"                         // 11
+                                       "gain 0.6\n"                         // 12: twice
+                                       "start 99\n"                         // 13: past 60 s
+                                       "duty 0.5\n");                       // 14: square only
+    CHECK(has_error(p, 5, "one pitch"));
+    CHECK(has_error(p, 7, "one lowpass"));
+    CHECK(has_error(p, 8, "10 to 20000"));
+    CHECK(has_error(p, 9, "twice"));
+    CHECK(has_error(p, 10, "envelope is written like"));
+    CHECK(has_error(p, 12, "one gain"));
+    CHECK(has_error(p, 13, "start"));
+    CHECK(has_error(p, 14, "square voices"));
+    CHECK(p.errors.size() == 8);
+    CHECK(p.recipe.voices[0].gain == kUnity / 2);
+}
+
+TEST_CASE("A sound has at most 8 voices, a length and a voice") {
+    std::string text = "sound 1\nlength 1\n";
+    for (int i = 0; i < 9; ++i) {
+        text += "voice sine\npitch 100\n";
+    }
+    const RecipeParse p = parse_recipe(text);
+    CHECK(has_error(p, 19, "at most 8 voices"));
+    CHECK(p.errors.size() == 1);
+    CHECK(p.recipe.voices.size() == kMaxRecipeVoices);
+
+    const RecipeParse bare = parse_recipe("sound 1\n");
+    CHECK(has_error(bare, 1, "needs its length"));
+    CHECK(has_error(bare, 1, "needs a voice"));
+    CHECK(has_error(parse_recipe("sound 1\nlength 0\nvoice noise\n"), 2, "above 0"));
+    CHECK(has_error(parse_recipe("sound 1\nlength 61\nvoice noise\n"), 2, "up to 60"));
+}
+
+TEST_CASE("A recipe must start with its format") {
+    CHECK(has_error(parse_recipe("voice square\npitch 440\n"), 1, "sound 1"));
+    CHECK(has_error(parse_recipe("# only a comment\n"), 1, "sound 1"));
+    CHECK(has_error(parse_recipe(""), 1, "sound 1"));
+    CHECK(has_error(parse_recipe("sound 2\nlength 1\nvoice noise\n"), 1, "format 1"));
+    CHECK(parse_recipe("\n# hello\nsound 1\nlength 1\nvoice noise\n").ok());
+}
+
+TEST_CASE("Every recipe in assets/sound reads cleanly") {
+    // None yet: S1's second step brings them (design/sound.md, Phases).
+    const std::filesystem::path dir = std::filesystem::path(WOF_ASSETS_DIR) / "sound";
+    std::error_code ec;
+    if (!std::filesystem::is_directory(dir, ec)) {
+        return;
+    }
+    for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+        if (entry.path().extension() != ".txt") {
+            continue;
+        }
+        std::ifstream in(entry.path(), std::ios::binary);
+        std::stringstream s;
+        s << in.rdbuf();
+        const RecipeParse p = parse_recipe(s.str());
+        const std::string name = entry.path().filename().string();
+        for (const RecipeError& e : p.errors) {
+            CAPTURE(name);
+            CAPTURE(e.line);
+            CAPTURE(e.message);
+            CHECK(false);
+        }
+    }
+}
+
+TEST_CASE("Each wave is written with its own word") {
+    CHECK(std::string(wave_word(Wave::Square)) == "square");
+    CHECK(std::string(wave_word(Wave::Triangle)) == "triangle");
+    CHECK(std::string(wave_word(Wave::Saw)) == "saw");
+    CHECK(std::string(wave_word(Wave::Sine)) == "sine");
+    CHECK(std::string(wave_word(Wave::Noise)) == "noise");
+}

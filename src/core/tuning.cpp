@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 294> kFloats = {{
+constexpr std::array<FloatKey, 302> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -428,6 +428,24 @@ constexpr std::array<FloatKey, 294> kFloats = {{
      20.0f},
     {nullptr, "intro.co_op_glide_s", [](Tuning& t) -> float& { return t.intro.co_op_glide_s; },
      0.0f, 5.0f},
+    {"Sound (#210, design/sound.md): a sound this far away is half as loud (u), and none is heard "
+     "from this far (u); each u of height apart counts as this many u of distance; Doppler's "
+     "strength (1 as real) and the speed of sound (u/s); damage muffles from this share of "
+     "cockpit damage or wounds, by up to this many octaves; a sound at the screen's edge pans this "
+     "share of the way",
+     "sound.falloff_u", [](Tuning& t) -> float& { return t.sound.falloff_u; }, 10.0f, 20000.0f},
+    {nullptr, "sound.range_u", [](Tuning& t) -> float& { return t.sound.range_u; }, 100.0f,
+     40000.0f},
+    {nullptr, "sound.height_factor", [](Tuning& t) -> float& { return t.sound.height_factor; },
+     0.0f, 50.0f},
+    {nullptr, "sound.doppler", [](Tuning& t) -> float& { return t.sound.doppler; }, 0.0f, 2.0f},
+    {nullptr, "sound.speed_u_s", [](Tuning& t) -> float& { return t.sound.sound_speed_u_s; }, 50.0f,
+     5000.0f},
+    {nullptr, "sound.muffle_from", [](Tuning& t) -> float& { return t.sound.muffle_from; }, 0.0f,
+     0.95f},
+    {nullptr, "sound.muffle_depth", [](Tuning& t) -> float& { return t.sound.muffle_depth; }, 0.0f,
+     10.0f},
+    {nullptr, "sound.pan_edge", [](Tuning& t) -> float& { return t.sound.pan_edge; }, 0.0f, 1.0f},
     {"Damage (each plane's HP is its own, design/planes.md): the pilot's wound size, what's left "
      "at 1 HP (shares), the leak (s for a tank), collisions (u), going down (degrees/s, degrees)",
      "damage.wound_damage", [](Tuning& t) -> float& { return t.rules.damage.wound_damage; }, 0.1f,
@@ -712,7 +730,7 @@ constexpr std::array<FloatKey, 294> kFloats = {{
      5.0f},
 }};
 
-constexpr std::array<IntKey, 73> kInts = {{
+constexpr std::array<IntKey, 74> kInts = {{
     {"The SOS escort's fighters", "base.escorts",
      [](Tuning& t) -> int& { return t.rules.base.escorts; }, 0, 8},
     {"Network: the host sends the world this many times a second", "net.snapshot_hz",
@@ -842,6 +860,8 @@ constexpr std::array<IntKey, 73> kInts = {{
      100000},
     {"The front line's band of trenches across the map (u; 0: none)", "ground.front_depth_u",
      [](Tuning& t) -> int& { return t.ground.front_depth_u; }, 0, 4000},
+    {"Sound: voices playing at once, at most (past it the quietest go first)", "sound.voice_cap",
+     [](Tuning& t) -> int& { return t.sound.voice_cap; }, 4, 256},
 }};
 
 void section(std::string& out, const char* name) {

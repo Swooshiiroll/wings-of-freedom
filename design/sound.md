@@ -82,6 +82,19 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   on voices, the intensity distances and hold time) are (start) values in the tuning file.
   - **Where:** `SoundParams` with `sound.*` keys, and `MusicParams` with `music.*` keys.
   - **Changing one:** bumps `kTuningFormat`.
+  - **The sound keys (#210, format 54):**
+
+    | Key | Start | What |
+    |---|---|---|
+    | `sound.falloff_u` | 400 | A sound this far away (u) is half as loud, falling as 1 / distance |
+    | `sound.range_u` | 6000 | Nothing is heard from this far; it fades out over the last quarter |
+    | `sound.height_factor` | 20 | Each u of height apart counts as this many u across (a u of height is 50 ft, one across 2.3 ft) |
+    | `sound.doppler` | 0.5 | Doppler's strength: 1 as real air, 0 none |
+    | `sound.speed_u_s` | 488 | The speed of sound (761 mph at `scale.u_per_mph` 0.641) |
+    | `sound.muffle_from` | 0.3 | Muffling starts at this share of cockpit damage or pilot wounds (the worse) |
+    | `sound.muffle_depth` | 5 | At the worst, the low-pass is this many octaves below 20 kHz (625 Hz) |
+    | `sound.pan_edge` | 0.8 | A sound at the screen's edge pans this share of the way to that side |
+    | `sound.voice_cap` | 32 | Voices playing at once; past it the quietest go first |
 
 ## Interactions
 
@@ -127,13 +140,68 @@ page and its settings are the main session's, like the other menus.
 - **`--sound-sheet DIR`:** renders every sound and tune, each as a WAV, a waveform and spectrum
   PNG, and its numbers. The agents use it to check their work, and the owner to listen anywhere.
 
+## Recipe format
+
+A recipe is a text file in `assets/sound/` (#210; `core/sound_recipe.hpp` says the same).
+
+- **Lines:** one setting a line. `#` starts a comment, and blank lines and indentation don't matter
+  (indent a voice's lines so it reads easily).
+- **Numbers:** plain decimals with no minus sign, in seconds, Hz, or shares from 0 to 1.
+
+```
+sound 1                      # the format: always the first line
+length 0.40                  # seconds
+voice square                 # square, triangle, saw, sine or noise
+  pitch 440 -> 220 over 0.30
+  duty 0.25
+  envelope attack 0.005 decay 0.10 sustain 0.6 release 0.20
+  gain 0.8
+voice noise
+  envelope decay 0.15 sustain 0
+  filter lowpass 2000 -> 400
+  gain 0.5
+```
+
+| Line | What it sets |
+|---|---|
+| `sound 1` | The format. Always the first line. |
+| `length S` | Seconds, above 0 and up to 60. A one-shot's whole length; for a loop, how long the sound board's preview plays. |
+| `loop` | A continuous sound (an engine, the wind), synthesized as it plays for as long as the game wants it. Without it the sound is a one-shot, rendered when it loads. |
+| `voice WAVE` | Starts a voice: `square`, `triangle`, `saw`, `sine` or `noise`. The lines after it, up to the next voice, set it. Up to 8 voices. |
+| `pitch HZ` | 1 to 20000 Hz; every voice but noise needs one. For noise it's how often it changes (up to 48000); without it, every sample (a plain hiss). |
+| `pitch A -> B over S` | A slide from A to B, in a straight line in Hz, over S seconds, then held. Without `over` it takes until the sound's end. `440->220` needs no spaces. |
+| `duty SHARE` | Square only: the share of each cycle it's high, 0.01 to 0.99 (0.5). |
+| `envelope attack S decay S sustain LEVEL release S` | Rises to full over the attack, falls to the sustain level (0 to 1) over the decay, holds, and falls silent over the release once let go. Any of the four, in any order; the defaults are 0, 0, 1 and 0. |
+| `filter lowpass HZ`, `filter highpass HZ` | 10 to 20000 Hz, 12 dB an octave: a low-pass cuts what's above it, a high-pass what's below. `filter lowpass A -> B over S` sweeps like a slide. One of each a voice. |
+| `gain SHARE` | The voice's loudness, 0 to 1 (1). |
+| `start S` | Seconds after the sound's start that the voice begins (0). |
+
+- **How a voice is made:** its wave, then the low-pass, the high-pass, the envelope and the gain.
+  The voices are added together. Past full scale a sample is held at full scale, never wrapped.
+- **Letting go:**
+  - **A one-shot's voices** are let go their release before its end, so each ends with it.
+  - **A loop's** are let go when the game stops it.
+  - **A release** is never shorter than 2 ms, so nothing ends with a click.
+- **A loop as it plays:**
+  - Its attack and decay play as it starts, and its sustain holds for as long as it plays.
+  - Its slides and sweeps run once from its start, then hold.
+  - The game changes its pitch and loudness live (the throttle, Doppler), each gliding over
+    10 ms.
+- **Mistakes:** every one is listed with its line, and the good lines are still read. They include
+  a wrong word, a number out of range, a setting given twice, a voice with no pitch, and a voice
+  that starts at or after the sound's end. A sound with mistakes stays silent.
+- **Integer maths:** numbers are read in millionths with integer maths, so every compiler reads a
+  recipe the same way. Times become 48 kHz samples, pitches milli-Hz, and shares 1/65536ths.
+
 ## Architecture (for the v0.3 build)
 
 | Part | Where | What |
 |---|---|---|
-| Synth | `core/synth.*` | Voices, envelopes, noise and filters, integer-only; renders a recipe to 48 kHz 16-bit samples. Pure and deterministic, pinned by a golden hash. (`wof-sound`) |
+| Synth | `core/synth.*` | Voices, envelopes, noise and filters, integer-only; renders a recipe to 48 kHz 16-bit samples, and plays a loop block by block with a live pitch and gain (the continuous voice). Pure and deterministic, pinned by a golden hash. (`wof-sound`) |
 | Recipes | `core/sound_recipe.*` | The recipe text format, with errors by line number. Pure: the front end reads the files. (`wof-sound`) |
-| Audio engine | `game/audio.*` | SDL3 audio streams and the mixer; position, Doppler, muffling and the volumes; reading and live-reloading recipes. It gives music a bus to play into. (`wof-sound`) |
+| Sound space | `core/sound_space.*` | Pan, loudness by distance and height, Doppler and muffling, as pure maths; `SoundParams`. (`wof-sound`) |
+| Mixer | `core/mixer.*` | The voice pool and its cap, the effects and music buses, the volumes, the mute and the background fade. Pure; `mix()` allocates nothing and takes no lock, as SDL's audio thread calls it. It gives music a bus to play into. (`wof-sound`) |
+| Audio engine | `game/audio.*` | SDL3 audio streams; feeding the mixer from the world's events and the planes; reading and live-reloading recipes. (`wof-sound`) |
 | Sound board | `game/sound_board.*` | `--sound-board` and `--sound-sheet` (`wof-sound`) |
 | Music | `core/music.*` | The score format, the sequencer that turns a score into note events, and the intensity level as a pure function of the game's state. (`wof-music`) |
 | Music player | `game/music_player.*` | Reads and live-reloads the scores, plays them on the music bus, and changes level on the beat (`wof-music`) |

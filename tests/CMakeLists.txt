@@ -70,6 +70,10 @@ add_executable(wof_tests
   test_self_update.cpp
   test_slot_list.cpp
   test_slots.cpp
+  test_sound_recipe.cpp
+  test_sound_space.cpp
+  test_mixer.cpp
+  test_synth.cpp
   test_version.cpp
   test_fitting.cpp
   test_flak.cpp
