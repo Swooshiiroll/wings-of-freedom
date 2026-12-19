@@ -105,6 +105,16 @@ Lead lead_of(const Rules& rules, const Body& self, float x, float y, float z, fl
     return l;
 }
 
+Lead lead_on(const Rules& rules, const Body& self, const Body& them) noexcept {
+    const float h = them.heading_deg * kToRad;
+    const float pitch = them.pitch_deg * kToRad;
+    const float level = them.speed_u_s * std::cos(pitch);
+    const float vx = std::sin(h) * level;
+    const float vy = std::cos(h) * level;
+    const float vz = them.speed_u_s * std::sin(pitch) * plane_of(rules, them).flight.height_share;
+    return lead_of(rules, self, them.x, them.y, them.z, vx, vy, vz);
+}
+
 AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int target) {
     return aim_at(w, rules, me, target, rules.height_rule);
 }
@@ -120,14 +130,8 @@ AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int targe
     s.locked = true;
     s.range_u = std::hypot(them.x - self.x, them.y - self.y);
 
-    // Where the enemy will be when a round gets there (lead_of).
-    const float h = them.heading_deg * kToRad;
-    const float pitch = them.pitch_deg * kToRad;
-    const float level = them.speed_u_s * std::cos(pitch);
-    const float vx = std::sin(h) * level;
-    const float vy = std::cos(h) * level;
-    const float vz = them.speed_u_s * std::sin(pitch) * plane_of(rules, them).flight.height_share;
-    const Lead l = lead_of(rules, self, them.x, them.y, them.z, vx, vy, vz);
+    // Where the enemy will be when a round gets there (lead_on).
+    const Lead l = lead_on(rules, self, them);
     s.lead = l.reach;
     const float ax = s.lead ? l.x : them.x;
     const float ay = s.lead ? l.y : them.y;

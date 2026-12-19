@@ -342,7 +342,10 @@ becomes a game rule with only those two: the enemy's Auto-aim goes; `bots_and_ru
 | Strict | Within **±3 u** of its height | |
 | Auto-aim in height | The target is within **±12°** of the nose and **±40 u** of height; rounds angle toward it | |
 
-You judge other planes' heights from their **shadows only**. There are no height markers.
+You judge other planes' heights from their **shadows**, and, with the Targeting Aid on, from its
+**height chevrons** (#394, owner 2026-12-18; `dashboard.md`, The targeting gauge): a pair on
+each plane in your guns' reach marking where you are against it, flat gold bars when you're
+inside your height rule's margin. It was shadows only, with no height markers, until then.
 
 Under auto-aim, a round's climb is set when it's fired, toward the nearest plane or drone in the
 cone. Its hit is then tested with the forgiving band. **G** cycles your rule (`--height-rule
