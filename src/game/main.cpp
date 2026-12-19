@@ -1493,21 +1493,27 @@ std::string format(const char* fmt, ...) {
                   static_cast<int>(std::lround(part_health(b, part, d) * 100.0f)));
 }
 
-// Lines of debug-font text on a dark backing, with the block's top-left at (x, y).
+// The widest of `lines` in view pixels, a pad button's token counted at its picture's width.
+[[nodiscard]] float widest_line(const std::vector<std::string>& lines) {
+    float widest = 0.0f;
+    for (const std::string& l : lines) {
+        widest = std::max(widest, game::ui::width_of(l));
+    }
+    return widest;
+}
+
+// Lines of text on a dark backing, with the block's top-left at (x, y). Drawn as the menus' text
+// is (game::ui::text): in capitals (#381), and a pad button's token as the button's picture, not
+// a raw byte the debug font can't draw (#403: the runway pop-up's HOLD <button>: SOS).
 void draw_text_block(SDL_Renderer* r, float x, float y, const std::vector<std::string>& lines,
                      SDL_Color colour) {
-    std::size_t widest = 0;
-    for (const std::string& l : lines) {
-        widest = l.size() > widest ? l.size() : widest;
-    }
-    const SDL_FRect back{x, y, static_cast<float>(widest) * kGlyph + 4.0f,
+    const SDL_FRect back{x, y, widest_line(lines) + 4.0f,
                          static_cast<float>(lines.size()) * 10.0f + 2.0f};
     SDL_SetRenderDrawColor(r, 0, 0, 0, 160);
     SDL_RenderFillRect(r, &back);
-    SDL_SetRenderDrawColor(r, colour.r, colour.g, colour.b, colour.a);
     float line_y = y + 2.0f;
     for (const std::string& l : lines) {
-        SDL_RenderDebugText(r, x + 2.0f, line_y, capitals(l).c_str()); // as all text (#381)
+        game::ui::text(r, x + 2.0f, line_y, l, colour);
         line_y += 10.0f;
     }
 }
@@ -1515,11 +1521,7 @@ void draw_text_block(SDL_Renderer* r, float x, float y, const std::vector<std::s
 // The same, centred across a view `view_w` pixels wide.
 void draw_text_centred(SDL_Renderer* r, int view_w, float y, const std::vector<std::string>& lines,
                        SDL_Color colour) {
-    std::size_t widest = 0;
-    for (const std::string& l : lines) {
-        widest = l.size() > widest ? l.size() : widest;
-    }
-    const float w = static_cast<float>(widest) * kGlyph + 4.0f;
+    const float w = widest_line(lines) + 4.0f;
     draw_text_block(r, std::floor((static_cast<float>(view_w) - w) * 0.5f), y, lines, colour);
 }
 
