@@ -11,6 +11,8 @@ installed, the launcher updates itself.
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-18
+
 - **Three release types: STABLE, FIX and TEST** (#386): every version is marked STABLE (green),
   FIX (blue: fixes to a stable, `v0.1.0-1`) or TEST (amber). Three boxes under the list,
   `[x] STABLE  [ ] FIX  [ ] TEST`, pick which are listed: S, F and T, a click, or Down from the
