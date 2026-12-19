@@ -1,0 +1,59 @@
+sound 1
+# The turbo-supercharged Allison (#407; design/sound_engines.md, 13. V-1710 turbo): the P-38 and
+# the P-36's V-1710-11 TURBO step. The Allison's 300 Hz firing at 3,000 rpm, but its exhaust goes
+# through the turbo's turbine, which muffles it ("the P-38 was a very quiet plane"): a soft, low
+# bark, and the turbo's whine over it, rising faster than the crank as the boost builds. A 3-blade
+# prop at 2:1 beats 75 Hz (each plane its own).
+loop
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+rpm 3000
+voice noise                 # the exhaust bark, muffled by the turbine
+  pitch 9000
+  bark 300 width 0.6 depth 0.4
+  rough 0.25
+  filter lowpass 1500
+  filter highpass 120
+  swell 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.498
+voice square                # the twelve cylinders firing, dulled
+  pitch 300
+  duty 0.25
+  filter lowpass 700
+  rough 0.1
+  envelope attack 0.3 release 0.4
+  gain 0.096
+voice square                # one bank, half the firing
+  pitch 150
+  duty 0.35
+  filter lowpass 500
+  envelope attack 0.3 release 0.4
+  gain 0.072
+voice triangle              # the prop: 3 blades at 0.5, 75 Hz
+  pitch 75
+  prop 1
+  envelope attack 0.3 release 0.4
+  gain 0.06
+voice sine                  # the crank's turn: the body
+  pitch 50
+  envelope attack 0.3 release 0.4
+  gain 0.027
+voice sine                  # the turbo: its turbine spins up faster than the crank
+  pitch 3400
+  follow 2.2
+  swell 3
+  envelope attack 0.3 release 0.4
+  gain 0.056
+voice sine                  # its compressor, an interval above
+  pitch 5100
+  follow 2.2
+  swell 3
+  envelope attack 0.3 release 0.4
+  gain 0.024
+voice noise                 # the air rushing through it
+  pitch 20000
+  bark 3400 width 0.5 depth 0.3
+  filter highpass 3000
+  swell 3
+  envelope attack 0.3 release 0.4
+  gain 0.041

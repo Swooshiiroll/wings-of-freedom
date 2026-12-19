@@ -75,6 +75,14 @@ float throttle_pitch(float throttle) noexcept {
     return engine_rpm(throttle, true) / kRecipeRpm;
 }
 
+float engine_share(float throttle, float idle_share) noexcept {
+    if (idle_share <= 0.0f) {
+        return throttle_pitch(throttle);
+    }
+    const float idle = std::min(1.0f, idle_share);
+    return idle + (1.0f - idle) * std::clamp(throttle, 0.0f, 1.0f);
+}
+
 Heard fly_by_heard(float t, const SoundParams& p) noexcept {
     const float x = -kFlyByHalfU + kFlyBySpeedUS * std::clamp(t, 0.0f, kFlyBySeconds);
     const SoundPoint listener{};

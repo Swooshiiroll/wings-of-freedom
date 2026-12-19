@@ -65,6 +65,12 @@ struct VoiceParams {
     float pan = 0.0f;          // -1 left to 1 right
     float pitch = 1.0f;        // the pitch ratio (Doppler, the throttle): an eighth to 8
     float muffle_hz = kOpenHz; // the muffling low-pass's cutoff: kOpenHz and above, none
+    // A continuous voice's engine (design/sound.md, Engine lines; ignored by a one-shot): its rpm
+    // share (an eighth to 8; core/sound_space.hpp, engine_share), which moves its whines and
+    // swells on their own curves and multiplies with `pitch` for the rest; and how it plays for a
+    // plane's engine (core/engine_sound.hpp, engine_tune; its number of engines read at the start).
+    float rpm = 1.0f;
+    EngineTune engine;
 
     friend constexpr bool operator==(const VoiceParams&, const VoiceParams&) = default;
 };

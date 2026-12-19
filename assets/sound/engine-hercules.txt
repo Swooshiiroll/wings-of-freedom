@@ -1,0 +1,46 @@
+sound 1
+# The Bristol Hercules (#407; design/sound_engines.md, 5. Hercules): the Beaufighter I's two. A
+# 14-cylinder two-row radial with sleeve valves at 2,800 rpm, firing 327 Hz: smoother than the
+# Wasps, with much less high mechanical noise (no valve gear: "a reduced noise level at the front
+# of the engine"); a 3-blade Rotol prop at 0.44 beats 62 Hz. In the game the twin's two engines
+# play a little apart, so they beat.
+loop
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+rpm 2800
+voice noise                 # the exhaust: a smooth, dark bark
+  pitch 10000
+  bark 326.67 width 0.55 depth 0.5
+  rough 0.15
+  filter lowpass 2600
+  filter highpass 120
+  swell 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.466
+voice square                # the fourteen cylinders firing
+  pitch 326.67
+  duty 0.35
+  filter lowpass 900
+  rough 0.08
+  envelope attack 0.3 release 0.4
+  gain 0.109
+voice square                # half the firing: one row
+  pitch 163.33
+  duty 0.4
+  filter lowpass 500
+  rough 0.15
+  envelope attack 0.3 release 0.4
+  gain 0.062
+voice triangle              # the prop: 3 blades at 0.44, 62 Hz
+  pitch 62.16
+  prop 1
+  envelope attack 0.3 release 0.4
+  gain 0.058
+voice sine                  # the crank's turn: the body
+  pitch 46.67
+  envelope attack 0.3 release 0.4
+  gain 0.027
+voice sine                  # the supercharger, faint
+  pitch 1800
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.015

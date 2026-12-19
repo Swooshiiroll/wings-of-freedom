@@ -1,0 +1,49 @@
+sound 1
+# The Kestrel (#407; design/sound_engines.md, 1. Kestrel): the Fury I, the Heyford, the
+# Bf 109B's KESTREL VI step. A small 60-degree V12, 21 L against the Merlin's 27, at 2,750 rpm:
+# firing 275 Hz through short stubs, lighter and thinner than the Merlin, a faint gear-driven
+# supercharger, and a 2-blade wooden prop at 0.553 beating 51 Hz (each plane its own).
+loop
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+rpm 2750
+voice noise                 # the exhaust bark: short stubs, bright and sharp
+  pitch 15000
+  bark 275 width 0.5 depth 0.85
+  rough 0.35
+  filter lowpass 7000
+  filter highpass 260
+  swell 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.58
+voice square                # the twelve stubs firing
+  pitch 275
+  duty 0.2
+  filter lowpass 1500
+  rough 0.12
+  envelope attack 0.3 release 0.4
+  gain 0.135
+voice square                # one bank, half the firing
+  pitch 137.5
+  duty 0.3
+  filter lowpass 650
+  rough 0.1
+  envelope attack 0.3 release 0.4
+  gain 0.072
+voice triangle              # the prop: 2 blades at 0.553, 51 Hz
+  pitch 50.69
+  prop 1
+  envelope attack 0.3 release 0.4
+  gain 0.067
+voice noise                 # after-firing
+  pitch 10000
+  bark 137.5 width 0.12 depth 1
+  rough 0.9
+  filter highpass 1500
+  swell 1.5
+  envelope attack 0.3 release 0.4
+  gain 0.103
+voice sine                  # the supercharger, faint
+  pitch 2000
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.026

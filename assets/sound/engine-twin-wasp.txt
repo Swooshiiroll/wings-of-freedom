@@ -1,0 +1,45 @@
+sound 1
+# The Pratt & Whitney Twin Wasp, R-1830 (#407; design/sound_engines.md, 15. Twin Wasp): the P-36A
+# and the F4F-4. A 14-cylinder two-row radial at 2,700 rpm, firing 315 Hz, smoother than the
+# nine-cylinder Wasp; a quiet half-rate voice; a 3-blade Curtiss Electric prop at 16:9 (0.5625)
+# beating 76 Hz (each plane its own).
+loop
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+rpm 2700
+voice noise                 # the exhaust bark, smooth
+  pitch 13000
+  bark 315 width 0.5 depth 0.6
+  rough 0.25
+  filter lowpass 4500
+  filter highpass 150
+  swell 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.488
+voice square                # the fourteen cylinders firing
+  pitch 315
+  duty 0.3
+  filter lowpass 1000
+  rough 0.1
+  envelope attack 0.3 release 0.4
+  gain 0.118
+voice square                # half the firing: one row
+  pitch 157.5
+  duty 0.35
+  filter lowpass 550
+  rough 0.2
+  envelope attack 0.3 release 0.4
+  gain 0.059
+voice triangle              # the prop: 3 blades at 0.5625, 76 Hz
+  pitch 75.94
+  prop 1
+  envelope attack 0.3 release 0.4
+  gain 0.059
+voice sine                  # the crank's turn: the body
+  pitch 45
+  envelope attack 0.3 release 0.4
+  gain 0.029
+voice sine                  # the supercharger
+  pitch 2000
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.021

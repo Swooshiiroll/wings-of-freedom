@@ -151,7 +151,8 @@ struct Tuning {
 // 54 (#210): where sounds are heard (sound.falloff_u, range_u, height_factor, doppler, speed_u_s,
 // muffle_from, muffle_depth, pan_edge), the effects' cap on voices (voice_cap) and the music's own
 // voices on top (music_voices).
-inline constexpr int kTuningFormat = 54;
+// 55 (#407): a twin's two engines apart in rpm, so they beat (sound.twin_detune).
+inline constexpr int kTuningFormat = 55;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

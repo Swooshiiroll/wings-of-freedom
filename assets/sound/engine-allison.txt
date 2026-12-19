@@ -1,0 +1,53 @@
+sound 1
+# The Allison V-1710 (#407; design/sound_engines.md, 12. Allison V-1710): the P-40B and E. A
+# 60-degree V12 at 3,000 rpm like the Merlin, firing 300 Hz, its own balance: long exhaust stacks
+# round the bark off, less crackle, and its single-stage supercharger hardly heard. A 3-blade
+# Curtiss Electric prop at 2:1 beats 75 Hz (each plane its own).
+loop
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+rpm 3000
+voice noise                 # the exhaust bark, rounded by the long stacks
+  pitch 12000
+  bark 300 width 0.6 depth 0.7
+  rough 0.3
+  filter lowpass 4200
+  filter highpass 150
+  swell 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.493
+voice square                # the twelve cylinders firing
+  pitch 300
+  duty 0.25
+  filter lowpass 1100
+  rough 0.1
+  envelope attack 0.3 release 0.4
+  gain 0.115
+voice square                # one bank, half the firing
+  pitch 150
+  duty 0.35
+  filter lowpass 600
+  rough 0.1
+  envelope attack 0.3 release 0.4
+  gain 0.082
+voice triangle              # the prop: 3 blades at 0.5, 75 Hz
+  pitch 75
+  prop 1
+  envelope attack 0.3 release 0.4
+  gain 0.057
+voice sine                  # the crank's turn: the body
+  pitch 50
+  envelope attack 0.3 release 0.4
+  gain 0.029
+voice noise                 # a little after-firing
+  pitch 8000
+  bark 150 width 0.12 depth 1
+  rough 0.9
+  filter highpass 1100
+  swell 1.5
+  envelope attack 0.3 release 0.4
+  gain 0.057
+voice sine                  # the supercharger, faint
+  pitch 1950
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.016

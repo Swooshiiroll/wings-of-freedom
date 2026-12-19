@@ -1,0 +1,55 @@
+sound 1
+# The DB 60x (#407; design/sound_engines.md, 10. DB 60x): the Bf 109E, F and G, the Bf 110C, the
+# He 111B, the Fw 190A-3's DB 603A step. An inverted V12 through stubs, written at 2,600 rpm (the
+# family runs 2,400 to 2,800, each engine its own): firing 260 Hz, a rough half-rate bank (the
+# half orders heard at Hahnweide), and the fluid-coupled supercharger's whine, which rises faster
+# than the crank. A 3-blade VDM prop at 0.645 beats 84 Hz (each plane its own).
+loop
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+rpm 2600
+voice noise                 # the exhaust bark
+  pitch 13000
+  bark 260 width 0.4 depth 0.85
+  rough 0.35
+  filter lowpass 5500
+  filter highpass 200
+  swell 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.56
+voice square                # the twelve stubs firing
+  pitch 260
+  duty 0.2
+  filter lowpass 1200
+  rough 0.12
+  envelope attack 0.3 release 0.4
+  gain 0.135
+voice square                # one bank, half the firing, uneven
+  pitch 130
+  duty 0.3
+  filter lowpass 600
+  rough 0.3
+  envelope attack 0.3 release 0.4
+  gain 0.087
+voice triangle              # the prop: 3 blades at 0.645, 84 Hz
+  pitch 83.85
+  prop 1
+  envelope attack 0.3 release 0.4
+  gain 0.063
+voice sine                  # the crank's turn: the body
+  pitch 43.33
+  envelope attack 0.3 release 0.4
+  gain 0.029
+voice noise                 # after-firing
+  pitch 9000
+  bark 130 width 0.12 depth 1
+  rough 0.9
+  filter highpass 1300
+  swell 1.5
+  envelope attack 0.3 release 0.4
+  gain 0.087
+voice sine                  # the fluid coupling's whine: up faster than the crank
+  pitch 1500
+  follow 1.6
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.049

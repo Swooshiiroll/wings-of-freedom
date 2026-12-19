@@ -1,0 +1,210 @@
+#include "core/engine_sound.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <set>
+#include <string>
+#include <utility>
+
+#include "core/fit_data.hpp"
+#include "core/planes.hpp"
+#include "core/sound_recipe.hpp"
+#include "core/upgrades.hpp"
+#include "core/world.hpp"
+
+#include <doctest/doctest.h>
+
+using namespace wof;
+
+TEST_CASE("Every plane has its engine as built in the engine sound table") {
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const auto plane = static_cast<PlaneId>(i);
+        const std::string model(model_name(plane));
+        CAPTURE(model);
+        const EngineEntry* e = engine_entry(plane, 0);
+        REQUIRE(e != nullptr);
+        CHECK(std::string(e->sound.engine).size() > 0);
+        const bool jet = e->sound.family == EngineFamily::Jet;
+        // A piston has its rated rpm and its prop; the jet neither.
+        CHECK((e->sound.rpm > 0) == !jet);
+        CHECK((e->sound.blades > 0) == !jet);
+        CHECK((e->sound.reduction > 0) == !jet);
+        if (!jet) {
+            CHECK(e->sound.rpm >= 1500);
+            CHECK(e->sound.rpm <= 4000);
+            CHECK(e->sound.blades >= 2);
+            CHECK(e->sound.blades <= 4);
+            CHECK(e->sound.reduction >= 2500); // the Sabre's 0.274 is the most geared
+            CHECK(e->sound.reduction <= 10000);
+        }
+    }
+}
+
+TEST_CASE("Every engine fit has its entry, and the table has nothing else") {
+    std::set<std::pair<int, int>> steps;
+    for (const LadderStep& s : all_fits()) {
+        if (s.part != part_index(FitPart::Engine)) {
+            continue;
+        }
+        const std::string model(model_name(s.plane));
+        CAPTURE(model);
+        CAPTURE(s.name);
+        steps.insert({static_cast<int>(s.plane), s.step});
+        CHECK(engine_entry(s.plane, s.step) != nullptr);
+    }
+    // Each plane's step 0 is in it too, ladder or not.
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        steps.insert({i, 0});
+    }
+    std::set<std::pair<int, int>> table;
+    for (const EngineEntry& e : engine_entries()) {
+        const std::string model(model_name(e.plane));
+        CAPTURE(model);
+        CAPTURE(e.step);
+        CHECK(table.insert({static_cast<int>(e.plane), e.step}).second); // once each
+        CHECK(steps.count({static_cast<int>(e.plane), e.step}) == 1);    // none unused
+        CHECK(e.sound.engines == 1); // the resolver sets it, from the plane
+    }
+    CHECK(table == steps);
+}
+
+TEST_CASE("Every engine family has its recipe in assets/sound, and every engine recipe a family") {
+    const std::filesystem::path dir = std::filesystem::path(WOF_ASSETS_DIR) / "sound";
+    std::set<int> used;
+    for (const EngineEntry& e : engine_entries()) {
+        used.insert(static_cast<int>(e.sound.family));
+    }
+    for (int i = 0; i < kEngineFamilies; ++i) {
+        const auto f = static_cast<EngineFamily>(i);
+        const std::string id(family_id(f));
+        CAPTURE(id);
+        CHECK(used.count(i) == 1); // every family is some engine's
+        CHECK(std::filesystem::exists(dir / (family_recipe(f) + ".txt")));
+        EngineFamily back = EngineFamily::Jet;
+        REQUIRE(family_of_recipe(family_recipe(f), back));
+        CHECK(back == f);
+        CHECK(std::string(family_name(f)).size() > 0);
+    }
+    for (const auto& file : std::filesystem::directory_iterator(dir)) {
+        const std::string name = file.path().stem().string();
+        if (file.path().extension() != ".txt" || !name.starts_with("engine-") ||
+            name == kDefaultEngineRecipe) {
+            continue;
+        }
+        CAPTURE(name);
+        EngineFamily f = EngineFamily::Jet;
+        CHECK(family_of_recipe(name, f));
+    }
+    EngineFamily none = EngineFamily::Jet;
+    CHECK_FALSE(family_of_recipe("engine-default", none));
+    CHECK_FALSE(family_of_recipe("gun-browning", none));
+    CHECK_FALSE(family_of_recipe("merlin", none));
+}
+
+TEST_CASE("The owner's splits: each fit step sounds as its own real engine") {
+    const auto fam = [](PlaneId p, int step) { return engine_entry(p, step)->sound.family; };
+    // The Merlin in two: single-stage and two-stage.
+    CHECK(fam(PlaneId::Hurricane1, 0) == EngineFamily::Merlin);
+    CHECK(fam(PlaneId::Spitfire5b, 0) == EngineFamily::Merlin);
+    CHECK(fam(PlaneId::Spitfire9, 0) == EngineFamily::Merlin2Stage);
+    CHECK(fam(PlaneId::P51B, 0) == EngineFamily::Merlin2Stage);
+    CHECK(fam(PlaneId::P51D, 0) == EngineFamily::Merlin2Stage);
+    // The P-40E's V-1650-1 is single-stage; from step 2 it's an Allison again.
+    CHECK(fam(PlaneId::P40E, 0) == EngineFamily::Allison);
+    CHECK(fam(PlaneId::P40E, 1) == EngineFamily::Merlin);
+    CHECK(fam(PlaneId::P40E, 2) == EngineFamily::Allison);
+    // The Mosquito's Merlin 25, its MERLIN 72, then its Merlin 25 at +25 lb.
+    CHECK(fam(PlaneId::Mosquito6, 0) == EngineFamily::Merlin);
+    CHECK(fam(PlaneId::Mosquito6, 1) == EngineFamily::Merlin2Stage);
+    CHECK(fam(PlaneId::Mosquito6, 2) == EngineFamily::Merlin);
+    // The Jumo 213 its own; the Bf 109B and Ju 87 the 210/211.
+    CHECK(fam(PlaneId::Fw190D9, 0) == EngineFamily::Jumo213);
+    CHECK(fam(PlaneId::Bf109B, 0) == EngineFamily::Jumo);
+    CHECK(fam(PlaneId::Ju87D, 0) == EngineFamily::Jumo);
+    CHECK(fam(PlaneId::Bf109B, 1) == EngineFamily::Kestrel);
+    // The turbos.
+    CHECK(fam(PlaneId::P38F, 0) == EngineFamily::AllisonTurbo);
+    CHECK(fam(PlaneId::P36A, 1) == EngineFamily::AllisonTurbo);
+    CHECK(fam(PlaneId::P47D, 0) == EngineFamily::DoubleWaspTurbo);
+    CHECK(fam(PlaneId::P47D, 3) == EngineFamily::DoubleWaspTurbo);
+    CHECK(fam(PlaneId::F6F3, 0) == EngineFamily::DoubleWasp);
+    // The Fw 190A-3's DB 603A trial.
+    CHECK(fam(PlaneId::Fw190A3, 2) == EngineFamily::Db60x);
+    CHECK(fam(PlaneId::F22A, 0) == EngineFamily::Jet);
+}
+
+TEST_CASE("The resolver reads the fitted engine step, with the plane's engines") {
+    const Fit as_built{PlaneId::Spitfire9, Outfit{}};
+    const EngineSound a = engine_sound(as_built);
+    CHECK(std::string(a.engine) == "MERLIN 61");
+    CHECK(a.engines == 1);
+
+    const Fit merlin66{PlaneId::Spitfire9, outfit_with(FitPart::Engine, 1)};
+    CHECK(std::string(engine_sound(merlin66).engine) == "MERLIN 66");
+    // Another part's fit leaves the engine as it is.
+    const Fit guns{PlaneId::Spitfire9, outfit_with(FitPart::Guns, 1)};
+    CHECK(engine_sound(guns) == a);
+
+    // A twin's engine count is the plane's.
+    const EngineSound mossie = engine_sound(PlaneId::Mosquito6, outfit_with(FitPart::Engine, 1));
+    CHECK(mossie.family == EngineFamily::Merlin2Stage);
+    CHECK(mossie.engines == 2);
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const auto plane = static_cast<PlaneId>(i);
+        const std::string model(model_name(plane));
+        CAPTURE(model);
+        CHECK(engine_sound(plane, Outfit{}).engines == std::max(1, plane_type(plane).engines));
+    }
+    // A step the table hasn't (none past a ladder's end): as built.
+    CHECK(engine_sound(PlaneId::P26A, outfit_with(FitPart::Engine, 9)) ==
+          engine_sound(PlaneId::P26A, Outfit{}));
+}
+
+TEST_CASE("A same-engine boost repeats its engine; a prop fit changes only the blades") {
+    const auto& boost = engine_entry(PlaneId::Hurricane2c, 1)->sound;
+    CHECK(boost == engine_entry(PlaneId::Hurricane2c, 0)->sound);
+    const auto& three = engine_entry(PlaneId::Gauntlet2, 1)->sound;
+    const auto& two = engine_entry(PlaneId::Gauntlet2, 0)->sound;
+    CHECK(two.blades == 2);
+    CHECK(three.blades == 3);
+    CHECK(std::string(three.engine) == two.engine);
+    CHECK(three.rpm == two.rpm);
+    CHECK(three.reduction == two.reduction);
+    // So the blade-pass goes up by half (to the milli-Hz, as each is rounded).
+    CHECK(std::abs(blade_pass_mhz(three) * 2 - blade_pass_mhz(two) * 3) <= 3);
+}
+
+TEST_CASE("An engine plays its recipe by its rated rpm, under its own prop's beat") {
+    // A Merlin III: 3,000 rpm, 0.477:1, 3 blades: 3000 / 60 x 0.477 x 3 = 71.55 Hz.
+    const EngineSound merlin = engine_entry(PlaneId::Hurricane1, 0)->sound;
+    CHECK(blade_pass_mhz(merlin) == 71'550);
+    Recipe r;
+    r.rpm = 3000;
+    CHECK(rpm_factor(merlin, r) == kUnity);
+    r.rpm = 2400;
+    CHECK(rpm_factor(merlin, r) == kUnity * 5 / 4);
+    r.rpm = 0; // no rpm line: 3,000
+    CHECK(rpm_factor(merlin, r) == kUnity);
+    // A Sabre at 3,700 on a 4,000 recipe.
+    const EngineSound sabre = engine_entry(PlaneId::Typhoon1b, 0)->sound;
+    r.rpm = 4000;
+    CHECK(rpm_factor(sabre, r) == (3700 * kUnity + 2000) / 4000);
+
+    const EngineTune one = engine_tune(merlin, r, 0.004f);
+    CHECK(one.engines == 1);
+    CHECK(one.detune == 0); // one engine: nothing to beat with
+    CHECK(one.prop_mhz == 71'550);
+
+    EngineSound twin = merlin;
+    twin.engines = 2;
+    const EngineTune two = engine_tune(twin, r, 0.004f);
+    CHECK(two.engines == 2);
+    CHECK(two.detune == 262); // 0.004 in Q16
+
+    // The jet: as written, no prop.
+    const EngineSound jet = engine_entry(PlaneId::F22A, 0)->sound;
+    const EngineTune j = engine_tune(jet, r, 0.004f);
+    CHECK(j.rpm_factor == kUnity);
+    CHECK(j.prop_mhz == 0);
+}

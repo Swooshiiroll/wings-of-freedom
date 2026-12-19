@@ -2,27 +2,48 @@
 
 Research for the engine recipes: which real engine every plane and engine fit uses, how the
 engines group into sound families, the facts each family's recipe is built from, and real
-recordings pictured as references. **No recipes yet:** they come after the owner has read this
-and answered the questions at the end.
+recordings pictured as references. **The recipes** (19, one per family) and how each compares
+with its recordings are in The recipes, below; the game's table of every plane and step is
+`core/engine_sound.cpp` (The game's table).
 
 ## The owner's rules (2026-12-19)
 
 - **Every sound matches the real one, in 8-bit fashion:** the synth's chip waveforms and noise,
   with full detail (filters, smooth fades). Not strict NES limits, and no bit-crush.
-- **One recipe per real engine family,** about 16 (the owner's examples: Kestrel, Mercury, Merlin,
-  Griffon, Sabre, DB 60x, Jumo, BMW 801, BMW VI, Allison V-1710, Wasp, Twin Wasp, Double Wasp,
-  Cyclone, Hercules, and a jet for the F-22). Planes that share an engine sound alike, and an
-  engine fit that changes the engine changes the sound. This replaces `design/sound.md`'s
-  `engine-<plane id>` rule.
-- **A recipe is written at full throttle,** at the family's real rated rpm: the game maps the
-  throttle to 500-3000 on the rev counter and plays the recipe at rpm/3000
-  (`throttle_pitch`, `kRecipeRpm` in `core/sound_space.hpp`). So a Merlin recipe's firing note is
-  written at 300 Hz (3,000 rpm) and a Sabre's at 740 Hz (3,700 rpm), and each plays at a sixth of
-  that at idle.
+- **One recipe per real engine family:** 19 of them (the answers below). Planes that share an
+  engine sound alike, and an engine fit that changes the engine changes the sound. This replaces
+  `design/sound.md`'s `engine-<plane id>` rule.
+- **A recipe is written at full throttle,** at its family's rated rpm (its `rpm` line,
+  `design/sound.md`, Engine lines): the game maps the throttle to 500-3000 on the rev counter
+  and plays the recipe at that rpm share times the engine's rated rpm over the recipe's. So a
+  Merlin recipe's firing note is written at 300 Hz (3,000 rpm) and a Sabre's at 740 Hz
+  (3,700 rpm), each plays at a sixth of that at idle, and a Sabre IV (4,000 rpm) plays the Sabre
+  recipe 4,000 / 3,700 higher.
 - **Real recordings are references only,** kept outside the repo in
   `C:\Users\anode admin\Documents\WingsOfFreedom-references\sound\<family>\`: never shipped,
   sampled or committed. They're pictured like our sheet (`--ref-sheet`, `design/sound.md`), and
   the owner judges by ear.
+
+**The owner's answers** (2026-12-19, to the questions at the end):
+
+1. **The Merlin splits** into single-stage and two-stage. Single-stage: the Hurricanes, the early
+   Spitfires, the P-40E's V-1650-1 and the Mosquito's Merlin 25. Two-stage: the Spitfire IX, the
+   P-51B and D, and the Mosquito's MERLIN 72.
+2. **The Jumo 213 is its own family;** the Bf 109B and Ju 87 share the Jumo 210/211.
+3. **The two turbo engines get their own families,** each with a softer bark and a turbo whine:
+   the Allison turbo (the P-38, and the P-36's V-1710-11 TURBO step) and the Double Wasp turbo
+   (the P-47, its R-2800-57 CH-5 step too). So 19 families.
+4. **Each engine plays its family's recipe higher or lower** by its rated rpm (a pitch factor), no
+   extra recipes.
+5. **Each plane's prop sets its own blade-pass beat,** so a prop-only fit is heard.
+6. **Each fit step sounds as its own real engine:** the P-40E's step 2 onwards is an Allison
+   again, and the Mosquito's step 2 is a Merlin 25.
+7. **Three new synth tools:** the bark, a separate whine, and pulse roughness.
+8. **Every plane with 2 engines** has two engines slightly apart in pitch, so they beat.
+9. **The jet has its own idle share;** the pistons keep the 500-3000 mapping.
+10. **References: free licences only.** No GFDL-only and no unlicensed recordings: keep what's
+    here, add only free-licensed ones.
+11. **`--ref-mark` stays.**
 
 ## Reading the numbers
 
@@ -39,30 +60,32 @@ and answered the questions at the end.
 
 ## The families
 
-Fifteen families come straight from the owner's list (the Griffon is dropped: no plane or fit
-uses one). Three more are possible splits, each an open question (Splits and merges): so 15 to
-18, which fits "about 16" either way.
+Nineteen (the owner's answers 1-3): the owner's fifteen (the Griffon dropped: no plane or fit
+uses one), with the Merlin two-stage, the Jumo 213 and the two turbos split off. The recipe is
+`assets/sound/engine-<id>.txt`; "written at" is its `rpm` line, and each engine plays it times
+its own rated rpm over that.
 
-| # | Family | Layout | Rated rpm | Firing | Prop blade-pass | Planes as built | Recordings |
-|---|---|---|---|---|---|---|---|
-| 1 | Kestrel | 60° V12, 21.25 L, geared 0.553 | 2,700-3,000 | 270-300 Hz | 50 Hz (2-blade) | fury1, heyford | none |
-| 2 | Merlin (single-stage) | 60° V12, 27 L, geared 0.477 / 0.42 | 3,000 | 300 Hz | 72 Hz (3-blade) | hurricane1, spitfire1, hurricane2c, spitfire5b, mosquito6 | 2 |
-| 3 | Merlin two-stage *(split?)* | as 2, two-stage supercharger | 3,000 | 300 Hz | 84-96 Hz (4-blade) | spitfire9, p51b, p51d | 2 |
-| 4 | Mercury | 9-cyl radial, 24.9 L, geared 0.5 | 2,750 | 206 Hz | 46 Hz (2-blade), 69 (3) | gauntlet2, gladiator1, blenheim1 | none |
-| 5 | Hercules | 14-cyl sleeve-valve radial, 38.7 L, geared 0.44 | 2,800 | 327 Hz | 62 Hz (3-blade) | beaufighter1 | none |
-| 6 | Sabre | H-24 sleeve valve, 36.7 L, geared 0.274 | 3,700-4,000 | 740-800 Hz | 51 Hz (3-blade), 68 (4) | typhoon1b, tempest5 | none |
-| 7 | BMW VI | 60° V12, 46.9 L, direct drive | 1,700 | 170 Hz | 57 Hz (2-blade) | he51b, ar65, do23g | none |
-| 8 | Jumo (210, 211) | inverted V12, 19.7 / 35 L | 2,600-2,700 | 260-270 Hz | 58 Hz (2-blade), 77 (3) | bf109b, ju87d | none |
-| 9 | Jumo 213 *(split?)* | inverted V12, 35 L | 3,250 | 325 Hz | not found | fw190d9 | none |
-| 10 | DB 60x | inverted 60° V12, 33.9-44.5 L | 2,400-2,800 | 240-280 Hz | 77-83 Hz (3-blade) | bf109e3, bf109f4, bf109g6, bf110c, he111b | 2 |
-| 11 | BMW 801 | 14-cyl radial, 41.8 L, cooling fan | 2,700 | 315 Hz | 73 Hz (3-blade); fan 929 Hz | fw190a3, fw190a8, fw190f8 | 1 |
-| 12 | Allison V-1710 | 60° V12, 28 L, geared 0.5 | 3,000 | 300 Hz | 75 Hz (3-blade) | p40b, p40e | 1 |
-| 13 | V-1710 turbo *(split?)* | as 12, exhaust through turbos | 3,000 | 300 Hz | 75 Hz (3-blade) | p38f | 1 |
-| 14 | Wasp (R-1340) | 9-cyl radial, 22 L, direct drive | 2,250 | 169 Hz | 75 Hz (2-blade) | p12e, p26a | 1 |
-| 15 | Twin Wasp (R-1830) | 14-cyl radial, 30 L, geared 0.5625 | 2,700 | 315 Hz | 76 Hz (3-blade) | p36a, f4f4 | none |
-| 16 | Double Wasp (R-2800) | 18-cyl radial, 45.9 L, geared 0.5 | 2,700-2,800 | 405-420 Hz | 68 Hz (3-blade), 90 (4) | f6f3, f4u1d, p47d | 3 |
-| 17 | Cyclone (R-1820) | 9-cyl radial, 29.9 L | about 2,200 | about 165 Hz | not found | b10b, b6a | 2 |
-| 18 | Jet (F119) | twin-spool afterburning turbofan | - | none (broadband) | - | f22 | 1 (music over it) |
+| # | Family | Recipe id | Layout | Rated rpm | Written at | Firing there | Prop blade-pass | Planes and steps | Recordings |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | Kestrel | `kestrel` | 60° V12, 21.25 L, geared 0.553 | 2,700-3,000 | 2,750 | 275 Hz | 50-55 Hz (2-blade) | fury1, heyford; bf109b 1 | none |
+| 2 | Merlin (single-stage) | `merlin` | 60° V12, 27 L, geared 0.477 / 0.42 | 3,000 | 3,000 | 300 Hz | 63-72 Hz (3-blade) | hurricane1, spitfire1, hurricane2c, spitfire5b, mosquito6 0 and 2; p40e 1 | 2 |
+| 3 | Merlin two-stage | `merlin-2stage` | as 2, two-stage supercharger, intercooler | 3,000 | 3,000 | 300 Hz | 63-96 Hz (4-blade; the Mosquito's 3) | spitfire9, p51b, p51d; mosquito6 1 | 2 |
+| 4 | Mercury | `mercury` | 9-cyl radial, 24.9 L, geared 0.5 | 2,750 | 2,750 | 206 Hz | 46 Hz (2-blade), 69 (3) | gauntlet2, gladiator1, blenheim1 | none |
+| 5 | Hercules | `hercules` | 14-cyl sleeve-valve radial, 38.7 L, geared 0.444 | 2,800 | 2,800 | 327 Hz | 62 Hz (3-blade) | beaufighter1 | none |
+| 6 | Sabre | `sabre` | H-24 sleeve valve, 36.7 L, geared 0.274 | 3,700-4,000 | 3,700 | 740 Hz | 51 Hz (3-blade), 68-73 (4) | typhoon1b, tempest5 | none |
+| 7 | BMW VI | `bmw6` | 60° V12, 46.9 L, direct drive (the U geared) | 1,700 | 1,700 | 170 Hz | 57 Hz (2-blade), 35 (the U's) | he51b, ar65, do23g | none |
+| 8 | Jumo 210/211 | `jumo` | inverted V12, 19.7 / 35 L | 2,600-2,700 | 2,700 | 270 Hz | 58 Hz (2-blade), 77-80 (3) | bf109b 0, 2-3; ju87d | none |
+| 9 | Jumo 213 | `jumo-213` | inverted V12, 35 L | 3,250 | 3,250 | 325 Hz | 68 Hz (3-blade, reduction not confirmed) | fw190d9 | none |
+| 10 | DB 60x | `db60x` | inverted 60° V12, 33.9-44.5 L | 2,400-2,800 | 2,600 | 260 Hz | 70-87 Hz (3-blade) | bf109e3, bf109f4, bf109g6, bf110c, he111b; fw190a3 2 | 2 |
+| 11 | BMW 801 | `bmw801` | 14-cyl radial, 41.8 L, cooling fan | 2,450-2,700 | 2,700 | 315 Hz | 67-73 Hz (3-blade); fan 929 Hz | fw190a3 0-1, fw190a8, fw190f8 | 1 |
+| 12 | Allison V-1710 | `allison` | 60° V12, 28 L, geared 0.5 | 3,000 | 3,000 | 300 Hz | 75 Hz (3-blade), 100 (4) | p40b, p40e 0 and 2-4 | 1 |
+| 13 | Allison turbo | `allison-turbo` | as 12, exhaust through turbo-superchargers | 3,000 | 3,000 | 300 Hz | 75 Hz (3-blade) | p38f; p36a 1 | 1 |
+| 14 | Wasp (R-1340) | `wasp` | 9-cyl radial, 22 L, direct drive | 2,250 | 2,250 | 169 Hz | 75 Hz (2-blade) | p12e, p26a | 1 |
+| 15 | Twin Wasp (R-1830) | `twin-wasp` | 14-cyl radial, 30 L, geared 0.5625 | 2,700 | 2,700 | 315 Hz | 76 Hz (3-blade) | p36a 0 and 2, f4f4 0 | none |
+| 16 | Double Wasp (R-2800) | `double-wasp` | 18-cyl radial, 45.9 L, geared 0.5 | 2,700-2,800 | 2,700 | 405 Hz | 68 Hz (3-blade), 93 (4) | f6f3, f4u1d | 2 |
+| 17 | Double Wasp turbo | `double-wasp-turbo` | as 16, exhaust through a turbo-supercharger | 2,700-2,800 | 2,700 | 405 Hz | 90-93 Hz (4-blade) | p47d | 1 |
+| 18 | Cyclone (R-1820) | `cyclone` | 9-cyl radial, 29.9 L | 1,900-2,700 | 2,200 | 165 Hz | 62-76 Hz (2- and 3-blade) | b10b, b6a; p36a 3, f4f4 1 | 2 |
+| 19 | Jet (F119) | `jet` | twin-spool afterburning turbofan | - | (idle 0.6) | none (broadband) | - | f22 | 1 (music over it) |
 
 ## Every plane and engine fit
 
@@ -75,7 +98,7 @@ owner's rule.
 |---|---|---|
 | p12e | R-1340-17 Wasp | 1: R-1340-19, Wasp |
 | p26a | R-1340-27 Wasp | 1: R-1340-33, Wasp |
-| p36a | R-1830-13 Twin Wasp | 1: V-1710-11 TURBO, **V-1710 turbo** (or Allison); 2: R-1830-17, Twin Wasp; 3: R-1820-95 CYCLONE, **Cyclone** |
+| p36a | R-1830-13 Twin Wasp | 1: V-1710-11 TURBO, **Allison turbo**; 2: R-1830-17, Twin Wasp; 3: R-1820-95 CYCLONE, **Cyclone** |
 | bf109b | Jumo 210D | 1: KESTREL VI, **Kestrel**; 2: HAMILTON PROPELLER, Jumo (prop only: 2-blade metal for wooden); 3: JUMO 210GA, Jumo |
 | he51b | BMW VI 7.3Z | 1: BOOSTED BMW VI, same engine |
 | ar65 | BMW VI 7.3Z | 1: BOOSTED BMW VI, same engine |
@@ -99,7 +122,7 @@ owner's rule.
 | p40b | V-1710-33 | 1: V-1710-39, Allison |
 | p40e | V-1710-39 | 1: V-1650-1 MERLIN, **Merlin single-stage**; 2: V-1710-73; 3: V-1710-81; 4: V-1710-121 (all Allison) |
 | f4f4 | R-1830-86 Twin Wasp | 1: R-1820-56 CYCLONE, **Cyclone** |
-| p38f | 2 x V-1710-49/53 (turbo) | 1: 2 x V-1710-89/91; 2: CHIN INTERCOOLERS, same; 3: 2 x V-1710-75/77 (all V-1710 turbo) |
+| p38f | 2 x V-1710-49/53 (turbo) | 1: 2 x V-1710-89/91; 2: CHIN INTERCOOLERS, same; 3: 2 x V-1710-75/77 (all Allison turbo) |
 | beaufighter1 | 2 x Hercules XI | 1: 2 x HERCULES VI, Hercules |
 | hurricane2c | Merlin XX | 1: +14 LB, same |
 | spitfire5b | Merlin 45 | 1: +16 LB, same; 2: MERLIN 50M, Merlin single-stage |
@@ -110,8 +133,8 @@ owner's rule.
 | typhoon1b | Sabre IIA | 1: +9 LB, same; 2: SABRE IV; 3: SABRE IIB (all Sabre) |
 | tempest5 | Sabre IIA | 1: SABRE IV (4,000 rpm); 2: SABRE IIB (3,850 rpm) (both Sabre) |
 | spitfire9 | Merlin 61 | 1: MERLIN 66; 2: MERLIN 70; 3: 66 AT +25 LB (all Merlin two-stage) |
-| mosquito6 | 2 x Merlin 25 | 1: 2 x MERLIN 72, **Merlin two-stage**; 2: +25 LB (the Merlin 25's rating: see question 6) |
-| p47d | R-2800-63 (turbo) | 1: PADDLE-BLADE PROP, Double Wasp (prop only); 2: 70 IN HG, same; 3: R-2800-57 CH-5 TURBO, Double Wasp |
+| mosquito6 | 2 x Merlin 25 | 1: 2 x MERLIN 72, **Merlin two-stage**; 2: +25 LB, **Merlin single-stage** (the Merlin 25's own rating, so the step is a Merlin 25 again: owner) |
+| p47d | R-2800-63 (turbo) | 1: PADDLE-BLADE PROP, same (prop only); 2: 70 IN HG, same; 3: R-2800-57 CH-5 TURBO (all Double Wasp turbo) |
 | f6f3 | R-2800-10 | 1: R-2800-10W, same; 2: R-2800-18W (4-blade prop), Double Wasp |
 | p51b | V-1650-3 | 1: V-1650-7; 2: 75 IN, same; 3: MERLIN 100; 4: +25 LB, same (all Merlin two-stage) |
 | f4u1d | R-2800-8W | 1: R-2800-18W (4-blade, 2,800 rpm), Double Wasp |
@@ -119,8 +142,169 @@ owner's rule.
 
 **Fits that change the family** (in bold above): p36a's V-1710-11 TURBO and R-1820-95 CYCLONE,
 bf109b's KESTREL VI, fw190a3's DB 603A, p40e's V-1650-1 MERLIN (and back to the Allison from
-step 2), f4f4's R-1820-56 CYCLONE and mosquito6's MERLIN 72 (if Merlin two-stage is its own
-family).
+step 2), f4f4's R-1820-56 CYCLONE, and mosquito6's MERLIN 72 (and back to the Merlin 25 at
+step 2). Each step sounds as its own engine (owner's answer 6).
+
+## The game's table
+
+`core/engine_sound.cpp` holds every plane and engine step, 121 in all: each step's own real
+engine (owner's answer 6), its family, its rated rpm, its prop's blades and reduction, and from
+the plane, how many engines (`PlaneType::engines`). The tests check that every plane has its
+step 0 and every engine step of every ladder its row, and nothing else (`tests/test_engine_sound.cpp`).
+
+- **Blade-pass** is rated rpm x reduction x blades / 60, at full throttle; the prop voice plays
+  it (owner's answer 5). **Factor** is the rated rpm over the family recipe's `rpm` line: the
+  recipe plays that much higher or lower (answer 4).
+- **A boost, fuel or prop step** repeats its engine's row, a prop step with its own blades.
+- **Twins** (the plane marked) play two engines, the second `sound.twin_detune` faster
+  (answer 8). The jet has no rpm, prop or factor: its recipe's `idle` share moves it (answer 9).
+- **Not confirmed** (from memory or a single weak source; check before leaning on them) are
+  marked `*` and listed below the table.
+
+| Plane | Step | Engine | Family | Rated rpm | Blades | Reduction | Blade-pass Hz | Factor |
+|---|---|---|---|---|---|---|---|---|
+| p12e | 0 | R-1340-17 WASP | Wasp | 2,250 | 2 | 1 (direct)* | 75.0 | 1.00 |
+|  | 1 | R-1340-19 WASP | Wasp | 2,250 | 2 | 1 (direct)* | 75.0 | 1.00 |
+| p26a | 0 | R-1340-27 WASP | Wasp | 2,250 | 2 | 1 (direct)* | 75.0 | 1.00 |
+|  | 1 | R-1340-33 WASP | Wasp | 2,250 | 2 | 1 (direct)* | 75.0 | 1.00 |
+| p36a | 0 | R-1830-13 TWIN WASP | Twin Wasp | 2,700 | 3 | 0.5625 | 75.9 | 1.00 |
+|  | 1 | V-1710-11 TURBO | Allison turbo | 3,000 | 3 | 0.5 | 75.0 | 1.00 |
+|  | 2 | R-1830-17 TWIN WASP | Twin Wasp | 2,700 | 3 | 0.5625 | 75.9 | 1.00 |
+|  | 3 | R-1820-95 CYCLONE | Cyclone | 2,500* | 3 | 0.5625* | 70.3 | 1.14 |
+| p40b | 0 | V-1710-33 | Allison | 3,000 | 3 | 0.5 | 75.0 | 1.00 |
+|  | 1 | V-1710-39 | Allison | 3,000 | 3 | 0.5 | 75.0 | 1.00 |
+| p40e | 0 | V-1710-39 | Allison | 3,000 | 3 | 0.5 | 75.0 | 1.00 |
+|  | 1 | V-1650-1 MERLIN | Merlin | 3,000 | 3 | 0.477 | 71.5 | 1.00 |
+|  | 2 | V-1710-73 | Allison | 3,000 | 3 | 0.5 | 75.0 | 1.00 |
+|  | 3 | V-1710-81 | Allison | 3,000 | 3 | 0.5 | 75.0 | 1.00 |
+|  | 4 | V-1710-121 | Allison | 3,000 | 4 | 0.5 | 100.0 | 1.00 |
+| f4f4 | 0 | R-1830-86 TWIN WASP | Twin Wasp | 2,700 | 3 | 0.5625 | 75.9 | 1.00 |
+|  | 1 | R-1820-56 CYCLONE | Cyclone | 2,700* | 3 | 0.5625* | 75.9 | 1.23 |
+| p38f (twin) | 0 | V-1710-49/53 | Allison turbo | 3,000 | 3 | 0.5 | 75.0 | 1.00 |
+|  | 1 | V-1710-89/91 | Allison turbo | 3,000 | 3 | 0.5 | 75.0 | 1.00 |
+|  | 2 | V-1710-89/91 | Allison turbo | 3,000 | 3 | 0.5 | 75.0 | 1.00 |
+|  | 3 | V-1710-75/77 | Allison turbo | 3,000 | 3 | 0.5 | 75.0 | 1.00 |
+| p47d | 0 | R-2800-63 | Double Wasp turbo | 2,700 | 4 | 0.5* | 90.0 | 1.00 |
+|  | 1 | R-2800-63 | Double Wasp turbo | 2,700 | 4 | 0.5* | 90.0 | 1.00 |
+|  | 2 | R-2800-63 | Double Wasp turbo | 2,700 | 4 | 0.5* | 90.0 | 1.00 |
+|  | 3 | R-2800-57 | Double Wasp turbo | 2,800 | 4 | 0.5* | 93.3 | 1.04 |
+| f6f3 | 0 | R-2800-10 | Double Wasp | 2,700 | 3 | 0.5* | 67.5 | 1.00 |
+|  | 1 | R-2800-10W | Double Wasp | 2,700 | 3 | 0.5* | 67.5 | 1.00 |
+|  | 2 | R-2800-18W | Double Wasp | 2,800 | 4 | 0.5* | 93.3 | 1.04 |
+| f4u1d | 0 | R-2800-8W | Double Wasp | 2,700 | 3 | 0.5* | 67.5 | 1.00 |
+|  | 1 | R-2800-18W | Double Wasp | 2,800 | 4 | 0.5* | 93.3 | 1.04 |
+| p51b | 0 | V-1650-3 | Merlin two-stage | 3,000 | 4 | 0.479* | 95.8 | 1.00 |
+|  | 1 | V-1650-7 | Merlin two-stage | 3,000 | 4 | 0.479* | 95.8 | 1.00 |
+|  | 2 | V-1650-7 | Merlin two-stage | 3,000 | 4 | 0.479* | 95.8 | 1.00 |
+|  | 3 | MERLIN 100 | Merlin two-stage | 3,000 | 4 | 0.479* | 95.8 | 1.00 |
+|  | 4 | V-1650-3* | Merlin two-stage | 3,000 | 4 | 0.479* | 95.8 | 1.00 |
+| p51d | 0 | V-1650-7 | Merlin two-stage | 3,000 | 4 | 0.479* | 95.8 | 1.00 |
+|  | 1 | V-1650-7 | Merlin two-stage | 3,000 | 4 | 0.479* | 95.8 | 1.00 |
+|  | 2 | V-1650-7 | Merlin two-stage | 3,000 | 4 | 0.479* | 95.8 | 1.00 |
+| b6a (twin) | 0 | R-1820-1 CYCLONE | Cyclone | 1,900* | 2* | 1 (direct)* | 63.3 | 0.86 |
+| b10b (twin) | 0 | R-1820-33 CYCLONE | Cyclone | 2,200* | 3 | 0.5625* | 61.9 | 1.00 |
+| f22 (twin) | 0 | F119-PW-100 | Jet | - | - | - | - | - |
+| ar65 | 0 | BMW VI 7.3Z | BMW VI | 1,700 | 2 | 1 (direct) | 56.7 | 1.00 |
+|  | 1 | BMW VI 7.3Z | BMW VI | 1,700 | 2 | 1 (direct) | 56.7 | 1.00 |
+| he51b | 0 | BMW VI 7.3Z | BMW VI | 1,700 | 2 | 1 (direct) | 56.7 | 1.00 |
+|  | 1 | BMW VI 7.3Z | BMW VI | 1,700 | 2 | 1 (direct) | 56.7 | 1.00 |
+| bf109b | 0 | JUMO 210D | Jumo 210/211 | 2,700 | 2 | 0.645* | 58.0 | 1.00 |
+|  | 1 | KESTREL VI | Kestrel | 2,700 | 2 | 0.553 | 49.8 | 0.98 |
+|  | 2 | JUMO 210D | Jumo 210/211 | 2,700 | 2 | 0.645* | 58.0 | 1.00 |
+|  | 3 | JUMO 210GA | Jumo 210/211 | 2,700 | 2 | 0.645* | 58.0 | 1.00 |
+| bf109e3 | 0 | DB 601A | DB 60x | 2,400 | 3 | 0.645 | 77.4 | 0.92 |
+|  | 1 | DB 601AA | DB 60x | 2,500 | 3 | 0.645 | 80.6 | 0.96 |
+|  | 2 | DB 601N | DB 60x | 2,600 | 3 | 0.645 | 83.8 | 1.00 |
+|  | 3 | DB 601N | DB 60x | 2,600 | 3 | 0.645 | 83.8 | 1.00 |
+| bf109f4 | 0 | DB 601E | DB 60x | 2,700 | 3 | 0.645 | 87.1 | 1.04 |
+|  | 1 | DB 601E | DB 60x | 2,700 | 3 | 0.645 | 87.1 | 1.04 |
+|  | 2 | DB 601E | DB 60x | 2,700 | 3 | 0.645 | 87.1 | 1.04 |
+| fw190a3 | 0 | BMW 801D-2 | BMW 801 | 2,450 | 3 | 0.543 | 66.5 | 0.91 |
+|  | 1 | BMW 801D-2 | BMW 801 | 2,450* | 3 | 0.543 | 66.5 | 0.91 |
+|  | 2 | DB 603A | DB 60x | 2,700 | 3 | 0.517* | 69.8 | 1.04 |
+| bf110c (twin) | 0 | DB 601A | DB 60x | 2,400 | 3 | 0.645 | 77.4 | 0.92 |
+|  | 1 | DB 601N | DB 60x | 2,600 | 3 | 0.645 | 83.8 | 1.00 |
+|  | 2 | DB 601F | DB 60x | 2,700 | 3 | 0.645 | 87.1 | 1.04 |
+|  | 3 | DB 605B | DB 60x | 2,800 | 3 | 0.594 | 83.2 | 1.08 |
+|  | 4 | DB 605B | DB 60x | 2,800 | 3 | 0.594 | 83.2 | 1.08 |
+| ju87d | 0 | JUMO 211J | Jumo 210/211 | 2,600 | 3 | 0.595 | 77.3 | 0.96 |
+|  | 1 | JUMO 211P | Jumo 210/211 | 2,700 | 3 | 0.595 | 80.3 | 1.00 |
+| bf109g6 | 0 | DB 605A-1 | DB 60x | 2,800 | 3 | 0.594 | 83.2 | 1.08 |
+|  | 1 | DB 605A-1 | DB 60x | 2,800 | 3 | 0.594 | 83.2 | 1.08 |
+|  | 2 | DB 605AM | DB 60x | 2,800 | 3 | 0.594 | 83.2 | 1.08 |
+|  | 3 | DB 605AS | DB 60x | 2,800 | 3 | 0.594 | 83.2 | 1.08 |
+|  | 4 | DB 605DB | DB 60x | 2,800 | 3 | 0.594 | 83.2 | 1.08 |
+|  | 5 | DB 605DC | DB 60x | 2,800 | 3 | 0.594 | 83.2 | 1.08 |
+| fw190a8 | 0 | BMW 801D-2 | BMW 801 | 2,700 | 3 | 0.543 | 73.3 | 1.00 |
+|  | 1 | BMW 801D-2 | BMW 801 | 2,700 | 3 | 0.543 | 73.3 | 1.00 |
+|  | 2 | BMW 801 TS | BMW 801 | 2,700 | 3 | 0.543 | 73.3 | 1.00 |
+| fw190f8 | 0 | BMW 801D-2 | BMW 801 | 2,700 | 3 | 0.543 | 73.3 | 1.00 |
+|  | 1 | BMW 801 TS | BMW 801 | 2,700 | 3 | 0.543 | 73.3 | 1.00 |
+| fw190d9 | 0 | JUMO 213A | Jumo 213 | 3,250 | 3 | 0.417* | 67.8 | 1.00 |
+|  | 1 | JUMO 213A | Jumo 213 | 3,250 | 3 | 0.417* | 67.8 | 1.00 |
+|  | 2 | JUMO 213A | Jumo 213 | 3,250 | 3 | 0.417* | 67.8 | 1.00 |
+| do23g (twin) | 0 | BMW VI U | BMW VI | 1,700 | 2 | 0.625* | 35.4 | 1.00 |
+| he111b (twin) | 0 | DB 600C | DB 60x | 2,400* | 3 | 0.645 | 77.4 | 0.92 |
+| fury1 | 0 | KESTREL IIS | Kestrel | 2,750 | 2 | 0.553 | 50.7 | 1.00 |
+|  | 1 | KESTREL S | Kestrel | 2,750 | 2 | 0.553 | 50.7 | 1.00 |
+|  | 2 | KESTREL VI | Kestrel | 2,700 | 2 | 0.553 | 49.8 | 0.98 |
+|  | 3 | KESTREL XVI | Kestrel | 3,000 | 2 | 0.553 | 55.3 | 1.09 |
+| gauntlet2 | 0 | MERCURY VI S2 | Mercury | 2,750 | 2 | 0.5 | 45.8 | 1.00 |
+|  | 1 | MERCURY VI S2 | Mercury | 2,750 | 3 | 0.5 | 68.8 | 1.00 |
+| gladiator1 | 0 | MERCURY IX | Mercury | 2,750* | 2 | 0.5 | 45.8 | 1.00 |
+|  | 1 | MERCURY VIIIA | Mercury | 2,750* | 3 | 0.5 | 68.8 | 1.00 |
+| hurricane1 | 0 | MERLIN III | Merlin | 3,000 | 3 | 0.477 | 71.5 | 1.00 |
+|  | 1 | MERLIN III | Merlin | 3,000 | 3 | 0.477 | 71.5 | 1.00 |
+|  | 2 | MERLIN III | Merlin | 3,000 | 3 | 0.477 | 71.5 | 1.00 |
+|  | 3 | PACKARD MERLIN 29 | Merlin | 3,000 | 3 | 0.477 | 71.5 | 1.00 |
+| spitfire1 | 0 | MERLIN III | Merlin | 3,000 | 3 | 0.477 | 71.5 | 1.00 |
+|  | 1 | MERLIN III | Merlin | 3,000 | 3 | 0.477 | 71.5 | 1.00 |
+|  | 2 | MERLIN XX | Merlin | 3,000 | 3 | 0.42* | 63.0 | 1.00 |
+|  | 3 | MERLIN XII | Merlin | 3,000 | 3 | 0.477 | 71.5 | 1.00 |
+| beaufighter1 (twin) | 0 | HERCULES XI | Hercules | 2,800* | 3 | 0.444 | 62.2 | 1.00 |
+|  | 1 | HERCULES VI | Hercules | 2,800* | 3 | 0.444 | 62.2 | 1.00 |
+| hurricane2c | 0 | MERLIN XX | Merlin | 3,000 | 3 | 0.42* | 63.0 | 1.00 |
+|  | 1 | MERLIN XX | Merlin | 3,000 | 3 | 0.42* | 63.0 | 1.00 |
+| spitfire5b | 0 | MERLIN 45 | Merlin | 3,000 | 3 | 0.477 | 71.5 | 1.00 |
+|  | 1 | MERLIN 45 | Merlin | 3,000 | 3 | 0.477 | 71.5 | 1.00 |
+|  | 2 | MERLIN 50M | Merlin | 3,000 | 3 | 0.477 | 71.5 | 1.00 |
+| typhoon1b | 0 | SABRE II | Sabre | 3,700 | 3 | 0.274 | 50.7 | 1.00 |
+|  | 1 | SABRE II | Sabre | 3,700 | 3 | 0.274 | 50.7 | 1.00 |
+|  | 2 | SABRE IV | Sabre | 4,000 | 4 | 0.274 | 73.1 | 1.08 |
+|  | 3 | SABRE IIB | Sabre | 3,850 | 4 | 0.274 | 70.3 | 1.04 |
+| spitfire9 | 0 | MERLIN 61 | Merlin two-stage | 3,000 | 4 | 0.477 | 95.4 | 1.00 |
+|  | 1 | MERLIN 66 | Merlin two-stage | 3,000 | 4 | 0.477 | 95.4 | 1.00 |
+|  | 2 | MERLIN 70 | Merlin two-stage | 3,000 | 4 | 0.477 | 95.4 | 1.00 |
+|  | 3 | MERLIN 66 | Merlin two-stage | 3,000 | 4 | 0.477 | 95.4 | 1.00 |
+| mosquito6 (twin) | 0 | MERLIN 25 | Merlin | 3,000 | 3 | 0.42 | 63.0 | 1.00 |
+|  | 1 | MERLIN 72 | Merlin two-stage | 3,000 | 3 | 0.42 | 63.0 | 1.00 |
+|  | 2 | MERLIN 25 | Merlin | 3,000 | 3 | 0.42 | 63.0 | 1.00 |
+| tempest5 | 0 | SABRE IIA | Sabre | 3,700 | 4 | 0.274 | 67.6 | 1.00 |
+|  | 1 | SABRE IV | Sabre | 4,000 | 4 | 0.274 | 73.1 | 1.08 |
+|  | 2 | SABRE IIB | Sabre | 3,850 | 4 | 0.274 | 70.3 | 1.04 |
+| heyford (twin) | 0 | KESTREL IIIS | Kestrel | 2,700 | 2 | 0.553 | 49.8 | 0.98 |
+| blenheim1 (twin) | 0 | MERCURY VIII | Mercury | 2,750* | 3 | 0.5 | 68.8 | 1.00 |
+
+**Not confirmed** (`*` above):
+
+- **The Wasp's direct drive** on the P-12 and P-26 (Wasp, Facts).
+- **The Cyclones:** the R-1820-95's 2,500 rpm and the -56's 2,700 (their ratings not found), the
+  0.5625 reduction on the -95, -56 and -33 (the -97's figure from the B-17 recording, itself not
+  confirmed), the B-6A's -1 at 1,900 rpm on a direct-drive 2-blade prop, and the B-10B's -33 at
+  2,200.
+- **The R-2800's 0.5 reduction** (Double Wasp, Facts).
+- **The V-1650-3's and -7's 0.479** (Merlin two-stage, Facts), and **p51b's step 4** named the
+  V-1650-3: its ladder's +25 LB, the RAF Mustang III's boost, read as the V-1650-3's (it plays
+  exactly as the Merlin 100 before it, so the name is all that's in doubt).
+- **The Merlin XX's 0.42** on the Hurricane IIC and spitfire1's step 2 (the bomber Merlins'
+  gear; a fighter XX's not found).
+- **The Jumo 210's 0.645** (given as 1:1.55 or 1:1.63), **the Jumo 213's 0.417, the DB 603A's
+  0.517 and the BMW VI U's 0.625** (not found), and **the DB 600C's 2,400 rpm** (given as both
+  2,400 and 3,000).
+- **The Mercury VIII's, VIIIA's and IX's 2,750 rpm** and **the Hercules XI's and VI's 2,800**
+  (only the VI-S's and the II's ratings found).
+- **fw190a3's step 1 at 2,450 rpm:** its 1.42 ata clearance (late 1942) may have come with
+  2,700, the A-8's figure.
 
 ## Splits and merges
 
@@ -136,19 +320,20 @@ family).
   rated rpm differs by up to 10% (the Sabre 8%, 3,700-4,000).
 - **The Griffon is dropped:** no plane or fit has one.
 
-**Possible splits** (questions 1-3):
+**Split** (the owner's answers 1-3, 2026-12-19):
 
 - **Merlin two-stage** (spitfire9, p51b, p51d, mosquito6's MERLIN 72): the same firing note as
   the single-stage Merlin (both 3,000 rpm), but a second supercharger stage and intercooler (more
   whine), individual exhaust stubs where the early Spitfires and Hurricanes had paired ones
   (pprune, single source), and 4-blade props against 3 (84-96 Hz blade-pass against 72).
-  Kept as one Merlin, the difference could still be a fit-level detail if S2 gets one.
 - **Jumo 213** (fw190d9): rated 3,250 rpm against the 211's 2,600, so its firing note is 25% higher
-  (325 Hz against 260). With one Jumo recipe, a D-9 would sound like a Stuka's engine; the other
-  way out is a per-engine pitch factor (question 4).
-- **V-1710 turbo** (p38f, and p36a's V-1710-11 TURBO step): the P-38's exhaust went through its
-  turbo-superchargers, and period accounts call it unusually quiet (the V-1710 turbo section). Same
-  firing note as the P-40's, much softer bark, plus the turbo's whine.
+  (325 Hz against 260). Its own recipe, harder and faster than the Jumo's.
+- **Allison turbo** (p38f, and p36a's V-1710-11 TURBO step): the P-38's exhaust went through its
+  turbo-superchargers, and period accounts call it unusually quiet (13. Allison turbo). Same
+  firing note as the P-40's, a much softer bark, plus the turbo's whine.
+- **Double Wasp turbo** (p47d, all its steps, the R-2800-57 CH-5 included): the P-47's exhaust
+  ran back to its turbo-supercharger in the fuselage, so the same treatment as the P-38's: the
+  Double Wasp's firing note, a softer bark and a turbo whine (owner).
 
 ## The families in detail
 
@@ -206,20 +391,20 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
     half of it: one bank heard. The mark and the airframe are unknown, so this one's engine isn't
     certain (a Griffon Spitfire would fit too). Little above 2 kHz (distance).
 
-### 3. Merlin two-stage *(split?)*
+### 3. Merlin two-stage
 
 - **Planes:** spitfire9 (Merlin 61), p51b (V-1650-3), p51d (V-1650-7); fits spitfire9 1-3 (66, 70),
   p51b 1 and 3 (V-1650-7, Merlin 100), mosquito6 1 (Merlin 72).
 - **Facts** [2][3]: as the Merlin, 3,000 rpm; two-stage two-speed supercharger with intercooler
-  (the V-1650-3's step-up gears 6.391 and 8.095). Reduction 0.42 (Merlin 61), 0.477 (66),
-  0.479 (V-1650-7, *not confirmed*). Individual exhaust stubs, six a side.
-- **Firing:** 300 Hz. **Blade-pass:** Spitfire IX's 4-blade at 0.42: 84 Hz; P-51's 4-blade at
-  0.479: 96 Hz.
+  (the V-1650-3's step-up gears 6.391 and 8.095). Reduction 0.477 on the game's Spitfire IX
+  (BF274, `design/planes/spitfire9.md`; some IXs had a 0.42 gear), 0.42 on the Mosquito's Merlin
+  72, 0.479 on the V-1650-3 and -7 (*not confirmed*). Individual exhaust stubs, six a side.
+- **Firing:** 300 Hz. **Blade-pass:** Spitfire IX's 4-blade at 0.477: 95 Hz; P-51's 4-blade at
+  0.479: 96 Hz; the Mosquito's 3-blade at 0.42: 63 Hz.
 - **Period description:** none found in a citable source (the P-51's "distinctive sound" pages
   found are unsourced).
 - **Recipe plan:** as the Merlin, with the supercharger's whine louder and a 4-blade prop at
-  84-96 Hz. As one Merlin family, these would differ only if fits or planes could change the
-  prop voice (question 5).
+  95-96 Hz (its own family: answer 1).
 - **Recordings** (`...\sound\merlin-2stage\`):
   - `p51d-x3-paine-2010` (CC0, John Veit [R3]): three P-51Ds start up and fly, Paine Field, 2010.
     Window 38-40.8 s, a run-up. **Pulse 247.7 Hz (+23 dB), main pitch 248 Hz:** firing at about
@@ -260,7 +445,7 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
   to poppet valve engines. This was most apparent in a reduced noise level at the front of the
   engine" [7].
 - **Recipe plan:** firing at 327 Hz, smoother than the Wasps; much less high mechanical noise
-  (no valve gear); a twin's two engines slightly apart in pitch, so they beat (question 8).
+  (no valve gear); a twin's two engines slightly apart in pitch, so they beat (answer 8).
 - **Recordings:** none found (no Hercules runs in a free-licence recording found).
 
 ### 6. Sabre
@@ -308,7 +493,7 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
 - **Recipe plan:** as the DB 60x in kind (inverted V12, stubs), a touch thinner; firing at 265 Hz.
 - **Recordings:** none (no Jumo 210 or 211 runs in a free-licence recording found).
 
-### 9. Jumo 213 *(split?)*
+### 9. Jumo 213
 
 - **Planes:** fw190d9 (213A); fits 1-2 (boost kit, MW 50: same engine).
 - **Facts** [12]: 150 x 165 mm, 35 L, 3,250 rpm, single-stage two-speed supercharger; 2,100 PS
@@ -330,9 +515,9 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
 - **Firing:** 601A 240 Hz, 601N 260, 601E 270, 605A 280, 603A 270. **Blade-pass:** 601A at 0.645:
   77 Hz; 605A at 0.594: 83 Hz.
 - **Period description:** none found.
-- **Recipe plan:** firing at 240-280 Hz (question 4 decides which), narrow duty for the stubs; a
+- **Recipe plan:** firing at 240-280 Hz (each engine its own: answer 4; the recipe is written at 2,600), narrow duty for the stubs; a
   half-rate bank voice; the fluid coupling's whine as a sine that rises more than the rest with
-  rpm (it can't yet: question 7); 3-blade thrum at 77-83 Hz.
+  rpm (`follow`: answer 7); 3-blade thrum at 70-87 Hz.
 - **Recordings** (`...\sound\db60x\`):
   - `bf109e3-fw190a5-paine-2011` (CC0, John Veit [R5]): the Flying Heritage Collection's
     Bf 109 E-3 (DB 601A) and Fw 190 A-5 start, taxi and fly, Paine Field, 2011. Window 32-38 s,
@@ -385,7 +570,7 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
     144 Hz:** about 1,430 rpm, against 300 Hz rated. The pulse panel shows a comb of lines below
     300 Hz. At 36-46 s it idles at 77 Hz (about 770 rpm).
 
-### 13. V-1710 turbo *(split?)*
+### 13. Allison turbo (V-1710 turbo)
 
 - **Planes:** p38f (2 x V-1710-49/53, GE turbo-superchargers); fits p38f 1-3, p36a 1 (V-1710-11
   TURBO).
@@ -397,7 +582,7 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
   exited through the turbosuperchargers on top of the plane" (quoted in Blake); "The engines were
   unusually quiet because the exhausts were muffled" (Kaplan and Saunders, 1991).
 - **Recipe plan:** the Allison's firing at 300 Hz with the bark cut hard (low-pass, low gain);
-  the turbo's whine as a high sine; a twin's beat (question 8).
+  the turbo's whine as a high sine; a twin's beat (answer 8).
 - **Recordings** (`...\sound\v1710-turbo\`):
   - `p38l-b25-hahnweide-2011` (CC BY 3.0, LEJ.approach/dvldi [R8]): the Flying Bulls' P-38L and
     B-25 displaying at Hahnweide, 2011. The P-38 passes at 9-18, 57-63 and 72-81 s (contact
@@ -442,9 +627,8 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
 
 ### 16. Double Wasp (R-2800)
 
-- **Planes:** f6f3 (-10), f4u1d (-8W), p47d (-63, turbo); fits f6f3 1-2 (-10W, -18W with a 4-blade
-  prop), f4u1d 1 (-18W, 4-blade, 2,800 rpm), p47d 1 (paddle-blade prop: prop only), 2 (70 in Hg:
-  same), 3 (-57 with the CH-5 turbo).
+- **Planes:** f6f3 (-10), f4u1d (-8W); fits f6f3 1-2 (-10W, -18W with a 4-blade prop), f4u1d 1
+  (-18W, 4-blade, 2,800 rpm). The P-47's turbo R-2800s are the Double Wasp turbo (17).
 - **Facts** [23]: 18-cylinder two-row radial, 5.75 x 6 in, 45.9 L. -10 and -63 2,700 rpm; -18W
   2,800. Reduction 0.5 *(not confirmed)*. The -8 and -10 two-stage two-speed; the P-47's turbo.
   F6F and F4U-1D 3-blade, P-47D 4-blade.
@@ -453,13 +637,8 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
 - **Period description:** the Corsair's "Whistling Death" is put down to air through its wing-root
   intakes in a dive [24] (the nickname's origin is disputed); a dive sound, not the engine's.
 - **Recipe plan:** a deep, powerful firing note at 405 Hz with a strong low half-rate voice; big
-  prop thrum; the P-47's turbo muffles it (question 3).
-- **Recordings** (`...\sound\double-wasp\`):
-  - `p47d-bf109e3-paine-2009` (a copy of the DB 60x folder's CC0 video [R6]): the Flying Heritage
-    Collection's P-47D "Tallahassee Lassie" ground-runs at 14-30 s (contact sheet), the 109 maybe
-    running too. Window 14-30 s. **Pulse none;** in 2 s windows it wanders from 84 to 140 Hz at up
-    to +20 dB (about 560-930 rpm, idling). Main pitch 121 Hz; a broad hump at 50-200 Hz. Nothing
-    above about 7 kHz (encoding).
+  prop thrum.
+- **Recordings** (`...\sound\double-wasp\`; the P-47's is under 17):
   - `f4u4-hahnweide-2013` (CC BY 3.0, LEJ.approach/dvldi [R10]): the Flying Bulls' F4U-4
     (R-2800-18W, 4-blade: f4u1d's fit 1) displaying at Hahnweide, 2013. Window 63-66 s, a pass.
     **Pulse 207.7 Hz (+20 dB), main pitch 206 Hz,** with its double at about 415 Hz in the pulse
@@ -471,7 +650,26 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
     **Pulse none;** in 1 s windows it reads 60-90 Hz at up to +20 dB (prop beats, likely). A hump
     at 1.5-2.5 kHz stands out. The sound is cut by an edit at about 22 s.
 
-### 17. Cyclone (R-1820)
+### 17. Double Wasp turbo (owner's answer 3)
+
+- **Planes:** p47d (R-2800-63), all its fits: 1 (paddle-blade prop: prop only), 2 (70 in Hg:
+  same), 3 (R-2800-57 with the CH-5 turbo, 2,800 rpm).
+- **Facts** [23]: as the Double Wasp, exhaust turbo-supercharged (a GE C-23 on the D,
+  `design/planes/p47d.md`): its exhaust drives the turbo's turbine in the rear fuselage, so less
+  of it leaves as a bark (the layout from memory, *not confirmed* here). 4-blade prop.
+- **Firing:** 2,700 rpm 405 Hz; 2,800 420 Hz. **Blade-pass:** 90 Hz (93 at 2,800).
+- **Period description:** none found that calls it quiet, as the P-38's are called; the treatment
+  is the owner's (answer 3: the same as the Allison turbo's).
+- **Recipe plan:** the Double Wasp's firing and half-rate voice, its bark muffled (low-passed,
+  shallow), and a turbo's whine rising faster than the crank.
+- **Recordings** (`...\sound\double-wasp\`):
+  - `p47d-bf109e3-paine-2009` (a copy of the DB 60x folder's CC0 video [R6]): the Flying Heritage
+    Collection's P-47D "Tallahassee Lassie" ground-runs at 14-30 s (contact sheet), the 109 maybe
+    running too. Window 14-30 s. **Pulse none;** in 2 s windows it wanders from 84 to 140 Hz at up
+    to +20 dB (about 560-930 rpm, idling). Main pitch 121 Hz; a broad hump at 50-200 Hz. Nothing
+    above about 7 kHz (encoding).
+
+### 18. Cyclone (R-1820)
 
 - **Planes:** b10b (2 x R-1820-33, 775 hp), b6a (2 x R-1820-1, 575 hp); fits f4f4 1 (-56), p36a 3
   (-95).
@@ -493,7 +691,7 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
     Window 42-48 s, idling. **Pulse 49.7 Hz (+17 dB), main pitch 49 Hz,** with lines at 100 and
     150 Hz: a nine firing at about 660 rpm. Broadband noise up to 15 kHz over it.
 
-### 18. Jet (F119)
+### 19. Jet (F119)
 
 - **Planes:** f22 (2 x F119-PW-100).
 - **Facts** [26]: twin-spool afterburning turbofan, the spools counter-rotating; 3-stage fan,
@@ -502,7 +700,7 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
 - **No firing note:** a jet's sound is broadband roar from the exhaust, with tones from the fan.
 - **Recipe plan:** noise in layers (a low rumble under 200 Hz, a roar band around 1 kHz, a high
   hiss), a fan whine as a sine (its pitch by ear, as it's not known), and afterburner crackle as
-  slow-changing noise. How the throttle should move a jet (question 9).
+  slow-changing noise. Its own idle share (answer 9): 0.6, not confirmed.
 - **Recordings** (`...\sound\jet-f119\`):
   - `f22-demo-avalon-2025` (public domain, US Air Force [R15]): the F-22 Demonstration Team at
     Avalon, 2025, a vertical b-roll reel; the F-22 flies at 22-38 s (contact sheet). Window
@@ -535,58 +733,126 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
   some are cut above 3.5-7 kHz by their encoding, so their high end and loudness aren't the
   engines'.
 
-## What the synth needs (for S2)
+## What the synth has (#407)
 
-The recipe format (`design/sound.md`, Recipe format) has square, triangle, saw, sine and noise
-voices, filters, envelopes and slides. For these engines:
+The recipe format had square, triangle, saw, sine and noise voices, filters, envelopes and
+slides. The owner's answer 7 added the three it lacked, with the lines that play a family's
+recipe as each engine (`design/sound.md`, Engine lines):
 
-- **It can do:** the firing note and its orders (squares and saws at fixed ratios, which all
-  follow the rpm together), the prop thrum, whines, and a bark of noise whose change rate is tied
-  to the firing rate.
-- **It can't yet:**
-  - **swell a noise voice at the firing rate** (amplitude modulation: noise in pulses), the
-    closest match to an exhaust's bark;
-  - **move one voice's pitch differently from the rest with rpm** (a turbo's or fluid coupling's
-    whine, which doesn't follow the crank one to one);
-  - **randomise each pulse a little** (the Merlin's uneven after-firing [4]).
+- **The bark** (`bark HZ width depth`): a voice swelling at the firing rate, full at each
+  stroke's start and falling away, so noise comes in pulses: the exhaust.
+- **A whine apart** (`follow POWER`, with `swell POWER` for its loudness): a voice whose pitch
+  rises faster than the crank's as the throttle opens (the turbos, the DB 60x's fluid coupling,
+  the superchargers' loudness).
+- **Pulse roughness** (`rough SHARE`): each stroke (or tone cycle) at its own random level,
+  seeded, so no two are alike: the uneven after-firing [4].
+- **Per engine:** `rpm` (the recipe's full throttle, for the pitch factor), `idle` (the jet's),
+  `prop` (the plane's own blade-pass) and the twin's second engine (`sound.twin_detune`).
 
-  Whether S2 adds any of these is question 7.
+All integer-only, pinned by a third golden hash in `tests/test_synth.cpp`; the older recipes and
+both older hashes are unchanged.
+
+## The recipes
+
+Nineteen, `assets/sound/engine-<id>.txt`, each a loop with a 2 s preview, written at its family's
+full throttle. **What each is meant to be,** its numbers from `--sound-sheet` (its preview, as
+written, no plane), and how it reads against the recordings. Whether any sounds right is the
+owner's call, by ear on the sound board (as each plane, Q and E) or the sheet's WAVs.
+
+**The common build:** a noise bark at the firing rate (rough, band-limited, a little louder with
+the rpm); a narrow-duty square at the firing note and a wider one at the half-rate bank beat (a
+V12's six stubs a side) or, on the nines, at the crank's own turn; the crank's turn as a low
+sine; the prop as a triangle at the family's own blade-pass (`prop 1`, so each plane plays its
+own); the after-firing crackle as sparse, rough noise bursts at the bank rate (the V12s); the
+supercharger's whine as a quiet sine that swells with the rpm. Every recipe is about -17.7 dBFS
+RMS at full throttle (the jet -18.4; its gains scaled to match), with peaks from -1.8 to -5.6 dBFS.
+
+| Recipe | Meant to be | Firing (written) | Pulse read | Its own touch |
+|---|---|---|---|---|
+| `kestrel` | The Fury's and Heyford's Kestrel: a lighter, thinner Merlin | 275 Hz | 275.0 Hz | sharp stubs (duty 0.2), a bright bark (to 7 kHz), no crank sine |
+| `merlin` | The single-stage Merlin's stub bark and crackle | 300 Hz | 300.0 Hz | after-firing crackle on the bank strokes; supercharger at 2,150 Hz |
+| `merlin-2stage` | As the Merlin, harder, with the two-stage blower's whine | 300 Hz | 300.0 Hz | tighter, rougher bark (width 0.35, rough 0.4), more crackle, a second whine at 3,350 Hz (swell 3), a 4-blade prop at 95 Hz |
+| `mercury` | A nine in a collector ring: soft pulses, a big slow prop | 206 Hz | 206.2 Hz | wide-duty firing, the bark low-passed at 2.3 kHz, a loud prop thrum (46 Hz) |
+| `hercules` | The quiet sleeve-valve fourteen | 327 Hz | 326.7 Hz | a shallow bark (depth 0.5), the least roughness of all (0.15), dark (2.6 kHz), no valve noise |
+| `sabre` | The H-24's high, buzzy note | 740 Hz | 370.0 Hz (half) | a saw at 740 Hz over squares at 370 and 185; main pitch 740 Hz |
+| `bmw6` | A big slow direct-drive V12 | 170 Hz | 170.0 Hz | a strong half-rate voice (85 Hz), heavy prop beat at 57 Hz, no supercharger |
+| `jumo` | The Jumo 210/211: an inverted V12 like the DB, a touch thinner | 270 Hz | 270.0 Hz | as the DB 60x in kind, no fluid coupling |
+| `jumo-213` | A faster, harder Jumo | 325 Hz | 325.0 Hz | a tight, rough bark (width 0.35, rough 0.42), loud crackle |
+| `db60x` | The DB 601/605's stub bark and fluid-coupled supercharger | 260 Hz | 260.0 Hz | the coupling's whine at 1,500 Hz rising faster than the crank (follow 1.6) |
+| `bmw801` | The Fw 190's fourteen with its cooling fan | 315 Hz | 315.0 Hz | the fan's whine (a triangle at 928.8 Hz), a brighter hiss (to 9 kHz) |
+| `allison` | The P-40's V12: like the Merlin, rounder, less blower | 300 Hz | 300.0 Hz | a wider, softer bark (width 0.6, depth 0.7), a quieter crackle and whine |
+| `allison-turbo` | The P-38's quiet, muffled Allison and its turbos | 300 Hz | 300.0 Hz (+27 dB, the weakest) | the bark low-passed at 1.5 kHz and shallow (depth 0.4); turbo sines at 3.4 and 5.1 kHz and air noise, rising fast (follow 2.2) and near silent at idle (swell 3); main pitch 150 Hz |
+| `wasp` | The P-12's and P-26's rough, rasping nine | 169 Hz | 168.8 Hz | a rough bark (rough 0.5), a crank voice at 37.5 Hz, a rasping saw at the prop's blade-pass for its tips (swell 3) |
+| `twin-wasp` | A smoother fourteen | 315 Hz | 315.0 Hz | a quiet half-rate voice, a shallow bark |
+| `double-wasp` | The R-2800's deep eighteen | 405 Hz | 202.5 Hz (half) | the half-rate voice louder than the firing (as the F4U-4 reads), a big prop |
+| `double-wasp-turbo` | The P-47: the R-2800 muffled by its turbo | 405 Hz | 202.5 Hz (half, +27 dB) | as the Allison turbo's treatment: a shallow, low-passed bark, turbo sines at 3.6 and 5.4 kHz |
+| `cyclone` | A big slow nine, the prop leading | 165 Hz | 165.0 Hz | rough half orders (a crank voice at 36.7 Hz), the loudest prop of all with its overtone (`prop 2`) |
+| `jet` | The F-22's broadband roar | none | none | a rumble under 220 Hz, a roar band to 1.5 kHz, a hiss, an afterburner crackle (bark 22, rough 0.9) and fan tones at 2.9 and 4.7 kHz (by ear: their real frequencies not found), spooling from 60% at idle; centre 1,050 Hz |
+
+**Against the recordings:** each family with a recording was rendered at the rpm share the
+recording implies, as its plane (factor, prop and twin), 3 s with the last 2 pictured
+(`--ref-sheet`, marked at the predicted line), and set beside the recording's picture:
+
+| Render | Its pulse | The recording's | Centre, render / recording |
+|---|---|---|---|
+| `merlin`, Hurricane XIIA at 1,550 rpm | 155.0 Hz | 155.3 Hz | 572 / 3,067 Hz |
+| `merlin-2stage`, P-51D at 2,480 rpm | 248.0 Hz | 247.7 Hz | 1,006 / 3,178 Hz |
+| `db60x`, Bf 109 E-3 at 1,405 rpm | 140.5 Hz | 140.5 Hz | 550 / 397 Hz |
+| `db60x`, Bf 109 (DB 605) at 2,230 rpm | 223.0 Hz | 222.6 Hz | 864 / 405 Hz |
+| `bmw801`, Fw 190 A-5 at 1,220 rpm | 142.4 Hz | 142.3 Hz | 811 / 5,601 Hz |
+| `allison`, P-40C at 1,430 rpm | 143.0 Hz | 143.4 Hz | 527 / 4,029 Hz |
+| `allison-turbo`, P-38 (twin) at 2,780 rpm | 139.3 Hz (half) | 139.1 Hz | 855 / 724 Hz |
+| `double-wasp`, F4U-4 at 2,770 rpm | 207.7 Hz (half) | 207.7 Hz | 1,039 / 806 Hz |
+| `wasp`, Harvard at 2,250 rpm | 168.8 Hz | 285.0 Hz | 785 / 544 Hz |
+| `double-wasp-turbo`, P-47D at 750 rpm | 56.2 Hz | none (idling) | 299 / 335 Hz |
+| `cyclone`, B-17 (as a twin) at 2,540 rpm | 190.9 Hz | 71.5 Hz (the prop) | 697 / 667 Hz |
+| `cyclone`, I-16 at 660 rpm | 49.5 Hz | 49.7 Hz | 189 / 1,769 Hz |
+
+- **The pulse matches** on nine of the twelve. The Harvard's 285 Hz is still unexplained (Wasp,
+  Recordings); at the B-17's take-off its props lead, where the recipe's firing does.
+- **The highs:** the Paine Field videos are clipped and carry flat noise to 15 kHz (centres
+  3-5.6 kHz: wind, crowd and the camera as much as the engine); the Hahnweide passes are cut
+  above 7-8 kHz. Neither is the engine's own top end, so the recipes aren't matched to them.
+- **The lows:** the renders hold 15-25 dB more below about 150 Hz than every recording (the
+  crank sine and the bank voice), which are distant camera microphones. Whether the cockpit
+  should have that weight is the owner's ear's to say.
+- **The tones:** the renders' firing and half-rate lines stand out more cleanly than the
+  recordings', which smear into a comb of half orders (the Bf 109's, the Harvard's): the
+  roughness evens it a little, not as much.
 
 ## Open questions
 
-1. **Merlin: one family or two?** The two-stage Merlins (Spitfire IX, P-51B/D, the Mosquito's
-   MERLIN 72) have the same firing note as the single-stage ones but more supercharger whine,
-   individual stubs and 4-blade props. The owner listed one Merlin.
-2. **Jumo 213: its own family, or in the Jumo?** It's rated 3,250 rpm against the 211's 2,600, so
-   its note is 25% higher. In the Jumo family, the Fw 190 D-9 sounds like the Ju 87's engine
-   unless question 4's pitch factor comes in.
-3. **The turbo-supercharged engines:** the P-38's (and p36a's V-1710-11 TURBO step) were famously
-   quiet. Their own family, or the Allison's? And the P-47's R-2800 is turbo-supercharged too:
-   the same treatment, or left in the Double Wasp?
-4. **Variants within a family at different rpm:** the DB 601A (2,400) and DB 605 (2,800), the
-   Kestrel IIS (2,750) and XVI (3,000), the Sabre IIA (3,700) and IV (4,000). With one recipe each
-   sounds the same. Should a fit's engine carry its own rated rpm, so the family's recipe plays a
-   little higher or lower (a pitch factor; no new recipes)?
-5. **Prop-only fits** (bf109b HAMILTON PROPELLER, gauntlet2 FAIREY 3-BLADE PROP, p47d PADDLE-BLADE
-   PROP, and the gladiator1 Mk II's 3-blade prop) change the blade-pass (2 to 3 blades is +50%).
-   Should they change the sound (a prop voice per plane or fit), or not, as they don't change the
-   engine?
-6. **Fit steps after an engine change:** mosquito6's step 2, +25 LB, is the Merlin 25's rating,
-   but step 1 already fitted the MERLIN 72; p40e goes to a Merlin at step 1 and back to an Allison
-   at step 2. Which engine sounds at each step: the step's own (as the table above reads it), or
-   the last engine fitted?
-7. **New synth features for S2:** noise swelling at the firing rate (the exhaust bark), a voice
-   whose pitch moves apart from the others with rpm (turbo and fluid-coupling whines), and a
-   little randomness from pulse to pulse. Any, all, or none (the recipes make do)?
-8. **Twins and bombers** (heyford, blenheim1, bf110c, beaufighter1, p38f, mosquito6, b10b, b6a,
-   he111b, do23g, f22): one voice per plane, or two engines slightly apart so they beat as real
-   twins do?
-9. **The jet's throttle:** a jet idles at a large share of its top spool speed, so the game's
-   500-3000 mapping (a sixth of the pitch at idle) would make its idle far too low. Keep the
-   mapping, or give the jet its own idle share?
-10. **Recordings with no free licence:** Commons has a Bf 109 G-10 and other Messerschmitt clips by
-   Kogo under the GFDL only, and the Imperial War Museum's Sabre recordings have none. Leave them
-   out (as done), or may the owner listen to such references privately?
+**Answered** (the owner, 2026-12-19: the answers above, in The owner's rules):
+
+1. Merlin: one family or two? **Two** (answer 1).
+2. Jumo 213: its own family? **Yes** (answer 2).
+3. The turbo engines? **Their own families,** the P-47 too (answer 3).
+4. Variants at different rpm? **A pitch factor,** no extra recipes (answer 4).
+5. Prop-only fits? **Each plane's prop sets its own beat** (answer 5).
+6. Steps after an engine change? **Each step its own engine** (answer 6).
+7. New synth features? **All three** (answer 7).
+8. Twins? **Two engines, slightly apart** (answer 8).
+9. The jet's throttle? **Its own idle share** (answer 9).
+10. Recordings with no free licence? **Left out;** free licences only (answer 10).
+
+**Open** (from the recipes, #407):
+
+11. **Prop fits that change nothing:** bf109b's HAMILTON PROPELLER is 2 blades for 2 (metal for
+    wooden), and p47d's PADDLE-BLADE PROP 4 for 4, so their blade-pass, and their sound, don't
+    change. Leave them so, or should a prop fit change something else (the prop voice's loudness
+    or tone)?
+12. **fw190a3's step 1** (BMW 801D-2 at 1.42 ata): 2,450 rpm, as its step 0, or 2,700?
+13. **p51b's step 4** is named the V-1650-3 (the RAF's +25 lb Mustang III); it plays exactly as
+    the step before. Keep the name, or name it as step 3's Merlin 100?
+14. **The twin's beat:** `sound.twin_detune` 0.004 beats 1.2 times a second at full throttle on a
+    300 Hz note. By ear on the board.
+15. **Loudness:** the new recipes are about 5.6 dB quieter in RMS than `engine-default` (-17.7
+    against -12.1 dBFS), as their energy is spread over more voices. Raise them all together, or
+    leave the level to the mix (S2's in-flight playback)?
+16. **Half-rate pulses:** the Sabre's and both Double Wasps' strongest pulse is half their firing
+    (370 and 202.5 Hz), as the F4U-4 recording reads; the Allison turbo's main pitch is half its
+    firing too. Meant so; by ear.
+17. **The jet's figures:** its idle share 0.6 and its fan tones are not confirmed for the F119.
 
 ## Sources
 

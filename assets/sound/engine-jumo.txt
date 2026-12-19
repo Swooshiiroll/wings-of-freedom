@@ -1,0 +1,53 @@
+sound 1
+# The Jumo 210 and 211 (#407; design/sound_engines.md, 8. Jumo): the Bf 109B and the Ju 87D. An
+# inverted V12 through stubs at 2,700 rpm, firing 270 Hz, a touch thinner than the DB 60x, with a
+# faint two-speed supercharger; the Bf 109B's 2-blade prop at 0.645 beats 58 Hz (the Stuka's
+# 3-blade at 0.595, 77 Hz: each plane its own).
+loop
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+rpm 2700
+voice noise                 # the exhaust bark
+  pitch 13000
+  bark 270 width 0.4 depth 0.85
+  rough 0.35
+  filter lowpass 5500
+  filter highpass 220
+  swell 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.587
+voice square                # the twelve stubs firing
+  pitch 270
+  duty 0.2
+  filter lowpass 1300
+  rough 0.12
+  envelope attack 0.3 release 0.4
+  gain 0.141
+voice square                # one bank, half the firing
+  pitch 135
+  duty 0.3
+  filter lowpass 600
+  rough 0.12
+  envelope attack 0.3 release 0.4
+  gain 0.081
+voice triangle              # the prop: 2 blades at 0.645, 58 Hz
+  pitch 58.05
+  prop 1
+  envelope attack 0.3 release 0.4
+  gain 0.066
+voice sine                  # the crank's turn: the body
+  pitch 45
+  envelope attack 0.3 release 0.4
+  gain 0.03
+voice noise                 # after-firing
+  pitch 9000
+  bark 135 width 0.12 depth 1
+  rough 0.9
+  filter highpass 1300
+  swell 1.5
+  envelope attack 0.3 release 0.4
+  gain 0.101
+voice sine                  # the supercharger, faint
+  pitch 1750
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.02

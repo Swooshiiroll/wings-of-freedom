@@ -1,0 +1,47 @@
+sound 1
+# The Wright Cyclone, R-1820 (#407; design/sound_engines.md, 17. Cyclone): the B-10B and B6A
+# bombers, the F4F-4's and P-36A's Cyclone steps. A big, slow nine-cylinder radial, 30 L, written
+# at 2,200 rpm (each engine its own, 1,900 to 2,700): firing 165 Hz, rough half orders from the
+# crank's uneven turn, and a heavy 3-blade prop at 16:9 beating 62 Hz, which carries the beat at
+# take-off power (the B-17's run at Paine Field).
+loop
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+rpm 2200
+voice noise                 # the exhaust bark: rough
+  pitch 10000
+  bark 165 width 0.5 depth 0.75
+  rough 0.5
+  filter lowpass 4000
+  filter highpass 100
+  swell 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.479
+voice square                # the nine cylinders firing, wide
+  pitch 165
+  duty 0.35
+  filter lowpass 800
+  rough 0.3
+  envelope attack 0.3 release 0.4
+  gain 0.113
+voice square                # the crank's turn, uneven: a nine's half orders
+  pitch 36.67
+  duty 0.4
+  filter lowpass 280
+  rough 0.45
+  envelope attack 0.3 release 0.4
+  gain 0.079
+voice triangle              # the prop: 3 blades at 0.5625, 62 Hz, heavy
+  pitch 61.88
+  prop 1
+  envelope attack 0.3 release 0.4
+  gain 0.122
+voice triangle              # its first overtone, the beat's double (124 Hz at Paine Field)
+  pitch 123.75
+  prop 2
+  envelope attack 0.3 release 0.4
+  gain 0.052
+voice sine                  # the supercharger, faint
+  pitch 1600
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.013

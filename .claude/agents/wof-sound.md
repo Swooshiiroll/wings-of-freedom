@@ -43,9 +43,12 @@ These arrived with #210 (S1). If `src/core/synth.*` isn't on your branch, stop a
   - **It lists everything** in `assets/sound/` and `assets/music/`, so tunes need no edit here.
   - **Wiring:** the flag's parse in `main.cpp`.
 - `assets/sound/*.txt`: the recipes.
-  - **Engines:** every plane has its own engine recipe, `engine-<plane id>.txt`, and a plane with
-    none plays `engine-default.txt`. When `wof-plane` adds a plane, the main session sends you
-    for its recipe.
+  - **Engines** (owner, 2026-12-19, design/sound_engines.md): one recipe per real engine family,
+    `engine-<family>.txt` (19 of them); an engine with no recipe plays `engine-default.txt`.
+    `src/core/engine_sound.*` gives every plane and engine fit step its real engine, family,
+    rated rpm and prop; its coverage test fails on a plane or step without a row. When
+    `wof-plane` adds a plane or a ladder gains an engine step, the main session sends you for its
+    rows (and a recipe only for a new family).
 - The numbers: `SoundParams` with its `sound.*` keys in `src/core/tuning.cpp` (falloff, height
   factor, Doppler strength, muffling depth, the voice caps). A changed default or key bumps
   `kTuningFormat`.

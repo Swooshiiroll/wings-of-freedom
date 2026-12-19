@@ -202,6 +202,108 @@ TEST_CASE("Each setting comes once, and a voice line's mistakes don't hide its s
     CHECK(p.recipe.voices[0].gain == kUnity / 2);
 }
 
+TEST_CASE("An engine recipe reads its rpm, idle, bark, roughness, whine curve, swell and prop") {
+    const RecipeParse p = parse_recipe("sound 1\n"
+                                       "loop\n"
+                                       "length 1\n"
+                                       "rpm 2700\n"
+                                       "idle 0.3\n"
+                                       "voice noise\n"
+                                       "  bark 135 width 0.4 depth 0.8\n"
+                                       "  rough 0.25\n"
+                                       "voice sine\n"
+                                       "  pitch 900\n"
+                                       "  follow 1.5\n"
+                                       "  swell 2\n"
+                                       "voice triangle\n"
+                                       "  pitch 70\n"
+                                       "  prop 2\n"
+                                       "voice square\n"
+                                       "  pitch 135\n"
+                                       "  bark 67.5 depth 0.5\n");
+    REQUIRE(p.ok());
+    const Recipe& r = p.recipe;
+    CHECK(r.rpm == 2700);
+    CHECK(recipe_rpm(r) == 2700);
+    CHECK(r.idle == 19661); // 0.3 in Q16
+    REQUIRE(r.voices.size() == 4);
+    CHECK(r.voices[0].bark == 135'000); // milli-Hz
+    CHECK(r.voices[0].bark_width == 26214);
+    CHECK(r.voices[0].bark_depth == 52429);
+    CHECK(r.voices[0].rough == kUnity / 4);
+    CHECK(r.voices[1].follow == kUnity * 3 / 2);
+    CHECK(r.voices[1].swell == kUnity * 2);
+    CHECK(r.voices[2].prop == kUnity * 2);
+    CHECK(r.voices[3].bark == 67'500);
+    CHECK(r.voices[3].bark_width == kUnity / 2); // the default
+    CHECK(r.voices[3].bark_depth == kUnity / 2);
+
+    // None of them: a recipe plays as written, at 3,000 rpm, the throttle's idle.
+    const RecipeParse plain = parse_recipe("sound 1\nloop\nlength 1\nvoice sine\npitch 100\n");
+    REQUIRE(plain.ok());
+    CHECK(plain.recipe.rpm == 0);
+    CHECK(recipe_rpm(plain.recipe) == kDefaultRecipeRpm);
+    CHECK(plain.recipe.idle == 0);
+    const RecipeVoice& v = plain.recipe.voices[0];
+    CHECK(v.bark == 0);
+    CHECK(v.rough == 0);
+    CHECK(v.follow == kUnity);
+    CHECK(v.swell == 0);
+    CHECK(v.prop == 0);
+}
+
+TEST_CASE("An engine line's mistakes are reported by line") {
+    const RecipeParse p = parse_recipe("sound 1\n"                      // 1
+                                       "loop\n"                         // 2
+                                       "length 1\n"                     // 3
+                                       "rpm 50\n"                       // 4: too slow
+                                       "rpm 3000\n"                     // 5
+                                       "rpm 2700\n"                     // 6: twice
+                                       "idle 0\n"                       // 7: above 0
+                                       "voice noise\n"                  // 8
+                                       "  rough 0.5\n"                  // 9: noise needs a bark
+                                       "  prop 1\n"                     // 10: not on noise
+                                       "voice square\n"                 // 11
+                                       "  pitch 100\n"                  // 12
+                                       "  bark 100 width 0.01\n"        // 13: too narrow
+                                       "  bark 100 wide 0.5\n"          // 14: unknown word
+                                       "  bark 100 depth 0.5 depth 1\n" // 15: depth twice
+                                       "  bark 0\n"                     // 16: 1 to 20000 Hz
+                                       "  follow 5\n"                   // 17: past 4
+                                       "  swell 4.5\n"                  // 18: past 4
+                                       "  prop 0.1\n"                   // 19: 0.25 to 8
+                                       "  rough 1.5\n"                  // 20: a share
+                                       "  bark 100\n"                   // 21
+                                       "  bark 200\n"                   // 22: twice
+                                       "  follow 1\n"                   // 23
+                                       "  follow 2\n"                   // 24: twice
+                                       "  rough 0.2\n"                  // 25
+                                       "  rough 0.3\n");                // 26: twice
+    CHECK(has_error(p, 4, "100 to 10000"));
+    CHECK(has_error(p, 6, "one rpm"));
+    CHECK(has_error(p, 7, "0.01 to 1"));
+    CHECK(has_error(p, 9, "needs a bark"));
+    CHECK(has_error(p, 10, "prop is for"));
+    CHECK(has_error(p, 13, "0.05 to 1"));
+    CHECK(has_error(p, 14, "bark 300 width"));
+    CHECK(has_error(p, 15, "twice"));
+    CHECK(has_error(p, 16, "1 to 20000"));
+    CHECK(has_error(p, 17, "0 to 4"));
+    CHECK(has_error(p, 18, "0 to 4"));
+    CHECK(has_error(p, 19, "0.25 to 8"));
+    CHECK(has_error(p, 20, "0 to 1"));
+    CHECK(has_error(p, 22, "one bark"));
+    CHECK(has_error(p, 24, "one follow"));
+    CHECK(has_error(p, 26, "one rough"));
+    CHECK(p.errors.size() == 16);
+    // The good lines are read: the first rpm, and each voice's first good line.
+    CHECK(p.recipe.rpm == 3000);
+    REQUIRE(p.recipe.voices.size() == 2);
+    CHECK(p.recipe.voices[1].bark == 100'000);
+    CHECK(p.recipe.voices[1].follow == kUnity);
+    CHECK(p.recipe.voices[1].rough == kUnity / 5);
+}
+
 TEST_CASE("A one-shot's voice whose release doesn't fit before the sound's end is a mistake") {
     // It's let go its release before the end: at or before its start, it would be silent.
     const RecipeParse p = parse_recipe("sound 1\n"                  // 1

@@ -1,0 +1,46 @@
+sound 1
+# The Bristol Mercury (#407; design/sound_engines.md, 4. Mercury): the Gauntlet II, the
+# Gladiator I, the Blenheim I. A nine-cylinder radial at 2,750 rpm, firing 206 Hz into a collector
+# ring, which softens the pulses; a nine's unevenness from a quieter voice at half the firing and
+# the crank's turn; a big slow 2-blade wooden prop in front at 0.5, beating 46 Hz, louder than a
+# V12's (3 blades 69 Hz: each plane its own).
+loop
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+rpm 2750
+voice noise                 # the exhaust through the collector ring: a soft bark
+  pitch 11000
+  bark 206.25 width 0.55 depth 0.65
+  rough 0.4
+  filter lowpass 2300
+  filter highpass 120
+  swell 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.471
+voice square                # the nine cylinders firing, softened
+  pitch 206.25
+  duty 0.4
+  filter lowpass 800
+  rough 0.2
+  envelope attack 0.3 release 0.4
+  gain 0.114
+voice square                # half the firing: a nine's half orders
+  pitch 103.13
+  duty 0.35
+  filter lowpass 450
+  rough 0.35
+  envelope attack 0.3 release 0.4
+  gain 0.065
+voice triangle              # the prop: 2 blades at 0.5, 46 Hz, loud
+  pitch 45.83
+  prop 1
+  envelope attack 0.3 release 0.4
+  gain 0.109
+voice sine                  # the crank's turn: the body
+  pitch 45.83
+  envelope attack 0.3 release 0.4
+  gain 0.02
+voice sine                  # the supercharger, faint
+  pitch 1700
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.016

@@ -5,7 +5,10 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
+#include "core/engine_sound.hpp"
 #include "core/menu.hpp"
 #include "core/mixer.hpp"
 #include "core/settings.hpp"
@@ -18,10 +21,13 @@ namespace wof::game {
 // menu page, over whatever shows. It lists every recipe in assets/sound/ and every tune in
 // assets/music/, shows the picked one's waveform (or a bad recipe's mistakes by line), and plays
 // it: Enter plays (a loop: Enter again stops it), F flies it past the listener (core/sound_space,
-// fly_by_heard), M muffles what plays, Left and Right set a loop's throttle (its pitch from the
-// engine's rpm), Esc goes back. It follows the Master, Effects and Music volumes and Quiet in
-// Background (main.cpp sends them to the audio every frame they change, board open or not), and
-// plays even with Mute on ("MUTED IN GAME" shows).
+// fly_by_heard), M muffles what plays, Left and Right set a loop's throttle (its rpm share,
+// core/sound_space.hpp engine_share), Esc goes back. An engine family's recipe
+// (core/engine_sound.hpp) plays as written or as one of the planes and engine steps that use it,
+// Q and E (the pad's LB and RB) going through them (#407): with that engine's rated rpm, its
+// prop's beat and, on a twin, two engines beating. It follows the Master, Effects and Music
+// volumes and Quiet in Background (main.cpp sends them to the audio every frame they change, board
+// open or not), and plays even with Mute on ("MUTED IN GAME" shows).
 //
 // `audio` is null in a shot (--sound-board --shot): it only draws.
 class SoundBoard {
@@ -30,8 +36,13 @@ class SoundBoard {
     void open(Audio* audio);
     void close(Audio* audio);
 
+    // --board-sound NAME [--board-as ID[:STEP]] (#407): picks the sound by name and, for an
+    // engine's, plays it as that plane (its step 0 without one). False if there's no such sound,
+    // or the plane and step don't use it.
+    bool preselect(const SoundLibrary& library, std::string_view name, std::string_view as);
+
     // A key: `nav` what the menus make of it (main.cpp's menu_input_of: the arrows or W/A/S/D,
-    // Enter or Space, Esc), else the key itself (F, M). True for Back (Esc): close the board.
+    // Enter or Space, Esc), else the key itself (F, M, Q, E). True for Back (Esc): close the board.
     bool key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audio,
              const SoundLibrary& library, const SoundParams& p);
     // Each frame: the fly-by and the play clock, and a recipe that has just changed (a loop
@@ -43,7 +54,11 @@ class SoundBoard {
   private:
     [[nodiscard]] int rows(const SoundLibrary& library) const noexcept;
     [[nodiscard]] const SoundEntry* picked(const SoundLibrary& library) const noexcept;
-    [[nodiscard]] VoiceParams heard(const SoundParams& p) const noexcept;
+    // The planes and steps the picked sound's engine family plays as (empty for any other).
+    [[nodiscard]] std::vector<const EngineEntry*> users(const SoundLibrary& library) const;
+    // The engine it plays as: nullptr as written.
+    [[nodiscard]] const EngineEntry* as_plane(const SoundLibrary& library) const;
+    [[nodiscard]] VoiceParams heard(const SoundLibrary& library, const SoundParams& p) const;
     void start(Audio* audio, const SoundLibrary& library, const SoundParams& p, bool fly);
     void stop(Audio* audio);
 
@@ -59,6 +74,7 @@ class SoundBoard {
     float fly_s_ = 0.0f;
     bool muffle_ = false;
     int throttle_ = 100; // percent: a loop sounds as written at full throttle
+    int as_ = 0;         // an engine's: 0 as written, else its users' as_ - 1
 };
 
 // --ref-sheet DIR (design/sound.md, Reference recordings): every *.wav in `dir` (48 kHz mono

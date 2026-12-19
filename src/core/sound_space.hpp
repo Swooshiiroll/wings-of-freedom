@@ -32,6 +32,10 @@ struct SoundParams {
     // A sound at the screen's edge is panned this share of the way to that side; further out, more,
     // up to fully.
     float pan_edge = 0.8f;
+    // A twin's second engine runs this share faster than its first (owner, 2026-12-19, #407), so
+    // the two beat as unsynchronised twins do: 0.004 beats 1.2 times a second on a 300 Hz firing
+    // note at full throttle, and slower as the throttle falls.
+    float twin_detune = 0.004f;
     // Effects playing at once, at most; past it the quietest (and so the farthest) go first.
     int voice_cap = 32;
     // The music's own voices on top, which effects never take (owner, 2026-12-19); past them the
@@ -91,6 +95,13 @@ struct SoundPoint {
 // pitch follows the rpm (core/dashboard.hpp, engine_rpm): a sixth of it at idle.
 inline constexpr float kRecipeRpm = 3000.0f;
 [[nodiscard]] float throttle_pitch(float throttle) noexcept;
+
+// An engine recipe's rpm share at a throttle (0 to 1; design/sound.md, Engine lines), as a
+// continuous voice takes it (VoiceParams::rpm): a piston's follows the rev counter (throttle_pitch,
+// a sixth at idle); a jet's, a recipe with an `idle` line (`idle_share` above 0), rises in a
+// straight line from that share at idle to 1 at full throttle (owner, 2026-12-19: a jet idles at a
+// realistic share of its full spool).
+[[nodiscard]] float engine_share(float throttle, float idle_share) noexcept;
 
 // The sound board's fly-by: a sound flown past the listener at kFlyBySpeedUS (390 mph), from
 // kFlyByHalfU off to the left (on screen) to as far to the right, kFlyByPassU in front at its

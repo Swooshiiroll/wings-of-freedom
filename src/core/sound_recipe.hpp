@@ -50,6 +50,36 @@ namespace wof {
 //
 // A voice is made in this order: its wave, the low-pass, the high-pass, the envelope, the gain.
 // The voices are added together, and anything past full scale is held there (never wrapped).
+//
+// The engine lines (#211, #407; design/sound.md, Engine lines): an engine recipe is a loop played
+// for a plane's engine (core/engine_sound.hpp). None of them changes a recipe that doesn't use
+// them.
+//
+//   rpm 3000                   the rpm the recipe is written at, its full throttle: the game plays
+//                              it at (rev counter rpm / 3000) x (the engine's rated rpm / this), so
+//                              one recipe serves a family's engines at their own rpm (100-10000;
+//                              without it, 3000)
+//   idle 0.6                   a jet: at idle it plays at this share of its full pitch, rising in
+//                              a straight line to full at full throttle (0.01-1); without it (a
+//                              piston engine) the rev counter's 500-3000 rpm, a sixth at idle
+//   voice noise
+//     bark 300 width 0.4 depth 0.9   the exhaust bark: the voice swells 300 times a second (at the
+//                              reference rpm, following the engine's speed like a pitch), each
+//                              swell a firing stroke's pulse: full at its start, falling away
+//                              (squared) over `width` of the cycle (0.05-1; 0.5), down by `depth`
+//                              (0-1; 1: to silence between). Any voice; made for noise
+//     rough 0.3                each cycle (a bark's, or a tone's own) at a random level from
+//                              1 - 0.3 to 1, drawn from the sound's seed: uneven firing (0-1; not
+//                              on noise without a bark)
+//     follow 2                 a whine apart from the crank: its pitch follows the throttle's rpm
+//                              share to this power (0-4; 1, with the crank): 2 is two octaves for
+//                              each octave the engine rises. At full throttle it's as written
+//     swell 1                  its loudness follows the throttle's rpm share to this power (0-4; 0,
+//                              steady): 1 is half as loud at half the rpm
+//     prop 1                   the prop's beat (tone voices): played for a plane, its pitch is the
+//                              plane's blade-pass (blades x reduction x rated rpm / 60) times this
+//                              (0.25-8), following the throttle; its own pitch line is the default,
+//                              heard with no plane (the sound sheet's preview)
 
 inline constexpr int kRecipeFormat = 1;
 inline constexpr int kSampleRate = 48000;     // the synth's samples a second (mono, 16-bit)
@@ -63,6 +93,12 @@ inline constexpr std::int32_t kMinCutoffMhz = 10'000;    // 10 Hz
 inline constexpr std::int32_t kMaxCutoffMhz = 20'000'000;
 // Every voice's release lasts at least this long (2 ms), so nothing ends with a click.
 inline constexpr std::int32_t kMinReleaseSamples = 96;
+// A recipe's rpm without an `rpm` line: the rev counter's top (core/sound_space.hpp, kRecipeRpm).
+inline constexpr std::int32_t kDefaultRecipeRpm = 3000;
+inline constexpr std::int32_t kMinRecipeRpm = 100;
+inline constexpr std::int32_t kMaxRecipeRpm = 10000;
+// The most a `follow` or `swell` power can be (Q16).
+inline constexpr std::int32_t kMaxCurvePower = 4 * kUnity;
 
 enum class Wave : std::uint8_t { Square, Triangle, Saw, Sine, Noise };
 inline constexpr int kWaves = 5;
@@ -107,6 +143,14 @@ struct RecipeVoice {
     RecipeFilter highpass;
     std::int32_t gain = kUnity; // Q16
     std::int32_t start = 0;     // samples after the sound's start
+    // The engine lines (0 or their defaults: not used).
+    std::int32_t bark = 0;                // the bark's rate, milli-Hz; 0: no bark
+    std::int32_t bark_width = kUnity / 2; // the share of each cycle a swell lasts (Q16)
+    std::int32_t bark_depth = kUnity;     // how far it falls between swells (Q16)
+    std::int32_t rough = 0;               // each cycle's level from 1 - rough to 1 (Q16)
+    std::int32_t follow = kUnity;         // its pitch follows the rpm share to this power (Q16)
+    std::int32_t swell = 0;               // its loudness follows the rpm share to this (Q16)
+    std::int32_t prop = 0;                // the prop's beat times this (Q16); 0: not the prop
 
     friend constexpr bool operator==(const RecipeVoice&, const RecipeVoice&) = default;
 };
@@ -114,10 +158,17 @@ struct RecipeVoice {
 struct Recipe {
     std::int32_t length = 0; // samples
     bool loop = false;
+    std::int32_t rpm = 0;  // the rpm it's written at; 0: none given (kDefaultRecipeRpm)
+    std::int32_t idle = 0; // a jet's idle share of its full pitch (Q16); 0: a piston's 500-3000
     std::vector<RecipeVoice> voices; // at most kMaxRecipeVoices
 
     friend bool operator==(const Recipe&, const Recipe&) = default;
 };
+
+// The rpm a recipe is written at: its `rpm` line, else kDefaultRecipeRpm.
+[[nodiscard]] constexpr std::int32_t recipe_rpm(const Recipe& r) noexcept {
+    return r.rpm > 0 ? r.rpm : kDefaultRecipeRpm;
+}
 
 struct RecipeError {
     int line = 0; // 1-based

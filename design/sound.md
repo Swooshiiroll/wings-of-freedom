@@ -50,19 +50,34 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
 ## Effects
 
 - **Weapons** by calibre.
-- **Engines:** every plane has its own recipe (cylinders, exhaust note, pitch range), so a P-26
-  and a Bf 109 sound different.
-  - **Finding a plane's recipe:** it's found by the plane's id, `assets/sound/engine-<id>.txt`.
-    **To be replaced in S2** (owner, 2026-12-19, #407): one recipe per real engine family
-    (about 16), so planes that share an engine sound alike and an engine fit that changes the
-    engine changes the sound. The families, which planes and fits use each, and the research
-    behind them are in `design/sound_engines.md`. How the game finds a family's recipe (file
-    names, the fit lookup) is S2's to settle.
-  - **A plane with no recipe yet** plays `engine-default.txt`, and the game logs it once.
+- **Engines:** one recipe per real engine family (owner, 2026-12-19, #407), 19 of them, so planes
+  that share an engine sound alike and an engine fit that changes the engine changes the sound.
+  The families, which plane and step uses each, and the research behind them are in
+  `design/sound_engines.md`.
+  - **Finding an engine's recipe** (`core/engine_sound.hpp`): a plane and its engine step (its
+    `Outfit`'s ENGINE level) give an `EngineSound`: the step's real engine, its family, its rated
+    rpm, its prop's blades and reduction, and how many engines the plane has. A step the table
+    doesn't have falls back to the plane's step 0. The family's recipe is
+    `assets/sound/engine-<family>.txt` (`family_recipe`: `engine-merlin`, `engine-db60x`, ...).
+  - **A family with no recipe** plays `engine-default.txt`, and the game logs it once.
+  - **Each step sounds as its own engine** (owner): the P-40E's step 1 is a Merlin and its step 2
+    an Allison again; the Mosquito's step 1 is a two-stage MERLIN 72 and its step 2 a Merlin 25.
+    A boost, fuel or prop step repeats its engine's figures (a prop step its own blades).
   - **Your engine follows the throttle:** pitch and roar follow RPM.
-  - **A recipe is written at full throttle** (owner, 2026-12-19): it sounds as written at
-    3000 rpm (the rev counter's top, `kRecipeRpm` in `core/sound_space.hpp`), and the game plays
-    it lower as the rpm falls, in step with it: at idle (500 rpm) at a sixth of its pitch.
+  - **A recipe is written at full throttle,** at its `rpm` line (Engine lines): the game plays it
+    at the throttle's rpm share (the rev counter's 500-3000, so a sixth of its pitch at idle,
+    `engine_share` in `core/sound_space.hpp`) times the engine's rated rpm over the recipe's
+    (`rpm_factor`). So the family's one recipe plays each engine at its own rpm: the DB 60x,
+    written at 2,600, plays a DB 601A at 2,400 / 2,600 of its pitch and a DB 605 at 2,800 / 2,600
+    (owner: a pitch factor, no extra recipes).
+  - **The jet** has its own idle share (owner): its recipe's `idle` line, 0.6, so it idles at 60%
+    of its full pitch and rises in a straight line to full.
+  - **The prop:** a recipe's prop voice (`prop`) plays the plane's own blade-pass (blades x
+    reduction x rated rpm / 60), so a prop-only fit is heard (owner).
+  - **Twins** (every plane with 2 engines: the Heyford, Blenheim, Bf 110, Beaufighter, P-38,
+    Mosquito, B-10, B-6, He 111, Do 23 and F-22) play their recipe twice, the second engine
+    `sound.twin_detune` faster (0.4%), so the two beat as real twins do (owner), mixed at 0.707
+    each so the pair is as loud as one.
   - **Damage:** it coughs when damaged and goes silent when it stops.
 - **Explosions and bombs, flak bursts, and hits** on planes.
 - **Cockpit and menus:** which warnings and lamps get sounds is an open question, since period
@@ -90,7 +105,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   on voices, the intensity distances and hold time) are (start) values in the tuning file.
   - **Where:** `SoundParams` with `sound.*` keys, and `MusicParams` with `music.*` keys.
   - **Changing one:** bumps `kTuningFormat`.
-  - **The sound keys (#210, format 54):**
+  - **The sound keys (#210, format 54; #407, format 55):**
 
     | Key | Start | What |
     |---|---|---|
@@ -104,6 +119,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.pan_edge` | 0.8 | A sound at the screen's edge pans this share of the way to that side |
     | `sound.voice_cap` | 32 | Effects playing at once; past it the quietest effect goes first |
     | `sound.music_voices` | 8 | The music's own voices, on top of `voice_cap`: effects never take them, and music past them drops its own quietest (owner, 2026-12-19) |
+    | `sound.twin_detune` | 0.004 | A twin's second engine runs this share faster than its first, so the two beat (0 to 0.05; #407, owner 2026-12-19): 1.2 beats a second on a 300 Hz firing note at full throttle, slower as the throttle falls |
 
     The voice caps are read when the audio device opens: a change to them is heard after a
     restart. The others apply at once.
@@ -173,8 +189,24 @@ page and its settings are the main session's, like the other menus.
     | Enter | A | Play it; a loop plays until Enter again |
     | F | X | Fly it past: from the left to the right over 6 s, 750 u each way, 40 u from you at its closest, at 250 u/s, with its pan, distance falloff and Doppler (`core/sound_space`, `fly_by_heard`) |
     | M | Y | Muffle what plays (the low-pass at its worst, 625 Hz by default), gliding on and off (How the engine runs, What glides) |
-    | Left / Right | d-pad | A loop's throttle, in tens of percent: its pitch from the engine's rpm (`engine_rpm`); a recipe sounds as written at full throttle, 3000 rpm, and at a sixth of its pitch at idle |
+    | Left / Right | d-pad | A loop's throttle, in tens of percent: its rpm share (`engine_share`): a recipe sounds as written at full throttle, a piston at a sixth of its pitch at idle, the jet at its `idle` share |
+    | Q / E | LB / RB | An engine recipe: play it as the previous or next plane and step that uses it, then back to as written (#407) |
     | Esc | B | Back |
+
+  - **As plane** (#407): an engine family's recipe plays as written (`AS WRITTEN, AT 3000 RPM`,
+    and how many planes and steps play it) until Q or E picks one of them, in the table's order
+    (`core/engine_sound.cpp`: the US, Germany, the UK). Then it shows the plane and step
+    (`AS 10/13: SPITFIRE IX STEP 1`), the step's engine with its rated rpm and the factor it plays
+    the recipe at (`MERLIN 66: 3000 RPM X1.00`), and its prop (`4 BLADES X 0.477: 95.4 HZ`; a
+    direct drive `1 (DIRECT)`; `, TWIN` for a twin; the jet `NO PROP`), and plays with that
+    plane's factor, prop and twin. The throttle line reads the rpm it's at (`THROTTLE 50%:
+    1750 RPM`), the jet's its spool (`SPOOL 80%`). A loop playing restarts as the new plane; a
+    fly-by changes as it goes. Picking another sound goes back to as written.
+  - **`--board-sound NAME [--board-as ID[:STEP]]`** opens the board on that sound, played as that
+    plane and step (step 0 without one), for a shot: `--sound-board --board-sound
+    engine-merlin-2stage --board-as spitfire9:1 --shot out/board.png`. A sound it can't find, or
+    a plane and step that don't play that sound, is said on stderr; the board opens on the sound
+    as written, or on the first sound if it has none by that name.
 
   - **Volumes:** it follows Master, Effects and Music and Quiet in Background, and plays even with
     Mute on ("MUTED IN GAME" shows). Its sounds don't pause with the game's effects.
@@ -256,7 +288,8 @@ voice noise
 | `gain SHARE` | The voice's loudness, 0 to 1 (1). |
 | `start S` | Seconds after the sound's start that the voice begins (0). |
 
-- **How a voice is made:** its wave, then the low-pass, the high-pass, the envelope and the gain.
+- **How a voice is made:** its wave, then the low-pass, the high-pass, the envelope and the gain
+  (an engine voice's bark, rough and swell come between the envelope and the gain: Engine lines).
   The voices are added together. Past full scale a sample is held at full scale, never wrapped.
 - **Letting go:**
   - **A one-shot's voices** are let go their release before its end, so each ends with it. A
@@ -279,13 +312,69 @@ voice noise
 - **Integer maths:** numbers are read in millionths with integer maths, so every compiler reads a
   recipe the same way. Times become 48 kHz samples, pitches milli-Hz, and shares 1/65536ths.
 
+### Engine lines (#407)
+
+An engine family's recipe (`assets/sound/engine-<family>.txt`, `design/sound_engines.md`) is a
+`loop` written at full throttle, at its family's rated rpm. These lines make it play as each
+plane's engine. None of them changes a recipe that doesn't use them: `sound 1` stays the format,
+and the two older golden hashes are unchanged.
+
+```
+sound 1
+loop
+length 2.0
+rpm 3000                     # written at 3,000 rpm: a Merlin at full throttle
+voice noise                  # the exhaust bark
+  pitch 14000
+  bark 300 width 0.45 depth 0.85
+  rough 0.35
+  filter lowpass 6000
+  swell 0.5
+voice triangle               # the prop: its pitch the plane's own blade-pass
+  pitch 71.55
+  prop 1
+voice sine                   # a turbo: rises faster than the crank
+  pitch 3400
+  follow 2.2
+  swell 3
+```
+
+| Line | What it sets |
+|---|---|
+| `rpm N` | Top level, once: the rpm the recipe is written at, its full throttle (100 to 10000; without it, 3000). The game plays it at the throttle's rpm share times the engine's rated rpm over N (`rpm_factor`, `core/engine_sound.hpp`), so one recipe serves every engine of its family at its own rpm. |
+| `idle SHARE` | Top level, once: a jet's. At idle it plays at this share of its full pitch, rising in a straight line to full at full throttle (0.01 to 1). Without it, a piston's: the rev counter's 500-3000 rpm, a sixth at idle. |
+| `bark HZ [width SHARE] [depth SHARE]` | The exhaust bark, any voice (made for noise): the voice swells HZ times a second at full throttle (1 to 20000), its rate following the engine's speed as a pitch does. Each swell is a firing stroke's pulse: full at its start, falling away squared over `width` of the cycle (0.05 to 1; 0.5), down by `depth` (0 to 1; 1, silent between). |
+| `rough SHARE` | Pulse roughness: each cycle (the bark's, or a tone's own) plays at a random level from 1 - SHARE to 1, so no two strokes are alike (0 to 1). The levels come from the sound's seed, so a seed always gives the same ones. A noise voice needs a bark for it. |
+| `follow POWER` | A whine apart from the crank (a turbo, the DB 60x's fluid coupling): its pitch follows the throttle's rpm share to this power (0 to 4; 1, with the crank). 2 rises two octaves for each octave the engine rises. At full throttle it's as written. |
+| `swell POWER` | Its loudness follows the rpm share to this power (0 to 4; 0, steady): 1 is half as loud at half the rpm, 3 a turbo that's near silent at idle. Never louder than written. |
+| `prop TIMES` | The prop's beat, tone voices only (0.25 to 8): played for a plane, the voice's pitch is that plane's blade-pass (blades x reduction x rated rpm / 60) times this, following the throttle, so a prop-only fit is heard. Its `pitch` line is what plays with no plane (the sound sheet, the board as written): the family's own blade-pass. |
+
+- **The order in a voice:** its wave, the filters, the envelope, then the bark, the rough level,
+  the swell and the gain.
+- **The pitch it plays at** (`ContinuousVoice`, `core/synth.hpp`): its pitch line x the live
+  pitch (Doppler) x the engine's factor (or, for a prop voice, its blade-pass over its pitch
+  line) x the rpm share (or the share to the `follow` power). A step that would change nothing is
+  skipped, so the older sounds play bit for bit as before.
+- **A twin** (`EngineTune::engines` 2) plays each voice twice, the second at the rpm share x
+  (1 + `sound.twin_detune`), the pair mixed at 0.707 each. The second engine's bark and rough
+  levels run on their own.
+- **Integer-only, as the rest:** the powers are `pow_q16` (a log2 and exp2 in fixed point, to
+  1/65536), the roughness is the synth's own noise, seeded per voice. The rpm share glides over
+  10 ms, like the pitch. The audio thread still allocates nothing: a voice holds room for 16
+  (8 voices x 2 engines).
+- **Mistakes** (each by line, the good lines still read): a number out of range; any of these
+  lines given twice in its place (the recipe's `rpm` or `idle`, a voice's `bark`, `rough`,
+  `follow`, `swell` or `prop`), or `width` or `depth` twice on one bark line; a word after `bark`
+  other than `width` and `depth`; `prop` on noise; and `rough` on noise with no bark.
+
 ## Architecture (for the v0.3 build)
 
 | Part | Where | What |
 |---|---|---|
 | Synth | `core/synth.*` | Voices, envelopes, noise and filters, integer-only; renders a recipe to 48 kHz 16-bit samples, and plays a loop block by block with a live pitch and gain (the continuous voice). Pure and deterministic, pinned by a golden hash. (`wof-sound`) |
 | Recipes | `core/sound_recipe.*` | The recipe text format, with errors by line number. Pure: the front end reads the files. (`wof-sound`) |
-| Sound space | `core/sound_space.*` | Pan, loudness by distance and height, Doppler and muffling, as pure maths; `SoundParams`. (`wof-sound`) |
+| Sound space | `core/sound_space.*` | Pan, loudness by distance and height, Doppler and muffling, as pure maths; `SoundParams`; an engine's rpm share (`engine_share`). (`wof-sound`) |
+| Engine sounds | `core/engine_sound.*` | Every plane and engine step's real engine, family, rated rpm, prop and engines (#407, `design/sound_engines.md`); its recipe's name, its rpm factor, its blade-pass and its `EngineTune` for a continuous voice. Reads the planes and fits, never changes them. (`wof-sound`) |
 | Mixer | `core/mixer.*` | The voice pools, the effects and music buses, the volumes (squared, `volume_gain`), the mute, the background fade and pausing the effects; the commands that drive it from the main thread (`MixerCommand`) and which may be thinned (`thin_commands`). Pure; `mix()` allocates nothing and takes no lock, as SDL's audio thread calls it. (`wof-sound`) |
 | Audio ring | `core/spsc_ring.hpp` | A fixed-size lock-free queue for one writer and one reader, the main thread's way to the audio thread and back. (`wof-sound`) |
 | Sound sheet | `core/sound_sheet.*` | `--sound-sheet`'s and `--ref-sheet`'s pure parts: a sound's WAV bytes, reading a WAV back (`read_wav`), its numbers, its pulse and its picture. (`wof-sound`) |
@@ -360,7 +449,10 @@ voice noise
 ## Acceptance
 
 - **S1:** the synth's output for a recipe is identical on every run and on every compiler (a
-  golden hash, as the ground has, tested on Windows and Linux).
+  golden hash, as the ground has, tested on Windows and Linux). `tests/test_synth.cpp` pins
+  three: a one-shot (`0xd404cd2a2e828423`), a loop with live pitch and gain
+  (`0xe34cc85908b8b82e`), and since #407 an engine loop with every engine line, as a twin, its
+  rpm share and tune changed as it plays (`0x425f7af73a523ecc`).
   - Mistakes are reported by line, and the sound board plays every sound.
   - Position, Doppler and muffling are unit-tested on their numbers.
   - Tool modes open no audio device.

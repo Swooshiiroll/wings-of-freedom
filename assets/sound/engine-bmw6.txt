@@ -1,0 +1,48 @@
+sound 1
+# The BMW VI (#407; design/sound_engines.md, 7. BMW VI): the He 51B, the Ar 65E, the Do 23G. A
+# big, slow 47 L V12 with no supercharger, at 1,700 rpm: firing 170 Hz, a strong half-rate bank
+# at 85, and a heavy 2-blade prop turning at engine speed on the fighters (direct drive), 57 Hz
+# (the Do 23's geared one its own). No whine at all.
+loop
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+rpm 1700
+voice noise                 # the exhaust bark: big, slow, deep
+  pitch 9000
+  bark 170 width 0.55 depth 0.8
+  rough 0.35
+  filter lowpass 2600
+  filter highpass 90
+  swell 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.461
+voice square                # the twelve cylinders firing
+  pitch 170
+  duty 0.3
+  filter lowpass 800
+  rough 0.15
+  envelope attack 0.3 release 0.4
+  gain 0.107
+voice square                # one bank, strong at this size
+  pitch 85
+  duty 0.35
+  filter lowpass 400
+  rough 0.12
+  envelope attack 0.3 release 0.4
+  gain 0.092
+voice triangle              # the prop: 2 blades, direct drive, 57 Hz
+  pitch 56.67
+  prop 1
+  envelope attack 0.3 release 0.4
+  gain 0.086
+voice sine                  # the crank's turn: the body
+  pitch 28.33
+  envelope attack 0.3 release 0.4
+  gain 0.031
+voice noise                 # a slow, loose crackle
+  pitch 6000
+  bark 85 width 0.15 depth 1
+  rough 0.9
+  filter highpass 900
+  swell 1.5
+  envelope attack 0.3 release 0.4
+  gain 0.062

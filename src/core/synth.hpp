@@ -50,6 +50,33 @@ inline constexpr std::int32_t kMaxPitchRatio = kUnity * 8;
 // The live gain's top (Q16).
 inline constexpr std::int32_t kMaxLiveGain = kUnity * 2;
 
+// x to the power p, both Q16 (x above 0, p from 0 to kMaxCurvePower), with integer maths only: by
+// log2 and exp2 worked out bit by bit (16 bits each), so every compiler gives the same answer.
+// Kept within 1 to kMaxPowQ16 (64 times).
+inline constexpr std::int64_t kMaxPowQ16 = std::int64_t{kUnity} * 64;
+[[nodiscard]] std::int64_t pow_q16(std::int64_t x, std::int32_t p) noexcept;
+
+// How an engine recipe plays for one plane's engine (core/engine_sound.hpp; design/sound.md, Engine
+// lines). The defaults play a recipe as written, as every sound but an engine plays.
+struct EngineTune {
+    // The engine's rated rpm over the recipe's own (its `rpm` line), Q16: every voice's pitch, and
+    // a bark's rate, times it; but a `prop` voice's, which the plane's prop sets.
+    std::int32_t rpm_factor = kUnity;
+    // The plane's prop blade-pass at full throttle, milli-Hz (blades x reduction x rated rpm / 60):
+    // a `prop` voice plays it times its multiple, in place of its own pitch. 0: its own pitch,
+    // times rpm_factor, as any voice.
+    std::int32_t prop_mhz = 0;
+    // A twin (2): the recipe plays twice, the second engine `detune` (Q16) higher, so the two beat;
+    // each at kTwinGain, so the pair is about as loud as one. Read when it starts.
+    int engines = 1;
+    std::int32_t detune = 0;
+
+    friend constexpr bool operator==(const EngineTune&, const EngineTune&) = default;
+};
+inline constexpr int kMaxEngines = 2;
+// Each of a twin's two engines plays at this (1 / sqrt 2, Q16): two unrelated sounds add in power.
+inline constexpr std::int32_t kTwinGain = 46341;
+
 // A two-pole state-variable filter (the trapezoidal kind), Butterworth (Q 0.707, 12 dB an octave),
 // in fixed point. It's stable at every cutoff from kMinCutoffMhz to kMaxCutoffMhz, and can sweep
 // sample by sample. Each one is used as a low-pass or as a high-pass.
@@ -83,15 +110,26 @@ class Svf {
 // outlive it, and nothing it does allocates or locks.
 class ContinuousVoice {
   public:
-    // Starts `recipe` from its beginning. `seed` varies its noise (two planes with the same engine
-    // shouldn't hiss in step); `pitch` and `gain` (Q16) are where it starts, with no glide.
+    // Starts `recipe` from its beginning. `seed` varies its noise and roughness (two planes with
+    // the same engine shouldn't hiss in step); `pitch`, `gain` and `rpm` (Q16) are where it starts,
+    // with no glide. `tune` plays an engine recipe for a plane's engine (EngineTune).
     void start(const Recipe& recipe, std::uint32_t seed = 0, std::int32_t pitch = kUnity,
-               std::int32_t gain = kUnity) noexcept;
+               std::int32_t gain = kUnity, const EngineTune& tune = {},
+               std::int32_t rpm = kUnity) noexcept;
 
     // The live pitch ratio (Q16, kMinPitchRatio..kMaxPitchRatio: every voice's pitch times it)
     // and gain (Q16, 0..kMaxLiveGain). Each glides there over kGlideSamples.
     void set_pitch(std::int32_t ratio) noexcept;
     void set_gain(std::int32_t gain) noexcept;
+    // The engine's rpm as a share of its full throttle (Q16, kMinPitchRatio..kMaxPitchRatio): 1 at
+    // full, a sixth at a piston's idle (core/sound_space.hpp, engine_share). Every voice's pitch
+    // times it (and a bark's rate), but a `follow` voice's times its power of it; a `swell` voice's
+    // loudness times its power of it (1 at most). Glides there over kGlideSamples. The live pitch
+    // is the rest of what moves it (Doppler), and multiplies with it.
+    void set_rpm(std::int32_t share) noexcept;
+    // A new rpm factor, prop and detune (the number of engines is fixed when it starts): at once,
+    // each wave going on unbroken from where it is.
+    void set_tune(const EngineTune& tune) noexcept;
 
     // Lets every voice go now: each falls silent over its release.
     void release() noexcept;
@@ -144,15 +182,27 @@ class ContinuousVoice {
         bool done = false;
         Svf lowpass;
         Svf highpass;
+        // The engine lines' state (design/sound.md, Engine lines).
+        int engine = 0;               // which of a twin's engines it plays: the second is detuned
+        std::uint32_t bark_phase = 0; // where in its bark's cycle
+        std::uint32_t rough_rng = 1;  // its roughness's own shift register
+        std::int32_t rough_level = kUnity; // this cycle's level (Q16)
+        std::int64_t prop_scale = kUnity; // a prop voice's pitch times this: the plane's beat (Q16)
+        std::int64_t curve_rpm = -1;      // the rpm share its follow and swell were last worked at
+        std::int64_t follow_by = kUnity;  // what they gave (Q16)
+        std::int64_t swell_by = kUnity;
     };
 
-    std::int32_t sample(VoiceState& s, std::int64_t ratio) noexcept;
+    std::int32_t sample(VoiceState& s, std::int64_t ratio, std::int64_t rpm) noexcept;
+    void tune_voices() noexcept;
 
-    std::array<VoiceState, kMaxRecipeVoices> voices_{};
+    std::array<VoiceState, kMaxRecipeVoices * kMaxEngines> voices_{};
     int count_ = 0;
     std::int64_t now_ = 0;
     Glide pitch_;
     Glide gain_;
+    Glide rpm_;
+    EngineTune tune_;
     bool released_ = false;
 };
 

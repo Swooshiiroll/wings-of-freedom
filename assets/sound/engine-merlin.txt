@@ -1,0 +1,55 @@
+sound 1
+# The single-stage Merlin (#407; design/sound_engines.md, 2. Merlin): the Hurricane I and IIc,
+# Spitfire I and Vb, the Mosquito's Merlin 25s, the P-40E's V-1650-1. A 60-degree V12 at full
+# throttle, 3,000 rpm: twelve ejector stubs firing 300 Hz, one bank's six at 150, the crank's
+# 50 Hz under it, a 3-blade prop at 0.477 beating 72 Hz (each plane its own), the gear-driven
+# supercharger's whine high up, and the uneven after-firing crackle (Bennett 2021). The game plays
+# it at the throttle's rpm share, times each engine's rated rpm over 3,000.
+loop
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+rpm 3000
+voice noise                 # the exhaust bark: a swell of noise on every firing stroke
+  pitch 14000               # its grain darkens as the rpm falls
+  bark 300 width 0.45 depth 0.85
+  rough 0.35                # no two strokes alike
+  filter lowpass 6000
+  filter highpass 180
+  swell 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.573
+voice square                # the twelve stubs firing
+  pitch 300
+  duty 0.2
+  filter lowpass 1300
+  rough 0.12
+  envelope attack 0.3 release 0.4
+  gain 0.134
+voice square                # one bank: six stubs a side, heard as half the firing
+  pitch 150
+  duty 0.3
+  filter lowpass 650
+  rough 0.1
+  envelope attack 0.3 release 0.4
+  gain 0.085
+voice sine                  # the crank's turn: the body
+  pitch 50
+  envelope attack 0.3 release 0.4
+  gain 0.029
+voice triangle              # the prop: 3 blades at 0.477, 72 Hz
+  pitch 71.55
+  prop 1
+  envelope attack 0.3 release 0.4
+  gain 0.062
+voice noise                 # after-firing: a crackle on some bank strokes
+  pitch 9000
+  bark 150 width 0.12 depth 1
+  rough 0.9
+  filter highpass 1200
+  swell 1.5
+  envelope attack 0.3 release 0.4
+  gain 0.114
+voice sine                  # the supercharger, geared to the crank: louder with the boost
+  pitch 2150
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.033

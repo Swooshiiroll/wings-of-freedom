@@ -8,8 +8,11 @@
 #include <string>
 #include <vector>
 
+#include "core/fit_data.hpp"
 #include "core/pad_icons.hpp"
+#include "core/planes.hpp"
 #include "core/sound_sheet.hpp"
+#include "core/upgrades.hpp"
 #include "game/ui_draw.hpp"
 
 namespace wof::game {
@@ -39,7 +42,20 @@ std::vector<std::string> hints() {
     const std::string fly = pad ? std::string(1, pad_token(PadButton::X)) : "F";
     const std::string muffle = pad ? std::string(1, pad_token(PadButton::Y)) : "M";
     return {ui::prompt("UP/DOWN PICK   ENTER PLAY   " + fly + " FLY-BY   " + muffle + " MUFFLE"),
-            ui::prompt("Left/Right THROTTLE   ESC BACK")};
+            ui::prompt("Left/Right THROTTLE   Q/E AS PLANE   ESC BACK")};
+}
+
+std::string upper(std::string_view s) {
+    std::string out(s);
+    std::transform(out.begin(), out.end(), out.begin(), [](char c) {
+        return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+    });
+    return out;
+}
+
+// The engine a board entry plays as: its plane with that engine step fitted.
+EngineSound sound_of(const EngineEntry& x) {
+    return engine_sound(x.plane, outfit_with(FitPart::Engine, x.step));
 }
 
 } // namespace
@@ -68,9 +84,80 @@ const SoundEntry* SoundBoard::picked(const SoundLibrary& library) const noexcept
     return row_ >= 0 && at < library.sounds().size() ? &library.sounds()[at] : nullptr;
 }
 
-VoiceParams SoundBoard::heard(const SoundParams& p) const noexcept {
+std::vector<const EngineEntry*> SoundBoard::users(const SoundLibrary& library) const {
+    std::vector<const EngineEntry*> out;
+    const SoundEntry* e = picked(library);
+    EngineFamily family = EngineFamily::Merlin;
+    if (e == nullptr || !family_of_recipe(e->name, family)) {
+        return out;
+    }
+    for (const EngineEntry& x : engine_entries()) {
+        if (x.sound.family == family) {
+            out.push_back(&x);
+        }
+    }
+    return out;
+}
+
+const EngineEntry* SoundBoard::as_plane(const SoundLibrary& library) const {
+    const std::vector<const EngineEntry*> u = users(library);
+    return as_ > 0 && as_ <= static_cast<int>(u.size()) ? u[static_cast<std::size_t>(as_ - 1)]
+                                                        : nullptr;
+}
+
+bool SoundBoard::preselect(const SoundLibrary& library, std::string_view name,
+                           std::string_view as) {
+    const std::vector<SoundEntry>& sounds = library.sounds();
+    const auto it = std::find_if(sounds.begin(), sounds.end(),
+                                 [&](const SoundEntry& e) { return e.name == name; });
+    if (it == sounds.end()) {
+        return false;
+    }
+    row_ = static_cast<int>(it - sounds.begin());
+    row_name_ = it->name;
+    as_ = 0;
+    if (as.empty()) {
+        return true;
+    }
+    // ID or ID:STEP.
+    const std::size_t colon = as.find(':');
+    PlaneId plane = PlaneId::P26A;
+    if (!find_plane(as.substr(0, colon), plane)) {
+        return false;
+    }
+    int step = 0;
+    if (colon != std::string_view::npos) {
+        const std::string digits(as.substr(colon + 1));
+        if (digits.empty() || digits.size() > 2 ||
+            !std::all_of(digits.begin(), digits.end(),
+                         [](char c) { return c >= '0' && c <= '9'; })) {
+            return false;
+        }
+        step = std::stoi(digits);
+    }
+    const std::vector<const EngineEntry*> u = users(library);
+    for (std::size_t i = 0; i < u.size(); ++i) {
+        if (u[i]->plane == plane && u[i]->step == step) {
+            as_ = static_cast<int>(i) + 1;
+            return true;
+        }
+    }
+    return false;
+}
+
+VoiceParams SoundBoard::heard(const SoundLibrary& library, const SoundParams& p) const {
     VoiceParams v;
-    v.pitch = loop_ ? throttle_pitch(static_cast<float>(throttle_) / 100.0f) : 1.0f;
+    const SoundEntry* e = picked(library);
+    if (loop_ && e != nullptr && e->ok()) {
+        // A loop at the throttle's rpm share; an engine's as its plane's engine (#407). The live
+        // pitch is left for the fly-by's Doppler.
+        const Recipe& rec = e->parse.recipe;
+        v.rpm = engine_share(static_cast<float>(throttle_) / 100.0f,
+                             static_cast<float>(rec.idle) / static_cast<float>(kUnity));
+        if (const EngineEntry* x = as_plane(library)) {
+            v.engine = engine_tune(sound_of(*x), rec, p.twin_detune);
+        }
+    }
     v.muffle_hz = muffle_ ? muffle_hz(1.0f, 0.0f, p) : kOpenHz;
     if (fly_) {
         const Heard h = fly_by_heard(fly_s_, p);
@@ -103,7 +190,7 @@ void SoundBoard::start(Audio* audio, const SoundLibrary& library, const SoundPar
     length_s_ = static_cast<float>(e->samples.size()) / static_cast<float>(kSampleRate);
     PlayOptions how;
     how.pauses = false; // the board plays on over a paused game
-    voice_ = audio->start(audio->sound(e->name), heard(p), how);
+    voice_ = audio->start(audio->sound(e->name), heard(library, p), how);
     playing_ = voice_.valid();
     fly_ = fly_ && playing_;
 }
@@ -116,6 +203,7 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
         if (to != row_) {
             stop(audio);
             row_ = to;
+            as_ = 0; // another sound: as written
             const auto at = static_cast<std::size_t>(row_);
             row_name_ = at < library.sounds().size()
                             ? library.sounds()[at].name
@@ -125,7 +213,7 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
     const auto set_throttle = [&](int by) {
         throttle_ = std::clamp(throttle_ + by, 0, 100);
         if (playing_ && loop_ && audio != nullptr) {
-            audio->set(voice_, heard(p));
+            audio->set(voice_, heard(library, p));
         }
     };
     if (nav) {
@@ -161,7 +249,18 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
     } else if (key == SDL_SCANCODE_M) {
         muffle_ = !muffle_;
         if (playing_ && audio != nullptr) {
-            audio->set(voice_, heard(p));
+            audio->set(voice_, heard(library, p));
+        }
+    } else if (key == SDL_SCANCODE_Q || key == SDL_SCANCODE_E) {
+        // An engine's planes (#407): as written, then each plane and step that uses it, round.
+        const int planes = static_cast<int>(users(library).size());
+        if (planes > 0) {
+            as_ = (as_ + (key == SDL_SCANCODE_E ? 1 : planes)) % (planes + 1);
+            if (playing_ && loop_ && !fly_) {
+                start(audio, library, p, false); // a twin's second engine comes in at its start
+            } else if (playing_ && audio != nullptr) {
+                audio->set(voice_, heard(library, p));
+            }
         }
     }
     return false;
@@ -186,6 +285,8 @@ void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, con
         row_name_ = at < sounds.size()                  ? sounds[at].name
                     : at - sounds.size() < music.size() ? music[at - sounds.size()]
                                                         : std::string();
+        // The same engine's plane kept (#407), if it's still the same sound.
+        as_ = found >= 0 ? std::min(as_, static_cast<int>(users(library).size())) : 0;
         if (playing_ && loop_ && !fly_) {
             start(audio, library, p, false);
         }
@@ -193,7 +294,7 @@ void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, con
     if (!playing_ || audio == nullptr) {
         return;
     }
-    const float pitch = heard(p).pitch;
+    const float pitch = heard(library, p).pitch;
     played_s_ += dt * (loop_ ? 1.0f : pitch); // a one-shot's place in its samples
     if (fly_) {
         fly_s_ += dt;
@@ -207,12 +308,13 @@ void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, con
             PlayOptions how;
             how.pauses = false;
             const SoundEntry* e = picked(library);
-            voice_ = e != nullptr ? audio->start(audio->sound(e->name), heard(p), how) : Voice{};
+            voice_ = e != nullptr ? audio->start(audio->sound(e->name), heard(library, p), how)
+                                  : Voice{};
             played_s_ = 0.0f;
             playing_ = voice_.valid();
             fly_ = playing_;
         } else {
-            audio->set(voice_, heard(p));
+            audio->set(voice_, heard(library, p));
         }
     } else if (!loop_ && played_s_ >= length_s_) {
         stop(audio); // it has ended: its handle back
@@ -370,10 +472,51 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     say(muffle_ ? "MUFFLE: ON, " + fixed(cut_hz, 0) + " HZ" : "MUFFLE: OFF",
         muffle_ ? ui::kWarn : ui::kText);
     if (e != nullptr && e->parse.recipe.loop) {
-        const float rpm = throttle_pitch(static_cast<float>(throttle_) / 100.0f) * kRecipeRpm;
-        say("THROTTLE " + std::to_string(throttle_) + "%: " + fixed(rpm, 0) + " RPM, PITCH X" +
-                fixed(rpm / kRecipeRpm, 2),
-            ui::kText);
+        // The throttle's rpm (#407): the engine's own as a plane, else the recipe's; a jet's
+        // spool share from its idle.
+        const Recipe& rec = e->parse.recipe;
+        const float share = engine_share(static_cast<float>(throttle_) / 100.0f,
+                                         static_cast<float>(rec.idle) / static_cast<float>(kUnity));
+        const EngineEntry* x = as_plane(library);
+        const EngineSound engine = x != nullptr ? sound_of(*x) : EngineSound{};
+        const std::string throttle = "THROTTLE " + std::to_string(throttle_) + "%: ";
+        if (rec.idle > 0) {
+            say(throttle + "SPOOL " + fixed(share * 100.0f, 0) + "%", ui::kText);
+        } else {
+            const int rated = engine.rpm > 0 ? engine.rpm : recipe_rpm(rec);
+            say(throttle + fixed(share * static_cast<float>(rated), 0) + " RPM", ui::kText);
+        }
+        // An engine family's: as written, or as which plane, its engine, and its prop.
+        const std::vector<const EngineEntry*> planes = users(library);
+        if (!planes.empty() && x == nullptr) {
+            say("AS WRITTEN" + (rec.rpm > 0 ? ", AT " + std::to_string(rec.rpm) + " RPM" : ""),
+                ui::kText);
+            say(planes.size() == 1 ? std::string("1 PLANE PLAYS IT")
+                                   : std::to_string(planes.size()) + " PLANES AND STEPS PLAY IT",
+                ui::kDim);
+        } else if (x != nullptr) {
+            const bool ladder = find_step(x->plane, FitPart::Engine, x->step) != nullptr;
+            say("AS " + std::to_string(as_) + "/" + std::to_string(planes.size()) + ": " +
+                    upper(model_name(x->plane)) +
+                    (ladder ? " STEP " + std::to_string(x->step) : ""),
+                ui::kTitle);
+            const std::string twin = engine.engines > 1 ? ", TWIN" : "";
+            if (engine.rpm > 0) {
+                const double factor =
+                    static_cast<double>(rpm_factor(engine, rec)) / static_cast<double>(kUnity);
+                say(std::string(engine.engine) + ": " + std::to_string(engine.rpm) + " RPM X" +
+                        fixed(factor, 2),
+                    ui::kText);
+                say(std::to_string(engine.blades) + " BLADES X " +
+                        (engine.reduction == 10000 ? std::string("1 (DIRECT)")
+                                                   : fixed(engine.reduction / 10000.0, 3)) +
+                        ": " + fixed(blade_pass_mhz(engine) / 1000.0, 1) + " HZ" + twin,
+                    ui::kText);
+            } else {
+                say(std::string(engine.engine) + ": AS WRITTEN", ui::kText);
+                say("NO PROP" + twin, ui::kText);
+            }
+        }
     }
     if (fly_) {
         say("FLY-BY: " + fixed(fly_s_, 1) + " OF " + fixed(kFlyBySeconds, 1) + " S", ui::kGood);

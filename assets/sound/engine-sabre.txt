@@ -1,0 +1,49 @@
+sound 1
+# The Napier Sabre (#407; design/sound_engines.md, 6. Sabre): the Typhoon Ib and the Tempest V.
+# An H-24 with sleeve valves at 3,700 rpm (each engine its own, up to the IV's 4,000): 24
+# cylinders firing 740 Hz, two and a half times a Merlin's, a high hard buzz; each crankshaft's
+# twelve at 370; a quarter of the firing (185) under it to carry the weight; little valve noise;
+# and the big, slow prop geared down to 0.274, its 4 blades beating 68 Hz (3 blades 51: each plane
+# its own). The most different engine in the game.
+loop
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+rpm 3700
+voice noise                 # the exhaust: a fast, buzzing bark, one crankshaft's strokes
+  pitch 16000
+  bark 370 width 0.45 depth 0.75
+  rough 0.25
+  filter lowpass 6000
+  filter highpass 300
+  swell 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.466
+voice saw                   # the 24 cylinders firing: a high buzz
+  pitch 740
+  filter lowpass 3500
+  rough 0.1
+  envelope attack 0.3 release 0.4
+  gain 0.212
+voice square                # one crankshaft, half the firing
+  pitch 370
+  duty 0.25
+  filter lowpass 1200
+  rough 0.1
+  envelope attack 0.3 release 0.4
+  gain 0.075
+voice square                # a quarter of the firing: the weight under it
+  pitch 185
+  duty 0.3
+  filter lowpass 650
+  rough 0.15
+  envelope attack 0.3 release 0.4
+  gain 0.09
+voice triangle              # the prop: 4 blades at 0.274, 68 Hz, loud
+  pitch 67.59
+  prop 1
+  envelope attack 0.3 release 0.4
+  gain 0.061
+voice sine                  # the supercharger
+  pitch 2600
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.029

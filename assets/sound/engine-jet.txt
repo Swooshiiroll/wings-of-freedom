@@ -1,0 +1,47 @@
+sound 1
+# The jet (#407; design/sound_engines.md, 18. Jet): the F-22's two F119s. No firing note: a
+# broadband roar from the exhaust in layers (a low rumble, a roar band, a high hiss), the fan's
+# whine on top (its pitch by ear: the spool speeds and blade counts aren't published), and the
+# exhaust's uneven crackle under it. Written at full spool; a jet idles at a large share of it
+# (owner, 2026-12-19), so the game plays it from `idle` at idle throttle to 1 at full, not on the
+# pistons' rev counter. No `rpm` line: every F119 plays it as written.
+loop
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+idle 0.6                    # a turbofan's idle spool share (not confirmed for the F119)
+voice noise                 # the low rumble
+  pitch 4000
+  filter lowpass 220
+  swell 1
+  envelope attack 0.5 release 0.6
+  gain 0.556
+voice noise                 # the roar
+  pitch 18000
+  filter lowpass 1500
+  filter highpass 350
+  swell 1.5
+  envelope attack 0.5 release 0.6
+  gain 0.429
+voice noise                 # the hiss
+  filter highpass 5000
+  swell 2
+  envelope attack 0.5 release 0.6
+  gain 0.043
+voice noise                 # the exhaust's uneven crackle
+  pitch 8000
+  bark 22 width 0.35 depth 0.6
+  rough 0.9
+  filter lowpass 1200
+  filter highpass 150
+  swell 3
+  envelope attack 0.5 release 0.6
+  gain 0.185
+voice sine                  # the fan's whine
+  pitch 2900
+  swell 1.5
+  envelope attack 0.5 release 0.6
+  gain 0.038
+voice sine                  # the compressor's, higher
+  pitch 4700
+  swell 2
+  envelope attack 0.5 release 0.6
+  gain 0.018

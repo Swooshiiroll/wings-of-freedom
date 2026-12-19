@@ -142,6 +142,8 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
     if (s.continuous) {
         if (glide) {
             s.synth.set_pitch(pitch);
+            s.synth.set_rpm(to_q16(p.rpm, 0.125f, 8.0f));
+            s.synth.set_tune(p.engine);
         }
     } else {
         s.pitch = static_cast<std::uint32_t>(pitch);
@@ -237,7 +239,8 @@ VoiceId Mixer::play_continuous(const Recipe& recipe, const VoiceParams& params,
                                const PlayOptions& how) noexcept {
     const VoiceId id = start_slot(true, params, how);
     if (Slot* s = find(id)) {
-        s->synth.start(recipe, how.seed, to_q16(params.pitch, 0.125f, 8.0f));
+        s->synth.start(recipe, how.seed, to_q16(params.pitch, 0.125f, 8.0f), kUnity, params.engine,
+                       to_q16(params.rpm, 0.125f, 8.0f));
     }
     return id;
 }

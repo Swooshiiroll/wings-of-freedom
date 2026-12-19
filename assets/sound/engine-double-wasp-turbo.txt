@@ -1,0 +1,59 @@
+sound 1
+# The turbo-supercharged Double Wasp (#407; design/sound_engines.md, 16. Double Wasp): the P-47D.
+# The R-2800's 405 Hz firing at 2,700 rpm (the -57 2,800) and its strong half-rate voice, but its
+# exhaust goes through the turbo in the fuselage: a softer, lower bark, and the turbo's whine over
+# it, rising faster than the crank as the boost builds. A 4-blade prop at 0.5 beats 90 Hz.
+loop
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+rpm 2700
+voice noise                 # the exhaust bark, muffled by the turbine
+  pitch 9000
+  bark 405 width 0.55 depth 0.35
+  rough 0.2
+  filter lowpass 1600
+  filter highpass 110
+  swell 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.45
+voice square                # the eighteen cylinders firing, dulled
+  pitch 405
+  duty 0.3
+  filter lowpass 800
+  rough 0.1
+  envelope attack 0.3 release 0.4
+  gain 0.075
+voice square                # half the firing: one row, strong
+  pitch 202.5
+  duty 0.35
+  filter lowpass 600
+  rough 0.2
+  envelope attack 0.3 release 0.4
+  gain 0.098
+voice triangle              # the prop: 4 blades at 0.5, 90 Hz, big
+  pitch 90
+  prop 1
+  envelope attack 0.3 release 0.4
+  gain 0.045
+voice sine                  # the crank's turn: a deep body
+  pitch 45
+  envelope attack 0.3 release 0.4
+  gain 0.034
+voice sine                  # the turbo: its turbine spins up faster than the crank
+  pitch 3600
+  follow 2.2
+  swell 3
+  envelope attack 0.3 release 0.4
+  gain 0.053
+voice sine                  # its compressor, an interval above
+  pitch 5400
+  follow 2.2
+  swell 3
+  envelope attack 0.3 release 0.4
+  gain 0.023
+voice noise                 # the air rushing through it
+  pitch 20000
+  bark 3600 width 0.5 depth 0.3
+  filter highpass 3200
+  swell 3
+  envelope attack 0.3 release 0.4
+  gain 0.038

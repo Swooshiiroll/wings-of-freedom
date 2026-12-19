@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <numbers>
+#include <set>
+#include <string>
 #include <vector>
 
 #include "core/hash.hpp"
@@ -117,6 +119,62 @@ voice noise
   gain 0.3
 )";
 
+// Every engine line at once (#407): a recipe rpm, a barking, rough square and noise, a whine on its
+// own curve that swells with the rpm, a prop voice, and a rough saw with no bark.
+constexpr const char* kEngineLines = R"(sound 1
+loop
+length 1
+rpm 2700
+idle 0.3
+voice square
+  pitch 135
+  duty 0.4
+  bark 135 width 0.4 depth 0.8
+  rough 0.3
+  filter lowpass 1500
+  gain 0.4
+voice noise
+  pitch 8000
+  bark 135 width 0.3 depth 0.9
+  rough 0.4
+  filter lowpass 3000
+  gain 0.3
+voice sine
+  pitch 900
+  follow 1.6
+  swell 2
+  gain 0.2
+voice triangle
+  pitch 67.5
+  prop 1
+  gain 0.3
+voice saw
+  pitch 45
+  rough 0.2
+  gain 0.2
+)";
+
+// How many times it comes back from silence: a bark at full depth is silent between swells.
+int onsets(const std::vector<std::int16_t>& s) {
+    int count = 0;
+    int quiet = 0;
+    for (const std::int16_t x : s) {
+        if (x == 0) {
+            ++quiet;
+        } else {
+            count += quiet >= 50 ? 1 : 0;
+            quiet = 0;
+        }
+    }
+    return count;
+}
+
+// A second of a continuous voice after its glide settles.
+std::vector<std::int16_t> settled(ContinuousVoice& v, int count = 48000) {
+    play(v, kGlideSamples);
+    return play(v, count);
+}
+
 } // namespace
 
 TEST_CASE("The sine table is a whole cycle of sin, worked out with integers") {
@@ -168,6 +226,247 @@ TEST_CASE("The synth gives the same samples on every compiler (golden hash)") {
     }
     CHECK(engine.finished());
     CHECK(hash_samples(all) == 0xe34cc85908b8b82eull);
+}
+
+TEST_CASE("The engine lines give the same samples on every compiler (third golden hash)") {
+    // Pinned on MSVC and GCC (#407): every engine line, played as a twin under a plane's rpm
+    // factor and prop, its rpm, pitch and tune changing live, then let go. The two hashes above
+    // didn't move: a recipe with no engine lines, played with no tune, plays exactly as before.
+    EngineTune tune;
+    tune.rpm_factor = kUnity * 28 / 27; // a 2,800 rpm engine on this 2,700 recipe
+    tune.prop_mhz = 71'550;             // a Merlin III's 3 blades at 0.477:1
+    tune.engines = 2;
+    tune.detune = 262; // 0.004
+    ContinuousVoice engine;
+    engine.start(recipe_of(kEngineLines), 11, kUnity, kUnity, tune, kUnity / 2);
+    std::vector<std::int16_t> all;
+    for (int block = 0; block < 20; ++block) {
+        if (block == 4) {
+            engine.set_rpm(kUnity);
+        }
+        if (block == 8) {
+            engine.set_pitch(kUnity * 11 / 10);
+        }
+        if (block == 11) {
+            EngineTune other = tune;
+            other.rpm_factor = kUnity * 3000 / 2700;
+            other.prop_mhz = 100'000;
+            other.engines = 1; // kept at 2: an engine's count is fixed when it starts
+            engine.set_tune(other);
+        }
+        if (block == 15) {
+            engine.release();
+        }
+        const std::vector<std::int16_t> b = play(engine, 480);
+        all.insert(all.end(), b.begin(), b.end());
+    }
+    CHECK(engine.finished());
+    CHECK(hash_samples(all) == 0x425f7af73a523eccull);
+}
+
+TEST_CASE("A power of an rpm share is worked out with integers, close to the real one") {
+    for (const double x : {0.125, 1.0 / 6.0, 0.3, 0.5, 0.9, 1.0, 1.1, 1.5, 2.0, 4.0, 8.0}) {
+        for (const double p : {0.0, 0.25, 0.5, 1.0, 1.3, 1.6, 2.0, 3.0, 4.0}) {
+            CAPTURE(x);
+            CAPTURE(p);
+            const auto xq = static_cast<std::int64_t>(std::lround(x * 65536.0));
+            const auto pq = static_cast<std::int32_t>(std::lround(p * 65536.0));
+            const double want = std::min(64.0, std::pow(static_cast<double>(xq) / 65536.0,
+                                                        static_cast<double>(pq) / 65536.0));
+            const double got = static_cast<double>(pow_q16(xq, pq)) / 65536.0;
+            CHECK(std::abs(got - want) <= 0.001 * want + 2.0 / 65536.0);
+        }
+    }
+    CHECK(pow_q16(kUnity, kUnity * 3) == kUnity);
+    CHECK(pow_q16(kUnity / 2, 0) == kUnity);
+    CHECK(pow_q16(kUnity * 8, kUnity * 4) == kMaxPowQ16); // 4096 times: held at 64
+    CHECK(pow_q16(kUnity / 8, kUnity * 4) >= 1);          // never 0
+    CHECK(pow_q16(0, kUnity) == 1);
+}
+
+TEST_CASE("A bark swells once a firing stroke, and its rate follows the engine's rpm") {
+    // Full depth: silent between swells, so each swell is counted from silence.
+    const Recipe r =
+        recipe_of("sound 1\nloop\nlength 1\nvoice noise\nbark 100 width 0.5 depth 1\n");
+    ContinuousVoice v;
+    v.start(r, 3);
+    const std::vector<std::int16_t> full = play(v, 48000);
+    CHECK(onsets(full) >= 99);
+    CHECK(onsets(full) <= 100);
+    // Loud at each stroke's start, silent after its width: 100 Hz is 480 samples a stroke.
+    CHECK(rms(full, 4800, 4860) > 10000.0);
+    CHECK(rms(full, 4800 + 240, 4800 + 480) == 0.0);
+    // Half the rpm: half the strokes.
+    v.set_rpm(kUnity / 2);
+    CHECK(onsets(settled(v)) == doctest::Approx(50).epsilon(0.03));
+    // An engine rated higher than its recipe: faster strokes, as its crank turns faster.
+    EngineTune quick;
+    quick.rpm_factor = kUnity * 2;
+    ContinuousVoice q;
+    q.start(r, 3, kUnity, kUnity, quick);
+    CHECK(onsets(play(q, 48000)) == doctest::Approx(200).epsilon(0.02));
+    // Doppler too: the live pitch moves the strokes as it moves everything.
+    ContinuousVoice d;
+    d.start(r, 3, kUnity * 3 / 2);
+    CHECK(onsets(play(d, 48000)) == doctest::Approx(150).epsilon(0.02));
+
+    // Depth 0.5: never silent, half as loud between swells as at their peaks.
+    ContinuousVoice half;
+    half.start(recipe_of("sound 1\nloop\nlength 1\nvoice square\npitch 1\n"
+                         "bark 100 width 0.5 depth 0.5\n"));
+    const std::vector<std::int16_t> s = play(half, 4800);
+    CHECK(s[0] == 32767); // a square at 1 Hz: high, so this is the bark
+    CHECK(s[300] == doctest::Approx(16383).epsilon(0.001));             // after its width
+    CHECK(s[120] == doctest::Approx(16383 + 16383 / 4).epsilon(0.002)); // halfway: (1/2)^2
+}
+
+TEST_CASE("A whine follows the rpm on its own curve, and a swell grows with it") {
+    const auto hz = [](const char* lines, std::int32_t rpm) {
+        ContinuousVoice v;
+        v.start(recipe_of(
+            (std::string("sound 1\nloop\nlength 1\nvoice sine\npitch 1000\n") + lines).c_str()));
+        v.set_rpm(rpm);
+        return cycles(settled(v)); // a second's
+    };
+    // A plain voice follows the rpm in step.
+    CHECK(hz("", kUnity) == doctest::Approx(1000).epsilon(0.01));
+    CHECK(hz("", kUnity / 2) == doctest::Approx(500).epsilon(0.01));
+    // Follow 2: the square of the rpm share. Follow 0: it holds its pitch.
+    CHECK(hz("follow 2\n", kUnity) == doctest::Approx(1000).epsilon(0.01));
+    CHECK(hz("follow 2\n", kUnity / 2) == doctest::Approx(250).epsilon(0.01));
+    CHECK(hz("follow 0.5\n", kUnity / 4) == doctest::Approx(500).epsilon(0.01));
+    CHECK(hz("follow 0\n", kUnity / 4) == doctest::Approx(1000).epsilon(0.01));
+    // Above full (Doppler aside, an rpm share past 1 is a test's): up on the same curve.
+    CHECK(hz("follow 2\n", kUnity * 3 / 2) == doctest::Approx(2250).epsilon(0.01));
+
+    const auto peak = [](const char* lines, std::int32_t rpm) {
+        ContinuousVoice v;
+        v.start(recipe_of(
+            (std::string("sound 1\nloop\nlength 1\nvoice square\npitch 100\n") + lines).c_str()));
+        v.set_rpm(rpm);
+        const std::vector<std::int16_t> s = settled(v, 4800);
+        return static_cast<double>(*std::max_element(s.begin(), s.end()));
+    };
+    CHECK(peak("swell 1\n", kUnity) >= 32760.0);
+    CHECK(peak("swell 1\n", kUnity / 2) == doctest::Approx(16383).epsilon(0.002));
+    CHECK(peak("swell 2\n", kUnity / 2) == doctest::Approx(8192).epsilon(0.003));
+    CHECK(peak("", kUnity / 2) >= 32760.0); // no swell: as loud at any rpm
+    // Never louder than written past full.
+    CHECK(peak("swell 2\n", kUnity * 2) >= 32760.0);
+    CHECK(peak("swell 2\n", kUnity * 2) <= 32767.0);
+}
+
+TEST_CASE("Roughness gives each cycle its own level, the same for the same seed") {
+    // A square at 100 Hz: each cycle 480 samples, its high part its level.
+    const Recipe r = recipe_of("sound 1\nloop\nlength 1\nvoice square\npitch 100\nrough 0.5\n");
+    const auto levels = [&](std::uint32_t seed) {
+        ContinuousVoice v;
+        v.start(r, seed);
+        const std::vector<std::int16_t> s = play(v, 48000);
+        std::vector<int> each;
+        for (std::size_t c = 1; c < 100; ++c) {
+            each.push_back(s[c * 480 + 100]);            // a cycle's high part
+            CHECK(s[c * 480 + 100] == s[c * 480 + 200]); // held through the cycle
+        }
+        return each;
+    };
+    const std::vector<int> a = levels(5);
+    CHECK(a == levels(5));
+    CHECK(a != levels(6));
+    // From full down by up to half, and spread over that.
+    const int lo = *std::min_element(a.begin(), a.end());
+    const int hi = *std::max_element(a.begin(), a.end());
+    CHECK(lo >= 16383);
+    CHECK(hi <= 32767);
+    CHECK(hi - lo > 8000);
+    std::set<int> distinct(a.begin(), a.end());
+    CHECK(distinct.size() > 80);
+
+    // On a bark, each stroke's strength: a noise's swells vary in loudness, the same per seed.
+    const Recipe barked =
+        recipe_of("sound 1\nloop\nlength 1\nvoice noise\nbark 100 width 0.5 depth 1\nrough 0.8\n");
+    ContinuousVoice x;
+    ContinuousVoice y;
+    x.start(barked, 9);
+    y.start(barked, 9);
+    const std::vector<std::int16_t> sx = play(x, 48000);
+    CHECK(sx == play(y, 48000));
+    double quietest = 1e9;
+    double loudest = 0.0;
+    for (std::size_t c = 1; c < 100; ++c) {
+        const double level = rms(sx, c * 480, c * 480 + 120);
+        quietest = std::min(quietest, level);
+        loudest = std::max(loudest, level);
+    }
+    CHECK(quietest < 0.6 * loudest);
+    // Rough 0 is no roughness at all: every cycle full.
+    ContinuousVoice smooth;
+    smooth.start(recipe_of("sound 1\nloop\nlength 1\nvoice square\npitch 100\n"));
+    const std::vector<std::int16_t> ss = play(smooth, 48000);
+    for (std::size_t c = 1; c < 100; ++c) {
+        CHECK(ss[c * 480 + 100] == 32767);
+    }
+}
+
+TEST_CASE("A prop voice plays the plane's blade-pass; the rest the rated rpm") {
+    const Recipe r = recipe_of("sound 1\nloop\nlength 1\nrpm 3000\nvoice triangle\npitch 50\n"
+                               "prop 1\nvoice sine\npitch 300\ngain 0\n");
+    const Recipe plain = recipe_of("sound 1\nloop\nlength 1\nvoice triangle\npitch 50\n");
+    const auto hz = [](const Recipe& rec, const EngineTune& t, std::int32_t rpm) {
+        ContinuousVoice v;
+        v.start(rec, 1, kUnity, kUnity, t, rpm);
+        return cycles(play(v, 48000));
+    };
+    // As written with no tune.
+    CHECK(hz(r, {}, kUnity) == doctest::Approx(50).epsilon(0.01));
+    // A Merlin III's: 71.55 Hz, whatever the rpm factor; down with the rpm.
+    EngineTune merlin;
+    merlin.prop_mhz = 71'550;
+    merlin.rpm_factor = kUnity * 9 / 10;
+    CHECK(hz(r, merlin, kUnity) == doctest::Approx(71.55).epsilon(0.01));
+    CHECK(hz(r, merlin, kUnity / 2) == doctest::Approx(35.8).epsilon(0.03));
+    // A voice with no prop line takes the rpm factor instead.
+    CHECK(hz(plain, merlin, kUnity) == doctest::Approx(45).epsilon(0.01));
+    // Twice the blades' multiple: twice the beat.
+    const Recipe twice = recipe_of("sound 1\nloop\nlength 1\nvoice triangle\npitch 50\nprop 2\n");
+    CHECK(hz(twice, merlin, kUnity) == doctest::Approx(143.1).epsilon(0.01));
+}
+
+TEST_CASE("A twin plays two engines a little apart, so they beat, about as loud as one") {
+    const Recipe tone = recipe_of("sound 1\nloop\nlength 1\nvoice sine\npitch 1000\ngain 0.5\n");
+    EngineTune twin;
+    twin.engines = 2;
+    ContinuousVoice in_step;
+    in_step.start(tone, 1, kUnity, kUnity, twin);
+    const std::vector<std::int16_t> together = play(in_step, 4800);
+    // Two in step: twice one, times 1 / sqrt 2.
+    const double one = 32767.0 * 0.5;
+    CHECK(*std::max_element(together.begin(), together.end()) ==
+          doctest::Approx(one * 2.0 * 46341.0 / 65536.0).epsilon(0.002));
+
+    // 1% apart at 1000 Hz: they beat 10 times a second, loud and nearly silent by turns (each
+    // 10 ms window centred where the beat's loudest and quietest fall, every 50 ms).
+    twin.detune = 655;
+    ContinuousVoice beating;
+    beating.start(tone, 1, kUnity, kUnity, twin);
+    const std::vector<std::int16_t> s = play(beating, 48000);
+    double quietest = 1e9;
+    double loudest = 0.0;
+    for (std::size_t w = 0; w < 99; ++w) {
+        const double level = rms(s, w * 480 + 240, w * 480 + 720);
+        quietest = std::min(quietest, level);
+        loudest = std::max(loudest, level);
+    }
+    CHECK(loudest > 0.9 * one);
+    CHECK(quietest < 0.15 * loudest);
+    // One engine with a detune: no second engine, so nothing to beat.
+    EngineTune single;
+    single.detune = 655;
+    ContinuousVoice alone;
+    alone.start(tone, 1, kUnity, kUnity, single);
+    ContinuousVoice untuned;
+    untuned.start(tone, 1);
+    CHECK(play(alone, 4800) == play(untuned, 4800));
 }
 
 TEST_CASE("A one-shot is its length long and the same every time") {
