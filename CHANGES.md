@@ -6,6 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- A stable release and its fixes (v0.1.0, v0.1.0-1, v0.1.0-2) open each other's saves, with a warning and a backup, and can play multiplayer together.
 - The target button (T, or B on a pad) now goes by distance: the first target is the closest, and each tap moves to the next one further away, then back round to the closest. Hold it for a second to take the enemy nearest your nose instead (its Controls row is now "Next / sighted target").
 - Auto-targeting works for players who join a multiplayer game: it used to aim where an enemy had been a moment before, so it never lined up a shot. The targeting gauge's on-target light is right for them now too.
 - Join lists your saved servers instead of games on your network: ADD, EDIT and REMOVE sit beside the list, each server with a name and an address (an IP or a name, with :port if it isn't 47815). Each shows whether it's up, its players and OPEN or PASSWORD, or OFFLINE, over the internet too. You can still type an address for a one-off join. A host's banned IPs (or, with a whitelist, anyone not listed) see it as OFFLINE. The password box now just says ENTER PASSWORD.
@@ -39,7 +40,6 @@ changes the game adds a line under Unreleased.
 - A run now opens with a fly-in. Your plane flies up the screen to its place and flies on while the dashboard slides up, its damage diagram flickers alive and its needles come up slowly; only then do your controls work and the battle start. It plays for a new run, Fly again, Restart and the training range; taking off from base is as quick as before. A co-op game opens with your formation flying in together under CO-OP ESCALATION, the camera on the leader, then gliding to your own plane as your dashboard comes up; everyone's controls go live at once, and wave 1 still comes 10 seconds later. Players who join a game already under way skip it.
 - The end screen is one window now: the stats above the menu, with a thin line between them. A run that unlocks a paint look no longer cuts off the last lines under the menu: the blank lines between blocks go if the window is too tall, and an unlock notice goes on one line only if it still doesn't fit.
 - Options are grouped: Display, Audio (coming with sound), Controls and Gameplay. Gameplay holds the flying settings under clearer names (Aiming Tolerance, Enemy Aim, Collisions, Target Assistance and more) and a new Navigation Tips switch that hides the key hints along the bottom of the menus. Controls has Keyboard and Controller tabs: click one, or use Q/E or LB/RB, and it opens on whichever you used last.
-- A stable release and its fixes (v0.1.0, v0.1.0-1, v0.1.0-2) open each other's saves, with a warning and a backup, and can play multiplayer together.
 
 ## [0.1.0] - 2026-12-12
 

@@ -212,6 +212,9 @@ TEST_CASE("Join lists the saved servers: every one lights, JOIN takes this versi
     fixes[1].version = "0.1.1-pre.4"; // a test build before it: not the same stable
     mp_server_heard(f, 1, fixes[1]);
     CHECK_FALSE(join_row_open(f, 1));
+    fixes[1].version = "0.1.1-2?"; // the same stable on another protocol: the game marks it so
+    mp_server_heard(f, 1, fixes[1]);
+    CHECK_FALSE(join_row_open(f, 1));
     mp_server_heard(f, 1, games()[1]);
     // Another version's server lights (EDIT and REMOVE take it), but nothing joins it.
     key(f, MenuInput::Down);
