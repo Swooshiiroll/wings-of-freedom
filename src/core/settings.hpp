@@ -129,7 +129,7 @@ struct Settings {
     HeightRule your_aim = HeightRule::Forgiving;
     HeightRule enemy_aim = HeightRule::Forgiving;
     bool collisions = true; // whether planes can collide with yours in mid-air
-    bool targeting = true;  // the targeting gauge and its bracket
+    bool targeting = true;  // the targeting gauge, its bracket and the height chevrons (#394)
     AutoTargeting auto_targeting = AutoTargeting::Off; // your choice; needs the gauge
     CockpitMode cockpit = CockpitMode::Full;           // cockpit damage in flight
     RangeSetup range;                                  // what the training range has on it

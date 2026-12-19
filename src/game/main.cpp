@@ -149,6 +149,7 @@
 #include "core/ground.hpp"
 #include "core/hangar.hpp"
 #include "core/hash.hpp"
+#include "core/height_aid.hpp"
 #include "core/intro.hpp"
 #include "core/iso.hpp"
 #include "core/layout.hpp"
@@ -1569,10 +1570,16 @@ void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
     }
 }
 
+// How far out from plane `b`'s middle the targeting aid's marks go: the bracket's corners, and
+// the ends of the height chevrons' travel.
+float bracket_half(const ViewXf& xf, const Body& b) {
+    return std::max(8.0f, 18.0f * plane_type(b.type).size * xf.scale_at(b.z));
+}
+
 // Corner brackets round the targeting gauge's enemy: amber while auto-targeting holds it.
 void draw_target_bracket(SDL_Renderer* r, const ViewXf& xf, const Body& b, bool holding) {
     const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
-    const float half = std::max(8.0f, 18.0f * plane_type(b.type).size * xf.scale_at(b.z));
+    const float half = bracket_half(xf, b);
     const float arm = std::max(3.0f, half * 0.4f);
     if (holding) {
         SDL_SetRenderDrawColor(r, 240, 188, 60, 255); // the gauge's amber
@@ -1585,6 +1592,31 @@ void draw_target_bracket(SDL_Renderer* r, const ViewXf& xf, const Body& b, bool 
             const float y = std::round(at.y + sy * half);
             SDL_RenderLine(r, x, y, x - sx * arm, y);
             SDL_RenderLine(r, x, y, x, y - sy * arm);
+        }
+    }
+}
+
+// The targeting aid's height chevrons on plane `b` (#394, core/height_aid.hpp): a `>` and a `<`
+// either side, their tips just outside the bracket's sides, as far up them as `mark` says (where
+// you are against it); level, a flat bar on each side at the middle. Whole pixels, the same size
+// at any depth: 3 x 5 chevrons, 4 x 1 bars.
+void draw_height_aid(SDL_Renderer* r, const ViewXf& xf, const Body& b, const ChevronPlace& mark,
+                     SDL_Color c) {
+    const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
+    const float half = std::round(bracket_half(xf, b));
+    const float cx = std::round(at.x);
+    const float cy = std::round(at.y - mark.share * half); // up the view is up its sides
+    SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
+    for (const float sx : {-1.0f, 1.0f}) {
+        const float tip = cx + sx * (half + 2.0f); // a pixel clear of the bracket's side
+        if (mark.level) {
+            const SDL_FRect bar{sx < 0.0f ? tip - 3.0f : tip, cy, 4.0f, 1.0f};
+            SDL_RenderFillRect(r, &bar);
+            continue;
+        }
+        for (int i = -2; i <= 2; ++i) {
+            SDL_RenderPoint(r, tip + sx * static_cast<float>(std::abs(i)),
+                            cy + static_cast<float>(i));
         }
     }
 }
@@ -7069,6 +7101,34 @@ int main(int argc, char** argv) {
                 static_cast<std::size_t>(locked) != you && plane.outcome == Outcome::Flying) {
                 draw_target_bracket(renderer, xf, drawn[static_cast<std::size_t>(locked)],
                                     auto_holding);
+            }
+            // Its height chevrons (#394): on every plane in your guns' reach, and the practice
+            // drones, where you are against each.
+            if (settings.targeting && !opening && plane.outcome == Outcome::Flying) {
+                const float margin = height_aid_margin_u(tuning.rules.weapon, settings.your_aim);
+                const float full_u = tuning.look.height_aid_full_u;
+                const std::vector<int> aid = height_aid_sides(world, tuning.rules, you);
+                for (std::size_t i = 0; i < aid.size() && i < drawn.size(); ++i) {
+                    if (aid[i] == kNoArrow) {
+                        continue;
+                    }
+                    const ChevronPlace mark = chevron_place(plane.z, drawn[i].z, margin, full_u);
+                    draw_height_aid(renderer, xf, drawn[i], mark,
+                                    sdl_colour(height_aid_colour(aid[i], mark.level)));
+                }
+                for (const Target& t : world.targets) {
+                    if (!drone_in_reach(tuning.rules, world.bodies[you], t)) {
+                        continue;
+                    }
+                    const Target seen = target_between(t, tuning.rules.targets, scene_alpha);
+                    Body d;
+                    d.x = seen.x;
+                    d.y = seen.y;
+                    d.z = seen.z;
+                    const ChevronPlace mark = chevron_place(plane.z, d.z, margin, full_u);
+                    draw_height_aid(renderer, xf, d, mark,
+                                    sdl_colour(height_aid_colour(kEnemyArrows, mark.level)));
+                }
             }
             // No edge arrows while the run is opening (#233).
             if (!opening) {

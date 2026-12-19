@@ -276,12 +276,13 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
             return aim_hint(s.your_aim, w);
         case kGameplayTargeting: {
             const std::optional<PadButton> next = pad_button_of(s.pad, Action::NextTarget);
+            // The dial, and the height chevrons on the planes near you (#394).
             if (!ui::prompting()) {
-                return "A dial to line up on enemies (T: next)";
+                return "A dial and height chevrons to line up (T: next)";
             }
-            return next ? std::string("A dial to line up on enemies (") + pad_token(*next) +
-                              ": next)"
-                        : std::string("A dial to line up on enemies");
+            return next ? std::string("A dial and height chevrons to line up (") +
+                              pad_token(*next) + ": next)"
+                        : std::string("A dial and height chevrons to line up");
         }
         case kGameplayAssistance:
             return !s.targeting ? "Turn the targeting aid on to use it"
