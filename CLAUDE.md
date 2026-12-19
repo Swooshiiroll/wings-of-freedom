@@ -175,10 +175,15 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   shot is saved, with its fire, charring and smoke at that age; `--wreck-plane ID` lays any
   plane's instead, bombers too (`b10b`, `he111b`, `b6a`, `do23g`). `--sound-sheet DIR` renders
   every recipe in `assets/sound/` (a `custom/sound/` file of the same name first) into DIR as
-  `NAME.wav` (48 kHz mono 16-bit; a loop its `length` preview, let go at its end) and `NAME.png` (waveform, spectrum
-  over time, spectrum), with `numbers.txt` (length, peak, RMS, main pitch, centre, when it's
-  loudest and 40 dB down), with no window and no audio device; a recipe with mistakes is listed by
-  line and left out (exit code 1). `--sound-board` starts the game on the sound board
+  `NAME.wav` (48 kHz mono 16-bit; a loop its `length` preview, let go at its end) and `NAME.png`
+  (waveform, spectrum over time, spectrum, pulse spectrum), with `numbers.txt` (length, peak, RMS,
+  main pitch, centre, pulse: the envelope's strongest periodicity, an engine's firing note; when
+  it's loudest and 40 dB down), with no window and no audio device; a recipe with mistakes is
+  listed by line and left out (exit code 1). `--ref-sheet DIR` pictures every 48 kHz mono 16-bit
+  `*.wav` in DIR (real recordings, kept outside the repo; design/sound_engines.md) as `NAME.png`
+  beside it, with a `numbers.txt` in DIR, in the same panels and numbers; `--ref-from S --ref-len
+  S` pictures a window of each, and `--ref-mark HZ` marks a frequency and its multiples dashed; no
+  window, no audio device, exit code 1 if any file can't be pictured. `--sound-board` starts the game on the sound board
   (design/sound.md, The sound board; Esc quits), and with `--shot` saves it at 1080p and exits
   without opening an audio device. Shots and sheets skip the title
   and the hangar, and never save progress. `--menu pause|options|display|audio|gameplay|controls|controller|base|shop|end` shows a menu page over the shot (controls and controller are the Controls page's Keyboard and Controller tabs; base and shop

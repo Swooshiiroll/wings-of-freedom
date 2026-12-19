@@ -108,6 +108,11 @@
 //                     overrides) into DIR as NAME.wav (48 kHz mono 16-bit; a loop its length's
 //                     preview) and NAME.png (waveform and spectrum), with numbers.txt (length,
 //                     peak, RMS, pitch for each) and exit; needs no window and plays nothing
+//     --ref-sheet DIR developer tool: picture every *.wav in DIR (48 kHz mono 16-bit, a real
+//                     recording to match a recipe against) as NAME.png like the sound sheet's,
+//                     with numbers.txt, and exit; --ref-from S and --ref-len S picture a stretch
+//                     of each, --ref-mark HZ marks a frequency and its multiples (design/sound.md,
+//                     Reference recordings); needs no window and plays nothing
 //     --nation us|de|uk  skip the nation screen
 //     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a, p40b,
 //                     p40e, f4f4, p38f (US), ar65, he51b, bf109b, bf109e3, bf110c, bf109f4,
@@ -356,6 +361,11 @@ struct Options {
     const char* bomb_sheet = nullptr;     // --bomb-sheet
     const char* crash_sheet = nullptr;    // --crash-sheet
     const char* sound_sheet = nullptr;    // --sound-sheet DIR
+    const char* ref_sheet = nullptr;      // --ref-sheet DIR
+    float ref_from = 0.0f;                // --ref-from S
+    float ref_len = 0.0f;                 // --ref-len S (0: to the end)
+    float ref_mark = 0.0f;                // --ref-mark HZ (0: none)
+    bool has_ref_options = false;         // any of the three
     bool sound_board = false;             // --sound-board: start on the sound board
     const char* layout_preview = nullptr; // --layout-preview
     const char* layout = nullptr;         // --layout: a layout file
@@ -475,6 +485,27 @@ int parse_options(int argc, char** argv, Options& out) {
             out.crash_sheet = argv[++i];
         } else if (std::strcmp(argv[i], "--sound-sheet") == 0 && has_value) {
             out.sound_sheet = argv[++i];
+        } else if (std::strcmp(argv[i], "--ref-sheet") == 0 && has_value) {
+            out.ref_sheet = argv[++i];
+        } else if (std::strcmp(argv[i], "--ref-from") == 0 && has_value) {
+            if (!parse_number(argv[++i], out.ref_from) || out.ref_from < 0.0f) {
+                std::fprintf(stderr, "--ref-from takes seconds, 0 or more\n");
+                return 2;
+            }
+            out.has_ref_options = true;
+        } else if (std::strcmp(argv[i], "--ref-len") == 0 && has_value) {
+            if (!parse_number(argv[++i], out.ref_len) || out.ref_len <= 0.0f) {
+                std::fprintf(stderr, "--ref-len takes seconds, above 0\n");
+                return 2;
+            }
+            out.has_ref_options = true;
+        } else if (std::strcmp(argv[i], "--ref-mark") == 0 && has_value) {
+            if (!parse_number(argv[++i], out.ref_mark) || out.ref_mark < 1.0f ||
+                out.ref_mark > 20000.0f) {
+                std::fprintf(stderr, "--ref-mark takes Hz, 1-20000\n");
+                return 2;
+            }
+            out.has_ref_options = true;
         } else if (std::strcmp(argv[i], "--sound-board") == 0) {
             out.sound_board = true;
         } else if (std::strcmp(argv[i], "--layout-preview") == 0 && has_value) {
@@ -864,10 +895,15 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--bomb-sheet FILE.png] [--crash-sheet FILE.png] "
                          "[--layout-preview FILE.png --layout PATH] [--preview-scale U] "
                          "[--sound-board] [--sound-sheet DIR] "
+                         "[--ref-sheet DIR [--ref-from S] [--ref-len S] [--ref-mark HZ]] "
                          "[--game-dir DIR] "
                          "[--version]\n");
             return 2;
         }
+    }
+    if (out.has_ref_options && out.ref_sheet == nullptr) {
+        std::fprintf(stderr, "--ref-from, --ref-len and --ref-mark go with --ref-sheet DIR\n");
+        return 2;
     }
     if (out.show_mp && out.shot == nullptr) {
         // The multiplayer screens are mock-ups from samples, only for a shot (#338).
@@ -2420,6 +2456,10 @@ int main(int argc, char** argv) {
     // Nor the sound sheet, which plays nothing either.
     if (opts.sound_sheet != nullptr) {
         return save_sound_sheet(opts.sound_sheet);
+    }
+    // Nor the reference recordings' pictures (design/sound.md, Reference recordings).
+    if (opts.ref_sheet != nullptr) {
+        return game::save_ref_sheet(opts.ref_sheet, opts.ref_from, opts.ref_len, opts.ref_mark);
     }
     // The annotated map needs no window: draw it and stop.
     if (opts.layout_preview != nullptr) {

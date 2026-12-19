@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -394,6 +396,97 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
         ui::centred(r, 0.0f, w, h - 22.0f, keys[0], ui::kDim);
         ui::centred(r, 0.0f, w, h - 12.0f, keys[1], ui::kDim);
     }
+}
+
+int save_ref_sheet(const char* dir, double from_s, double len_s, double mark_hz) {
+    int count = 0;
+    char** found = SDL_GlobDirectory(dir, "*.wav", SDL_GLOB_CASEINSENSITIVE, &count);
+    if (found == nullptr) {
+        std::fprintf(stderr, "can't read %s: %s\n", dir, SDL_GetError());
+        return 1;
+    }
+    std::vector<std::string> files(found, found + count);
+    SDL_free(found);
+    std::sort(files.begin(), files.end());
+    if (files.empty()) {
+        std::fprintf(stderr, "no .wav files in %s\n", dir);
+        return 1;
+    }
+    std::string folder = dir;
+    if (!folder.ends_with('/') && !folder.ends_with('\\')) {
+        folder += '/';
+    }
+    constexpr double kRate = 48000.0;
+    int result = 0;
+    std::string numbers;
+    for (const std::string& file : files) {
+        const std::string path = folder + file;
+        const std::string name = file.substr(0, file.size() - 4);
+        const auto refuse = [&](const std::string& why) {
+            std::fprintf(stderr, "%s: %s\n", path.c_str(), why.c_str());
+            numbers += name + "  NOT PICTURED: " + why + "\n";
+            result = 1;
+        };
+        std::size_t size = 0;
+        void* data = SDL_LoadFile(path.c_str(), &size);
+        if (data == nullptr) {
+            refuse(std::string("can't read it: ") + SDL_GetError());
+            continue;
+        }
+        const WavRead wav = read_wav({static_cast<const std::uint8_t*>(data), size});
+        SDL_free(data);
+        if (!wav.ok()) {
+            refuse(wav.error);
+            continue;
+        }
+        const std::size_t total = wav.samples.size();
+        const auto first = static_cast<std::size_t>(std::llround(from_s * kRate));
+        if (first >= total) {
+            refuse("--ref-from " + fixed(from_s, 3) + " s is past its end (" +
+                   fixed(static_cast<double>(total) / kRate, 3) + " s long)");
+            continue;
+        }
+        const std::size_t last =
+            len_s > 0.0
+                ? std::min(total, first + static_cast<std::size_t>(std::llround(len_s * kRate)))
+                : total;
+        const std::vector<std::int16_t> stretch(
+            wav.samples.begin() + static_cast<std::ptrdiff_t>(first),
+            wav.samples.begin() + static_cast<std::ptrdiff_t>(last));
+        const std::string span = fixed(static_cast<double>(first) / kRate, 3) + "-" +
+                                 fixed(static_cast<double>(last) / kRate, 3) + " s";
+        const SoundNumbers n = sound_numbers(stretch);
+        numbers += numbers_line(name, n,
+                                "recording " + span + " of " +
+                                    fixed(static_cast<double>(total) / kRate, 3) + " s") +
+                   "\n";
+        std::string title = name;
+        std::transform(title.begin(), title.end(), title.begin(), [](char c) {
+            return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+        });
+        std::string upper_span = span;
+        std::transform(upper_span.begin(), upper_span.end(), upper_span.begin(),
+                       [](char c) { return c == 's' ? 'S' : c; });
+        title = cut(title, 50) + "  (RECORDING, " + upper_span + ")";
+        const Canvas picture = sound_picture(title, stretch, n, mark_hz);
+        std::vector<Colour> pixels = picture.pixels();
+        SDL_Surface* s =
+            SDL_CreateSurfaceFrom(picture.width(), picture.height(), SDL_PIXELFORMAT_ARGB8888,
+                                  pixels.data(), picture.width() * 4);
+        const std::string png_path = folder + name + ".png";
+        if (s == nullptr || !SDL_SavePNG(s, png_path.c_str())) {
+            SDL_Log("saving %s failed: %s", png_path.c_str(), SDL_GetError());
+            result = 1;
+        }
+        SDL_DestroySurface(s);
+    }
+    const std::string numbers_path = folder + "numbers.txt";
+    if (!SDL_SaveFile(numbers_path.c_str(), numbers.data(), numbers.size())) {
+        SDL_Log("saving %s failed: %s", numbers_path.c_str(), SDL_GetError());
+        result = 1;
+    }
+    SDL_Log("ref sheet: %zu recordings in %s", files.size(), folder.c_str());
+    return result;
 }
 
 } // namespace wof::game

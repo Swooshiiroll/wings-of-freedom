@@ -53,6 +53,11 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
 - **Engines:** every plane has its own recipe (cylinders, exhaust note, pitch range), so a P-26
   and a Bf 109 sound different.
   - **Finding a plane's recipe:** it's found by the plane's id, `assets/sound/engine-<id>.txt`.
+    **To be replaced in S2** (owner, 2026-12-19, #407): one recipe per real engine family
+    (about 16), so planes that share an engine sound alike and an engine fit that changes the
+    engine changes the sound. The families, which planes and fits use each, and the research
+    behind them are in `design/sound_engines.md`. How the game finds a family's recipe (file
+    names, the fit lookup) is S2's to settle.
   - **A plane with no recipe yet** plays `engine-default.txt`, and the game logs it once.
   - **Your engine follows the throttle:** pitch and roar follow RPM.
   - **A recipe is written at full throttle** (owner, 2026-12-19): it sounds as written at
@@ -178,13 +183,42 @@ page and its settings are the main session's, like the other menus.
 - **`--sound-sheet DIR`:** renders every sound and tune, each as a WAV, a waveform and spectrum
   PNG, and its numbers. The agents use it to check their work, and the owner to listen anywhere.
   - **Each sound:** `NAME.wav` (48 kHz mono 16-bit; a loop's preview: its first `length`, faded
-    out at the end with its release, so it doesn't click) and `NAME.png` (its waveform, its
-    spectrum over time from 20 Hz to 24 kHz, and its spectrum as a whole).
+    out at the end with its release, so it doesn't click) and `NAME.png`, 1080 x 1000, in four
+    panels: its waveform, its spectrum over time from 20 Hz to 24 kHz, its spectrum as a whole,
+    and its pulse spectrum (below).
   - **`numbers.txt`:** a line for each: its length, peak and RMS in dBFS (and how many samples
     are at full scale, if any), its main pitch (the spectrum's strongest frequency) and centre
-    (its mean), when it's loudest and when it has fallen 40 dB from that.
+    (its mean), when it's loudest and when it has fallen 40 dB from that, and its pulse.
+  - **The pulse** (#407) is the strongest periodicity of the sound's envelope: for an engine, its
+    firing frequency. It's read from the spectrum of the half-wave rectified sound (65,536-point
+    Hann frames, half overlapped, averaged; 0.73 Hz steps): the clearest peak from 20 to
+    1,500 Hz that stands at least 12 dB above the median of its neighbourhood (prominence counted
+    up to 30 dB; among peaks within 3 dB of the clearest, the strongest wins), refined between
+    steps. So a square or sine reads its own pitch, and noise swelling 170 times a second reads
+    170 Hz. With no such peak it reads `pulse none` (hiss, silence, a slow swell). The fourth
+    panel shows that spectrum from 0 to 1,600 Hz, linear, in dB below its strongest peak, with
+    the pulse marked.
   - It needs no window and plays nothing. A recipe with mistakes is listed by line and left out,
     and the run ends with exit code 1.
+- **`--ref-sheet DIR`** (#407): pictures every `*.wav` in DIR, real recordings kept outside the
+  repo (`design/sound_engines.md`), as `NAME.png` beside it, with a `numbers.txt` in DIR. The
+  pictures and numbers are the same as `--sound-sheet`'s, so a recording and a recipe can be
+  laid side by side.
+  - **The files:** 48 kHz, mono, 16-bit PCM WAV only (plain or extensible format; RIFF only, not
+    RF64). Anything else is refused with what it is and the ffmpeg line that converts it:
+    `ffmpeg -i IN -ac 1 -ar 48000 -sample_fmt s16 OUT.wav`.
+  - **`--ref-from S --ref-len S`:** pictures only that window of each file (from S seconds, for
+    S seconds, cut at the file's end), to look at a steady stretch. The numbers line says which
+    stretch, `recording A-B s of T s`.
+  - **`--ref-mark HZ`:** draws HZ and its multiples dashed on the spectrum and pulse panels: the
+    predicted firing frequency, to set against the pulse the recording shows.
+  - **No window and no audio device;** it returns before SDL starts. Exit code 0 when every file
+    was pictured; 1 if any wasn't (not a WAV, the wrong format, cut short, or `--ref-from` past
+    its end): the file is named on stderr and in `numbers.txt` as `NAME  NOT PICTURED: why`, and
+    the others are still pictured. The `--ref-` options without `--ref-sheet` are a usage error
+    (exit code 2).
+  - **The recordings are references only:** never shipped, sampled or committed (owner,
+    2026-12-19).
 
 ## Recipe format
 
@@ -254,10 +288,10 @@ voice noise
 | Sound space | `core/sound_space.*` | Pan, loudness by distance and height, Doppler and muffling, as pure maths; `SoundParams`. (`wof-sound`) |
 | Mixer | `core/mixer.*` | The voice pools, the effects and music buses, the volumes (squared, `volume_gain`), the mute, the background fade and pausing the effects; the commands that drive it from the main thread (`MixerCommand`) and which may be thinned (`thin_commands`). Pure; `mix()` allocates nothing and takes no lock, as SDL's audio thread calls it. (`wof-sound`) |
 | Audio ring | `core/spsc_ring.hpp` | A fixed-size lock-free queue for one writer and one reader, the main thread's way to the audio thread and back. (`wof-sound`) |
-| Sound sheet | `core/sound_sheet.*` | `--sound-sheet`'s pure parts: a sound's WAV bytes, its numbers and its picture. (`wof-sound`) |
+| Sound sheet | `core/sound_sheet.*` | `--sound-sheet`'s and `--ref-sheet`'s pure parts: a sound's WAV bytes, reading a WAV back (`read_wav`), its numbers, its pulse and its picture. (`wof-sound`) |
 | Audio engine | `game/audio.*` | The recipes (`SoundLibrary`: read beside the game, `custom/sound/` first, re-read when they change) and SDL3's audio stream (`Audio`); feeding the mixer from the world's events and the planes (S2). (`wof-sound`) |
 | Asset files | `game/asset_path.*` | A file beside the game, `custom/` before `assets/`, and a folder's list. (`wof-sound`) |
-| Sound board | `game/sound_board.*` | The `--sound-board` screen; `--sound-sheet`'s file writing is in `main.cpp`. (`wof-sound`) |
+| Sound board | `game/sound_board.*` | The `--sound-board` screen, and `--ref-sheet`'s file reading and writing (`save_ref_sheet`); `--sound-sheet`'s file writing is in `main.cpp`. (`wof-sound`) |
 | Music | `core/music.*` | The score format, the sequencer that turns a score into note events, and the intensity level as a pure function of the game's state. (`wof-music`) |
 | Music player | `game/music_player.*` | Reads and live-reloads the scores, plays them on the music bus, and changes level on the beat (`wof-music`) |
 
