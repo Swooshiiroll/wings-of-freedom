@@ -229,9 +229,10 @@ TEST_CASE("The synth gives the same samples on every compiler (golden hash)") {
 }
 
 TEST_CASE("The engine lines give the same samples on every compiler (third golden hash)") {
-    // Pinned on MSVC and GCC (#407): every engine line, played as a twin under a plane's rpm
-    // factor and prop, its rpm, pitch and tune changing live, then let go. The two hashes above
-    // didn't move: a recipe with no engine lines, played with no tune, plays exactly as before.
+    // The same on every compiler (#407; MSVC and clang checked, GCC in CI): every engine line,
+    // played as a twin under a plane's rpm factor and prop, its rpm, pitch and tune changing live,
+    // then let go. The two hashes above didn't move: a recipe with no engine lines, played with no
+    // tune, plays exactly as before.
     EngineTune tune;
     tune.rpm_factor = kUnity * 28 / 27; // a 2,800 rpm engine on this 2,700 recipe
     tune.prop_mhz = 71'550;             // a Merlin III's 3 blades at 0.477:1

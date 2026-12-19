@@ -4,7 +4,9 @@
 #include <cstdlib>
 #include <filesystem>
 #include <set>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "core/fit_data.hpp"
@@ -67,6 +69,68 @@ TEST_CASE("Every engine fit has its entry, and the table has nothing else") {
         CHECK(e.sound.engines == 1); // the resolver sets it, from the plane
     }
     CHECK(table == steps);
+}
+
+TEST_CASE("Each row is its ladder step's engine, so a step reordered or changing engine fails") {
+    // A fit's name as the fitting screen shows it, a twin's "2 x " left off.
+    const auto fit_of = [](const LadderStep& s) {
+        std::string_view name = s.name;
+        if (name.starts_with("2 x ")) {
+            name.remove_prefix(4);
+        }
+        return name;
+    };
+    // Whether a fit names `engine` in its first words: "DB 601N WITH GM-1" and "BMW 801D-2, 1.42
+    // ATA" do DB 601N's and BMW 801D-2's; "DB 601AA" doesn't name the DB 601A, nor "R-2800-10W" the
+    // R-2800-10.
+    const auto names = [](std::string_view fit, std::string_view engine) {
+        return fit.starts_with(engine) && (fit.size() == engine.size() ||
+                                           fit[engine.size()] == ' ' || fit[engine.size()] == ',');
+    };
+    int checked = 0;
+    for (const EngineEntry& e : engine_entries()) {
+        const std::string model(model_name(e.plane));
+        CAPTURE(model);
+        CAPTURE(e.step);
+        CAPTURE(e.sound.engine);
+        const LadderStep* step = find_step(e.plane, FitPart::Engine, e.step);
+        if (step == nullptr) {
+            // A plane with no engine ladder (the bombers, the jet): its as-built row alone.
+            CHECK(e.step == 0);
+            CHECK(researched_steps(e.plane, FitPart::Engine) == 0);
+            continue;
+        }
+        ++checked;
+        const std::string_view fit = fit_of(*step);
+        CAPTURE(step->name);
+        if (names(fit, e.sound.engine)) {
+            continue; // the step names this row's engine
+        }
+        // Otherwise it's a boost, fuel or prop step (owner, 2026-12-19): it names no engine at
+        // all...
+        bool names_one = false;
+        for (const EngineEntry& any : engine_entries()) {
+            names_one = names_one || fit.find(any.sound.engine) != std::string_view::npos;
+        }
+        CHECK_FALSE(names_one);
+        // ...and repeats the engine of an earlier step that names it: its figures, but a prop
+        // step's own blades.
+        bool repeats = false;
+        for (const EngineEntry& o : engine_entries()) {
+            const LadderStep* before = find_step(o.plane, FitPart::Engine, o.step);
+            repeats = repeats || (o.plane == e.plane && o.step < e.step && before != nullptr &&
+                                  names(fit_of(*before), e.sound.engine) &&
+                                  std::string_view(o.sound.engine) == e.sound.engine &&
+                                  o.sound.family == e.sound.family && o.sound.rpm == e.sound.rpm &&
+                                  o.sound.reduction == e.sound.reduction);
+        }
+        CHECK(repeats);
+    }
+    // Every engine step was looked at.
+    const std::span<const LadderStep> fits = all_fits();
+    CHECK(checked == std::count_if(fits.begin(), fits.end(), [](const LadderStep& s) {
+              return s.part == part_index(FitPart::Engine);
+          }));
 }
 
 TEST_CASE("Every engine family has its recipe in assets/sound, and every engine recipe a family") {

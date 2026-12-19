@@ -1,5 +1,5 @@
 sound 1
-# The Wright Cyclone, R-1820 (#407; design/sound_engines.md, 17. Cyclone): the B-10B and B6A
+# The Wright Cyclone, R-1820 (#407; design/sound_engines.md, 18. Cyclone): the B-10B and B6A
 # bombers, the F4F-4's and P-36A's Cyclone steps. A big, slow nine-cylinder radial, 30 L, written
 # at 2,200 rpm (each engine its own, 1,900 to 2,700): firing 165 Hz, rough half orders from the
 # crank's uneven turn, and a heavy 3-blade prop at 16:9 beating 62 Hz, which carries the beat at

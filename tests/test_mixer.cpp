@@ -463,6 +463,105 @@ TEST_CASE("A continuous voice plays until it's stopped, then its release, then f
     CHECK(ups == doctest::Approx(100).epsilon(0.02));
 }
 
+TEST_CASE("An engine loop plays at its rpm share and as a twin; a set glides the rpm and keeps the "
+          "twin") {
+    // A plain 1000 Hz sine as an engine. Its pitch through the mixer is the recipe's x the live
+    // pitch (Doppler) x the engine's rpm factor x the rpm share: 1000 x 1.5 x 0.8 x 0.5 = 600 Hz.
+    const Recipe tone = recipe_of("sound 1\nloop\nlength 1\nvoice sine\npitch 1000\ngain 0.5\n");
+    VoiceParams p = at(1.0f, -1.0f);
+    p.pitch = 1.5f;
+    p.rpm = 0.5f;
+    p.engine.rpm_factor = kUnity * 4 / 5;
+    p.engine.engines = 2; // a twin, in step (no detune), so its height shows it: sqrt 2 times one
+    Mixer m(4, 4);
+    const VoiceId id = m.play_continuous(tone, p);
+    REQUIRE(id.valid());
+    // The same as the synth plays it with those settings, sample for sample (the side's 0.99997).
+    ContinuousVoice same;
+    same.start(tone, 0, kUnity * 3 / 2, kUnity, p.engine, kUnity / 2);
+    // The first frame where the mixer's left side isn't the synth's, or -1.
+    const auto unlike_synth = [&](const std::vector<std::int16_t>& out, int frames) {
+        std::vector<std::int16_t> direct(static_cast<std::size_t>(frames));
+        same.render(direct.data(), frames);
+        for (int i = 0; i < frames; ++i) {
+            if (left(out, i) !=
+                static_cast<std::int16_t>(
+                    (direct[static_cast<std::size_t>(i)] * std::int64_t{65534}) >> 16)) {
+                return i;
+            }
+        }
+        return -1;
+    };
+    // Where the left side crosses zero going up, from `from` to `to`.
+    const auto rising = [](const std::vector<std::int16_t>& out, int from, int to) {
+        std::vector<int> ups;
+        for (int i = from + 1; i < to; ++i) {
+            if (left(out, i - 1) < 0 && left(out, i) >= 0) {
+                ups.push_back(i);
+            }
+        }
+        return ups;
+    };
+    const auto cycles = [&](const std::vector<std::int16_t>& out, int from, int to) {
+        return static_cast<double>(rising(out, from, to).size());
+    };
+    const auto peak = [](const std::vector<std::int16_t>& out, int from, int to) {
+        int most = 0;
+        for (int i = from; i < to; ++i) {
+            most = std::max(most, static_cast<int>(left(out, i)));
+        }
+        return static_cast<double>(most);
+    };
+    // One engine at gain 0.5 peaks at 16383; two in step at 0.707 each, sqrt 2 times that (to
+    // within a sample's step either side of a crest, 0.3% at 1200 Hz).
+    const double twin = 2.0 * 16383.0 * kTwinGain / 65536.0;
+
+    std::vector<std::int16_t> out = mix(m, 48000);
+    CHECK(unlike_synth(out, 48000) == -1);
+    CHECK(cycles(out, 0, 48000) == doctest::Approx(600).epsilon(0.005));
+    CHECK(peak(out, 0, 48000) == doctest::Approx(twin).epsilon(0.005));
+
+    // Full throttle: the rpm glides from 600 Hz to 1200 over kGlideSamples (10 ms), with no jump:
+    // the cycles in between, each no longer than the one before (to the sample).
+    VoiceParams full = p;
+    full.rpm = 1.0f;
+    m.set(id, full);
+    same.set_pitch(kUnity * 3 / 2); // what the mixer passes on, in its order
+    same.set_rpm(kUnity);
+    same.set_tune(p.engine);
+    out = mix(m, 48000);
+    CHECK(unlike_synth(out, 48000) == -1);
+    const std::vector<int> ups = rising(out, 0, kGlideSamples + 200);
+    REQUIRE(ups.size() >= 8);
+    int between = 0;
+    int last = 81;
+    for (std::size_t k = 1; k < ups.size(); ++k) {
+        const int period = ups[k] - ups[k - 1]; // 80 samples at 600 Hz, 40 at 1200
+        CAPTURE(k);
+        CHECK(period <= last + 1);
+        CHECK(period >= 39);
+        between += period > 44 && period < 76 ? 1 : 0;
+        last = period;
+    }
+    CHECK(between >= 3); // gliding, not jumping
+    CHECK(cycles(out, kGlideSamples, kGlideSamples + 24000) ==
+          doctest::Approx(600).epsilon(0.005)); // 1200 Hz for half a second
+    CHECK(peak(out, kGlideSamples, 48000) == doctest::Approx(twin).epsilon(0.005));
+
+    // A later set that says one engine keeps the two it started with: the count is fixed when a
+    // voice starts.
+    VoiceParams one = full;
+    one.engine.engines = 1;
+    m.set(id, one);
+    same.set_pitch(kUnity * 3 / 2);
+    same.set_rpm(kUnity);
+    same.set_tune(one.engine);
+    out = mix(m, 4800);
+    CHECK(unlike_synth(out, 4800) == -1);
+    CHECK(peak(out, 0, 4800) == doctest::Approx(twin).epsilon(0.005));
+    CHECK(peak(out, 0, 4800) > 22000.0); // one engine alone peaks at 16383
+}
+
 TEST_CASE("Muffling quietens high sounds, and an open cutoff leaves a sound as it was") {
     const std::vector<std::int16_t> high =
         render(recipe_of("sound 1\nlength 1\nvoice sine\npitch 6000\ngain 0.5\n"));

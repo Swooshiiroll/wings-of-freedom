@@ -130,7 +130,7 @@ owner's rule.
 | fw190a8 | BMW 801D-2 | 1: GM-1, same; 2: BMW 801 TS, BMW 801 |
 | fw190f8 | BMW 801D-2 | 1: BMW 801 TS, BMW 801 |
 | fw190d9 | Jumo 213A | 1: BOOST KIT, same; 2: MW 50, same |
-| typhoon1b | Sabre IIA | 1: +9 LB, same; 2: SABRE IV; 3: SABRE IIB (all Sabre) |
+| typhoon1b | Sabre II | 1: +9 LB, same; 2: SABRE IV; 3: SABRE IIB (all Sabre) |
 | tempest5 | Sabre IIA | 1: SABRE IV (4,000 rpm); 2: SABRE IIB (3,850 rpm) (both Sabre) |
 | spitfire9 | Merlin 61 | 1: MERLIN 66; 2: MERLIN 70; 3: 66 AT +25 LB (all Merlin two-stage) |
 | mosquito6 | 2 x Merlin 25 | 1: 2 x MERLIN 72, **Merlin two-stage**; 2: +25 LB, **Merlin single-stage** (the Merlin 25's own rating, so the step is a Merlin 25 again: owner) |
@@ -154,8 +154,12 @@ and the tests check the table against it.
 
 `core/engine_sound.cpp` holds every plane and engine step, 121 in all: each step's own real
 engine (owner's answer 6), its family, its rated rpm, its prop's blades and reduction, and from
-the plane, how many engines (`PlaneType::engines`). The tests check that every plane has its
-step 0 and every engine step of every ladder its row, and nothing else (`tests/test_engine_sound.cpp`).
+the plane, how many engines (`PlaneType::engines`). The tests (`tests/test_engine_sound.cpp`)
+check that every plane has its step 0 and every engine step of every ladder its row, and nothing
+else; and that each row is its ladder step's engine: a step that names an engine names the row's
+in its first words (`DB 601N WITH GM-1`, a twin's `2 x MERLIN 72`), and a step that names none (a
+boost, fuel or prop step) repeats the engine of an earlier step that names it. So a ladder step
+that's reordered, or changes its engine, fails them.
 
 - **Blade-pass** is rated rpm x reduction x blades / 60, at full throttle; the prop voice plays
   it (owner's answer 5). **Factor** is the rated rpm over the family recipe's `rpm` line: the
@@ -458,8 +462,8 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
 
 ### 6. Sabre
 
-- **Planes:** typhoon1b, tempest5 (Sabre IIA); fits typhoon1b 2-3 (IV, IIB), tempest5 1-2 (IV,
-  IIB).
+- **Planes:** typhoon1b (Sabre II: flown as A&AEE's R.7700 of 1942, `design/planes/typhoon1b.md`),
+  tempest5 (Sabre IIA); fits typhoon1b 2-3 (IV, IIB), tempest5 1-2 (IV, IIB).
 - **Facts** [8]: H-24 (two flat-12s, two crankshafts), sleeve valves, 5.0 x 4.75 in, 36.7 L.
   Reduction 0.274. II/IIA 3,700 rpm (+9 lb), IIB 3,850 (+11 lb), IV 4,000. Two-speed single-stage
   supercharger. The Typhoon IB as flown here: a 3-blade de Havilland prop (4-blade from early

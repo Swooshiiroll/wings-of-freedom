@@ -13,9 +13,9 @@ namespace wof {
 // --sound-sheet (design/sound.md, The sound board): what a sound is checked by, since nobody who
 // makes one can hear it. For each sound a WAV to listen to, a picture (its waveform, its spectrum
 // over time, its spectrum as a whole and its pulse spectrum) and its numbers. --ref-sheet
-// (design/sound.md, Reference recordings) pictures a real recording the same way, so a recipe can
-// be matched against it side by side. Pure, and floats are fine: nothing here is hashed or plays;
-// the front end reads and writes the files.
+// (design/sound.md, The sound board, its --ref-sheet item) pictures a real recording the same way,
+// so a recipe can be matched against it side by side. Pure, and floats are fine: nothing here is
+// hashed or plays; the front end reads and writes the files.
 
 // A WAV file of 48 kHz mono 16-bit samples: the 44-byte RIFF header, then the samples, low byte
 // first.

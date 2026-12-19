@@ -19,8 +19,10 @@ struct Fit; // core/world.hpp
 // One recipe per real engine family, assets/sound/engine-<family id>.txt, written at full throttle
 // at the family's reference rpm (its `rpm` line); each engine plays it a little higher or lower by
 // its own rated rpm, under its own prop's beat, and a twin's two engines a little apart (owner,
-// 2026-12-19). A pure table, read from core/fit_data's engine ladders: the tests check that every
-// plane and every engine step has its entry, and nothing else does.
+// 2026-12-19). A pure table of its own, kept beside core/fit_data's engine ladders (not read from
+// them) and tested against them: every plane and every engine step has its entry and nothing else
+// does, and each entry is its ladder step's engine (a step that names an engine names the entry's;
+// a boost, fuel or prop step repeats an earlier step's engine).
 
 enum class EngineFamily : std::uint8_t {
     Kestrel,

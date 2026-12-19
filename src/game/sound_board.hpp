@@ -77,13 +77,13 @@ class SoundBoard {
     int as_ = 0;         // an engine's: 0 as written, else its users' as_ - 1
 };
 
-// --ref-sheet DIR (design/sound.md, Reference recordings): every *.wav in `dir` (48 kHz mono
-// 16-bit, as ffmpeg makes them) pictured as NAME.png beside it, as the sound sheet pictures a
-// sound (core/sound_sheet.hpp), with numbers.txt in the sound sheet's layout. `from_s` and `len_s`
-// (0: to its end) pick the stretch of each to picture, a steady run at full power; `mark_hz` (0:
-// none) marks a frequency and its multiples, the firing frequency worked out from the engine's
-// rpm. Needs no SDL_Init, so no window and no audio device. 0 if every file was read and
-// pictured, else 1 (each bad file's reason on stderr and in numbers.txt): the exit code.
+// --ref-sheet DIR (design/sound.md, The sound board, its --ref-sheet item): every *.wav in `dir`
+// (48 kHz mono 16-bit, as ffmpeg makes them) pictured as NAME.png beside it, as the sound sheet
+// pictures a sound (core/sound_sheet.hpp), with numbers.txt in the sound sheet's layout. `from_s`
+// and `len_s` (0: to its end) pick the stretch of each to picture, a steady run at full power;
+// `mark_hz` (0: none) marks a frequency and its multiples, the firing frequency worked out from
+// the engine's rpm. Needs no SDL_Init, so no window and no audio device. 0 if every file was read
+// and pictured, else 1 (each bad file's reason on stderr and in numbers.txt): the exit code.
 [[nodiscard]] int save_ref_sheet(const char* dir, double from_s, double len_s, double mark_hz);
 
 } // namespace wof::game

@@ -667,6 +667,69 @@ TEST_CASE("Watching a teammate: no bed; their engine is heard from the camera at
     CHECK(rig.playing() == 0);
 }
 
+TEST_CASE("In another seat (body 2), your own plane is the bed; body 0, another player's, is heard "
+          "by distance like any other plane") {
+    Rig rig;
+    // The leader (another player) 400 u east of you, an enemy 800 u west, and you, body 2.
+    rig.bodies.push_back(flying(PlaneId::Hurricane1, 400.0f, 0.0f, 100.0f, 0.0f, 200.0f));
+    rig.bodies.push_back(flying(PlaneId::Bf109E3, -800.0f, 0.0f, 100.0f, 0.0f, 200.0f));
+    rig.bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f)); // you
+    const Ear e = ear_of(rig.bodies, rig.listener(2, 2), rig.p);
+    CHECK(e.from == HearFrom::Cockpit);
+    CHECK(e.bed == 2);
+    CHECK(e.at.x == 0.0f);
+
+    std::vector<EngineAction> out = rig.frame(2, 2);
+    CHECK(count_kind(out, EngineAction::Kind::Start) == 3);
+    REQUIRE(rig.slot_of(0) >= 0);
+    REQUIRE(rig.slot_of(1) >= 0);
+    REQUIRE(rig.slot_of(2) >= 0);
+    // Yours, body 2: the bed, own_engine loud, centred, your Spitfire IX's engine.
+    CHECK(rig.of(2).gain == doctest::Approx(0.4f));
+    CHECK(rig.of(2).pan == 0.0f);
+    CHECK(rig.of(2).pitch == 1.0f);
+    CHECK(rig.of(2).engine ==
+          engine_tune(engine_sound(PlaneId::Spitfire9, Outfit{}), rig.recipe, rig.p.twin_detune));
+    // Body 0, the other player's: not the bed, but 400 u off to the right, half as loud, its own
+    // Hurricane's engine.
+    const VoiceParams& leader = rig.of(0);
+    CHECK(leader.gain == doctest::Approx(0.5f));
+    CHECK(leader.pan > 0.5f);
+    CHECK(leader.engine ==
+          engine_tune(engine_sound(PlaneId::Hurricane1, Outfit{}), rig.recipe, rig.p.twin_detune));
+    // The enemy too, from your seat: twice as far, to the left.
+    CHECK(rig.of(1).gain == doctest::Approx(1.0f / 3.0f));
+    CHECK(rig.of(1).pan < -0.5f);
+
+    // Body 0's throttle moves its own voice, not the bed; yours moves the bed.
+    rig.bodies[0].throttle = 0.0f;
+    out = rig.frame(2, 2);
+    CHECK(count_kind(out, EngineAction::Kind::Set, 0) == 1);
+    CHECK(count_kind(out, EngineAction::Kind::Set, 2) == 0);
+    CHECK(rig.of(0).rpm == doctest::Approx(500.0f / 3000.0f));
+    CHECK(rig.of(2).rpm == doctest::Approx(1.0f));
+    rig.bodies[2].throttle = 0.0f;
+    out = rig.frame(2, 2);
+    CHECK(count_kind(out, EngineAction::Kind::Set, 2) == 1);
+    CHECK(rig.of(2).rpm == doctest::Approx(500.0f / 3000.0f));
+    CHECK(rig.of(2).gain == doctest::Approx(0.4f));
+
+    // Body 0 shot down: only its voice goes; your bed plays on.
+    rig.bodies[0].outcome = Outcome::ShotDown;
+    out = rig.frame(2, 2);
+    CHECK(count_kind(out, EngineAction::Kind::Stop) == 1);
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 0) == 1);
+    CHECK(rig.slot_of(2) >= 0);
+
+    // You down, watching body 1 (as if a teammate): no bed, and body 1 at full loudness.
+    rig.bodies[2].outcome = Outcome::Crashed;
+    out = rig.frame(1, 2);
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 2) == 1);
+    CHECK(rig.slot_of(2) < 0);
+    CHECK(rig.of(1).gain == 1.0f);
+    CHECK(rig.playing() == 1);
+}
+
 TEST_CASE("Going down and back: the bed stops, the teammate watched carries on from the camera, "
           "and the cockpit comes back with the respawn") {
     Rig rig;

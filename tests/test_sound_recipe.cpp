@@ -7,6 +7,8 @@
 #include <string>
 #include <system_error>
 
+#include "core/engine_sound.hpp"
+
 #include <doctest/doctest.h>
 
 using namespace wof;
@@ -366,7 +368,7 @@ TEST_CASE("Every recipe in assets/sound reads cleanly") {
     std::error_code ec;
     REQUIRE(std::filesystem::is_directory(dir, ec));
     int read = 0;
-    bool engine_loops = false;
+    int engines = 0;
     for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
         if (entry.path().extension() != ".txt") {
             continue;
@@ -376,18 +378,24 @@ TEST_CASE("Every recipe in assets/sound reads cleanly") {
         s << in.rdbuf();
         const RecipeParse p = parse_recipe(s.str());
         const std::string name = entry.path().filename().string();
+        CAPTURE(name);
         for (const RecipeError& e : p.errors) {
-            CAPTURE(name);
             CAPTURE(e.line);
             CAPTURE(e.message);
             CHECK(false);
         }
-        engine_loops = engine_loops || (name == "engine-default.txt" && p.recipe.loop);
+        // Every engine is a loop, each family's (#407) as much as the default: a family's recipe
+        // that lost its `loop` would play engine-default in flight, with nothing said.
+        if (name.starts_with("engine-")) {
+            CHECK(p.recipe.loop);
+            ++engines;
+        }
         ++read;
     }
     // S1's: a test sound for each wave and shape, two drafts and the default engine, a loop.
     CHECK(read >= 11);
-    CHECK(engine_loops);
+    // Each engine family's (core/engine_sound.hpp) and engine-default.
+    CHECK(engines == kEngineFamilies + 1);
 }
 
 TEST_CASE("Each wave is written with its own word") {

@@ -105,7 +105,8 @@
 //                     Left/Right, an engine's plane on Q/E; Esc quits. With --shot it draws the
 //                     board (no audio device) to the PNG and exits. Options, Audio opens it in
 //                     the game too. --board-sound NAME picks a sound on it, and --board-as
-//                     ID[:STEP] plays an engine's as that plane and engine step (#407)
+//                     ID[:STEP] plays an engine's as that plane and engine step (#407); with
+//                     --shot, one it can't pick saves no shot (exit code 1)
 //     --sound-sheet DIR  developer tool: render every recipe in assets/sound/ (custom/sound/
 //                     overrides) into DIR as NAME.wav (48 kHz mono 16-bit; a loop its length's
 //                     preview) and NAME.png (waveform and spectrum), with numbers.txt (length,
@@ -114,7 +115,7 @@
 //                     recording to match a recipe against) as NAME.png like the sound sheet's,
 //                     with numbers.txt, and exit; --ref-from S and --ref-len S picture a stretch
 //                     of each, --ref-mark HZ marks a frequency and its multiples (design/sound.md,
-//                     Reference recordings); needs no window and plays nothing
+//                     The sound board, --ref-sheet); needs no window and plays nothing
 //     --nation us|de|uk  skip the nation screen
 //     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a, p40b,
 //                     p40e, f4f4, p38f (US), ar65, he51b, bf109b, bf109e3, bf110c, bf109f4,
@@ -913,6 +914,15 @@ int parse_options(int argc, char** argv, Options& out) {
     }
     if (out.has_ref_options && out.ref_sheet == nullptr) {
         std::fprintf(stderr, "--ref-from, --ref-len and --ref-mark go with --ref-sheet DIR\n");
+        return 2;
+    }
+    // The board's sound and plane (#407) only open the sound board: never quietly ignored.
+    if ((out.board_sound != nullptr || out.board_as != nullptr) && !out.sound_board) {
+        std::fprintf(stderr, "--board-sound and --board-as go with --sound-board\n");
+        return 2;
+    }
+    if (out.board_as != nullptr && out.board_sound == nullptr) {
+        std::fprintf(stderr, "--board-as goes with --board-sound NAME\n");
         return 2;
     }
     if (out.show_mp && out.shot == nullptr) {
@@ -2467,7 +2477,7 @@ int main(int argc, char** argv) {
     if (opts.sound_sheet != nullptr) {
         return save_sound_sheet(opts.sound_sheet);
     }
-    // Nor the reference recordings' pictures (design/sound.md, Reference recordings).
+    // Nor the reference recordings' pictures (design/sound.md, The sound board, --ref-sheet).
     if (opts.ref_sheet != nullptr) {
         return game::save_ref_sheet(opts.ref_sheet, opts.ref_from, opts.ref_len, opts.ref_mark);
     }
@@ -2847,13 +2857,21 @@ int main(int argc, char** argv) {
         bool board_open = opts.sound_board;
         if (board_open) {
             sound_board.open(sound_out);
-            // --board-sound and --board-as (#407): a sound picked, an engine as a plane.
+            // --board-sound and --board-as (#407): a sound picked, an engine as a plane. One it
+            // can't pick is said; in a shot that's a failure, and no shot is saved, so a shot of
+            // the wrong sound can't pass unnoticed (opened to play, the board opens as it can).
             if (opts.board_sound != nullptr &&
                 !sound_board.preselect(sound_library, opts.board_sound,
                                        opts.board_as != nullptr ? opts.board_as : "")) {
-                std::fprintf(stderr, "--board-sound %s%s%s: no such sound, or plane on it\n",
+                std::fprintf(stderr,
+                             "--board-sound %s%s%s: no such sound, or that plane and step don't "
+                             "play it%s\n",
                              opts.board_sound, opts.board_as != nullptr ? " --board-as " : "",
-                             opts.board_as != nullptr ? opts.board_as : "");
+                             opts.board_as != nullptr ? opts.board_as : "",
+                             shot_mode ? "; no shot saved" : "");
+                if (shot_mode) {
+                    exit_code = 1;
+                }
             }
         }
         // The engines in flight (#407, design/sound.md, Engines in flight): every plane's, heard

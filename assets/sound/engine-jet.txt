@@ -1,5 +1,5 @@
 sound 1
-# The jet (#407; design/sound_engines.md, 18. Jet): the F-22's two F119s. No firing note: a
+# The jet (#407; design/sound_engines.md, 19. Jet): the F-22's two F119s. No firing note: a
 # broadband roar from the exhaust in layers (a low rumble, a roar band, a high hiss), the fan's
 # whine on top (its pitch by ear: the spool speeds and blade counts aren't published), and the
 # exhaust's uneven crackle under it. Written at full spool; a jet idles at a large share of it

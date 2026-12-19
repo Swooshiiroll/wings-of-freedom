@@ -286,9 +286,12 @@ page and its settings are the main session's, like the other menus.
     fly-by changes as it goes. Picking another sound goes back to as written.
   - **`--board-sound NAME [--board-as ID[:STEP]]`** opens the board on that sound, played as that
     plane and step (step 0 without one), for a shot: `--sound-board --board-sound
-    engine-merlin-2stage --board-as spitfire9:1 --shot out/board.png`. A sound it can't find, or
-    a plane and step that don't play that sound, is said on stderr; the board opens on the sound
-    as written, or on the first sound if it has none by that name.
+    engine-merlin-2stage --board-as spitfire9:1 --shot out/board.png`. Both go with
+    `--sound-board`, and `--board-as` with `--board-sound`: without them it's a usage error
+    (exit code 2). A sound it can't find, or a plane and step that don't play that sound, is said
+    on stderr. With `--shot` that's a failure: no shot is saved and the run ends with exit code 1,
+    so a shot of the wrong sound can't pass unnoticed. Opened to play, the board opens on the
+    sound as written, or on the first sound if it has none by that name.
 
   - **Volumes:** it follows Master, Effects and Music and Quiet in Background, and plays even with
     Mute on ("MUTED IN GAME" shows). Its sounds don't pause with the game's effects.
@@ -540,7 +543,8 @@ voice sine                   # a turbo: rises faster than the crank
   golden hash, as the ground has, tested on Windows and Linux). `tests/test_synth.cpp` pins
   three: a one-shot (`0xd404cd2a2e828423`), a loop with live pitch and gain
   (`0xe34cc85908b8b82e`), and since #407 an engine loop with every engine line, as a twin, its
-  rpm share and tune changed as it plays (`0x425f7af73a523ecc`).
+  rpm share and tune changed as it plays (`0x425f7af73a523ecc`: the same on every compiler, MSVC
+  and clang checked, GCC in CI).
   - Mistakes are reported by line, and the sound board plays every sound.
   - Position, Doppler and muffling are unit-tested on their numbers.
   - Tool modes open no audio device.
