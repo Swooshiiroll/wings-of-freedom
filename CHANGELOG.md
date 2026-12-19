@@ -200,6 +200,24 @@ them under its version (see CLAUDE.md, "Releasing").
   - **A joiner's seat:** a plane due to it for its last pilot (`due_fit`) isn't theirs.
   - **News:** a player's game words JOINED and LEFT with `roster_notice`, a bot's coming and
     going being no news.
+- **Multiplayer: auto-targeting and the targeting gauge work for players who join** (#391, bug).
+  A player's game aimed at the other planes where it shows them, `ClientSync::kBehindTicks`
+  behind the newest snapshot, while its own plane flies ahead of the host by the commands the
+  host hasn't flown yet. So it aimed where an enemy was 0.1–0.3 s ago: Hard chased a turning
+  enemy and never lined up (in the network harness, 13° off on a LAN and 22° at ~150 ms, with no
+  ticks on target), and the gauge's on-target light misled the same way.
+  - **`ClientSync::aim_world`:** the world with each other plane still in the fight flown on from
+    its newest snapshot to your plane's time (`ahead()`: the commands the host hasn't flown,
+    from the snapshot's `ack`), turning as it turned between its last two snapshots, its speed,
+    pitch and climb held (the climb fading near the ceiling, as `core/flight.cpp`), at most
+    `kAimAheadTicks` (30, a network constant beside `kBehindTicks`). A plane the newest
+    snapshot has out of the fight is as it has it, so the aim lets go of a kill at once. Your
+    plane is as flown; nothing is drawn from it.
+  - **The game** aims auto-targeting (`assist`) and the gauge (`aim_at`) in it for a player's
+    game (`aim_in`); the host, bots, singleplayer and the lock's choice still use the world.
+    Now 3.0°, 3.2°, 3.5° and 5.1° off at 0/0, 2/2, 4/5 and 9/9 ticks of delay, on target on
+    326, 275, 256 and 140 of 330 ticks. `design/multiplayer.md` (Edge cases, Lag) says so. No
+    tuning, save, setting or protocol change.
 - **Red-Settings removed** (#389; owner, 2026-12-18): both halves.
   - **No red values:** `RuleLine::red`, `SummaryLine::red` and `rules_red` are gone, so the Rules
     page, the lobby's GAME RULES and its summary draw every choice alike.

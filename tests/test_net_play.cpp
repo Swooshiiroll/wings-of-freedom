@@ -7,6 +7,7 @@
 
 #include "core/net_play.hpp"
 #include "core/seats.hpp"
+#include "core/targeting.hpp"
 #include "core/waves.hpp"
 #include "core/world.hpp"
 
@@ -567,4 +568,140 @@ TEST_CASE("A full game's snapshots: eight players firing into a wave") {
     MESSAGE("8 players, up to ", most_planes, " planes: snapshots average ", total / sent,
             " bytes, biggest ", biggest, " (", total * 8 / 30 / 1000, " kbit/s to each player)");
     CHECK(biggest < 16384);
+}
+
+TEST_CASE("Aiming, a player's game has the others where they are at its own plane's time (#391)") {
+    Rules r;
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    World w;
+    start_seats(w, r, 2, 0b11u);
+    // An enemy flying north-east at 100 u/s, level.
+    Body e = new_plane(r, PlaneId::He51B, w.bodies[1].x + 300.0f, w.bodies[1].y + 300.0f, 45.0f);
+    e.z = w.bodies[1].z;
+    e.speed_u_s = 100.0f;
+    w.pilots.push_back(new_pilot(2, Style::Turn, Skill{}, w.rng));
+    w.bodies.push_back(e);
+    GameStart g;
+    g.fits = r.fits;
+    ClientSync c;
+    c.start(g, 1, r);
+    for (int t = 0; t < 10; ++t) {
+        static_cast<void>(c.tick(InputCommand{}, r)); // your commands 1 to 10
+    }
+    const std::vector<std::uint32_t> ended(w.bodies.size(), 0);
+    w.tick = 100;
+    c.on_snapshot(make_snapshot(w, 1, 3, 0, ended), r);
+    // Two ticks on it has turned a degree right, and your teammate is going down.
+    w.tick = 102;
+    Body& enemy = w.bodies[2];
+    enemy.heading_deg = 46.0f;
+    enemy.x += 2.0f;
+    enemy.y += 2.0f;
+    w.bodies[0].damage.going_down = true;
+    c.on_snapshot(make_snapshot(w, 1, 4, 0, ended), r);
+    REQUIRE(c.ahead() == 6); // commands 5 to 10 not flown by the host yet
+
+    const World aimed = c.aim_world(r);
+    REQUIRE(aimed.bodies.size() == 3);
+    CHECK(aimed.bodies[1] == c.world().bodies[1]); // your plane: as flown here
+    // Out of the fight in the newest snapshot: as that has it (not as shown, still flying), so
+    // nothing aims at it any more.
+    CHECK(aimed.bodies[0].damage.going_down);
+    CHECK(aimed.bodies[0].x == doctest::Approx(w.bodies[0].x));
+    CHECK(aimed.bodies[0].y == doctest::Approx(w.bodies[0].y));
+    CHECK_FALSE(aim_at(aimed, r, 1, 0).locked);
+    // The enemy: six ticks on from tick 102, still turning half a degree a tick.
+    const Body& ahead = aimed.bodies[2];
+    CHECK(ahead.heading_deg == doctest::Approx(49.0f).epsilon(0.001));
+    const float flown = std::hypot(ahead.x - enemy.x, ahead.y - enemy.y);
+    CHECK(flown == doctest::Approx(100.0f * 6.0f / 60.0f).epsilon(0.01));
+    const float way = std::atan2(ahead.x - enemy.x, ahead.y - enemy.y) * 180.0f / 3.14159265f;
+    CHECK(way == doctest::Approx(47.75f).epsilon(0.01)); // the turn's middle
+    CHECK(ahead.z == doctest::Approx(enemy.z));
+
+    // Far ahead (no snapshots for a while), it flies on no more than kAimAheadTicks.
+    for (int t = 0; t < 60; ++t) {
+        static_cast<void>(c.tick(InputCommand{}, r));
+    }
+    const World later = c.aim_world(r);
+    const Body& capped = later.bodies[2];
+    CHECK(capped.heading_deg ==
+          doctest::Approx(46.0f + 0.5f * static_cast<float>(ClientSync::kAimAheadTicks))
+              .epsilon(0.001));
+    CHECK(std::hypot(capped.x - enemy.x, capped.y - enemy.y) <=
+          100.0f * static_cast<float>(ClientSync::kAimAheadTicks) / 60.0f + 0.01f);
+}
+
+namespace {
+
+// Hard auto-targeting flown from a player's game on an enemy fighter that turns away, the network
+// `up` and `down` ticks slow: how far off the plane's nose the host has the aim point, on average,
+// and on how many ticks the host would have had a round fired then hit (#391).
+struct Chase {
+    float mean_off_deg = 0.0f;
+    int would_hit = 0;
+    int ticks = 0;
+};
+
+Chase chase(int up, int down) {
+    Pair p;
+    const auto delay = [up, down](bool going_up) { return going_up ? up : down; };
+    const auto none = [](bool) { return false; };
+    InputCommand open;
+    open.throttle = static_cast<std::int8_t>(kAxisFull);
+    for (int t = 0; t < 240; ++t) {
+        p.tick(open, InputCommand{}, delay, none);
+    }
+    // 250 u ahead of seat 1, 4 degrees off its nose, its way and speed.
+    const Body& me = p.w.bodies[1];
+    const float off = (me.heading_deg + 4.0f) * 3.14159265f / 180.0f;
+    Body e = new_plane(p.host_rules, PlaneId::He51B, me.x + std::sin(off) * 250.0f,
+                       me.y + std::cos(off) * 250.0f, me.heading_deg);
+    e.z = me.z;
+    e.speed_u_s = me.speed_u_s;
+    const int enemy = static_cast<int>(p.w.bodies.size());
+    p.w.pilots.push_back(new_pilot(enemy, Style::Turn, Skill{}, p.w.rng));
+    p.w.bodies.push_back(e);
+
+    TargetLock lock;
+    AssistState steering;
+    Chase out;
+    float off_sum = 0.0f;
+    for (int t = 0; t < 360; ++t) {
+        const World aimed = p.player.aim_world(p.player_rules);
+        update_lock(lock, aimed, 1, false, false);
+        const InputCommand cmd = assist(steering, aimed, p.player_rules, 1, lock.body,
+                                        AutoTargeting::Hard, InputCommand{});
+        p.tick(cmd, InputCommand{}, delay, none);
+        const AimSolution truth = aim_at(p.w, p.host_rules, 1, enemy);
+        if (t >= 30 && truth.locked) {
+            off_sum += std::abs(truth.turn_deg);
+            out.would_hit += truth.on_target ? 1 : 0;
+            ++out.ticks;
+        }
+    }
+    out.mean_off_deg = out.ticks > 0 ? off_sum / static_cast<float>(out.ticks) : 180.0f;
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("A player's auto-targeting lines up on a turning enemy where the host has it (#391)") {
+    // Aiming at the others as shown, it never lined up: 13 degrees off on a LAN and no hits at
+    // all, 22 degrees off at about 150 ms.
+    for (const auto& [up, down] :
+         {std::pair{0, 0}, std::pair{2, 2}, std::pair{4, 5}, std::pair{9, 9}}) {
+        CAPTURE(up);
+        CAPTURE(down);
+        const Chase c = chase(up, down);
+        MESSAGE("delay ", up, "/", down, ": ", c.mean_off_deg, " degrees off, ", c.would_hit,
+                " of ", c.ticks, " ticks would hit");
+        REQUIRE(c.ticks > 300); // locked throughout
+        // Up to about 150 ms there and back it's a few degrees off and on target most ticks; at
+        // 300 ms (9/9) it's further behind, but still often on.
+        const bool slow = up + down > 10;
+        CHECK(c.mean_off_deg < (slow ? 8.0f : 6.0f));
+        CHECK(c.would_hit > c.ticks / (slow ? 3 : 2));
+    }
 }

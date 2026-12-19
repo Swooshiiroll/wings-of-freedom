@@ -6,6 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- Auto-targeting works for players who join a multiplayer game: it used to aim where an enemy had been a moment before, so it never lined up a shot. The targeting gauge's on-target light is right for them now too.
 - Join lists your saved servers instead of games on your network: ADD, EDIT and REMOVE sit beside the list, each server with a name and an address (an IP or a name, with :port if it isn't 47815). Each shows whether it's up, its players and OPEN or PASSWORD, or OFFLINE, over the internet too. You can still type an address for a one-off join. A host's banned IPs (or, with a whitelist, anyone not listed) see it as OFFLINE. The password box now just says ENTER PASSWORD.
 - Game rules no longer show easier choices in red, and the Ace and Tour Complete paint looks (and your bests) are earned whatever rules you play under, in singleplayer and multiplayer.
 - The Hangar's paint menu works like the fitting screen: Right opens a plane's paint, Left goes back (or leaves from the plane list), Enter equips, and Esc leaves from anywhere. Change nation with Q/E, or on the nation row at the top (Up from the first plane). A BACK button sits in the bottom-left corner.

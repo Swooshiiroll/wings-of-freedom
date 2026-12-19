@@ -683,7 +683,8 @@ Built in #338's PR 7; the owner's answers of 2026-12-13 are marked (owner).
 - **Two players with the same name:** the second is refused (owner, 2026-12-13), unless their
   key, or the name and IP, match the save that has it (The host's powers, Names).
 - **Lag:** a laggy player's own plane still answers at once (prediction). Only their view of
-  others is late.
+  others is late. The targeting gauge and auto-targeting don't aim at that late view: they aim
+  at the others flown on to your plane's time (`ClientSync::aim_world`, #391).
 - **Players on Windows and Linux together:** supported, and tested (Acceptance).
 - **The host on a VPN or LAN:** works with no port forwarding.
 
