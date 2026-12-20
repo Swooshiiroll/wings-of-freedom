@@ -2,9 +2,9 @@ sound 1
 # The Jumo 210 and 211 (#407; design/sound_engines.md, 8. Jumo): the Bf 109B and the Ju 87D. An
 # inverted V12 through stubs at 2,700 rpm, firing 270 Hz, a touch thinner than the DB 60x, with a
 # faint two-speed supercharger; the Bf 109B's 2-blade prop at 0.645 beats 58 Hz (the Stuka's
-# 3-blade at 0.595, 77 Hz: each plane its own). Warm (owner, 2026-12-20): rounded tones and a
-# dark, soft bark, their filters following the rpm (track), so it's as round at idle and cruise as
-# at full throttle.
+# 3-blade at 0.595, 77 Hz: each plane its own). Warm (owner, 2026-12-20): rounded tones and a dark,
+# soft bark, their filters following the rpm (track), so it's rounder at idle and cruise too, though
+# less than at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

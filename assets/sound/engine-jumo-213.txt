@@ -2,8 +2,8 @@ sound 1
 # The Jumo 213 (#407; design/sound_engines.md, 9. Jumo 213): the Fw 190D-9. The 211's size turned
 # much faster, 3,250 rpm: firing 325 Hz, a harder, rougher bark, and its supercharger louder with
 # the boost (MW 50 at the top). A 3-blade prop at 0.417 (not confirmed) beats 68 Hz. Warm (owner,
-# 2026-12-20): rounded tones and a dark, soft bark, their filters following the rpm (track), so
-# it's as round at idle and cruise as at full throttle.
+# 2026-12-20): rounded tones and a dark, soft bark, their filters following the rpm (track), so it's
+# rounder at idle and cruise too, though less than at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

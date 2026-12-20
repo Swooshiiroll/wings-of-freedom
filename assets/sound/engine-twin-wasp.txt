@@ -2,9 +2,9 @@ sound 1
 # The Pratt & Whitney Twin Wasp, R-1830 (#407; design/sound_engines.md, 15. Twin Wasp): the P-36A
 # and the F4F-4. A 14-cylinder two-row radial at 2,700 rpm, firing 315 Hz, smoother than the
 # nine-cylinder Wasp; a quiet half-rate voice; a 3-blade Curtiss Electric prop at 16:9 (0.5625)
-# beating 76 Hz (each plane its own). Warm (owner, 2026-12-20): rounded tones and a dark, soft
-# bark, their filters following the rpm (track), so it's as round at idle and cruise as at full
-# throttle.
+# beating 76 Hz (each plane its own). Warm (owner, 2026-12-20): rounded tones and a dark, soft bark,
+# their filters following the rpm (track), so it's rounder at idle and cruise too, though less than
+# at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

@@ -64,9 +64,12 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     "rounder, warmer"): the engines step away from the chip waveforms' full buzz, more like a real
     engine's rumble. The firing a pulse rounded off at about twice its pitch, triangles and sines
     for the rest, and a dark, soft bark that thumps rather than sizzles; their filters follow the
-    rpm (`track`, Engine lines), so they're as round at idle and cruise as at full throttle. Each
-    family keeps its firing pulse, main pitch, rhythm and prop beat
-    (`design/sound_engines.md`, The warm rework). Other effects keep the chip sound.
+    rpm (`track`, Engine lines), if less far than the pitch, so they're rounder at idle and
+    cruise too, though less than at full throttle: the firing's low-pass sits at twice its pitch at
+    full throttle, 2.3 times at cruise and 4.9 at idle. Each family keeps its firing pulse, main
+    pitch (at full throttle; two families' part-throttle readings moved, open question 26 there),
+    rhythm and prop beat (`design/sound_engines.md`, The warm rework). Other effects keep the chip
+    sound.
   - **Each step sounds as its own engine** (owner): the P-40E's step 1 is a Merlin and its step 2
     an Allison again; the Mosquito's step 1 is a two-stage MERLIN 72 and its step 2 a Merlin 25.
     A boost, fuel or prop step repeats its engine's figures (a prop step its own blades).
@@ -640,7 +643,7 @@ voice noise                  # the exhaust bark: a soft, dark thump
   rough 0.35
   filter lowpass 1200 track 0.35
   swell 0.25
-voice square                 # the firing: rounded off at twice its pitch, at any rpm
+voice square                 # the firing: rounded off at twice its pitch (4.9 times at idle)
   pitch 300
   duty 0.2
   filter lowpass 600 track 0.5

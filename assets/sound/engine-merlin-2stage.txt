@@ -4,7 +4,7 @@ sound 1
 # through individual stubs (a harder bark and more after-firing), with a second supercharger stage
 # and its intercooler whining over the first, and a 4-blade prop: 95 Hz at 0.477 (each plane its
 # own). Warm (owner, 2026-12-20): rounded tones and a dark, soft bark, their filters following the
-# rpm (track), so it's as round at idle and cruise as at full throttle.
+# rpm (track), so it's rounder at idle and cruise too, though less than at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

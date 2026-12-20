@@ -3,8 +3,8 @@ sound 1
 # big, slow 47 L V12 with no supercharger, at 1,700 rpm: firing 170 Hz, a strong half-rate bank
 # at 85, and a heavy 2-blade prop turning at engine speed on the fighters (direct drive), 57 Hz
 # (the Do 23's geared one its own). No whine at all. Warm (owner, 2026-12-20): rounded tones and a
-# dark, soft bark, their filters following the rpm (track), so it's as round at idle and cruise as
-# at full throttle.
+# dark, soft bark, their filters following the rpm (track), so it's rounder at idle and cruise too,
+# though less than at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

@@ -3,9 +3,9 @@ sound 1
 # 14-cylinder two-row radial with sleeve valves at 2,800 rpm, firing 327 Hz: smoother than the
 # Wasps, with much less high mechanical noise (no valve gear: "a reduced noise level at the front
 # of the engine"); a 3-blade Rotol prop at 0.44 beats 62 Hz. In the game the twin's two engines
-# play a little apart, so they beat. Warm (owner, 2026-12-20): rounded tones and a dark, soft
-# bark, their filters following the rpm (track), so it's as round at idle and cruise as at full
-# throttle.
+# play a little apart, so they beat. Warm (owner, 2026-12-20): rounded tones and a dark, soft bark,
+# their filters following the rpm (track), so it's rounder at idle and cruise too, though less than
+# at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

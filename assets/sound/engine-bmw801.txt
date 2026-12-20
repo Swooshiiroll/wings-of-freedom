@@ -4,8 +4,8 @@ sound 1
 # 315 Hz; a radial's roughness from a half-rate voice; a breathier bark than the V12s' (the
 # broadband roar of the Paine Field run); and the 12-blade cooling fan geared 1.72 to the crank,
 # whining 929 Hz, as no other engine here does. A 3-blade VDM prop at 0.543 beats 73 Hz. Warm
-# (owner, 2026-12-20): rounded tones, a dark, soft bark and a pure fan, their filters following
-# the rpm (track), so it's as round at idle and cruise as at full throttle.
+# (owner, 2026-12-20): rounded tones, a dark, soft bark and a pure fan, their filters following the
+# rpm (track), so it's rounder at idle and cruise too, though less than at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

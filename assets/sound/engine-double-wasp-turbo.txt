@@ -3,8 +3,8 @@ sound 1
 # P-47D. The R-2800's 405 Hz firing at 2,700 rpm (the -57 2,800) and its strong half-rate voice, but
 # its exhaust goes through the turbo in the fuselage: a softer, lower bark, and the turbo's whine
 # over it, rising faster than the crank as the boost builds. A 4-blade prop at 0.5 beats 90 Hz.
-# Warm (owner, 2026-12-20): rounded tones, a darker bark and a softer turbo, their filters
-# following the rpm (track), so it's as round at idle and cruise as at full throttle.
+# Warm (owner, 2026-12-20): rounded tones, a darker bark and a softer turbo, their filters following
+# the rpm (track), so it's rounder at idle and cruise too, though less than at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

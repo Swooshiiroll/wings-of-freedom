@@ -4,8 +4,8 @@ sound 1
 # at 2,200 rpm (each engine its own, 1,900 to 2,700): firing 165 Hz, rough half orders from the
 # crank's uneven turn, and a heavy 3-blade prop at 16:9 beating 62 Hz, which carries the beat at
 # take-off power (the B-17's run at Paine Field). Warm (owner, 2026-12-20): rounded tones and a
-# dark, soft bark, their filters following the rpm (track), so it's as round at idle and cruise as
-# at full throttle.
+# dark, soft bark, their filters following the rpm (track), so it's rounder at idle and cruise too,
+# though less than at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

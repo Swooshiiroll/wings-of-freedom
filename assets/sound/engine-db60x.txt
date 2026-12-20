@@ -4,8 +4,8 @@ sound 1
 # family runs 2,400 to 2,800, each engine its own): firing 260 Hz, a rough half-rate bank (the
 # half orders heard at Hahnweide), and the fluid-coupled supercharger's whine, which rises faster
 # than the crank. A 3-blade VDM prop at 0.645 beats 84 Hz (each plane its own). Warm (owner,
-# 2026-12-20): rounded tones and a dark, soft bark, their filters following the rpm (track), so
-# it's as round at idle and cruise as at full throttle.
+# 2026-12-20): rounded tones and a dark, soft bark, their filters following the rpm (track), so it's
+# rounder at idle and cruise too, though less than at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

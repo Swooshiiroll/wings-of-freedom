@@ -2,9 +2,9 @@ sound 1
 # The Kestrel (#407; design/sound_engines.md, 1. Kestrel): the Fury I, the Heyford, the
 # Bf 109B's KESTREL VI step. A small 60-degree V12, 21 L against the Merlin's 27, at 2,750 rpm:
 # firing 275 Hz through short stubs, lighter and thinner than the Merlin, a faint gear-driven
-# supercharger, and a 2-blade wooden prop at 0.553 beating 51 Hz (each plane its own). Warm
-# (owner, 2026-12-20): rounded tones and a dark, soft bark, their filters following the rpm
-# (track), so it's as round at idle and cruise as at full throttle.
+# supercharger, and a 2-blade wooden prop at 0.553 beating 51 Hz (each plane its own). Warm (owner,
+# 2026-12-20): rounded tones and a dark, soft bark, their filters following the rpm (track), so it's
+# rounder at idle and cruise too, though less than at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

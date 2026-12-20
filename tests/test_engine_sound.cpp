@@ -314,8 +314,9 @@ TEST_CASE("An engine plays its recipe by its rated rpm, under its own prop's bea
 TEST_CASE("Every engine recipe has its own high-cut, the scratchiest cut hardest; no other sound "
           "has one") {
     // Owner, 2026-12-19: "Engines like the BMW801 have a lot of scratchy noise at the high end."
-    // Measured (design/sound_engines.md, The high-cut): each cut where its top above 8 kHz sits
-    // about 32 dB under the whole at full throttle.
+    // Each cut was set where its top above 8 kHz sat about 32 dB under the whole at full throttle,
+    // measured on the recipes as they were then (design/sound_engines.md, The high-cut). The warm
+    // rework (2026-12-20) has since darkened every recipe and kept the cuts as they were.
     const std::filesystem::path dir = std::filesystem::path(WOF_ASSETS_DIR) / "sound";
     const auto read = [&dir](const std::string& name) {
         std::ifstream in(dir / (name + ".txt"), std::ios::binary);
@@ -340,7 +341,8 @@ TEST_CASE("Every engine recipe has its own high-cut, the scratchiest cut hardest
         }
     }
     CHECK(engines == kEngineFamilies + 1);
-    // The BMW 801, the brightest bark, is cut hardest; the clean ones are barely touched.
+    // The BMW 801, the one the owner named and the brightest bark when the cuts were set, is cut
+    // hardest; the ones that were clean then are barely touched.
     const std::int32_t bmw801 = read("engine-bmw801").highcut;
     CHECK(bmw801 == 5'500'000);
     for (int i = 0; i < kEngineFamilies; ++i) {

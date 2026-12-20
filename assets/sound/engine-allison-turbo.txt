@@ -4,8 +4,8 @@ sound 1
 # through the turbo's turbine, which muffles it ("the P-38 was a very quiet plane"): a soft, low
 # bark, and the turbo's whine over it, rising faster than the crank as the boost builds. A 3-blade
 # prop at 2:1 beats 75 Hz (each plane its own). Warm (owner, 2026-12-20): rounded tones, a darker
-# bark and a softer turbo, their filters following the rpm (track), so it's as round at idle and
-# cruise as at full throttle.
+# bark and a softer turbo, their filters following the rpm (track), so it's rounder at idle and
+# cruise too, though less than at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

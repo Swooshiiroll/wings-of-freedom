@@ -812,6 +812,72 @@ TEST_CASE("A tracked filter's cutoff follows its voice's pitch to its power; an 
     CHECK(level("lowpass 1000", kUnity / 4) > 0.99 * open);
 }
 
+TEST_CASE("At a pitch ratio of 1 a tracked filter plays bit for bit as the untracked one") {
+    // design/sound.md, Recipe format: at ratio 1 (the sheet, the board as written at full
+    // throttle) a tracked cutoff is as written, whatever its power, a sweep's too.
+    const std::string body = "voice square\npitch 300\nduty 0.2\n"
+                             "filter lowpass 600 -> 900 over 0.05{a}\nfilter highpass 120{b}\n"
+                             "gain 0.4\n"
+                             "voice noise\npitch 5000\nfilter lowpass 1200{c}\n"
+                             "filter highpass 180{d}\ngain 0.4\n";
+    const auto with = [&body](bool tracked) {
+        std::string text = "sound 1\nloop\nlength 0.5\n" + body;
+        const char* powers[] = {" track 0.5", " track 2", " track 0.35", " track"};
+        const char* marks[] = {"{a}", "{b}", "{c}", "{d}"};
+        for (int i = 0; i < 4; ++i) {
+            const std::size_t at = text.find(marks[i]);
+            text.replace(at, 3, tracked ? powers[i] : "");
+        }
+        return recipe_of(text.c_str());
+    };
+    const Recipe tracked = with(true);
+    const Recipe fixed = with(false);
+    REQUIRE(tracked.voices.size() == 2);
+    CHECK(tracked.voices[0].lowpass.track == kUnity / 2);
+    CHECK(fixed.voices[0].lowpass.track == 0);
+    // The one-shot render (the sheet's preview) and a loop at full rpm: the same samples.
+    CHECK(render(tracked) == render(fixed));
+    const auto loop = [](const Recipe& r, std::int32_t rpm) {
+        ContinuousVoice v;
+        v.start(r, 1);
+        v.set_rpm(rpm);
+        return play(v, 24000);
+    };
+    CHECK(loop(tracked, kUnity) == loop(fixed, kUnity));
+    // Below full rpm the tracked one moves, so they part.
+    CHECK(loop(tracked, kUnity / 2) != loop(fixed, kUnity / 2));
+}
+
+TEST_CASE("A tracked filter on a whine follows the whine's own pitch, not the crank's") {
+    // A turbo's sine (follow 2) at 1000 Hz through a high-pass at 1000: 3 dB down at full rpm. At
+    // half the rpm the whine plays at a quarter, 250 Hz; fully tracked, its cutoff goes with it to
+    // 250 (still 3 dB down). Had it followed the crank it would be at 500, and untracked at 1000.
+    const auto heard = [](const char* filter, std::int32_t rpm) {
+        ContinuousVoice v;
+        v.start(recipe_of((std::string("sound 1\nloop\nlength 1\nvoice sine\npitch 1000\nfollow 2\n"
+                                       "filter ") +
+                           filter + "\n")
+                              .c_str()));
+        v.set_rpm(rpm);
+        return settled(v, 9600);
+    };
+    const double open = 32767.0 / std::sqrt(2.0);
+    const auto passed = [](double over) {
+        return over * over / std::sqrt(1.0 + over * over * over * over);
+    };
+    const std::vector<std::int16_t> full = heard("highpass 1000 track", kUnity);
+    CHECK(rms(full, 0, full.size()) == doctest::Approx(open * passed(1.0)).epsilon(0.03));
+    const std::vector<std::int16_t> half = heard("highpass 1000 track", kUnity / 2);
+    CHECK(cycles(half) == doctest::Approx(50.0).epsilon(0.04)); // 250 Hz for 0.2 s: the whine's
+    CHECK(rms(half, 0, half.size()) == doctest::Approx(open * passed(1.0)).epsilon(0.03));
+    // At power 0.5 the cutoff falls half as far (in octaves) as the whine: to 500.
+    const std::vector<std::int16_t> some = heard("highpass 1000 track 0.5", kUnity / 2);
+    CHECK(rms(some, 0, some.size()) == doctest::Approx(open * passed(0.5)).epsilon(0.05));
+    // Untracked, it stays at 1000, two octaves above the whine.
+    const std::vector<std::int16_t> stays = heard("highpass 1000", kUnity / 2);
+    CHECK(rms(stays, 0, stays.size()) == doctest::Approx(open * passed(0.25)).epsilon(0.08));
+}
+
 TEST_CASE("Noise is the same every time, changes at its pitch, and has no lean") {
     const Recipe hiss = recipe_of("sound 1\nlength 0.5\nvoice noise\n");
     const std::vector<std::int16_t> a = render(hiss);

@@ -6,8 +6,8 @@ sound 1
 # supercharger's whine high up, and the uneven after-firing (Bennett 2021). The game plays it at
 # the throttle's rpm share, times each engine's rated rpm over 3,000.
 # Warm (owner, 2026-12-20: "rounder, warmer"): the firing a pulse rounded off at twice its pitch,
-# the bank a sine, the bark a dark, soft thump; their filters follow the rpm (track), so it's as
-# round at idle and cruise as at full throttle.
+# the bank a sine, the bark a dark, soft thump; their filters follow the rpm (track), so it's
+# rounder at idle and cruise too, though less than at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

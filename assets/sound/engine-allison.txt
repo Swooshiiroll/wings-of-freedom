@@ -3,8 +3,8 @@ sound 1
 # 60-degree V12 at 3,000 rpm like the Merlin, firing 300 Hz, its own balance: long exhaust stacks
 # round the bark off, less after-firing, and its single-stage supercharger hardly heard. A 3-blade
 # Curtiss Electric prop at 2:1 beats 75 Hz (each plane its own). Warm (owner, 2026-12-20): rounded
-# tones and a dark, soft bark, their filters following the rpm (track), so it's as round at idle
-# and cruise as at full throttle.
+# tones and a dark, soft bark, their filters following the rpm (track), so it's rounder at idle and
+# cruise too, though less than at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

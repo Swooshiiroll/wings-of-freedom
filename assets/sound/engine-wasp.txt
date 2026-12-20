@@ -3,8 +3,8 @@ sound 1
 # P-26A. A nine-cylinder radial at 2,250 rpm, firing 169 Hz, wide and rough (a nine's half
 # orders: no two strokes alike), and a direct-drive 2-blade prop turning at engine speed, 75 Hz,
 # its tips loudest at full power (the Harvard's note, the same R-1340). Warm (owner, 2026-12-20):
-# rounded tones, a dark, soft bark, and the tips' rasp rounded into a growl, their filters
-# following the rpm (track), so it's as round at idle and cruise as at full throttle.
+# rounded tones, a dark, soft bark, and the tips' rasp rounded into a growl, their filters following
+# the rpm (track), so it's rounder at idle and cruise too, though less than at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

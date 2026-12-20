@@ -13,8 +13,9 @@ is in Each plane's cockpit.
   with full detail (filters, smooth fades). Not strict NES limits, and no bit-crush.
   - **The engines since 2026-12-20: rounder and warmer** (owner: "I'd still like to make the engine
     sounds less harsh"): a deliberate step away from the chip waveforms' buzz, more like a real
-    engine's rumble even if less chiptune. Rounded tones, a dark, soft bark, their filters following
-    the rpm, at idle and cruise as at full throttle (The warm rework).
+    engine's rumble even if less chiptune. Rounded tones and a dark, soft bark, their filters
+    following the rpm, if less far than the pitch: rounder at idle and cruise too, though less
+    than at full throttle (The warm rework).
 - **One recipe per real engine family:** 19 of them (the answers below). Planes that share an
   engine sound alike, and an engine fit that changes the engine changes the sound. This replaces
   `design/sound.md`'s `engine-<plane id>` rule.
@@ -784,7 +785,8 @@ owner's call, by ear on the sound board (as each plane, Q and E) or the sheet's 
 
 **The common build** (warm since 2026-12-20, The warm rework): a soft noise bark at the firing
 rate (rough, dark, its band following the rpm, a little louder with it); a narrow-duty square at
-the firing note, low-passed at twice its pitch (tracked); a sine at the half-rate bank beat (a
+the firing note, low-passed at twice its pitch at full throttle (tracked at power 0.5, so 2.3 times
+at cruise and 4.9 at idle; the turbos' 1.8 and 1.5 times); a sine at the half-rate bank beat (a
 V12's six stubs a side, a radial's row) or, on the nines, a rounded square at the crank's own
 turn, swelling unevenly; the crank's turn as a low sine; the prop as a triangle at the family's
 own blade-pass (`prop 1`, so each plane plays its own), low-passed to a thrum; the after-firing
@@ -817,36 +819,47 @@ The table's "Its own touch" is as written since the warm rework; the pulses are 
 | `cyclone` | A big slow nine, the prop leading | 165 Hz | 165.0 Hz | rough half orders (a crank voice at 36.7 Hz), the loudest prop of all with its overtone (`prop 2`) |
 | `jet` | The F-22's broadband roar | none | none | a rumble under 220 Hz, a roar band at 300 to 900 Hz following the spool, a faint hiss, a soft afterburner crackle (bark 22, rough 0.9) and fan tones at 2.9 and 4.7 kHz (by ear: their real frequencies not found), spooling from 60% at idle; centre 534 Hz |
 
-**Against the recordings:** each family with a recording was rendered at the rpm share the
-recording implies, as its plane (factor, prop and twin), 3 s with the last 2 pictured
-(`--ref-sheet`, marked at the predicted line), and set beside the recording's picture:
+**Against the recordings** (re-rendered after the warm rework, 2026-12-20): each family with a
+recording was rendered at the rpm share the recording implies, as its plane (factor, prop and
+twin; the I-16 with the recipe's own prop), 3 s with the last 2 pictured (`--ref-sheet`, marked at
+the predicted line), and set beside the recording's picture. **This table was first made before
+the high-cut and the warm rework;** its pulses and centres are now the current recipes', and the
+first renders' centres are kept beside them ("first"), as are the bullets below it that weren't
+measured again.
 
-| Render | Its pulse | The recording's | Centre, render / recording |
+| Render | Its pulse now (clearness) | The recording's | Centre: render now / first / recording |
 |---|---|---|---|
-| `merlin`, Hurricane XIIA at 1,550 rpm | 155.0 Hz | 155.3 Hz | 572 / 3,067 Hz |
-| `merlin-2stage`, P-51D at 2,480 rpm | 248.0 Hz | 247.7 Hz | 1,006 / 3,178 Hz |
-| `db60x`, Bf 109 E-3 at 1,405 rpm | 140.5 Hz | 140.5 Hz | 550 / 397 Hz |
-| `db60x`, Bf 109 (DB 605) at 2,230 rpm | 223.0 Hz | 222.6 Hz | 864 / 405 Hz |
-| `bmw801`, Fw 190 A-5 at 1,220 rpm | 142.4 Hz | 142.3 Hz | 811 / 5,601 Hz |
-| `allison`, P-40C at 1,430 rpm | 143.0 Hz | 143.4 Hz | 527 / 4,029 Hz |
-| `allison-turbo`, P-38 (twin) at 2,780 rpm | 139.3 Hz (half) | 139.1 Hz | 855 / 724 Hz |
-| `double-wasp`, F4U-4 at 2,770 rpm | 207.7 Hz (half) | 207.7 Hz | 1,039 / 806 Hz |
-| `wasp`, Harvard at 2,250 rpm | 168.8 Hz | 285.0 Hz | 785 / 544 Hz |
-| `double-wasp-turbo`, P-47D at 750 rpm | 56.2 Hz | none (idling) | 299 / 335 Hz |
-| `cyclone`, B-17 (as a twin) at 2,540 rpm | 190.9 Hz | 71.5 Hz (the prop) | 697 / 667 Hz |
-| `cyclone`, I-16 at 660 rpm | 49.5 Hz | 49.7 Hz | 189 / 1,769 Hz |
+| `merlin`, Hurricane XIIA at 1,550 rpm | 155.0 Hz (+28 dB) | 155.3 Hz | 286 / 572 / 3,067 Hz |
+| `merlin-2stage`, P-51D at 2,480 rpm | 248.0 Hz (+30) | 247.7 Hz | 430 / 1,006 / 3,178 Hz |
+| `db60x`, Bf 109 E-3 at 1,405 rpm | 140.5 Hz (+31) | 140.5 Hz | 284 / 550 / 397 Hz |
+| `db60x`, Bf 109 (DB 605) at 2,230 rpm | 223.0 Hz (+29) | 222.6 Hz | 392 / 864 / 405 Hz |
+| `bmw801`, Fw 190 A-5 at 1,220 rpm | 142.4 Hz (+32) | 142.3 Hz | 338 / 811 / 5,601 Hz |
+| `allison`, P-40C at 1,430 rpm | 143.0 Hz (+30) | 143.4 Hz | 254 / 527 / 4,029 Hz |
+| `allison-turbo`, P-38 (twin) at 2,780 rpm | 139.3 Hz (half, +21) | 139.1 Hz | 379 / 855 / 724 Hz |
+| `double-wasp`, F4U-4 at 2,770 rpm | 207.7 Hz (half, +31) | 207.7 Hz | 417 / 1,039 / 806 Hz |
+| `wasp`, Harvard at 2,250 rpm | 168.8 Hz (+29) | 285.0 Hz | 282 / 785 / 544 Hz |
+| `double-wasp-turbo`, P-47D at 750 rpm | 56.2 Hz (+26) | none (idling) | 141 / 299 / 335 Hz |
+| `cyclone`, B-17 (as a twin) at 2,540 rpm | 190.8 Hz (+28) | 71.5 Hz (the prop) | 308 / 697 / 667 Hz |
+| `cyclone`, I-16 at 660 rpm | 49.5 Hz (+24) | 49.7 Hz | 119 / 189 / 1,769 Hz |
 
-- **The pulse matches** on nine of the twelve. The Harvard's 285 Hz is still unexplained (Wasp,
-  Recordings); at the B-17's take-off its props lead, where the recipe's firing does.
+- **The pulse matches** on nine of the twelve, the same pulses as the first renders' (the B-17's
+  190.9 Hz then). The Harvard's 285 Hz is still unexplained (Wasp, Recordings); at the B-17's
+  take-off its props lead, where the recipe's firing does.
+- **The centres** are now about half the first renders' (the high-cut and the warm rework
+  together; the rework alone, against the same renders with the high-cut, took each to 0.37 to
+  0.63 of what it was). Every render's centre is now under its recording's, the nearest the
+  DB 605's (392 against 405 Hz), where six were above.
 - **The highs:** the Paine Field videos are clipped and carry flat noise to 15 kHz (centres
   3-5.6 kHz: wind, crowd and the camera as much as the engine); the Hahnweide passes are cut
   above 7-8 kHz. Neither is the engine's own top end, so the recipes aren't matched to them.
-- **The lows:** the renders hold 15-25 dB more below about 150 Hz than every recording (the
-  crank sine and the bank voice), which are distant camera microphones. Whether the cockpit
-  should have that weight is the owner's ear's to say.
+- **The lows** (the first renders', not measured again): the renders hold 15-25 dB more below
+  about 150 Hz than every recording (the crank sine and the bank voice), which are distant camera
+  microphones. Whether the cockpit should have that weight is the owner's ear's to say.
 - **The tones:** the renders' firing and half-rate lines stand out more cleanly than the
   recordings', which smear into a comb of half orders (the Bf 109's, the Harvard's): the
-  roughness evens it a little, not as much.
+  roughness evens it a little, not as much. Since the warm rework they stand 3 to 9 dB less clear
+  than with the high-cut alone (+21 to +32 now, the recordings' +15 to +29): still clearer than the
+  recordings', but level with the P-40C's and the P-38's (within 1 dB).
 
 ## The high-cut (owner, 2026-12-19)
 
@@ -968,8 +981,12 @@ lines):
   and falls on another over `width`, so it has no edge anywhere. Its roughness sets each swell's
   height, the floor between them steady, so a new stroke's level brings no step either.
 - **A tracked filter** (`filter ... track [POWER]`): the cutoff follows the voice's own pitch, to
-  POWER (1: in step; 0.5: half as far in octaves). A pulse low-passed at twice its pitch stays that
-  round at any rpm.
+  POWER (1: in step; 0.5: half as far in octaves). At power 1 a pulse low-passed at twice its pitch
+  stays that round at any rpm. The firing's filters use 0.5, so they're rounder at idle and cruise
+  too, though less than at full throttle: the cutoff sits at twice the pitch at full throttle, 2.3
+  times at cruise and 4.9 at idle (the fixed ones were 14 to 30 times at idle). The barks' 0.35
+  falls less still: at idle, where the pitch is a sixth, their band is about half (0.53) as
+  high. The props are at power 1, in step.
 
 A recipe without them plays bit for bit as before: the four golden hashes didn't move, and a
 fifth pins the new lines.
@@ -977,32 +994,55 @@ fifth pins the new lines.
 **What changed, voice by voice** (every piston recipe the same way):
 
 - **The firing:** still a narrow square at the firing note, its duty kept, but low-passed at twice
-  its pitch, tracked at power 0.5, and with no roughness of its own (the bark carries it): its
-  third harmonic and up fall away, so it's round, not buzzing. The Sabre's high note is a triangle
-  at 740 Hz low-passed at 1,500 Hz (tracked 0.5), where it was a saw.
-- **The bank** (the V12s' half-rate voice, the radials' row): a sine where it was a wide square,
-  its roughness kept (smooth on a sine). The nines' crank voice (Wasp, Cyclone) a wide square
+  its pitch at full throttle, tracked at power 0.5 (2.3 times at cruise, 4.9 at idle), and with no
+  roughness of its own (the bark carries it): its third harmonic and up fall away at full
+  throttle, so it's round, not buzzing. The two turbos' are duller still, low-passed at 1.8 times
+  (the Allison turbo, 540 Hz) and 1.5 times (the Double Wasp turbo, 600 Hz). The Sabre's high note
+  is a triangle at 740 Hz low-passed at 1,500 Hz (tracked 0.5), where it was a saw; its
+  crankshaft's square at 370 Hz is low-passed at twice its pitch as the others' firing.
+- **The bank** (the V12s' half-rate voice, the radials' row, the Sabre's quarter): a sine where it
+  was a wide square, its roughness kept (smooth on a sine), but for the Merlin's and the two-stage
+  Merlin's, raised from 0.1 to 0.15. The nines' crank voice (Wasp, Cyclone) a wide square
   low-passed at 150 Hz (tracked 0.5), uneven now by a soft swell each turn (`bark` at its own
-  pitch, rise 0.5, rough 1), not by steps.
+  pitch, rise 0.5, rough 1, where its roughness was 0.4 and 0.45), not by steps.
 - **The prop:** its triangle low-passed at 2.5 times its blade-pass, fully tracked, so it thrums.
   The Cyclone's overtone the same.
 - **The bark:** a soft bark (rise 0.1 to 0.15), its noise changing 3,500 to 6,000 times a second
   (was 9,000 to 16,000), between a high-pass at 90 to 400 Hz and a low-pass at 700 to 1,400 Hz,
   both tracked at power 0.35. Its swell (0.25, was 0.5) keeps more of it at idle, where the tones
-  lost their buzz; without that, idle would be heard much quieter (below).
-- **The after-firing crackle:** dark pops: a soft bark (rise 0.04), its noise at 2,800 to 4,000 a
-  second, between 250 to 400 Hz and 1.1 to 1.6 kHz (tracked 0.5), where it was high-passed at 0.9
-  to 1.5 kHz with nothing above.
-- **The whines:** at their own frequencies, about 3 to 6 dB quieter. The BMW 801's fan a sine (was
-  a triangle). The turbos' air a soft, steady rush (noise at 7,000 a second between 800 and
-  2,300 Hz, tracked 0.5, quieter); their turbo sines 1.5 to 4 dB down.
+  lost their buzz; without that, idle would be heard much quieter (below). Its width, depth and
+  roughness are as before but for the Sabre's: narrower and deeper (width 0.45 to 0.4, depth 0.75
+  to 1, so silent between strokes).
+- **The after-firing crackle:** dark pops: a soft bark (rise 0.04; the BMW VI's 0.05), its noise
+  at 2,800 to 4,000 a second, between 250 to 400 Hz and 1.1 to 1.6 kHz (tracked 0.5), where it
+  was high-passed at 0.9 to 1.5 kHz with nothing above.
+- **The whines:** at their own frequencies, swells and `follow`, only their gains lowered, and the
+  BMW 801's fan a sine (was a triangle). Against the whole, whose RMS at full throttle is as before
+  (to 0.1 dB), each whine's change is its gain's (the turbos', the jet's and the BMW 801's,
+  rendered alone at full throttle, agree to 0.1 dB):
+
+  | Kind | Whines (Hz): change in dB | Range |
+  |---|---|---|
+  | The loud superchargers | `merlin` (2,150) -6.3; `jumo-213` (2,300) -7.6; `sabre` (2,600) -7.7; `merlin-2stage` first stage (2,150) -7.4, second (3,350) -8.4 | -6.3 to -8.4 |
+  | The faint superchargers | `kestrel` (2,000) -6.0; `bmw801` (2,100) -5.5; `cyclone` (1,600) -5.4; `jumo` (1,750) -5.2; `allison` (1,950) -5.0; `twin-wasp` (2,000) -4.9; `double-wasp` (2,100) -4.4; `wasp` (1,500) -4.2; `mercury` (1,700) -4.1; `hercules` (1,800) -3.5 | -3.5 to -6.0 |
+  | The DB 60x's fluid coupling | `db60x` (1,500, follow 1.6) -3.2 | -3.2 |
+  | The turbos | `allison-turbo` turbo (3,400) -7.0, compressor (5,100) -8.5; `double-wasp-turbo` turbo (3,600) -6.5, compressor (5,400) -8.2 | -6.5 to -8.5 |
+  | The jet | fan (2,900) -3.0; compressor (4,700) -6.0 | -3.0 to -6.0 |
+  | The BMW 801's cooling fan | 929 Hz, a triangle at 0.047 to a sine at 0.041: its fundamental +0.6 (+0.5 in all) | +0.6 |
+
+  The BMW VI and `engine-default` have none. **The turbos' air:** a soft, steady rush, no longer
+  barking at the turbo's pitch: its noise at 7,000 a second (was 20,000) between 800 and 2,200 Hz
+  (the P-47's 850 and 2,300; tracked 0.5), where it was high-passed at 3 kHz with nothing above.
+  Its gain is 2 to 2.4 dB lower, but its level is as before (within 0.3 dB): it moved down, its
+  part above 4 kHz 18 to 19 dB lower.
 - **The Wasp's tips:** the saw at the prop's blade-pass low-passed at 4 times it (tracked), not
   high-passed: a growl, still swelling at full power.
 - **The jet:** its roar band from noise at 9,000 a second (was 18,000), between 300 and 900 Hz,
   tracked to the spool; its hiss from noise at 16,000 a second between 3 and 7 kHz, a third of its
-  level; its crackle a soft bark; its fan and compressor tones 3 and 6 dB down.
-- **`engine-default`** (S1): its saw and square low-passed at twice their pitch (tracked 0.5), its
-  roar darker.
+  gain (6 dB down in all, 7.7 above 4 kHz); its crackle a soft bark; its fan and compressor tones
+  3 and 6 dB down.
+- **`engine-default`** (S1): its saw low-passed at twice its pitch and its beat's square at 2.67
+  times (both tracked 0.5), its roar darker.
 - **Gains** rebalanced so each recipe's RMS at full throttle is its own before (to 0.1 dB); the
   Sabre's high note and crankshaft voice, and the P-47's firing and row voices, rebalanced so their
   pulse reads as before (370 and 202.5 Hz). The high-cuts are unchanged: they take only what's
@@ -1065,24 +1105,35 @@ At idle and at cruise:
 
 - **Clearly warmer:** at full throttle every piston recipe's centre falls by a third to nearly two
   thirds (the Merlin's 975 to 475 Hz, the BMW 801's 1,126 to 602), its energy above 2 kHz 8 to
-  17 dB lower and above 4 kHz 23 to 32 dB lower (the two turbos 10, their turbo whines kept). At
-  cruise the drop above 2 kHz is 11 to 23 dB, at idle 19 to 29.
-- **Identity kept:** every pulse and main pitch is the same at full throttle and at cruise, and in
-  the sheet's previews (`numbers.txt`), but two readings at cruise: the Sabre's main pitch is 555 Hz
-  (its firing's line, as at full throttle; before, its quarter-firing voice led there, 139 Hz) and
-  the Cyclone's 124 Hz (its prop's overtone, before its crank at 44). At idle the Cyclone's pulse
-  reads its firing (27.5 Hz) where it read twice that, and the Sabre's its crankshaft's (61.7)
-  where it read its quarter-firing (30.8): both now as at full throttle. The pulses stand 1 to 7 dB
-  less clear above their neighbours (the soft bark's swell is gentler), all still +25 or more at
-  full throttle.
+  17 dB lower and above 4 kHz 23 to 32 dB lower (the two turbos 10: what's left above 4 kHz is
+  nearly all their compressor sine, itself 8.2 to 8.5 dB down). At cruise the drop above 2 kHz is
+  11 to 23 dB, at idle 19 to 29.
+- **Identity, kept but for two families' part-throttle readings:** every pulse and main pitch is
+  the same at full throttle, and in the sheet's previews (`numbers.txt`). At cruise and idle every
+  pulse is the same and every main pitch within a hertz, but the Sabre's and the Cyclone's, whose
+  readings moved to the voices that lead at full throttle (open question 26):
+  - **The Sabre's main pitch** is its 740 Hz note's at every throttle now: 555 Hz at cruise (was
+    139, its quarter-firing voice's) and 123 Hz at idle (was 61, its crankshaft's 370 Hz voice's).
+    **Its idle pulse** reads its crankshaft's (61.7 Hz), as at full throttle, where it read its
+    quarter-firing (30.8).
+  - **The Cyclone's main pitch** at cruise is its firing's, 124 Hz (165 x 0.75), as at full
+    throttle, where its prop's beat led (46 Hz at cruise, read as 44); at idle it's 23 Hz both
+    times (the spectrum's lowest reading). **Its idle pulse** reads its firing (27.5 Hz), as at
+    full throttle, where it read twice that (55.0).
+- **The pulses stand less clear** above their neighbours (the soft bark's swell is gentler): 1 to
+  7 dB at full throttle, 1 to 9 at cruise, and up to 10 at idle (the Allison and the Twin Wasp 36
+  to 26 dB, the Allison turbo 33 to 25; the Sabre and the Wasp unchanged). Still +25 or more at
+  full throttle and at cruise; at idle +18 to +34, the Cyclone's now the weakest (+18, was +22),
+  the BMW VI's next (+23, was +26).
 - **Loudness:** RMS as before at full throttle, within 0.8 dB at idle and 0.3 at cruise. How loud
   each is heard is another matter: with the top gone, the A-weighted level is 0.7 to 3.2 dB lower
   at full throttle (the default 4.1), 0.9 to 3.5 at cruise and 1.3 to 5.9 at idle (the default
   6.5): the turbos, the Hercules and the Sabre most (open question 22).
 - **The jet:** centre 745 to 521 Hz, above 4 kHz -18.2 to -25.3 dB: still the brightest, as its
-  roar and fan tones are; the hiss itself about 5 dB down above 4 kHz.
-- **Against the recordings:** the pulses at the recordings' rpm are the families' firing and beat,
-  as before (the table in The recipes was made before this rework: its centres are the old ones).
+  roar and fan tones are; the hiss itself 6 dB down in all and 7.7 above 4 kHz.
+- **Against the recordings:** re-rendered at the recordings' rpm (The recipes, Against the
+  recordings), every pulse reads as before, 3 to 9 dB less clear, and every centre is now under its
+  recording's.
 
 ## Each plane's cockpit (Sound Mode, #407)
 
@@ -1183,12 +1234,30 @@ closed canopy (S2.4, #410), and your own guns thump through the airframe in SIMU
     raise the darker ones' gains, or keep more of the bark at idle (its `swell`, 0.25 now)?
 23. **How dark at idle:** the tones' filters follow the rpm at power 0.5 and the barks' at 0.35, so
     idle is darker than full throttle, though less so than the pitch (idle centres 56 to 133 Hz,
-    were 71 to 258). A little brighter at idle (lower powers), or darker (higher)?
-24. **The whines:** the superchargers', turbos' and the jet's fan tones are 3 to 6 dB quieter, so
-    they don't stand out over the darker rest. Loud enough, or bring any back up?
+    were 71 to 258), and less round: the firing's low-pass is at twice its pitch at full throttle,
+    2.3 times at cruise and 4.9 at idle. A little brighter at idle (lower powers), or darker
+    (higher, up to 1: as round as at full throttle)?
+24. **The whines:** quieter against the whole, so they don't stand out over the darker rest (The
+    warm rework, the whines' table): the loud superchargers (Merlin, two-stage Merlin, Jumo 213,
+    Sabre) 6.3 to 8.4 dB, the faint ones 3.5 to 6.0, the DB 60x's coupling 3.2, the turbos' sines
+    6.5 to 8.5, the jet's fan 3.0 and its compressor 6.0; the BMW 801's fan about as before
+    (+0.6 dB, a sine for a triangle). Loud enough, or bring any back up?
 25. **The BMW 801's bark** is written darker now too (low-passed at 1,300 Hz, tracked), where open
     question 20's answer left its darkening to the high-cut: the warm rework's "darker noise in
     every engine" was taken to cover it. Its loudness is as before (as that answer asked).
+26. **The Sabre's and the Cyclone's part-throttle readings:** "main pitch" was a keep. At full
+    throttle every family's is as before, but at cruise and idle two families' readings moved (The
+    warm rework, Identity):
+    - **The Sabre:** its main pitch at cruise is 555 Hz (was 139) and at idle 123 Hz (was 61),
+      now its 740 Hz note at every throttle, where its quarter-firing and crankshaft voices led at
+      part throttle; its idle pulse reads 61.7 Hz, its crankshaft's (was 30.8, its
+      quarter-firing's).
+    - **The Cyclone:** its main pitch at cruise is 124 Hz, its firing (was 44, its prop's beat);
+      at idle 23 Hz as before. Its idle pulse reads 27.5 Hz, its firing (was 55.0, twice that), and
+      is now the weakest of all at idle (+18 dB, was +22).
+
+    Each now reads at part throttle as it does at full. Keep the new readings, or bring back the
+    old ones?
 
 ## Sources
 

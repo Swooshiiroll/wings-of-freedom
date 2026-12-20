@@ -6,7 +6,8 @@ sound 1
 # and the big, slow prop geared down to 0.274, its 4 blades beating 68 Hz (3 blades 51: each plane
 # its own). The most different engine in the game. Warm (owner, 2026-12-20): its high note a
 # triangle rounded off, not a buzzing saw, the rest rounded and a dark, soft bark, their filters
-# following the rpm (track), so it's as round at idle and cruise as at full throttle.
+# following the rpm (track), so it's rounder at idle and cruise too, though less than at full
+# throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

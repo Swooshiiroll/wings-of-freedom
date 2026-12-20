@@ -4,7 +4,8 @@ sound 1
 # cylinders' 150 Hz firing on top, and a grainy exhaust roar. The game plays it lower as the
 # throttle falls: at idle (500 rpm) at a sixth of this pitch. Warm (owner, 2026-12-20), as the
 # families: the firing a saw rounded off at twice its pitch, not a buzz, the beat rounded too and
-# the roar darker, their filters following the rpm (track).
+# the roar darker, their filters following the rpm (track), so it's rounder at idle and cruise too,
+# though less than at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

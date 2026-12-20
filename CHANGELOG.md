@@ -57,9 +57,11 @@ them under its version (see CLAUDE.md, "Releasing").
   golden hash pins the cut.
   **Warm rework** (owner 2026-12-20, "less harsh": rounder, warmer): every engine recipe's tones
   low-passed to track their pitch (`filter ... track`), the Sabre's note a triangle, half-rate rows
-  sines, the bark soft (`bark ... rise`) and darker, crackle dark pops, whines 3-6 dB down, the
-  jet's hiss a third; energy above 2 kHz 10-26 dB down at full throttle and more at idle, RMS,
-  pulses and pitches unchanged; a fifth golden hash pins the new synth paths.
+  sines, the bark soft (`bark ... rise`) and darker, crackle dark pops, the whines 3-8.5 dB down
+  (the turbos and the loudest superchargers most; the BMW 801's fan kept), the jet's hiss a third; at full throttle, energy above 2 kHz
+  8-17 dB down (above 4 kHz 23-32), and more at idle, with RMS, pulses and main pitches unchanged
+  (the Sabre's and the Cyclone's main pitch read higher at idle and cruise,
+  design/sound_engines.md); a fifth golden hash pins the new synth paths.
 
 ## [0.1.1] - 2026-12-19
 
