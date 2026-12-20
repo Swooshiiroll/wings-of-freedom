@@ -10,9 +10,10 @@ them under its version (see CLAUDE.md, "Releasing").
 - **A bought upgrade is fitted at once** (#414; owner, 2026-12-20, "upgrades should be immediately
   equipped on purchase"). Buying still takes two presses on the fitting screen, and the second now
   fits it too, in place of the fit on that part, which stays owned; an armour kit goes into every
-  zone it covers. It took a third press before. The hints read `ENTER TWICE: BUY AND FIT, <price>`
-  and `PRESS ENTER AGAIN TO BUY AND FIT`. `buy_fit` and the save format are unchanged, so a host's
-  check of a co-op save is too (`core/fitting`, `fitting_select`).
+  zone it covers. It took a third press before. The hint reads `ENTER TWICE: BUY AND FIT` on one
+  line; the price stays on the fit's row, and once the first press lights it the row says `BUY?`
+  and the hint `ENTER AGAIN: BUY AND FIT` (owner). `buy_fit` and the save format are unchanged, so
+  a host's check of a co-op save is too (`core/fitting`, `fitting_select`; `game/hangar_view`).
 - **The level height bars are red** (#415; owner, 2026-12-20, "it blends in too much with the
   landscape"). The height chevrons' flat bars, on an enemy or a drone when you're level with it,
   are bright red, rgb(255, 48, 48) (`kTargetingLevel`), not the bracket's amber. Off-level

@@ -626,7 +626,7 @@ TEST_CASE("Buying a kit in the campaign fits it in every zone it covers at once 
     fitting_point(f, true, fit_row_of(t, FitPart::ArmourPilot, kit), n.planes[i].fitted);
     CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::None); // asks
     CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::Changed);
-    CHECK(n.points == 99000);
+    CHECK(n.points == 100000 - fit_price(t, FitPart::ArmourPilot, kit, r.price, r.weapon));
     CHECK(owns_fit(n.planes[i], FitPart::ArmourPilot, kit));
     CHECK(n.planes[i].fitted.at(FitPart::ArmourPilot) == kit);
     CHECK(n.planes[i].fitted.at(FitPart::ArmourEngine) ==
