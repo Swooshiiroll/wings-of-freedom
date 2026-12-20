@@ -531,8 +531,8 @@ TEST_CASE("A voice starts again when its plane's engine or recipe changes, and s
     CHECK(rig.listen.voices()[0].on == false);
 }
 
-TEST_CASE("You hear from your cockpit while the view follows your plane flying with its engine "
-          "running, and from the camera at any other time") {
+TEST_CASE("You hear from your cockpit while the view follows your plane flying, its engine the bed "
+          "while it runs, and from the camera at any other time") {
     const SoundParams p;
     std::vector<Body> bodies;
     bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f)); // you
@@ -553,19 +553,29 @@ TEST_CASE("You hear from your cockpit while the view follows your plane flying w
     CHECK(e.from == HearFrom::Cockpit);
     CHECK(e.bed == 0);
     CHECK(hears_from(e, body_point(bodies[0], p)));
-    // Going down with the engine still turning: still the cockpit, until it stops or hits.
+    // Your engine stopped while you still fly (out of fuel, shot out or burnt out): gliding, still
+    // your cockpit (owner, 2026-12-19), with no bed; heard from your plane as before.
+    bodies[0].engine_on = false;
+    bodies[0].pitch_deg = -10.0f;
+    e = ear(0);
+    CHECK(e.from == HearFrom::Cockpit);
+    CHECK(e.bed == -1);
+    CHECK(hears_from(e, body_point(bodies[0], p)));
+    // Going down (core/damage.cpp's go_down stops the engine with it): the camera, riding down
+    // with your plane along its fall, and no bed.
     bodies[0].damage.going_down = true;
     bodies[0].damage.course_deg = 0.0f;
     bodies[0].damage.dive_deg = -45.0f;
-    CHECK(ear(0).from == HearFrom::Cockpit);
-    CHECK(ear(0).bed == 0);
-    // Its engine stopped as it falls: the camera, riding down with it, and no bed.
-    bodies[0].engine_on = false;
     e = ear(0);
     CHECK(e.from == HearFrom::Camera);
     CHECK(e.bed == -1);
     CHECK(hears_from(e, body_point(bodies[0], p)));
     CHECK(e.at.vz < 0.0f);
+    // The fall decides, not the engine: going down is the camera's even were it still turning.
+    bodies[0].engine_on = true;
+    CHECK(ear(0).from == HearFrom::Camera);
+    CHECK(ear(0).bed == -1);
+    bodies[0].engine_on = false;
     // Down in singleplayer: the camera on your plane where it fell, still.
     bodies[0].outcome = Outcome::Crashed;
     e = ear(0);
@@ -918,16 +928,101 @@ TEST_CASE("Sound Mode: from the camera there's no cockpit, so SIMULATION is open
     // Switching the mode while you watch changes nothing, and sends nothing.
     sim.mode = HearMode::Arcade;
     CHECK(sim.frame(1).empty());
-    // Your engine stopped as you fall: the camera, riding down with you, open air too.
+    // Going down (shot down, your engine stopped with it): the camera, riding down with you, open
+    // air too.
     Rig falling;
     falling.mode = HearMode::Simulation;
     falling.bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f));
     falling.bodies[0].engine_on = false;
+    falling.bodies[0].damage.going_down = true;
+    falling.bodies[0].damage.dive_deg = -30.0f;
     falling.bodies.push_back(flying(PlaneId::Bf109E3, 400.0f, 0.0f, 100.0f, 0.0f, 200.0f));
     (void)falling.frame();
+    CHECK(ear_of(falling.bodies, falling.listener(0), falling.p).from == HearFrom::Camera);
     CHECK(falling.slot_of(0) < 0); // no bed
     CHECK(falling.of(1).muffle_hz == kOpenHz);
     CHECK(falling.of(1).gain == doctest::Approx(0.5f));
+}
+
+TEST_CASE("Sound Mode: gliding with your engine stopped you're still in your cockpit, the outside "
+          "muffled through it and no bed; going down opens it to the air") {
+    // You in a Spitfire IX (a closed canopy), a Bf 109 400 u east and another 800 u west.
+    const auto world = [](Rig& rig) {
+        rig.bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f));
+        rig.bodies.push_back(flying(PlaneId::Bf109E3, 400.0f, 0.0f, 100.0f, 270.0f, 250.0f));
+        rig.bodies.push_back(flying(PlaneId::Bf109E3, -800.0f, 0.0f, 100.0f, 0.0f, 200.0f));
+    };
+    Rig sim;
+    sim.mode = HearMode::Simulation;
+    world(sim);
+    Rig arcade;
+    world(arcade);
+    (void)sim.frame();
+    (void)arcade.frame();
+    REQUIRE(sim.playing() == 3);
+    const VoiceParams east = sim.of(1);
+    const VoiceParams west = sim.of(2);
+
+    // The engine stops (out of fuel, shot out or burnt out) and you glide on: the bed stops, and
+    // nothing else is sent, as the outside stays muffled through your canopy.
+    for (Rig* rig : {&sim, &arcade}) {
+        rig->bodies[0].engine_on = false;
+    }
+    std::vector<EngineAction> out = sim.frame();
+    CHECK(out.size() == 1);
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 0) == 1);
+    const Ear ear = ear_of(sim.bodies, sim.listener(0), sim.p);
+    CHECK(ear.from == HearFrom::Cockpit);
+    CHECK(ear.bed == -1);
+    CHECK(ear.outside == Muffle{1200.0f, 0.5f});
+    CHECK(sim.slot_of(0) < 0); // silence where your engine was
+    CHECK(sim.of(1) == east);
+    CHECK(sim.of(2) == west);
+    CHECK(sim.of(1).muffle_hz == 1200.0f);
+    CHECK(sim.of(1).gain == doctest::Approx(0.5f * 0.5f));
+    // ARCADE's glide is open air, as ever: the bed stops and the others play on as they were.
+    out = arcade.frame();
+    CHECK(out.size() == 1);
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 0) == 1);
+    CHECK(arcade.of(1).muffle_hz == kOpenHz);
+    CHECK(arcade.of(1).gain == doctest::Approx(0.5f));
+    CHECK(arcade.of(2).gain == doctest::Approx(1.0f / 3.0f));
+    // A glide in an open cockpit: the outside through it, less muffled.
+    Rig open;
+    open.mode = HearMode::Simulation;
+    world(open);
+    open.bodies[0].type = static_cast<std::uint8_t>(PlaneId::He51B);
+    open.bodies[0].engine_on = false;
+    (void)open.frame();
+    CHECK(open.playing() == 2);
+    CHECK(open.of(1).muffle_hz == 3000.0f);
+    CHECK(open.of(1).gain == doctest::Approx(0.5f * 0.7f));
+
+    // Going down: the camera, riding down with you; each other plane set once to open air, as
+    // ARCADE hears it, its voice kept.
+    for (Rig* rig : {&sim, &arcade}) {
+        rig->bodies[0].damage.going_down = true;
+        rig->bodies[0].damage.course_deg = 0.0f;
+        rig->bodies[0].damage.dive_deg = -30.0f;
+    }
+    out = sim.frame();
+    (void)arcade.frame();
+    CHECK(out.size() == 2);
+    CHECK(count_kind(out, EngineAction::Kind::Set, 1) == 1);
+    CHECK(count_kind(out, EngineAction::Kind::Set, 2) == 1);
+    CHECK(ear_of(sim.bodies, sim.listener(0), sim.p).from == HearFrom::Camera);
+    CHECK(ear_of(sim.bodies, sim.listener(0), sim.p).outside == Muffle{});
+    for (const int b : {1, 2}) {
+        CAPTURE(b);
+        CHECK(sim.of(b) == arcade.of(b));
+        CHECK(sim.of(b).muffle_hz == kOpenHz);
+    }
+    CHECK(sim.of(1).gain == doctest::Approx(0.5f));
+    // On the ground: still the camera, open air.
+    sim.bodies[0].outcome = Outcome::Crashed;
+    (void)sim.frame();
+    CHECK(sim.of(1).muffle_hz == kOpenHz);
+    CHECK(sim.of(1).gain == doctest::Approx(0.5f));
 }
 
 TEST_CASE("Switching Sound Mode mid-flight sets each voice once, and the mixer glides it") {

@@ -22,13 +22,14 @@ struct Rules; // core/world.hpp
 // and the fits, and never changes them.
 //
 // - The listener is the local player's view (ear_of). While the view follows your own plane and it
-//   flies with its engine running, you hear from its cockpit, and its engine is the steady bed
-//   under the fight: own_engine loud, centred, no falloff and no Doppler.
-// - At any other time you hear from the camera, with no bed (owner, 2026-12-19): down and watching
-//   a teammate, down in singleplayer (your plane where it fell), landed at base in co-op. The
-//   camera rides with the plane the view follows, at its place and speed, so a watched teammate's
-//   engine is heard like any other plane's from there: at full loudness, by its place on the view,
-//   and with no Doppler of its own.
+//   flies (not going down), you hear from its cockpit, and while its engine runs that engine is the
+//   steady bed under the fight: own_engine loud, centred, no falloff and no Doppler. With the
+//   engine stopped (a glide) it's still your cockpit, with silence where the bed was.
+// - At any other time you hear from the camera, with no bed (owner, 2026-12-19): going down, down
+//   and watching a teammate, down in singleplayer (your plane where it fell), landed at base in
+//   co-op. The camera rides with the plane the view follows, at its place and speed, so a watched
+//   teammate's engine is heard like any other plane's from there: at full loudness, by its place on
+//   the view, and with no Doppler of its own.
 // - Every other plane flying with its engine running is heard by its own engine's recipe, by its
 //   own fit: panned by where it is on the view, quieter with distance and height apart, its pitch
 //   moved by Doppler. Only the nearest (so the loudest) engine_voices are heard.
@@ -77,12 +78,17 @@ struct Listener {
 [[nodiscard]] bool engine_running(const Body& b) noexcept;
 
 // Where the listener hears from (design/sound.md, Engines in flight):
-// - Cockpit: the view follows your own plane, and it flies with its engine running. Its engine is
-//   the bed; every other plane is heard from it, at its place and speed.
-// - Camera: any other time the view follows a plane (you're down and watch a teammate; your plane
-//   where it fell, or landed at base). No bed: every plane flying with its engine running, the one
-//   the view follows too, is heard from the camera, which rides with the plane the view follows
-//   (body_point: its place, and its speed through the air; still, for a wreck or a landed plane).
+// - Cockpit: the view follows your own plane, and it flies, not going down (in_the_fight). Its
+//   engine is the bed while it runs (engine_running); stopped (out of fuel, shot out or burnt out,
+//   gliding) there's no bed, but it's still your cockpit (owner, 2026-12-19). Every other plane is
+//   heard from it, at its place and speed.
+// - Camera: any other time the view follows a plane (your plane going down, or where it fell, or
+//   landed at base; you're down and watch a teammate). No bed: every plane flying with its engine
+//   running, the one the view follows too, is heard from the camera, which rides with the plane
+//   the view follows (body_point: its place, and its speed through the air, falling along its
+//   course and dive; still, for a wreck or a landed plane). The cockpit and the camera on your
+//   plane both hear from its body_point, so a glide and a fall (each with your engine silent)
+//   differ only in Ear::outside.
 // - Nowhere: the view follows no plane. Nothing is heard.
 // How the outside reaches you (`outside`, core/sound_space.hpp outside_muffle): through your
 // plane's own cockpit (cockpit_of) in SIMULATION from the cockpit, else open air. Every sound from
@@ -90,7 +96,7 @@ struct Listener {
 enum class HearFrom : std::uint8_t { Nowhere, Cockpit, Camera };
 struct Ear {
     HearFrom from = HearFrom::Nowhere;
-    int bed = -1;  // Cockpit: your plane, its engine the bed; -1 otherwise
+    int bed = -1;  // Cockpit with your engine running: your plane, the bed; -1 otherwise
     SoundPoint at; // where the other planes are heard from: your cockpit, or the camera
     Muffle outside;
 };

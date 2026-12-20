@@ -59,9 +59,11 @@ Ear ear_of(std::span<const Body> bodies, const Listener& listener, const SoundPa
     }
     const Body& eye = bodies[static_cast<std::size_t>(listener.eye)];
     ear.at = body_point(eye, p);
-    if (listener.eye == listener.you && engine_running(eye)) {
+    // In your cockpit while you fly (owner, 2026-12-19): with your engine stopped too, gliding,
+    // where your bed falls silent. Going down, you hear from the camera.
+    if (listener.eye == listener.you && in_the_fight(eye)) {
         ear.from = HearFrom::Cockpit;
-        ear.bed = listener.you;
+        ear.bed = engine_running(eye) ? listener.you : -1;
         // Through your own plane's cockpit, in SIMULATION.
         const auto type = static_cast<PlaneId>(std::min<int>(eye.type, kPlaneTypes - 1));
         ear.outside = outside_muffle(listener.mode, true, cockpit_of(type), p);
@@ -187,8 +189,8 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
         return;
     }
 
-    // Who's heard now: your own engine, the bed (from the cockpit only), then the others, loudest
-    // first (from the camera, the plane it rides with among them).
+    // Who's heard now: your own engine, the bed (from the cockpit, while it runs), then the others,
+    // loudest first (from the camera, the plane it rides with among them).
     before_.clear();
     for (const Voice& v : voices_) {
         if (v.on && v.body != ear.bed) {

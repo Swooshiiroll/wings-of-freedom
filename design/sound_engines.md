@@ -854,7 +854,7 @@ ones are these nine.
 | gauntlet2 | open | `design/planes/gauntlet2.md` (an open cockpit; the RAF's last open-cockpit fighter) |
 | heyford | open | C3: "Open positions were provided for the pilot and both the nose and dorsal gunners" |
 | b6a | open | C4, C5: open gun positions, the nose gunner in an open cockpit ahead of the pilots, as in the First World War's bombers; the model's open cockpits. The pilots' own cockpit being open is from photographs: no text found says so in as many words |
-| do23g | open **(not confirmed)** | C6: the pilot and co-pilot side by side ahead of the wing, the bomb aimer in the glazed nose with an open gun position above, a gunner behind the wing; C7: a scale plan of the Do 23G with "three open cockpits"; it was the Do 11's line, whose crew places were open (C8). No source says outright whether the pilots' place was roofed. The game's model has a 3 u glass block over the cockpit and no pilot's head, which reads more like a canopy (open question 18) |
+| do23g | open (the owner's choice, 2026-12-19: open as researched; open question 18) | C6: the pilot and co-pilot side by side ahead of the wing, the bomb aimer in the glazed nose with an open gun position above, a gunner behind the wing; C7: a scale plan of the Do 23G with "three open cockpits"; it was the Do 11's line, whose crew places were open (C8). No source says outright whether the pilots' place was roofed. The game's model has a 3 u glass block over the cockpit and no pilot's head, which reads more like a canopy; the sound follows the research, not the model |
 | gladiator1 | closed | `design/planes/gladiator1.md`: "the RAF's last biplane fighter and its first with an enclosed cockpit" |
 | b10b | closed | C9: after the XB-10, "addition of canopies for all crew positions" (the prototype's were open), and the B-10B "had only minor changes from the YB-10" |
 | he111b | closed | C10: the early He 111s "initially had a conventional stepped cockpit"; C11: "a stepped cabin with a separate cockpit enclosure" (the glazed nose of the P came in 1939) |
@@ -903,9 +903,13 @@ closed canopy (S2.4, #410), and your own guns thump through the airframe in SIMU
     (370 and 202.5 Hz), as the F4U-4 recording reads; the Allison turbo's main pitch is half its
     firing too. Meant so; by ear.
 17. **The jet's figures:** its idle share 0.6 and its fan tones are not confirmed for the F119.
+
+**Answered** (the owner, 2026-12-19, from Sound Mode, #407):
+
 18. **The Do 23G's cockpit** (Each plane's cockpit, Sound Mode): taken as open, as its line's and
-    a scale plan's, but not confirmed; and the game's simple model draws a glass block over the
-    pilot's place that reads like a canopy. Open it stays, or closed to match the model?
+    a scale plan's, though no source says outright; and the game's simple model draws a glass
+    block over the pilot's place that reads like a canopy. Open it stays, or closed to match the
+    model? **Open, as researched.**
 
 ## Sources
 

@@ -31,7 +31,8 @@ class EngineSounds {
     // Once a frame while a flight shows (the battle, the training range, the run's opening, a
     // network game): `bodies` as the view draws them, `listener` your plane and the plane the view
     // follows (core/engine_listen.hpp, ear_of: your cockpit while the view follows your plane
-    // flying with its engine running, else the camera, with no bed), and `mode` Options > Audio's
+    // flying, not going down, your engine the bed while it runs; else the camera, with no bed),
+    // and `mode` Options > Audio's
     // Sound Mode (design/sound.md, Sound Mode: SIMULATION hears the others through your cockpit
     // and your engine loud; a change glides).
     void update(Audio* audio, const SoundLibrary& library, std::span<const Body> bodies,

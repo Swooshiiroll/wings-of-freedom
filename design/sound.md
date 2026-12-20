@@ -140,9 +140,11 @@ fits, and never changes them.
 - **The listener** is the local player's view (`ear_of`, from your plane and the plane the view
   follows, `main.cpp`'s `view_body`). It hears from one of two places (owner, 2026-12-19):
   - **Your cockpit,** while the view follows your own plane (the seat's own body in multiplayer)
-    and it flies with its engine running: your engine is the bed, and everything else is heard
-    from your plane, at its place and speed. Going down with the engine still turning counts: the
-    bed plays on until the engine stops or the plane hits the ground.
+    and it flies, not going down (`in_the_fight`): everything else is heard from your plane, at
+    its place and speed, and your engine is the bed while it runs. With the engine stopped (out of
+    fuel, shot out or burnt out, gliding) it's still your cockpit, with silence where the bed was
+    (owner, 2026-12-19). Going down (`design/flight.md`, Going down: a wing, the tail or the pilot
+    lost, the engine stopping with it) is the camera's.
   - **The camera,** at any other time: there's no bed, and every plane flying with its engine
     running is heard as another plane, the one the view follows too. The camera rides with the
     plane the view follows, at its place and its speed through the air (a wreck or a landed plane
@@ -153,21 +155,25 @@ fits, and never changes them.
   - **Flying** (singleplayer, co-op, the training range, the run's opening): your cockpit. In the
     co-op opening the camera waits for the leader and glides to you, but your plane is flying with
     its engine running, so it's still your cockpit, the others panned by where the view draws them.
+  - **Gliding** with your engine stopped (out of fuel, shot out or burnt out): still your cockpit,
+    with no bed. It hears from the same place the camera riding with your plane would (your
+    plane's place and speed), so the only change from the camera is Sound Mode's: SIMULATION keeps
+    the outside muffled through your cockpit. ARCADE hears it in open air either way.
   - **Down in co-op, watching a teammate** (waiting to respawn, or a late joiner waiting to take
     off; Left and Right switch): the camera on the teammate you watch, who is heard at full
     loudness. Switching to another teammate moves the camera; a plane heard before and after keeps
     its voice and is set to how it's heard now.
   - **Waiting in co-op with no teammate in the air:** the view stays on your own plane (down, where
     it fell), and so does the camera: no bed, the battle heard from there.
-  - **Down in singleplayer:** the camera on your plane where it fell. While it falls with its
-    engine stopped, the camera rides down with it (its fall in the Doppler); on the ground it's
-    still. No bed; the others are heard from there. The death screen then holds everything silent
-    (Pausing, below).
+  - **Going down, and down in singleplayer:** the camera on your plane. While it goes down, the
+    camera rides down with it (its fall in the Doppler); on the ground it's still, where it fell.
+    No bed; the others are heard from there, in open air in either Sound Mode. The death screen
+    then holds everything silent (Pausing, below).
   - **Landed at base in co-op:** the camera on your plane where it came home over the line, still;
     no bed, and the battle goes on heard from there, by distance, under the base panel (a network
     game never pauses). Opening the multiplayer Hangar stops every engine.
   - **Landed in singleplayer:** the base panel holds everything silent (Pausing, below).
-- **Your own engine, the bed:** always there while you hear from your cockpit, at
+- **Your own engine, the bed:** always there while you hear from your cockpit with it running, at
   `sound.own_engine` (0.4), centred, with no falloff and no Doppler. It plays your fitted engine
   (`Rules::fits[body.fit]`, `engine_sound`) with its rpm factor, prop beat and twin beat, at your
   throttle's rpm share (`engine_share`). Kept under the action, so guns, hits and planes passing
@@ -184,8 +190,9 @@ fits, and never changes them.
     distance; an open cockpit muffles less, `sound.open_cockpit_hz` (3,000 Hz) and
     `sound.open_cockpit_gain` (0.7, -3 dB). Pan, Doppler and rpm are as in ARCADE. A plane starts
     muffled; it never starts plain and then dulls.
-  - **From the camera** (down, watching a teammate, landed in co-op) there's no cockpit: open air,
-    as ARCADE, the bed gone as ever.
+  - **From the camera** (going down, down, watching a teammate, landed in co-op) there's no
+    cockpit: open air, as ARCADE, the bed gone as ever. Gliding with your engine stopped is still
+    your cockpit: the outside muffled through it, with no engine of yours (owner, 2026-12-19).
   - **One rule for every outside sound:** `Ear::outside` is what every sound from outside your
     plane goes through. Guns, hits, blasts and flak (#408, #409) use it as they come.
   - **Stacking** (`stack_muffles`): damage muffling (#410) will stack on the cockpit's in
@@ -309,6 +316,12 @@ every build has it.
     researched as open; each plane follows its real cockpit.
   - **Only from the cockpit:** when you hear from the camera (down, or watching a teammate), there
     is no cockpit, so it's open air as in ARCADE.
+  - **While you fly, you're in the cockpit,** even with your engine stopped (out of fuel, shot
+    out or burnt out, gliding). The outside stays muffled through your canopy, with silence
+    where your engine was (owner, 2026-12-19).
+  - **On the sound board,** C flips an as-plane preview between the modes, and it always opens
+    in ARCADE. Enter plays your engine at the mode's in-flight level: the ARCADE bed or
+    SIMULATION's loud engine. That way C compares the two (owner, 2026-12-19).
 - **Damage muffling** (S2.4, #410) works in both modes. In SIMULATION it stacks on the cockpit's.
 - **The numbers** (the canopy's cutoff and loss, an open cockpit's, your engine's loudness in
   SIMULATION) are start values in the tuning file, judged by the owner's ear.
@@ -333,12 +346,12 @@ every build has it.
     | Key | Pad | What |
     |---|---|---|
     | Up / Down | d-pad | Pick a sound (what plays stops) |
-    | Enter | A | Play it; a loop plays until Enter again |
+    | Enter | A | Play it; a loop plays until Enter again. As a plane, as your engine at its Sound Mode's in-flight level (C); as written, at full loudness |
     | F | X | Fly it past: from the left to the right over 6 s, 750 u each way, 40 u from you at its closest, at 250 u/s, with its pan, distance falloff and Doppler (`core/sound_space`, `fly_by_heard`) |
     | M | Y | Muffle what plays (the low-pass at its worst, 625 Hz by default), gliding on and off (How the engine runs, What glides) |
     | Left / Right | d-pad | A loop's throttle, in tens of percent: its rpm share (`engine_share`): a recipe sounds as written at full throttle, a piston at a sixth of its pitch at idle, the jet at its `idle` share |
     | Q / E | LB / RB | An engine recipe: play it as the previous or next plane and step that uses it, then back to as written (#407) |
-    | C | RT | As a plane: its Sound Mode for the preview, ARCADE or SIMULATION, gliding as in flight (#407; nothing as written; LT does nothing) |
+    | C | RT | As a plane: its Sound Mode for the preview, ARCADE (where it starts) or SIMULATION, gliding as in flight: Enter's level and F's cockpit (#407; nothing as written; LT does nothing) |
     | Esc | B | Back |
 
   - **As plane** (#407): an engine family's recipe plays as written (`AS WRITTEN, AT 3000 RPM`,
@@ -351,16 +364,22 @@ every build has it.
     1750 RPM`), the jet's its spool (`SPOOL 80%`). A loop playing restarts as the new plane; a
     fly-by changes as it goes. Picking another sound goes back to as written.
   - **Sound Mode as a plane** (#407, Sound Mode): C (the pad's RT) switches the preview between
-    ARCADE and SIMULATION; it starts in ARCADE and keeps its mode as the sound or plane changes,
-    heard only as a plane. The panel shows it with that plane's cockpit (`ARCADE, OPEN COCKPIT`,
-    `SIMULATION, CLOSED CANOPY`), and in SIMULATION what that means (`YOU 0.0 DB, OUTSIDE 1200 HZ
-    -6.0 DB`). As the waveform's lines grow, the waveform gives them room.
-    - **ARCADE:** as above: Enter plays it at full loudness, F flies it past in open air.
-    - **SIMULATION:** Enter plays it as your engine from that plane's cockpit
-      (`sound.sim_own_engine`, centred, unmuffled); F flies it past as another plane heard through
-      that plane's cockpit (`outside_muffle`: the canopy's or the open cockpit's low-pass and
-      loss on top of the fly-by's falloff). M stacks damage's worst muffle on either
-      (`stack_muffles`), as #410 will in flight.
+    ARCADE and SIMULATION. It starts in ARCADE, always, never in the game's Sound Mode (owner,
+    2026-12-19; `--board-mode` below opens it in SIMULATION for a shot), and keeps its mode as the
+    sound or plane changes, heard only as a plane. The panel shows it with that plane's cockpit
+    (`ARCADE, OPEN COCKPIT`, `SIMULATION, CLOSED CANOPY`), and under it Enter's level and the
+    outside (`YOU -8.0 DB, OUTSIDE OPEN AIR`; `YOU 0.0 DB, OUTSIDE 1200 HZ -6.0 DB`). As the
+    waveform's lines grow, the waveform gives them room.
+    - **Enter plays it as your engine at that mode's in-flight level** (owner, 2026-12-19), so C
+      compares the two modes' loudness: centred and unmuffled, at `own_engine_gain`.
+    - **ARCADE:** Enter at the bed's level (`sound.own_engine`, 0.4, -8 dB); F flies it past in
+      open air.
+    - **SIMULATION:** Enter as your engine from that plane's cockpit (`sound.sim_own_engine`, 1,
+      0 dB); F flies it past as another plane heard through that plane's cockpit
+      (`outside_muffle`: the canopy's or the open cockpit's low-pass and loss on top of the
+      fly-by's falloff). M stacks damage's worst muffle on either (`stack_muffles`), as #410 will
+      in flight.
+    - **As written** (no plane) it plays as ever: Enter at full loudness, F in open air.
   - **`--board-mode arcade|simulation`** (with `--board-as`) opens it in that mode, for a shot:
     `--sound-board --board-sound engine-merlin-2stage --board-as spitfire9:1 --board-mode
     simulation --shot out/board.png`. Without `--board-as` it's a usage error (exit code 2).

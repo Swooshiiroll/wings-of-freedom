@@ -181,7 +181,8 @@ constexpr Cockpit kOpen = Cockpit::Open;
 constexpr Cockpit kClosed = Cockpit::Closed;
 
 // Every plane's cockpit as built, its pilot's for a bomber (design/sound_engines.md, Each plane's
-// cockpit, where each one's source is, and which is not confirmed: the Do 23G).
+// cockpit, where each one's source is). The Do 23G's is the owner's choice: open, as researched,
+// though no source says outright whether its pilots' place was roofed.
 constexpr std::array<CockpitEntry, kPlaneTypes> kCockpits{{
     // The US.
     {P::P12E, kOpen},
@@ -212,7 +213,7 @@ constexpr std::array<CockpitEntry, kPlaneTypes> kCockpits{{
     {P::Fw190A8, kClosed},
     {P::Fw190F8, kClosed},
     {P::Fw190D9, kClosed},
-    {P::Do23G, kOpen}, // not confirmed
+    {P::Do23G, kOpen}, // open as researched: the owner's choice, 2026-12-19
     {P::He111B2, kClosed},
     // The UK.
     {P::Fury1, kOpen},

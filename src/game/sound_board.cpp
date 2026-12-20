@@ -70,6 +70,9 @@ EngineSound sound_of(const EngineEntry& x) {
 } // namespace
 
 void SoundBoard::open(Audio* audio) {
+    // Every opening starts in ARCADE, whatever it was left in (owner, 2026-12-19); --board-mode is
+    // applied after this.
+    mode_ = HearMode::Arcade;
     // It plays even with Mute on ("MUTED IN GAME" shows); the volumes and Quiet in Background are
     // main.cpp's to send, board open or not.
     if (audio != nullptr) {
@@ -181,8 +184,11 @@ VoiceParams SoundBoard::heard(const SoundLibrary& library, const SoundParams& p)
         if (x != nullptr) {
             through = stack_muffles(outside_muffle(mode, true, cockpit_of(x->plane), p), through);
         }
-    } else if (mode == HearMode::Simulation) {
-        v.gain = own_engine_gain(mode, p); // your engine, from that plane's cockpit
+    } else if (x != nullptr) {
+        // Your engine at the mode's in-flight level (owner, 2026-12-19): ARCADE's bed
+        // (own_engine) or SIMULATION's loud engine from that plane's cockpit (sim_own_engine),
+        // so C compares the two. As written it plays at full loudness.
+        v.gain = own_engine_gain(mode, p);
     }
     v.gain *= through.gain;
     v.muffle_hz = through.hz;
@@ -493,17 +499,20 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
                 note(std::string(engine.engine) + ": AS WRITTEN", ui::kText);
                 note("NO PROP" + twin, ui::kText);
             }
-            // Sound Mode for the preview (C), and that plane's cockpit: in SIMULATION, your engine
-            // from it (Enter) and the outside through it (F).
+            // Sound Mode for the preview (C), and that plane's cockpit: your engine at the mode's
+            // in-flight level (Enter), and the outside through the cockpit in SIMULATION, else
+            // open air (F).
             const Cockpit cockpit = cockpit_of(x->plane);
             const bool sim = mode_ == HearMode::Simulation;
             note(std::string(sim ? "SIMULATION, " : "ARCADE, ") + cockpit_name(cockpit),
                  sim ? ui::kWarn : ui::kText);
+            const std::string you = "YOU " + decibels(own_engine_gain(mode_, p));
             if (sim) {
                 const Muffle outside = cockpit_muffle(cockpit, p);
-                note("YOU " + decibels(own_engine_gain(mode_, p)) + ", OUTSIDE " +
-                         fixed(outside.hz, 0) + " HZ " + decibels(outside.gain),
+                note(you + ", OUTSIDE " + fixed(outside.hz, 0) + " HZ " + decibels(outside.gain),
                      ui::kText);
+            } else {
+                note(you + ", OUTSIDE OPEN AIR", ui::kText);
             }
         }
     }

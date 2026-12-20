@@ -26,11 +26,14 @@ namespace wof::game {
 // (core/engine_sound.hpp) plays as written or as one of the planes and engine steps that use it,
 // Q and E (the pad's LB and RB) going through them (#407): with that engine's rated rpm, its
 // prop's beat and, on a twin, two engines beating. As a plane, C (the pad's RT) switches the
-// preview between ARCADE and SIMULATION (Sound Mode, design/sound.md): in SIMULATION Enter plays
-// it as your engine from that plane's cockpit (sim_own_engine), and F flies it past heard through
-// that plane's cockpit (core/sound_space.hpp, outside_muffle). It follows the Master, Effects and
-// Music volumes and Quiet in Background (main.cpp sends them to the audio every frame they change,
-// board open or not), and plays even with Mute on ("MUTED IN GAME" shows).
+// preview between ARCADE and SIMULATION (Sound Mode, design/sound.md; it starts in ARCADE): Enter
+// plays it as your engine at that mode's in-flight level (own_engine_gain: ARCADE's bed,
+// own_engine, or SIMULATION's loud engine from that plane's cockpit, sim_own_engine), so C
+// compares the two; as written it plays at full loudness. F flies it past in open air in ARCADE,
+// and in SIMULATION heard through that plane's cockpit (core/sound_space.hpp, outside_muffle).
+// It follows the Master, Effects and Music volumes and Quiet in Background (main.cpp sends them to
+// the audio every frame they change, board open or not), and plays even with Mute on ("MUTED IN
+// GAME" shows).
 //
 // `audio` is null in a shot (--sound-board --shot): it only draws.
 class SoundBoard {
@@ -81,8 +84,9 @@ class SoundBoard {
     bool muffle_ = false;
     int throttle_ = 100; // percent: a loop sounds as written at full throttle
     int as_ = 0;         // an engine's: 0 as written, else its users' as_ - 1
-    // As a plane, the preview's Sound Mode (C); kept as the sound or plane changes, heard only as
-    // a plane.
+    // As a plane, the preview's Sound Mode (C): it starts in ARCADE, never the game's Sound Mode
+    // (owner, 2026-12-19; --board-mode may say SIMULATION), and is kept as the sound or plane
+    // changes, heard only as a plane.
     HearMode mode_ = HearMode::Arcade;
 };
 

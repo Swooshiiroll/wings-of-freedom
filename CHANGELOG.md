@@ -32,14 +32,18 @@ them under its version (see CLAUDE.md, "Releasing").
   `core/engine_listen` and `game/engine_sounds`: your engine is a steady bed under the fight;
   every other plane (the nearest 8) pans, falls off and Doppler-shifts by distance; down or
   watching a teammate you hear from the camera; the effects hold while a singleplayer world is
-  paused or frozen. A joiner keeps its own `sound.*` numbers. Tuning format 56
-  (`sound.twin_detune`, `sound.own_engine`, `sound.engine_voices`). Tools: `--ref-sheet DIR`
+  paused or frozen. A joiner keeps its own `sound.*` numbers. Tuning format 57
+  (`sound.twin_detune`, `sound.own_engine`, `sound.engine_voices`; Sound Mode's
+  `sound.canopy_hz`, `sound.canopy_gain`, `sound.open_cockpit_hz`, `sound.open_cockpit_gain`,
+  `sound.sim_own_engine`). Tools: `--ref-sheet DIR`
   pictures reference WAVs (with the new pulse panel, an engine's firing note) and the sound
   board plays an engine as each plane that uses it (Q/E; `--board-sound`, `--board-as`).
   **Sound Mode** (Options > Audio, owner 2026-12-19): ARCADE (the default, open air as above) or
   SIMULATION, heard from the cockpit while you fly: the outside muffled through the canopy (less
   in an open cockpit, by each plane's real one) and your engine loud and close; from the camera
-  it's open air. Saved as `sound_mode`.
+  it's open air, and a stopped engine still leaves you in the cockpit. Saved as `sound_mode`;
+  the board's C key (pad RT) and `--board-mode arcade|simulation` hear a plane in either mode
+  (it opens in ARCADE; Enter plays the engine at that mode's in-flight level).
 
 ## [0.1.1] - 2026-12-19
 
