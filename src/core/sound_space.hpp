@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 namespace wof {
 
 // Where a sound is heard (design/sound.md, How sounds are heard): its pan from where it is on
@@ -39,6 +41,16 @@ struct SoundParams {
     // Your own engine in flight (#407): a steady bed under the fight, heard from the cockpit at
     // this gain (0.4, -8 dB), so guns, hits and planes passing close cut through it.
     float own_engine = 0.4f;
+    // Sound Mode's SIMULATION (owner, 2026-12-19, #407; design/sound.md, Sound Mode), heard from
+    // your cockpit. The outside comes through a closed canopy as a low-pass at canopy_hz, at
+    // canopy_gain of its loudness (-6 dB); through an open cockpit (a windscreen, and the pilot's
+    // helmet) less muffled, at open_cockpit_hz and open_cockpit_gain (-3 dB). Your own engine is
+    // loud and close at sim_own_engine (0 dB, 8 dB over own_engine's bed).
+    float canopy_hz = 1200.0f;
+    float canopy_gain = 0.5f;
+    float open_cockpit_hz = 3000.0f;
+    float open_cockpit_gain = 0.7f;
+    float sim_own_engine = 1.0f;
     // Effects playing at once, at most; past it the quietest (and so the farthest) go first.
     int voice_cap = 32;
     // Other planes' engines heard at once (#407): the nearest, so the loudest, this many (up to
@@ -53,6 +65,46 @@ struct SoundParams {
 
 // Open hearing: a muffle cutoff at or above it filters nothing.
 inline constexpr float kOpenHz = 20000.0f;
+
+// Sound Mode as the sound maths takes it (design/sound.md, Sound Mode): Options > Audio's setting
+// (core/settings.hpp, SoundMode), passed in by the front end, so the sound needn't know the menus.
+enum class HearMode : std::uint8_t { Arcade, Simulation };
+
+// A plane's cockpit as it was built (core/engine_sound.hpp, cockpit_of): an open cockpit behind a
+// windscreen, or a closed canopy. A bomber's is its pilot's.
+enum class Cockpit : std::uint8_t { Open, Closed };
+
+// What a sound goes through on its way to you: a low-pass (its cutoff in Hz; kOpenHz and above,
+// none) and a loss (a gain, as a share: 1, none). The default is open air.
+struct Muffle {
+    float hz = kOpenHz;
+    float gain = 1.0f;
+
+    friend constexpr bool operator==(const Muffle&, const Muffle&) = default;
+};
+
+// Two muffles one after the other (the cockpit's, and in S2.4 #410 damage's: in SIMULATION they
+// stack). The losses multiply. The two low-passes in a row (the mixer's, Butterworth, 12 dB an
+// octave) are heard as one at the pair's own -3 dB point, a little under the lower cutoff: two at
+// one cutoff make one 20% under it, and one far above the other changes it little. Open air
+// passes the other through as it is.
+[[nodiscard]] Muffle stack_muffles(const Muffle& a, const Muffle& b) noexcept;
+
+// A cockpit's own muffle: a closed canopy's (canopy_hz, canopy_gain) or an open cockpit's
+// (open_cockpit_hz, open_cockpit_gain).
+[[nodiscard]] Muffle cockpit_muffle(Cockpit c, const SoundParams& p) noexcept;
+
+// How the outside reaches you (design/sound.md, Sound Mode), the one rule for every sound from
+// outside your plane: other planes' engines now, and guns, hits, blasts and flak to come. In
+// SIMULATION while you hear from your cockpit (`from_cockpit`), through it (cockpit_muffle); in
+// ARCADE, and from the camera in either mode, open air. Damage muffling (#410) stacks on it
+// (stack_muffles).
+[[nodiscard]] Muffle outside_muffle(HearMode mode, bool from_cockpit, Cockpit c,
+                                    const SoundParams& p) noexcept;
+
+// Your own engine's loudness from your cockpit: own_engine's bed in ARCADE, sim_own_engine in
+// SIMULATION (0 to 2).
+[[nodiscard]] float own_engine_gain(HearMode mode, const SoundParams& p) noexcept;
 // The Doppler ratio's range.
 inline constexpr float kMinDoppler = 0.5f;
 inline constexpr float kMaxDoppler = 2.0f;

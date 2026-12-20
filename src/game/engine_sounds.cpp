@@ -61,7 +61,8 @@ void EngineSounds::run(Audio& audio) {
 }
 
 void EngineSounds::update(Audio* audio, const SoundLibrary& library, std::span<const Body> bodies,
-                          const Rules& rules, const Listener& listener, const SoundParams& p) {
+                          const Rules& rules, const Listener& listener, const SoundParams& p,
+                          SoundMode mode) {
     if (audio == nullptr || !audio->live()) {
         return;
     }
@@ -70,7 +71,10 @@ void EngineSounds::update(Audio* audio, const SoundLibrary& library, std::span<c
         library_seen_ = library.version();
         read_ = true;
     }
-    listen_.plan(bodies, rules, listener, recipes_, p, actions_);
+    // Sound Mode, as the core's sound maths takes it (core/sound_space.hpp, HearMode).
+    Listener heard_by = listener;
+    heard_by.mode = mode == SoundMode::Simulation ? HearMode::Simulation : HearMode::Arcade;
+    listen_.plan(bodies, rules, heard_by, recipes_, p, actions_);
     run(*audio);
 }
 

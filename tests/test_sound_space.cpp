@@ -120,6 +120,87 @@ TEST_CASE("Damage muffles: from muffle_from, down by up to muffle_depth octaves"
     CHECK(muffle_hz(1.0f, 1.0f, none) == doctest::Approx(kOpenHz));
 }
 
+TEST_CASE("Two muffles stack: the losses multiply, and two low-passes in a row are one at their "
+          "-3 dB point, a little under the lower") {
+    const Muffle open;
+    CHECK(open.hz == kOpenHz);
+    CHECK(open.gain == 1.0f);
+    const Muffle canopy{1200.0f, 0.5f};
+    // Open air passes the other through, either way round.
+    CHECK(stack_muffles(open, canopy) == canopy);
+    CHECK(stack_muffles(canopy, open) == canopy);
+    CHECK(stack_muffles(open, open) == open);
+    CHECK(stack_muffles(Muffle{kOpenHz, 0.5f}, Muffle{kOpenHz, 0.5f}).gain == 0.25f);
+    // The pair's -3 dB point, where (1 + (f / a)^4)(1 + (f / b)^4) = 2 (two Butterworth
+    // low-passes); the same either way round.
+    const auto down_db = [](float f, float a, float b) {
+        const double x = std::pow(static_cast<double>(f) / a, 4.0);
+        const double y = std::pow(static_cast<double>(f) / b, 4.0);
+        return 10.0 * std::log10((1.0 + x) * (1.0 + y));
+    };
+    const Muffle damage{625.0f, 1.0f}; // the worst damage, 5 octaves down
+    const Muffle both = stack_muffles(canopy, damage);
+    CHECK(both == stack_muffles(damage, canopy));
+    CHECK(both.gain == 0.5f);
+    CHECK(both.hz < 625.0f);
+    CHECK(both.hz > 590.0f);
+    CHECK(down_db(both.hz, 1200.0f, 625.0f) == doctest::Approx(10.0 * std::log10(2.0)));
+    // Two at one cutoff: one at (sqrt 2 - 1)^(1/4) of it, 0.80.
+    const Muffle twice = stack_muffles(canopy, canopy);
+    CHECK(twice.hz == doctest::Approx(1200.0f * std::pow(std::sqrt(2.0f) - 1.0f, 0.25f)));
+    CHECK(twice.hz == doctest::Approx(962.0f).epsilon(0.002));
+    CHECK(twice.gain == 0.25f);
+    // One far above the other changes it little.
+    CHECK(stack_muffles(Muffle{1000.0f, 1.0f}, Muffle{10000.0f, 1.0f}).hz ==
+          doctest::Approx(1000.0f).epsilon(0.001));
+    // Never above the lower.
+    for (float hi = 600.0f; hi < kOpenHz; hi *= 1.5f) {
+        CAPTURE(hi);
+        const float hz = stack_muffles(Muffle{600.0f, 1.0f}, Muffle{hi, 1.0f}).hz;
+        CHECK(hz <= 600.0f);
+        CHECK(down_db(hz, 600.0f, hi) == doctest::Approx(10.0 * std::log10(2.0)).epsilon(0.001));
+    }
+}
+
+TEST_CASE("Sound Mode: in SIMULATION from the cockpit the outside comes through it, a closed "
+          "canopy muffling more than an open cockpit; else open air") {
+    const SoundParams p; // canopy 1200 Hz at 0.5, open 3000 Hz at 0.7, your engine 1
+    CHECK(cockpit_muffle(Cockpit::Closed, p) == Muffle{1200.0f, 0.5f});
+    CHECK(cockpit_muffle(Cockpit::Open, p) == Muffle{3000.0f, 0.7f});
+    CHECK(cockpit_muffle(Cockpit::Open, p).hz > cockpit_muffle(Cockpit::Closed, p).hz);
+    CHECK(cockpit_muffle(Cockpit::Open, p).gain > cockpit_muffle(Cockpit::Closed, p).gain);
+    // Only SIMULATION, and only from the cockpit.
+    for (const Cockpit c : {Cockpit::Open, Cockpit::Closed}) {
+        CHECK(outside_muffle(HearMode::Simulation, true, c, p) == cockpit_muffle(c, p));
+        CHECK(outside_muffle(HearMode::Simulation, false, c, p) == Muffle{});
+        CHECK(outside_muffle(HearMode::Arcade, true, c, p) == Muffle{});
+        CHECK(outside_muffle(HearMode::Arcade, false, c, p) == Muffle{});
+    }
+    // Your engine: the bed in ARCADE, loud and close in SIMULATION.
+    CHECK(own_engine_gain(HearMode::Arcade, p) == doctest::Approx(0.4f));
+    CHECK(own_engine_gain(HearMode::Simulation, p) == doctest::Approx(1.0f));
+    // Kept in range.
+    SoundParams wild = p;
+    wild.canopy_gain = 3.0f;
+    wild.canopy_hz = 1.0f;
+    wild.sim_own_engine = 9.0f;
+    CHECK(cockpit_muffle(Cockpit::Closed, wild) == Muffle{10.0f, 1.0f});
+    CHECK(own_engine_gain(HearMode::Simulation, wild) == 2.0f);
+    // The keys (#407, format 57).
+    Tuning t;
+    std::string errors;
+    CHECK(from_tuning("sound.canopy_hz = 900\nsound.canopy_gain = 0.3\nsound.open_cockpit_hz = "
+                      "5000\nsound.open_cockpit_gain = 0.9\nsound.sim_own_engine = 1.5\n",
+                      t, errors));
+    CHECK(cockpit_muffle(Cockpit::Closed, t.sound) == Muffle{900.0f, 0.3f});
+    CHECK(cockpit_muffle(Cockpit::Open, t.sound) == Muffle{5000.0f, 0.9f});
+    CHECK(own_engine_gain(HearMode::Simulation, t.sound) == 1.5f);
+    errors.clear();
+    CHECK_FALSE(from_tuning("sound.canopy_hz = 50\nsound.open_cockpit_gain = 2\n", t, errors));
+    CHECK(t.sound.canopy_hz == 100.0f);
+    CHECK(t.sound.open_cockpit_gain == 1.0f);
+}
+
 TEST_CASE("The sound.* tuning keys set SoundParams, kept within their ranges") {
     Tuning t;
     CHECK(t.sound == SoundParams{});

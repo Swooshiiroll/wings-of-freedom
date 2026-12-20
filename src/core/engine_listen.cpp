@@ -62,8 +62,11 @@ Ear ear_of(std::span<const Body> bodies, const Listener& listener, const SoundPa
     if (listener.eye == listener.you && engine_running(eye)) {
         ear.from = HearFrom::Cockpit;
         ear.bed = listener.you;
+        // Through your own plane's cockpit, in SIMULATION.
+        const auto type = static_cast<PlaneId>(std::min<int>(eye.type, kPlaneTypes - 1));
+        ear.outside = outside_muffle(listener.mode, true, cockpit_of(type), p);
     } else {
-        ear.from = HearFrom::Camera;
+        ear.from = HearFrom::Camera; // open air: no cockpit
     }
     return ear;
 }
@@ -92,9 +95,9 @@ float recipe_rpm_share(float throttle, const Recipe& recipe) noexcept {
 }
 
 VoiceParams own_engine_heard(const Body& b, const EngineTune& tune, const Recipe& recipe,
-                             const SoundParams& p) noexcept {
+                             const SoundParams& p, HearMode mode) noexcept {
     VoiceParams v;
-    v.gain = std::clamp(p.own_engine, 0.0f, 2.0f);
+    v.gain = own_engine_gain(mode, p);
     v.pan = 0.0f;
     v.pitch = 1.0f;
     v.rpm = recipe_rpm_share(b.throttle, recipe);
@@ -103,13 +106,14 @@ VoiceParams own_engine_heard(const Body& b, const EngineTune& tune, const Recipe
 }
 
 VoiceParams engine_heard(const Body& b, const SoundPoint& at, const ViewXf& xf, float view_w,
-                         const EngineTune& tune, const Recipe& recipe,
-                         const SoundParams& p) noexcept {
+                         const EngineTune& tune, const Recipe& recipe, const SoundParams& p,
+                         const Muffle& outside) noexcept {
     VoiceParams v;
     const SoundPoint from = body_point(b, p);
-    v.gain = sound_gain(at, from, p);
+    v.gain = sound_gain(at, from, p) * outside.gain;
     v.pan = sound_pan(xf.at(b.x, b.y, b.z).x, view_w, p);
     v.pitch = doppler_ratio(at, from, p);
+    v.muffle_hz = outside.hz;
     v.rpm = recipe_rpm_share(b.throttle, recipe);
     v.engine = tune;
     return v;
@@ -243,9 +247,12 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
         }
         const Recipe& recipe = *recipes.recipe[static_cast<std::size_t>(key)];
         const EngineTune tune = engine_tune(engine, recipe, p.twin_detune);
-        const VoiceParams heard = body == ear.bed ? own_engine_heard(b, tune, recipe, p)
-                                                  : engine_heard(b, ear.at, listener.xf,
-                                                                 listener.view_w, tune, recipe, p);
+        // Yours from the cockpit (loud and close in SIMULATION); the others through it (open air
+        // in ARCADE and from the camera).
+        const VoiceParams heard = body == ear.bed
+                                      ? own_engine_heard(b, tune, recipe, p, listener.mode)
+                                      : engine_heard(b, ear.at, listener.xf, listener.view_w, tune,
+                                                     recipe, p, ear.outside);
         EngineAction a;
         a.slot = static_cast<int>(slot - voices_.begin());
         a.body = body;

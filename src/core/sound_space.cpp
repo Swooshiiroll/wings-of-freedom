@@ -71,6 +71,42 @@ float muffle_hz(float cockpit_share, float wound_share, const SoundParams& p) no
     return std::max(10.0f, kOpenHz / std::exp2(p.muffle_depth * share));
 }
 
+Muffle stack_muffles(const Muffle& a, const Muffle& b) noexcept {
+    Muffle m;
+    m.gain = a.gain * b.gain;
+    if (a.hz >= kOpenHz || b.hz >= kOpenHz) {
+        m.hz = std::min(a.hz, b.hz); // open air passes the other through
+        return m;
+    }
+    // Each Butterworth low-pass is 1 / (1 + (f / fc)^4) in power, so the pair is 3 dB down where
+    // (1 + u / A)(1 + u / B) = 2, with u = f^4, A and B the cutoffs^4. Counted from the lower
+    // cutoff (A = 1, B = (hi / lo)^4 >= 1): u^2 + (1 + B) u - B = 0, its root taken as
+    // 2B / ((1 + B) + sqrt((1 + B)^2 + 4B)), which stays exact as B grows.
+    const double lo = std::max(1.0, static_cast<double>(std::min(a.hz, b.hz)));
+    const double hi = std::max(lo, static_cast<double>(std::max(a.hz, b.hz)));
+    const double r = hi / lo;
+    const double big = r * r * r * r;
+    const double u = 2.0 * big / ((1.0 + big) + std::sqrt((1.0 + big) * (1.0 + big) + 4.0 * big));
+    m.hz = static_cast<float>(lo * std::sqrt(std::sqrt(u)));
+    return m;
+}
+
+Muffle cockpit_muffle(Cockpit c, const SoundParams& p) noexcept {
+    const bool open = c == Cockpit::Open;
+    Muffle m;
+    m.hz = std::clamp(open ? p.open_cockpit_hz : p.canopy_hz, 10.0f, kOpenHz);
+    m.gain = std::clamp(open ? p.open_cockpit_gain : p.canopy_gain, 0.0f, 1.0f);
+    return m;
+}
+
+Muffle outside_muffle(HearMode mode, bool from_cockpit, Cockpit c, const SoundParams& p) noexcept {
+    return mode == HearMode::Simulation && from_cockpit ? cockpit_muffle(c, p) : Muffle{};
+}
+
+float own_engine_gain(HearMode mode, const SoundParams& p) noexcept {
+    return std::clamp(mode == HearMode::Simulation ? p.sim_own_engine : p.own_engine, 0.0f, 2.0f);
+}
+
 float throttle_pitch(float throttle) noexcept {
     return engine_rpm(throttle, true) / kRecipeRpm;
 }

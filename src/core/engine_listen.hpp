@@ -33,6 +33,10 @@ struct Rules; // core/world.hpp
 //   own fit: panned by where it is on the view, quieter with distance and height apart, its pitch
 //   moved by Doppler. Only the nearest (so the loudest) engine_voices are heard.
 // - A stopped engine, a crashed or landed plane and a body that's gone are let go.
+// - Sound Mode (design/sound.md, Sound Mode): ARCADE is all of the above. SIMULATION, only while
+//   you hear from your cockpit, plays your engine loud and close (sim_own_engine) and every other
+//   plane through your plane's own cockpit (Ear::outside: a closed canopy muffles more than an open
+//   cockpit). From the camera it's open air in either.
 
 // The most other planes' engines heard at once (SoundParams::engine_voices is kept within it), and
 // the voices with the listener's own: kEngineSlots.
@@ -53,12 +57,13 @@ inline constexpr float kPitchStep = 0.001f;
 
 // The listener: your own plane and the plane the view follows (body indices: yours, or the teammate
 // you watch while you wait to respawn or join), and the view, for the pan by screen place
-// (core/view_xf.hpp; `view_w` its width in view pixels).
+// (core/view_xf.hpp; `view_w` its width in view pixels); and Sound Mode, Options > Audio's.
 struct Listener {
     int you = -1;
     int eye = -1;
     ViewXf xf;
     float view_w = 0.0f;
+    HearMode mode = HearMode::Arcade;
 };
 
 // A plane as sound hears it (core/sound_space.hpp): where it is (z in u of height) and its
@@ -79,11 +84,15 @@ struct Listener {
 //   the view follows too, is heard from the camera, which rides with the plane the view follows
 //   (body_point: its place, and its speed through the air; still, for a wreck or a landed plane).
 // - Nowhere: the view follows no plane. Nothing is heard.
+// How the outside reaches you (`outside`, core/sound_space.hpp outside_muffle): through your
+// plane's own cockpit (cockpit_of) in SIMULATION from the cockpit, else open air. Every sound from
+// outside your plane goes through it.
 enum class HearFrom : std::uint8_t { Nowhere, Cockpit, Camera };
 struct Ear {
     HearFrom from = HearFrom::Nowhere;
     int bed = -1;  // Cockpit: your plane, its engine the bed; -1 otherwise
     SoundPoint at; // where the other planes are heard from: your cockpit, or the camera
+    Muffle outside;
 };
 [[nodiscard]] Ear ear_of(std::span<const Body> bodies, const Listener& listener,
                          const SoundParams& p) noexcept;
@@ -109,17 +118,21 @@ struct EngineRecipes {
 // The rpm share a recipe plays at for a throttle (engine_share, with its `idle` line).
 [[nodiscard]] float recipe_rpm_share(float throttle, const Recipe& recipe) noexcept;
 
-// How the listener's own engine is heard: own_engine loud, centred, from the cockpit (no falloff,
-// no Doppler), at its throttle's rpm share, as its engine plays the recipe (`tune`).
+// How the listener's own engine is heard: centred, from the cockpit (no falloff, no Doppler), at
+// its throttle's rpm share, as its engine plays the recipe (`tune`); own_engine loud in ARCADE,
+// sim_own_engine in SIMULATION (own_engine_gain).
 [[nodiscard]] VoiceParams own_engine_heard(const Body& b, const EngineTune& tune,
-                                           const Recipe& recipe, const SoundParams& p) noexcept;
+                                           const Recipe& recipe, const SoundParams& p,
+                                           HearMode mode = HearMode::Arcade) noexcept;
 // How another plane's engine is heard from `at` (Ear::at: your cockpit, or the camera): panned by
 // where it is on the view, quieter by its distance and height apart, its pitch moved by Doppler,
-// at its throttle's rpm share. The plane the camera rides with is heard at full loudness (no
+// at its throttle's rpm share, and through `outside` (Ear::outside: your cockpit's muffle and loss
+// in SIMULATION, else open air). The plane the camera rides with is heard at full loudness (no
 // distance) and with no Doppler (they move together).
 [[nodiscard]] VoiceParams engine_heard(const Body& b, const SoundPoint& at, const ViewXf& xf,
                                        float view_w, const EngineTune& tune, const Recipe& recipe,
-                                       const SoundParams& p) noexcept;
+                                       const SoundParams& p,
+                                       const Muffle& outside = Muffle{}) noexcept;
 
 // Whether a voice's settings have moved enough from those last sent to send them again (the gain,
 // pan, pitch, rpm and muffle by the steps above; the engine's tune at any change).
@@ -173,8 +186,9 @@ class EngineListen {
     // crashed, landed, engine stopped, out of range or out-ranked) or whose engine or recipe
     // changed (started again), started for those newly heard, and set where they've moved enough.
     // A plane heard before and after the listener moves (cockpit to camera, or one watched
-    // teammate to the next) keeps its voice, set to how it's heard now. `bodies` are the world's,
-    // as the view draws them.
+    // teammate to the next) keeps its voice, set to how it's heard now; so does every voice when
+    // Sound Mode changes (one set each, which the mixer glides). `bodies` are the world's, as the
+    // view draws them.
     void plan(std::span<const Body> bodies, const Rules& rules, const Listener& listener,
               const EngineRecipes& recipes, const SoundParams& p, std::vector<EngineAction>& out);
     // No flight (the title, the hangar): every voice stops.

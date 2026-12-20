@@ -25,9 +25,12 @@ namespace wof::game {
 // core/sound_space.hpp engine_share), Esc goes back. An engine family's recipe
 // (core/engine_sound.hpp) plays as written or as one of the planes and engine steps that use it,
 // Q and E (the pad's LB and RB) going through them (#407): with that engine's rated rpm, its
-// prop's beat and, on a twin, two engines beating. It follows the Master, Effects and Music
-// volumes and Quiet in Background (main.cpp sends them to the audio every frame they change, board
-// open or not), and plays even with Mute on ("MUTED IN GAME" shows).
+// prop's beat and, on a twin, two engines beating. As a plane, C (the pad's RT) switches the
+// preview between ARCADE and SIMULATION (Sound Mode, design/sound.md): in SIMULATION Enter plays
+// it as your engine from that plane's cockpit (sim_own_engine), and F flies it past heard through
+// that plane's cockpit (core/sound_space.hpp, outside_muffle). It follows the Master, Effects and
+// Music volumes and Quiet in Background (main.cpp sends them to the audio every frame they change,
+// board open or not), and plays even with Mute on ("MUTED IN GAME" shows).
 //
 // `audio` is null in a shot (--sound-board --shot): it only draws.
 class SoundBoard {
@@ -40,9 +43,12 @@ class SoundBoard {
     // engine's, plays it as that plane (its step 0 without one). False if there's no such sound,
     // or the plane and step don't use it.
     bool preselect(const SoundLibrary& library, std::string_view name, std::string_view as);
+    // --board-mode arcade|simulation (#407): the preview's Sound Mode, heard as a plane.
+    void preview_mode(HearMode mode) noexcept { mode_ = mode; }
 
     // A key: `nav` what the menus make of it (main.cpp's menu_input_of: the arrows or W/A/S/D,
-    // Enter or Space, Esc), else the key itself (F, M, Q, E). True for Back (Esc): close the board.
+    // Enter or Space, Esc), else the key itself (F, M, Q, E, C). True for Back (Esc): close the
+    // board.
     bool key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audio,
              const SoundLibrary& library, const SoundParams& p);
     // Each frame: the fly-by and the play clock, and a recipe that has just changed (a loop
@@ -75,6 +81,9 @@ class SoundBoard {
     bool muffle_ = false;
     int throttle_ = 100; // percent: a loop sounds as written at full throttle
     int as_ = 0;         // an engine's: 0 as written, else its users' as_ - 1
+    // As a plane, the preview's Sound Mode (C); kept as the sound or plane changes, heard only as
+    // a plane.
+    HearMode mode_ = HearMode::Arcade;
 };
 
 // --ref-sheet DIR (design/sound.md, The sound board, its --ref-sheet item): every *.wav in `dir`

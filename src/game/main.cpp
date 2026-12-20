@@ -102,11 +102,12 @@
 //     --sound-board   developer tool: start on the sound board (design/sound.md, The sound
 //                     board): every recipe in assets/sound/ and tune in assets/music/, played
 //                     with Enter, flown past with F, muffled with M, a loop's throttle on
-//                     Left/Right, an engine's plane on Q/E; Esc quits. With --shot it draws the
-//                     board (no audio device) to the PNG and exits. Options, Audio opens it in
-//                     the game too. --board-sound NAME picks a sound on it, and --board-as
-//                     ID[:STEP] plays an engine's as that plane and engine step (#407); with
-//                     --shot, one it can't pick saves no shot (exit code 1)
+//                     Left/Right, an engine's plane on Q/E, as a plane its Sound Mode on C; Esc
+//                     quits. With --shot it draws the board (no audio device) to the PNG and
+//                     exits. Options, Audio opens it in the game too. --board-sound NAME picks a
+//                     sound on it, --board-as ID[:STEP] plays an engine's as that plane and engine
+//                     step, and --board-mode arcade|simulation hears it in that Sound Mode (#407);
+//                     with --shot, one it can't pick saves no shot (exit code 1)
 //     --sound-sheet DIR  developer tool: render every recipe in assets/sound/ (custom/sound/
 //                     overrides) into DIR as NAME.wav (48 kHz mono 16-bit; a loop its length's
 //                     preview) and NAME.png (waveform and spectrum), with numbers.txt (length,
@@ -373,6 +374,7 @@ struct Options {
     bool sound_board = false;             // --sound-board: start on the sound board
     const char* board_sound = nullptr;    // --board-sound NAME: the board's sound, picked
     const char* board_as = nullptr;       // --board-as ID[:STEP]: its engine as that plane
+    const char* board_mode = nullptr;     // --board-mode arcade|simulation: heard as it (#407)
     const char* layout_preview = nullptr; // --layout-preview
     const char* layout = nullptr;         // --layout: a layout file
     int preview_scale = 32;               // --preview-scale: u per pixel
@@ -518,6 +520,13 @@ int parse_options(int argc, char** argv, Options& out) {
             out.board_sound = argv[++i];
         } else if (std::strcmp(argv[i], "--board-as") == 0 && has_value) {
             out.board_as = argv[++i];
+        } else if (std::strcmp(argv[i], "--board-mode") == 0 && has_value) {
+            out.board_mode = argv[++i];
+            if (std::strcmp(out.board_mode, "arcade") != 0 &&
+                std::strcmp(out.board_mode, "simulation") != 0) {
+                std::fprintf(stderr, "--board-mode takes arcade or simulation\n");
+                return 2;
+            }
         } else if (std::strcmp(argv[i], "--layout-preview") == 0 && has_value) {
             out.layout_preview = argv[++i];
         } else if (std::strcmp(argv[i], "--layout") == 0 && has_value) {
@@ -904,7 +913,8 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--model-views FILE.png] [--views-scale N] [--views-half U] "
                          "[--bomb-sheet FILE.png] [--crash-sheet FILE.png] "
                          "[--layout-preview FILE.png --layout PATH] [--preview-scale U] "
-                         "[--sound-board [--board-sound NAME [--board-as ID[:STEP]]]] "
+                         "[--sound-board [--board-sound NAME [--board-as ID[:STEP] "
+                         "[--board-mode arcade|simulation]]]] "
                          "[--sound-sheet DIR] "
                          "[--ref-sheet DIR [--ref-from S] [--ref-len S] [--ref-mark HZ]] "
                          "[--game-dir DIR] "
@@ -923,6 +933,10 @@ int parse_options(int argc, char** argv, Options& out) {
     }
     if (out.board_as != nullptr && out.board_sound == nullptr) {
         std::fprintf(stderr, "--board-as goes with --board-sound NAME\n");
+        return 2;
+    }
+    if (out.board_mode != nullptr && out.board_as == nullptr) {
+        std::fprintf(stderr, "--board-mode goes with --board-as ID[:STEP]\n");
         return 2;
     }
     if (out.show_mp && out.shot == nullptr) {
@@ -2872,6 +2886,10 @@ int main(int argc, char** argv) {
                 if (shot_mode) {
                     exit_code = 1;
                 }
+            }
+            // --board-mode (#407): the preview's Sound Mode, as a plane.
+            if (opts.board_mode != nullptr && std::strcmp(opts.board_mode, "simulation") == 0) {
+                sound_board.preview_mode(HearMode::Simulation);
             }
         }
         // The engines in flight (#407, design/sound.md, Engines in flight): every plane's, heard
@@ -6563,13 +6581,15 @@ int main(int argc, char** argv) {
                     if (board_open) {
                         // The sound board (#210): the d-pad, A and B as ever, X the fly-by (and
                         // Y the muffle, below); LB and RB an engine's plane, as Q and E (#407);
-                        // the triggers do nothing there.
+                        // RT its Sound Mode as a plane, as C; LT does nothing there.
                         if (k == NavKey::Clear) {
                             on_event(game_key(SDL_SCANCODE_F));
                         } else if (k == NavKey::PrevPage || k == NavKey::NextPage) {
                             on_event(
                                 game_key(k == NavKey::PrevPage ? SDL_SCANCODE_Q : SDL_SCANCODE_E));
-                        } else if (k != NavKey::PrevNation && k != NavKey::NextNation) {
+                        } else if (k == NavKey::NextNation) {
+                            on_event(game_key(SDL_SCANCODE_C));
+                        } else if (k != NavKey::PrevNation) {
                             on_event(game_key(key));
                         }
                     } else if (k == NavKey::PrevNation || k == NavKey::NextNation) {
@@ -7578,7 +7598,7 @@ int main(int argc, char** argv) {
             const Listener listener{static_cast<int>(you), static_cast<int>(eye_body), xf,
                                     static_cast<float>(area.w)};
             engine_sounds.update(sound_out, sound_library, drawn, tuning.rules, listener,
-                                 tuning.sound);
+                                 tuning.sound, settings.sound_mode);
             draw_scene(renderer, xf, world, shown, drawn, you, sprites, bomb_sprites, effects,
                        tuning, marker && !opening, scene_alpha);
             if (overlay) {

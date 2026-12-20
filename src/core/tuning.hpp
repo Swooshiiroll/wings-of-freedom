@@ -154,7 +154,10 @@ struct Tuning {
 // 55 (#407): a twin's two engines apart in rpm, so they beat (sound.twin_detune).
 // 56 (#407): the engines in flight: your own engine's loudness (sound.own_engine) and how many
 // other planes' engines are heard at once (sound.engine_voices).
-inline constexpr int kTuningFormat = 56;
+// 57 (#407): Sound Mode's SIMULATION, heard from your cockpit: the outside through a closed canopy
+// (sound.canopy_hz, canopy_gain) or an open cockpit (open_cockpit_hz, open_cockpit_gain), and your
+// own engine's loudness (sim_own_engine).
+inline constexpr int kTuningFormat = 57;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

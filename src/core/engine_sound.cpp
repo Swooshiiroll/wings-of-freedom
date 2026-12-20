@@ -177,6 +177,60 @@ constexpr std::array kEntries{
     at(P::Blenheim1, 0, "MERCURY VIII", F::Mercury, 2750, 3, 5000),
 };
 
+constexpr Cockpit kOpen = Cockpit::Open;
+constexpr Cockpit kClosed = Cockpit::Closed;
+
+// Every plane's cockpit as built, its pilot's for a bomber (design/sound_engines.md, Each plane's
+// cockpit, where each one's source is, and which is not confirmed: the Do 23G).
+constexpr std::array<CockpitEntry, kPlaneTypes> kCockpits{{
+    // The US.
+    {P::P12E, kOpen},
+    {P::P26A, kOpen},
+    {P::P36A, kClosed},
+    {P::P40B, kClosed},
+    {P::P40E, kClosed},
+    {P::F4F4, kClosed},
+    {P::P38F, kClosed},
+    {P::P47D, kClosed},
+    {P::F6F3, kClosed},
+    {P::F4U1D, kClosed},
+    {P::P51B, kClosed},
+    {P::P51D, kClosed},
+    {P::B6A, kOpen},
+    {P::B10B, kClosed},
+    {P::F22A, kClosed},
+    // Germany.
+    {P::He51B, kOpen},
+    {P::Ar65E, kOpen},
+    {P::Bf109B, kClosed},
+    {P::Bf109E3, kClosed},
+    {P::Bf109F4, kClosed},
+    {P::Fw190A3, kClosed},
+    {P::Bf110C, kClosed},
+    {P::Ju87D, kClosed},
+    {P::Bf109G6, kClosed},
+    {P::Fw190A8, kClosed},
+    {P::Fw190F8, kClosed},
+    {P::Fw190D9, kClosed},
+    {P::Do23G, kOpen}, // not confirmed
+    {P::He111B2, kClosed},
+    // The UK.
+    {P::Fury1, kOpen},
+    {P::Gauntlet2, kOpen},
+    {P::Gladiator1, kClosed},
+    {P::Hurricane1, kClosed},
+    {P::Spitfire1, kClosed},
+    {P::Beaufighter1, kClosed},
+    {P::Hurricane2c, kClosed},
+    {P::Spitfire5b, kClosed},
+    {P::Typhoon1b, kClosed},
+    {P::Spitfire9, kClosed},
+    {P::Mosquito6, kClosed},
+    {P::Tempest5, kClosed},
+    {P::Heyford, kOpen},
+    {P::Blenheim1, kClosed},
+}};
+
 } // namespace
 
 const char* family_id(EngineFamily f) noexcept {
@@ -256,6 +310,20 @@ EngineTune engine_tune(const EngineSound& e, const Recipe& recipe, float detune)
             ? static_cast<std::int32_t>(std::lround(std::clamp(detune, 0.0f, 0.5f) * 65536.0f))
             : 0;
     return t;
+}
+
+std::span<const CockpitEntry> cockpit_entries() noexcept {
+    return kCockpits;
+}
+
+Cockpit cockpit_of(PlaneId plane) noexcept {
+    const auto it = std::find_if(kCockpits.begin(), kCockpits.end(),
+                                 [plane](const CockpitEntry& c) { return c.plane == plane; });
+    return it != kCockpits.end() ? it->cockpit : Cockpit::Closed;
+}
+
+const char* cockpit_name(Cockpit c) noexcept {
+    return c == Cockpit::Open ? "OPEN COCKPIT" : "CLOSED CANOPY";
 }
 
 } // namespace wof

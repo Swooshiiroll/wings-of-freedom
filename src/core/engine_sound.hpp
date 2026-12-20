@@ -8,6 +8,7 @@
 #include "core/fit_data.hpp"
 #include "core/planes.hpp"
 #include "core/sound_recipe.hpp"
+#include "core/sound_space.hpp"
 #include "core/synth.hpp"
 #include "core/upgrades.hpp"
 
@@ -103,5 +104,20 @@ struct EngineEntry {
 // beat, and a twin's two engines `detune` apart (a share, SoundParams::twin_detune).
 [[nodiscard]] EngineTune engine_tune(const EngineSound& e, const Recipe& recipe,
                                      float detune) noexcept;
+
+// Each plane's cockpit as it was built (Sound Mode, owner 2026-12-19, #407;
+// design/sound_engines.md, Each plane's cockpit): an open cockpit behind a windscreen, or a closed
+// canopy; a bomber's is its pilot's place. In SIMULATION the outside is heard through it
+// (core/sound_space.hpp, cockpit_muffle). A table of its own beside the engines', with a test that
+// every plane has its row, once.
+struct CockpitEntry {
+    PlaneId plane = PlaneId::P26A;
+    Cockpit cockpit = Cockpit::Closed;
+};
+[[nodiscard]] std::span<const CockpitEntry> cockpit_entries() noexcept;
+// A plane's cockpit; a closed canopy for one the table hasn't (none: the test sees to it).
+[[nodiscard]] Cockpit cockpit_of(PlaneId plane) noexcept;
+// As the sound board shows it: "OPEN COCKPIT", "CLOSED CANOPY".
+[[nodiscard]] const char* cockpit_name(Cockpit c) noexcept;
 
 } // namespace wof

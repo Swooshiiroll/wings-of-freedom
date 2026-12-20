@@ -71,6 +71,32 @@ TEST_CASE("Every engine fit has its entry, and the table has nothing else") {
     CHECK(table == steps);
 }
 
+TEST_CASE("Every plane has its cockpit, once, as it was built (Sound Mode)") {
+    std::set<int> seen;
+    for (const CockpitEntry& c : cockpit_entries()) {
+        const std::string model(model_name(c.plane));
+        CAPTURE(model);
+        CHECK(seen.insert(static_cast<int>(c.plane)).second); // once each
+        CHECK(cockpit_of(c.plane) == c.cockpit);
+    }
+    CHECK(seen.size() == static_cast<std::size_t>(kPlaneTypes)); // every plane
+    // The researched ones (design/sound_engines.md, Each plane's cockpit): the open cockpits are
+    // the biplanes but the Gladiator (the RAF's first fighter with an enclosed cockpit), the P-26A,
+    // and the B-6A, Heyford and Do 23G's pilots; every other plane has a closed canopy.
+    const std::set<PlaneId> open{PlaneId::P12E,  PlaneId::P26A,      PlaneId::B6A,
+                                 PlaneId::He51B, PlaneId::Ar65E,     PlaneId::Do23G,
+                                 PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Heyford};
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const auto plane = static_cast<PlaneId>(i);
+        const std::string model(model_name(plane));
+        CAPTURE(model);
+        CHECK((cockpit_of(plane) == Cockpit::Open) == (open.count(plane) == 1));
+    }
+    CHECK(cockpit_of(PlaneId::Gladiator1) == Cockpit::Closed);
+    CHECK(std::string(cockpit_name(Cockpit::Open)) == "OPEN COCKPIT");
+    CHECK(std::string(cockpit_name(Cockpit::Closed)) == "CLOSED CANOPY");
+}
+
 TEST_CASE("Each row is its ladder step's engine, so a step reordered or changing engine fails") {
     // A fit's name as the fitting screen shows it, a twin's "2 x " left off.
     const auto fit_of = [](const LadderStep& s) {

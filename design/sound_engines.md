@@ -4,7 +4,8 @@ Research for the engine recipes: which real engine every plane and engine fit us
 engines group into sound families, the facts each family's recipe is built from, and real
 recordings pictured as references. **The recipes** (19, one per family) and how each compares
 with its recordings are in The recipes, below; the game's table of every plane and step is
-`core/engine_sound.cpp` (The game's table).
+`core/engine_sound.cpp` (The game's table). Each plane's cockpit, open or closed, for Sound Mode
+is in Each plane's cockpit.
 
 ## The owner's rules (2026-12-19)
 
@@ -832,6 +833,40 @@ recording implies, as its plane (factor, prop and twin), 3 s with the last 2 pic
   recordings', which smear into a comb of half orders (the Bf 109's, the Harvard's): the
   roughness evens it a little, not as much.
 
+## Each plane's cockpit (Sound Mode, #407)
+
+Sound Mode's SIMULATION (owner, 2026-12-19; `design/sound.md`, Sound Mode) hears the outside
+through your own plane's cockpit: a closed canopy muffles it more than an open cockpit. Each plane
+follows its real cockpit as it was built; a bomber's is its pilot's place. The game's table is
+`kCockpits` in `core/engine_sound.cpp` (`cockpit_of`), and its test
+(`tests/test_engine_sound.cpp`) checks that every plane has its row, once, and that the open
+ones are these nine.
+
+**Open (9):** the biplanes but the Gladiator, the P-26A, and the B-6A, Heyford and Do 23G's pilots.
+
+| Plane | Cockpit | Source |
+|---|---|---|
+| p12e | open | C1; the model's open cockpit with the Panama headrest (`design/planes/p12e.md`) |
+| p26a | open | C2: "the open cockpit, fixed landing gear, externally braced wing design was the last such design procured by the USAAC as a fighter" |
+| he51b | open | `design/planes/he51b.md` (Crew: pilot, open cockpit) |
+| ar65 | open | `design/planes/ar65.md` (Crew: pilot, open cockpit) |
+| fury1 | open | `design/planes/fury1.md` (Crew: pilot, open cockpit) |
+| gauntlet2 | open | `design/planes/gauntlet2.md` (an open cockpit; the RAF's last open-cockpit fighter) |
+| heyford | open | C3: "Open positions were provided for the pilot and both the nose and dorsal gunners" |
+| b6a | open | C4, C5: open gun positions, the nose gunner in an open cockpit ahead of the pilots, as in the First World War's bombers; the model's open cockpits. The pilots' own cockpit being open is from photographs: no text found says so in as many words |
+| do23g | open **(not confirmed)** | C6: the pilot and co-pilot side by side ahead of the wing, the bomb aimer in the glazed nose with an open gun position above, a gunner behind the wing; C7: a scale plan of the Do 23G with "three open cockpits"; it was the Do 11's line, whose crew places were open (C8). No source says outright whether the pilots' place was roofed. The game's model has a 3 u glass block over the cockpit and no pilot's head, which reads more like a canopy (open question 18) |
+| gladiator1 | closed | `design/planes/gladiator1.md`: "the RAF's last biplane fighter and its first with an enclosed cockpit" |
+| b10b | closed | C9: after the XB-10, "addition of canopies for all crew positions" (the prototype's were open), and the B-10B "had only minor changes from the YB-10" |
+| he111b | closed | C10: the early He 111s "initially had a conventional stepped cockpit"; C11: "a stepped cabin with a separate cockpit enclosure" (the glazed nose of the P came in 1939) |
+| blenheim1 | closed | `design/planes/blenheim1.md`: the glazed nose of the pilot and navigator |
+| bf109b | closed | `design/planes/bf109b.md` (Crew: pilot, enclosed framed canopy) |
+| p36a | closed | `design/planes/p36a.md` (the canopy) |
+| every other plane | closed | the 1939-45 monoplanes (Hurricanes, Spitfires, Bf 109E to G, Fw 190s, Bf 110, Ju 87, P-40s, F4F, P-38, Beaufighter, Typhoon, Mosquito, Tempest, P-47, F6F, P-51s, F4U) and the F-22: each one's `design/planes/<id>.md` models its canopy or hood |
+
+**Coming with later phases** (owner, 2026-12-19): an open cockpit also lets in more wind than a
+closed canopy (S2.4, #410), and your own guns thump through the airframe in SIMULATION (S2.2,
+#408). The cockpit table is what both will read.
+
 ## Open questions
 
 **Answered** (the owner, 2026-12-19: the answers above, in The owner's rules):
@@ -868,6 +903,9 @@ recording implies, as its plane (factor, prop and twin), 3 s with the last 2 pic
     (370 and 202.5 Hz), as the F4U-4 recording reads; the Allison turbo's main pitch is half its
     firing too. Meant so; by ear.
 17. **The jet's figures:** its idle share 0.6 and its fan tones are not confirmed for the F119.
+18. **The Do 23G's cockpit** (Each plane's cockpit, Sound Mode): taken as open, as its line's and
+    a scale plan's, but not confirmed; and the game's simple model draws a glass block over the
+    pilot's place that reads like a canopy. Open it stays, or closed to match the model?
 
 ## Sources
 
@@ -905,6 +943,28 @@ recording implies, as its plane (factor, prop and twin), 3 s with the last 2 pic
 24. SOFREP, the Corsair's nickname: https://sofrep.com/fightersweep/whistling-death-corsair-nickname/
 25. Wright R-1820 Cyclone: https://en.wikipedia.org/wiki/Wright_R-1820_Cyclone_9
 26. Pratt & Whitney F119: https://en.wikipedia.org/wiki/Pratt_%26_Whitney_F119
+
+**The cockpits** (Each plane's cockpit, read 2026-12-19):
+
+- C1. `design/planes/p12e.md`, and the model's comment in `core/fighter.cpp` ("the Panama
+  headrest behind the open cockpit").
+- C2. Boeing P-26 Peashooter: https://en.wikipedia.org/wiki/Boeing_P-26_Peashooter
+- C3. Handley Page Heyford: https://en.wikipedia.org/wiki/Handley_Page_Heyford
+- C4. Keystone B-6A Panther, History of War:
+  https://www.historyofwar.org/articles/weapons_keystone_B-6A_Panther.html (from a search summary)
+- C5. MiGFlug, Keystone B-3A to B-6A: https://migflug.com/aircraft/keystone-b-4/ (enthusiast site,
+  from a search summary)
+- C6. Dornier Do 23, History of War: https://www.historyofwar.org/articles/weapons_dornier_do23.html
+- C7. Outerzone, Dornier Do 23 plan (a model plan, Model Airplane News, August 1978):
+  https://outerzone.co.uk/plan_details.asp?ID=13820 (a hobby source)
+- C8. Dornier Do 11: https://en.wikipedia.org/wiki/Dornier_Do_11 (its guns "in each of open nose,
+  dorsal and ventral positions"). The English and German Wikipedia Do 23 pages
+  (https://en.wikipedia.org/wiki/Dornier_Do_23, https://de.wikipedia.org/wiki/Dornier_Do_23) say
+  nothing of its cockpit.
+- C9. Martin B-10: https://en.wikipedia.org/wiki/Martin_B-10
+- C10. Heinkel He 111: https://en.wikipedia.org/wiki/Heinkel_He_111
+- C11. War History, Early Heinkel He 111 bombers:
+  https://warhistory.org/2016/06/22/early-heinkel-he-111-bombers/
 
 ## Recordings
 
