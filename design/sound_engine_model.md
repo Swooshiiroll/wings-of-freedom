@@ -1,0 +1,841 @@
+# Engine sounds: the engine model (redo of #407's engines)
+
+Research and spec for redoing every engine sound from research: each engine modelled from its real
+specs, per engine variant, tuned against free-licence recordings (#419, stacked on #407's PR #411).
+**The owner answered every open question on 2026-12-20** (Decided, at the end); the spec below
+follows the answers. A few new questions from the second research pass are in New questions, and
+what is still unconfirmed is listed in Still unconfirmed. The research it builds on (every plane's
+engine, the families, the first recordings) is `design/sound_engines.md`; the audio engine is
+`design/sound.md`.
+
+## The owner's decision (2026-12-20)
+
+After test build pre.6 (the warm rework): **"Redo all of the engine sounds from research."**
+
+- **What's wrong with pre.6:** the engines are **not like the real ones**, and they are **still
+  harsh**.
+- **Realism: "As real as possible."** No chip or 8-bit character. This replaces "in 8-bit
+  fashion" (`design/sound_engines.md`, The owner's rules) and pre.6's "rounder, warmer".
+- **Method: "Model each engine."** A new engine model in the synth, computed from each engine's
+  real specs: cylinders, layout, bank angle and rows; firing order and the real firing intervals;
+  exhaust stacks, collectors and turbos; supercharger stages, gears and drive ratio; reduction
+  gear and prop blades. Tuned against free-licence recordings, so a new engine needs mostly data.
+- **Granularity: "Per engine variant."** Separate sounds where variants differ audibly (the Merlin
+  III against the Merlin 61, a single-row against a two-row radial), so more than the 19 families
+  and the jet.
+
+## What changes and what stays
+
+- **Replaced as the engines' sound:** the 19 engine recipes (`assets/sound/engine-<family>.txt`,
+  kept as the fallback below) and the families as the unit of sound; "one recipe per real engine
+  family" (owner's answer 1-4 in `design/sound_engines.md`) becomes one spec per engine variant, with the plane's own prop and
+  exhausts. The recipes and their engine lines (`rpm`, `idle`, `bark`, `rough`, `follow`,
+  `swell`, `prop`, `track`) stay as the **fallback** (decided 2): a variant whose spec file is
+  missing or has mistakes plays its family's recipe as pre.6 does. Not a menu option.
+- **Kept:** the game's table of every plane and step (`core/engine_sound.cpp`: real engine, rated
+  rpm, blades, reduction), engines heard in flight (`core/engine_listen`), the mixer's distance,
+  pan, Doppler and muffles (`core/sound_space`), Sound Mode and each plane's cockpit, type volumes,
+  the voice limits, `--sound-sheet` and `--ref-sheet`, the sound board. The owner's rules on
+  references stay: free licences only, never shipped, sampled or committed (answer 10).
+
+## The variants
+
+### How they group
+
+A variant gets its own spec file when something the model hears from differs: the cylinders and
+their layout, the firing order and intervals, the supercharger (stages, gears, impeller, fan),
+a turbo, or the exhausts. What the game's table already gives per plane and step stays per row,
+not per file: the rated rpm, the reduction, the blades, and (new) the prop's diameter. Boost, fuel
+and water injection only change power, so they share a file (the model's loudness follows the
+throttle). Near-twins are cheap: a file can start `like <variant>` and change a line or two.
+
+That gives **32 engine variants** (31 piston, 1 jet), and **34 spec files** with the Mosquito's
+two Merlins as their own files for their shrouded, muffled exhausts (decided 7). The game's 79
+different engine names all map to one of them; the 32 are accepted (decided 3).
+
+### The table
+
+Rated rpm, reduction and blades are the game's rows (`core/engine_sound.cpp`). Firing is even
+(720 degrees over the cylinders: 60 degrees on a V12, 80 on a nine, 51.4 on a fourteen, 40 on an
+eighteen) except the Sabre's paired events. *nc* = not confirmed (from memory or one weak source).
+Source numbers: S1-S9 below, [n] in `design/sound_engines.md`'s Sources.
+
+| # | Variant | Game engines | Planes (step) | Layout | Firing order | Supercharger | Exhaust | Rec. |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `kestrel` | Kestrel IIS, S, VI, XVI, IIIS | fury1 0-3, heyford (2), bf109b 1 | 60° V12 upright, 21.25 L [1] | as the Merlin and Buzzard (likely) [S10] | 1 stage, 1 speed, ratio not found | not found (Exhausts) | none |
+| 2 | `merlin-iii` | Merlin III, XII | hurricane1 0-2, spitfire1 0-1, 3 | 60° V12, 27 L [2] | 1A 6B 4A 3B 2A 5B 6A 1B 3A 4B 5A 2B [S1][S10] | 1 stage, 1 speed; III 8.588 *nc* | 3 triple-ejector outlets a side, 2 cylinders each (likely) [S12][S13] | R2 (mark unknown) |
+| 3 | `merlin-xx` | Merlin XX, Packard 29, V-1650-1 | hurricane2c 0-1, spitfire1 2, hurricane1 3, p40e 1 | as 2 | as 2 | 1 stage, 2 speeds, 8.15 / 9.49 [S2] | Hurricane: as 2, later fishtails (likely) [S12]; P-40E: as 29 | R1 (Packard 29) |
+| 4 | `merlin-25` | Merlin 25 | mosquito6 0, 2 (2) | as 2 | as 2 | as 3 (`like merlin-xx`) | flame-damping shrouds, muffled (decided 7) | none |
+| 5 | `merlin-45` | Merlin 45, 50M | spitfire5b 0-2 | as 2 | as 2 | 1 stage, 1 speed, the XX's impeller *nc*; 50M cropped 9.5 in [S2] | 3 paired fishtail ejectors a side (plane docs) | R1 (Vc) |
+| 6 | `merlin-61` | Merlin 61, 70, V-1650-3 | spitfire9 0, 2, p51b 0, 4 | as 2 | as 2 | 2 stages, 2 speeds, intercooled; 61: 6.39 / 8.03 [S1]; V-1650-3 6.391 / 8.095 [2] | 6 stubs a side | R4 |
+| 7 | `merlin-72` | Merlin 72 | mosquito6 1 (2) | as 2 | as 2 | as 6 (`like merlin-61`) | shrouds, as 4 | none |
+| 8 | `merlin-66` | Merlin 66, V-1650-7, Merlin 100 | spitfire9 1, 3, p51b 1-3, p51d 0-2 | as 2 | as 2 | as 6; 66 and 100: 5.79 / 7.06 [S1] | 6 stubs a side | R3, N1, N2 |
+| 9 | `mercury` | Mercury VI S2, VIII, VIIIA, IX | gauntlet2, gladiator1, blenheim1 (2) | 9-cylinder radial, 24.9 L [5] | 1 3 5 7 9 2 4 6 8 [S5] | 1 stage, 1 speed | front collector ring (plane docs) | none |
+| 10 | `hercules` | Hercules XI, VI | beaufighter1 (2) | 14-cylinder two-row, sleeve valves [6] | the 14's 1 10 5 14 9 4 13 8 3 12 7 2 11 6 *nc* | 1 stage (XI), 2 speeds (VI) *nc* | collector ring *nc* | none |
+| 11 | `sabre-ii` | Sabre II, IIA, IIB | typhoon1b 0, 1, 3, tempest5 0, 2 | H-24, two cranks at 180°, sleeve valves [S3] | 12 paired events: T1/B6 T9/B10 T5/B2 T12/B7 T3/B4 T8/B11 T6/B1 T10/B9 T2/B5 T7/B12 T4/B3 T11/B8 [S3] | 1 stage, 2 speeds, double-sided impeller; II 4.48 / 6.62 [S3] | 12 ports a side, each stack an upper and a lower port (6 a side); early Typhoons 4-into-1 [S3] | none |
+| 12 | `sabre-iv` | Sabre IV | typhoon1b 2, tempest5 1 | as 11 | as 11 | single-sided, 4.68 / 5.83 [S3] | as 11 | none |
+| 13 | `bmw6` | BMW VI 7.3Z, VI U | he51b, ar65e, do23g (2) | 60° V12 upright, 46.9 L, unsupercharged [9] | not found | none | 6 stubs a side (he51b doc) | none |
+| 14 | `jumo-210` | Jumo 210D, 210GA | bf109b 0, 2, 3 | inverted V12, 19.7 L [10] | 1 9 4 11 2 7 6 10 3 8 5 12 (210/G) [S10] | 2 speeds [10] | not found | none |
+| 15 | `jumo-211` | Jumo 211J, 211P | ju87d 0-1 | 60° inverted V12, 35 L [11] | as 14 (211B/F/G/J) [S10] | 2 speeds; shrouded impeller (211F, J) [S17] | ejector stubs, count not found (likely) [S18] | none |
+| 16 | `jumo-213` | Jumo 213A | fw190d9 0-2 | inverted V12, 35 L [12] | as 14 (213A) [S10] | 1 stage, 2 speeds | 6 stubs a side (fw190d9 doc) | none |
+| 17 | `db600` | DB 600C | he111b2 (2) | 60° inverted V12, 33.9 L, carburettors [15] | not found (the DB 601's likely) | 1 stage, 1 speed | not found | none |
+| 18 | `db601` | DB 601A, AA, N, E, F | bf109e3 0-3, bf109f4 0-2, bf110c 0-2 (2) | 60° inverted V12, 33.9 L [13] | 1 8 5 10 3 7 6 11 2 9 4 12 (601A/E/F/N) [S10] | fluid-coupled, variable speed *nc* | 6 stubs a side (bf110c doc) | R5, R6 |
+| 19 | `db605` | DB 605A-1, AM, B | bf109g6 0-2, bf110c 3-4 (2) | 35.7 L [14] | as 18 (605A/B) [S10] | fluid-coupled [14] | 6 stubs a side | R14 |
+| 20 | `db605as` | DB 605AS, DB, DC | bf109g6 3-5 | as 19 | as 18 (likely) | the DB 603's bigger supercharger *nc* | as 19 | none |
+| 21 | `db603` | DB 603A | fw190a3 2 | 44.5 L [16] | 1 11 2 9 4 7 6 8 5 10 3 12 (603A/E/L) [S10] | fluid-coupled *nc* | 6 stubs a side *nc* | none |
+| 22 | `bmw801` | BMW 801D-2, TS | fw190a3 0-1, fw190a8 0-2, fw190f8 0-1 | 14-cylinder two-row, 41.8 L [17] | the 14's *nc* | 2 speeds; 12-blade fan at 1.72 x crank [17] | 13 outlets: 4 grouped each side above the wing root, 5 under the centre section, cylinders 9 and 10 sharing one [S4] | R5 |
+| 23 | `wasp` | R-1340-17, -19, -27, -33 | p12e 0-1, p26a 0-1 | 9-cylinder radial, 22 L [20] | 1 3 5 7 9 2 4 6 8 [S5] | 1 stage *nc* | not found (their rings are Townend drag rings, not collectors) | R9 |
+| 24 | `twin-wasp` | R-1830-13, -17 | p36a 0, 2 | 14-cylinder two-row, 30 L [22] | 1 10 5 14 9 4 13 8 3 12 7 2 11 6 [S5] | 1 stage, 1 speed | not found | none |
+| 25 | `twin-wasp-86` | R-1830-86 | f4f4 0 | as 24 | as 24 | 2 stages, 2 speeds, intercooled (f4f4 doc) | collector *nc* | none |
+| 26 | `cyclone-f` | R-1820-1, -33 | b6a (2), b10b (2) | 9-cylinder radial, 29.9 L [25] | 1 3 5 7 9 2 4 6 8 | 1 stage *nc* | not found | R12, R13 |
+| 27 | `cyclone-g` | R-1820-56, -95 | f4f4 1, p36a 3 | as 26 | as 26 | 1 stage, 2 speeds (-56) *nc* | not found | R12, R13 |
+| 28 | `allison-c` | V-1710-33 | p40b 0 | 60° V12, 28 L [18] | RH: 1L 2R 5L 4R 3L 1R 6L 5R 2L 3R 4L 6R, numbered from the rear [S6][S10] | 1 stage, 1 speed; 15-vane 9.5 in impeller [S11] | 6 short stubs a side in a row (confirmed, photo) [S14] | R7 |
+| 29 | `allison-f` | V-1710-39, -73, -81, -121 | p40b 1, p40e 0, 2-4 | as 28 | as 28 | 1 stage, 1 speed, ratios differ *nc*; 15-vane 10.25 in impeller [S11] | P-40E: 6 round stacks a side, flattened part-way through production (likely) [S15]; P-40B: as 28 | R7 |
+| 30 | `allison-turbo` | V-1710-11, -49/53, -89/91, -75/77 | p36a 1, p38f 0-3 (2) | as 28 | as 28 (LH on the P-38's left engine) [S6][S10] | 15-vane gear stage [S11] and GE turbo, rated 21,300-24,000 rpm [S16] | into the turbos, muffled [19] | R8 |
+| 31 | `double-wasp` | R-2800-8W, -10, -10W | f6f3 0-1, f4u1d 0 | 18-cylinder two-row, 45.9 L [23] | 1 12 5 16 9 2 13 6 17 10 3 14 7 18 11 4 15 8 [S5] | 2 stages, 2 speeds | collectors to outlets *nc* | R10, R11 |
+| 32 | `double-wasp-c` | R-2800-18W | f6f3 2, f4u1d 1 | as 31 | as 31 | C series, not found | as 31 | R10 |
+| 33 | `double-wasp-turbo` | R-2800-63, -57 | p47d 0-3 | as 31 | as 31 | gear stage and GE turbo (C-23; -57 CH-5) [23] | ducted aft to the turbo *nc* | R6 |
+| 34 | `jet-f119` | F119-PW-100 | f22a (2) | two-spool afterburning turbofan [26] | none | none | 2D vectoring nozzle | R15 (not clean) |
+
+(34 rows: 32 variants and the two shrouded Mosquito files.)
+
+### What the research adds or corrects
+
+- **The Sabre fires in pairs** [S3]: one cylinder of each crankshaft at once, 12 firing events in
+  two turns, not 24. Its firing note at 3,700 rpm is **370 Hz, not 740** (`design/sound_engines.md`
+  and pre.6 assume 740); the model uses the real 370 (decided 21). Each pair is an upper and a
+  lower cylinder on the same side, feeding one
+  ejector stack, and the pairs alternate sides: each side's stacks fire at 185 Hz.
+- **The Merlin's firing order** is from the 1946 maintenance manual [S1]: 1A 6B 4A 3B 2A 5B 6A 1B
+  3A 4B 5A 2B, both banks alternating every 60 degrees. The same manual gives the two-stage
+  supercharger gears (Merlin 61 and 72: 6.39 and 8.03; 66 and 100: 5.79 and 7.06) and the
+  reductions: **0.420 for the Merlin 61** (and 67, 72, 73, 76, 77, 85, 100, 104, 113, 114, 130),
+  0.477 for the 66, 70 and 71. The same firing order is in enginehistory.org's firing-order data
+  for the Merlin and V-1650 [S10].
+- **The Spitfire IX's gear (decided 8):** the manual's figure for the engine each step carries. The
+  game's Spitfire IX has the **Merlin 61** at step 0 (the F IX as A&AEE tried BF274, report of
+  22 October 1942, `design/planes/spitfire9.md`), the **Merlin 66** at steps 1 and 3, and the
+  **Merlin 70** at step 2. So step 0 becomes **0.420** (the row has 0.477 now) and steps 1-3 stay
+  **0.477**; the Merlin 61 step's blade-pass at 3,000 rpm drops from 95 to 84 Hz. The plane's
+  own sources record BF274's Merlin 61 with a 0.477 gear and give IX figures with both gears, so
+  the manual's standard and that airframe differ: New questions, 2.
+- **Early Merlins had paired exhausts:** the Spitfire I and V and the Hurricane had three ejector
+  outlets a side, so each served two cylinders; individual stubs came with the two-stage Merlins
+  (likely: Exhausts, below). Two cylinders on one outlet don't fire evenly in time, so each
+  outlet's pulses come in an uneven rhythm: an audible difference from the Merlin 61's six stubs.
+- **The Fw 190 A's exhausts** [S4]: 13 outlets for 14 cylinders, 8 grouped into four outlets a side
+  above the wing root, 5 under the centre section between the wheel wells. A grouped, uneven
+  pattern, not a collector ring.
+- **Radial firing orders** [S5]: nines 1-3-5-7-9-2-4-6-8; the R-1830's fourteen 1-10-5-14-9-4-13-8-3-12-7-2-11-6
+  (checked against a C-47 manual by the poster); the R-2800's eighteen
+  1-12-5-16-9-2-13-6-17-10-3-14-7-18-11-4-15-8 (forum). Radials fire evenly; what's uneven is
+  where each cylinder's pipe ends and how much each cylinder gets of the mixture.
+- **The Allison's firing order** [S6] (an overhaul shop, quoted on a forum): right-hand rotation
+  1L-2R-5L-4R-3L-1R-6L-5R-2L-3R-4L-6R, left-hand 1L-6R-5L-2R-3L-4R-6L-1R-2L-5R-4L-3R, numbered
+  from the rear. The P-38's two engines turn opposite ways.
+- **The German V12s' firing orders** [S10] (enginehistory.org's data, cylinders 1-6 one bank and
+  7-12 the other): DB 601A/E/F/N and DB 605A/B 1-8-5-10-3-7-6-11-2-9-4-12; DB 603A/E/L
+  1-11-2-9-4-7-6-8-5-10-3-12; Jumo 210/G, 211B/F/G/J and 213A 1-9-4-11-2-7-6-10-3-8-5-12. All
+  alternate banks every 60 degrees. The same data gives the Rolls-Royce Buzzard (the Kestrel's
+  bigger sibling) the Merlin's order, so the Kestrel's is likely the same.
+- **Not found:** the BMW VI's and DB 600's firing orders (even firing in an inline six's bank order
+  is assumed; the DB 600 likely as the DB 601), the Kestrel's and Hercules' details, most exhaust
+  layouts of the 1930s planes (Exhausts, below), most supercharger vane counts (Superchargers,
+  below), the F119's spool speeds and blade counts (Pratt & Whitney publishes neither; one
+  unsourced page gives "15,000 rpm" without saying which spool).
+- **Idle and cruise rpm** per variant aren't in the game: the throttle maps 500-3,000 on the rev
+  counter for every piston engine (`design/sound.md`). Typical figures: idle 500-700 rpm,
+  maximum continuous about 2,650 on the Merlin and 2,550 on the R-2800 *nc*. The model takes an
+  `idle` rpm per variant (how rpm and load follow the throttle: decided 4, Crank clock, rpm and
+  load).
+
+### Exhausts: the confirmation pass (decided 6)
+
+The owner asked for each layout found only on forums or in kits to be confirmed first. The second
+pass looked for period manuals, drawings, captioned period photographs and histories:
+
+| Plane (variant) | Layout | Source | Confidence |
+|---|---|---|---|
+| Hurricane I (`merlin-iii`) | "Triple ejector" manifolds: three outlets a side, two cylinders each; "kidney" manifolds on the first Merlin II aircraft until about July 1938 | Battle of Britain history site and a Hyperscale Mk I review [S12] | likely (two histories; no manual or period photo checked) |
+| Hurricane II (`merlin-xx`) | The Mk I's ejector type; fishtail outlets later | kit parts sold as "Hurricane Mk I/II ejector" and "Mk II fishtail" exhausts [S12] | likely (inferred from kit sets) |
+| Spitfire I (`merlin-iii`) | Triple round ejectors, three a side, from 1937-38 | Kotare's early Mk I review (K9 and L10 serials), a Key.aero thread's photo of a Merlin III Mk I, a Secret Projects thread (K5054, K5084, September 1937) [S13] | likely |
+| Spitfire V (`merlin-45`) | Three paired outlets a side, fishtail ends | the game's plane docs (spitfire5b, spitfire9: "Vb's three pairs"); six-outlet fishtails came with the 60-series [S13] | likely |
+| P-40B (`allison-c`) | Six short individual stubs a side, in a row | a period photograph of Tomahawk IIA AH965 (the P-40B's export twin) [S14] | **confirmed** (photo) |
+| P-40E (`allison-f`) | Six round stacks a side, flattened part-way through production | a P-40E modelling review [S15] | likely |
+| Ju 87D (`jumo-211`) | Ejector stubs; long flame-damping tubes only on night versions (D-7, D-8) | Key.aero's Ju 87D-3 cutaway, IPMS's review of night exhausts, Nevington War Museum [S18] | likely (stubs); count a side not found |
+| Fury I, Heyford (`kestrel`) | not found (the one Heyford photo checked is too small) | | not found |
+| P-12E, P-26A (`wasp`) | not found. The P-26A's ring round its cylinders is a drag ring, not an exhaust collector: its engine is described as "enclosed in an NACA cowling ring", and the Townend-ring article lists the P-26 | a P-26A description and the Townend ring article [S19] | not found (the earlier "collector ring" is withdrawn) |
+| B-10B, B-6A (`cyclone-f`), P-36A (`twin-wasp`) | not found | | not found |
+
+Per decided 6, a variant is built on its layout only once it is confirmed; what counts as
+confirmed, and whether "likely" is enough to start, are New questions, 1.
+
+### Superchargers: impeller vanes (decided 17)
+
+The whine's pitch is crank rpm x gear x vanes / 60 (one tone per stage). Searched: the Merlin
+manual's transcription, NACA reports on NTRS, the Aircraft Engine Historical Society, engine spec
+sites, German sources (Laderrad, Schaufeln), Commons photographs:
+
+| Variant | Impeller | Vanes | Source | Status |
+|---|---|---|---|---|
+| `allison-c` (V-1710-33, C series) | 9.5 in | 15 | "Supercharging the Allison V-1710" (a single article copy) [S11] | found, one source |
+| `allison-f`, `allison-turbo` (F series and turbo engines' gear stage) | 10.25 in | 15 | Warbirds Resource Group's V-1710 specifications; a museum fact sheet [S11] | found |
+| `bmw801` (its cooling fan, not the supercharger) | fan at 1.72 x crank | 12 fan blades | `design/sound_engines.md` [17] | found |
+| `jumo-211` | the 211F's shrouded impeller, tested by NACA (ARR E5B03, 1945) | in the report, not read: the copy online is a scan with no text layer | [S17] | to read |
+| `merlin-*` (single-stage 10.25 in on the XX; two-stage 11.5 or 12 in and 10.1 in) | diameters only | not found | Packard test data and forum figures [S20] | not found |
+| GE turbos (P-38's B series, P-47's C-23 and CH-5) | rated turbine speed 21,300-24,000 rpm (B series) | not found | a forum post quoting GE data [S16] | speeds only |
+| `bmw6` | no supercharger | none | [9] | no whine |
+| every other variant (Kestrel, Mercury, Hercules, Sabre, Jumo 210 and 213, DB 600-605 and 603, BMW 801, Wasp, Twin Wasp, Cyclone, Double Wasp) | | not found | | not found |
+
+So only the Allisons' whines can be computed from a found count now. The rest stay unbuilt while
+the research continues (decided 17); where their pitch comes from if no count turns up is New
+questions, 3. The Allison's at 3,000 rpm: 3,000 x gear (8.8 *nc*) x 15 / 60, about 6.6 kHz.
+
+### Props and tip speed
+
+The prop's sound depends on how fast its tips move: rotational tip speed = pi x diameter x prop rpm
+/ 60. Near the speed of sound (about 340 m/s) the higher blade-pass harmonics grow fast: the rasp.
+Each plane and prop step gets its researched diameter as a hidden figure in the sound data only,
+never an in-game stat (decided 9). The research is still to do; the figures below are from memory
+*nc*:
+
+| Plane | Prop | Prop rpm | Tip speed | Tip Mach |
+|---|---|---|---|---|
+| p26a, p12e (Wasp, direct) | 2-blade, about 2.7 m | 2,250 | 318 m/s | 0.94 |
+| Harvard (same R-1340, R9) | 2-blade, 2.74 m | 2,250 | 323 m/s | 0.95 |
+| he51b, ar65e (BMW VI 7.3Z, direct) | 2-blade, about 3.2 m | 1,700 | 285 m/s | 0.84 |
+| spitfire1 (Merlin III, 0.477) | 3-blade, 3.28 m | 1,431 | 246 m/s | 0.72 |
+| p51d (V-1650-7, 0.479) | 4-blade, 3.40 m | 1,437 | 256 m/s | 0.75 |
+| p47d (R-2800, 0.5) | 4-blade, 3.96 m | 1,350 | 280 m/s | 0.82 |
+| tempest5 (Sabre IIA, 0.274) | 4-blade, 4.27 m | 1,014 | 227 m/s | 0.66 |
+
+So the direct-drive 2-blades (the P-12, P-26, He 51 and Ar 65) would rasp as the Harvard does;
+on those four the rasp is **kept softened**, as pre.6's warm rework has it (decided 18): their
+upper blade-pass harmonics are held below what their tip Mach gives. The Sabre's big slow prop is
+the quietest. Forward speed adds to the tips' speed (the helical tip Mach),
+so the rasp grows in a fast dive.
+
+## Recordings
+
+All free-licence, from Wikimedia Commons, kept in `../WingsOfFreedom-references/sound/`: R1-R15 in
+the family folders (`design/sound_engines.md`, Recordings), N1-N10 new in `dl-2026-12-20/`, each in
+its own folder with its source, licence and author in `source.txt`.
+
+| # | Recording | Licence, author | Aircraft and engine | Conditions | Used for |
+|---|---|---|---|---|---|
+| R1 | hurricane12a-spitfire5c-paine-2010 | CC0, John Veit | Hurricane XIIA (Packard Merlin 29), Spitfire Vc | start, taxi 41-45 s (1,550 rpm), clipped | 3, 5 |
+| R2 | spitfire-halton-2011 | CC BY-SA 3.0, LouiseBrown1981 | a Spitfire, mark unknown | distant pass | 2, 5 |
+| R3 | p51d-x3-paine-2010 | CC0, John Veit | P-51D (V-1650-7) | run-up, clipped | 8 |
+| R4 | merlin66-startup-temora | CC BY-SA 3.0, Peter Ellis | Merlin 66 | start, idle 1,200 rpm, cut above 3.5 kHz | 6, 8 |
+| R5 | bf109e3-fw190a5-paine-2011 | CC0, John Veit | Bf 109 E-3 (DB 601A), Fw 190 A-5 (BMW 801D-2) | ground runs 1,405 and 1,220 rpm | 18, 22 |
+| R6 | p47d-bf109e3-paine-2009 | CC0, John Veit | P-47D (R-2800), Bf 109 E-3 | P-47 idling | 33 |
+| R7 | p40c-spitfire-paine-2010 | CC0, John Veit | P-40C (V-1710-33) | ground run 1,430 rpm, idle 770, clipped | 28, 29 |
+| R8 | p38l-b25-hahnweide-2011 | CC BY 3.0, LEJ.approach/dvldi | P-38L (V-1710 turbo) | display passes | 30 |
+| R9 | harvard4-n7757-zero-replica | CC BY-SA 4.0, Cody Logan | Harvard IV (R-1340, direct) | in flight, 11.6 s | 23 |
+| R10 | f4u4-hahnweide-2013 | CC BY 3.0, LEJ.approach/dvldi | F4U-4 (R-2800-18W) | display pass, about 2,770 rpm | 31, 32 |
+| R11 | f7f-f8f-paine-2012 | CC0, John Veit | F7F-3, F8F-2A (R-2800) | take-off | 31 |
+| R12 | b17-b25-paine-2011 | CC0, John Veit | B-17G (R-1820-97) | start, take-off (props lead) | 26, 27 |
+| R13 | i16-ash62-paine-2011 | CC0, John Veit | I-16 (ASh-62, the Cyclone's descendant) | idle 660 rpm | 26, 27 |
+| R14 | bf109-dfwme-hahnweide-2011 | CC BY 3.0, LEJ.approach/dvldi | Bf 109 D-FWME (DB 605 *nc*) | display pass, about 2,230 rpm | 19 |
+| R15 | f22-demo-avalon-2025 | public domain, US Air Force | F-22 | music bed under it: not clean | 34 (shape only) |
+| N1 | spitfire16-hahnweide-2011 | CC BY 3.0, LEJ.approach/dvldi | Spitfire XVI G-MXVI (Packard Merlin 266, the 66's US build *nc*) | start, run-up, display, 160 s, not clipped, cut above 7.5 kHz; **run-up at 120-126 s, 2,630 rpm**: the cleanest V12 near rated | 8 (anchor) |
+| N2 | spitfires-paine-2011 | CC0, John Veit | two Spitfires, marks not given | loud and close, windy (centre 2.5-3.5 kHz), firing lines weak | 2, 5, 8 (rough) |
+| N3 | a6m3-p51d-paine-2012 | CC0, John Veit | P-51D (V-1650-7), A6M3 | start-up and fly-by; scanned: close and windy (centre 5.7-5.9 kHz), no steady firing line above +17 dB | not an anchor |
+| N4 | p47-p51-fw190-paine-2012 | CC0, John Veit | P-47D, P-51, Fw 190 A-5 | start-up and fly-by; scanned: windy (centre 1.7-4 kHz), lines at 41-54 Hz only (+16 to +21 dB) | not an anchor |
+| N5 | p47-il2-paine-2012 | CC0, John Veit | P-47D, Il-2M3 | ground run at 8-18 s, its line at 152-171 Hz; which plane isn't known | to identify |
+| N6 | b25-paine-2011 | CC0 | B-25 (R-2600, a two-row Cyclone, not in the game) | start-up and fly-by; not analysed (no roster engine) | two-row radials (shape) |
+| N7 | a1-skyraider-paine-2011 | CC0, John Veit | AD-4 (R-3350, 18 cylinders, not in the game) | start-up and fly-by; not analysed (no roster engine) | 18-cylinder radials (shape) |
+| N8 | r3350-startup-lelystad | CC BY-SA 3.0, Felix Stember | Constellation engine 4 (R-3350) | start-up, 17 s | starts (shape) |
+| N9 | ford-trimotor-eaa | CC BY-SA 3.0, Alexf | Ford Trimotor NC8407 (nine-cylinder radials *nc*) | recorded alongside | nines (shape) |
+| N10 | cessna-crane-engine | CC BY-SA 4.0, Cantons-de-l'Est | Cessna Crane's engine, museum | engine run | small radial (shape) |
+
+- **Still to get:** "P-51 (F-AZSB) at Hahnweide Air Show 2013" (CC BY 3.0, 165 MB; the download
+  failed). Commons' search refused most queries for being busy, so more may be found later.
+- **Not used:** "Merlin24 XX.ogv" (a Merlin 24 and XX ground-running, exactly variant 3) and
+  "Bf109g10.ogv" (a DB 605 Bf 109 G-10 displaying) are GFDL only, which the owner's rule 10 rules
+  out.
+- **No recording at all:** variants 1, 2 (R2's mark is unknown), 4, 7, 9-17, 20, 21, 24, 25,
+  34 (a clean one). They're derived from a sibling with a recording and the spec differences: the Kestrel
+  from the Merlin (smaller, 0.553 gear, 2-blade); the Mercury from the I-16 and the Harvard (a nine
+  with a collector ring); the Hercules from the 14-cylinder BMW 801 with no valve gear; the Sabre
+  from first principles and its spec (H-24 pairs, sleeve valves, slow big prop); the BMW VI, Jumo
+  and DB 600/603 from the DB 601 and DB 605 with their sizes, rpm and gears; the R-1830 from the
+  R-2800 and the BMW 801.
+
+## What the recordings show
+
+Every recording was measured over a steady window against pre.6's recipe rendered at the same rpm
+(the scratch analysis behind this doc, to be built into `--ref-sheet`'s numbers: Build plan, step
+1). The measures:
+
+- **Pulse:** how far the firing line stands above its neighbours in the envelope's spectrum (the
+  envelope being the 100-4,000 Hz band's loudness over time). High = a steady, pitched beat.
+- **r(T):** how alike one firing interval is to the next (the envelope's correlation at one firing
+  period; 1 is identical).
+- **Wander:** how much the firing frequency drifts in half-second steps.
+- **Comb:** the envelope's lines at every half order (firing / cylinders x k): an engine whose
+  cylinders differ has them; a perfect one only has the firing line.
+- **Centre, >2k, slope:** the spectrum's centre, its share above 2 kHz, and its fall per octave
+  above the firing.
+- **Kurtosis:** how spiky the waveform is (3 is noise-like; higher is clicky).
+- **Roughness:** how deeply the 2 kHz and 4 kHz bands are chopped at 20-300 Hz (a rasp or buzz).
+
+| Recording (rpm) | Pulse | r(T) | Wander | Comb | Centre | >2k | Slope | Kurt | Rough 2k/4k |
+|---|---|---|---|---|---|---|---|---|---|
+| R1 Hurricane XIIA taxi (1,550) | +11 | -0.10 | 2.4% | 3.8 | 3,062* | -4.1* | +2.3* | 1.9* | 0.56/0.44 |
+| pre.6 merlin (1,550) | +29 | 0.54 | 0 | 1.8 | 290 | -32.3 | -9.9 | 5.5 | 0.83/0.91 |
+| N1 Spitfire XVI run-up (2,630) | +7 | 0.02 | 4.2% | 2.4 | 467 | -24.3 | -9.8 | 3.3 | 0.83/0.55 |
+| pre.6 merlin-2stage (2,480) | +28 | 0.19 | 0 | 4.4 | 423 | -19.8 | -8.2 | 4.5 | 0.59/0.74 |
+| R4 Merlin 66 idle (1,200) | +6 | 0.14 | 4.3% | 2.5 | 187 | -20.0 | -4.0 | 3.1 | 0.83/0.93 |
+| pre.6 merlin-2stage (1,200) | +30 | 0.65 | 0 | 1.9 | 244 | -35.9 | -9.5 | 6.4 | 1.01/1.16 |
+| R5 Bf 109 E-3 run (1,405) | +18 | 0.00 | 0.7% | 4.3 | 396 | -13.1 | -1.6 | 1.7 | 0.65/0.56 |
+| pre.6 db60x (1,405) | +30 | 0.58 | 0 | 2.3 | 285 | -31.7 | -9.8 | 5.6 | 0.86/0.93 |
+| R14 Bf 109 pass (2,230) | +13 | 0.10 | 0.3% | 2.5 | 408 | -24.2 | -8.1 | 3.2 | 0.68/0.62 |
+| pre.6 db60x (2,230) | +27 | 0.21 | 0 | 4.1 | 393 | -21.9 | -9.0 | 4.2 | 0.70/0.74 |
+| R7 P-40C run (1,430) | +18 | -0.01 | 0.4% | 5.4 | 4,043* | -2.8* | +1.7* | 2.2* | 0.51/0.43 |
+| pre.6 allison (1,430) | +25 | 0.42 | 0.3% | 2.5 | 256 | -38.0 | -11.7 | 4.0 | 0.71/0.64 |
+| R5 Fw 190 A-5 run (1,220) | +10 | 0.02 | 2.6% | 3.5 | 5,565* | -1.4* | +2.7* | 2.7* | 0.54/0.40 |
+| pre.6 bmw801 (1,220) | +25 | 0.33 | 0 | 2.6 | 340 | -32.8 | -9.8 | 3.5 | 0.59/0.67 |
+| R10 F4U-4 pass (2,770) | +9 | 0.02 | 3.3% | 2.9 | 809 | -11.6 | -5.2 | 3.4 | 0.51/0.48 |
+| pre.6 double-wasp (2,770) | +19 | -0.13 | 0.1% | 3.5 | 415 | -19.4 | -10.9 | 2.7 | 0.47/0.47 |
+| R8 P-38 pass (about 2,780) | +8 | 0.10 | 4.8% | 3.7 | 727 | -16.7 | -6.8 | 3.4 | 0.72/0.66 |
+| pre.6 allison-turbo (2,780) | +14 | -0.09 | 2.7% | 3.4 | 364 | -19.6 | -6.6 | 3.1 | 0.49/0.57 |
+| R9 Harvard pass (2,250) | +14 | 0.09 | 2.5% | 2.6 | 544 | -15.2 | -3.5 | 3.4 | 0.64/0.49 |
+| pre.6 wasp (2,250) | +25 | 0.32 | 0 | 4.0 | 283 | -25.8 | -9.2 | 3.1 | 0.76/0.78 |
+| R13 I-16 idle (660) | +13 | 0.03 | 2.6% | 2.6 | 1,774* | -4.1* | +2.0* | 3.0 | 0.67/0.58 |
+| pre.6 cyclone (660) | +20 | 0.27 | 0 | 1.9 | 128 | -45.0 | -11.9 | 3.4 | 0.88/1.20 |
+
+\* Clipped or windy close recordings: their brightness isn't the engine's.
+
+What it shows:
+
+1. **Real engines are far less periodic than pre.6.** Their firing line stands 6-18 dB above its
+   neighbours, pre.6's 14-30 (6-24 dB more than its matched recording's); one firing interval is
+   barely like the next (r(T) -0.10 to 0.17, against pre.6's 0.19-0.65 at ground-run rpm). Each
+   pulse's timing spreads about a quarter of an interval in every recording (0.21-0.25), against
+   0.07-0.16 in pre.6's V12s and BMW 801 (0.17-0.23 in its radials and twin).
+2. **Real engines wander:** 0.3-4.8% in half a second, pre.6 none (0.00%, except the P-38's twin
+   beat).
+3. **The V12s repeat per half turn, not per firing.** On every V12 ground run the envelope's
+   strongest lines after the firing are at every second crank order (k = 4, 8, 12, 16, 20 in
+   twelfths of the firing): the Hurricane 21, 7, 11, 8, 10 dB, the DB 601 23, 12, 18, 16, 11, the
+   P-40C 18, 9, 18, 12, 13; on the Spitfire XVI's run-up the k = 4 line (twice the crank speed) is
+   16 dB *stronger* than the firing line itself. On the ground runs (R1, R5, R7) the envelope
+   correlates better at half a cycle and a whole cycle (0.24-0.43) than at one firing (about 0). So something about groups of three
+   firings repeats each half turn; the cause isn't established (stack grouping, crank-throw pairs,
+   mixture distribution are candidates). pre.6 has only the firing line and its half-rate voice
+   (k = 6), everything else 22-28 dB down.
+4. **The half orders are a comb, not one line.** The Spitfire XVI's run-up shows lines every
+   22 Hz (2,630 / 120) from 50 to 500 Hz; the 109's pass and the Harvard's the same at 19 Hz.
+   `design/sound_engines.md`'s "the strongest line is often half the firing" holds on some passes
+   (F4U-4, Halton), but a single half-rate voice is not what's there.
+5. **The spectrum is a broad hump, not lines.** The Spitfire XVI near rated: the firing line on
+   top (250 Hz band at -3 dB), a plateau from 600 Hz to 1.3 kHz (-11 to -16 dB), falling 10 dB an
+   octave above. Passes: centre 400-800 Hz, falling 3.5-8 dB an octave. pre.6 has isolated peaks
+   (its oscillators' harmonics, such as 79, 157 and 315 Hz) with gaps between. Near full rpm its
+   top is about the clean recordings' (above 2 kHz -19.8 dB against the Spitfire XVI's -24.3,
+   -21.9 against the 109 pass's -24.2); at ground-run rpm its centre is 130-340 Hz, with 16-41 dB
+   less above 2 kHz than the close (partly windy) recordings and 10 dB less than the Harvard's pass.
+6. **Radials are smoother:** the BMW 801, the R-2800 idle and the B-17 have weak firing lines
+   (+5 to +10) and little comb (1.5-3.5 dB); the nines (I-16, Harvard) more (13-16 dB at their
+   strongest half order).
+7. **At take-off the prop leads** (the B-17's blade-pass, R12), and the turbo P-38's pass is a
+   broad flat hump with a weak firing line (+8): its muffled exhaust.
+8. **The recordings' tops can't be trusted:** the Paine Field ground runs are clipped and windy,
+   several videos are cut above 3.5-8 kHz. Shape below 2 kHz, timing and the comb are trusted;
+   brightness only from the unclipped passes and N1.
+
+## Why pre.6 isn't real, and why it's harsh
+
+In plain words:
+
+1. **It's a machine-perfect drone.** Every firing pulse comes exactly on time and almost the same
+   size, at an exactly steady rpm. A real engine's pulses are each a little early or late and
+   bigger or smaller, and its rpm drifts. That perfection makes pre.6's firing a steady, buzzing
+   pitch (a pulse line 6-24 dB stronger than its matched recording's): the main thing that reads
+   as synthetic.
+2. **The cylinders aren't there.** A real engine's rhythm repeats once a turn or a cycle, because
+   each cylinder and each exhaust stack is a little different and sits at its own place (item 3
+   above); pre.6 repeats every firing, with one extra oscillator at half the rate. So it has the
+   right note but not the engine's lope.
+3. **What's harsh is most likely a buzz, not brightness.** Near full rpm pre.6's top is about as
+   dark as the clean recordings', and darker at lower rpm (item 5 above). But what's up there is
+   chopped in time with the firing (roughness 0.83-1.2 at 2-4 kHz on the Merlins, DB 601 and
+   Cyclone at ground-run rpm, against 0.4-0.7 in most recordings and 0.83-0.93 in the idling
+   Merlin 66), and it's mostly tones (spectral flatness above 1 kHz -6 to -13 dB, against -0.1 to
+   -8 in all but the distant Halton pass and N1's cut run-up). A tone that buzzes 100-300 times a
+   second is a rasp, and the warm rework's lower cut made it duller, not smoother. Its waveform is
+   spiky too (kurtosis 3.5-6.4 at ground-run rpm, against 1.7-3.4): the narrow-duty squares and
+   quick bark attacks click. The owner hears all three (decided 15): **a steady buzzy pitch**
+   (item 1), **rasp or grit** (this item), and **too loud or piercing** (its level and the
+   clicks), so validation checks each (Validation).
+4. **Lines instead of a body.** pre.6's spectrum is its oscillators' harmonics with gaps between;
+   a real engine's is a broad hump shaped by its pipes, with the firing line on top.
+5. **The prop is a triangle wave.** A real prop makes a series of blade-pass harmonics whose
+   strength depends on its tip speed and on where you stand, plus broad blade noise; strongest to
+   the side, weak straight ahead and behind.
+6. **It sounds the same from everywhere.** A real plane approaching is prop and supercharger,
+   alongside it's exhaust bark, going away it's exhaust roar.
+7. **The throttle only slides the pitch.** On a real plane with a constant-speed prop the rpm
+   hardly moves in combat; the throttle changes the boost, so loudness and roughness change while
+   the note stays (decided 4: the model does this).
+8. **The Sabre's note is an octave too high** (paired firing, above).
+
+## The model
+
+One engine model per engine (a twin has two), rendering 48 kHz samples, integer-only like the rest
+of the synth. It's built from physical parts, each driven by the variant's spec and the plane's row,
+so the sound follows from the data, with a few tuned numbers per variant fitted to the recordings.
+
+    crank clock -> firing events -> each cylinder's exhaust pulse -> its outlet (stack, pair,
+    collector, shroud, turbo) with its arrival delay and gain for where the listener is
+    -> outlet group resonators (stub / pipe / collector) -> exhaust sum
+    + pulse-carried flow noise + afterfire
+    + mechanical (valve gear, reduction gear) + supercharger / fan / turbo whine
+    + prop (blade-pass harmonics by tip Mach and angle, broadband blade noise)
+    -> each part's gain for the listener's angle -> one sample -> the mixer (distance, pan,
+       Doppler, muffles, Sound Mode, type volume) as now
+
+### Crank clock, rpm and load
+
+- **A 32-bit phase over the cycle** (720 degrees: two turns); each sample adds rpm / 120 / 48,000
+  of it. The rpm (below) is multiplied by a slow **wander**: a smoothed random walk (0.3-2 Hz,
+  depth per variant: 0.3-5% measured), plus a governor hunt on constant-speed props.
+- **Rpm and load follow the throttle as on the real planes** (decided 4):
+  - **Constant-speed props** (every other plane; but see New questions, 7): opening the throttle
+    takes the rpm up to
+    near its rating within about a second (the governor) and it stays there; the throttle sets the
+    **load** (boost), which sets loudness and roughness. Closed, it falls to idle. In a steep dive
+    the rpm **overspeeds slightly** (a few per cent at the highest dive speeds). Start values,
+    tuned by ear: governed from 15% throttle, overspeed up to 4%.
+  - **Fixed props** (the P-12, P-26, He 51 and Ar 65): the rpm keeps following the throttle, as
+    now (500 to rated), and the load with it.
+- **Load** (0..1) is the second input beside rpm: how hard the engine works. It sets the pulses'
+  size and sharpness, the flow noise and the supercharger's level.
+
+### Firing events
+
+- **Each event** is a crank angle and a cylinder (from the firing order and layout; even unless
+  the spec gives angles, as the Sabre's pairs do). When the phase passes an event, the cylinder
+  fires.
+- **Each firing's size** = load x the cylinder's **trim** (a fixed per-cylinder offset, a few dB,
+  fitted to the recordings' comb) x (1 + a random **jitter**, about 15-35%, measured pulse CV
+  0.17-0.37). Its **timing** gets a random shift (the recordings' quarter-interval spread is mostly
+  this plus the outlets' delays). At idle and low load: larger jitter and rare misfires.
+- **Afterfire, noticeable** (decided 5): after a throttle chop and in a dive with the throttle
+  back, random late pops and crackle (a Merlin's), clearly heard but not every pulse: start value
+  a pop every few tenths of a second for a second or two after a chop, tuned by ear.
+
+### The exhaust pulse
+
+- **Shape:** when an exhaust valve opens, gas rushes out: the sound radiated is the rate of change
+  of that flow, a sharp positive spike (0.2-0.5 ms rise), a decay (1-3 ms, longer at low rpm) and a
+  shallower negative dip. A table per variant and rpm band, rebuilt at control rate (every 256
+  samples) from three spec numbers (rise, decay, dip), each event scaled into it. Sleeve-valve
+  engines (Hercules, Sabre) open more gradually: a softer rise.
+- **Flow noise:** each pulse carries a burst of turbulent noise, decaying slower than the pressure
+  spike, band-shaped by the outlet. Its share against the clean pulse is the bark's grain, and
+  what keeps the top from buzzing (item 3 above).
+
+### Outlets and where the listener is
+
+- **Each cylinder feeds an outlet** given by the exhaust layout: a stub (one cylinder), a pair
+  (two cylinders: early Merlins, the Sabre's stacks), a group (the Fw 190's four), a collector
+  ring with one or two tail pipes (radials), a shroud (the Mosquito), a turbo (the P-38 and P-47).
+- **Each outlet has a place** on the plane (metres: along the nose, side, height, from the spec's
+  outlet line). At control rate the model takes the listener's direction in the plane's frame and
+  gives each outlet an **arrival delay** (path difference over the speed of sound: up to about
+  2.5 ms across a row of stubs, close to a firing interval at full rpm) and a **gain** (the
+  fuselage shields the far side, more at high frequencies). So a row of stubs heard from ahead
+  doesn't beat evenly, and one heard abeam puts its near bank first: the uneven rhythm changes as a
+  plane flies past.
+- **Outlets add into groups** (left, right, under, collector) so the resonators below run per
+  group, not per stack: sound adds linearly, so this is exact for stacks of the same shape.
+
+### Resonators
+
+- **Stubs and stacks:** a few band-pass resonators per group (two-pole state-variable filters,
+  as the synth's), one at the stub's quarter-wave (hot gas about 600 m/s: a 0.3 m stub rings near
+  500 Hz) and two or three formants from the spec, fitted to the recordings' hump.
+- **Pipes, collector rings and shrouds:** a delay-line waveguide (a comb with a damping low-pass
+  in its loop), its length from the pipe's: a ring's long path smooths and colours the pulses (the
+  radials' softer firing line); a shroud adds a low-pass and a longer pipe (muffled).
+- **Turbos:** the exhaust goes through the turbine first: a strong low-pass and a lower level on
+  the bark (`design/sound_engines.md`'s Allison turbo quotes), plus the turbo's whine.
+
+### Mechanical
+
+- **Valve gear:** small ticks at the cam's events (poppet-valve engines), louder ahead of the
+  engine; none on sleeve valves (the Beaufighter's quieter front: [7]).
+- **Reduction gear:** an optional quiet gear-mesh whine at prop rpm x teeth (teeth not found:
+  off unless tuned).
+
+### Supercharger, fan and turbo
+
+- **Supercharger whine:** a tone at crank rpm x gear x vanes / 60 with a little jitter, one per
+  stage, its level growing with load. **By rpm only** (decided 12): no gear change with height,
+  no fluid-coupling slip by height (the DB 60x), no turbo spooling with height; a two-speed
+  supercharger whines in one fixed gear (which: New questions, 4). Built only where the vane count
+  is found (decided 17, Superchargers above).
+- **The BMW 801's fan:** 12 blades at 1.72 x crank speed: 929 Hz at 2,700 rpm [17], heard ahead.
+- **Turbo whine:** the turbine's blade-pass, its speed following rpm and load only (decided 12; up
+  to the B series' rated 21,300-24,000 rpm [S16]), heard from the turbo's outlet (the P-47's rear
+  fuselage, the P-38's booms). Its blade count isn't found, so it waits as the superchargers do.
+
+### The prop
+
+- **Blade-pass harmonics** (prop rpm x blades / 60 and its multiples, up to 12): each harmonic's
+  level from the helical tip Mach (rotation and forward speed) and the listener's angle to the
+  prop's axis, after Gutin's classic prop-noise result in a simple fitted form: the harmonics
+  strongest a little behind the prop's plane and weak on the axis; the higher harmonics grow fast
+  as the tips near Mach 1 (the rasp; kept softened on the P-12, P-26, He 51 and Ar 65, decided
+  18). Built as a one-cycle table at control rate (12 harmonics), read at the blade-pass: cheap.
+- **Blade noise:** band-passed noise swelling once per blade-pass (the prop's whoosh), off-axis
+  most.
+
+### Twins
+
+Each engine its own model: its own random seed and wander, a fixed slight rpm detune
+(`sound.twin_detune`, kept: decided 19), and its place (left and right nacelles) giving its own delays and
+pan. The two add as they would in air; the fixed 1/sqrt(2) twin gain goes.
+
+### Position, flyby and Sound Mode
+
+- **Each part has a pattern, on every heard plane** (decided 11), by the listener's angle around
+  the plane: the prop (strong to the
+  side, weak ahead and behind), the exhausts (to the side and behind; masked ahead), the intake
+  and supercharger whine (ahead), the turbo (behind and above). Gains per part, smoothed at
+  control rate. The mixer's distance, pan and Doppler (`core/sound_space`, sound speed
+  488 u/s, Doppler factor 0.5) stay as they are; the model takes the Doppler as a time scale on
+  its rpm and resonators, as `EngineTune` does now.
+- **A flyby:** approaching, prop and whine, higher (Doppler); abeam, the exhaust bark at its
+  loudest and roughest; going away, lower, the exhaust's roar and crackle, less prop.
+- **Your own engine** (Sound Mode): in SIMULATION from the cockpit, behind the engine, both banks'
+  stubs ahead either side, in the prop's near field (a fixed cockpit pattern per variant, not the
+  far-field rule), then the canopy muffles as now; in ARCADE **from the chase view, behind**
+  (decided 10): the plane's pattern from behind, exhaust and roar, less prop. The canopy and
+  open-cockpit muffles, `sound.own_engine` and the outside muffle stay.
+
+### The jet
+
+The F119 (two-spool afterburning turbofan, bypass 0.30, counter-rotating spools [26]):
+
+- **Jet mixing noise:** broadband, peaked (a Strouhal number of about 0.2 x jet speed / nozzle
+  width: about 120-180 Hz for 600-900 m/s through a nozzle about a metre across *nc*), falling
+  either side, loudest behind at about 140 degrees from the nose.
+- **Fan and compressor tones:** the fan's blade-pass (several kHz) ahead; with supersonic fan tips
+  at high power, the "buzz-saw" tones at multiples of the fan shaft's speed, ahead.
+- **Core noise:** a low combustion rumble; turbine tones faint, behind.
+- **Afterburner above 95% throttle** (decided 13): more and lower roar, and crackle: sparse sharp
+  positive pulses (a heavily skewed waveform) heard behind.
+- **Real spool lag** (decided 13): the fan's speed follows the throttle over a few seconds, so the
+  sound swells after the throttle moves.
+- Blade counts and spool speeds aren't public: generic values, tuned by ear against a clean
+  recording when one is found (R15 has a music bed).
+
+### Integer-only and the audio thread
+
+- **Integer-only** (`src/core/CLAUDE.md`): Q16 fixed point, the synth's sine table, xorshift noise
+  and filters; control-rate maths (delays, gains, filter coefficients, the prop table, the pulse
+  table) uses integer approximations as the synth's `pow_q16` does. No float, `sin`, `exp` or
+  `pow`.
+- **The audio thread:** the engine models are preallocated in the mixer (one pool: two per engine
+  voice slot, `kEngineSlots` x 2), each with fixed-size delay lines and pulse queues (about 8 KB an
+  engine, about 0.5 MB for the pool). A variant's compiled spec is immutable; the game thread
+  builds a new one on a reload and hands it over through the command ring, and frees the old one
+  only after the mixer has let go of it. No allocation, locks or freeing in `Mixer::mix`.
+
+## Cost and levels of detail
+
+- **pre.6, measured** (a 3.8 GHz Xeon W-2235, the recipe's continuous voice): 0.59% of one core
+  for a single engine, 0.66% for the two-stage Merlin, 1.22% for the Bf 110's twin, 0.98% for the
+  F-22's. The busiest default (your own plus 8 heard, all twins) is about 11%.
+- **The model, measured as a scratch prototype** (12 cylinders, events with per-outlet delays and
+  jitter, two groups of 4 resonators and a waveguide, flow noise, two whines, a 12-harmonic prop
+  and blade noise): **0.20-0.29% of one core per engine**, the same per engine for 1, 2, 9 and 18
+  engines.
+- **Budget:** 0.5% per engine at full detail (room for the patterns, mechanics, afterfire, turbo),
+  with levels of detail by distance and loudness:
+
+  | Level | When | What's dropped | Budget |
+  |---|---|---|---|
+  | Full | your own engines and the 2 nearest heard planes | nothing | 0.5% |
+  | Middle | up to 1,500 u *nc* | one resonator group per side merged, 6 prop harmonics, no valve ticks | 0.2% |
+  | Far | beyond | no per-outlet delays (one event stream), one resonator, no blade noise; the parts' angle patterns stay (decided 11: every heard plane) | 0.08% |
+
+- **The worst case:** your own twin plus 8 heard twins = 18 engines: 6 full (3%) + 4 middle
+  (0.8%) + 8 far (0.6%), about **4.5% of one core**, against pre.6's 11%. At the setting's maximum
+  of 32 heard planes (66 engines), about 9%. Levels change smoothly (a short crossfade of the
+  dropped parts), never mid-pulse.
+
+## Determinism and golden hashes
+
+- Integer-only, so a spec and its inputs give the same samples on MSVC and GCC. Each engine's
+  random seed comes from its variant, its engine (left or right) and its voice, never the clock.
+- **New golden hashes** pin the model: three variants (`merlin-iii`, `bmw801`, `jet-f119`) each at
+  idle, cruise and full, for one second, at a fixed listener angle. The existing five synth hashes
+  don't move: the recipes stay as the fallback (decided 2) and the model is new code beside the
+  synth.
+
+## The spec files
+
+- **Where:** `assets/sound/engines/<variant>.txt`, one per variant (34). A file of the same name in
+  `custom/sound/engines/` wins, as recipes do. Read by the front end, parsed in `src/core`
+  (`core/engine_spec.*`, pure). Mistakes are logged by line number and the file is left out: the
+  variant falls back to its family's recipe (decided 2). They aren't listed on the sound board
+  (decided 20). Live reload as recipes: the sound board picks up a changed file.
+- **The game's table** (`core/engine_sound.cpp`) keeps every row (plane, step, engine name, rated
+  rpm, blades, reduction) and gains the variant's id (beside the family, which names the fallback
+  recipe), the prop's diameter (sound only, decided 9) and whether the prop is fixed or
+  constant-speed (decided 4). A missing spec for a row's variant fails a test, as a missing row
+  does now. The Spitfire IX's step 0 reduction becomes 0.420 (decided 8).
+
+An example (values for the shape, not tuned):
+
+    # Merlin 66: two-stage, two-speed. Spitfire IX steps 1 and 3, P-51B and D (V-1650-7).
+    name MERLIN 66
+    layout vee 12 60
+    order 1A 6B 4A 3B 2A 5B 6A 1B 3A 4B 5A 2B
+    rpm idle 600
+    # no vanes yet: no whine until the Merlin's count is found (decided 17)
+    supercharger 2 gears 5.79 7.06 level -28
+    outlets stubs 6 side spacing 0.15 from 0.6 height 0.3
+    pulse rise 0.3 decay 1.2 dip 0.4
+    stub 0.12
+    formant 220 2 -4
+    formant 900 1.5 -10
+    formant 2000 1.2 -18
+    flow 0.4
+    jitter 0.25 timing 0.03 wander 0.03 1.0
+    trim 0 -1 1 0 -2 1 0 1 -1 0 2 -1
+    valves 0.3
+    afterfire 0.3
+
+    # Merlin 72: the Mosquito's shrouded exhausts.
+    like merlin-61
+    name MERLIN 72
+    outlets shroud 2 side length 1.2
+
+The keys: `name`, `like`, `layout` (vee, inverted-vee, radial ROWS, h; cylinders; bank angle),
+`order`, `angles` (explicit event angles, the Sabre's pairs), `rpm idle`, `supercharger` (stages,
+gears, vanes, level; with no `vanes` it has no whine), `fan` (blades, ratio, level), `turbo` (blades, level, muffle), `outlets`
+(stubs, pairs, groups, ring, shroud, turbo; count, sides, places), `pulse`, `stub`, `pipe`,
+`formant` (Hz, Q, dB; repeated), `flow`, `jitter`, `trim` (dB per cylinder), `valves`, `gear`,
+`afterfire`, `cockpit` (the own-engine pattern), `highcut` (optional). Each has a range; unknown
+keys and out-of-range values are mistakes by line.
+
+### What happens to the recipe parts
+
+- **`kind`:** the model's output is an engine sound: it plays at the Engines type volume, as now
+  (Type volumes unchanged).
+- **`highcut`:** an optional spec line, scaled by `sound.engine_highcut` as now; with a real top
+  the model shouldn't need it (no default cut).
+- **Twins:** above; `sound.twin_detune` stays, the fixed twin gain goes.
+- **Sound Mode:** its settings and muffles stay; the own engine is heard from the cockpit or the
+  chase view (above).
+- **`sound.*` tuning:** the keys stay. New (proposed): `sound.engine_detail_near_u` and
+  `sound.engine_detail_far_u` (the levels' distances), bumping `kTuningFormat`.
+
+## Validation
+
+"Real" is checked in numbers against the recordings, then by the owner's ear.
+
+- **Step 1 builds the measures into the tools:** `--ref-sheet` and `--sound-sheet` write the
+  pulse prominence, r(T), r(half cycle), r(cycle), wander, the half-order comb, slope, kurtosis
+  and roughness to `numbers.txt`, so a recording and a render are measured by the same code.
+- **Each variant with a recording** is rendered at the recording's rpm (from its pulse) and
+  situation (ground run abeam, or a pass with Doppler), and must meet:
+
+  | Measure | Target |
+  |---|---|
+  | Firing line | within 1% of the rpm's prediction |
+  | Pulse prominence | no more than the recording's + 4 dB |
+  | r(T) | 0.25 or less; on V12s r(half cycle) or r(cycle) above r(T) |
+  | Comb | mean within 2 dB of the recording's; on V12s the k = 4, 8, 12, 16, 20 lines within 6 dB |
+  | Wander, timing spread | 0.5-5%; interval spread 0.18 or more |
+  | Spectrum | 1/3-octave bands 100 Hz-2 kHz within 6 dB of the recording's after matching level; centre within 30% (unclipped recordings) |
+  | Roughness at 2 and 4 kHz | no more than the recording's + 0.1 |
+  | Kurtosis, crest | 3.5 or less, 14 dB or less |
+  | Brightness (decided 14) | matched at close range to the close, clean recordings (N1's run-up first: a body to 1.3 kHz, falling about 10 dB an octave above); distance and the muffles darken it in the game |
+  | Loudness (decided 15: "too loud or piercing") | at the same type volume, no louder than pre.6 at full throttle (RMS), and its 2-5 kHz share no more than the clean recording's |
+
+- **Variants with no recording** (decided 16) are built from their specs and their nearest
+  recorded sibling, meet the measures that don't need one (r(T), wander, the comb's presence,
+  roughness, kurtosis, loudness) and are judged by the owner's ear.
+- **Flyby render:** the prop's harmonics at least 10 dB weaker straight ahead than abeam; the
+  exhaust's share largest abeam and behind.
+- **The owner's ear:** the anchors side by side with their recordings on the sound board, which
+  plays a reference recording beside the model (decided 20: local builds only, with the references
+  folder beside the repo; never shipped, and nothing of a recording is built into the game): Merlin 66 / N1 run-up, DB 601 / R5,
+  Allison / R7, BMW 801 / R5, R-2800 / R10, R-1340 / R9, a nine / R13. The owner's "real enough"
+  on these is the acceptance; then the whole roster in a test build.
+
+## Build plan
+
+Each step a test build the owner can listen to.
+
+1. **Measures in the tools** (`--ref-sheet`, `--sound-sheet` numbers). Nothing new to hear;
+   the numbers above are reproducible.
+2. **The core model, one engine:** crank clock, rpm and load (decided 4), events, pulses,
+   outlets, resonators, flow noise, afterfire, prop, from `merlin-iii` and `merlin-66` spec files,
+   with no supercharger whine until their vane counts are found (decided 17) and the Merlin III's
+   exhaust per New questions, 1; rendered by `--sound-sheet` at idle,
+   cruise, full and at N1's 2,630 rpm. **Hear:** a Merlin III and a Merlin 66 side by side, and the
+   66 against the Spitfire XVI run-up.
+3. **Position:** the patterns and outlet delays; the sheet renders a flyby (ahead, abeam, behind,
+   with Doppler) and the own-engine cockpit. **Hear:** a Spitfire flying past; your own engine
+   from the cockpit.
+4. **In the game:** the engine pool in the mixer (audio-thread rules), the variant id, prop
+   diameter and prop kind in the game's table (and the Spitfire IX's step 0 gear, decided 8), the
+   spec files' parsing, logging and reload, the recipe fallback, Sound Mode, twins; the sound
+   board's reference playback (local builds only, decided 20). **Hear:** the Merlins in flight,
+   and on the board beside their recordings.
+5. **The other V12s:** Kestrel, Allison (three), DB 600/601/605/603, Jumo (three), BMW VI; each
+   once its exhaust layout is confirmed (decided 6), the Allisons with their whines.
+6. **The radials:** Mercury, Wasp, Cyclone (two), Twin Wasp (two), Double Wasp (two), Hercules
+   (no valves), BMW 801 (fan, grouped outlets), the turbos; each once its exhaust layout is
+   confirmed (decided 6).
+7. **The Sabre and the jet.**
+8. **Levels of detail, cost check, golden hashes.** The recipes stay as the fallback (decided 2).
+   Whines are added engine by engine as their vane counts are found.
+
+**Branch** (decided 1): `feat/419-engine-model`, issue #419, stacked on `feat/407-engine-sounds`
+(PR #411). #411 may merge first with pre.6's engines, after the owner has listened. Each step is
+a test build; merge only on the owner's word, after listening.
+
+## Decided (the owner's answers, 2026-12-20)
+
+| # | Question | The owner's answer | In this spec |
+|---|---|---|---|
+| 1 | Where to build it | A new branch stacked on #411; #411 can merge first with pre.6's engines, after the owner has listened. | Build plan, Branch |
+| 2 | The old recipes | Kept as a fallback, used when a spec file is broken or missing. Not a menu option. | What changes; The spec files |
+| 3 | How many sounds | 32 variants accepted; rpm, boost and prop differences share a file. | The variants |
+| 4 | Throttle | Real constant-speed behaviour: rpm near rated once opened, the throttle sets loudness and roughness, slight overspeed in steep dives. The fixed-prop P-12, P-26, He 51 and Ar 65 keep rpm following the throttle. | Crank clock, rpm and load |
+| 5 | Afterfire | Noticeable: crackle on throttle chops and in dives. | Firing events |
+| 6 | Unconfirmed exhaust layouts | Confirm each first. | Exhausts: the confirmation pass |
+| 7 | The Mosquito FB.VI | Shrouded and muffled, as its model has it. | The table (4, 7) |
+| 8 | The Spitfire IX's gear | The manual's figure for the engine the plane has: 0.420 for a Merlin 61, 0.477 for the Merlin 63, 66, 70. | What the research adds |
+| 9 | Prop diameters | Researched per plane and prop step, a hidden figure in the sound data only, never an in-game stat. | Props and tip speed |
+| 10 | Own engine in ARCADE | From the chase view, behind. | Position, flyby and Sound Mode |
+| 11 | Angle effect (ahead, abeam, behind) | Every heard plane. | Position; Cost |
+| 12 | Altitude | Rpm only: no gear changes, coupling or turbo spool with height. | Supercharger, fan and turbo |
+| 13 | The jet | Afterburner above 95% throttle, with real spool lag (a few seconds). | The jet |
+| 14 | Brightness | Match close, clean recordings; distance and muffles darken it in the game. | Validation |
+| 15 | pre.6's harshness | A steady buzzy pitch, rasp or grit, too loud or piercing (all three). | Why pre.6 isn't real; Validation |
+| 16 | Engines with no recording | Built from specs plus the nearest recorded sibling, judged by the owner's ear. | Recordings; Validation |
+| 17 | Supercharger vane counts | Keep researching (manuals, cutaways) before the whines are built. | Superchargers: impeller vanes |
+| 18 | Prop tip rasp on the P-12, P-26, He 51, Ar 65 | Keep it softened. | Props and tip speed; The prop |
+| 19 | Twins | A fixed slight detune, as now. | Twins |
+| 20 | The sound board | Reference-recording playback beside the model, local builds only, never shipped. Spec mistakes are not listed on the board (still logged by line). | The spec files; Validation |
+| 21 | The Sabre | The real note: about 370 Hz at 3,700 rpm (paired firing). | What the research adds |
+
+## New questions
+
+From the second research pass (2026-12-20); the 21 above are settled.
+
+1. **Confirming an exhaust layout:** what counts as confirmed: a captioned period photograph, a
+   period manual or drawing, or two independent histories? And may step 2 build the Merlin III on
+   its "likely" three triple-ejector outlets a side (two histories and the kit trade agree), to be
+   changed if later evidence differs, or must it wait?
+2. **The Spitfire IX's step 0:** decided 8 gives its Merlin 61 the manual's 0.420. But the plane's
+   own source, A&AEE's trial of BF274 (the airframe the game's Spitfire IX is), records that
+   Merlin 61 with a 0.477 gear, and Merlin 61 IXs flew with both. Keep 0.420, or use BF274's 0.477
+   (prop beat 95 Hz at 3,000 rpm, against 84)?
+3. **Whines with no vane count:** only the Allison's count (15) was found. If none turns up for an
+   engine, should its supercharger whine (a) stay off, (b) take its pitch from a whine line
+   measured in its recording where one shows, or (c) use the nearest known engine's count?
+4. **Two-speed superchargers by rpm only:** whine always in the low (take-off) gear, or always in
+   the high gear?
+5. **The rev counter:** the sound's rpm will now act as a constant-speed prop (near rated once
+   opened, overspeeding in dives), while the dashboard's rev counter follows the throttle
+   (500-3,000). Should the rev counter show the same rpm as the sound (a dashboard and flight
+   change, the main session's), or stay as it is?
+6. **Fixed props in a dive:** a fixed-pitch prop's rpm also rises with airspeed. Should the P-12,
+   P-26, He 51 and Ar 65's rpm rise in a dive too, or follow the throttle only?
+7. **Other fixed or two-pitch props:** the game's own plane docs record more than the four named in
+   decided 4: the Bf 109B (the B-1's wooden fixed-pitch Schwarz; the later "B-2" variable pitch),
+   the Fury I and Gladiator I (wooden Watts two-blades), the Gauntlet II (a wooden Watts, then a
+   Fairey metal three-blade), and the Hurricane I's and Spitfire I's first aircraft (wooden Watts,
+   then de Havilland two-pitch, before constant-speed); the Heyford, Do 23G and B-6A also have
+   two-blade rows, not checked. The He 51B's doc says variable pitch. Which of these should follow
+   the throttle as the four do, and which act as constant-speed?
+
+## Still unconfirmed
+
+After the second pass (2026-12-20):
+
+- **Exhaust layouts:** likely: the Hurricane I and II, Spitfire I and V, P-40E, the Ju 87D's
+  stubs; not found: the Fury, Heyford, P-12E, P-26A, B-10B, B-6A, P-36A, the Ju 87D's count a
+  side, the Bf 109 V1's Kestrel, the Bf 109B's Jumo 210, the He 111B's DB 600, the Hercules', the
+  R-2800s' collectors, the P-38's and P-47's turbo ducting; from the game's plane docs only: the
+  Mercury's front collector ring, the BMW VI's, Jumo 213's, DB 601's and DB 605's six stubs a side.
+- **Firing orders:** the BMW VI (not found), the DB 600 and DB 605AS/DB/DC (likely as the DB 601
+  and 605), the Kestrel (likely as the Merlin and Buzzard), the Hercules and BMW 801 (a fourteen's
+  order assumed), the R-2800 (forum), the Sabre's (one source, S3).
+- **Supercharger vanes:** every variant but the Allisons; the Jumo 211F's count is in NACA ARR
+  E5B03 (a scan, to be read by eye). Turbo blade counts.
+- **Supercharger gears:** the Merlin III's 8.588 and 45's 9.089, the Merlin 70's (not in the
+  manual's lists), the V-1650-7's, the Allisons', and the German and radial engines'.
+- **Prop diameters** for every plane and step (decided 9: research to do), and which planes' props
+  were fixed or two-pitch rather than constant-speed (New questions, 7).
+- **Idle and cruise rpm** per variant; the governed rpm and dive overspeed are start values.
+- **The F119's** fan blade counts and spool speeds (not published).
+- **The Kestrel's** marks' differences and the **Hercules XI's and VI's** rpm and superchargers.
+- **The cause** of the V12s' half-turn pattern (the model fits it from the recordings either way).
+- **Recordings:** N1's engine (a Packard Merlin 266 is assumed for G-MXVI) and which plane N5's
+  ground run is.
+
+## Sources
+
+New here; [1]-[26] are `design/sound_engines.md`'s.
+
+- **S1** Rolls-Royce Merlin maintenance manual (1946), transcribed at airpages.ru
+  (`airpages.ru/eng/mt/merlin02.shtml`): firing order, supercharger gears, reductions.
+- **S2** Wikipedia, "Rolls-Royce Merlin": Merlin XX's gears 8.15 and 9.49; 50M's cropped 9.5 in
+  impeller; ejector exhausts; "Spitfire engines, apart from the Merlin 61, used .477:1".
+- **S3** Old Machine Press, "Napier Sabre" (2020): paired firing and order, reduction 0.2742,
+  supercharger gears, exhaust ports and stacks, ratings.
+- **S4** Warbirds Resource Group, Focke-Wulf Fw 190 A: the 13 exhaust outlets; the 12-blade fan.
+- **S5** PPRuNe forum, radial firing orders: the nine's, the R-1830's (checked by the poster
+  against a C-47 manual) and the R-2800's. Forum: *nc* where not cross-checked.
+- **S6** PPRuNe forum, the V-1710's firing orders, quoting an Allison overhaul shop. Forum.
+- **S7** PPRuNe forum and model-kit references: the early Merlins' triple ejectors (two cylinders
+  a stack), individual stubs from the Merlin 61 Spitfires. Not authoritative.
+- **S8** Gutin, "On the sound field of a rotating propeller" (1936; NACA TM 1195, 1948): the
+  prop's blade-pass harmonics, their dependence on tip Mach and direction.
+- **S9** Wikimedia Commons file pages for N1-N10 (licence, author, description), as listed in
+  `dl-2026-12-20/source.txt` beside the recordings.
+
+Added by the second pass (2026-12-20):
+
+- **S10** Aircraft Engine Historical Society, "V-12 Firing Order Display" and its data file
+  (`enginehistory.org/Piston/fo/FO.shtml`, `engine.txt`): firing orders and rotation by engine and
+  sub-type for the Merlin and V-1650, Buzzard, V-1710 (E, F, C, the XP-38's pair), DB 601, 605, 603
+  and 612, Jumo 210, 211 and 213. Numbering as on each engine's data plate.
+- **S11** Warbirds Resource Group, "Allison V-1710 specifications"
+  (`powerplants.warbirdsresourcegroup.org`): the 15-vane, 10.25 in impeller; "Supercharging the
+  Allison" (an article copy on Scribd): the C series' 9.5 in, 15 vanes. One source for the C series.
+- **S12** battleofbritain1940.com, "Hawker Hurricane" (kidney then triple ejector manifolds, from
+  about July 1938); Hyperscale's Hurricane Mk I features and kit reviews; kit makers' Hurricane
+  ejector and fishtail exhaust sets. Histories and the kit trade, no manual.
+- **S13** Hyperscale's review of Kotare's early Spitfire Mk I (K9 and L10 serials, triple
+  ejectors), Kotare's exhaust sets; Secret Projects forum, "Merlin ejector exhausts" (first on
+  K5054, September 1937); Key.aero forum, "Question regarding Merlin engine exhausts". Forums and
+  kit reviews.
+- **S14** Wikimedia Commons, "Curtiss Tomahawk Mk.IIA AH965.jpg": a period photograph showing six
+  short stubs a side. Looked at for its layout only; not used in the game.
+- **S15** Modeling Madness, P-40E kit review: round stacks, flattened part-way through
+  production. A modeller's review.
+- **S16** ww2aircraft.net forum, "General Electric turbo supercharger" and "What of the Republic
+  P-47 turbo supercharger": the B series' rated 21,300 rpm, 24,000 on the B-11 and B-33, quoting
+  GE. Forum.
+- **S17** NACA ARR E5B03, Klein (1945), "Performance characteristics of a Junkers Jumo 211F engine
+  supercharger with a DVL fully shrouded impeller and scroll diffuser" (on NTRS): the impeller's
+  details, vane count not yet read (a scan).
+- **S18** Key.aero, "Junkers Ju 87D-3" (cutaway: Jumo 211J-1, ejector exhaust stubs); IPMS USA's
+  reviews of the Ju 87D's early and night exhausts; Nevington War Museum's Ju 87D page.
+- **S19** Wikipedia, "Townend ring" (lists the P-26) and "Boeing P-26 Peashooter"; a P-26A
+  description ("enclosed in an NACA cowling ring").
+- **S20** Aircraft Engine Historical Society, "Packard Builds the Merlin", part 3: the two-stage
+  Merlin's impeller diameters (second stage 10.1 in); ww2aircraft.net forum threads on
+  superchargers (first stage 11.5 then 12.0 in). No vane counts.

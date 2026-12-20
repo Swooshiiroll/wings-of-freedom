@@ -7,6 +7,8 @@ with its recordings are in The recipes, below; the game's table of every plane a
 `core/engine_sound.cpp` (The game's table). Each plane's cockpit, open or closed, for Sound Mode
 is in Each plane's cockpit.
 
+**Being redone (owner, 2026-12-20):** every engine modelled from its real specs, per engine variant, in `design/sound_engine_model.md`.
+
 ## The owner's rules (2026-12-19)
 
 - **Every sound matches the real one, in 8-bit fashion:** the synth's chip waveforms and noise,

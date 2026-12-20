@@ -54,6 +54,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   that share an engine sound alike and an engine fit that changes the engine changes the sound.
   The families, which plane and step uses each, and the research behind them are in
   `design/sound_engines.md`.
+  - **Being redone** (owner, 2026-12-20): an engine model per engine variant, `design/sound_engine_model.md`.
   - **Finding an engine's recipe** (`core/engine_sound.hpp`): a plane and its engine step (its
     `Outfit`'s ENGINE level) give an `EngineSound`: the step's real engine, its family, its rated
     rpm, its prop's blades and reduction, and how many engines the plane has. A step the table
