@@ -512,6 +512,10 @@ std::string to_settings(const Settings& s) {
     out += std::string("navigation_tips = ") + (s.nav_tips ? "on" : "off") + "\n";
     out += "master_volume = " + std::to_string(s.master_volume) + "\n";
     out += "effects_volume = " + std::to_string(s.effects_volume) + "\n";
+    out += "engines_volume = " + std::to_string(s.engines_volume) + "\n";
+    out += "guns_volume = " + std::to_string(s.guns_volume) + "\n";
+    out += "explosions_volume = " + std::to_string(s.explosions_volume) + "\n";
+    out += "wind_cues_volume = " + std::to_string(s.wind_cues_volume) + "\n";
     out += "music_volume = " + std::to_string(s.music_volume) + "\n";
     out += std::string("mute = ") + (s.mute ? "on" : "off") + "\n";
     out += std::string("quiet_in_background = ") + (s.quiet_in_background ? "on" : "off") + "\n";
@@ -586,10 +590,16 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             ok = parse_switch(value, s.needle_wag);
         } else if (key == "navigation_tips") {
             ok = parse_switch(value, s.nav_tips);
-        } else if (key == "master_volume" || key == "effects_volume" || key == "music_volume") {
-            int& set = key == "master_volume"    ? s.master_volume
-                       : key == "effects_volume" ? s.effects_volume
-                                                 : s.music_volume;
+        } else if (key == "master_volume" || key == "effects_volume" || key == "music_volume" ||
+                   key == "engines_volume" || key == "guns_volume" || key == "explosions_volume" ||
+                   key == "wind_cues_volume") {
+            int& set = key == "master_volume"       ? s.master_volume
+                       : key == "effects_volume"    ? s.effects_volume
+                       : key == "engines_volume"    ? s.engines_volume
+                       : key == "guns_volume"       ? s.guns_volume
+                       : key == "explosions_volume" ? s.explosions_volume
+                       : key == "wind_cues_volume"  ? s.wind_cues_volume
+                                                    : s.music_volume;
             ok = parse_count(value, kVolumeMax, set);
             set = (set + kVolumeStep / 2) / kVolumeStep * kVolumeStep; // onto the bar's steps
         } else if (key == "mute") {

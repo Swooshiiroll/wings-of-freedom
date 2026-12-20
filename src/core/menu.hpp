@@ -152,6 +152,10 @@ enum GameplayRow : int {
 enum AudioRow : int {
     kAudioMaster,
     kAudioEffects,
+    kAudioEngines, // the types of effect, each a share of Effects (owner, 2026-12-19, #407)
+    kAudioGuns,
+    kAudioExplosions,
+    kAudioWindCues, // Wind & Cues
     kAudioMusic,
     kAudioMode, // Sound Mode: Arcade or Simulation (owner, 2026-12-19, #407)
     kAudioMute,
@@ -236,6 +240,9 @@ struct Menu {
 // keep their places for when sound comes back).
 [[nodiscard]] bool audio_volume(int item) noexcept;
 [[nodiscard]] bool volume_held(const Settings& s, int item) noexcept;
+// A type volume whose sounds haven't landed yet (owner, 2026-12-19): greyed out, it can't be
+// changed (design/menus.md, Audio).
+[[nodiscard]] bool audio_coming(int item) noexcept;
 // The Controls page's tab now shown, or none on another page.
 [[nodiscard]] std::optional<ControlsTab> controls_tab(const Menu& m) noexcept;
 // Switches the Controls page to a tab (Q/E, the pad's bumpers, a click on it, or Left/Right on the

@@ -193,6 +193,10 @@ TEST_CASE("Audio: the owner's defaults, saved, and kept for a file from before i
     chosen.mute = true;
     chosen.quiet_in_background = false;
     chosen.sound_mode = SoundMode::Simulation;
+    chosen.engines_volume = 60; // the type volumes (#407)
+    chosen.guns_volume = 0;
+    chosen.explosions_volume = 30;
+    chosen.wind_cues_volume = 90;
     Settings back;
     std::string errors;
     CHECK(from_settings(to_settings(chosen), back, errors));
@@ -205,6 +209,26 @@ TEST_CASE("Audio: the owner's defaults, saved, and kept for a file from before i
     CHECK(old.music_volume == 70);
     CHECK(old.quiet_in_background);
     CHECK(old.sound_mode == SoundMode::Arcade); // the owner's default (#407)
+    CHECK(old.engines_volume == 100);           // and the type volumes' (#407)
+    CHECK(old.guns_volume == 100);
+    CHECK(old.explosions_volume == 100);
+    CHECK(old.wind_cues_volume == 100);
+}
+
+TEST_CASE("The type volumes read onto the bar's steps; a bad one is reported (#407)") {
+    Settings s;
+    std::string errors;
+    CHECK(from_settings("engines_volume = 44\nguns_volume = 0\nexplosions_volume = 100\n"
+                        "wind_cues_volume = 55\n",
+                        s, errors));
+    CHECK(s.engines_volume == 40);
+    CHECK(s.guns_volume == 0);
+    CHECK(s.explosions_volume == 100);
+    CHECK(s.wind_cues_volume == 60);
+    Settings bad;
+    CHECK_FALSE(from_settings("guns_volume = 120\n", bad, errors));
+    CHECK(bad.guns_volume == 100);
+    CHECK(errors.find("guns_volume: bad value 120") != std::string::npos);
 }
 
 TEST_CASE("Sound Mode reads arcade and simulation; anything else is reported (#407)") {

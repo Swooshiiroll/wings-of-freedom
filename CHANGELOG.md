@@ -44,6 +44,11 @@ them under its version (see CLAUDE.md, "Releasing").
   it's open air, and a stopped engine still leaves you in the cockpit. Saved as `sound_mode`;
   the board's C key (pad RT) and `--board-mode arcade|simulation` hear a plane in either mode
   (it opens in ARCADE; Enter plays the engine at that mode's in-flight level).
+  **Type volumes** (Options > Audio, owner 2026-12-19): Engines, Guns, Explosions and Wind & Cues,
+  indented under Effects, each a share of it (Master x Effects x the type's), default 100, held by
+  Mute; Guns, Explosions and Wind & Cues greyed out until their sounds land (#408-#410); the sound
+  board follows them. Saved as `engines_volume`, `guns_volume`, `explosions_volume`,
+  `wind_cues_volume`.
 
 ## [0.1.1] - 2026-12-19
 

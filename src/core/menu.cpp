@@ -259,15 +259,19 @@ void show(Menu& m, MenuPage page, int row) noexcept {
 }
 
 // Changes the value on an Audio row (AudioRow), if it has one (#210). A volume steps along its bar
-// and stops at either end; while muted it stays put.
+// and stops at either end; while muted, or greyed until its sounds land, it stays put.
 [[nodiscard]] bool change_audio(int item, int dir, Settings& s) noexcept {
     if (audio_volume(item)) {
-        if (s.mute) {
+        if (s.mute || audio_coming(item)) {
             return false;
         }
-        int& v = item == kAudioMaster    ? s.master_volume
-                 : item == kAudioEffects ? s.effects_volume
-                                         : s.music_volume;
+        int& v = item == kAudioMaster       ? s.master_volume
+                 : item == kAudioEffects    ? s.effects_volume
+                 : item == kAudioEngines    ? s.engines_volume
+                 : item == kAudioGuns       ? s.guns_volume
+                 : item == kAudioExplosions ? s.explosions_volume
+                 : item == kAudioWindCues   ? s.wind_cues_volume
+                                            : s.music_volume;
         const int next = std::clamp(v + dir * kVolumeStep, 0, kVolumeMax);
         if (next == v) {
             return false;
@@ -693,7 +697,14 @@ int audio_line(const Menu& m, int item) noexcept {
 }
 
 bool audio_volume(int item) noexcept {
-    return item == kAudioMaster || item == kAudioEffects || item == kAudioMusic;
+    return item == kAudioMaster || item == kAudioEffects || item == kAudioMusic ||
+           (item >= kAudioEngines && item <= kAudioWindCues);
+}
+
+bool audio_coming(int item) noexcept {
+    // Guns come with #408, Explosions with #409, Wind & Cues with #410: each phase drops its row
+    // from here.
+    return item == kAudioGuns || item == kAudioExplosions || item == kAudioWindCues;
 }
 
 bool volume_held(const Settings& s, int item) noexcept {

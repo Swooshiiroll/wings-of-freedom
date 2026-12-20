@@ -165,6 +165,12 @@ struct Settings {
     // 2026-12-19).
     int master_volume = 100;
     int effects_volume = 100;
+    // Each type of effect's share of Effects (owner, 2026-12-19, #407; design/sound.md, Type
+    // volumes): a sound plays at Master x Effects x its type's.
+    int engines_volume = 100;
+    int guns_volume = 100;
+    int explosions_volume = 100;
+    int wind_cues_volume = 100; // wind, bracing wires, cockpit noise and the cues
     int music_volume = 70;
     bool mute = false;
     bool quiet_in_background = true; // silent while the game's window isn't focused
