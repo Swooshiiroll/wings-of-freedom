@@ -277,7 +277,9 @@ question rounds on 2026-12-07.
 - **Each part keeps the fits you own and the one fitted.** The factory fit is owned from the start.
   Any fit can be bought at any time (owner, 2026-12-07); buying takes two presses, fitting an owned
   one one press. A fit you buy is fitted at once, in place of the one on that part, which stays
-  owned (owner, 2026-12-20, #414, v0.1.1-2; until then a third press fitted it).
+  owned (owner, 2026-12-20, #414, v0.1.1-2; until then a third press fitted it). The first press
+  turns the fit's price on its row into **BUY?**, and the hint under the ladder reads ENTER TWICE:
+  BUY AND FIT, then ENTER AGAIN: BUY AND FIT.
 - **Prices** (owner): each part's base price buys a set gain over the factory fit, and a fit costs
   in proportion, never under a quarter of the base price. All (start) values in `tuning.txt`:
 

@@ -5368,7 +5368,8 @@ int main(int argc, char** argv) {
             }
         };
         // The fitting screen's keys and mouse (#262): up and down within a column, left and right
-        // between the parts and the fits, Enter buys or fits, Esc goes back.
+        // between the parts and the fits, Enter buys and fits (or fits an owned one), Esc goes
+        // back.
         const auto fitting_event = [&](const SDL_Event& e) {
             if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                 const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
@@ -5395,7 +5396,7 @@ int main(int argc, char** argv) {
                 }
                 fitting_point(*fitting, fits, index, fit_fitted());
                 if (click && (fits || fitting_on_back(*fitting))) {
-                    fit_press(); // a fit is bought or fitted; BACK closes
+                    fit_press(); // a fit is bought and fitted, or fitted; BACK closes
                 } else if (click && !fitting->in_zones &&
                            fitting_part(*fitting) == FitPart::Armour) {
                     fitting_side(*fitting, 1, fit_fitted()); // ARMOUR opens its zones (#315)
