@@ -202,21 +202,26 @@ big dial in the middle of the panel, under your plane.
 - **On screen:** corner brackets round it; when it's off screen, its edge arrow is white.
 - **Height chevrons** (#394, owner 2026-12-18; `src/core/height_aid.*`): shadows alone made it
   hard to judge your height against another plane, so the aid marks it.
-  - **The shape:** a pair, `>  plane  <`, on every plane within your guns' reach (the gauge's
-    LEAD reach), their tips just outside the bracket's sides.
+  - **The shape:** a pair, `>  plane  <`, on every plane in view, near or far (owner,
+    2026-12-20, #418, v0.1.1-2: "make the altitude always visible"; until then only those in your
+    guns' LEAD reach), their tips just outside the bracket's sides.
   - **They mark where you are** on that plane's height. It's above you: they sit low on its
     sides. Below you: high. Level: the middle.
   - **Travel:** in a straight line with the gap (centre to centre, as the gun band measures),
     stopping at the bracket's corners at **100 u** (about 5,000 ft) apart
     (`look.height_aid_full_u`).
   - **Lined up:** inside your Aiming Tolerance's margin (Loose 10 u, Tight 3 u, Auto 40 u) they
-    become **flat bars** at the middle, **gold** (the bracket's amber) on a target. Off it, a
-    target's are **white**, as the bracket.
-  - **Who gets them:** enemy fighters and bombers, and Training's drones, white and gold.
-    Friendlies never turn gold: a teammate's or seat bot's in their own colour, an AI escort's
+    become **flat bars** at the middle, **red** on a target: rgb(255, 48, 48), `kTargetingLevel`
+    (owner, 2026-12-20, #415, v0.1.1-2: the bracket's amber they had blended into the land). Off
+    it, a target's are **white**, as the bracket. Red means you're at its height, at any range
+    (owner, #418).
+  - **Who gets them:** enemy fighters and bombers, and all of Training's drones, white and red.
+    Friendlies never turn red: a teammate's or seat bot's in their own colour, an AI escort's
     in the escort arrows' green. None on you, a seat not flying, an escort heading home, or a
     plane going down.
-  - **A fixed size**, 3 x 5 pixel chevrons and 4 x 1 bars at any depth; only their places scale.
+  - **A fixed size**, 3 x 5 pixel chevrons and 5 x 3 bars at any depth (since v0.1.1-2, #415:
+    "3px, centered, slightly wider", owner; they were 4 x 1), the bars centred on the middle row
+    as the chevrons are, their inner ends at the chevrons' tips; only their places scale.
   - **Hidden** with the aid off, during a run's opening and while your plane isn't flying.
     Off-screen planes keep their edge arrows' height marks.
 - **Off** (owner, 2026-11-29): the dial and its centre ring stay, with LEAD above the ring and

@@ -12,7 +12,7 @@ going home a choice. Numbers are (start) values in `tuning.txt` (`base.*`, `scor
 - A **panel** over the paused battle shows the sortie's report, then:
   - **Take off**;
   - **Shop:** the fitting screen for the plane you're flying (`hangar_parts.md`, #262; no changing
-    planes). Two presses buy, another fits;
+    planes). Two presses buy and fit (#414);
   - **Stand down:** ends the run, with a summary. Death ends it too.
 - **Take off:** just north of the south edge (**300 u**), heading north at **8,000 ft**, the battle
   as you left it (rounds and bombs in the air are gone). It starts live: the run's opening

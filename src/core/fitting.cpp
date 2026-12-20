@@ -412,13 +412,16 @@ FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices,
     const FitPart part = fitting_part(f);
     const int step = fitting_step(f);
     const int price = fit_price(f.plane, part, step, prices, w);
-    switch (fit_state(n, f.line_step, part, step, price)) {
-    case FitState::Owned:
+    const auto fit_it = [&] {
         if (is_zone(part)) {
             fit_armour(f.plane, p.fitted, part, step); // a kit into every zone it covers
         } else {
             p.fitted.set(part, step);
         }
+    };
+    switch (fit_state(n, f.line_step, part, step, price)) {
+    case FitState::Owned:
+        fit_it();
         f.confirm = false;
         return FitAction::Changed;
     case FitState::Open:
@@ -427,8 +430,11 @@ FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices,
             return FitAction::None;
         }
         f.confirm = false;
-        // Bought, not yet on: another press fits it (the approved mock-up).
-        return buy_fit(n, f.line_step, part, step, price) ? FitAction::Changed : FitAction::None;
+        if (!buy_fit(n, f.line_step, part, step, price)) {
+            return FitAction::None;
+        }
+        fit_it(); // bought and on at once (owner, 2026-12-20, #414)
+        return FitAction::Changed;
     case FitState::Fitted:
     case FitState::TooDear:
     case FitState::Locked:

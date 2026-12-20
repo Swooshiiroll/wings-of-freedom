@@ -69,7 +69,7 @@ struct Fitting {
     int part = 0;          // the highlighted part (a FitPart; fit_parts() is BACK)
     int fit = 0;           // the highlighted row of its ladder (fitting_step: its step)
     bool in_fits = false;  // the cursor is in the right column
-    bool confirm = false;  // pressed once on a purchase: press again to buy
+    bool confirm = false;  // pressed once on a purchase: press again to buy and fit
     bool training = false; // everything free
     bool at_base = false;  // opened from the base's Shop row
     bool vault = false;    // its points are a co-op save's VAULT (Banks Shared, owner)
@@ -122,8 +122,8 @@ void fitting_point(Fitting& f, bool in_fits, int index, const Outfit& fitted) no
 
 // Enter. On BACK, Back (the zones' BACK goes back to the parts). On ARMOUR, into its zones; on any
 // other part or a zone, over to its fits. On a fit: an owned one is fitted (an armour kit into
-// every zone it covers); one to buy takes two presses, and is then owned, to fit with another press
-// (the approved mock-up).
+// every zone it covers); one to buy takes two presses, and is then owned and fitted at once
+// (owner, 2026-12-20, #414).
 FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices,
                          const WeaponParams& w);
 // Training: any fit, free, at once; inside a save (`bought`, #310) only one bought there.
