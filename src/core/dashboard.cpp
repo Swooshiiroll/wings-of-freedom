@@ -88,9 +88,9 @@ float engine_rpm(float throttle, bool running) noexcept {
     return running ? kIdleRpm + (3000.0f - kIdleRpm) * std::clamp(throttle, 0.0f, 1.0f) : 0.0f;
 }
 
-float rpm_angle(float rpm) noexcept {
+float tach_angle(float revs) noexcept {
     // From the dial's first tick to its last.
-    return -135.0f + 270.0f * std::clamp(rpm / 3000.0f, 0.0f, 1.0f);
+    return -135.0f + 270.0f * std::clamp(revs, 0.0f, 1.0f);
 }
 
 float gauge_angle(float share) noexcept {

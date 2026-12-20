@@ -76,6 +76,8 @@ namespace {
     s.pitch_deg = 12.0f;
     s.assisted = true;
     s.throttle = 0.8f;
+    // The tach where 0.8 throttle put it before its revs came (#419), so the print still holds.
+    s.revs = {engine_rpm(0.8f, true) / 3000.0f, engine_rpm(0.8f, true) / 3000.0f};
     s.fuel = 0.61f;
     s.clock_h = 10;
     s.clock_m = 10;

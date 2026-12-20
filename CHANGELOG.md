@@ -63,6 +63,19 @@ them under its version (see CLAUDE.md, "Releasing").
   with RMS, pulses and main pitches unchanged (the Sabre's and the Cyclone's main pitch read
   higher at idle and cruise, design/sound_engines.md); a fifth golden hash pins the new synth
   paths.
+- **Sound S2.1b: the engine model** (#419, design/sound_engine_model.md; owner 2026-12-20: "Redo
+  all of the engine sounds from research", as real as possible, each engine modelled from its
+  real specs, per variant). The spec: 32 variants from the game's 79 engine names, free-licence
+  recordings analysed, why pre.6 isn't real, the integer model, the spec-file format, the CPU
+  budget, validation and the build plan, with the owner's 29 answers. **One rpm for the sound and
+  the tachometer** (`core/engine_revs`, `revs.*`, tuning format 59): a constant-speed prop's
+  governor takes the revs to rated from 15% throttle within about a second, the throttle then
+  setting the load, with up to 4% overspeed at the dive limit; a fixed or two-pitch prop (the
+  P-12E, P-26A, He 51B, Ar 65E, Bf 109B, Fury I, Gladiator I, Gauntlet II, Heyford, Do 23G and
+  B-6A) follows the throttle and the airspeed, revving in a dive and slowing in a climb. The
+  tachometer reads each engine's revs as a share of its own rated rpm, rated at the last tick on
+  every plane (`tach_angle` replaces `rpm_angle`), and the needle wag and cockpit damage's stuck
+  tach follow them.
 
 ## [0.1.1] - 2026-12-19
 

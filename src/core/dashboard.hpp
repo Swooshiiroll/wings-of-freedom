@@ -46,11 +46,14 @@ struct AltimeterAngles {
 // wide at the ends, stopping there (160,000 ft/min or 800 m/s).
 [[nodiscard]] float climb_angle(float vz_u_s, UnitSystem units) noexcept;
 [[nodiscard]] float pitch_gauge_angle(float pitch_deg) noexcept; // level at 3 o'clock
-// A running engine idles at the dial's first notch up and the throttle takes it to 3,000; with the
-// engine out it reads 0, at the bottom.
+// The engine recipes' rpm (the fallback sounds, core/sound_space.hpp): 500 at idle, the throttle
+// taking it to 3,000, 0 with the engine out. The tachometer no longer reads it (tach_angle).
 inline constexpr float kIdleRpm = 500.0f;
 [[nodiscard]] float engine_rpm(float throttle, bool running) noexcept;
-[[nodiscard]] float rpm_angle(float rpm) noexcept;     // 0 to 3,000
+// The tachometer: an engine's revs as a share of its own rated rpm (core/engine_revs.hpp, #419),
+// 0 at the bottom and its rating at the last tick (the dial's 3,000) on every plane, past it
+// held there.
+[[nodiscard]] float tach_angle(float revs) noexcept;
 [[nodiscard]] float gauge_angle(float share) noexcept; // fuel and oil: empty to full
 // Below this share of a full tank the FUEL lamp (and the jet's FUEL LOW) is on: where the fuel
 // gauge's red mark ends (owner, 2026-12-01).
@@ -128,6 +131,7 @@ struct PanelState {
     float assist_deg = 5.0f;
     bool assisted = false;
     float throttle = 0.0f;
+    std::array<float, 2> revs{}; // each engine's, of its rated rpm (core/engine_revs.hpp): the tach
     int engines = 1;
     std::array<float, 2> engine_share{1.0f, 1.0f}; // HP left, 0..1
     std::array<bool, 2> engine_running{true, true};

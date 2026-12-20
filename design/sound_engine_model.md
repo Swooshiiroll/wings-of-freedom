@@ -600,9 +600,12 @@ The F119 (two-spool afterburning turbofan, bypass 0.30, counter-rotating spools 
   (decided 20). Live reload as recipes: the sound board picks up a changed file.
 - **The game's table** (`core/engine_sound.cpp`) keeps every row (plane, step, engine name, rated
   rpm, blades, reduction) and gains the variant's id (beside the family, which names the fallback
-  recipe), the prop's diameter (sound only, decided 9) and whether the prop is fixed or
-  constant-speed (decided 4, 28). A missing spec for a row's variant fails a test, as a missing row
-  does now. The Spitfire IX keeps 0.477 on every step (decided 23).
+  recipe) and the prop's diameter (sound only, decided 9). Whether the prop is fixed or
+  constant-speed (decided 4, 28) is `prop_kind` in `core/engine_revs.hpp`, by plane: no plane
+  changes kind between steps (the game's Hurricane I and Spitfire I are the 1940 Rotol standard
+  on every step, so decided 28's early Watts and two-pitch aircraft aren't among them). A missing
+  spec for a row's variant fails a test, as a missing row does now. The Spitfire IX keeps 0.477 on
+  every step (decided 23).
 
 An example (values for the shape, not tuned):
 

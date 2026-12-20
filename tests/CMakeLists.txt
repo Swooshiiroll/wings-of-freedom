@@ -78,6 +78,7 @@ add_executable(wof_tests
   test_synth.cpp
   test_engine_sound.cpp
   test_engine_listen.cpp
+  test_engine_revs.cpp
   test_version.cpp
   test_fitting.cpp
   test_flak.cpp

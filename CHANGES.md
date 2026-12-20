@@ -11,6 +11,7 @@ changes the game adds a line under Unreleased.
 - Options > Audio has a Sound Mode: Arcade (open air, every sound clear) or Simulation (heard from the cockpit: the outside muffled through the canopy, less in an open cockpit, and your engine loud).
 - Options > Audio has a volume for each type of sound under Effects: Engines now, with Guns, Explosions and Wind & Cues greyed out until those sounds arrive.
 - Engines sound rounder and warmer, without their buzz, rasp and scratchy hiss (each keeps its own rhythm and note), and in Simulation your own engine is heard through the cockpit: still the loudest thing, but duller, and less so in an open cockpit.
+- The rev counter reads each engine's real revs: with a constant-speed propeller the needle goes to the engine's rating as you open the throttle and holds there, while the older planes' fixed-pitch propellers rev with the throttle and the airspeed, faster in a dive and slower in a climb. Full rating sits at the last tick on every plane.
 
 ## [0.1.1] - 2026-12-19
 

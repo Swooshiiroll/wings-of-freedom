@@ -21,6 +21,7 @@ add_library(wof_core STATIC
   dashboard.cpp
   dashboard_art.cpp
   engine_listen.cpp
+  engine_revs.cpp
   engine_sound.cpp
   jet_panel.cpp
   fighter.cpp
