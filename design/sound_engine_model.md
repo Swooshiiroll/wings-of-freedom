@@ -657,6 +657,14 @@ The F119 (two-spool afterburning turbofan, bypass 0.30, counter-rotating spools 
     for its table is shortened to fit, not cut off: The model's numbers; the test spec's 20.3 ms
     pulse was cut at 20 ms even at full power) and the two cruises (decided 30: half throttle,
     1,800 rpm, not 2,650). Full power's didn't move.
+  - **Since build plan A and B:** nineteen hashes, the six families at idle, half throttle and
+    full (each at its sheet plane's row and prop, seeded by `engine_seed(family, 0, 0)`) and the
+    test spec through its chop, now with `closed`, `pipe`, `fan` and `turbo` lines too. Every one
+    moved: the decay built a sample at a time (one multiply; its last bits aren't `exp_fixed`'s),
+    the phase step's and the load's glides ending exactly, the formants on the groups' sum, a
+    stretched pulse filling the table in the spec's proportion, the quieter idle (decided 39), and
+    new files and rows. clang (Windows, against the MSVC library) gives all nineteen
+    alike; CI's GCC `check` is the proof.
 
 ## The spec files
 
@@ -739,14 +747,27 @@ What the build of step 2 settled where the plan above left it open. The code: `c
   - `supercharger STAGES gears G [G2] [vanes V [V2]] [level DB]` (1-2 stages; 1-2 gears, 1-15; a
     vane count a stage, 3-40; level -60 to 0 dB, default -30). No `vanes`, no whine.
   - `outlets stubs|pairs N side spacing M from M height M` (spacing 0.05-1, from 0-5, height -1
-    to 1, metres). For now a vee's only, `stubs` = cylinders / 2 a side, `pairs` = cylinders / 4;
-    `groups`, `ring`, `shroud` and `turbo` say they come with steps 5 and 6.
+    to 1, metres): a vee's, `stubs` = cylinders / 2 a side, `pairs` = cylinders / 4. A radial's
+    are `outlets groups left 1 2 3 right 4 5 6 under 7 8 9` (build plan B): each group named once
+    with its cylinders, in any order, every cylinder in one group; a vee's can't be groups, a
+    radial's can't be stubs or pairs. `ring`, `shroud` and `turbo` say they come with build plan
+    C (the Mosquito's shrouds) or E; an h's outlets with its build (E).
   - `pulse rise MS decay MS dip SHARE` (0.05-2, 0.2-8, 0.05-1), and the whole pulse at rated rpm
     and full load, rise + decay + (rise + 6 x decay) / dip, at most 42.6 ms (the model's pulse
     table, The model's numbers): 0.4, 0.9 and 0.6 (the Merlin 66's) is 11 ms, 0.5, 3 and 0.6 is
     34 ms, 0.5, 3 and 0.4 is 50 ms and refused.
   - `stub METRES [q Q] [level DB]` (0.03-1; Q 0.3-20, default 2; -40 to 12 dB, default -6): its
-    quarter-wave ring at 150 / metres Hz (hot gas at 600 m/s).
+    quarter-wave ring at 150 / metres Hz (hot gas at 600 m/s), every group's unless a `pipe`
+    gives the group its own.
+  - `pipe left|right|under METRES [q Q] [level DB]` (as `stub`; one line a group, the first in a
+    file replacing its `like`'s): a group's own pipe, its ring and how late its pulses arrive
+    (build plan B). A group the outlets don't have is a mistake (a vee has left and right).
+  - `closed SHARE` (0.02-1, default 0.125: decided 39): a firing's size at a closed throttle, as
+    a share of a full-load firing's.
+  - `fan BLADES RATIO [level DB]` (2-40; its turns a crank turn, 0.1-10; -60 to 0 dB at rated
+    rpm, default -30): a cooling fan's hum (the BMW 801's).
+  - `turbo muffle HZ [level DB]` (100-4,000; -40 to 0 dB, default -6): the exhaust through a
+    turbo-supercharger's turbine. No turbine whine (decided 38).
   - `formant HZ Q DB` (20-8,000; 0.3-20; -40 to 12), up to four.
   - `direct DB` (-40 to 12, default 0): the dry pulse beside the resonators.
   - `flow SHARE` (0-1), `jitter SIZE [timing SHARE] [wander DEPTH RATE]` (size 0-1, timing 0-0.4
@@ -754,8 +775,9 @@ What the build of step 2 settled where the plan above left it open. The code: `c
   - `trim DB ...` (-12 to 12): one per event **in firing order**, as the comb is fitted.
   - `afterfire SIZE [rate N] [for S]` (0-1; 1-20 pops a second, default 4; 0.2-5 s, default 1.5).
   - `highcut HZ` (100-20,000; none by default).
-  - `fan`, `turbo`, `pipe`, `valves`, `gear` and `cockpit` are refused as not built yet, naming the
-    step that brings each.
+  - `valves`, `gear` and `cockpit` are refused as not built yet, naming the step that brings each
+    (`cockpit` build plan D). Step 2 refused `fan`, `turbo` and `pipe` too; build plan B built
+    them.
 - **`like VARIANT`** must be the first setting, VARIANT lower-case letters, digits and `-` (its
   file's name in `assets/sound/engines/`: nothing that reaches another folder, such as
   `../../x`). The base's settings come first; each line after
@@ -764,13 +786,12 @@ What the build of step 2 settled where the plan above left it open. The code: `c
   again; a new `order` drops the base's trims unless `trim` follows. A base's mistakes, a missing
   base and a chain over four deep (a loop) are each one mistake at the `like` line. Each key once a
   file (formants up to four). A `layout` line with a mistake is that one mistake: the order, its
-  angles and trims aren't read against it. `#` starts a comment. As recipes, the files are plain
-  UTF-8 with no byte-order mark.
-- **The two Merlins:** `merlin-66.txt` is fitted to N1. `merlin-iii.txt` is `like merlin-66`
-  (its nearest recorded sibling, decided 16) with one stage at 8.588, pairs (its likely triple
-  ejectors, decided 22, marked unconfirmed in the file) and a longer stub (0.22 m: an ejector's
-  pair outlet). Until step 3's outlet delays, the III and the 66 differ only in that stub's ring
-  and their props (3 blades and 4).
+  angles and trims aren't read against it; an order with no layout at all says "the order needs a
+  layout" once, not "an engine needs a layout" too (build plan A). `#` starts a comment. As
+  recipes, the files are plain UTF-8 with no byte-order mark.
+- **The two Merlins (step 2):** `merlin-66.txt` was fitted to N1, and `merlin-iii.txt` was `like
+  merlin-66` with one stage at 8.588, pairs and a longer stub. Build plan B made them the
+  `merlin-2stage` and `merlin` family files (Generic families as built, below).
 
 ### The model's inputs (for step 4)
 
@@ -784,22 +805,28 @@ What the build of step 2 settled where the plan above left it open. The code: `c
   over about 40 ms.
 - **`EngineBuild`** = `build_engine(spec, row)`: plain fixed-size numbers, built on the game
   thread and handed over. **`EngineModel`**: `start(build, seed, inputs)`, `set(inputs)`,
-  `render(out, count)`; fixed size (about 7 KB), trivially copyable, allocating nothing.
-  **`engine_seed(variant, engine, voice)`** gives its seed.
+  `render(out, count)`; fixed size (7.7 KB since build plan A), trivially copyable, allocating
+  nothing; `dropped()` counts firings dropped for want of room (none for any spec the parser
+  takes, up to 4,000 rpm) and `load()` is the load as it glides. **`engine_seed(variant, engine,
+  voice)`** gives its seed (a family's id since build plan B).
 
 ### The model's numbers
 
 - **Control rate** every 256 samples: inputs, wander, the pulse's table, the prop's table,
-  afterfire.
+  afterfire. The crank's phase step glides over each block from exactly where the last ended (so
+  a stopped crank's is exactly 0: step 2 truncated the glide and left a stopped crank creeping
+  round to a lone firing every 29-219 s); the load glides an eighth of the way a block and ends
+  exactly on its target (build plan A). The prop's table is built again only when the rpm, load
+  or airspeed has moved.
 - **Wander:** every 1 / rate seconds a new target, minus half the last plus 0.87 x depth x a
   normal random number, reached on an S-curve: mean-reverting, so its depth is its standard
   deviation and a few seconds' firing line stays within 1% (a free random walk drifted it).
-- **A firing's size:** (1 + 3 x load) / 4 (a quarter at no load: `load x` as written above would
-  silence idle; the owner's to confirm, Still unconfirmed) x its trim x (1 + jitter x a normal
-  number), never below a twentieth of (1 + 3 x load) / 4 (so a jitter far below the mean doesn't
-  turn a pulse over); at no load the jitter is 1.5 times; below a quarter load up to 2% of
-  firings misfire (an eighth of their size). Its timing shifts by `timing` x a firing interval x a
-  normal number, at most 40% of it.
+- **A firing's size:** closed + (1 - closed) x load (`closed` the spec's, an eighth by default
+  since build plan A, decided 39: (1 + 7 x load) / 8; step 2 had a quarter, (1 + 3 x load) / 4)
+  x its trim x (1 + jitter x a normal number), never below a twentieth of the load's share (so a
+  jitter far below the mean doesn't turn a pulse over); at no load the jitter is 1.5 times;
+  below a quarter load up to 2% of firings misfire (an eighth of their size). Its timing shifts
+  by `timing` x a firing interval x a normal number, at most 40% of it.
 - **The pulse's shape:** a raised-cosine rise over `rise`, an exponential decay over `decay` (to
   e^-6), minus a dip: the spike again, `dip` as deep and 1 / `dip` as long, starting one decay
   after the top; scaled so the whole pulse has no area (no offset). The spike-to-dip spacing
@@ -808,14 +835,24 @@ What the build of step 2 settled where the plan above left it open. The code: `c
   most (so at most about 5.2 times), and soften at low load (1.4 times at none); rebuilt when the
   rpm moves 3% or the load a sixteenth.
 - **The pulse's table:** 2,048 16-bit samples (42.7 ms, 4 KB a model). The whole pulse, its dip
-  and all, always fits: one the stretch makes longer is shortened to fit, rise and decay alike, so
-  it always ends at its dip's own end (near 0, e^-6 of the dip) and the dip's area matches the
-  spike's (its scaling about 1). The Merlin 66's fills it at no load below about 770 rpm (at its
-  600 rpm idle it's 0.83 of the stretch, at 200 rpm 0.53); above that it's whole as stretched. The
-  parser refuses a pulse too long even at rated rpm and full load. Step 2 first had a 20 ms table
-  and cut a longer pulse off: below about 2,100 rpm every idle pulse ended with a step (at 600 rpm
-  14% of the spike, at 200 rpm 58%), a click each firing, and a pulse the parser accepted could
-  start its dip at the table's end and blow its scaling up (the review of step 2).
+  and all, always fits: one the stretch makes longer is the pulse that fills the table, its rise
+  and decay in the spec's own proportion (build plan A: the stretch is the same on both, so it's
+  the same pulse however far it's stretched), so it always ends at its dip's own end (near 0,
+  e^-6 of the dip) and the dip's area matches the spike's (its scaling about 1). The Merlin
+  two-stage's fills it at no load below about 770 rpm (at its 600 rpm idle it's 0.83 of the
+  stretch, at 200 rpm 0.53); above that it's whole as stretched. The parser refuses a pulse too
+  long even at rated rpm and full load, and one at its limit is played as written there (a test).
+  Step 2 first had a 20 ms table and cut a longer pulse off: below about 2,100 rpm every idle
+  pulse ended with a step (at 600 rpm 14% of the spike, at 200 rpm 58%), a click each firing, and
+  a pulse the parser accepted could start its dip at the table's end and blow its scaling up (the
+  review of step 2).
+- **Its rebuild's cost** (build plan A, decided 40): a pulse asked for again with the same shape
+  (rise, decay and dip, in 256ths of a sample) keeps its table, so below the fill point (every
+  idle) a rebuild costs nothing; each decay is built with one multiply a sample (its first
+  sample's e^-x, then e^-1/decay a sample, Q30, from a seven-term series) instead of `exp_fixed`
+  each sample; only the samples a shorter pulse leaves are cleared. The table changes only at a
+  control block, never mid-block. Pulses already sounding keep reading it (step 4's note, left
+  for listening in the game).
 - **Flow noise:** white noise low-passed at 1 kHz (12 dB an octave: undarkened it lifted the
   2-5 kHz share over N1's), its level set by each pulse (its size x `flow`) and decaying six
   times slower than the pulse (its decay as stretched: the noise isn't in the table, so it isn't
@@ -823,12 +860,33 @@ What the build of step 2 settled where the plan above left it open. The code: `c
   input range too.
 - **Outlets in step 2:** two groups, a bank's side each (an event's from its cylinder's bank),
   each with the stub ring and the formants; no delays or places yet (step 3).
+- **Outlets since build plan B:** up to three groups, a vee's two banks or a radial's named
+  `outlets groups` (left, right, under; those in use numbered in that order). Each group has its
+  own flow noise and ring (its `pipe`'s, else the stub's). A group whose pipe is longer than the
+  shortest group's hears its pulses later by the difference at 600 m/s ((mm - shortest) x 2 / 25
+  samples: 0.7 m against 0.3 m is 32 samples, 0.67 ms), the turbulence arriving with them; a new
+  modelling choice, so a radial's groups don't all fire into one place at once. The formants run
+  once, on the groups' sum (a resonator is linear, so that's each group's through them, summed;
+  it keeps a three-group radial's cost near a vee's). Every group is heard from the same place
+  until build plan D gives them places and patterns.
+- **Room for pulses:** 72 sounding at once, a pipe's wait included: the most the parser allows
+  (24 events, a pulse at the limit, the longest pipe) at 4,000 rpm with wander and timing at their
+  limits and a dive's pops keeps under it (a test). One past it is dropped and counted
+  (`dropped()`), never silently.
 - **Afterfire:** a chop is the load falling 0.35 below its recent top (the top falling 0.7 a
   second) at 1.3 times idle rpm or more. Then pops come at `rate` a second for the first half of
   `for`, fading to none over the second half; `overrun` brings them at its share of `rate`. Each
   is one to three pops 3-12 ms apart, 3 x `afterfire` x 0.6-1.0 the size of a full-load pulse,
-  through a random side's resonators. A pop carries more turbulence than a firing: flow noise of
+  through a random group's resonators. A pop carries more turbulence than a firing: flow noise of
   its size x (1 + `flow`), against a firing's size x `flow`.
+- **A turbo's muffle** (`turbo`, build plan B): the whole exhaust (pulses, rings, formants, flow
+  noise and pops) through one 12 dB-an-octave low-pass (the synth's) at its Hz and at its level,
+  as pre.6's turbo recipes low-passed their bark at 700 Hz; the prop and the fan aren't muffled.
+- **A cooling fan's hum** (`fan`, build plan B): a sine at rpm / 60 x blades x ratio, its level at
+  rated rpm falling with (rpm / rated)^2 (a fan's tone grows with its tip speed), to nothing
+  stopped, faded from 16 kHz to nothing at 20 kHz as the whine. Heard from everywhere alike until
+  build plan D, which should weight it ahead ("mostly heard from ahead": the fan is at the
+  cowling's mouth, and the BMW 801's open front blows it forward), as the prop's harmonics are.
 - **The prop:** its tips' helical Mach from rotation and airspeed; harmonic m's level from
   Gutin's form, x = 0.8 x tip Mach (at most 0.97), its Bessel term (of order n = m x blades,
   Debye's form) approximated as sqrt(m x blades / s) x (x e^s / (1 + s))^(m x blades) with
@@ -840,29 +898,39 @@ What the build of step 2 settled where the plan above left it open. The code: `c
   phase, an offset); and each stage's tone fades from 16 kHz to nothing at 20 kHz, so none
   reaches 24 kHz and folds back down (the ranges allow 3,000 x 15 x 40 / 60 = 30 kHz). The fade
   doesn't touch a found whine: the Allison's is about 6.6 kHz at 3,000 rpm.
-- **Level:** full power at about -19.5 dBFS RMS, half-throttle cruise -25, idle -39; pre.6's
-  Merlin recipes reach -17.8 (decided 15).
+- **Level:** full power at about -19.5 dBFS RMS, half-throttle cruise -25, idle -39 in step 2
+  (-45 since build plan A's quieter idle); pre.6's Merlin recipes reach -17.8 (decided 15).
 
 ### The sheet's renders
 
-`--sound-sheet` renders each spec the sheet has a plane for: the Merlin III as the Spitfire I's
-step 0 (3,000 rpm, 3 blades, 0.477, 3.28 m) and the Merlin 66 as the Spitfire IX's step 1 (3,000
-rpm, 4 blades, 0.477, 3.28 m *nc*: the Spitfire I's diameter until the IX's is found). Each is
-six seconds after a quarter-second settle, seeded by `engine_seed(variant, 0, 0)`, as
-`model-VARIANT-CONDITION.wav` (20 ms fades at its ends) and `.png` (its firing frequency marked),
+`--sound-sheet` renders each engine family on the model as a representative plane (build plan B;
+its row's rated rpm, blades and reduction, and its prop's diameter: its plane doc's, else a
+typical one for its blades, decided 9):
+
+| Family | Plane | rpm, blades, reduction | Prop |
+|---|---|---|---|
+| `merlin` | Spitfire I step 0 (Merlin III) | 3,000, 3, 0.477 | 3.28 m: typical (its doc gives none) |
+| `merlin-2stage` | Spitfire IX step 1 (Merlin 66) | 3,000, 4, 0.477 | 3.277 m (Rotol, 10 ft 9 in) |
+| `db60x` | Bf 109G-6 step 0 (DB 605A-1) | 2,800, 3, 0.594 | 3.0 m (VDM) |
+| `bmw801` | Fw 190A-8 step 0 (BMW 801D-2) | 2,700, 3, 0.543 | 3.3 m (VDM) |
+| `double-wasp` | F6F-3 step 0 (R-2800-10) | 2,700, 3, 0.5 | 3.988 m (Hamilton Standard, 13 ft 1 in) |
+| `double-wasp-turbo` | P-47D step 0 (R-2800-63) | 2,700, 4, 0.5 | 3.708 m (Curtiss Electric, 12 ft 2 in) |
+
+Each is six seconds after a quarter-second settle, seeded by `engine_seed(family, 0, 0)`, as
+`model-FAMILY-CONDITION.wav` (20 ms fades at its ends) and `.png` (its firing frequency marked),
 with its numbers, measures and render cost in `numbers.txt`:
 
 | Condition | rpm | Load | Airspeed |
 |---|---|---|---|
-| `idle` | the spec's idle (600) | 0 | 0 |
-| `cruise` | half throttle: the spec's idle + half of rated less idle (1,800) | 0.5 | 120 m/s |
-| `full` | rated (3,000) | 1 | 150 m/s |
-| `n1-2630` | 2,630 | 0.45 | 0 (N1's ground run-up) |
+| `idle` | the spec's idle | 0 | 0 |
+| `half` | half throttle: the spec's idle + half of rated less idle | 0.5 | 120 m/s |
+| `full` | rated | 1 | 150 m/s |
 | `chop` | rated | 1, then 0 from 3 s | 150 m/s |
 
-`cruise` is one throttle setting as the game plays it (decided 30: the rpm follows the throttle in
-a straight line from idle to rated); step 2's first renders took a governed 2,650 at half load.
-`n1-2630` stays as it is: it matches a real ground run-up, not the game's throttle.
+`half` is one throttle setting as the game plays it (decided 30: the rpm follows the throttle in
+a straight line from idle to rated); step 2 called it `cruise`, and its first renders took a
+governed 2,650 at half load. Step 2's `n1-2630` (N1's ground run-up, 2,630 rpm at 0.45) went with
+build plan B: no recording is a sound's test now (decided 32), and no test needs it.
 
 ### Results (step 2)
 
@@ -909,6 +977,90 @@ engine at idle, 0.30-0.34% at half-throttle cruise, 0.35-0.43% at full power: un
 budget. Swept from idle to full and back every four seconds without a pause (the pulse rebuilt
 every few blocks, up to 2,048 samples long at low rpm), 0.57-0.65%: over it while the throttle
 moves.
+
+## Generic families as built (build plan A and B, 2026-12-20)
+
+Build plan A (the model's fixes) and B (the first families) as built. What each family is meant to
+be is said here; whether it is is the owner's ear (decided 32).
+
+### A: the model's fixes
+
+- **The rebuild's cost** (decided 40): a rebuild whose shape doesn't change keeps its table, each
+  decay is one multiply a sample, and a stretched pulse past the table is the same pulse however
+  far (The model's numbers). Also the prop's table only when its inputs move, and the formants
+  once on the groups' sum. **Cost** (MSVC Release, the 3.8 GHz Xeon W-2235 above, 30 s renders
+  three times, each family at its sheet plane's row): steady **0.21-0.31%** of one core per
+  engine (idle 0.21-0.29, half throttle 0.22-0.31, full 0.21-0.30; the BMW 801's three groups the
+  dearest), and swept from 600 to 3,000 rpm and no load to full and back every 4 s
+  **0.29-0.41%** (step 2: 0.57-0.65%). Under the 0.5% budget either way.
+- **Step 4's list:**
+  - A stopped engine stays silent: the phase step's glide ends exactly on its target, so a
+    stopped crank's step is exactly 0 (a test: four minutes after a stop nothing moves; a
+    two-pole filter's last bit may sit at -2 of 32,767, still).
+  - The load's glide ends exactly on its target (a test).
+  - `kMaxActivePulses` raised to 72, with a count of any dropped (a test at the parser's worst
+    case: none).
+  - Tests added: a pulse at the parser's limit is played as written at rated rpm and full load
+    (and fills the table in its own proportion below), and one each for the measures
+    `above_4k_db`, `below_150_db`, `r_two`, `comb_max`, `comb_signal` and `comb_re_firing`
+    (`tests/test_sound_sheet.cpp`). The whine tests stay as they are (no spec has a whine).
+  - A missing `layout` is reported once.
+  - Pulses already sounding keep reading a rebuilt table: left for listening in the game, as the
+    list says.
+- **A quieter idle** (decided 39): a spec line, `closed`, an eighth by default, (1 + 7 x load) / 8
+  (step 2's quarter). Idle went from about -39 dBFS to -45 on the Merlins.
+
+### B: the families
+
+Six spec files in `assets/sound/engines/`, named by family id: the five of decided 35 and 42 and
+the P-47's `double-wasp-turbo` (the main session's addition, recorded as decided 45 and 46).
+`merlin-iii.txt` and `merlin-66.txt` are gone; the Merlin 66's values are the `merlin-2stage`
+family's. No spec gives `vanes` (decided 38). Layout, firing order and outlets come from each
+family's real engine; the rest is generic, set by ear within the two guards:
+
+| Family | Layout, order | Outlets | Pulse (ms) | Idle | Its own values, and why |
+|---|---|---|---|---|---|
+| `merlin-2stage` | vee 12 60, the Merlin's [S1] | stubs 6 a side, stub 0.17 m | 0.4, 0.9, 0.6 | 600 | Step 2's Merlin 66 (fitted to N1) as it was, its supercharger line gone (no whine). |
+| `merlin` | as `merlin-2stage` (`like`) | pairs 3 a side (the early Merlins' ejectors), stub 0.22 m | as above | 600 | The single-stage Merlins: the same engine, a longer ejector pipe ringing lower (680 Hz against 880). |
+| `db60x` | inverted-vee 12 60, 1 8 5 10 3 7 6 11 2 9 4 12 [S10] | stubs 6 a side, height -0.3 (under the crank), stub 0.15 m | 0.45, 1.05, 0.6 | 600 | Bigger cylinders (34-36 L) blowing down longer; formants lower (240, 380, 1,150 Hz against 270, 420, 1,300); a deeper half-turn lope (trims 3 -6 1, R5's DB 601 the strongest); steadier rpm (wander 0.6% against 1.1%: the 109 recordings' 0.3-0.7%); fewer pops (0.3: direct injection). |
+| `bmw801` | radial 2 14, the fourteen's 1 10 5 14 9 4 13 8 3 12 7 2 11 6 [S5] *nc* | groups: left 12 13 14 1, right 2 3 4 5, under 6-11 (thirteen outlets [S4], 9 and 10 sharing; which cylinders feed which *nc*), stub 0.3 m, pipe under 0.7 m | 0.45, 1, 0.6 | 550 | Smoother than a vee (jitter and timing 0.1); the under group's longer pipes ring lower and arrive 0.67 ms later, so the groups take turns (left, under, right round the order: lines at 9/14 and 5/14 of the firing); wander 1% (the Fw 190's 2.6%); fewer pops (direct injection); its fan (below). |
+| `double-wasp` | radial 2 18, 1 12 5 16 9 2 13 6 17 10 3 14 7 18 11 4 15 8 [S5] | groups: left 10-18, right 1-9 (each side's collector *nc*), stub 0.5 m q 1.2 (a collector rings lower and duller) | 0.6, 1.2, 0.5 | 500 | The biggest (45.9 L): the longest, softest blowdown, formants lowest (210, 340, 950); alternate firings ±1.5 dB, a half-rate voice under the 405 Hz firing (the F4U-4 pass's strongest line, pre.6's too). |
+| `double-wasp-turbo` | as `double-wasp` (`like`) | as `double-wasp` | as above | 500 | `turbo muffle 700 level -2`: the exhaust through the turbine, one 12 dB-an-octave low-pass at 700 Hz (pre.6's turbo recipes' bark filter) and 2 dB down; fewer pops (0.25). No turbine whine. |
+
+The BMW 801's **fan**: `fan 12 1.72 level -20`, a soft hum at its blade-pass, 12 blades at 1.72 x
+crank ([17]; 3.17 x the prop's), 929 Hz at 2,700 rpm, its line about 20 dB under the firing
+line's at full power (the sheet's spectrum), and falling with the rpm squared (189 Hz and 28 dB
+softer at its 550 rpm idle, lost under the exhaust). One level for now; build plan D gives it its
+pattern, mostly heard from ahead.
+
+**The renders** (`--sound-sheet`, The sheet's renders; six seconds each):
+
+| Family | Idle RMS | Full: RMS, peak | Firing line | Centre | Kurtosis | Above 2 kHz | Pulse; comb mean |
+|---|---|---|---|---|---|---|---|
+| `merlin` | -45.0 | -19.0, -7.2 | 298.7 Hz (300) | 383 Hz | 3.1 | -28.7 dB | +13; 2.6 |
+| `merlin-2stage` | -45.1 | -19.6, -7.3 | 298.9 Hz (300) | 415 Hz | 3.4 | -27.2 dB | +11; 2.4 |
+| `db60x` | -44.9 | -19.8, -6.9 | 279.8 Hz (280) | 406 Hz | 3.4 | -27.8 dB | +10; 3.3 |
+| `bmw801` | -43.8 | -19.2, -9.2 | 314.4 Hz (315) | 316 Hz | 2.2 | -34.5 dB | +9; 4.0 |
+| `double-wasp` | -40.9 | -19.3, -7.2 | 403.7 Hz (405) | 338 Hz | 2.8 | -31.6 dB | +13; 2.2 |
+| `double-wasp-turbo` | -43.1 | -22.1, -10.0 | 405.5 Hz (405) | 301 Hz | 2.7 | -49.1 dB | +13; 2.5 |
+
+**The guards** (decided 32), at full power: every family's RMS is under its pre.6 recipe's
+(`merlin` -19.0 against -17.9, `merlin-2stage` -19.6 against -17.8, `db60x` -19.8 against -17.9,
+`bmw801` -19.2 against -18.6, `double-wasp` -19.3 against -17.7, `double-wasp-turbo` -22.1
+against -17.9), and none is brighter above 2 kHz than the `merlin-2stage` (step 2's Merlin 66),
+-27.2 dB, which is the guard itself.
+
+**What makes each its own,** in numbers: the V12s fire 12 a cycle with a strong half-turn line
+(k = 4: 19-22 dB) and a centre near 400 Hz; the DB's half-turn line is the strongest (22 dB), its
+firing note 280 Hz, its rpm the steadiest, its spectrum with a hump near 1 kHz (its short stubs)
+over a dip near 600 Hz. The radials' firing lines are weaker (+9 to +13) and their sound darker
+(centres 300-340 Hz, 32-35 dB down above 2 kHz). The BMW 801 fires 14 a cycle with its groups
+taking turns (comb lines at 5/14 and 9/14 of the firing, a mean of 4 dB) and its fan's line at 929
+Hz. The Double Wasp fires 18 a cycle, 405 Hz at rated, its half-rate voice at 203 Hz the loudest
+line; the turbo's is the same engine 3 dB quieter and far darker (49 dB down above 2 kHz: a broad
+hump to 1 kHz, falling 12 dB an octave above). The inverted vee's outlets under the crank are
+heard only once build plan D gives the groups their places: until then the DB differs from the
+Merlins by its values, not its layout.
 
 ## Validation
 
@@ -959,12 +1111,13 @@ Steps 1 and 2 are built (PR #420).
 
 - **A. The model's fixes** (`wof-sound`): the pulse rebuild made cheap enough for 0.5% of a core
   with the throttle moving (decided 40); step 4's list below ("Before the model goes on the audio
-  thread"); a quieter idle (decided 39).
+  thread"); a quieter idle (decided 39). **Built** (Generic families as built).
 - **B. Five generic families** (`wof-sound`): `merlin`, `merlin-2stage`, `db60x`, `bmw801` and
   `double-wasp` spec files, each from its family's real layout and firing order (the research
   tables above), set by ear, no whine; `merlin-iii` and `merlin-66` become the two Merlin
   families' files. The sheet renders each family at idle, half throttle, full and a chop, as WAVs
-  for the owner's phone.
+  for the owner's phone. **Built**, with the P-47's `double-wasp-turbo` a sixth and the BMW 801's
+  fan (Generic families as built).
 - **C. In the game** (`wof-sound`, main session wiring; step 4 below): the five families on the
   model for every plane of theirs, each at its own rated rpm and prop, the Mosquito through its
   shrouds, fed from `EngineRevs`; the other families and the jet on their recipes; Sound Mode and
@@ -1004,7 +1157,9 @@ Each step a test build the owner can listen to.
    - The comments that call the recipes' pitch "the rev counter's 500-3000 rpm"
      (`sound_recipe.hpp`, `sound_space.hpp`, `design/sound.md`, `sound_engines.md`) become "the
      throttle's 500-3000 line (`engine_rpm`)".
-   - **Before the model goes on the audio thread** (the second review of step 2, 2026-12-20):
+   - **Before the model goes on the audio thread** (the second review of step 2, 2026-12-20;
+     done in build plan A but the note on a rebuilt table, left for listening: Generic families
+     as built):
      - A stopped engine must stay silent. `inc_step_ = (inc_to - inc_) / kEngineBlock` truncates,
        leaving `inc_` at 0-255 for good after a stop, so the clock creeps on and fires a lone
        pulse every 29-219 s. End each block exactly on its target, or fire nothing at rpm 0, and
@@ -1029,7 +1184,7 @@ Each step a test build the owner can listen to.
 7. **The Sabre and the jet.**
 8. **Levels of detail, cost check, golden hashes.** The recipes stay as the fallback (decided 2).
    Whines are added engine by engine as their vane counts are found. The pulse rebuild's cost
-   comes back here: since the 2,048-sample table (the click fix), a throttle swept from idle to
+   came back here (fixed in build plan A: 0.29-0.41% swept): since the 2,048-sample table (the click fix), a throttle swept from idle to
    full and back every 4 s costs 0.57-0.65% of a core per engine, over the 0.5% budget (steady
    throttle 0.27-0.43%, leaving little room for the patterns, mechanics and turbo). Cheap
    remedies: skip a rebuild whose shortened rise and decay don't change (below the table's fill

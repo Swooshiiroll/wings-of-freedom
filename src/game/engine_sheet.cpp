@@ -21,19 +21,24 @@
 namespace wof::game {
 namespace {
 
-// The variants the sheet renders, each as a plane and engine step of the game's table (its rated
-// rpm, blades and reduction), with its prop's diameter: the table gains those in step 4 (decided
-// 9). 3.28 m is the Spitfire I's (design/sound_engine_model.md, Props and tip speed, nc); the
-// Spitfire IX's four-blade Rotol is taken as the same until its own is found.
+// The engine families on the model (design/sound_engine_model.md, Generic engines: build plan B),
+// each as a plane and engine step of the game's table (its rated rpm, blades and reduction), with
+// its prop's diameter (decided 9: the plane's own where its plane doc gives one, else a typical
+// size for its blades; the game's table gains it in build plan C). The Spitfire I's doc gives
+// none: 3.28 m, a typical three-blade's (the Spitfire's 10 ft 9 in props).
 struct SheetEngine {
-    const char* variant;
+    const char* family;
     PlaneId plane;
     int step;
     int prop_mm;
 };
-constexpr std::array<SheetEngine, 2> kSheetEngines{{
-    {"merlin-iii", PlaneId::Spitfire1, 0, 3280},
-    {"merlin-66", PlaneId::Spitfire9, 1, 3280},
+constexpr std::array<SheetEngine, 6> kSheetEngines{{
+    {"merlin", PlaneId::Spitfire1, 0, 3280},        // Merlin III, 3 blades: typical
+    {"merlin-2stage", PlaneId::Spitfire9, 1, 3277}, // Merlin 66: Rotol, 10 ft 9 in
+    {"db60x", PlaneId::Bf109G6, 0, 3000},           // DB 605A-1: VDM 9-12087, 3.0 m
+    {"bmw801", PlaneId::Fw190A8, 0, 3300},          // BMW 801D-2: VDM, 3.3 m
+    {"double-wasp", PlaneId::F6F3, 0, 3988},        // R-2800-10: Hamilton Standard, 13 ft 1 in
+    {"double-wasp-turbo", PlaneId::P47D, 0, 3708},  // R-2800-63: Curtiss Electric, 12 ft 2 in
 }};
 
 // What each is rendered at (design/sound_engine_model.md, The sheet's renders): its rpm (kIdle: the
@@ -50,11 +55,10 @@ struct SheetCondition {
     int airspeed; // m/s
     bool chop;
 };
-constexpr std::array<SheetCondition, 5> kConditions{{
+constexpr std::array<SheetCondition, 4> kConditions{{
     {"idle", "IDLE", kIdle, 0.0, 0, false},
-    {"cruise", "CRUISE, HALF THROTTLE", kHalf, 0.5, 120, false},
+    {"half", "HALF THROTTLE", kHalf, 0.5, 120, false},
     {"full", "FULL", kRated, 1.0, 150, false},
-    {"n1-2630", "N1'S RUN-UP", 2630, 0.45, 0, false},
     {"chop", "FULL, CHOPPED AT 3 S", kRated, 1.0, 150, true},
 }};
 
@@ -104,17 +108,17 @@ bool save_picture(const Canvas& picture, const std::string& path) {
 
 int save_engine_models(const std::string& base, const std::string& folder, std::string& numbers) {
     int result = 0;
-    const EngineSpecSource source = [&base](std::string_view variant) {
-        return read_text(asset_file(base, "sound/engines", std::string(variant) + ".txt"));
+    const EngineSpecSource source = [&base](std::string_view family) {
+        return read_text(asset_file(base, "sound/engines", std::string(family) + ".txt"));
     };
     for (const SheetEngine& e : kSheetEngines) {
-        const std::string path = asset_file(base, "sound/engines", std::string(e.variant) + ".txt");
+        const std::string path = asset_file(base, "sound/engines", std::string(e.family) + ".txt");
         const std::optional<std::string> text = read_text(path);
         const EngineEntry* entry = engine_entry(e.plane, e.step);
         if (!text || entry == nullptr) {
             std::fprintf(stderr, "%s: can't read it\n", path.c_str());
             numbers +=
-                std::string("model-") + e.variant + "  NOT RENDERED: can't read " + path + "\n";
+                std::string("model-") + e.family + "  NOT RENDERED: can't read " + path + "\n";
             result = 1;
             continue;
         }
@@ -124,7 +128,7 @@ int save_engine_models(const std::string& base, const std::string& folder, std::
                 std::fprintf(stderr, "%s:%d: %s\n", path.c_str(), err.line, err.message.c_str());
             }
             numbers +=
-                std::string("model-") + e.variant + "  MISTAKES, not rendered (" + path + ")\n";
+                std::string("model-") + e.family + "  MISTAKES, not rendered (" + path + ")\n";
             result = 1;
             continue;
         }
@@ -132,7 +136,7 @@ int save_engine_models(const std::string& base, const std::string& folder, std::
         const EngineRow row{entry->sound.rpm, entry->sound.blades, entry->sound.reduction,
                             e.prop_mm};
         const EngineBuild build = build_engine(spec, row);
-        const std::uint32_t seed = engine_seed(e.variant, 0, 0);
+        const std::uint32_t seed = engine_seed(e.family, 0, 0);
         for (const SheetCondition& c : kConditions) {
             const int rpm = c.rpm == kIdle    ? spec.idle_rpm
                             : c.rpm == kRated ? row.rated_rpm
@@ -149,7 +153,7 @@ int save_engine_models(const std::string& base, const std::string& folder, std::
             const double took = static_cast<double>(SDL_GetPerformanceCounter() - t0) /
                                 static_cast<double>(SDL_GetPerformanceFrequency());
             const double share = 100.0 * took / (kSeconds + static_cast<double>(kSettle) / kRate);
-            const std::string name = std::string("model-") + e.variant + "-" + c.name;
+            const std::string name = std::string("model-") + e.family + "-" + c.name;
             const double firing = rpm * spec.events / 120.0;
             const SoundNumbers n = sound_numbers(samples);
             const std::string kind = "engine model " + std::to_string(rpm) + " rpm, load " +

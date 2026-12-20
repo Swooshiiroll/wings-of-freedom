@@ -48,21 +48,35 @@ namespace wof {
 //                              without it, no whine: decided 17, 24) and `level` (dB, -60 to 0, at
 //                              full load; -30 without it)
 //   outlets stubs 6 side spacing 0.15 from 0.6 height 0.3
-//                              where the exhaust leaves: `stubs` (one cylinder each, a bank's
+//                              where a vee's exhaust leaves: `stubs` (one cylinder each, a bank's
 //                              cylinders a side: 6 on a V12) or `pairs` (two neighbours each,
-//                              1-2, 3-4, 5-6: 3 a side on a V12); a vee's only for now. Its places
-//                              (metres): `spacing` between outlets (0.05-1), the first `from` the
-//                              prop (0-5) and `height` above the crank (-1 to 1; below on an
-//                              inverted vee)
+//                              1-2, 3-4, 5-6: 3 a side on a V12), its banks the `left` (A or L)
+//                              and `right` groups. Its places (metres): `spacing` between outlets
+//                              (0.05-1), the first `from` the prop (0-5) and `height` above the
+//                              crank (-1 to 1; below on an inverted vee)
+//   outlets groups left 12 13 14 1 right 2 3 4 5 under 6 7 8 9 10 11
+//                              where a radial's exhaust leaves: its outlets' groups (`left`,
+//                              `right`, `under`; one to three, each once) and the cylinders each
+//                              group's pipes come from, every cylinder in one. Their places come
+//                              with direction (build plan D)
 //   pulse rise 0.3 decay 1.2 dip 0.4
 //                              each firing's exhaust pulse at full load and rated rpm: its rise and
 //                              decay (ms, 0.05-2 and 0.2-8) and its negative dip after (0.05-1 of
 //                              the spike: as wide as it needs to bring the flow back to nothing);
 //                              the whole of it, rise + decay + (rise + 6 x decay) / dip, at most
 //                              42.6 ms (kMaxPulseSamples)
-//   stub 0.12 q 2 level -6     optional: the stubs' quarter-wave ring (metres, 0.03-1: hot gas at
+//   closed 0.125               optional: each firing's size at a closed throttle, a share of a
+//                              full-load firing's (0.02-1; 0.125: decided 39's quieter idle), its
+//                              size rising in a straight line to full at full load
+//   stub 0.12 q 2 level -6     optional: the outlets' quarter-wave ring (metres, 0.03-1: hot gas at
 //                              600 m/s, so 0.12 m rings at 1,250 Hz), its Q (0.3-20; 2) and level
-//                              (dB, -40 to 12; -6)
+//                              (dB, -40 to 12; -6), every group's unless a `pipe` says otherwise
+//   pipe under 0.7 q 1.5 level -4
+//                              optional: one group's own pipe (`left`, `right` or `under`, a group
+//                              the outlets have) in place of the stub: its ring as the stub's, and
+//                              the time its pulses take to come down it, so a longer pipe's
+//                              firings arrive later than the others' (hot gas at 600 m/s). One line
+//                              a group
 //   formant 220 2 -4           a resonance of the outlets (Hz 20-8000, Q 0.3-20, dB -40 to 12);
 //                              up to kMaxFormants of them
 //   direct -6                  optional: the pulse heard straight, beside its resonances (dB, -40
@@ -78,12 +92,21 @@ namespace wof {
 //   afterfire 0.3 rate 4 for 1.5   the pops after a throttle chop and in a dive with the throttle
 //                              back (decided 5): their size (0-1 of a full-load pulse x 3), how
 //                              often (1-20 a second; 4) and how long after a chop (0.2-5 s; 1.5)
+//   fan 12 1.72 level -24      optional: a cooling fan's hum (the BMW 801's), a tone at its
+//                              blade-pass: BLADES (2-40) x RATIO (its turns a crank turn,
+//                              0.1-10) x the crank's turns, its level (dB, -60 to 0; -30) at rated
+//                              rpm, falling with the rpm squared
+//   turbo muffle 600 level -6  optional: the exhaust through a turbo-supercharger's turbine (the
+//                              P-47's): the whole exhaust, pulses, rings and noise, through a
+//                              12 dB-an-octave low-pass at HZ (100-4000; as pre.6's turbo
+//                              recipes' bark) and at its level (dB, -40 to 0; -6). The prop and
+//                              the fan aren't muffled; no turbine whine (decided 38)
 //   highcut 8000               optional: the whole sound through two 12 dB low-passes there (Hz,
 //                              100-20000), as a recipe's `highcut`
 // clang-format on
 //
-// Not built yet, so a mistake for now, naming the build step that brings it: `fan`, `turbo`,
-// `pipe`, `valves`, `gear`, `cockpit`, and outlets `groups`, `ring`, `shroud` and `turbo`
+// Not built yet, so a mistake for now, naming the build step that brings it: `valves`, `gear`,
+// `cockpit`, outlets `ring`, `shroud` and `turbo`, and an h's outlets
 // (design/sound_engine_model.md, Build plan).
 
 inline constexpr int kMaxCylinders = 24;
@@ -92,6 +115,14 @@ inline constexpr int kMaxFormants = 4;
 inline constexpr int kMaxStages = 2;
 inline constexpr int kMaxLikeDepth = 4;
 inline constexpr std::size_t kMaxEngineName = 24;
+// The outlets' groups: a vee's two banks, a radial's left, right and under (core/engine_model's
+// resonators run per group).
+inline constexpr int kMaxOutletGroups = 3;
+inline constexpr int kGroupLeft = 0;
+inline constexpr int kGroupRight = 1;
+inline constexpr int kGroupUnder = 2;
+// A firing's size at a closed throttle when the spec doesn't say (decided 39: an eighth, Q16).
+inline constexpr std::int32_t kDefaultClosed = kUnity / 8;
 
 // The longest exhaust pulse the engine model plays, its dip and all: 2,048 samples at 48 kHz,
 // 42.7 ms (core/engine_model.hpp's pulse table), and where one may end (pulse_end_q8 below), two
@@ -119,7 +150,7 @@ inline constexpr std::int64_t kMaxPulseEndQ8 = std::int64_t{kMaxPulseSamples - 2
 }
 
 enum class EngineLayout : std::uint8_t { Vee, InvertedVee, Radial, H };
-enum class OutletKind : std::uint8_t { Stubs, Pairs };
+enum class OutletKind : std::uint8_t { Stubs, Pairs, Groups };
 
 // A resonance: its centre (milli-Hz), Q (Q16) and level (hundredths of a dB).
 struct Formant {
@@ -128,6 +159,25 @@ struct Formant {
     std::int32_t level_cdb = 0;
 
     friend constexpr bool operator==(const Formant&, const Formant&) = default;
+};
+
+// Every cylinder in no outlet group yet (-1).
+[[nodiscard]] constexpr std::array<std::int8_t, kMaxCylinders> no_groups() noexcept {
+    std::array<std::int8_t, kMaxCylinders> g{};
+    for (std::int8_t& v : g) {
+        v = -1;
+    }
+    return g;
+}
+
+// An outlet group's own pipe: its length (millimetres; 0: the stub's), Q (Q16) and level
+// (hundredths of a dB).
+struct OutletPipe {
+    std::int32_t mm = 0;
+    std::int32_t q = 2 * kUnity;
+    std::int32_t level_cdb = -600;
+
+    friend constexpr bool operator==(const OutletPipe&, const OutletPipe&) = default;
 };
 
 // A spec file read: plain numbers in integer units.
@@ -155,19 +205,26 @@ struct EngineSpec {
     std::array<std::int32_t, 2> gears{};
     std::array<std::int32_t, kMaxStages> vanes{};
     std::int32_t super_level_cdb = -3000;
-    // The outlets: how many a side, their places (millimetres).
+    // The outlets: a vee's, how many a side and their places (millimetres); a radial's groups,
+    // each cylinder's (kGroupLeft, kGroupRight or kGroupUnder; -1 none). A vee's groups are its
+    // banks.
     OutletKind outlets = OutletKind::Stubs;
     int outlet_count = 0;
     std::int32_t outlet_spacing_mm = 0;
     std::int32_t outlet_from_mm = 0;
     std::int32_t outlet_height_mm = 0;
-    // The pulse (microseconds; the dip Q16).
+    std::array<std::int8_t, kMaxCylinders> outlet_group = no_groups();
+    // The pulse (microseconds; the dip Q16), and its size at a closed throttle (Q16 of a full
+    // load's).
     std::int32_t rise_us = 0;
     std::int32_t decay_us = 0;
     std::int32_t dip = 0;
+    std::int32_t closed = kDefaultClosed;
     std::int32_t stub_mm = 0; // 0: no stub ring
     std::int32_t stub_q = 2 * kUnity;
     std::int32_t stub_level_cdb = -600;
+    // Each group's own pipe (mm 0: the stub's).
+    std::array<OutletPipe, kMaxOutletGroups> pipes{};
     int formant_count = 0;
     std::array<Formant, kMaxFormants> formants{};
     std::int32_t direct_cdb = 0;
@@ -180,6 +237,15 @@ struct EngineSpec {
     std::int32_t afterfire = 0; // Q16
     std::int32_t afterfire_mhz = 4000;
     std::int32_t afterfire_ms = 1500;
+    // A cooling fan: its blades (0: none), its turns a crank turn (Q16), its level at rated rpm
+    // (hundredths of a dB).
+    int fan_blades = 0;
+    std::int32_t fan_ratio = 0;
+    std::int32_t fan_level_cdb = -3000;
+    // A turbo's muffle on the exhaust: its low-pass (milli-Hz; 0: no turbo) and level
+    // (hundredths of a dB).
+    std::int32_t turbo_mhz = 0;
+    std::int32_t turbo_level_cdb = -600;
     std::int32_t highcut_mhz = 0; // 0: none
 
     friend bool operator==(const EngineSpec&, const EngineSpec&) = default;

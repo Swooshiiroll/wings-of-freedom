@@ -116,6 +116,10 @@ enum Key : std::uint8_t {
     kJitter,
     kTrim,
     kAfterfire,
+    kClosed,
+    kPipe,
+    kFan,
+    kTurbo,
     kHighcut,
     kKeys
 };
@@ -130,11 +134,25 @@ struct Reader {
     int angle_line = 0;
     std::vector<std::string_view> trim_words;
     int trim_line = 0;
-    std::array<bool, kKeys> inherited{}; // given by the `like` file
-    bool layout_bad = false;             // this file's layout line has a mistake (said there)
+    std::vector<std::string_view> group_words; // a radial's `outlets groups`, once it's known
+    int group_line = 0;
+    std::array<int, kMaxOutletGroups> pipe_line{}; // each group's `pipe` line in this file
+    std::array<bool, kKeys> inherited{};           // given by the `like` file
+    bool layout_bad = false; // this file's layout line has a mistake (said there)
 
     void fail(int line, std::string message) { errors.push_back({line, std::move(message)}); }
 };
+
+// An outlet group's name (left, right, under) as its index, or nullopt.
+constexpr std::array<const char*, kMaxOutletGroups> kGroupNames{"left", "right", "under"};
+std::optional<int> group_of(std::string_view w) {
+    for (std::size_t g = 0; g < kGroupNames.size(); ++g) {
+        if (w == kGroupNames[g]) {
+            return static_cast<int>(g);
+        }
+    }
+    return std::nullopt;
+}
 
 // One cylinder's name in the order (on `layout`), as its index, bank and place; nullopt if it isn't
 // one.
@@ -292,6 +310,49 @@ void read_trims(Reader& r) {
     }
 }
 
+// A radial's `outlets groups` words, once the layout is known: each group's name, then its
+// cylinders.
+void read_groups(Reader& r) {
+    EngineSpec& s = r.spec;
+    const int line = r.group_line;
+    s.outlet_group = no_groups();
+    std::array<int, kMaxOutletGroups> members{};
+    std::array<bool, kMaxOutletGroups> named{};
+    int current = -1;
+    for (const std::string_view word : r.group_words) {
+        if (const auto g = group_of(word)) {
+            if (named[static_cast<std::size_t>(*g)]) {
+                r.fail(line, quoted(word) + " comes twice in the outlets");
+                return;
+            }
+            named[static_cast<std::size_t>(*g)] = true;
+            current = *g;
+            continue;
+        }
+        const auto c = parse_whole(word, 1, s.cylinders);
+        if (!c || current < 0) {
+            r.fail(line, quoted(word) +
+                             ": the groups are left, right or under, each then its "
+                             "cylinders, 1 to " +
+                             std::to_string(s.cylinders));
+            return;
+        }
+        std::int8_t& at = s.outlet_group[static_cast<std::size_t>(*c - 1)];
+        if (at >= 0) {
+            r.fail(line, "cylinder " + std::string(word) + " is in two groups");
+            return;
+        }
+        at = static_cast<std::int8_t>(current);
+        ++members[static_cast<std::size_t>(current)];
+    }
+    for (std::size_t g = 0; g < kGroupNames.size(); ++g) {
+        if (named[g] && members[g] == 0) {
+            r.fail(line, quoted(kGroupNames[g]) + " has no cylinders");
+            return;
+        }
+    }
+}
+
 // Reads `WORD VALUE` pairs from t[from] on, each word once, in any order: `apply` takes the word's
 // index and its value's text and says what's wrong with it ("" if nothing).
 template <std::size_t N>
@@ -325,12 +386,9 @@ struct Later {
     const char* key;
     const char* when;
 };
-constexpr std::array<Later, 6> kLater{{{"fan", "step 6 (the radials)"},
-                                       {"turbo", "steps 5 and 6 (the turbos)"},
-                                       {"pipe", "step 6 (collector pipes)"},
-                                       {"valves", "a later step (the mechanical parts)"},
+constexpr std::array<Later, 3> kLater{{{"valves", "a later step (the mechanical parts)"},
                                        {"gear", "a later step (the mechanical parts)"},
-                                       {"cockpit", "step 3 (position)"}}};
+                                       {"cockpit", "build plan D (direction)"}}};
 
 // One line of the file (its words, comment gone): into r.
 void read_line(Reader& r, int line, const std::vector<std::string_view>& t,
@@ -559,17 +617,32 @@ void read_line(Reader& r, int line, const std::vector<std::string_view>& t,
         }
         const char* shape = "outlets is written like: outlets stubs 6 side spacing 0.15 from 0.6 "
                             "height 0.3 (stubs or pairs; spacing 0.05-1, from 0-5, height -1 to "
-                            "1, metres)";
-        if (n >= 2 && (t[1] == "groups" || t[1] == "ring" || t[1] == "shroud" || t[1] == "turbo")) {
+                            "1, metres), or a radial's outlets groups left 1 2 3 right 4 5 6 "
+                            "under 7 8 9";
+        if (n >= 2 && (t[1] == "ring" || t[1] == "shroud" || t[1] == "turbo")) {
             r.fail(line, "outlets " + std::string(t[1]) +
-                             " isn't built yet: it comes with the engines that have them, "
-                             "the other V12s and the radials (build plan steps 5 and 6)");
+                             " isn't built yet: it comes with the engines that have them (the "
+                             "Mosquito's shrouds with build plan C, the others with E)");
+            return;
+        }
+        // A radial's groups: their cylinders are read once the layout is known (read_text).
+        if (n >= 2 && t[1] == "groups") {
+            if (n < 4) {
+                r.fail(line, shape);
+                return;
+            }
+            s.outlets = OutletKind::Groups;
+            s.outlet_count = 0;
+            s.outlet_spacing_mm = s.outlet_from_mm = s.outlet_height_mm = 0;
+            r.group_words.assign(t.begin() + 2, t.end());
+            r.group_line = line;
             return;
         }
         if (n != 10 || (t[1] != "stubs" && t[1] != "pairs") || t[3] != "side") {
             r.fail(line, shape);
             return;
         }
+        s.outlet_group = no_groups();
         const auto count = parse_whole(t[2], 1, kMaxCylinders);
         if (!count) {
             r.fail(line, shape);
@@ -791,6 +864,99 @@ void read_line(Reader& r, int line, const std::vector<std::string_view>& t,
         if (!good) {
             r.fail(line, why.empty() || why == "x" ? shape : why);
         }
+    } else if (key == "pipe") {
+        // One a group; the first in this file replaces the inherited ones.
+        if (r.seen[kPipe] == 0) {
+            s.pipes = {};
+        }
+        r.seen[kPipe] = line;
+        const char* shape = "pipe is written like: pipe under 0.7 q 1.5 level -4 (left, right or "
+                            "under; metres 0.03-1; Q 0.3-20 and level dB -40 to 12, optional)";
+        const auto group = n >= 3 ? group_of(t[1]) : std::nullopt;
+        if (!group) {
+            r.fail(line, shape);
+            return;
+        }
+        const auto g = static_cast<std::size_t>(*group);
+        if (r.pipe_line[g] != 0) {
+            r.fail(line, "pipe " + std::string(t[1]) + " is given twice (line " +
+                             std::to_string(r.pipe_line[g]) + " too)");
+            return;
+        }
+        r.pipe_line[g] = line;
+        const auto mm = read_in(t[2], 30'000, kMicro, 1000);
+        if (!mm) {
+            r.fail(line, shape);
+            return;
+        }
+        OutletPipe pipe{*mm, 2 * kUnity, -600};
+        std::array<bool, 2> had{};
+        std::string why;
+        constexpr std::array<const char*, 2> kWords{"q", "level"};
+        const bool good = read_words<2>(
+            t, 3, kWords, why,
+            [&pipe](std::size_t w, std::string_view v) -> std::string {
+                const auto x = w == 0 ? read_q16(v, 300'000, 20 * kMicro)
+                                      : read_in(v, -40 * kMicro, 12 * kMicro, 10'000);
+                if (!x) {
+                    return "x";
+                }
+                (w == 0 ? pipe.q : pipe.level_cdb) = *x;
+                return "";
+            },
+            had);
+        if (!good) {
+            r.fail(line, why.empty() || why == "x" ? shape : why);
+            return;
+        }
+        s.pipes[g] = pipe;
+    } else if (key == "closed") {
+        if (!once(kClosed)) {
+            return;
+        }
+        const auto c = n == 2 ? read_q16(t[1], 20'000, kMicro) : std::nullopt;
+        if (!c) {
+            r.fail(line, "closed is a share of a full-load firing, 0.02 to 1: closed 0.125");
+            return;
+        }
+        s.closed = *c;
+    } else if (key == "fan") {
+        if (!once(kFan)) {
+            return;
+        }
+        const char* shape = "fan is written like: fan 12 1.72 level -24 (blades 2-40, its turns a "
+                            "crank turn 0.1-10; level dB -60 to 0, optional)";
+        const auto blades = n == 3 || n == 5 ? parse_whole(t[1], 2, 40) : std::nullopt;
+        const auto ratio =
+            n == 3 || n == 5 ? read_q16(t[2], 100'000, 10 * kMicro) : std::optional<std::int32_t>{};
+        const auto level = n == 5 && t[3] == "level"
+                               ? read_in(t[4], -60 * kMicro, 0, 10'000)
+                               : (n == 3 ? std::optional<std::int32_t>(-3000) : std::nullopt);
+        if (!blades || !ratio || !level) {
+            r.fail(line, shape);
+            return;
+        }
+        s.fan_blades = *blades;
+        s.fan_ratio = *ratio;
+        s.fan_level_cdb = *level;
+    } else if (key == "turbo") {
+        if (!once(kTurbo)) {
+            return;
+        }
+        const char* shape = "turbo is written like: turbo muffle 600 level -6 (Hz 100-4000; level "
+                            "dB -40 to 0, optional)";
+        const auto hz = (n == 3 || n == 5) && t[1] == "muffle"
+                            ? read_in(t[2], 100 * kMicro, 4000 * kMicro, 1000)
+                            : std::nullopt;
+        const auto level = n == 5 && t[3] == "level"
+                               ? read_in(t[4], -40 * kMicro, 0, 10'000)
+                               : (n == 3 ? std::optional<std::int32_t>(-600) : std::nullopt);
+        if (!hz || !level) {
+            r.fail(line, shape);
+            return;
+        }
+        s.turbo_mhz = *hz;
+        s.turbo_level_cdb = *level;
     } else if (key == "highcut") {
         if (!once(kHighcut)) {
             return;
@@ -849,11 +1015,13 @@ int read_text(Reader& r, std::string_view text, const EngineSpecSource& source, 
     // said there only: nothing is read against it.
     const bool order_given = r.order_line != 0 || r.inherited[kOrder];
     bool order_good = false;
+    bool layout_said = false; // a missing layout said at the order's line, so not again
     if (r.layout_bad) {
         // Said at the layout line.
     } else if (r.order_line != 0) {
         if (s.cylinders == 0) {
             r.fail(r.order_line, "the order needs a layout (layout vee 12 60)");
+            layout_said = true;
         } else {
             const std::size_t before = r.errors.size();
             read_order(r);
@@ -883,6 +1051,10 @@ int read_text(Reader& r, std::string_view text, const EngineSpecSource& source, 
             r.fail(r.trim_line, "trim needs the order first");
         }
     }
+    // A radial's groups, read against its layout (a missing layout is said below).
+    if (r.group_line != 0 && !r.layout_bad && s.cylinders > 0) {
+        read_groups(r);
+    }
     // Everything a variant needs, its own or its `like`'s.
     const auto has = [&r](Key k) { return r.seen[k] != 0 || r.inherited[k]; };
     constexpr std::array<std::pair<Key, const char*>, 6> kNeeded{
@@ -893,25 +1065,63 @@ int read_text(Reader& r, std::string_view text, const EngineSpecSource& source, 
          {kOutlets, "its outlets (outlets stubs 6 side spacing 0.15 from 0.6 height 0.3)"},
          {kPulse, "its pulse (pulse rise 0.3 decay 1.2 dip 0.4)"}}};
     for (const auto& [k, what] : kNeeded) {
-        if (!has(k)) {
+        if (!has(k) && !(k == kLayout && layout_said)) {
             r.fail(last_line, std::string("an engine needs ") + what);
         }
     }
-    // The outlets fit the layout: a vee's banks, each cylinder one stub or one of a pair (once
-    // both read cleanly).
+    // The outlets fit the layout (once both read cleanly): a vee's banks, each cylinder one stub
+    // or one of a pair; a radial's groups, each cylinder in one.
     if (r.errors.empty() && has(kOutlets) && has(kLayout) && s.cylinders > 0) {
         const int line_at = r.seen[kOutlets] != 0  ? r.seen[kOutlets]
                             : r.seen[kLayout] != 0 ? r.seen[kLayout]
                                                    : last_line;
-        if (s.layout != EngineLayout::Vee && s.layout != EngineLayout::InvertedVee) {
-            r.fail(line_at, "stubs and pairs are a vee's for now; a radial's and an h's outlets "
-                            "come with their steps (6, 7)");
+        const bool vee = s.layout == EngineLayout::Vee || s.layout == EngineLayout::InvertedVee;
+        if (s.layout == EngineLayout::H) {
+            r.fail(line_at, "an h's outlets aren't built yet: they come with its build (plan E)");
+        } else if (s.outlets == OutletKind::Groups) {
+            if (vee) {
+                r.fail(line_at, "groups are a radial's outlets; a vee's are stubs or pairs");
+            } else {
+                for (int c = 0; c < kMaxCylinders; ++c) {
+                    const bool grouped = s.outlet_group[static_cast<std::size_t>(c)] >= 0;
+                    if (grouped != (c < s.cylinders)) {
+                        r.fail(line_at,
+                               c < s.cylinders
+                                   ? "cylinder " + std::to_string(c + 1) + " is in no outlet group"
+                                   : "the outlets name cylinder " + std::to_string(c + 1) +
+                                         "; the layout has " + std::to_string(s.cylinders));
+                        break;
+                    }
+                }
+            }
+        } else if (!vee) {
+            r.fail(line_at, "stubs and pairs are a vee's; a radial's outlets are groups (outlets "
+                            "groups left 1 2 3 right 4 5 6 under 7 8 9)");
         } else {
             const int bank = s.cylinders / 2;
             const int want = s.outlets == OutletKind::Stubs ? bank : bank / 2;
             if ((s.outlets == OutletKind::Pairs && bank % 2 != 0) || s.outlet_count != want) {
                 r.fail(line_at, std::string(s.outlets == OutletKind::Stubs ? "stubs" : "pairs") +
                                     ": this vee has " + std::to_string(want) + " a side");
+            }
+        }
+    }
+    // Each pipe is a group's the outlets have: a vee's left and right banks, a radial's named.
+    if (r.errors.empty() && s.cylinders > 0) {
+        const bool vee = s.layout == EngineLayout::Vee || s.layout == EngineLayout::InvertedVee;
+        for (std::size_t g = 0; g < kGroupNames.size(); ++g) {
+            if (s.pipes[g].mm == 0) {
+                continue;
+            }
+            bool exists = vee && static_cast<int>(g) != kGroupUnder;
+            for (int c = 0; !vee && c < s.cylinders; ++c) {
+                exists =
+                    exists || s.outlet_group[static_cast<std::size_t>(c)] == static_cast<int>(g);
+            }
+            if (!exists) {
+                r.fail(r.pipe_line[g] != 0 ? r.pipe_line[g] : last_line,
+                       "pipe " + std::string(kGroupNames[g]) + ": the outlets have no " +
+                           kGroupNames[g] + " group");
             }
         }
     }

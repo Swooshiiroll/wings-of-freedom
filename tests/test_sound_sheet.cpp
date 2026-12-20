@@ -552,3 +552,89 @@ TEST_CASE("Engine measures: r(half) sees a pattern that repeats each half cycle,
     // No cylinders, no half cycle or cycle to look at.
     CHECK(std::isnan(engine_measures(burst_train(200.0, half_pattern, 0.0, 3.0), 240.0, 0).r_half));
 }
+
+TEST_CASE("Engine measures: r(2T) sees a pattern that repeats every second firing") {
+    // Every firing alike: alike one and two firings later. Every second one weaker: alike only two
+    // later.
+    const EngineMeasures even = engine_measures(burst_train(200.0, {1.0}, 0.0, 2.0), 240.0, 12);
+    const EngineMeasures pairs =
+        engine_measures(burst_train(200.0, {1.0, 0.3}, 0.0, 2.0), 240.0, 12);
+    CHECK(even.r_two > 0.8);
+    CHECK(pairs.r_two > pairs.r_firing + 0.3);
+    CHECK(pairs.r_two > 0.8);
+}
+
+TEST_CASE("Engine measures: the shares above 4 kHz and below 150 Hz") {
+    // White noise: above 4 kHz 20,000 / 23,980 of the 20 Hz-24 kHz whole (-0.8 dB), below 150 Hz
+    // 130 / 23,980 (-22.7 dB).
+    Lcg rng;
+    std::vector<std::int16_t> white(4 * 48000);
+    for (std::int16_t& v : white) {
+        v = static_cast<std::int16_t>(std::lround(8000.0 * rng.next()));
+    }
+    const EngineMeasures w = engine_measures(white, 0.0, 0);
+    CHECK(w.above_4k_db == doctest::Approx(-0.79).epsilon(0.3));
+    CHECK(w.below_150_db == doctest::Approx(-22.66).epsilon(0.05));
+    // A tone is all on its own side of each: 100 Hz all below 150 and none above 4 kHz, 5 kHz the
+    // other way round.
+    constexpr double kPi = 3.14159265358979323846;
+    const auto tone = [](double hz) {
+        std::vector<std::int16_t> s(2 * 48000);
+        for (std::size_t i = 0; i < s.size(); ++i) {
+            s[i] = static_cast<std::int16_t>(
+                std::lround(8000.0 * std::sin(2.0 * kPi * hz * static_cast<double>(i) / 48000.0)));
+        }
+        return engine_measures(s, 0.0, 0);
+    };
+    const EngineMeasures low = tone(100.0);
+    const EngineMeasures high = tone(5000.0);
+    CHECK(low.below_150_db > -0.1);
+    CHECK(low.above_4k_db < -60.0);
+    CHECK(high.above_4k_db > -0.1);
+    CHECK(high.below_150_db < -60.0);
+}
+
+TEST_CASE("Engine measures: the comb's strongest line, and its lines in the sound and against the "
+          "firing line") {
+    // Twelve a cycle (240 Hz firing, its orders every 20 Hz). Every third firing louder: the
+    // envelope's lines every third of the firing stand out (k = 4 at 80 Hz), the comb's strongest
+    // bar the firing's own.
+    const EngineMeasures even = engine_measures(burst_train(200.0, {1.0}, 0.0, 3.0), 240.0, 12);
+    const EngineMeasures thirds =
+        engine_measures(burst_train(200.0, {1.0, 0.5, 0.5}, 0.0, 3.0), 240.0, 12);
+    REQUIRE(thirds.comb.size() == 24);
+    REQUIRE(thirds.comb_re_firing.size() == 24);
+    REQUIRE(thirds.comb_signal.size() == 24);
+    double most = -99.0;
+    for (std::size_t k = 1; k <= thirds.comb.size(); ++k) {
+        if (k % 12 != 0 && std::isfinite(thirds.comb[k - 1])) {
+            most = std::max(most, thirds.comb[k - 1]);
+        }
+    }
+    CHECK(thirds.comb_max == doctest::Approx(most));
+    CHECK(thirds.comb_max >= thirds.comb[3]);
+    // (Its lines every third of the firing: k = 4, 8, 16 and 20.)
+    CHECK(std::max({thirds.comb[3], thirds.comb[7], thirds.comb[15], thirds.comb[19]}) ==
+          doctest::Approx(thirds.comb_max));
+    CHECK(thirds.comb_max > even.comb_max + 10.0);
+    // Against the firing line: the firing's own 0 dB; the k = 4 line below it but there, and far
+    // further below it with every firing alike.
+    CHECK(thirds.comb_re_firing[11] == doctest::Approx(0.0));
+    CHECK(thirds.comb_re_firing[3] < 0.0);
+    CHECK(thirds.comb_re_firing[3] > even.comb_re_firing[3] + 20.0);
+    // In the sound itself: a 120 Hz tone (k = 6) under the firing stands out at k = 6 and not at
+    // its neighbours.
+    std::vector<std::int16_t> with_tone = burst_train(200.0, {1.0}, 0.0, 3.0);
+    Lcg rng;
+    for (std::size_t i = 0; i < with_tone.size(); ++i) {
+        const double t = static_cast<double>(i) / 48000.0;
+        with_tone[i] = static_cast<std::int16_t>(std::clamp(
+            std::lround(with_tone[i] + 3000.0 * std::sin(2.0 * 3.14159265358979323846 * 120.0 * t) +
+                        100.0 * rng.next()),
+            -32767L, 32767L));
+    }
+    const EngineMeasures toned = engine_measures(with_tone, 240.0, 12);
+    REQUIRE(toned.comb_signal.size() == 24);
+    CHECK(toned.comb_signal[5] > toned.comb_signal[4] + 20.0);
+    CHECK(toned.comb_signal[5] > toned.comb_signal[6] + 20.0);
+}

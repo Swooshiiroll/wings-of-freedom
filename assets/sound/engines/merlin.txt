@@ -1,0 +1,12 @@
+# The Merlin family (#419; design/sound_engine_model.md, Generic engines): one generic sound for the
+# single-stage Merlins (the III, XII, XX, 25, 45, 50M, the Packard 29 and V-1650-1: the Hurricane I
+# and IIC, the Spitfire I and VB, the P-40E's step 1, the Mosquito's steps 0 and 2), set by ear. Each
+# plane plays it at its own rated rpm and prop (decided 33). The two-stage family's engine with the
+# early Merlins' exhausts.
+like merlin-2stage
+name MERLIN
+# Three ejector outlets a side, each two neighbouring cylinders: the Spitfire I and V's and the
+# Hurricane's (likely, Exhausts: the generic outlets for the family). Each ejector's pipe is longer
+# than a single stub, so it rings lower.
+outlets pairs 3 side spacing 0.3 from 0.65 height 0.3
+stub 0.22 q 1.5 level -2

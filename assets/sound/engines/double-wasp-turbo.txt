@@ -1,0 +1,11 @@
+# The Double Wasp turbo family (#419; design/sound_engine_model.md, Generic engines): one generic
+# sound for the turbocharged R-2800s (the -63 and -57: the P-47D), set by ear. Each plane plays it at
+# its own rated rpm and prop (decided 33). The Double Wasp, its exhaust ducted aft through the
+# turbo's turbine (nc): darker and quieter. No turbine whine.
+like double-wasp
+name DOUBLE WASP TURBO
+# Its bark through a 12 dB-an-octave low-pass at 700 Hz, as pre.6's turbo recipes' (the Allison
+# turbo's and its own), a little quieter.
+turbo muffle 700 level -2
+# The turbine takes the fuel's last burn too: fewer pops.
+afterfire 0.25

@@ -1,0 +1,24 @@
+# The Double Wasp family (#419; design/sound_engine_model.md, Generic engines): one generic sound for
+# the R-2800s with a gear-driven supercharger (the -8W, -10, -10W and -18W: the F6F-3 and the
+# F4U-1D), set by ear. Each plane plays it at its own rated rpm and prop (decided 33). A 45.9 L
+# two-row eighteen [23], the biggest of the families, at 2,700 rpm.
+name DOUBLE WASP
+layout radial 2 18
+# The R-2800's order [S5].
+order 1 12 5 16 9 2 13 6 17 10 3 14 7 18 11 4 15 8
+rpm idle 500
+# Its cylinders' collectors take each side's half of the engine to the outlets on that side (nc).
+outlets groups left 10 11 12 13 14 15 16 17 18 right 1 2 3 4 5 6 7 8 9
+# Bigger cylinders still: a longer, softer blowdown.
+pulse rise 0.6 decay 1.2 dip 0.5
+# A collector rings lower and duller than a stub.
+stub 0.5 q 1.2 level -3
+formant 210 1.3 -3
+formant 340 2.5 -5
+formant 950 2 -7
+direct -40
+flow 0.25
+jitter 0.12 timing 0.1 wander 0.008 1.2
+# The rows' alternate firings a little apart in size: a half-rate voice under the eighteen's.
+trim 1.5 -1.5 1.5 -1.5 1.5 -1.5 1.5 -1.5 1.5 -1.5 1.5 -1.5 1.5 -1.5 1.5 -1.5 1.5 -1.5
+afterfire 0.5

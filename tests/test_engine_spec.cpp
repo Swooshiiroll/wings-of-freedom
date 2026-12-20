@@ -8,6 +8,8 @@
 #include <string>
 #include <string_view>
 
+#include "core/engine_sound.hpp"
+
 #include <doctest/doctest.h>
 
 using namespace wof;
@@ -229,10 +231,25 @@ TEST_CASE("Each mistake is listed by its line") {
     one_mistake("afterfire 2", "afterfire is written like");
     one_mistake("afterfire 0.3 rate 40", "afterfire is written like");
     one_mistake("highcut 50", "highcut is Hz");
-    one_mistake("like merlin-66", "like comes first");
+    one_mistake("like merlin-2stage", "like comes first");
     one_mistake("valves 0.3", "isn't built yet");
-    one_mistake("fan 12 1.72", "isn't built yet");
-    one_mistake("cockpit 1", "step 3");
+    one_mistake("gear 0.477", "isn't built yet");
+    one_mistake("cockpit 1", "build plan D");
+    one_mistake("closed 0", "closed is a share");
+    one_mistake("closed 1.5", "closed is a share");
+    one_mistake("closed", "closed is a share");
+    one_mistake("fan 12", "fan is written like");
+    one_mistake("fan 1 1.72", "fan is written like");
+    one_mistake("fan 12 20", "fan is written like");
+    one_mistake("fan 12 1.72 level 3", "fan is written like");
+    one_mistake("fan 12 1.72 loud -3", "fan is written like");
+    one_mistake("turbo muffle 50", "turbo is written like");
+    one_mistake("turbo whine 600", "turbo is written like");
+    one_mistake("turbo muffle 600 level -50", "turbo is written like");
+    one_mistake("pipe middle 0.5", "pipe is written like");
+    one_mistake("pipe left 2", "pipe is written like");
+    one_mistake("pipe left 0.5 q 50", "pipe is written like");
+    one_mistake("pipe under 0.5", "pipe under: the outlets have no under group");
     // A range broken, on the line of its own key.
     std::string slow = kHead;
     slow.replace(slow.find("rpm idle 600"), 12, "rpm idle 100");
@@ -291,9 +308,9 @@ TEST_CASE("A firing order fires each cylinder once, written as its layout names 
                                                      "height 0\n");
     CHECK(hp.spec.events == 12);
     CHECK(hp.spec.event_cylinders[0][1] >= 0);
-    // ... but its outlets come with its step.
-    CHECK(mistakes(h + "outlets stubs 12 side spacing 0.1 from 0.5 height 0\n").find("(6, 7)") !=
-          std::string::npos);
+    // ... but its outlets come with its build.
+    CHECK(mistakes(h + "outlets stubs 12 side spacing 0.1 from 0.5 height 0\n")
+              .find("an h's outlets aren't built yet") != std::string::npos);
     // Each pair is one cylinder on each crankshaft: a T and a B, either way round.
     for (const char* pair : {"T1/T2", "B1/B2", "T1/T1"}) {
         CAPTURE(pair);
@@ -336,6 +353,9 @@ TEST_CASE("A layout line with a mistake is one mistake, not the order's and its 
     CHECK(said.find("2: the order needs a layout") == 0);
     CHECK(said.find("angles need") == std::string::npos);
     CHECK(said.find("trim needs") == std::string::npos);
+    // ... and the missing layout is said once, there, not again as a part the engine needs.
+    CHECK(said.find("an engine needs a layout") == std::string::npos);
+    CHECK(said.find("an engine needs an idle rpm") != std::string::npos);
     // With no order anywhere, angles and trims say so.
     CHECK(mistakes("name T\nangles 0 60\n").find("2: angles need the order first") !=
           std::string::npos);
@@ -354,6 +374,81 @@ TEST_CASE("A spec needs its name, layout, order, idle, outlets and pulse; outlet
               .find("this vee has 3 a side") != std::string::npos);
     CHECK(mistakes(head + "outlets ring 1 side spacing 0.3 from 0.6 height 0.3\n")
               .find("isn't built yet") != std::string::npos);
+    // A vee's outlets are stubs or pairs, never a radial's groups.
+    CHECK(mistakes(head + "outlets groups left 1 2 3 4 5 6 right 7 8 9 10 11 12\n")
+              .find("groups are a radial's outlets") != std::string::npos);
+}
+
+TEST_CASE("A radial's outlets are its groups: left, right and under, each cylinder in one") {
+    const std::string head = "name R\nlayout radial 2 14\norder 1 10 5 14 9 4 13 8 3 12 7 2 11 6\n"
+                             "rpm idle 550\npulse rise 0.45 decay 1 dip 0.6\n";
+    const std::string grouped =
+        head + "outlets groups left 12 13 14 1 right 2 3 4 5 under 6 7 8 9 10 11\n";
+    const EngineSpecParse p = parse_engine_spec(grouped);
+    INFO(mistakes(grouped));
+    REQUIRE(p.ok());
+    CHECK(p.spec.outlets == OutletKind::Groups);
+    CHECK(p.spec.outlet_group[0] == kGroupLeft);  // cylinder 1
+    CHECK(p.spec.outlet_group[1] == kGroupRight); // 2
+    CHECK(p.spec.outlet_group[5] == kGroupUnder); // 6
+    CHECK(p.spec.outlet_group[13] == kGroupLeft); // 14
+    CHECK(p.spec.outlet_group[14] == -1);         // none: the layout has 14
+    // In any order, and two groups will do.
+    CHECK(mistakes(head + "outlets groups under 6 7 8 9 10 11 12 13 14 left 1 2 3 4 5\n").empty());
+    // Each cylinder in one group, each group named once and given cylinders.
+    CHECK(mistakes(head + "outlets groups left 1 2 3 4 5 6 right 7 8 9 10 11 12 13\n")
+              .find("6: cylinder 14 is in no outlet group") == 0);
+    CHECK(mistakes(head + "outlets groups left 1 2 3 4 5 6 7 right 7 8 9 10 11 12 13 14\n")
+              .find("cylinder 7 is in two groups") != std::string::npos);
+    CHECK(mistakes(head + "outlets groups left 1 2 3 4 5 6 7 left 8 9 10 11 12 13 14\n")
+              .find("comes twice") != std::string::npos);
+    CHECK(mistakes(head + "outlets groups left 1 2 3 4 5 6 7 8 9 10 11 12 13 14 right\n")
+              .find("has no cylinders") != std::string::npos);
+    CHECK(mistakes(head + "outlets groups left 1 2 3 4 5 6 7 right 8 9 10 11 12 13 15\n")
+              .find("1 to 14") != std::string::npos);
+    CHECK(mistakes(head + "outlets groups 1 2 3 4 5 6 7 right 8 9 10 11 12 13 14\n")
+              .find("the groups are left, right or under") != std::string::npos);
+    CHECK(mistakes(head + "outlets groups ahead 1 2 3 4 5 6 7 right 8 9 10 11 12 13 14\n")
+              .find("the groups are left, right or under") != std::string::npos);
+    // A radial's aren't stubs or pairs.
+    CHECK(mistakes(head + "outlets stubs 7 side spacing 0.15 from 0.6 height 0.3\n")
+              .find("stubs and pairs are a vee's") != std::string::npos);
+    // A pipe for a group the outlets have; none for one they haven't.
+    const EngineSpecParse piped = parse_engine_spec(grouped + "stub 0.3\npipe under 0.7 q 1.2\n");
+    REQUIRE(piped.ok());
+    CHECK(piped.spec.pipes[kGroupUnder].mm == 700);
+    CHECK(piped.spec.pipes[kGroupUnder].q == 78'643);
+    CHECK(piped.spec.pipes[kGroupUnder].level_cdb == -600);
+    CHECK(piped.spec.pipes[kGroupLeft].mm == 0);
+    const std::string two = head + "outlets groups left 1 2 3 4 5 6 7 right 8 9 10 11 12 13 14\n";
+    CHECK(mistakes(two + "pipe under 0.7\n").find("7: pipe under: the outlets have no under") == 0);
+    CHECK(mistakes(two + "pipe left 0.7\npipe left 0.5\n")
+              .find("8: pipe left is given twice (line 7 too)") == 0);
+}
+
+TEST_CASE("closed, fan and turbo read into their units; left out, an eighth and none") {
+    const EngineSpecParse plain = parse_engine_spec(kHead);
+    REQUIRE(plain.ok());
+    CHECK(plain.spec.closed == kUnity / 8); // decided 39
+    CHECK(plain.spec.fan_blades == 0);
+    CHECK(plain.spec.turbo_mhz == 0);
+    const std::string text =
+        std::string(kHead) + "closed 0.25\nfan 12 1.72 level -24\nturbo muffle 700 level -2\n";
+    const EngineSpecParse p = parse_engine_spec(text);
+    INFO(mistakes(text));
+    REQUIRE(p.ok());
+    CHECK(p.spec.closed == kUnity / 4);
+    CHECK(p.spec.fan_blades == 12);
+    CHECK(p.spec.fan_ratio == 112'722); // 1.72 in Q16
+    CHECK(p.spec.fan_level_cdb == -2400);
+    CHECK(p.spec.turbo_mhz == 700'000);
+    CHECK(p.spec.turbo_level_cdb == -200);
+    // Their levels' defaults: the fan -30 dB, the turbo -6.
+    const EngineSpecParse quiet =
+        parse_engine_spec(std::string(kHead) + "fan 10 1.72\nturbo muffle 700\n");
+    REQUIRE(quiet.ok());
+    CHECK(quiet.spec.fan_level_cdb == -3000);
+    CHECK(quiet.spec.turbo_level_cdb == -600);
 }
 
 TEST_CASE("like takes another variant's spec and changes what follows it") {
@@ -425,25 +520,59 @@ TEST_CASE("like takes another variant's spec and changes what follows it") {
     CHECK(reordered.spec.trim_cdb[1] == 0);
 }
 
-TEST_CASE("The shipped Merlin specs read cleanly, the III through its like") {
-    for (const char* variant : {"merlin-66", "merlin-iii"}) {
-        CAPTURE(variant);
-        const std::optional<std::string> text = shipped(variant);
+TEST_CASE("Every shipped engine spec is a family's, and reads cleanly; the first six are there") {
+    // design/sound_engine_model.md, Generic engines (decided 31-35): one spec a family, named by
+    // its id (core/engine_sound.hpp).
+    const std::filesystem::path folder =
+        std::filesystem::path(WOF_ASSETS_DIR) / "sound" / "engines";
+    int read = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+        const std::string file = entry.path().filename().string();
+        CAPTURE(file);
+        REQUIRE(entry.path().extension() == ".txt");
+        const std::string id = entry.path().stem().string();
+        bool family = false;
+        for (int f = 0; f < kEngineFamilies; ++f) {
+            family = family || id == family_id(static_cast<EngineFamily>(f));
+        }
+        CHECK(family);
+        const std::optional<std::string> text = shipped(id);
         REQUIRE(text.has_value());
         const EngineSpecParse p = parse_engine_spec(*text, shipped);
         INFO(mistakes(*text, shipped));
-        REQUIRE(p.ok());
-        CHECK(p.spec.cylinders == 12);
-        CHECK(p.spec.events == 12);
-        // No whine on either Merlin (decided 17, 24).
+        CHECK(p.ok());
+        // No whine on any engine (decided 38): no spec gives vanes.
         CHECK(p.spec.vanes[0] == 0);
+        ++read;
     }
-    const EngineSpecParse iii = parse_engine_spec(*shipped("merlin-iii"), shipped);
-    CHECK(iii.spec.name == "MERLIN III");
-    CHECK(iii.spec.stages == 1);
-    CHECK(iii.spec.outlets == OutletKind::Pairs); // its likely triple ejectors (decided 22)
-    const EngineSpecParse m66 = parse_engine_spec(*shipped("merlin-66"), shipped);
-    CHECK(m66.spec.name == "MERLIN 66");
-    CHECK(m66.spec.stages == 2);
-    CHECK(m66.spec.outlets == OutletKind::Stubs);
+    CHECK(read >= 6);
+    const auto spec = [](const char* id) {
+        const std::optional<std::string> text = shipped(id);
+        REQUIRE(text.has_value());
+        return parse_engine_spec(*text, shipped).spec;
+    };
+    // Each from its family's real engine: layout, order and outlets.
+    const EngineSpec merlin = spec("merlin");
+    CHECK(merlin.layout == EngineLayout::Vee);
+    CHECK(merlin.outlets == OutletKind::Pairs); // the early Merlins' ejectors, three a side
+    const EngineSpec two_stage = spec("merlin-2stage");
+    CHECK(two_stage.layout == EngineLayout::Vee);
+    CHECK(two_stage.outlets == OutletKind::Stubs);
+    const EngineSpec db = spec("db60x");
+    CHECK(db.layout == EngineLayout::InvertedVee);
+    CHECK(db.cylinders == 12);
+    const EngineSpec bmw = spec("bmw801");
+    CHECK(bmw.layout == EngineLayout::Radial);
+    CHECK(bmw.cylinders == 14);
+    CHECK(bmw.outlets == OutletKind::Groups);
+    CHECK(bmw.fan_blades == 12); // its fan, 12 blades at 1.72 x crank [17]
+    CHECK(bmw.fan_ratio == 112'722);
+    const EngineSpec wasp = spec("double-wasp");
+    CHECK(wasp.layout == EngineLayout::Radial);
+    CHECK(wasp.cylinders == 18);
+    CHECK(wasp.turbo_mhz == 0);
+    const EngineSpec turbo = spec("double-wasp-turbo");
+    CHECK(turbo.cylinders == 18);
+    CHECK(turbo.event_cylinders == wasp.event_cylinders); // the Double Wasp's order
+    CHECK(turbo.turbo_mhz > 0);
 }

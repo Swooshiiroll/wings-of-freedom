@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdlib>
+#include <initializer_list>
 
 #include "core/hash.hpp"
 
@@ -87,6 +88,21 @@ std::int64_t exp_fixed(std::int64_t x) noexcept {
     return exp2_fixed(x * 94548 / kUnity);
 }
 
+// e^-y of y in Q30 (0 to 1), as Q30: its series to y^7, within 3e-5 at y = 1 and 1e-10 below
+// 0.11 (the steepest pulse's decay a sample, 0.2 ms).
+std::int64_t exp_neg_q30(std::int64_t y) noexcept {
+    std::int64_t t = kQ30 - y / 7;
+    for (const std::int64_t k : {6, 5, 4, 3, 2, 1}) {
+        t = kQ30 - ((y * t) >> 30) / k;
+    }
+    return t;
+}
+
+// The raised-cosine rise at `phase` (0 to 2^31 of it), 0 to 32767.
+std::int64_t rise_at(std::uint32_t phase) noexcept {
+    return (32767 - (sine_q31(phase + (1u << 30u)) >> 16)) / 2;
+}
+
 } // namespace
 
 std::int32_t gain_of_cdb(std::int32_t cdb) noexcept {
@@ -128,12 +144,34 @@ std::int32_t Resonator::band(std::int32_t x) noexcept {
 EngineBuild build_engine(const EngineSpec& spec, const EngineRow& row) noexcept {
     EngineBuild b;
     b.events = std::clamp(spec.events, 0, kMaxEngineEvents);
+    // Each event's group: a vee's (or an h's) its cylinder's bank, a radial's its outlets' group;
+    // the groups in use numbered in the order left, right, under.
+    const bool banks = spec.layout != EngineLayout::Radial;
+    const auto group_of = [&spec, banks](int event) {
+        const int cyl = std::max<int>(0, spec.event_cylinders[static_cast<std::size_t>(event)][0]);
+        const int g = banks ? spec.bank[static_cast<std::size_t>(cyl)]
+                            : spec.outlet_group[static_cast<std::size_t>(cyl)];
+        return std::clamp(g, 0, kEngineGroups - 1);
+    };
+    std::array<int, kEngineGroups> index{};
+    std::array<bool, kEngineGroups> used{};
+    for (int e = 0; e < b.events; ++e) {
+        used[static_cast<std::size_t>(group_of(e))] = true;
+    }
+    b.groups = 0;
+    std::array<int, kEngineGroups> of_index{}; // each group in use's own (left, right, under)
+    for (int g = 0; g < kEngineGroups; ++g) {
+        if (used[static_cast<std::size_t>(g)]) {
+            of_index[static_cast<std::size_t>(b.groups)] = g;
+            index[static_cast<std::size_t>(g)] = b.groups++;
+        }
+    }
+    b.groups = std::max(1, b.groups);
     for (int e = 0; e < b.events; ++e) {
         const auto i = static_cast<std::size_t>(e);
         b.event_phase[i] =
             static_cast<std::uint32_t>((std::int64_t{spec.event_angle[i]} << 32) / 720'000);
-        const int cyl = std::max<int>(0, spec.event_cylinders[i][0]);
-        b.event_group[i] = static_cast<std::uint8_t>(spec.bank[static_cast<std::size_t>(cyl)] & 1);
+        b.event_group[i] = static_cast<std::uint8_t>(index[static_cast<std::size_t>(group_of(e))]);
         b.event_gain[i] = gain_of_cdb(spec.trim_cdb[i]);
     }
     b.rated_rpm = row.rated_rpm > 0 ? row.rated_rpm : 3000;
@@ -141,11 +179,28 @@ EngineBuild build_engine(const EngineSpec& spec, const EngineRow& row) noexcept 
     b.rise_us = spec.rise_us;
     b.decay_us = spec.decay_us;
     b.dip = spec.dip;
-    if (spec.stub_mm > 0) {
-        // The quarter-wave of a pipe of hot gas (600 m/s): 150,000 / mm Hz.
-        b.resonance[static_cast<std::size_t>(b.resonances++)] = {
-            static_cast<std::int32_t>(std::int64_t{150'000'000} / spec.stub_mm), spec.stub_q,
-            gain_of_cdb(spec.stub_level_cdb)};
+    b.closed = std::clamp(spec.closed, 0, kUnity);
+    // Each group's ring, its pipe's or the stub's: the quarter-wave of a pipe of hot gas (600 m/s),
+    // 150,000 / mm Hz. Its pulses take as long again to come down it, so a group with a longer pipe
+    // than the others' hears its firings later: (mm - the shortest) / 600 m/s.
+    std::array<std::int32_t, kEngineGroups> length{};
+    std::int32_t shortest = 1'000'000;
+    for (int k = 0; k < b.groups; ++k) {
+        const auto i = static_cast<std::size_t>(k);
+        const OutletPipe& pipe = spec.pipes[static_cast<std::size_t>(of_index[i])];
+        const OutletPipe own =
+            pipe.mm > 0 ? pipe : OutletPipe{spec.stub_mm, spec.stub_q, spec.stub_level_cdb};
+        length[i] = own.mm;
+        shortest = std::min(shortest, own.mm);
+        if (own.mm > 0) {
+            b.ring[i] = {static_cast<std::int32_t>(std::int64_t{150'000'000} / own.mm), own.q,
+                         gain_of_cdb(own.level_cdb)};
+        }
+    }
+    for (int k = 0; k < b.groups; ++k) {
+        const auto i = static_cast<std::size_t>(k);
+        // 48,000 samples a second over 600,000 mm a second: 2 / 25 of a sample a millimetre.
+        b.delay[i] = ((length[i] - shortest) * 2 + 12) / 25;
     }
     for (int f = 0; f < spec.formant_count; ++f) {
         const Formant& fm = spec.formants[static_cast<std::size_t>(f)];
@@ -170,6 +225,14 @@ EngineBuild build_engine(const EngineSpec& spec, const EngineRow& row) noexcept 
                 gear * spec.vanes[static_cast<std::size_t>(st)];
         }
         b.whine_level = gain_of_cdb(spec.super_level_cdb);
+    }
+    if (spec.fan_blades > 0 && spec.fan_ratio > 0) {
+        b.fan_per_turn = std::int64_t{spec.fan_blades} * spec.fan_ratio;
+        b.fan_level = gain_of_cdb(spec.fan_level_cdb);
+    }
+    if (spec.turbo_mhz > 0) {
+        b.muffle_mhz = spec.turbo_mhz;
+        b.muffle_level = gain_of_cdb(spec.turbo_level_cdb);
     }
     b.blades = std::max(0, row.blades);
     b.prop_mm = std::max(0, row.prop_mm);
@@ -218,14 +281,17 @@ void EngineModel::start(const EngineBuild& build, std::uint32_t seed,
     noise_rng_ = seed_of(0x6e6f697365ull ^ (std::uint64_t{seed} << 20u));
     now_ = 0;
     block_pos_ = 0;
-    rpm_ = in.rpm;
-    load_ = in.load;
+    dropped_ = 0;
+    rpm_ = std::max(0, in.rpm);
+    load_ = std::clamp(in.load, 0, kUnity);
     wander_from_ = 0;
     wander_to_ = 0;
     wander_t_ = 0;
     wander_len_ = 1;
     wander_now_ = 0;
     inc_ = (rpm_ * kUnity) / 5'760'000;
+    inc_to_ = inc_;
+    inc_step_ = 0;
     next_event_ = 0;
     to_next_ = b_.events > 0 ? kCycle / b_.events / 2 : 0;
     shift_ = 0;
@@ -239,21 +305,31 @@ void EngineModel::start(const EngineBuild& build, std::uint32_t seed,
         c.settle(0);
     }
     flow_decay_ = 0;
-    for (auto& group : res_) {
-        for (int r = 0; r < b_.resonances; ++r) {
-            const EngineResonance& rs = b_.resonance[static_cast<std::size_t>(r)];
-            group[static_cast<std::size_t>(r)].set(rs.mhz, rs.q);
-            group[static_cast<std::size_t>(r)].clear();
-        }
+    for (int g = 0; g < kEngineGroups; ++g) {
+        const EngineResonance& rs = b_.ring[static_cast<std::size_t>(g)];
+        ring_[static_cast<std::size_t>(g)].set(rs.mhz > 0 ? rs.mhz : kMinCutoffMhz, rs.q);
+        ring_[static_cast<std::size_t>(g)].clear();
     }
-    load_hold_ = in.load;
+    for (int r = 0; r < b_.resonances; ++r) {
+        const EngineResonance& rs = b_.resonance[static_cast<std::size_t>(r)];
+        res_[static_cast<std::size_t>(r)].set(rs.mhz, rs.q);
+        res_[static_cast<std::size_t>(r)].clear();
+    }
+    load_hold_ = load_;
     after_left_ = 0;
     pop_count_ = 0;
+    muffle_.set_cutoff(b_.muffle_mhz > 0 ? b_.muffle_mhz : kMaxCutoffMhz);
+    muffle_.settle(0);
     whine_phase_ = {};
     whine_amp_ = 0;
     whine_fade_ = {};
+    fan_phase_ = 0;
+    fan_amp_ = 0;
     prop_phase_ = 0;
     prop_ = {};
+    prop_rpm_ = -1;
+    prop_load_ = -1;
+    prop_air_ = -1;
     blade_noise_amp_ = 0;
     blade_noise_.clear();
     for (Svf& c : cut_) {
@@ -278,41 +354,66 @@ void engine_pulse(const EngineBuild& build, std::int64_t rpm_q16, std::int64_t l
         256, (((std::int64_t{build.rise_us} * 48 * 256 / 1000) * slow >> 16) * soft) >> 16);
     std::int64_t tau = std::max<std::int64_t>(256, decay_q8);
     const std::int64_t dip = std::max<std::int64_t>(build.dip, kUnity / 20);
-    // The whole of it, dip and all, fits the table: a pulse stretched longer is shortened, rise and
-    // decay alike, so it ends where its dip does, near nothing, and never cut off with a step (a
-    // click each firing). The parser refuses one too long at rated rpm and full load. The flow
-    // noise isn't in the table, so it keeps the decay as stretched (decay_q8).
-    if (const std::int64_t end = pulse_end_q8(rise, tau, dip); end > kMaxPulseEndQ8) {
-        rise = std::max<std::int64_t>(256, rise * kMaxPulseEndQ8 / end);
-        tau = std::max<std::int64_t>(256, tau * kMaxPulseEndQ8 / end);
+    // The whole of it, dip and all, fits the table: a pulse stretched longer is the pulse that
+    // fills it, its rise and decay in the spec's own proportion (the stretch is the same on both,
+    // so that's the same pulse however far it's stretched), so it ends where its dip does, near
+    // nothing, and is never cut off with a step (a click each firing). The parser refuses one too
+    // long at rated rpm and full load. The flow noise isn't in the table, so it keeps the decay as
+    // stretched (decay_q8).
+    if (pulse_end_q8(rise, tau, dip) > kMaxPulseEndQ8) {
+        const std::int64_t rise0 = pulse_q8_of_us(build.rise_us);
+        const std::int64_t tau0 = pulse_q8_of_us(build.decay_us);
+        const std::int64_t end0 = pulse_end_q8(rise0, tau0, dip);
+        rise = std::max<std::int64_t>(256, rise0 * kMaxPulseEndQ8 / end0);
+        tau = std::max<std::int64_t>(256, tau0 * kMaxPulseEndQ8 / end0);
+    }
+    out.decay_q8 = decay_q8;
+    // The same shape as the table holds (below the fill point, every pulse): nothing to build.
+    if (out.length > 0 && out.rise_q8 == rise && out.tau_q8 == tau && out.dip == dip) {
+        return;
     }
     // The spike: a raised-cosine rise, then its decay, to e^-6 of it (0.25%). The dip: the spike
     // again, `dip` as deep and 1 / `dip` as long, from one decay after the spike's top, so its area
     // is the spike's and the flow comes back to nothing (the pulse's whole area 0, worked to the
     // sample below). Their spacing is what shapes the spectrum: a peak at about 1 / (2 x spacing),
-    // a dip at 1 / spacing.
-    const auto spike = [rise, tau](std::int64_t t_q8) -> std::int64_t {
-        if (t_q8 < 0) {
-            return 0;
-        }
-        if (t_q8 < rise) {
-            const auto phase = static_cast<std::uint32_t>((t_q8 << 31) / rise);
-            return (32767 - (sine_q31(phase + (1u << 30u)) >> 16)) / 2;
-        }
-        const std::int64_t x = ((t_q8 - rise) << 16) / tau;
-        return x > 6 * std::int64_t{kUnity} ? 0 : (32767 * exp_fixed(-x)) >> 16;
-    };
+    // a dip at 1 / spacing. Each decay is one multiply a sample (its first sample's e^-x worked
+    // out, then e^-1/tau a sample: Q30).
     const std::int64_t spike_end = rise + 6 * tau;
     const std::int64_t gap = rise + tau;
     const std::int64_t dip_end = pulse_end_q8(rise, tau, dip);
     const std::int64_t len =
         std::min<std::int64_t>(kMaxPulseSamples, (std::max(spike_end, dip_end) >> 8) + 1);
+    const std::int64_t spike_step = exp_neg_q30((std::int64_t{256} << 30) / tau);
+    // The dip's own time runs `dip` as fast (24 fractional bits: 256ths of a sample x Q16).
+    const std::int64_t dip_step = exp_neg_q30((dip << 22) / tau);
+    const std::int64_t rise24 = rise << 16;
+    const std::int64_t last24 = (6 * tau) << 16;
+    std::int64_t spike_v = -1; // Q30, from the first sample of its decay
+    std::int64_t dip_v = -1;
     std::int64_t up = 0;
     std::int64_t down = 0;
     std::array<std::int16_t, kMaxPulseSamples> under{};
     for (std::int64_t t = 0; t < len; ++t) {
-        const std::int64_t s = spike(t << 8);
-        const std::int64_t d = (dip * spike((((t << 8) - gap) * dip) >> 16)) >> 16;
+        const std::int64_t at = t << 8;
+        std::int64_t s = 0;
+        if (at < rise) {
+            s = rise_at(static_cast<std::uint32_t>((at << 31) / rise));
+        } else if (at - rise <= 6 * tau) {
+            spike_v =
+                spike_v < 0 ? exp_neg_q30(((at - rise) << 30) / tau) : (spike_v * spike_step) >> 30;
+            s = (32767 * spike_v) >> 30;
+        }
+        std::int64_t d = 0;
+        if (const std::int64_t at24 = (at - gap) * dip; at24 >= 0) {
+            if (at24 < rise24) {
+                d = rise_at(static_cast<std::uint32_t>((at24 << 15) / rise));
+            } else if (at24 - rise24 <= last24) {
+                dip_v = dip_v < 0 ? exp_neg_q30(((at24 - rise24) << 14) / tau)
+                                  : (dip_v * dip_step) >> 30;
+                d = (32767 * dip_v) >> 30;
+            }
+            d = (dip * d) >> 16;
+        }
         out.table[static_cast<std::size_t>(t)] = static_cast<std::int16_t>(s);
         under[static_cast<std::size_t>(t)] = static_cast<std::int16_t>(d);
         up += s;
@@ -322,15 +423,18 @@ void engine_pulse(const EngineBuild& build, std::int64_t rpm_q16, std::int64_t l
     // trims it (about 1); held to 1/2 to 2 all the same.
     const std::int64_t scale =
         down > 0 ? std::clamp<std::int64_t>(up * kUnity / down, kUnity / 2, 2 * kUnity) : 0;
-    for (std::int64_t t = 0; t < kMaxPulseSamples; ++t) {
+    for (std::int64_t t = 0; t < len; ++t) {
         const auto i = static_cast<std::size_t>(t);
-        out.table[i] =
-            t < len ? static_cast<std::int16_t>(std::clamp<std::int64_t>(
-                          out.table[i] - ((std::int64_t{under[i]} * scale) >> 16), -32767, 32767))
-                    : std::int16_t{0};
+        out.table[i] = static_cast<std::int16_t>(std::clamp<std::int64_t>(
+            out.table[i] - ((std::int64_t{under[i]} * scale) >> 16), -32767, 32767));
+    }
+    for (std::int64_t t = len; t < out.length; ++t) {
+        out.table[static_cast<std::size_t>(t)] = 0;
     }
     out.length = static_cast<std::int32_t>(len);
-    out.decay_q8 = decay_q8;
+    out.rise_q8 = rise;
+    out.tau_q8 = tau;
+    out.dip = dip;
 }
 
 void EngineModel::build_pulse() noexcept {
@@ -397,10 +501,14 @@ void EngineModel::build_prop() noexcept {
 }
 
 void EngineModel::control() noexcept {
-    // Load glides over a few blocks (about 40 ms); rpm moves at once, its phase step gliding over
-    // the block.
-    load_ += (std::int64_t{std::clamp(target_.load, 0, kUnity)} - load_) / 8;
+    // Load glides over a few blocks (about 40 ms), ending exactly on its target; rpm moves at once,
+    // its phase step gliding over the block from exactly where the last block ended (so a stopped
+    // crank's step is exactly 0, and it never creeps round to a lone firing).
+    const std::int64_t load_to = std::clamp(target_.load, 0, kUnity);
+    const std::int64_t load_step = (load_to - load_) / 8;
+    load_ = load_step != 0 ? load_ + load_step : load_to;
     rpm_ = std::max(0, target_.rpm);
+    inc_ = inc_to_;
     // The wander: a new random target every 1 / rate seconds, an S-curve between. Each target
     // leans back against the last (half of it the other way), its spread kept at `wander` (the
     // new part sqrt(3) / 2 of it), so the rpm swings about its setting and stays on it over a few
@@ -420,13 +528,31 @@ void EngineModel::control() noexcept {
                                                 (((wander_to_ - wander_from_) * smooth) >> 16));
     }
     const std::int64_t rpm_now = (rpm_ * (kUnity + wander_now_)) >> 16;
-    const std::int64_t inc_to = (rpm_now * kUnity) / 5'760'000;
-    // The pulse's shape, again once the rpm has moved 3% or the load a sixteenth.
+    inc_to_ = (rpm_now * kUnity) / 5'760'000;
+    // The pulse's shape, again once the rpm has moved 3% or the load a sixteenth (kept as it is if
+    // that comes to the same shape: below the table's fill point, every time).
     if (pulse_rpm_ < 0 || std::abs(rpm_ - pulse_rpm_) * 100 > 3 * pulse_rpm_ ||
         std::abs(load_ - pulse_load_) > kUnity / 16) {
         build_pulse();
     }
-    build_prop();
+    // The prop's harmonics, again when what they come from has moved.
+    if (rpm_ != prop_rpm_ || load_ != prop_load_ || target_.airspeed != prop_air_) {
+        build_prop();
+        prop_rpm_ = rpm_;
+        prop_load_ = load_;
+        prop_air_ = target_.airspeed;
+    }
+    // The fan's hum: its level at rated rpm, falling with the rpm squared (to nothing stopped),
+    // faded from 16 kHz to nothing at 20 kHz as the whine is.
+    if (b_.fan_per_turn > 0) {
+        const std::int64_t share =
+            std::min<std::int64_t>(rpm_ / std::max(1, b_.rated_rpm), 2 * std::int64_t{kUnity});
+        const std::int64_t mhz = (rpm_now * b_.fan_per_turn >> 16) * 1000 / 60 >> 16;
+        const std::int64_t fade =
+            std::clamp<std::int64_t>((20'000'000 - mhz) * kUnity / 4'000'000, 0, kUnity);
+        fan_amp_ =
+            (((((kWhineGain * b_.fan_level) >> 16) * ((share * share) >> 16)) >> 16) * fade) >> 16;
+    }
     whine_amp_ =
         b_.whines > 0
             ? (((kWhineGain * b_.whine_level) >> 16) * (16384 + ((49152 * load_) >> 16))) >> 16
@@ -465,7 +591,7 @@ void EngineModel::control() noexcept {
         if (next_random() < chance) {
             const int pops = 1 + next_random() % 3;
             std::int64_t at = now_ + next_random() % kEngineBlock;
-            const auto group = static_cast<std::uint8_t>(next_random() & 1);
+            const auto group = static_cast<std::uint8_t>(next_random() % b_.groups);
             for (int i = 0; i < pops && pop_count_ < static_cast<int>(pops_.size()); ++i) {
                 const std::int64_t size = 39321 + ((26214 * next_random()) >> 16);
                 pops_[static_cast<std::size_t>(pop_count_++)] = {
@@ -475,23 +601,28 @@ void EngineModel::control() noexcept {
             }
         }
     }
-    inc_step_ = (inc_to - inc_) / kEngineBlock;
+    inc_step_ = (inc_to_ - inc_) / kEngineBlock;
 }
 
-void EngineModel::add_pulse(std::int32_t amp, std::uint8_t group) noexcept {
-    if (active_ < kMaxActivePulses && amp > 0) {
-        pulses_[static_cast<std::size_t>(active_++)] = {0, amp, group};
+void EngineModel::add_pulse(std::int32_t amp, std::int32_t flow, std::uint8_t group) noexcept {
+    // It sounds once it has come down its group's pipe, and brings its turbulence then.
+    if (amp <= 0 && flow <= 0) {
+        return;
     }
-    flow_env_[group] = std::min<std::int64_t>(
-        4 * std::int64_t{kUnity}, flow_env_[group] + ((std::int64_t{amp} * b_.flow) >> 16));
+    if (active_ < kMaxActivePulses) {
+        pulses_[static_cast<std::size_t>(active_++)] = {-b_.delay[group], amp, flow, group};
+    } else {
+        ++dropped_;
+    }
 }
 
 void EngineModel::fire(int event) noexcept {
     const auto e = static_cast<std::size_t>(event);
-    // Its size: the load's (a quarter at none: the closed throttle's manifold pressure), the
-    // cylinder's trim, and a random jitter, half as large again at no load; and at low load a rare
-    // misfire (2% at none, none from a quarter load), barely a pulse.
-    const std::int64_t by_load = (kUnity + 3 * load_) / 4;
+    // Its size: the load's (`closed` at none: the closed throttle's manifold pressure, rising in a
+    // straight line to full at full load), the cylinder's trim, and a random jitter, half as large
+    // again at no load; and at low load a rare misfire (2% at none, none from a quarter load),
+    // barely a pulse.
+    const std::int64_t by_load = b_.closed + (((kUnity - b_.closed) * load_) >> 16);
     const std::int64_t jitter = (std::int64_t{b_.jitter} * (kUnity + (kUnity - load_) / 2)) >> 16;
     const std::int64_t spread = (jitter * normal()) >> 16;
     std::int64_t amp = (((by_load * b_.event_gain[e]) >> 16) * (kUnity + spread)) >> 16;
@@ -499,7 +630,8 @@ void EngineModel::fire(int event) noexcept {
     if (load_ < kUnity / 4 && next_random() < ((kUnity / 4 - load_) * 4 * 1311) >> 16) {
         amp /= 8;
     }
-    add_pulse(static_cast<std::int32_t>(amp), b_.event_group[e]);
+    add_pulse(static_cast<std::int32_t>(amp), static_cast<std::int32_t>((amp * b_.flow) >> 16),
+              b_.event_group[e]);
     // When the next fires: its angle's gap, and its own random timing shift.
     const int next = (event + 1) % b_.events;
     std::int64_t gap = static_cast<std::uint32_t>(b_.event_phase[static_cast<std::size_t>(next)] -
@@ -522,19 +654,19 @@ std::int32_t EngineModel::sample() noexcept {
     for (int guard = 0; to_next_ <= 0 && b_.events > 0 && guard < 4; ++guard) {
         fire(next_event_);
     }
-    // Afterfire pops due.
+    // Afterfire pops due: a pop carries more turbulence than a firing, its size x (1 + flow).
     for (int i = 0; i < pop_count_;) {
         Pop& p = pops_[static_cast<std::size_t>(i)];
         if (now_ >= p.at) {
-            add_pulse(p.amp, p.group);
-            flow_env_[p.group] =
-                std::min<std::int64_t>(4 * std::int64_t{kUnity}, flow_env_[p.group] + p.amp);
+            add_pulse(p.amp,
+                      p.amp + static_cast<std::int32_t>((std::int64_t{p.amp} * b_.flow) >> 16),
+                      p.group);
             p = pops_[static_cast<std::size_t>(--pop_count_)];
         } else {
             ++i;
         }
     }
-    // The pulses into their groups.
+    // The pulses into their groups, each once it has come down its pipe.
     std::array<std::int64_t, kEngineGroups> x{};
     for (int i = 0; i < active_;) {
         Pulse& p = pulses_[static_cast<std::size_t>(i)];
@@ -542,29 +674,58 @@ std::int32_t EngineModel::sample() noexcept {
             p = pulses_[static_cast<std::size_t>(--active_)];
             continue;
         }
-        x[p.group] += (std::int64_t{pulse_.table[static_cast<std::size_t>(p.t)]} * p.amp) >> 16;
+        if (p.t >= 0) {
+            if (p.t == 0) {
+                flow_env_[p.group] =
+                    std::min<std::int64_t>(4 * std::int64_t{kUnity}, flow_env_[p.group] + p.flow);
+            }
+            x[p.group] += (std::int64_t{pulse_.table[static_cast<std::size_t>(p.t)]} * p.amp) >> 16;
+        }
         ++p.t;
         ++i;
     }
-    // Each group: the pulse heard straight, and through its resonances with its flow noise.
-    std::int64_t out = 0;
-    for (std::size_t g = 0; g < kEngineGroups; ++g) {
+    // Each group: the pulse heard straight, and through its ring with its flow noise; then the
+    // formants on all the groups' sound at once (a resonator is linear, so that's each group's
+    // through them, summed).
+    std::int64_t direct = 0;
+    std::int64_t exhaust = 0;
+    std::int64_t all = 0;
+    for (int k = 0; k < b_.groups; ++k) {
+        const auto g = static_cast<std::size_t>(k);
         // The flow noise: turbulence, its spectrum falling 12 dB an octave above kFlowCutMhz, the
         // pulses' envelope on it.
         flow_env_[g] = (flow_env_[g] * flow_decay_) >> 30;
         const std::int64_t turbulence = 4 * std::int64_t{flow_cut_[g].low(noise())};
         const std::int64_t in = x[g] + ((turbulence * flow_env_[g]) >> 16);
+        // Held to the resonators' range (only a pile of pulses at the spec's extremes gets near
+        // it).
         const auto in32 =
             static_cast<std::int32_t>(std::clamp<std::int64_t>(in, -(1 << 20), 1 << 20));
-        // Held to the resonators' range too (only a pile of pulses at the spec's extremes gets
-        // near it).
-        std::int64_t y = (std::clamp<std::int64_t>(x[g], -(1 << 20), 1 << 20) * b_.direct) >> 16;
-        for (int r = 0; r < b_.resonances; ++r) {
-            y += (std::int64_t{res_[g][static_cast<std::size_t>(r)].band(in32)} *
-                  b_.resonance[static_cast<std::size_t>(r)].gain) >>
-                 16;
+        direct += x[g];
+        all += in;
+        if (b_.ring[g].mhz > 0) {
+            exhaust += (std::int64_t{ring_[g].band(in32)} * b_.ring[g].gain) >> 16;
         }
-        out += y;
+    }
+    exhaust += (std::clamp<std::int64_t>(direct, -(1 << 20), 1 << 20) * b_.direct) >> 16;
+    const auto all32 =
+        static_cast<std::int32_t>(std::clamp<std::int64_t>(all, -(1 << 20), 1 << 20));
+    for (int r = 0; r < b_.resonances; ++r) {
+        exhaust += (std::int64_t{res_[static_cast<std::size_t>(r)].band(all32)} *
+                    b_.resonance[static_cast<std::size_t>(r)].gain) >>
+                   16;
+    }
+    // A turbo's muffle: the exhaust through the turbine, darker and quieter (12 dB an octave).
+    if (b_.muffle_mhz > 0) {
+        const auto e =
+            static_cast<std::int32_t>(std::clamp<std::int64_t>(exhaust, -(1 << 24), 1 << 24));
+        exhaust = (std::int64_t{muffle_.low(e)} * b_.muffle_level) >> 16;
+    }
+    std::int64_t out = exhaust;
+    // The cooling fan's hum.
+    if (b_.fan_per_turn > 0) {
+        fan_phase_ += static_cast<std::uint32_t>((inc_ * 2 * b_.fan_per_turn) >> 16);
+        out += (fan_amp_ * (sine_q31(fan_phase_) >> 16)) >> 15;
     }
     // The supercharger's whine, a tone a stage.
     for (int st = 0; st < b_.whines; ++st) {

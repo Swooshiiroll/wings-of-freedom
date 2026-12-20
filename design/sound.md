@@ -533,11 +533,14 @@ every build has it.
     interval spread, spectrum shares, slope, flatness, crest, kurtosis, roughness and third
     octaves, looked for near its pulse. A recipe has no cylinders, so a recipe loop's r(half)
     and r(cycle) always read "-" (and it has no comb); the engine model's renders have both.
-  - **The engine model's renders** (#419, step 2): each engine spec the sheet has a plane for
-    (`assets/sound/engines/`, `custom/sound/engines/` first) rendered at idle, half-throttle
-    cruise, full, N1's run-up and a throttle chop, as `model-VARIANT-CONDITION.wav` and `.png`,
-    with their numbers, measures and render cost (`design/sound_engine_model.md`, The sheet's
-    renders). A spec with mistakes is listed by line and left out (exit code 1).
+  - **The engine model's renders** (#419, build plan B): each engine family on the model (its
+    `assets/sound/engines/FAMILY.txt`, `custom/sound/engines/` first) as a representative plane:
+    the Merlin as the Spitfire I, the Merlin two-stage as the Spitfire IX, the DB 60X as the
+    Bf 109G-6, the BMW 801 as the Fw 190A-8, the Double Wasp as the F6F-3 and the Double Wasp
+    turbo as the P-47D. Each is rendered at idle, half throttle, full and a throttle chop, as
+    `model-FAMILY-CONDITION.wav` and `.png`, with their numbers, measures and render cost
+    (`design/sound_engine_model.md`, The sheet's renders). A spec with mistakes is listed by line
+    and left out (exit code 1).
   - It needs no window and plays nothing. A recipe with mistakes is listed by line and left out,
     and the run ends with exit code 1.
 - **`--ref-sheet DIR`** (#407): pictures every `*.wav` in DIR, real recordings kept outside the
