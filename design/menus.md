@@ -58,10 +58,10 @@ highlighted plane's stats beside them. A plane's upgrades are on its **fitting s
   #298; in training, on any plane); on a plane to buy, or the secret plane, it does nothing.
 - **The fitting screen:** the plane's parts down the left, ending in **Back**; the highlighted
   part's fits on the right. Up/Down move within a column, Left/Right between the parts and the
-  fits, Enter buys and fits, or fits an owned one (`hangar_parts.md`, #414). Esc, or Back, returns to where it was opened: the
-  plane screen, the base panel or Training Options. Opened from the plane screen, Left on the parts
-  (or on Back) returns too, the cursor on the plane rather than Fly (#298). The mouse reaches all of
-  it.
+  fits, Enter buys and fits, or fits an owned one (`hangar_parts.md`, #414). Esc, or Back,
+  returns to where it was opened: the plane screen, the base panel or Training Options. Opened
+  from the plane screen, Left on the parts (or on Back) returns too, the cursor on the plane rather
+  than Fly (#298). The mouse reaches all of it.
 - **Campaign:** buying and flying as in `aircraft_tree.md`. Buttons: **Fly**, **Rules** (the save
   slot's GAME RULES, #361, `bots_and_rules.md`), **Reset progress**, **Quit** (to the Singleplayer
   Menu, #310). Esc goes back to the Campaign Menu. What it buys or banks is saved in the

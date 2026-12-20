@@ -1644,7 +1644,7 @@ void draw_target_bracket(SDL_Renderer* r, const ViewXf& xf, const Body& b, bool 
 // The targeting aid's height chevrons on plane `b` (#394, core/height_aid.hpp): a `>` and a `<`
 // either side, their tips just outside the bracket's sides, as far up them as `mark` says (where
 // you are against it); level, a flat bar on each side at the middle. Whole pixels, the same size
-// at any depth: 3 x 5 chevrons, 4 x 1 bars.
+// at any depth: 3 x 5 chevrons, 5 x 3 bars.
 void draw_height_aid(SDL_Renderer* r, const ViewXf& xf, const Body& b, const ChevronPlace& mark,
                      SDL_Color c) {
     const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
@@ -1656,8 +1656,9 @@ void draw_height_aid(SDL_Renderer* r, const ViewXf& xf, const Body& b, const Che
         // A pixel clear of the bracket's side.
         const float tip = std::round(at.x + sx * half) + sx * 2.0f;
         if (mark.level) {
-            // 2 px thick, to show up better (owner, 2026-12-20, #415; it was 1).
-            const SDL_FRect bar{sx < 0.0f ? tip - 3.0f : tip, cy, 4.0f, 2.0f};
+            // 5 x 3, centred on the middle row as the chevrons are, its inner end at the tip, to
+            // show up better (owner, 2026-12-20, #415: "3px, centered, slightly wider"; was 4 x 1).
+            const SDL_FRect bar{sx < 0.0f ? tip - 4.0f : tip, cy - 1.0f, 5.0f, 3.0f};
             SDL_RenderFillRect(r, &bar);
             continue;
         }

@@ -16,8 +16,9 @@ them under its version (see CLAUDE.md, "Releasing").
   a host's check of a co-op save is too (`core/fitting`, `fitting_select`; `game/hangar_view`).
 - **The level height bars are red** (#415; owner, 2026-12-20, "it blends in too much with the
   landscape"). The height chevrons' flat bars, on an enemy or a drone when you're level with it,
-  are bright red, rgb(255, 48, 48) (`kTargetingLevel`), not the bracket's amber, and 2 px thick,
-  not 1 (owner: "Make the bar a little thicker"; every level bar, friendlies' too). Off-level
+  are bright red, rgb(255, 48, 48) (`kTargetingLevel`), not the bracket's amber, and 5 x 3 pixels,
+  centred on the middle row, not 4 x 1 (owner: "Make the bar a little thicker", then "3px,
+  centered, slightly wider"; every level bar, friendlies' too). Off-level
   chevrons stay white, friendlies' stay in their own colours, and the bracket keeps its amber
   while auto-targeting holds (`core/height_aid`, `game/main.cpp` `draw_height_aid`).
 - **Height chevrons on every plane in view** (#418; owner, 2026-12-20, "make the altitude always
