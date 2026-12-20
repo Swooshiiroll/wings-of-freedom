@@ -26,13 +26,19 @@ quality of the samples."**
   character but not a note.
 - **Heard in the game** (decided 34): judged in a test build, on the sound board and in flight,
   and as WAVs too, sent to the owner's phone with each build.
-- **A few first** (decided 35): the first test build moves the **Merlin, DB 60X, BMW 801 and
-  Double Wasp** families onto the model; the other families keep today's recipes until the next
-  build. The recipes stay the fallback for any family without a good spec (decided 2).
+- **A few first** (decided 35, 42): the first test build moves the **Merlin, Merlin two-stage, DB
+  60X, BMW 801 and Double Wasp** families onto the model; the other families keep today's
+  recipes until the next build. The recipes stay the fallback for any family without a good spec
+  (decided 2).
 - **The jet keeps today's recipe** (decided 36); a jet model may come later.
 - **Direction stays** (decided 37): the sound changes with where it's heard from (prop ahead,
   exhaust bark beside, roar behind, a fly-by sweeping through them, on every plane; your own
-  plane from the chase view: decided 10 and 11).
+  plane from the chase view: decided 10 and 11). It comes in the test build after the first
+  (decided 43: the first comes sooner, with today's panning, distance and Doppler).
+- **The Mosquito keeps its flame-damping shrouds** (decided 7, 44): its Merlins are heard
+  duller, with a softer bark than the other Merlin planes.
+- **Prop diameters** (a hidden figure, decided 9): a plane's own where its plane doc gives one,
+  otherwise a typical size for its blade count, set by ear.
 - **No supercharger whine** on any engine (decided 38), replacing decided 17 and 24 and the
   Allisons' whines in step 5. The model keeps the code (no spec turns it on).
 - **A quieter idle** (decided 39): smaller pulses at a closed throttle than the quarter built in
@@ -954,18 +960,20 @@ Steps 1 and 2 are built (PR #420).
 - **A. The model's fixes** (`wof-sound`): the pulse rebuild made cheap enough for 0.5% of a core
   with the throttle moving (decided 40); step 4's list below ("Before the model goes on the audio
   thread"); a quieter idle (decided 39).
-- **B. Four generic families** (`wof-sound`): `merlin`, `db60x`, `bmw801` and `double-wasp` spec
-  files, each from its family's real layout and firing order (the research tables above), set by
-  ear, no whine; `merlin-iii` and `merlin-66` become the family's file. The sheet renders each
-  family at idle, half throttle, full and a chop, as WAVs for the owner's phone.
-- **C. Direction** (`wof-sound`, step 3 below): outlet patterns and delays, a flyby on the sheet,
-  the angle effect on every heard plane.
-- **D. In the game** (`wof-sound`, main session wiring; step 4 below): the four families on the
-  model for every plane of theirs, each at its own rated rpm and prop, fed from `EngineRevs`; the
-  other families and the jet on their recipes; Sound Mode and twins; the board's reference
-  playback in local builds. Then a test build (`v0.1.2-pre.N`) with WAVs. **Hear:** a Spitfire, a
-  Bf 109, an Fw 190 and a P-47 on the board and in flight.
-- **E. The other 14 piston families,** a second test build; then levels of detail and the cost
+- **B. Five generic families** (`wof-sound`): `merlin`, `merlin-2stage`, `db60x`, `bmw801` and
+  `double-wasp` spec files, each from its family's real layout and firing order (the research
+  tables above), set by ear, no whine; `merlin-iii` and `merlin-66` become the two Merlin
+  families' files. The sheet renders each family at idle, half throttle, full and a chop, as WAVs
+  for the owner's phone.
+- **C. In the game** (`wof-sound`, main session wiring; step 4 below): the five families on the
+  model for every plane of theirs, each at its own rated rpm and prop, the Mosquito through its
+  shrouds, fed from `EngineRevs`; the other families and the jet on their recipes; Sound Mode and
+  twins; the board's reference playback in local builds. Then the first test build
+  (`v0.1.2-pre.N`) with WAVs. **Hear:** a Spitfire I, a Spitfire IX, a Bf 109, an Fw 190 and a
+  P-47 on the board and in flight.
+- **D. Direction** (`wof-sound`, step 3 below; decided 43): outlet patterns and delays, a flyby on
+  the sheet, the angle effect on every heard plane; the second test build.
+- **E. The other 13 piston families,** a third test build; then levels of detail and the cost
   check (step 8).
 
 Each step a test build the owner can listen to.
@@ -1097,11 +1105,16 @@ samples."
 | 34 | How to judge them | In the game, in a test build; and as WAVs as well. | Generic engines; Build plan |
 | 35 | All at once or a few | A few first: Merlin, DB 60X, BMW 801, Double Wasp. | Build plan |
 | 36 | The jet | Keeps today's recipe. | Generic engines |
-| 37 | Sound by direction and the fly-by | Keep it. | Generic engines; Build plan C |
+| 37 | Sound by direction and the fly-by | Keep it. | Generic engines; Build plan D |
 | 38 | Supercharger whine | None, on any engine. Replaces 17 and 24. | Generic engines |
 | 39 | Idle | Quieter than step 2's quarter at a closed throttle. | Build plan A |
 | 40 | The pulse rebuild's cost | Fix it now. | Build plan A |
 | 41 | The click fix | Keep it. | The model's numbers |
+| 42 | "Merlin" in the first batch | Both Merlins: the single-stage and the two-stage. | Generic engines; Build plan B |
+| 43 | Direction in the first test build | No: the first comes sooner, direction in the next. | Build plan C, D |
+| 44 | The Mosquito | Keeps its muffled shrouds. | Generic engines |
+
+The owner confirmed the plan: "Yes, build it" (2026-12-20).
 
 ## Still unconfirmed
 
