@@ -455,7 +455,7 @@ TEST_CASE("Every recipe in assets/sound reads cleanly") {
         }
         ++read;
     }
-    // The board's drafts are typed, so the owner hears their sliders there.
+    // The board's drafts are typed already, ready for when #408 and #409 ungrey their rows.
     const auto kind_of = [&dir](const char* file) {
         std::ifstream in(dir / file, std::ios::binary);
         std::stringstream s;

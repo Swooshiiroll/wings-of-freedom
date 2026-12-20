@@ -295,7 +295,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         case kAudioExplosions:
             return "Bombs, blasts and flak: coming with the explosions";
         case kAudioWindCues:
-            return "Wind, SOS, low fuel and the stall buffet: coming later";
+            return "Wind, SOS, low fuel, stall buffet: coming with the wind";
         default:
             break;
         }

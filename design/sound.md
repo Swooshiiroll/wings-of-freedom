@@ -425,8 +425,9 @@ every build has it.
       of Effects, as the game plays it (the board and the game share one audio, so it's the same
       mixer doing it). The panel says which, under the volumes: `TYPE: ENGINES, VOLUME 80`, or
       `TYPE: NONE, EFFECTS ALONE` for a sound with no `kind` line (the `test-*` sounds).
-    - **The drafts are typed** so the sliders can be heard on the board: `draft-gun-burst` is
-      `kind guns` and `draft-explosion` `kind explosions`.
+    - **The drafts are typed already:** `draft-gun-burst` is `kind guns` and `draft-explosion`
+      `kind explosions`, ready for when #408 and #409 take their rows out of grey. Until then
+      they play at 100.
   - **The agents** only ever save it with `--sound-board --shot FILE.png`, which opens no audio
     device.
 - **`--sound-sheet DIR`:** renders every sound and tune, each as a WAV, a waveform and spectrum
@@ -659,7 +660,9 @@ voice sine                   # a turbo: rises faster than the crank
   none). The mixer adds each effect into its type's own sum (those that pause and those that don't
   apart, as before), and once a frame scales each type's sum by that type's volume, then all the
   effects by Effects, then everything by Master: Master x Effects x type, each squared. A sound of
-  no type skips the type step, so with every type volume at 100 the mix is bit for bit what it was.
+  no type skips the type step, and at 100 a type's sum passes unchanged. The pause fade is
+  rounded once for each type, so while effects of two or more types fade it can differ from the
+  single sum by 1 in the last bit for each extra type.
   The voice cap and the quietest-first drop go by a voice's own gain, not its type volume.
 - **Pausing the effects** (`Audio::pause_effects`): the effects that pause fade out over 256
   samples and hold their place, started ones too, and resume from it, fading back in. The music,
