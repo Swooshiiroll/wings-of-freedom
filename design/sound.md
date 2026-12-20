@@ -282,8 +282,10 @@ clean ones barely touched.
 - **In the synth** (`ContinuousVoice`, integer-only): the cut is on the summed voices, after a
   twin's mix and before the live gain. So it's the same everywhere an engine plays: your bed, every
   other plane's engine, the sound board (Enter and F, as written and as a plane) and
-  `--sound-sheet`'s WAV and picture. A recipe without the line skips it and plays bit for bit as
-  before (the three older golden hashes didn't move; a fourth pins the cut).
+  `--sound-sheet`'s WAV and picture. The sheet and the board's waveform picture are each recipe's
+  own cut as written (the tuning key at 1); only what plays follows the key. A recipe without the
+  line skips it and plays bit for bit as before (the three older golden hashes didn't move; a
+  fourth pins the cut).
 - **The tuning key** `sound.engine_highcut` (1) moves every engine's cut together: each recipe's
   cutoff times it, kept from 10 Hz to 20,000 Hz (2 an octave brighter, 0.5 an octave duller, 8
   about as with none, for listening with and without). It's part of each voice's `EngineTune`
@@ -299,8 +301,9 @@ clean ones barely touched.
   above 8 kHz at full throttle sits about 32 dB under the whole, as the cleanest radials' already
   does, rounded to 500 Hz; the BMW 801 a step harder (5,500 Hz), the jet lighter (10,000 Hz: a
   jet's roar is broadband hiss), and the ones already that clean at 16,000 to 18,000 Hz. At idle
-  every engine's top is far lower (its noise clocks follow the rpm), so the cut changes almost
-  nothing there.
+  every engine's top is far lower (its noise clocks follow the rpm), so the cut changes their loudness
+  almost nothing there, though the brightest (the BMW 801, the Kestrel, the jet) lose 3 to 5 dB of
+  their top.
 - **The board** shows it under the throttle when an engine is picked: `HIGH CUT 5500 HZ`, or with
   the tuning's scale and what it makes, `HIGH CUT 5500 HZ X0.50: 2750 HZ`.
 
@@ -708,6 +711,7 @@ voice sine                   # a turbo: rises faster than the crank
     then the plain sound fades back in over another 256 (even open, the filter lags it a
     little), and only then is the filter dropped;
   - a loop's pitch: 480 samples (10 ms);
+  - an engine's high-cut, when `sound.engine_highcut` changes: 480 samples (10 ms);
   - a one-shot's pitch changes at once: it's resampled, so its wave goes on unbroken, only faster
     or slower;
   - a stop: a one-shot fades out over 256 samples, a loop over its recipe's releases;

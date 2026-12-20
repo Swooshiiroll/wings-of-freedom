@@ -778,8 +778,9 @@ the rpm); a narrow-duty square at the firing note and a wider one at the half-ra
 V12's six stubs a side) or, on the nines, at the crank's own turn; the crank's turn as a low
 sine; the prop as a triangle at the family's own blade-pass (`prop 1`, so each plane plays its
 own); the after-firing crackle as sparse, rough noise bursts at the bank rate (the V12s); the
-supercharger's whine as a quiet sine that swells with the rpm. Every recipe is about -17.7 dBFS
-RMS at full throttle (the jet -18.4; its gains scaled to match), with peaks from -1.8 to -5.6 dBFS.
+supercharger's whine as a quiet sine that swells with the rpm. Every recipe was about -17.7 dBFS
+RMS at full throttle before the high-cut (the jet -18.4; its gains scaled to match; with the cut the
+BMW 801 is -18.6, the rest within 0.4 dB), with peaks from -1.8 to -5.6 dBFS.
 
 | Recipe | Meant to be | Firing (written) | Pulse read | Its own touch |
 |---|---|---|---|---|
@@ -909,8 +910,8 @@ would need 3 kHz, and its centre would fall to 0.8 kHz rather than 1.2.
   and encoding). So the recordings don't settle where an engine's own top is; the cut is by
   measure and by the owner's ear.
 - **A recipe fix not made:** the BMW 801's bark could be written darker itself (its low-pass at
-  9 kHz brought down) rather than cut after. It's left as written so the cut alone moves it, and
-  is the owner's call (open question 20).
+  9 kHz brought down) rather than cut after. It's left as written so the cut alone moves it: the
+  owner's choice (open question 20, answered 2026-12-20).
 
 ## Each plane's cockpit (Sound Mode, #407)
 

@@ -120,7 +120,8 @@ struct Muffle {
 // What your own engine goes through to you, from your cockpit (owner, 2026-12-19): in SIMULATION
 // your cockpit's lighter muffle, a low-pass at sim_own_canopy_hz (a closed canopy) or
 // sim_own_open_cockpit_hz (an open cockpit) with no loss; in ARCADE open air. Damage muffling
-// (#410) stacks on it (stack_muffles), as on the engine recipe's own high-cut.
+// (#410) stacks on it (stack_muffles), and all of it sits on top of the engine recipe's own
+// high-cut (in the synth).
 [[nodiscard]] Muffle own_engine_muffle(HearMode mode, Cockpit c, const SoundParams& p) noexcept;
 // The Doppler ratio's range.
 inline constexpr float kMinDoppler = 0.5f;
