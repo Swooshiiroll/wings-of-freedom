@@ -36,8 +36,12 @@ constexpr std::array<SheetEngine, 2> kSheetEngines{{
     {"merlin-66", PlaneId::Spitfire9, 1, 3280},
 }};
 
-// What each is rendered at (design/sound_engine_model.md, The sheet's renders): its rpm (0: the
-// spec's idle; -1: the row's rated), load and airspeed; the chop goes to no load halfway through.
+// What each is rendered at (design/sound_engine_model.md, The sheet's renders): its rpm (kIdle: the
+// spec's idle; kRated: the row's rated; kHalf: half throttle, the rpm halfway from idle to rated as
+// the throttle scales it, decided 30), load and airspeed; the chop goes to no load halfway through.
+constexpr int kIdle = 0;
+constexpr int kRated = -1;
+constexpr int kHalf = -2;
 struct SheetCondition {
     const char* name;
     const char* says;
@@ -47,11 +51,11 @@ struct SheetCondition {
     bool chop;
 };
 constexpr std::array<SheetCondition, 5> kConditions{{
-    {"idle", "IDLE", 0, 0.0, 0, false},
-    {"cruise", "CRUISE", 2650, 0.5, 120, false},
-    {"full", "FULL", -1, 1.0, 150, false},
+    {"idle", "IDLE", kIdle, 0.0, 0, false},
+    {"cruise", "CRUISE, HALF THROTTLE", kHalf, 0.5, 120, false},
+    {"full", "FULL", kRated, 1.0, 150, false},
     {"n1-2630", "N1'S RUN-UP", 2630, 0.45, 0, false},
-    {"chop", "FULL, CHOPPED AT 3 S", -1, 1.0, 150, true},
+    {"chop", "FULL, CHOPPED AT 3 S", kRated, 1.0, 150, true},
 }};
 
 constexpr int kRate = 48000;
@@ -130,7 +134,10 @@ int save_engine_models(const std::string& base, const std::string& folder, std::
         const EngineBuild build = build_engine(spec, row);
         const std::uint32_t seed = engine_seed(e.variant, 0, 0);
         for (const SheetCondition& c : kConditions) {
-            const int rpm = c.rpm == 0 ? spec.idle_rpm : c.rpm < 0 ? row.rated_rpm : c.rpm;
+            const int rpm = c.rpm == kIdle    ? spec.idle_rpm
+                            : c.rpm == kRated ? row.rated_rpm
+                            : c.rpm == kHalf  ? spec.idle_rpm + (row.rated_rpm - spec.idle_rpm) / 2
+                                              : c.rpm;
             const EngineInputs in{rpm * kUnity, static_cast<std::int32_t>(c.load * kUnity), 0,
                                   c.airspeed};
             EngineInputs chopped = in;

@@ -19,8 +19,9 @@ namespace wof {
 //   (a sharp spike, its decay and a dip) -> the outlets' groups (a side each) -> each group's
 //   resonances (the stubs' quarter-wave ring and the formants) with the turbulent flow noise each
 //   pulse carries -> + afterfire pops after a throttle chop or in a dive with the throttle back
-//   -> + the supercharger's whine (only with a vane count) -> + the prop (blade-pass harmonics
-//   from its helical tip Mach, and its blades' noise) -> one sample
+//   -> + the supercharger's whine (only with a vane count; silent as the crank stops, and faded
+//   out between 16 and 20 kHz) -> + the prop (blade-pass harmonics from its helical tip Mach, and
+//   its blades' noise) -> one sample
 //
 // Integer maths only (Q16, the synth's sine table, xorshift noise, two-pole filters), so a spec and
 // its inputs give the same samples on every compiler; tests/test_engine_model.cpp pins them with
@@ -30,9 +31,9 @@ namespace wof {
 // fixed place abeam, the prop at its plane's angle.
 
 // The control rate: inputs, wander, the pulse's shape, the prop's harmonics and the afterfire
-// are worked out once every this many samples (5.3 ms).
+// are worked out once every this many samples (5.3 ms). The pulse's table is kMaxPulseSamples
+// long (core/engine_spec.hpp: 42.7 ms).
 inline constexpr int kEngineBlock = 256;
-inline constexpr int kMaxPulseSamples = 960; // 20 ms
 inline constexpr int kMaxActivePulses = 40;
 inline constexpr int kPropTable = 256;
 inline constexpr int kPropHarmonics = 12;
@@ -103,6 +104,22 @@ struct EngineBuild {
 
 // The build of `spec` for an engine of `row`.
 [[nodiscard]] EngineBuild build_engine(const EngineSpec& spec, const EngineRow& row) noexcept;
+
+// An exhaust pulse's shape as the model plays it (design/sound_engine_model.md, The model's
+// numbers): a raised-cosine rise, a decay to e^-6, and a dip that brings the flow back to nothing
+// (its whole area 0), 32767 at the spike's top. Stretched at low rpm and low load, and shortened to
+// fit the table if that makes it longer, so it always ends at the dip's own end, near 0.
+struct EnginePulse {
+    std::array<std::int16_t, kMaxPulseSamples> table{};
+    std::int32_t length = 0; // samples in use
+    // Its decay as the rpm and load stretch it, 256ths of a sample, before any shortening to fit
+    // the table: the flow noise's measure (it isn't in the table).
+    std::int64_t decay_q8 = 0;
+};
+
+// The pulse of `build` at `rpm` and `load` (both Q16) into `out`.
+void engine_pulse(const EngineBuild& build, std::int64_t rpm, std::int64_t load,
+                  EnginePulse& out) noexcept;
 
 // dB (hundredths) as a Q16 gain: 10^(cdb / 2000), integer maths only (-96 dB to +24).
 [[nodiscard]] std::int32_t gain_of_cdb(std::int32_t cdb) noexcept;
@@ -185,8 +202,7 @@ class EngineModel {
     int next_event_ = 0;
     std::int64_t shift_ = 0; // the next event's timing shift
     // The pulse's shape and what it was built for.
-    std::array<std::int32_t, kMaxPulseSamples> pulse_{};
-    std::int32_t pulse_len_ = 0;
+    EnginePulse pulse_{};
     std::int64_t pulse_rpm_ = -1;
     std::int64_t pulse_load_ = -1;
     std::array<Pulse, kMaxActivePulses> pulses_{};
@@ -204,6 +220,7 @@ class EngineModel {
     // The whine's phases, the prop's phase and table, its blades' noise.
     std::array<std::uint32_t, kMaxStages> whine_phase_{};
     std::int64_t whine_amp_ = 0;
+    std::array<std::int32_t, kMaxStages> whine_fade_{}; // each stage's, near 20 kHz (Q16)
     std::uint32_t prop_phase_ = 0;
     std::array<std::int32_t, kPropTable + 1> prop_{};
     std::int64_t blade_noise_amp_ = 0;

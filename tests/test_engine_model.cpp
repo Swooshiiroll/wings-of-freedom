@@ -1,5 +1,6 @@
 #include "core/engine_model.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -157,9 +158,9 @@ TEST_CASE("The model is plain fixed-size data: it allocates nothing, so the audi
 
 TEST_CASE("A spec and seed give the same samples every time; another seed, others") {
     const EngineBuild b = build_engine(spec_of(kEvery), kSpitfireIX);
-    const std::vector<std::int16_t> one = render_engine(b, 7, inputs(2650, 0.5, 120), kRate / 2);
-    const std::vector<std::int16_t> two = render_engine(b, 7, inputs(2650, 0.5, 120), kRate / 2);
-    const std::vector<std::int16_t> other = render_engine(b, 8, inputs(2650, 0.5, 120), kRate / 2);
+    const std::vector<std::int16_t> one = render_engine(b, 7, inputs(1800, 0.5, 120), kRate / 2);
+    const std::vector<std::int16_t> two = render_engine(b, 7, inputs(1800, 0.5, 120), kRate / 2);
+    const std::vector<std::int16_t> other = render_engine(b, 8, inputs(1800, 0.5, 120), kRate / 2);
     CHECK(one == two);
     CHECK(one != other);
 }
@@ -234,6 +235,159 @@ TEST_CASE("The prop plays its blade-pass, its blades x its turns") {
     CHECK(level_at(with, blade_pass) > level_at(without, blade_pass) + 10.0);
 }
 
+TEST_CASE("Every pulse ends near 0, sums to about 0 and peaks at its spike, over the pulse's "
+          "ranges and from 200 rpm to rated") {
+    // design/sound_engine_model.md, The model's numbers: a pulse longer than the table (stretched
+    // at low rpm) is shortened to fit, never cut off with a step (a click each firing), and its dip
+    // is always whole, so the dip's scaling stays about 1.
+    static EnginePulse pulse;
+    int tried = 0;
+    int refused = 0;
+    // The review's cases among them: rise 0.5, decay 3, dip 0.6 at 418-480 rpm on a 3,000 rpm
+    // row, and at a 600 rpm idle on the Sabre's 3,700.
+    for (const char* rise : {"0.05", "0.4", "0.5", "2"}) {
+        for (const char* decay : {"0.2", "0.9", "3", "8"}) {
+            for (const char* dip : {"0.05", "0.3", "0.6", "1"}) {
+                const std::string line =
+                    std::string("pulse rise ") + rise + " decay " + decay + " dip " + dip;
+                std::string text = kPlain;
+                text.replace(text.find("pulse rise 0.4 decay 0.9 dip 0.6"), 32, line);
+                const EngineSpecParse p = parse_engine_spec(text);
+                if (!p.ok()) {
+                    // Too long at rated rpm and full load: the parser's to refuse.
+                    CAPTURE(line);
+                    CHECK(p.errors[0].message.find("at most 42.6 ms") != std::string::npos);
+                    ++refused;
+                    continue;
+                }
+                const double depth = std::stod(dip) * 32767.0;
+                for (const int rated : {2400, 3000, 3700}) {
+                    const EngineBuild b = build_engine(p.spec, EngineRow{rated, 0, 0, 0});
+                    for (const int rpm : {200, 300, 418, 480, 600, 1200, 2000, rated}) {
+                        for (const double load : {0.0, 0.25, 1.0}) {
+                            CAPTURE(line);
+                            CAPTURE(rated);
+                            CAPTURE(rpm);
+                            CAPTURE(load);
+                            engine_pulse(b, std::int64_t{rpm} * kUnity, std::lround(load * kUnity),
+                                         pulse);
+                            REQUIRE(pulse.length > 0);
+                            REQUIRE(pulse.length <= kMaxPulseSamples);
+                            std::int64_t sum = 0;
+                            std::int64_t up = 0;
+                            int top = 0;
+                            int bottom = 0;
+                            for (int t = 0; t < pulse.length; ++t) {
+                                const int v = pulse.table[static_cast<std::size_t>(t)];
+                                sum += v;
+                                up += std::max(v, 0);
+                                top = std::max(top, v);
+                                bottom = std::min(bottom, v);
+                            }
+                            // Ends near 0: its dip at e^-6, at most 0.25% of full scale.
+                            CHECK(
+                                std::abs(pulse.table[static_cast<std::size_t>(pulse.length - 1)]) <=
+                                100);
+                            // No area (no offset), to within the rounding.
+                            CHECK(std::abs(sum) <= 2 * pulse.length + up / 200);
+                            // The spike on top; the dip no deeper than its own share of it.
+                            CHECK(top >= 10'000);
+                            CHECK(bottom >= -depth * 1.1 - 1.0);
+                            ++tried;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    CHECK(tried > 1000);
+    CHECK(refused > 0);
+}
+
+TEST_CASE("The shipped Merlin's pulse lengthens as the rpm falls, and at idle and 200 rpm still "
+          "ends near 0") {
+    const EngineBuild b = build_engine(shipped_spec("merlin-66"), kSpitfireIX);
+    static EnginePulse pulse;
+    int longer = 0;
+    for (const int rpm : {3000, 2630, 1800, 1200, 600, 200}) {
+        CAPTURE(rpm);
+        engine_pulse(b, std::int64_t{rpm} * kUnity, 0, pulse);
+        CHECK(pulse.length >= longer);
+        longer = pulse.length;
+        CHECK(std::abs(pulse.table[static_cast<std::size_t>(pulse.length - 1)]) <= 100);
+    }
+    // At idle it fills the table: as long as it may be, not cut off.
+    engine_pulse(b, std::int64_t{600} * kUnity, 0, pulse);
+    CHECK(pulse.length >= kMaxPulseSamples - 2);
+}
+
+TEST_CASE("The supercharger whines at rpm x its high gear x vanes / 60, a tone a stage") {
+    const EngineRow bare{3000, 0, 0, 0};
+    const std::string two = std::string(kPlain) + "supercharger 2 gears 5 8 vanes 10 12 level 0\n";
+    const std::vector<std::int16_t> with =
+        render_engine(build_engine(spec_of(two), bare), 4, inputs(3000, 1.0), kRate);
+    const std::vector<std::int16_t> without =
+        render_engine(build_engine(spec_of(kPlain), bare), 4, inputs(3000, 1.0), kRate);
+    // The high gear's (decided 25): 3,000 x 8 x 10 / 60 = 4,000 Hz, and x 12, 4,800 Hz; not the
+    // low gear's 2,500 Hz.
+    CHECK(level_at(with, 4000.0) > level_at(without, 4000.0) + 20.0);
+    CHECK(level_at(with, 4800.0) > level_at(without, 4800.0) + 20.0);
+    CHECK(level_at(with, 2500.0) < level_at(with, 4000.0) - 60.0);
+}
+
+TEST_CASE("A supercharger with no vanes builds no whine (decided 17, 24)") {
+    const EngineRow bare{3000, 0, 0, 0};
+    const EngineBuild no_vanes = build_engine(
+        spec_of(std::string(kPlain) + "supercharger 2 gears 5.79 7.06 level 0\n"), bare);
+    CHECK(no_vanes.whines == 0);
+    const EngineBuild none = build_engine(spec_of(kPlain), bare);
+    CHECK(render_engine(no_vanes, 4, inputs(3000, 1.0), kRate / 2) ==
+          render_engine(none, 4, inputs(3000, 1.0), kRate / 2));
+}
+
+TEST_CASE("The whine stops with the crank and never reaches 24 kHz") {
+    const EngineRow bare{3000, 0, 0, 0};
+    const std::string whine = std::string(kPlain) + "supercharger 1 gears 8 vanes 10 level 0\n";
+    // Stopped after a quarter second: once the resonators have rung down, nothing (not the
+    // whine frozen at its last phase, an offset).
+    const std::vector<std::int16_t> stop =
+        render_engine(build_engine(spec_of(whine), bare), 4, inputs(3000, 1.0), kRate, 0, kRate / 4,
+                      inputs(0, 1.0));
+    CHECK(peak(stop, kRate * 3 / 4, stop.size()) <= 1);
+    // 3,000 x 15 x 40 / 60 = 30 kHz would fold back down: faded out from 16 kHz, gone by 20.
+    const std::string shrill = std::string(kPlain) + "supercharger 1 gears 15 vanes 40 level 0\n";
+    const EngineBuild high = build_engine(spec_of(shrill), bare);
+    const EngineBuild none = build_engine(spec_of(kPlain), bare);
+    CHECK(render_engine(high, 4, inputs(3000, 1.0), kRate / 2) ==
+          render_engine(none, 4, inputs(3000, 1.0), kRate / 2));
+    CHECK(render_engine(high, 4, inputs(2000, 1.0), kRate / 2) ==
+          render_engine(none, 4, inputs(2000, 1.0), kRate / 2));
+    // At 1,000 rpm (10 kHz) it's there.
+    const std::vector<std::int16_t> low = render_engine(high, 4, inputs(1000, 1.0), kRate);
+    const std::vector<std::int16_t> low_none = render_engine(none, 4, inputs(1000, 1.0), kRate);
+    CHECK(level_at(low, 10000.0) > level_at(low_none, 10000.0) + 20.0);
+}
+
+TEST_CASE("Angles move the firing events: pairs 20 degrees apart beat at half the firing rate") {
+    const EngineRow bare{3000, 0, 0, 0};
+    const EngineBuild even = build_engine(spec_of(kPlain), bare);
+    const EngineBuild pairs = build_engine(
+        spec_of(std::string(kPlain) + "angles 0 20 120 140 240 260 360 380 480 500 600 620\n"),
+        bare);
+    CHECK(even.event_phase[1] ==
+          static_cast<std::uint32_t>((std::int64_t{60'000} << 32) / 720'000));
+    CHECK(pairs.event_phase[1] ==
+          static_cast<std::uint32_t>((std::int64_t{20'000} << 32) / 720'000));
+    const EngineMeasures e =
+        engine_measures(render_engine(even, 11, inputs(2400, 0.8), 2 * kRate), 240.0, 12);
+    const EngineMeasures p =
+        engine_measures(render_engine(pairs, 11, inputs(2400, 0.8), 2 * kRate), 240.0, 12);
+    // Order 6 of the cycle (120 Hz): nothing with even firing, a strong line with the pairs.
+    REQUIRE(e.comb.size() == 24);
+    REQUIRE(p.comb.size() == 24);
+    CHECK(p.comb[5] > e.comb[5] + 10.0);
+}
+
 TEST_CASE("A throttle chop pops: afterfire for a while after it, none with no afterfire") {
     const std::string with = std::string(kPlain) + "afterfire 1 rate 10 for 2\n";
     const auto chop = [](const std::string& text) {
@@ -264,20 +418,26 @@ TEST_CASE("The model gives the same samples on every compiler (golden hashes)") 
         EngineInputs in;
         std::uint64_t hash;
     };
+    // Changed on purpose (design/sound_engine_model.md, Determinism and golden hashes):
+    // - the review of step 2: a pulse too long for its table is shortened to fit, not cut off
+    //   with a step (the idles', and the test spec's, whose 20.3 ms pulse was cut at 20 ms even at
+    //   full power); the table grew to 42.7 ms. Full power's are the same.
+    // - decided 30: cruise is half throttle, 1,800 rpm (idle 600 + half of 3,000 less 600), no
+    //   longer a governed 2,650.
     // The test spec with every line, through a chop at half a second.
     {
         const EngineBuild b = build_engine(spec_of(kEvery), kSpitfireIX);
         const std::vector<std::int16_t> s =
             render_engine(b, engine_seed("every", 0, 0), inputs(3000, 1.0, 150), kRate, 0,
                           kRate / 2, inputs(3000, 0.0, 150));
-        CHECK(hash_samples(s) == 8583132836641753524ull);
+        CHECK(hash_samples(s) == 12978857156630359034ull);
     }
-    // The shipped Merlins at idle, cruise and full, a second each.
-    const Golden iii[] = {{"idle", inputs(600, 0.0, 0), 4988501823663745662ull},
-                          {"cruise", inputs(2650, 0.5, 120), 1112727826092498277ull},
+    // The shipped Merlins at idle, cruise and full (the sheet's conditions), a second each.
+    const Golden iii[] = {{"idle", inputs(600, 0.0, 0), 11740415225260016355ull},
+                          {"cruise", inputs(1800, 0.5, 120), 5489621529667591440ull},
                           {"full", inputs(3000, 1.0, 150), 6584505072730823412ull}};
-    const Golden m66[] = {{"idle", inputs(600, 0.0, 0), 13567266069326858326ull},
-                          {"cruise", inputs(2650, 0.5, 120), 3083879518422924315ull},
+    const Golden m66[] = {{"idle", inputs(600, 0.0, 0), 16428712600595300839ull},
+                          {"cruise", inputs(1800, 0.5, 120), 18169485033196984886ull},
                           {"full", inputs(3000, 1.0, 150), 6632625427627471452ull}};
     const EngineBuild b3 = build_engine(shipped_spec("merlin-iii"), kSpitfireI);
     for (const Golden& g : iii) {

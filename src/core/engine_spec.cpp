@@ -131,6 +131,7 @@ struct Reader {
     std::vector<std::string_view> trim_words;
     int trim_line = 0;
     std::array<bool, kKeys> inherited{}; // given by the `like` file
+    bool layout_bad = false;             // this file's layout line has a mistake (said there)
 
     void fail(int line, std::string message) { errors.push_back({line, std::move(message)}); }
 };
@@ -222,6 +223,11 @@ void read_order(Reader& r) {
                 r.fail(line, quoted(names[k]) + ": " + cylinder_help(s.layout));
                 return;
             }
+            // An h's pair is one cylinder on each crankshaft: a T and a B.
+            if (k == 1 && cyl[0] >= 0 && s.bank[static_cast<std::size_t>(cyl[0])] == c->bank) {
+                r.fail(line, quoted(word) + ": an h's event is one T and one B cylinder: T1/B6");
+                return;
+            }
             if (used[static_cast<std::size_t>(c->index)]) {
                 r.fail(line, quoted(names[k]) + " fires twice in the order");
                 return;
@@ -256,8 +262,9 @@ void read_angles(Reader& r) {
     }
     std::int32_t last = -1;
     for (std::size_t e = 0; e < r.angle_words.size(); ++e) {
-        const auto a = read_in(r.angle_words[e], 0, 719'999'999, 1000);
-        if (!a || *a <= last) {
+        // Below 720 once rounded to the thousandth (719.9995 is 720: the next cycle's 0).
+        const auto a = read_in(r.angle_words[e], 0, 720 * kMicro, 1000);
+        if (!a || *a >= 720'000 || *a <= last) {
             r.fail(r.angle_line, quoted(r.angle_words[e]) +
                                      ": angles are degrees from 0 up to 720, each above the last");
             return;
@@ -375,10 +382,19 @@ void read_line(Reader& r, int line, const std::vector<std::string_view>& t,
         return true;
     };
     if (key == "like") {
+        // A variant's name is its file's (assets/sound/engines/NAME.txt): nothing that reaches
+        // another folder.
+        const auto variant_name = [](std::string_view v) {
+            return !v.empty() && std::all_of(v.begin(), v.end(), [](char c) {
+                return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';
+            });
+        };
         if (!first_setting) {
             r.fail(line, "like comes first, before any other setting");
         } else if (n != 2) {
             r.fail(line, "like is written like: like merlin-61");
+        } else if (!variant_name(t[1])) {
+            r.fail(line, "like names a variant: lower-case letters, digits and - (like merlin-61)");
         } else {
             apply_like(r, line, t[1], source, depth);
         }
@@ -416,6 +432,8 @@ void read_line(Reader& r, int line, const std::vector<std::string_view>& t,
             return;
         }
         const std::string_view kind = n >= 2 ? t[1] : std::string_view{};
+        // Any mistake here is the order's too: it's said once, here (read_text).
+        r.layout_bad = true;
         if ((kind == "vee" || kind == "inverted-vee") && n == 4) {
             const auto c = parse_whole(t[2], 2, kMaxCylinders);
             const auto a = parse_whole(t[3], 15, 180);
@@ -427,6 +445,7 @@ void read_line(Reader& r, int line, const std::vector<std::string_view>& t,
             s.cylinders = *c;
             s.bank_angle = *a;
             s.rows = 0;
+            r.layout_bad = false;
         } else if (kind == "radial" && n == 4) {
             const auto rows = parse_whole(t[2], 1, 4);
             const auto c = parse_whole(t[3], 3, kMaxCylinders);
@@ -438,6 +457,7 @@ void read_line(Reader& r, int line, const std::vector<std::string_view>& t,
             s.rows = *rows;
             s.cylinders = *c;
             s.bank_angle = 0;
+            r.layout_bad = false;
         } else if (kind == "h" && n == 3) {
             const auto c = parse_whole(t[2], 16, 24);
             if (!c || *c % 8 != 0) {
@@ -448,6 +468,7 @@ void read_line(Reader& r, int line, const std::vector<std::string_view>& t,
             s.cylinders = *c;
             s.bank_angle = 0;
             s.rows = 0;
+            r.layout_bad = false;
         } else {
             r.fail(line, "layout is written like: layout vee 12 60, layout inverted-vee 12 60, "
                          "layout radial 2 14 or layout h 24");
@@ -608,6 +629,14 @@ void read_line(Reader& r, int line, const std::vector<std::string_view>& t,
             had);
         if (!good || !had[0] || !had[1] || !had[2]) {
             r.fail(line, why.empty() || why == "x" ? shape : why);
+            return;
+        }
+        // The whole pulse, its dip and all, fits the model's table at rated rpm and full load
+        // (longer at low rpm, it's shortened to fit).
+        if (pulse_end_q8(pulse_q8_of_us(s.rise_us), pulse_q8_of_us(s.decay_us), s.dip) >
+            kMaxPulseEndQ8) {
+            r.fail(line, "a pulse is at most 42.6 ms long, its dip and all: rise + decay + (rise + "
+                         "6 x decay) / dip (ms)");
         }
     } else if (key == "stub") {
         if (!once(kStub)) {
@@ -816,32 +845,41 @@ int read_text(Reader& r, std::string_view text, const EngineSpecSource& source, 
     EngineSpec& s = r.spec;
     // What needs the layout: the order (and its angles and trims) is read against it; a layout
     // changed by this file over a `like` needs the order given again, and a new order is even
-    // with no trims unless its angles and trims are given again.
-    const std::size_t before_order = r.errors.size();
-    if (r.order_line != 0) {
+    // with no trims unless its angles and trims are given again. A layout line with a mistake is
+    // said there only: nothing is read against it.
+    const bool order_given = r.order_line != 0 || r.inherited[kOrder];
+    bool order_good = false;
+    if (r.layout_bad) {
+        // Said at the layout line.
+    } else if (r.order_line != 0) {
         if (s.cylinders == 0) {
             r.fail(r.order_line, "the order needs a layout (layout vee 12 60)");
         } else {
+            const std::size_t before = r.errors.size();
             read_order(r);
+            order_good = r.errors.size() == before && s.events > 0;
             if (r.trim_line == 0) {
                 s.trim_cdb = {};
             }
         }
     } else if (r.seen[kLayout] != 0 && r.inherited[kOrder]) {
         r.fail(r.seen[kLayout], "a new layout needs its order given again");
+    } else {
+        order_good = s.events > 0;
     }
-    const bool order_good = r.errors.size() == before_order && s.events > 0;
-    if (r.angle_line != 0) {
+    // The angles and trims are read against a good order; with none given they're a mistake of
+    // their own, and with the order's (or the layout's) mistake, said at its line.
+    if (r.angle_line != 0 && !r.layout_bad) {
         if (order_good) {
             read_angles(r);
-        } else if (s.events == 0) {
+        } else if (!order_given) {
             r.fail(r.angle_line, "angles need the order first");
         }
     }
-    if (r.trim_line != 0) {
+    if (r.trim_line != 0 && !r.layout_bad) {
         if (order_good) {
             read_trims(r);
-        } else if (s.events == 0) {
+        } else if (!order_given) {
             r.fail(r.trim_line, "trim needs the order first");
         }
     }

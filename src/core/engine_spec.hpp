@@ -22,20 +22,25 @@ namespace wof {
 // decimals, signed where a range goes below 0 (dB). Every mistake is listed with its line, and a
 // file with any plays its family's recipe instead (decided 2).
 //
-//   like merlin-61             start from another variant's file, then change a line or two: each
-//                              key given here replaces what it had (the first `formant` line here
-//                              replaces its formants; the ones after it add). The first setting,
-//                              if any; at most kMaxLikeDepth files deep
-//   name MERLIN 66             as the sound board shows it (1-24 letters, digits, spaces, - . / (
-//   )) layout vee 12 60           vee or inverted-vee CYLINDERS BANK-ANGLE (2-24, even; 15-180
+// clang-format off
+//   like merlin-61             start from another variant's file (its name: lower-case letters,
+//                              digits and -), then change a line or two: each key given here
+//                              replaces what it had (the first `formant` line here replaces its
+//                              formants; the ones after it add). The first setting, if any; at
+//                              most kMaxLikeDepth files deep
+//   name MERLIN 66             the engine's name, as the sound sheet's pictures show it (1-24
+//                              letters, digits, spaces, - . / ( )); specs aren't on the sound
+//                              board (decided 20)
+//   layout vee 12 60           vee or inverted-vee CYLINDERS BANK-ANGLE (2-24, even; 15-180
 //                              degrees), radial ROWS CYLINDERS (1-4; 3-24), h CYLINDERS (16 or 24)
 //   order 1A 6B 4A 3B ...      the firing order, one event a word, every cylinder once: on a vee
 //                              a number and its bank (A or B, L or R: 1A), or 1 to CYLINDERS (the
 //                              first half one bank); on a radial 1 to CYLINDERS; an h's events fire
-//                              two cylinders at once, T (top crankshaft) or B and 1 to half its
-//                              cylinders: T1/B6
-//   angles 0 60 120 ...        optional: each event's crank angle (0 up to 720, rising, 0.001
-//                              degree steps); without it the events are even (720 / events apart)
+//                              two cylinders at once, one on each crankshaft: T (top) and B, each
+//                              1 to half its cylinders: T1/B6
+//   angles 0 60 120 ...        optional: each event's crank angle (0 up to 720, rising, to the
+//                              0.001 degree: 719.9995 rounds to 720, too far); without it the
+//                              events are even (720 / events apart)
 //   rpm idle 600               its idle rpm (200-1500)
 //   supercharger 2 gears 5.79 7.06 vanes 16 15 level -28
 //                              STAGES (1-2), its speeds' GEARS (1 or 2 ratios, 1-15: it whines in
@@ -52,7 +57,9 @@ namespace wof {
 //   pulse rise 0.3 decay 1.2 dip 0.4
 //                              each firing's exhaust pulse at full load and rated rpm: its rise and
 //                              decay (ms, 0.05-2 and 0.2-8) and its negative dip after (0.05-1 of
-//                              the spike: as wide as it needs to bring the flow back to nothing)
+//                              the spike: as wide as it needs to bring the flow back to nothing);
+//                              the whole of it, rise + decay + (rise + 6 x decay) / dip, at most
+//                              42.6 ms (kMaxPulseSamples)
 //   stub 0.12 q 2 level -6     optional: the stubs' quarter-wave ring (metres, 0.03-1: hot gas at
 //                              600 m/s, so 0.12 m rings at 1,250 Hz), its Q (0.3-20; 2) and level
 //                              (dB, -40 to 12; -6)
@@ -73,6 +80,7 @@ namespace wof {
 //                              often (1-20 a second; 4) and how long after a chop (0.2-5 s; 1.5)
 //   highcut 8000               optional: the whole sound through two 12 dB low-passes there (Hz,
 //                              100-20000), as a recipe's `highcut`
+// clang-format on
 //
 // Not built yet, so a mistake for now, naming the build step that brings it: `fan`, `turbo`,
 // `pipe`, `valves`, `gear`, `cockpit`, and outlets `groups`, `ring`, `shroud` and `turbo`
@@ -84,6 +92,31 @@ inline constexpr int kMaxFormants = 4;
 inline constexpr int kMaxStages = 2;
 inline constexpr int kMaxLikeDepth = 4;
 inline constexpr std::size_t kMaxEngineName = 24;
+
+// The longest exhaust pulse the engine model plays, its dip and all: 2,048 samples at 48 kHz,
+// 42.7 ms (core/engine_model.hpp's pulse table), and where one may end (pulse_end_q8 below), two
+// samples short of it for rounding: 42.6 ms.
+inline constexpr int kMaxPulseSamples = 2048;
+inline constexpr std::int64_t kMaxPulseEndQ8 = std::int64_t{kMaxPulseSamples - 2} << 8;
+
+// Where an exhaust pulse ends, in 256ths of a sample at 48 kHz, from its rise and decay (the same
+// units) and its dip (Q16): the spike's rise and its decay to e^-6 (six decays), and the dip, which
+// starts one decay after the spike's top and is the spike 1 / dip as long
+// (design/sound_engine_model.md, The model's numbers). The model plays at most kMaxPulseSamples of
+// it (shortening a pulse stretched at low rpm to fit), and a spec whose pulse at rated rpm and full
+// load is longer is refused.
+[[nodiscard]] constexpr std::int64_t pulse_end_q8(std::int64_t rise_q8, std::int64_t decay_q8,
+                                                  std::int64_t dip_q16) noexcept {
+    const std::int64_t spike_end = rise_q8 + 6 * decay_q8;
+    const std::int64_t dip = dip_q16 > kUnity / 20 ? dip_q16 : kUnity / 20;
+    return rise_q8 + decay_q8 + (spike_end << 16) / dip;
+}
+
+// A pulse's rise or decay (microseconds) in 256ths of a sample at 48 kHz, at least one sample.
+[[nodiscard]] constexpr std::int64_t pulse_q8_of_us(std::int64_t us) noexcept {
+    const std::int64_t q8 = us * 48 * 256 / 1000;
+    return q8 > 256 ? q8 : 256;
+}
 
 enum class EngineLayout : std::uint8_t { Vee, InvertedVee, Radial, H };
 enum class OutletKind : std::uint8_t { Stubs, Pairs };

@@ -172,6 +172,42 @@ TEST_CASE("Explicit angles: one for each event, rising") {
     one_mistake("angles 0 60 120", "one for each event");
     one_mistake("angles 0 60 50 180 240 300 360 420 480 540 600 660", "each above the last");
     one_mistake("angles 0 60 120 180 240 300 360 420 480 540 600 720", "each above the last");
+    // The limit is the rounded angle's: 719.9995 is 720.000, the next cycle's 0 (with a first
+    // angle of 0 the engine would see no gap and fire a whole cycle late).
+    one_mistake("angles 0 60 120 180 240 300 360 420 480 540 600 719.9995", "each above the last");
+    const EngineSpecParse last = parse_engine_spec(
+        std::string(kHead) + "angles 0 60 120 180 240 300 360 420 480 540 600 719.9994\n");
+    REQUIRE(last.ok());
+    CHECK(last.spec.event_angle[11] == 719'999);
+}
+
+TEST_CASE("A pulse is at most 42.6 ms long, its dip and all") {
+    // rise + decay + (rise + 6 x decay) / dip: 1.3 + 5.8 / 0.6 = 11 ms, the Merlin 66's.
+    CHECK(parse_engine_spec(kHead).ok());
+    // 0.5 + 3 + 18.5 / 0.6 = 34.3 ms.
+    std::string slow = kHead;
+    slow.replace(slow.find("pulse rise 0.4 decay 0.9 dip 0.6"), 32,
+                 "pulse rise 0.5 decay 3 dip 0.6");
+    CHECK(parse_engine_spec(slow).ok());
+    // 0.5 + 3 + 18.5 / 0.4 = 49.8 ms, and every range's far end: too long.
+    for (const char* line : {"pulse rise 0.5 decay 3 dip 0.4", "pulse rise 2 decay 8 dip 0.05",
+                             "pulse rise 2 decay 8 dip 1", "pulse rise 0.05 decay 0.5 dip 0.05"}) {
+        CAPTURE(line);
+        std::string text = kHead;
+        text.replace(text.find("pulse rise 0.4 decay 0.9 dip 0.6"), 32, line);
+        const EngineSpecParse p = parse_engine_spec(text);
+        REQUIRE(p.errors.size() == 1);
+        CHECK(p.errors[0].line == 6);
+        CHECK(p.errors[0].message.find("at most 42.6 ms") != std::string::npos);
+    }
+    // ... and the shortest pulse fits, with the deepest or the shallowest dip (25.3 ms).
+    for (const char* line :
+         {"pulse rise 0.05 decay 0.2 dip 1", "pulse rise 0.05 decay 0.2 dip 0.05"}) {
+        CAPTURE(line);
+        std::string quick = kHead;
+        quick.replace(quick.find("pulse rise 0.4 decay 0.9 dip 0.6"), 32, line);
+        CHECK(parse_engine_spec(quick).ok());
+    }
 }
 
 TEST_CASE("Each mistake is listed by its line") {
@@ -258,6 +294,51 @@ TEST_CASE("A firing order fires each cylinder once, written as its layout names 
     // ... but its outlets come with its step.
     CHECK(mistakes(h + "outlets stubs 12 side spacing 0.1 from 0.5 height 0\n").find("(6, 7)") !=
           std::string::npos);
+    // Each pair is one cylinder on each crankshaft: a T and a B, either way round.
+    for (const char* pair : {"T1/T2", "B1/B2", "T1/T1"}) {
+        CAPTURE(pair);
+        std::string bad = h;
+        bad.replace(bad.find("T1/B1"), 5, pair);
+        const std::string said = mistakes(bad);
+        CHECK(said.find("3: \"" + std::string(pair) + "\": an h's event is one T and one B") == 0);
+    }
+    std::string flipped = h;
+    flipped.replace(flipped.find("T1/B1"), 5, "B1/T1");
+    CHECK(mistakes(flipped).find("3: ") == std::string::npos);
+}
+
+TEST_CASE("A layout line with a mistake is one mistake, not the order's and its angles' too") {
+    const std::string text = "name T\n"                                    // 1
+                             "layout vee 13 60\n"                          // 2
+                             "order 1A 6B 4A 3B 2A 5B 6A 1B 3A 4B 5A 2B\n" // 3
+                             "angles 0 60 120 180 240 300 360 420 480 540 600 660\n"
+                             "trim 0 0 0 0 0 0 0 0 0 0 0 0\n"
+                             "rpm idle 600\n"
+                             "outlets stubs 6 side spacing 0.15 from 0.6 height 0.3\n"
+                             "pulse rise 0.4 decay 0.9 dip 0.6\n";
+    const EngineSpecParse p = parse_engine_spec(text);
+    INFO(mistakes(text));
+    REQUIRE(p.errors.size() == 1);
+    CHECK(p.errors[0].line == 2);
+    CHECK(p.errors[0].message.find("a vee is") == 0);
+    // The same over a like: the base's order isn't read against the bad layout either.
+    const EngineSpecSource source = [](std::string_view v) -> std::optional<std::string> {
+        return v == "base" ? std::optional<std::string>(kFull) : std::nullopt;
+    };
+    CHECK(mistakes("like base\nlayout radial 9 9\n", source) == "2: a radial is ROWS (1-4) and "
+                                                                "CYLINDERS (3-24)\n");
+    // An order with no layout at all is the order's mistake; its angles and trims add none.
+    const std::string no_layout = "name T\n"
+                                  "order 1A 6B 4A 3B 2A 5B 6A 1B 3A 4B 5A 2B\n"
+                                  "angles 0 60 120 180 240 300 360 420 480 540 600 660\n"
+                                  "trim 0 0 0 0 0 0 0 0 0 0 0 0\n";
+    const std::string said = mistakes(no_layout);
+    CHECK(said.find("2: the order needs a layout") == 0);
+    CHECK(said.find("angles need") == std::string::npos);
+    CHECK(said.find("trim needs") == std::string::npos);
+    // With no order anywhere, angles and trims say so.
+    CHECK(mistakes("name T\nangles 0 60\n").find("2: angles need the order first") !=
+          std::string::npos);
 }
 
 TEST_CASE("A spec needs its name, layout, order, idle, outlets and pulse; outlets fit the vee") {
@@ -319,6 +400,22 @@ TEST_CASE("like takes another variant's spec and changes what follows it") {
     CHECK(mistakes("like loop-a\n", source).find("files deep") != std::string::npos);
     // With no source at all, like finds nothing.
     CHECK(mistakes("like base\n").find("no such engine file") != std::string::npos);
+    // A variant's name is lower-case letters, digits and -: nothing that reaches another folder,
+    // and the source isn't even asked.
+    int asked = 0;
+    const EngineSpecSource counting = [&asked, &source](std::string_view v) {
+        ++asked;
+        return source(v);
+    };
+    for (const char* name :
+         {"../../x", "..", "merlin/66", "merlin\\66", "Merlin-66", "c:x", ".x"}) {
+        CAPTURE(name);
+        CHECK(mistakes(std::string("like ") + name + "\n", counting)
+                  .find("1: like names a variant: lower-case letters, digits and -") == 0);
+    }
+    CHECK(asked == 0);
+    CHECK(mistakes("like base\n", counting).empty());
+    CHECK(asked == 1);
     // A new layout needs its order again; a new order drops the trims.
     CHECK(mistakes("like base\nlayout vee 8 90\n", source).find("its order given again") !=
           std::string::npos);

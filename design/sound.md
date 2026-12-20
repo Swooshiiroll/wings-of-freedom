@@ -531,12 +531,13 @@ every build has it.
   - **The engine measures** (#419, `design/sound_engine_model.md`, Validation): under a loop's
     line, its firing line, pulse prominence, r(T), r(half), r(cycle), wander, pulse spread,
     interval spread, spectrum shares, slope, flatness, crest, kurtosis, roughness and third
-    octaves, looked for near its pulse.
+    octaves, looked for near its pulse. A recipe has no cylinders, so a recipe loop's r(half)
+    and r(cycle) always read "-" (and it has no comb); the engine model's renders have both.
   - **The engine model's renders** (#419, step 2): each engine spec the sheet has a plane for
-    (`assets/sound/engines/`, `custom/sound/engines/` first) rendered at idle, cruise, full, N1's
-    run-up and a throttle chop, as `model-VARIANT-CONDITION.wav` and `.png`, with their numbers,
-    measures and render cost (`design/sound_engine_model.md`, The sheet's renders). A spec with
-    mistakes is listed by line and left out (exit code 1).
+    (`assets/sound/engines/`, `custom/sound/engines/` first) rendered at idle, half-throttle
+    cruise, full, N1's run-up and a throttle chop, as `model-VARIANT-CONDITION.wav` and `.png`,
+    with their numbers, measures and render cost (`design/sound_engine_model.md`, The sheet's
+    renders). A spec with mistakes is listed by line and left out (exit code 1).
   - It needs no window and plays nothing. A recipe with mistakes is listed by line and left out,
     and the run ends with exit code 1.
 - **`--ref-sheet DIR`** (#407): pictures every `*.wav` in DIR, real recordings kept outside the

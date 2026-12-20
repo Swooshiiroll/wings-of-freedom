@@ -229,7 +229,7 @@ void EngineModel::start(const EngineBuild& build, std::uint32_t seed,
     next_event_ = 0;
     to_next_ = b_.events > 0 ? kCycle / b_.events / 2 : 0;
     shift_ = 0;
-    pulse_len_ = 0;
+    pulse_.length = 0;
     pulse_rpm_ = -1;
     pulse_load_ = -1;
     active_ = 0;
@@ -251,6 +251,7 @@ void EngineModel::start(const EngineBuild& build, std::uint32_t seed,
     pop_count_ = 0;
     whine_phase_ = {};
     whine_amp_ = 0;
+    whine_fade_ = {};
     prop_phase_ = 0;
     prop_ = {};
     blade_noise_amp_ = 0;
@@ -261,21 +262,30 @@ void EngineModel::start(const EngineBuild& build, std::uint32_t seed,
     }
 }
 
-void EngineModel::build_pulse() noexcept {
-    // Longer at low rpm (by rated over rpm to the power 3/4, up to about 5 times) and softer at
-    // low load (1.4 times at none): a table of the pulse's shape, 32767 at its spike.
-    const std::int64_t rpm = std::max<std::int64_t>(1, rpm_ >> 16);
+void engine_pulse(const EngineBuild& build, std::int64_t rpm_q16, std::int64_t load,
+                  EnginePulse& out) noexcept {
+    // Longer at low rpm (by rated over rpm to the power 3/4, that ratio taken as 9 at most: up to
+    // about 5.2 times) and softer at low load (1.4 times at none).
+    const std::int64_t rpm = std::max<std::int64_t>(1, rpm_q16 >> 16);
     const std::int64_t ratio =
-        std::clamp<std::int64_t>(b_.rated_rpm * kUnity / rpm, kUnity, 9 * std::int64_t{kUnity});
+        std::clamp<std::int64_t>(build.rated_rpm * kUnity / rpm, kUnity, 9 * std::int64_t{kUnity});
     const auto root = static_cast<std::int64_t>(isqrt(static_cast<std::uint64_t>(ratio) << 16u));
     const auto slow = static_cast<std::int64_t>(isqrt(static_cast<std::uint64_t>(ratio * root)));
-    const std::int64_t soft = 91750 - ((26214 * load_) >> 16);
-    const std::int64_t rise_q8 =
-        (((std::int64_t{b_.rise_us} * 48 * 256 / 1000) * slow >> 16) * soft) >> 16;
+    const std::int64_t soft = 91750 - ((26214 * std::clamp<std::int64_t>(load, 0, kUnity)) >> 16);
     const std::int64_t decay_q8 =
-        (((std::int64_t{b_.decay_us} * 48 * 256 / 1000) * slow >> 16) * soft) >> 16;
-    const std::int64_t rise = std::max<std::int64_t>(256, rise_q8);
-    const std::int64_t tau = std::max<std::int64_t>(256, decay_q8);
+        (((std::int64_t{build.decay_us} * 48 * 256 / 1000) * slow >> 16) * soft) >> 16;
+    std::int64_t rise = std::max<std::int64_t>(
+        256, (((std::int64_t{build.rise_us} * 48 * 256 / 1000) * slow >> 16) * soft) >> 16);
+    std::int64_t tau = std::max<std::int64_t>(256, decay_q8);
+    const std::int64_t dip = std::max<std::int64_t>(build.dip, kUnity / 20);
+    // The whole of it, dip and all, fits the table: a pulse stretched longer is shortened, rise and
+    // decay alike, so it ends where its dip does, near nothing, and never cut off with a step (a
+    // click each firing). The parser refuses one too long at rated rpm and full load. The flow
+    // noise isn't in the table, so it keeps the decay as stretched (decay_q8).
+    if (const std::int64_t end = pulse_end_q8(rise, tau, dip); end > kMaxPulseEndQ8) {
+        rise = std::max<std::int64_t>(256, rise * kMaxPulseEndQ8 / end);
+        tau = std::max<std::int64_t>(256, tau * kMaxPulseEndQ8 / end);
+    }
     // The spike: a raised-cosine rise, then its decay, to e^-6 of it (0.25%). The dip: the spike
     // again, `dip` as deep and 1 / `dip` as long, from one decay after the spike's top, so its area
     // is the spike's and the flow comes back to nothing (the pulse's whole area 0, worked to the
@@ -293,30 +303,40 @@ void EngineModel::build_pulse() noexcept {
         return x > 6 * std::int64_t{kUnity} ? 0 : (32767 * exp_fixed(-x)) >> 16;
     };
     const std::int64_t spike_end = rise + 6 * tau;
-    const std::int64_t dip = std::max<std::int64_t>(b_.dip, kUnity / 20);
     const std::int64_t gap = rise + tau;
-    const std::int64_t dip_end = gap + (spike_end << 16) / dip;
+    const std::int64_t dip_end = pulse_end_q8(rise, tau, dip);
     const std::int64_t len =
         std::min<std::int64_t>(kMaxPulseSamples, (std::max(spike_end, dip_end) >> 8) + 1);
     std::int64_t up = 0;
     std::int64_t down = 0;
-    std::array<std::int32_t, kMaxPulseSamples> under{};
+    std::array<std::int16_t, kMaxPulseSamples> under{};
     for (std::int64_t t = 0; t < len; ++t) {
         const std::int64_t s = spike(t << 8);
         const std::int64_t d = (dip * spike((((t << 8) - gap) * dip) >> 16)) >> 16;
-        pulse_[static_cast<std::size_t>(t)] = static_cast<std::int32_t>(s);
-        under[static_cast<std::size_t>(t)] = static_cast<std::int32_t>(d);
+        out.table[static_cast<std::size_t>(t)] = static_cast<std::int16_t>(s);
+        under[static_cast<std::size_t>(t)] = static_cast<std::int16_t>(d);
         up += s;
         down += d;
     }
-    const std::int64_t scale = down > 0 ? up * kUnity / down : 0;
+    // With the whole dip in the table its area is the spike's to within the sampling, so this only
+    // trims it (about 1); held to 1/2 to 2 all the same.
+    const std::int64_t scale =
+        down > 0 ? std::clamp<std::int64_t>(up * kUnity / down, kUnity / 2, 2 * kUnity) : 0;
     for (std::int64_t t = 0; t < kMaxPulseSamples; ++t) {
         const auto i = static_cast<std::size_t>(t);
-        pulse_[i] = t < len ? pulse_[i] - static_cast<std::int32_t>((under[i] * scale) >> 16) : 0;
+        out.table[i] =
+            t < len ? static_cast<std::int16_t>(std::clamp<std::int64_t>(
+                          out.table[i] - ((std::int64_t{under[i]} * scale) >> 16), -32767, 32767))
+                    : std::int16_t{0};
     }
-    pulse_len_ = static_cast<std::int32_t>(len);
+    out.length = static_cast<std::int32_t>(len);
+    out.decay_q8 = decay_q8;
+}
+
+void EngineModel::build_pulse() noexcept {
+    engine_pulse(b_, rpm_, load_, pulse_);
     // The flow noise lasts longer than the spike: kFlowDecay times its decay.
-    flow_decay_ = decay_per_sample(kFlowDecay * decay_q8);
+    flow_decay_ = decay_per_sample(kFlowDecay * pulse_.decay_q8);
     pulse_rpm_ = rpm_;
     pulse_load_ = load_;
 }
@@ -382,9 +402,9 @@ void EngineModel::control() noexcept {
     load_ += (std::int64_t{std::clamp(target_.load, 0, kUnity)} - load_) / 8;
     rpm_ = std::max(0, target_.rpm);
     // The wander: a new random target every 1 / rate seconds, an S-curve between. Each target
-    // leans back against the last (half of it the other way, as a governor pulls the rpm back),
-    // its spread kept at `wander` (the new part sqrt(3) / 2 of it), so the rpm swings about its
-    // setting and stays on it over a few seconds.
+    // leans back against the last (half of it the other way), its spread kept at `wander` (the
+    // new part sqrt(3) / 2 of it), so the rpm swings about its setting and stays on it over a few
+    // seconds.
     if (b_.wander > 0 && b_.wander_mhz > 0) {
         if (++wander_t_ >= wander_len_) {
             wander_from_ = wander_to_;
@@ -411,6 +431,19 @@ void EngineModel::control() noexcept {
         b_.whines > 0
             ? (((kWhineGain * b_.whine_level) >> 16) * (16384 + ((49152 * load_) >> 16))) >> 16
             : 0;
+    // ... fading to nothing as the crank stops (below idle, by its share of idle: silent at 0, not
+    // a frozen offset), and each stage's tone from 16 kHz to nothing at 20 kHz, so none reaches
+    // 24 kHz and folds back down.
+    if (whine_amp_ > 0) {
+        const std::int64_t idle = std::int64_t{std::max(1, b_.idle_rpm)} * kUnity;
+        whine_amp_ = rpm_ >= idle ? whine_amp_ : whine_amp_ * rpm_ / idle;
+        for (int st = 0; st < b_.whines; ++st) {
+            const auto i = static_cast<std::size_t>(st);
+            const std::int64_t mhz = (rpm_now * b_.whine_per_turn[i] >> 16) * 1000 / 60 >> 16;
+            whine_fade_[i] = static_cast<std::int32_t>(
+                std::clamp<std::int64_t>((20'000'000 - mhz) * kUnity / 4'000'000, 0, kUnity));
+        }
+    }
     // Afterfire: a chop starts its time (the load falling 0.35 below where it was, that memory
     // sinking 0.7 a second, so a quick chop counts and a slow throttling back doesn't); a dive
     // with the throttle back (overrun) keeps it going. Not near idle.
@@ -505,11 +538,11 @@ std::int32_t EngineModel::sample() noexcept {
     std::array<std::int64_t, kEngineGroups> x{};
     for (int i = 0; i < active_;) {
         Pulse& p = pulses_[static_cast<std::size_t>(i)];
-        if (p.t >= pulse_len_) {
+        if (p.t >= pulse_.length) {
             p = pulses_[static_cast<std::size_t>(--active_)];
             continue;
         }
-        x[p.group] += (std::int64_t{pulse_[static_cast<std::size_t>(p.t)]} * p.amp) >> 16;
+        x[p.group] += (std::int64_t{pulse_.table[static_cast<std::size_t>(p.t)]} * p.amp) >> 16;
         ++p.t;
         ++i;
     }
@@ -523,7 +556,9 @@ std::int32_t EngineModel::sample() noexcept {
         const std::int64_t in = x[g] + ((turbulence * flow_env_[g]) >> 16);
         const auto in32 =
             static_cast<std::int32_t>(std::clamp<std::int64_t>(in, -(1 << 20), 1 << 20));
-        std::int64_t y = (x[g] * b_.direct) >> 16;
+        // Held to the resonators' range too (only a pile of pulses at the spec's extremes gets
+        // near it).
+        std::int64_t y = (std::clamp<std::int64_t>(x[g], -(1 << 20), 1 << 20) * b_.direct) >> 16;
         for (int r = 0; r < b_.resonances; ++r) {
             y += (std::int64_t{res_[g][static_cast<std::size_t>(r)].band(in32)} *
                   b_.resonance[static_cast<std::size_t>(r)].gain) >>
@@ -535,7 +570,7 @@ std::int32_t EngineModel::sample() noexcept {
     for (int st = 0; st < b_.whines; ++st) {
         const auto i = static_cast<std::size_t>(st);
         whine_phase_[i] += static_cast<std::uint32_t>((inc_ * 2 * b_.whine_per_turn[i]) >> 16);
-        out += (whine_amp_ * (sine_q31(whine_phase_[i]) >> 16)) >> 15;
+        out += (((whine_amp_ * whine_fade_[i]) >> 16) * (sine_q31(whine_phase_[i]) >> 16)) >> 15;
     }
     // The prop: its harmonics' table at the blade-pass, and its blades' noise swelling with each.
     prop_phase_ += static_cast<std::uint32_t>((inc_ * 2 * b_.blade_pass_per_turn) >> 16);
