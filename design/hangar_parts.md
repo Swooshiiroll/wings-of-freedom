@@ -48,7 +48,7 @@ a short ladder of the fits that plane really had.
   figures across the top; down the left the parts (or, while picking a fit, the stats); on the
   right the highlighted part's ladder, one fit a line with its year and its price or OWNED or
   FITTED, and the highlighted fit's details under it. Up and down move through a list, left and right between the parts and the
-  ladder; Enter buys (two presses, as today) or fits an owned one; Esc goes back to the plane list.
+  ladder; Enter buys and fits (two presses, as today) or fits an owned one; Esc goes back to the plane list.
   The parts list ends in a **BACK** row (owner, 2026-12-06), which Esc matches and the mouse
   clicks; the mouse clicks any of it.
 
@@ -276,7 +276,8 @@ question rounds on 2026-12-07.
 
 - **Each part keeps the fits you own and the one fitted.** The factory fit is owned from the start.
   Any fit can be bought at any time (owner, 2026-12-07); buying takes two presses, fitting an owned
-  one one press.
+  one one press. A fit you buy is fitted at once, in place of the one on that part, which stays
+  owned (owner, 2026-12-20, #414, v0.1.1-2; until then a third press fitted it).
 - **Prices** (owner): each part's base price buys a set gain over the factory fit, and a fit costs
   in proportion, never under a quarter of the base price. All (start) values in `tuning.txt`:
 

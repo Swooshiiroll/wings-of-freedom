@@ -618,9 +618,8 @@ namespace {
         if (f.training) {
             return "ENTER: FIT, FREE";
         }
-        return f.confirm ? "PRESS ENTER AGAIN TO BUY"
-                         : "ENTER TWICE: BUY " + grouped(static_cast<float>(price), 1) +
-                               ", THEN ENTER: FIT";
+        return f.confirm ? "PRESS ENTER AGAIN TO BUY AND FIT"
+                         : "ENTER TWICE: BUY AND FIT, " + grouped(static_cast<float>(price), 1);
     case FitState::TooDear:
         return f.training ? "ENTER: FIT, FREE"
                           : "COSTS " + grouped(static_cast<float>(price), 1) + ": NEED " +

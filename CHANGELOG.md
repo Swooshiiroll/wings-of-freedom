@@ -5,6 +5,20 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+## [0.1.1-2] - 2026-12-20
+
+- **A bought upgrade is fitted at once** (#414; owner, 2026-12-20, "upgrades should be immediately
+  equipped on purchase"). Buying still takes two presses on the fitting screen, and the second now
+  fits it too, in place of the fit on that part, which stays owned; an armour kit goes into every
+  zone it covers. It took a third press before. The hints read `ENTER TWICE: BUY AND FIT, <price>`
+  and `PRESS ENTER AGAIN TO BUY AND FIT`. `buy_fit` and the save format are unchanged, so a host's
+  check of a co-op save is too (`core/fitting`, `fitting_select`).
+- **The level height bars are red** (#415; owner, 2026-12-20, "it blends in too much with the
+  landscape"). The height chevrons' flat bars, on an enemy or a drone when you're level with it,
+  are bright red, rgb(255, 48, 48) (`kTargetingLevel`), not the bracket's amber. Off-level
+  chevrons stay white, friendlies' stay in their own colours, and the bracket keeps its amber
+  while auto-targeting holds (`core/height_aid`).
+
 ## [0.1.1-1] - 2026-12-19
 
 - **The runway pop-up's pad button** (#403; owner, 2026-12-19, "The SOS banner has a texture
