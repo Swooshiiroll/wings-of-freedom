@@ -924,6 +924,23 @@ Each step a test build the owner can listen to.
    - The comments that call the recipes' pitch "the rev counter's 500-3000 rpm"
      (`sound_recipe.hpp`, `sound_space.hpp`, `design/sound.md`, `sound_engines.md`) become "the
      throttle's 500-3000 line (`engine_rpm`)".
+   - **Before the model goes on the audio thread** (the second review of step 2, 2026-12-20):
+     - A stopped engine must stay silent. `inc_step_ = (inc_to - inc_) / kEngineBlock` truncates,
+       leaving `inc_` at 0-255 for good after a stop, so the clock creeps on and fires a lone
+       pulse every 29-219 s. End each block exactly on its target, or fire nothing at rpm 0, and
+       test it long after a stop.
+     - The load glide (`load_ += (target - load_) / 8`) stops 1-7 short of its target; end it
+       exactly on it.
+     - `kMaxActivePulses` (40): a `custom/` spec the parser allows (24 events on a 3,700 rpm row,
+       a pulse at the limit) keeps about 41 live and drops firings silently. Raise it, or have
+       the parser refuse what can't fit.
+     - Pulses already sounding keep reading a rebuilt table, and a shorter one drops their
+       tails: small (under 1% of full scale for a 3% rpm move), and to be heard in the game.
+     - Tests still to add: a pulse at the parser's limit is never shortened at rated rpm and full
+       load; points inside the whine's 16-20 kHz fade and between 0 and idle; the measures
+       `above_4k_db`, `below_150_db`, `r_two`, `comb_max`, `comb_signal` and `comb_re_firing`.
+     - A missing `layout` gives two mistakes for one cause ("the order needs a layout" and "an
+       engine needs a layout"); report it once.
 5. **The other V12s:** Kestrel, Allison (three), DB 600/601/605/603, Jumo (three), BMW VI; each
    once its exhaust layout is confirmed (decided 6), the Allisons with their whines.
 6. **The radials:** Mercury, Wasp, Cyclone (two), Twin Wasp (two), Double Wasp (two), Hercules
@@ -931,7 +948,13 @@ Each step a test build the owner can listen to.
    confirmed (decided 6).
 7. **The Sabre and the jet.**
 8. **Levels of detail, cost check, golden hashes.** The recipes stay as the fallback (decided 2).
-   Whines are added engine by engine as their vane counts are found.
+   Whines are added engine by engine as their vane counts are found. The pulse rebuild's cost
+   comes back here: since the 2,048-sample table (the click fix), a throttle swept from idle to
+   full and back every 4 s costs 0.57-0.65% of a core per engine, over the 0.5% budget (steady
+   throttle 0.27-0.43%, leaving little room for the patterns, mechanics and turbo). Cheap
+   remedies: skip a rebuild whose shortened rise and decay don't change (below the table's fill
+   point, 768 rpm on the Merlin 66 at no load, every rebuild is the same), build the decay with
+   one multiply a sample instead of `exp_fixed`, or spread a rebuild over several blocks.
 
 **Beside steps 1-3, the main session** builds the shared rpm model and the tachometer (decided
 26, 29 and 30): the model in `src/core/engine_revs` with its tests and tuning keys (`revs.*`),
