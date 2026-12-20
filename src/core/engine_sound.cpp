@@ -301,7 +301,15 @@ std::int32_t rpm_factor(const EngineSound& e, const Recipe& recipe) noexcept {
     return static_cast<std::int32_t>((std::int64_t{e.rpm} * kUnity + of / 2) / of);
 }
 
-EngineTune engine_tune(const EngineSound& e, const Recipe& recipe, float detune) noexcept {
+std::int32_t highcut_q16(float scale) noexcept {
+    const float lo = static_cast<float>(kMinHighcutScale) / static_cast<float>(kUnity);
+    const float hi = static_cast<float>(kMaxHighcutScale) / static_cast<float>(kUnity);
+    return static_cast<std::int32_t>(
+        std::lround(std::clamp(scale, lo, hi) * static_cast<float>(kUnity)));
+}
+
+EngineTune engine_tune(const EngineSound& e, const Recipe& recipe, float detune,
+                       float highcut) noexcept {
     EngineTune t;
     t.rpm_factor = rpm_factor(e, recipe);
     t.prop_mhz = blade_pass_mhz(e);
@@ -310,6 +318,7 @@ EngineTune engine_tune(const EngineSound& e, const Recipe& recipe, float detune)
         t.engines > 1
             ? static_cast<std::int32_t>(std::lround(std::clamp(detune, 0.0f, 0.5f) * 65536.0f))
             : 0;
+    t.highcut = highcut_q16(highcut);
     return t;
 }
 

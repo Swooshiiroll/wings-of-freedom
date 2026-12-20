@@ -763,7 +763,8 @@ recipe as each engine (`design/sound.md`, Engine lines):
   `prop` (the plane's own blade-pass) and the twin's second engine (`sound.twin_detune`).
 
 All integer-only, pinned by a third golden hash in `tests/test_synth.cpp`; the older recipes and
-both older hashes are unchanged.
+both older hashes are unchanged. Since (owner, 2026-12-19) a recipe's **high-cut** (`highcut HZ`,
+The high-cut) takes the scratchy top off the whole sound, pinned by a fourth.
 
 ## The recipes
 
@@ -792,7 +793,7 @@ RMS at full throttle (the jet -18.4; its gains scaled to match), with peaks from
 | `jumo` | The Jumo 210/211: an inverted V12 like the DB, a touch thinner | 270 Hz | 270.0 Hz | as the DB 60x in kind, no fluid coupling |
 | `jumo-213` | A faster, harder Jumo | 325 Hz | 325.0 Hz | a tight, rough bark (width 0.35, rough 0.42), loud crackle |
 | `db60x` | The DB 601/605's stub bark and fluid-coupled supercharger | 260 Hz | 260.0 Hz | the coupling's whine at 1,500 Hz rising faster than the crank (follow 1.6) |
-| `bmw801` | The Fw 190's fourteen with its cooling fan | 315 Hz | 315.0 Hz | the fan's whine (a triangle at 928.8 Hz), a brighter hiss (to 9 kHz) |
+| `bmw801` | The Fw 190's fourteen with its cooling fan | 315 Hz | 315.0 Hz | the fan's whine (a triangle at 928.8 Hz), a brighter hiss (to 9 kHz), since cut hardest at 5.5 kHz (The high-cut) |
 | `allison` | The P-40's V12: like the Merlin, rounder, less blower | 300 Hz | 300.0 Hz | a wider, softer bark (width 0.6, depth 0.7), a quieter crackle and whine |
 | `allison-turbo` | The P-38's quiet, muffled Allison and its turbos | 300 Hz | 300.0 Hz (+27 dB, the weakest) | the bark low-passed at 1.5 kHz and shallow (depth 0.4); turbo sines at 3.4 and 5.1 kHz and air noise, rising fast (follow 2.2) and near silent at idle (swell 3); main pitch 150 Hz |
 | `wasp` | The P-12's and P-26's rough, rasping nine | 169 Hz | 168.8 Hz | a rough bark (rough 0.5), a crank voice at 37.5 Hz, a rasping saw at the prop's blade-pass for its tips (swell 3) |
@@ -832,6 +833,84 @@ recording implies, as its plane (factor, prop and twin), 3 s with the last 2 pic
 - **The tones:** the renders' firing and half-rate lines stand out more cleanly than the
   recordings', which smear into a comb of half orders (the Bf 109's, the Harvard's): the
   roughness evens it a little, not as much.
+
+## The high-cut (owner, 2026-12-19)
+
+"Engines like the BMW801 have a lot of scratchy noise at the high end." Every recipe now has a
+`highcut` line (`design/sound.md`, Engine high-cut): two 12 dB low-passes in a row on the whole
+sound, 24 dB an octave, 6 dB down at the cutoff; `sound.engine_highcut` moves them all together.
+
+**How it was measured:** each recipe rendered by the game's own synth (a continuous voice, as
+written, no plane, seed 1), 1 s skipped and 2 s analysed (8,192-point Hann frames, half
+overlapped, power averaged), at full throttle (rpm share 1) and at idle (a sixth; the jet its
+`idle` 0.6). The top end is the energy above 4 kHz and above 8 kHz, in dB under the whole
+(`>4k`, `>8k`); the centre is the spectrum's mean. Each voice was also played alone for its own
+top, and each tone voice alone (roughness off, 32,768-point frames) for its power off its
+harmonics: its aliasing.
+
+**Where the scratch is, and why:**
+
+- **The noise barks.** In every piston recipe the exhaust bark (a noise voice) carries nearly all
+  the energy above 4 kHz: the BMW 801's bark alone is -23 dBFS above 4 kHz, its tone voices -57
+  to -100. The BMW 801's is the brightest by design: low-passed at 9 kHz (the others 1.5 to 7 kHz),
+  high-passed at 500 Hz, its noise changing 16,000 times a second, written to match the "hiss band
+  higher than the V12s'" of the Paine Field Fw 190 run. That recording's top (centre 5.6 kHz,
+  flat to 15 kHz, clipped) is as much wind, crowd and camera as engine (What the recordings show).
+  At full throttle the BMW 801 had -6.7 dB above 4 kHz and -14.2 above 8 kHz, the next (the
+  Kestrel) -9.4 and -18.5, the cleanest radials about -22 and -32. That's the over-bright layer.
+- **The crackle and the turbos' air:** the V12s' after-firing crackle (noise high-passed at 1.1 to
+  1.5 kHz with no low-pass, changing 8,000 to 10,000 times a second) and the turbo air noise
+  (20,000 a second, high-passed at 3 kHz, no low-pass) fill 12 to 24 kHz, -44 to -56 dBFS, with
+  their sample-and-hold steps. The jet's hiss (noise every sample, high-passed at 5 kHz) is the
+  brightest of all above 16 kHz (-37 dBFS).
+- **Not aliasing:** every tone voice's power off its harmonics is 33 to 65 dB under it; the most
+  is the Sabre's 740 Hz saw, -25 dB under itself (about -45 dBFS in all), not a scratch.
+- **At idle** every top is far lower (the noise clocks follow the rpm): the BMW 801's 22 dB under
+  above 4 kHz. The scratch is a full-throttle one.
+
+**The rule:** each family cut where its energy above 8 kHz at full throttle sits 32 dB under the
+whole, as the cleanest radials' (the Mercury, Hercules, BMW VI and Cyclone) already did, rounded
+to 500 Hz. Then by judgement: the **BMW 801 a step harder** (5,500 Hz, the rule's 5,800), as the one
+the owner named; the **jet lighter** (10,000 Hz, the rule's 8,600), as a jet's roar is broadband
+hiss (open question 19); and those already that clean at **16,000 to 18,000 Hz,** barely touched.
+The 24 dB slope keeps the bite under the cut: the BMW 801 cut at 5.8 kHz with one 12 dB filter
+would need 3 kHz, and its centre would fall to 0.8 kHz rather than 1.2.
+
+| Recipe | Cut (Hz) | >4k / >8k / centre before | after | Loudness | Idle >4k before / after |
+|---|---|---|---|---|---|
+| `bmw801` | 5,500 | -6.7 / -14.2 dB / 2,111 Hz | -12.3 / -33.8 dB / 1,134 Hz | -0.9 dB | -22.3 / -27.5 dB |
+| `kestrel` | 6,500 | -9.4 / -18.5 / 1,416 | -12.8 / -33.4 / 1,005 | -0.4 | -26.0 / -29.5 |
+| `jumo-213` | 7,000 | -11.0 / -19.0 / 1,200 | -14.0 / -32.5 / 912 | -0.2 | -27.3 / -29.9 |
+| `sabre` | 7,000 | -10.5 / -20.3 / 1,458 | -13.1 / -33.1 / 1,201 | -0.3 | -24.5 / -26.6 |
+| `merlin-2stage` | 7,500 | -11.3 / -20.3 / 1,247 | -13.6 / -32.0 / 1,029 | -0.1 | -28.0 / -30.4 |
+| `merlin` | 7,500 | -10.9 / -20.9 / 1,186 | -13.0 / -32.4 / 972 | -0.1 | -28.5 / -31.1 |
+| `double-wasp` | 8,000 | -11.3 / -22.9 / 1,038 | -12.8 / -31.8 / 892 | -0.1 | -29.3 / -31.2 |
+| `db60x` | 8,000 | -12.1 / -22.1 / 1,052 | -13.7 / -32.6 / 908 | -0.1 | -29.8 / -31.8 |
+| `jumo` | 8,000 | -11.8 / -22.4 / 1,040 | -13.4 / -32.7 / 897 | -0.1 | -29.7 / -31.7 |
+| `twin-wasp` | 9,000 | -11.3 / -25.0 / 1,276 | -12.1 / -31.7 / 1,196 | 0.0 | -29.2 / -30.3 |
+| `allison-turbo` | 9,500 | -16.2 / -23.4 / 970 | -17.5 / -32.0 / 906 | -0.1 | -41.5 / -43.0 |
+| `allison` | 10,000 | -13.1 / -25.9 / 1,055 | -13.6 / -32.0 / 1,008 | 0.0 | -30.4 / -31.0 |
+| `double-wasp-turbo` | 10,000 | -16.6 / -24.1 / 977 | -17.8 / -31.7 / 924 | -0.1 | -41.2 / -42.7 |
+| `jet` | 10,000 | -14.8 / -17.3 / 1,024 | -18.2 / -28.7 / 745 | -0.1 | -20.9 / -25.1 |
+| `wasp` | 11,000 | -13.5 / -27.8 / 786 | -13.8 / -32.0 / 759 | 0.0 | -29.5 / -29.9 |
+| `cyclone` | 16,000 | -16.6 / -30.4 / 584 | -16.7 / -32.4 / 578 | 0.0 | -32.8 / -33.0 |
+| `bmw6` | 18,000 | -21.6 / -30.6 / 447 | -21.8 / -32.2 / 442 | 0.0 | -37.8 / -38.2 |
+| `hercules` | 18,000 | -18.0 / -31.6 / 929 | -18.1 / -33.1 / 926 | 0.0 | -33.7 / -33.8 |
+| `mercury` | 18,000 | -22.0 / -32.7 / 487 | -22.1 / -34.2 / 484 | 0.0 | -37.4 / -37.7 |
+| `default` | 18,000 | -43.2 / -61.7 / 166 | -43.2 / -61.8 / 166 | 0.0 | -52.0 / -52.0 |
+
+- **After:** every piston recipe's top above 8 kHz is 32 to 34 dB under its whole at full throttle
+  (the jet 29), where it was 14 to 33. The BMW 801 is still the brightest above 4 kHz (-12.3 dB),
+  in character with its bark, and loses 0.9 dB in all (its sheet's RMS -17.7 to -18.6 dBFS); every
+  other recipe 0.4 dB or less. Pulses and main pitches are unchanged (the sheet's `numbers.txt`).
+- **Against the recordings:** the ground runs at Paine Field have more top than any recipe before
+  or after (the Fw 190 A-5 -2.7 dB above 4 kHz, the Hurricane and P-51D -5.2, clipped and windy);
+  the passes have less (the Bf 109 E-3 -22.7, the Harvard -24.6, the P-47D -23.0, cut by distance
+  and encoding). So the recordings don't settle where an engine's own top is; the cut is by
+  measure and by the owner's ear.
+- **A recipe fix not made:** the BMW 801's bark could be written darker itself (its low-pass at
+  9 kHz brought down) rather than cut after. It's left as written so the cut alone moves it, and
+  is the owner's call (open question 20).
 
 ## Each plane's cockpit (Sound Mode, #407)
 
@@ -910,6 +989,19 @@ closed canopy (S2.4, #410), and your own guns thump through the airframe in SIMU
     a scale plan's, though no source says outright; and the game's simple model draws a glass
     block over the pilot's place that reads like a canopy. Open it stays, or closed to match the
     model? **Open, as researched.**
+
+**Open** (from the high-cut, owner 2026-12-19; for the owner's ear):
+
+19. **The jet's cut:** 10,000 Hz, lighter than the rule's 8,600 Hz, keeping more of its hiss (its
+    top above 8 kHz 29 dB under the whole, the pistons' 32 to 34). Keep, or cut it as the rest?
+    **Keep it lighter** (owner, 2026-12-20).
+20. **The BMW 801's bark:** cut at 5,500 Hz, its bark still written to 9 kHz. Leave the cut to do
+    it, or also write the bark darker in the recipe? And its 0.9 dB loss in loudness: leave it, or
+    raise its gain to match the others? **Leave it to the cut, and leave the loudness**
+    (owner, 2026-12-20).
+21. **The cuts by ear:** each family's value is a start value (The high-cut); `sound.engine_highcut`
+    moves them all at once (0.5 an octave duller, 2 an octave brighter), and each recipe's own
+    line moves one.
 
 ## Sources
 

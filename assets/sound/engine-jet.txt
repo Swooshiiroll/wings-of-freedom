@@ -8,6 +8,7 @@ sound 1
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+highcut 10000               # its top cut, lightly: a jet roars with hiss (24 dB an octave)
 idle 0.6                    # a turbofan's idle spool share (not confirmed for the F119)
 voice noise                 # the low rumble
   pitch 4000

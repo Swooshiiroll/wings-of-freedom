@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <set>
 #include <span>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -301,4 +303,57 @@ TEST_CASE("An engine plays its recipe by its rated rpm, under its own prop's bea
     const EngineTune j = engine_tune(jet, r, 0.004f);
     CHECK(j.rpm_factor == kUnity);
     CHECK(j.prop_mhz == 0);
+
+    // The high-cut's scale (sound.engine_highcut): 1, the recipe's own, unless the tuning moves it.
+    CHECK(one.highcut == kUnity);
+    CHECK(engine_tune(merlin, r, 0.004f, 0.5f).highcut == kUnity / 2);
+    CHECK(engine_tune(twin, r, 0.004f, 2.0f).highcut == kUnity * 2);
+    CHECK(engine_tune(merlin, r, 0.004f, 50.0f).highcut == kMaxHighcutScale);
+}
+
+TEST_CASE("Every engine recipe has its own high-cut, the scratchiest cut hardest; no other sound "
+          "has one") {
+    // Owner, 2026-12-19: "Engines like the BMW801 have a lot of scratchy noise at the high end."
+    // Measured (design/sound_engines.md, The high-cut): each cut where its top above 8 kHz sits
+    // about 32 dB under the whole at full throttle.
+    const std::filesystem::path dir = std::filesystem::path(WOF_ASSETS_DIR) / "sound";
+    const auto read = [&dir](const std::string& name) {
+        std::ifstream in(dir / (name + ".txt"), std::ios::binary);
+        std::stringstream s;
+        s << in.rdbuf();
+        return parse_recipe(s.str()).recipe;
+    };
+    int engines = 0;
+    for (const auto& file : std::filesystem::directory_iterator(dir)) {
+        if (file.path().extension() != ".txt") {
+            continue;
+        }
+        const std::string name = file.path().stem().string();
+        CAPTURE(name);
+        const Recipe r = read(name);
+        if (name.starts_with("engine-")) {
+            CHECK(r.highcut >= 4'000'000); // a cut, never a muffle: the body stays
+            CHECK(r.highcut <= kMaxCutoffMhz);
+            ++engines;
+        } else {
+            CHECK(r.highcut == 0); // guns, blasts, the test sounds: as they were
+        }
+    }
+    CHECK(engines == kEngineFamilies + 1);
+    // The BMW 801, the brightest bark, is cut hardest; the clean ones are barely touched.
+    const std::int32_t bmw801 = read("engine-bmw801").highcut;
+    CHECK(bmw801 == 5'500'000);
+    for (int i = 0; i < kEngineFamilies; ++i) {
+        const auto f = static_cast<EngineFamily>(i);
+        if (f == EngineFamily::Bmw801) {
+            continue;
+        }
+        const std::string name = family_recipe(f);
+        CAPTURE(name);
+        CHECK(read(name).highcut > bmw801);
+    }
+    for (const char* clean : {"engine-mercury", "engine-hercules", "engine-bmw6"}) {
+        CAPTURE(clean);
+        CHECK(read(clean).highcut >= 16'000'000);
+    }
 }

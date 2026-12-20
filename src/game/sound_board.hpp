@@ -28,9 +28,11 @@ namespace wof::game {
 // prop's beat and, on a twin, two engines beating. As a plane, C (the pad's RT) switches the
 // preview between ARCADE and SIMULATION (Sound Mode, design/sound.md; it starts in ARCADE): Enter
 // plays it as your engine at that mode's in-flight level (own_engine_gain: ARCADE's bed,
-// own_engine, or SIMULATION's loud engine from that plane's cockpit, sim_own_engine), so C
-// compares the two; as written it plays at full loudness. F flies it past in open air in ARCADE,
-// and in SIMULATION heard through that plane's cockpit (core/sound_space.hpp, outside_muffle).
+// own_engine, or SIMULATION's loud engine from that plane's cockpit, sim_own_engine, duller
+// through it, own_engine_muffle), so C compares the two; as written it plays at full loudness. F
+// flies it past in open air in ARCADE, and in SIMULATION heard through that plane's cockpit
+// (core/sound_space.hpp, outside_muffle). M's muffle stacks on either. An engine plays through its
+// recipe's high-cut times sound.engine_highcut (the panel says where), as in flight.
 // It follows the Master, Effects and Music volumes, the type volumes (#407: a sound plays at its
 // recipe's type's, as in the game; the panel says which) and Quiet in Background (main.cpp sends
 // them to the audio every frame they change, board open or not), and plays even with Mute on
@@ -89,6 +91,9 @@ class SoundBoard {
     // (owner, 2026-12-19; --board-mode may say SIMULATION), and is kept as the sound or plane
     // changes, heard only as a plane.
     HearMode mode_ = HearMode::Arcade;
+    // The tuning's sound numbers what plays was last set by: a reload sets it anew (the engines'
+    // high-cut, sound.engine_highcut, among them).
+    SoundParams tuned_;
 };
 
 // --ref-sheet DIR (design/sound.md, The sound board, its --ref-sheet item): every *.wav in `dir`

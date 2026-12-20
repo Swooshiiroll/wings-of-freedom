@@ -309,7 +309,18 @@ void ContinuousVoice::start(const Recipe& recipe, std::uint32_t seed, std::int32
     pitch_.jump(std::clamp(pitch, kMinPitchRatio, kMaxPitchRatio));
     gain_.jump(std::clamp(gain, 0, kMaxLiveGain));
     rpm_.jump(std::clamp(rpm, kMinPitchRatio, kMaxPitchRatio));
+    highcut_ = recipe.highcut > 0 ? std::clamp(recipe.highcut, kMinCutoffMhz, kMaxCutoffMhz) : 0;
+    highcut_scale_.jump(std::clamp(tune.highcut, kMinHighcutScale, kMaxHighcutScale));
+    cut_ = {};
     tune_voices();
+}
+
+std::int32_t ContinuousVoice::highcut() const noexcept {
+    if (highcut_ == 0) {
+        return 0;
+    }
+    const std::int64_t c = (std::int64_t{highcut_} * highcut_scale_.value()) >> 16;
+    return static_cast<std::int32_t>(std::clamp<std::int64_t>(c, kMinCutoffMhz, kMaxCutoffMhz));
 }
 
 void ContinuousVoice::tune_voices() noexcept {
@@ -340,6 +351,10 @@ void ContinuousVoice::set_tune(const EngineTune& tune) noexcept {
     tune_ = tune;
     tune_.engines = engines;
     tune_voices();
+    const std::int32_t scale = std::clamp(tune.highcut, kMinHighcutScale, kMaxHighcutScale);
+    if (scale != highcut_scale_.to) {
+        highcut_scale_.set(scale); // the tuning's sound.engine_highcut moved: glide there
+    }
 }
 
 void ContinuousVoice::release() noexcept {
@@ -517,6 +532,18 @@ void ContinuousVoice::render(std::int16_t* out, int count) noexcept {
         }
         if (tune_.engines > 1) {
             sum = (sum * kTwinGain) >> 16; // two engines about as loud as one
+        }
+        if (highcut_ > 0) {
+            // The high-cut: two low-passes in a row, 24 dB an octave (skipped with no `highcut`
+            // line, so every other sound plays exactly as before).
+            const std::int64_t scaled = (std::int64_t{highcut_} * highcut_scale_.next()) >> 16;
+            const auto c = static_cast<std::int32_t>(
+                std::clamp<std::int64_t>(scaled, kMinCutoffMhz, kMaxCutoffMhz));
+            if (c != cut_[0].cutoff()) {
+                cut_[0].set_cutoff(c);
+                cut_[1].set_cutoff(c);
+            }
+            sum = cut_[1].low(cut_[0].low(static_cast<std::int32_t>(sum)));
         }
         out[i] = saturate16((sum * gain) >> 16);
         ++now_;

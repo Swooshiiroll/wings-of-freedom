@@ -201,6 +201,52 @@ TEST_CASE("Sound Mode: in SIMULATION from the cockpit the outside comes through 
     CHECK(t.sound.open_cockpit_gain == 1.0f);
 }
 
+TEST_CASE("Sound Mode: in SIMULATION your own engine comes through your cockpit too, lighter than "
+          "the outside and no quieter; in ARCADE open air") {
+    const SoundParams p; // yours: 2000 Hz under a canopy, 4500 Hz in an open cockpit
+    CHECK(own_engine_muffle(HearMode::Simulation, Cockpit::Closed, p) == Muffle{2000.0f, 1.0f});
+    CHECK(own_engine_muffle(HearMode::Simulation, Cockpit::Open, p) == Muffle{4500.0f, 1.0f});
+    for (const Cockpit c : {Cockpit::Open, Cockpit::Closed}) {
+        // ARCADE: open air, as ever.
+        CHECK(own_engine_muffle(HearMode::Arcade, c, p) == Muffle{});
+        // Lighter than the outside's muffle: higher, and no loss (sim_own_engine is its loudness).
+        const Muffle own = own_engine_muffle(HearMode::Simulation, c, p);
+        CHECK(own.hz > cockpit_muffle(c, p).hz);
+        CHECK(own.gain == 1.0f);
+        // Damage's muffle (#410) stacks on it as on the outside's.
+        const Muffle damaged = stack_muffles(own, Muffle{625.0f, 1.0f});
+        CHECK(damaged.hz < 625.0f);
+        CHECK(damaged.gain == 1.0f);
+    }
+    // An open cockpit lets more of your bark through than a closed canopy.
+    CHECK(own_engine_muffle(HearMode::Simulation, Cockpit::Open, p).hz >
+          own_engine_muffle(HearMode::Simulation, Cockpit::Closed, p).hz);
+    // Kept in range.
+    SoundParams wild = p;
+    wild.sim_own_canopy_hz = 1.0f;
+    wild.sim_own_open_cockpit_hz = 90000.0f;
+    CHECK(own_engine_muffle(HearMode::Simulation, Cockpit::Closed, wild).hz == 10.0f);
+    CHECK(own_engine_muffle(HearMode::Simulation, Cockpit::Open, wild).hz == kOpenHz);
+    // The keys (#407, format 58).
+    Tuning t;
+    std::string errors;
+    CHECK(from_tuning("sound.sim_own_canopy_hz = 1500\nsound.sim_own_open_cockpit_hz = 6000\n"
+                      "sound.engine_highcut = 0.5\n",
+                      t, errors));
+    CHECK(own_engine_muffle(HearMode::Simulation, Cockpit::Closed, t.sound) ==
+          Muffle{1500.0f, 1.0f});
+    CHECK(own_engine_muffle(HearMode::Simulation, Cockpit::Open, t.sound) == Muffle{6000.0f, 1.0f});
+    CHECK(t.sound.engine_highcut == 0.5f);
+    errors.clear();
+    CHECK_FALSE(
+        from_tuning("sound.sim_own_canopy_hz = 50\nsound.engine_highcut = 20\n", t, errors));
+    CHECK(t.sound.sim_own_canopy_hz == 100.0f);
+    CHECK(t.sound.engine_highcut == 8.0f);
+    errors.clear();
+    CHECK_FALSE(from_tuning("sound.engine_highcut = 0.01\n", t, errors));
+    CHECK(t.sound.engine_highcut == 0.125f);
+}
+
 TEST_CASE("The sound.* tuning keys set SoundParams, kept within their ranges") {
     Tuning t;
     CHECK(t.sound == SoundParams{});

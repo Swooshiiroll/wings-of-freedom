@@ -27,6 +27,12 @@ namespace wof {
 //                              plays (the game, the sound board): engines, guns, explosions or
 //                              wind-cues. Without it, Effects alone (the test sounds). The synth
 //                              never reads it, so it changes no sample
+//   highcut 5500               Hz (10-20000): the whole sound, its voices added, through two
+//                              12 dB low-passes in a row there (owner, 2026-12-19; design/sound.md,
+//                              Engine high-cut): 6 dB down at it, 24 dB an octave above, so an
+//                              engine's scratchy top goes and its body stays. A plane's engine
+//                              plays it times the tuning's sound.engine_highcut (core/synth.hpp,
+//                              EngineTune::highcut), up to 20000. Without it, nothing is cut
 //
 //   voice square               a voice: square, triangle, saw, sine or noise. The lines after it,
 //                              up to the next voice, set it (at most kMaxRecipeVoices voices)
@@ -175,6 +181,7 @@ struct Recipe {
     std::int32_t rpm = 0;  // the rpm it's written at; 0: none given (kDefaultRecipeRpm)
     std::int32_t idle = 0; // a jet's idle share of its full pitch (Q16); 0: a piston's 500-3000
     SoundKind kind = SoundKind::None; // its type volume; None: Effects alone
+    std::int32_t highcut = 0;         // milli-Hz: the whole sound's 24 dB high-cut; 0: none
     std::vector<RecipeVoice> voices;  // at most kMaxRecipeVoices
 
     friend bool operator==(const Recipe&, const Recipe&) = default;

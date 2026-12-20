@@ -821,11 +821,13 @@ TEST_CASE("Sound Mode: ARCADE is open air under the bed; SIMULATION plays your e
     const Ear ear = ear_of(sim.bodies, sim.listener(0), sim.p);
     CHECK(ear.from == HearFrom::Cockpit);
     CHECK(ear.outside == Muffle{1200.0f, 0.5f}); // the Spitfire's canopy
-    // Your engine: loud and close (sim_own_engine), centred, never muffled.
+    // Your engine: loud and close (sim_own_engine), centred, duller through your canopy (owner,
+    // 2026-12-19: a low-pass at 2,000 Hz, lighter than the outside's, and no quieter for it).
     CHECK(sim.of(0).gain == doctest::Approx(1.0f));
     CHECK(sim.of(0).pan == 0.0f);
     CHECK(sim.of(0).pitch == 1.0f);
-    CHECK(sim.of(0).muffle_hz == kOpenHz);
+    CHECK(sim.of(0).muffle_hz == 2000.0f);
+    CHECK(sim.of(0).muffle_hz > ear.outside.hz);
     CHECK(sim.of(0).rpm == arcade.of(0).rpm);
     CHECK(sim.of(0).engine == arcade.of(0).engine);
     // The others: through the canopy, started muffled (a low-pass at 1,200 Hz and half as loud
@@ -849,8 +851,10 @@ TEST_CASE("Sound Mode: ARCADE is open air under the bed; SIMULATION plays your e
     sim.p.canopy_hz = 800.0f;
     sim.p.canopy_gain = 0.25f;
     sim.p.sim_own_engine = 1.5f;
+    sim.p.sim_own_canopy_hz = 1600.0f;
     (void)sim.frame();
     CHECK(sim.of(0).gain == doctest::Approx(1.5f));
+    CHECK(sim.of(0).muffle_hz == 1600.0f);
     CHECK(sim.of(1).muffle_hz == 800.0f);
     CHECK(sim.of(1).gain == doctest::Approx(0.5f * 0.25f));
 }
@@ -864,7 +868,13 @@ TEST_CASE("Sound Mode: each plane is heard from by its own cockpit, an open one 
         rig.bodies.push_back(flying(PlaneId::Bf109E3, 400.0f, 0.0f, 100.0f, 0.0f, 200.0f));
         (void)rig.frame();
         REQUIRE(rig.playing() == 2);
-        CHECK(rig.of(0).muffle_hz == kOpenHz); // yours: never
+        // Yours through your own cockpit (owner, 2026-12-19): 2,000 Hz under a closed canopy,
+        // 4,500 Hz in an open cockpit (its bark gets through), no quieter, and always lighter than
+        // the outside's muffle.
+        const bool open = cockpit_of(yours) == Cockpit::Open;
+        CHECK(rig.of(0).muffle_hz == (open ? 4500.0f : 2000.0f));
+        CHECK(rig.of(0).gain == doctest::Approx(1.0f));
+        CHECK(rig.of(0).muffle_hz > rig.of(1).muffle_hz);
         return rig.of(1);
     };
     // Open cockpits: 3,000 Hz at 0.7.
@@ -1045,7 +1055,10 @@ TEST_CASE("Switching Sound Mode mid-flight sets each voice once, and the mixer g
         CAPTURE(b);
         CHECK(count_kind(out, EngineAction::Kind::Set, b) == 1);
     }
+    // Yours, in that one set: louder and duller through the canopy (the mixer glides both).
     CHECK(rig.of(0).gain == doctest::Approx(1.0f));
+    CHECK(rig.of(0).muffle_hz == 2000.0f);
+    CHECK(rig.of(0).engine == arcade[0].engine);
     for (const int b : {1, 2, 3}) {
         CHECK(rig.of(b).muffle_hz == 1200.0f);
         CHECK(rig.of(b).gain == doctest::Approx(arcade[static_cast<std::size_t>(b)].gain * 0.5f));
@@ -1059,7 +1072,94 @@ TEST_CASE("Switching Sound Mode mid-flight sets each voice once, and the mixer g
     for (const int b : {0, 1, 2, 3}) {
         CHECK(rig.of(b) == arcade[static_cast<std::size_t>(b)]);
     }
+    CHECK(rig.of(0).muffle_hz == kOpenHz); // your bed open again
     CHECK(rig.frame().empty());
+}
+
+TEST_CASE("Your own engine in SIMULATION through your cockpit, duller and as loud; ARCADE's bed "
+          "open; the numbers the tuning's") {
+    const SoundParams p; // yours: 2000 Hz closed, 4500 Hz open; sim_own_engine 1, own_engine 0.4
+    const Recipe piston = engine_recipe();
+    const EngineTune tune;
+    const Body spit = flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 250.0f);
+    const Body he51 = flying(PlaneId::He51B, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f);
+    REQUIRE(cockpit_of(PlaneId::Spitfire9) == Cockpit::Closed);
+    REQUIRE(cockpit_of(PlaneId::He51B) == Cockpit::Open);
+    // ARCADE: the bed as ever, open, whatever the cockpit.
+    for (const Body& b : {spit, he51}) {
+        const VoiceParams a = own_engine_heard(b, tune, piston, p, HearMode::Arcade);
+        CHECK(a.muffle_hz == kOpenHz);
+        CHECK(a.gain == doctest::Approx(0.4f));
+    }
+    // SIMULATION: a closed canopy's 2,000 Hz, an open cockpit's 4,500 Hz, at sim_own_engine.
+    const VoiceParams closed = own_engine_heard(spit, tune, piston, p, HearMode::Simulation);
+    const VoiceParams open = own_engine_heard(he51, tune, piston, p, HearMode::Simulation);
+    CHECK(closed.muffle_hz == 2000.0f);
+    CHECK(open.muffle_hz == 4500.0f);
+    CHECK(closed.gain == doctest::Approx(1.0f));
+    CHECK(open.gain == doctest::Approx(1.0f));
+    CHECK(open.muffle_hz > closed.muffle_hz); // the open cockpit's bark gets through
+    // Everything else as in ARCADE: centred, no Doppler, its rpm and tune.
+    const VoiceParams arcade = own_engine_heard(spit, tune, piston, p, HearMode::Arcade);
+    CHECK(closed.pan == arcade.pan);
+    CHECK(closed.pitch == arcade.pitch);
+    CHECK(closed.rpm == arcade.rpm);
+    CHECK(closed.engine == arcade.engine);
+    // The keys move it.
+    SoundParams q = p;
+    q.sim_own_canopy_hz = 1500.0f;
+    q.sim_own_open_cockpit_hz = 6000.0f;
+    CHECK(own_engine_heard(spit, tune, piston, q, HearMode::Simulation).muffle_hz == 1500.0f);
+    CHECK(own_engine_heard(he51, tune, piston, q, HearMode::Simulation).muffle_hz == 6000.0f);
+    // In flight: a reload of the key sends the bed one set, and the rest nothing.
+    Rig rig;
+    rig.mode = HearMode::Simulation;
+    rig.bodies.push_back(spit);
+    rig.bodies.push_back(flying(PlaneId::Bf109E3, 400.0f, 0.0f, 100.0f, 0.0f, 200.0f));
+    (void)rig.frame();
+    REQUIRE(rig.playing() == 2);
+    CHECK(rig.of(0).muffle_hz == 2000.0f);
+    rig.p.sim_own_canopy_hz = 1500.0f;
+    const std::vector<EngineAction> out = rig.frame();
+    CHECK(out.size() == 1);
+    CHECK(count_kind(out, EngineAction::Kind::Set, 0) == 1);
+    CHECK(rig.of(0).muffle_hz == 1500.0f);
+}
+
+TEST_CASE("The engines' high-cut: each engine plays its recipe's times sound.engine_highcut, and "
+          "a new value sets every voice once") {
+    Rig rig;
+    rig.bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f)); // you
+    rig.bodies.push_back(flying(PlaneId::Bf109E3, 400.0f, 0.0f, 100.0f, 0.0f, 200.0f));
+    rig.bodies.push_back(flying(PlaneId::Bf110C, -600.0f, 300.0f, 110.0f, 90.0f, 220.0f));
+    (void)rig.frame();
+    REQUIRE(rig.playing() == 3);
+    for (const int b : {0, 1, 2}) {
+        CHECK(rig.of(b).engine.highcut == kUnity); // 1: each recipe's own
+    }
+    // Duller by an octave: one set each (the tune changed), the synth gliding there; then nothing.
+    rig.p.engine_highcut = 0.5f;
+    std::vector<EngineAction> out = rig.frame();
+    CHECK(out.size() == 3);
+    CHECK(count_kind(out, EngineAction::Kind::Set) == 3);
+    CHECK(count_kind(out, EngineAction::Kind::Start) == 0);
+    for (const int b : {0, 1, 2}) {
+        CAPTURE(b);
+        CHECK(rig.of(b).engine.highcut == kUnity / 2);
+    }
+    CHECK(rig.frame().empty());
+    // In SIMULATION it's under the cockpit's muffles, which it doesn't change.
+    rig.mode = HearMode::Simulation;
+    (void)rig.frame();
+    CHECK(rig.of(0).engine.highcut == kUnity / 2);
+    CHECK(rig.of(0).muffle_hz == 2000.0f);
+    CHECK(rig.of(1).engine.highcut == kUnity / 2);
+    CHECK(rig.of(1).muffle_hz == 1200.0f);
+    // The scale as the synth takes it: an eighth to eight times.
+    CHECK(highcut_q16(1.0f) == kUnity);
+    CHECK(highcut_q16(2.0f) == 2 * kUnity);
+    CHECK(highcut_q16(0.01f) == kMinHighcutScale);
+    CHECK(highcut_q16(100.0f) == kMaxHighcutScale);
 }
 
 TEST_CASE("In another seat (body 2) in SIMULATION: your own plane's engine and its open cockpit; "
@@ -1077,9 +1177,9 @@ TEST_CASE("In another seat (body 2) in SIMULATION: your own plane's engine and i
     CHECK(ear.outside == Muffle{3000.0f, 0.7f});
     (void)rig.frame(2, 2);
     REQUIRE(rig.playing() == 3);
-    // Yours, body 2: loud and close, your He 51's engine.
+    // Yours, body 2: loud and close, your He 51's engine, through its open cockpit.
     CHECK(rig.of(2).gain == doctest::Approx(1.0f));
-    CHECK(rig.of(2).muffle_hz == kOpenHz);
+    CHECK(rig.of(2).muffle_hz == 4500.0f);
     CHECK(rig.of(2).engine ==
           engine_tune(engine_sound(PlaneId::He51B, Outfit{}), rig.recipe, rig.p.twin_detune));
     // Body 0 and the enemy: through your open cockpit, not body 0's canopy.
@@ -1094,6 +1194,7 @@ TEST_CASE("In another seat (body 2) in SIMULATION: your own plane's engine and i
     theirs.bodies = rig.bodies;
     (void)theirs.frame(0, 0);
     CHECK(theirs.of(0).gain == doctest::Approx(1.0f));
+    CHECK(theirs.of(0).muffle_hz == 2000.0f); // their own engine through their own canopy
     CHECK(theirs.of(2).muffle_hz == 1200.0f);
     CHECK(theirs.of(2).gain == doctest::Approx(0.5f * 0.5f));
     // You down, watching body 0: the camera, open air.

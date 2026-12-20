@@ -107,6 +107,15 @@ float own_engine_gain(HearMode mode, const SoundParams& p) noexcept {
     return std::clamp(mode == HearMode::Simulation ? p.sim_own_engine : p.own_engine, 0.0f, 2.0f);
 }
 
+Muffle own_engine_muffle(HearMode mode, Cockpit c, const SoundParams& p) noexcept {
+    Muffle m;
+    if (mode == HearMode::Simulation) {
+        const float hz = c == Cockpit::Open ? p.sim_own_open_cockpit_hz : p.sim_own_canopy_hz;
+        m.hz = std::clamp(hz, 10.0f, kOpenHz);
+    }
+    return m;
+}
+
 float throttle_pitch(float throttle) noexcept {
     return engine_rpm(throttle, true) / kRecipeRpm;
 }

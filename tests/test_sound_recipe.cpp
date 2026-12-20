@@ -365,6 +365,43 @@ TEST_CASE("A kind line's mistakes are reported by line") {
     CHECK(p.recipe.kind == SoundKind::Guns); // the first good one
 }
 
+TEST_CASE("A highcut line is read in Hz, once, 10 to 20000; without it there's none") {
+    const RecipeParse p = parse_recipe("sound 1\nloop\nlength 1\nhighcut 5500\nvoice noise\n");
+    REQUIRE(p.ok());
+    CHECK(p.recipe.highcut == 5'500'000); // milli-Hz
+    CHECK(parse_recipe("sound 1\nlength 1\nhighcut 7250.5\nvoice noise\n").recipe.highcut ==
+          7'250'500);
+    CHECK(parse_recipe("sound 1\nlength 1\nhighcut 10\nvoice noise\n").recipe.highcut ==
+          kMinCutoffMhz);
+    CHECK(parse_recipe("sound 1\nlength 1\nhighcut 20000\nvoice noise\n").recipe.highcut ==
+          kMaxCutoffMhz);
+    CHECK(parse_recipe("sound 1\nlength 1\nvoice noise\n").recipe.highcut == 0);
+    // After a voice too: it's the whole sound's, not the voice's.
+    CHECK(parse_recipe("sound 1\nlength 1\nvoice noise\nhighcut 6000\n").recipe.highcut ==
+          6'000'000);
+    // It's a change to the recipe (a voice playing it starts again on it).
+    CHECK_FALSE(p.recipe == parse_recipe("sound 1\nloop\nlength 1\nvoice noise\n").recipe);
+
+    const RecipeParse bad = parse_recipe("sound 1\n"       // 1
+                                         "highcut 9\n"     // 2: under 10
+                                         "highcut 20001\n" // 3: over 20000
+                                         "highcut\n"       // 4: needs its Hz
+                                         "highcut 1 2\n"   // 5: one number
+                                         "highcut lots\n"  // 6: a number
+                                         "highcut 8000\n"  // 7
+                                         "highcut 6000\n"  // 8: twice
+                                         "length 1\n"      // 9
+                                         "voice noise\n"); // 10
+    CHECK(has_error(bad, 2, "a highcut is in Hz, 10 to 20000"));
+    CHECK(has_error(bad, 3, "10 to 20000"));
+    CHECK(has_error(bad, 4, "10 to 20000"));
+    CHECK(has_error(bad, 5, "10 to 20000"));
+    CHECK(has_error(bad, 6, "10 to 20000"));
+    CHECK(has_error(bad, 8, "a sound has one highcut"));
+    CHECK(bad.errors.size() == 6);
+    CHECK(bad.recipe.highcut == 8'000'000); // the first good one
+}
+
 TEST_CASE("A one-shot's voice whose release doesn't fit before the sound's end is a mistake") {
     // It's let go its release before the end: at or before its start, it would be silent.
     const RecipeParse p = parse_recipe("sound 1\n"                  // 1

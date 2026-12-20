@@ -102,6 +102,9 @@ VoiceParams own_engine_heard(const Body& b, const EngineTune& tune, const Recipe
     v.gain = own_engine_gain(mode, p);
     v.pan = 0.0f;
     v.pitch = 1.0f;
+    // Through your own cockpit in SIMULATION (owner, 2026-12-19): duller, as loud.
+    const auto type = static_cast<PlaneId>(std::min<int>(b.type, kPlaneTypes - 1));
+    v.muffle_hz = own_engine_muffle(mode, cockpit_of(type), p).hz;
     v.rpm = recipe_rpm_share(b.throttle, recipe);
     v.engine = tune;
     return v;
@@ -248,9 +251,11 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
             key = slot->recipe;
         }
         const Recipe& recipe = *recipes.recipe[static_cast<std::size_t>(key)];
-        const EngineTune tune = engine_tune(engine, recipe, p.twin_detune);
-        // Yours from the cockpit (loud and close in SIMULATION); the others through it (open air
-        // in ARCADE and from the camera).
+        // Its recipe's high-cut times the tuning's (sound.engine_highcut): a new value is a new
+        // tune, so a voice playing is set to it (worth_sending) and its synth glides there.
+        const EngineTune tune = engine_tune(engine, recipe, p.twin_detune, p.engine_highcut);
+        // Yours from the cockpit (loud and close in SIMULATION, through your cockpit's lighter
+        // muffle); the others through it (open air in ARCADE and from the camera).
         const VoiceParams heard = body == ear.bed
                                       ? own_engine_heard(b, tune, recipe, p, listener.mode)
                                       : engine_heard(b, ear.at, listener.xf, listener.view_w, tune,

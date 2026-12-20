@@ -105,7 +105,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   on voices, the intensity distances and hold time) are (start) values in the tuning file.
   - **Where:** `SoundParams` with `sound.*` keys, and `MusicParams` with `music.*` keys.
   - **Changing one:** bumps `kTuningFormat`.
-  - **The sound keys (#210, format 54; #407, formats 55, 56 and 57):**
+  - **The sound keys (#210, format 54; #407, formats 55, 56, 57 and 58):**
 
     | Key | Start | What |
     |---|---|---|
@@ -126,6 +126,9 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.open_cockpit_hz` | 3000 | The outside through an open cockpit (a windscreen and the pilot's helmet): less muffled (100 to 20000 Hz) |
     | `sound.open_cockpit_gain` | 0.7 | ... and at this share (-3 dB; 0 to 1) |
     | `sound.sim_own_engine` | 1 | Your own engine in SIMULATION: loud and close (0 dB, 8 dB over `own_engine`; 0 to 2) |
+    | `sound.sim_own_canopy_hz` | 2000 | Your own engine in SIMULATION through a closed canopy (format 58, owner 2026-12-19): a low-pass at this cutoff with no loss, lighter than the outside's (100 to 20000 Hz) |
+    | `sound.sim_own_open_cockpit_hz` | 4500 | ... through an open cockpit: lighter still, its bark getting through (100 to 20000 Hz) |
+    | `sound.engine_highcut` | 1 | Every engine's high-cut together (format 58, owner 2026-12-19; Engine high-cut): each engine recipe's `highcut` times this. 2 is an octave brighter, 0.5 an octave duller (0.125 to 8; no cut goes past 20,000 Hz, so 8 is about as with none) |
     | `sound.engine_voices` | 8 | Other planes' engines heard at once, the nearest first, with your own on top (0 to 32; #407) |
 
     The voice caps are read when the audio device opens: a change to them is heard after a
@@ -177,7 +180,8 @@ fits, and never changes them.
   `sound.own_engine` (0.4), centred, with no falloff and no Doppler. It plays your fitted engine
   (`Rules::fits[body.fit]`, `engine_sound`) with its rpm factor, prop beat and twin beat, at your
   throttle's rpm share (`engine_share`). Kept under the action, so guns, hits and planes passing
-  close cut through it. In SIMULATION it's loud and close instead (Sound Mode, below).
+  close cut through it. In SIMULATION it's loud and close instead, and duller through your cockpit
+  (Sound Mode, below).
 - **The Engines volume** (Type volumes): every engine, the bed and every other plane's, plays at
   Master x Effects x Engines, on top of its gain here. It's the recipe that says so: each engine
   recipe has `kind engines` (Recipe format), which a test checks for every `engine-*` file. A
@@ -187,7 +191,13 @@ fits, and never changes them.
   `EngineSounds::update`, which hands core its own `HearMode`, so the sound maths needn't know the
   menus). ARCADE is everything above. SIMULATION changes only what you hear from your cockpit:
   - **Your engine** at `sound.sim_own_engine` (1, 0 dB) in place of `sound.own_engine`'s bed
-    (`own_engine_gain`).
+    (`own_engine_gain`), and through your own cockpit too (owner, 2026-12-19;
+    `own_engine_muffle`): duller but still loud, and the loudest thing you hear. Its top is cut and
+    its rumble kept, lighter than the outside's muffle, with no loss of its own (its loudness stays
+    `sim_own_engine`'s). A closed canopy is a low-pass at `sound.sim_own_canopy_hz` (2,000 Hz); an
+    open cockpit (the nine of `kCockpits`) muffles it less, `sound.sim_own_open_cockpit_hz`
+    (4,500 Hz), so its bark gets through. Your plane's own cockpit (`cockpit_of`), as for the
+    outside. ARCADE's bed is open air, as ever; from the camera and gliding there's no bed.
   - **Every other plane through your cockpit** (`Ear::outside`, `outside_muffle` in
     `core/sound_space.hpp`): your plane's own cockpit as it was built (`cockpit_of`,
     `core/engine_sound.cpp`; `design/sound_engines.md`, Each plane's cockpit). A closed canopy is a
@@ -201,12 +211,14 @@ fits, and never changes them.
   - **One rule for every outside sound:** `Ear::outside` is what every sound from outside your
     plane goes through. Guns, hits, blasts and flak (#408, #409) use it as they come.
   - **Stacking** (`stack_muffles`): damage muffling (#410) will stack on the cockpit's in
-    SIMULATION, alone in ARCADE. The losses multiply, and the two low-passes in a row are heard as
-    one at the pair's own -3 dB point (the mixer's filter is a 12 dB-an-octave Butterworth), a
-    little under the lower cutoff: the canopy's 1,200 Hz and the worst damage's 625 Hz make about
-    605 Hz; two at one cutoff, 80% of it.
-  - **Switching mid-flight** sets every voice once (the bed's gain, each other plane's gain and
-    muffle), and the mixer glides them over 256 samples, the muffle's cutoff in octaves (What
+    SIMULATION (the outside's, and your engine's own), alone in ARCADE. The losses multiply, and
+    the two low-passes in a row are heard as one at the pair's own -3 dB point (the mixer's filter
+    is a 12 dB-an-octave Butterworth), a little under the lower cutoff: the canopy's 1,200 Hz and
+    the worst damage's 625 Hz make about 605 Hz; two at one cutoff, 80% of it. Every engine's own
+    high-cut (Engine high-cut, below) is in the synth, before all of them, so they stack on it
+    whatever they are.
+  - **Switching mid-flight** sets every voice once (the bed's gain and muffle, each other plane's
+    gain and muffle), and the mixer glides them over 256 samples, the muffle's cutoff in octaves (What
     glides); nothing is started again, and nothing more is sent until something moves. A change on
     the Options page is sent at once: a network game's engines play on under the menu, so it's
     heard there; a singleplayer battle's are held, so it's heard as the battle resumes.
@@ -251,8 +263,46 @@ fits, and never changes them.
   - **S2.4 (#410), with the rest of engine damage:** damage muffling of what you hear (the worse
     of cockpit damage and pilot wounds, `sound.muffle_from`; engines aren't muffled by damage
     yet), in both Sound Modes, stacked on the cockpit's in SIMULATION (`stack_muffles` onto
-    `Ear::outside`, and on your own engine alone); and a twin with one engine dead playing only the
-    live one (both play today).
+    `Ear::outside`, and onto your own engine's `own_engine_muffle`); and a twin with one engine
+    dead playing only the live one (both play today).
+
+### Engine high-cut (owner, 2026-12-19)
+
+"Lets put a noise filter for high frequencies. Engines like the BMW801 have a lot of scratchy
+noise at the high end." Every engine has a high-cut of its own: the scratchiest cut hardest, the
+clean ones barely touched.
+
+- **What it is:** a recipe's `highcut HZ` line (Recipe format): the whole sound, every voice added
+  (a twin's two engines too), through two of the synth's 12 dB low-passes in a row: 6 dB down at
+  the cutoff, 24 dB an octave above it. The steep slope takes the scratch above it away and keeps
+  the bark's bite under it, where one 12 dB filter low enough to quiet the top would dull the
+  middle too (measured on the BMW 801: a 24 dB cut at 5.8 kHz leaves its top above 8 kHz 32 dB
+  under the whole and its centre at 1.2 kHz; a 12 dB one needs 3 kHz for that, and its centre
+  falls to 0.8 kHz).
+- **In the synth** (`ContinuousVoice`, integer-only): the cut is on the summed voices, after a
+  twin's mix and before the live gain. So it's the same everywhere an engine plays: your bed, every
+  other plane's engine, the sound board (Enter and F, as written and as a plane) and
+  `--sound-sheet`'s WAV and picture. A recipe without the line skips it and plays bit for bit as
+  before (the three older golden hashes didn't move; a fourth pins the cut).
+- **The tuning key** `sound.engine_highcut` (1) moves every engine's cut together: each recipe's
+  cutoff times it, kept from 10 Hz to 20,000 Hz (2 an octave brighter, 0.5 an octave duller, 8
+  about as with none, for listening with and without). It's part of each voice's `EngineTune`
+  (`engine_tune`, `EngineTune::highcut`), so a reload is a new tune: every engine playing is set
+  once (`worth_sending`) and its synth glides the cutoff there over 10 ms (480 samples), with no
+  restart. The board sets what it plays again when the tuning reloads. Each engine's own cutoff
+  lives in its recipe, live-reloaded and overridable from `custom/sound/`.
+- **Under the muffles:** the canopy's and the open cockpit's (the outside's, and your engine's own
+  in SIMULATION), the board's M and damage's (#410) are the mixer's, after the synth: they stack
+  on the high-cut as they are, in both Sound Modes. Only the mixer's muffles stack with each other
+  (`stack_muffles`); the high-cut is the sound itself.
+- **The values** (`design/sound_engines.md`, The high-cut): each family's cut where its energy
+  above 8 kHz at full throttle sits about 32 dB under the whole, as the cleanest radials' already
+  does, rounded to 500 Hz; the BMW 801 a step harder (5,500 Hz), the jet lighter (10,000 Hz: a
+  jet's roar is broadband hiss), and the ones already that clean at 16,000 to 18,000 Hz. At idle
+  every engine's top is far lower (its noise clocks follow the rpm), so the cut changes almost
+  nothing there.
+- **The board** shows it under the throttle when an engine is picked: `HIGH CUT 5500 HZ`, or with
+  the tuning's scale and what it makes, `HIGH CUT 5500 HZ X0.50: 2750 HZ`.
 
 ## Interactions
 
@@ -334,6 +384,11 @@ every build has it.
       and flak.
   - **Your engine dominates:** it's loud and close, as in a real cockpit, not a bed under the
     fight.
+    - **You hear it through the firewall and the airframe** (owner, 2026-12-19): it's muffled too,
+      but more lightly than the outside. It's duller, with the top cut and the rumble kept, and
+      still the loudest thing you hear.
+    - **It follows the real cockpit:** an open cockpit lets the exhaust bark through, so it's
+      lightly muffled; a closed canopy is duller.
   - **Your own guns thump** through the airframe: a deep thump and rattle rather than a sharp
     report. This comes with S2.2's guns (#408).
   - **More wind and cockpit noise,** rising with speed. This comes with S2.4's wind (#410).
@@ -394,18 +449,27 @@ every build has it.
     2026-12-19; `--board-mode` below opens it in SIMULATION for a shot), and keeps its mode as the
     sound or plane changes, heard only as a plane. The panel shows it with that plane's cockpit
     (`ARCADE, OPEN COCKPIT`, `SIMULATION, CLOSED CANOPY`), and under it Enter's level and the
-    outside (`YOU -8.0 DB, OUTSIDE OPEN AIR`; `YOU 0.0 DB, OUTSIDE 1200 HZ -6.0 DB`). As the
-    waveform's lines grow, the waveform gives them room.
+    outside: `YOU -8.0 DB, OUTSIDE OPEN AIR` in ARCADE; in SIMULATION your engine's level and its
+    cockpit's cutoff, then the outside's, on two lines (one would pass the panel's 37 characters):
+    `YOU 0.0 DB 2000 HZ` and `OUTSIDE 1200 HZ -6.0 DB`. As the waveform's lines grow, the waveform
+    gives them room.
     - **Enter plays it as your engine at that mode's in-flight level** (owner, 2026-12-19), so C
-      compares the two modes' loudness: centred and unmuffled, at `own_engine_gain`.
+      compares the two modes: centred, at `own_engine_gain`; open air in ARCADE, through that
+      plane's cockpit in SIMULATION (`own_engine_muffle`).
     - **ARCADE:** Enter at the bed's level (`sound.own_engine`, 0.4, -8 dB); F flies it past in
       open air.
     - **SIMULATION:** Enter as your engine from that plane's cockpit (`sound.sim_own_engine`, 1,
-      0 dB); F flies it past as another plane heard through that plane's cockpit
-      (`outside_muffle`: the canopy's or the open cockpit's low-pass and loss on top of the
-      fly-by's falloff). M stacks damage's worst muffle on either (`stack_muffles`), as #410 will
-      in flight.
+      0 dB), through its lighter muffle (`sound.sim_own_canopy_hz` 2,000 Hz, or
+      `sound.sim_own_open_cockpit_hz` 4,500 Hz in an open cockpit); F flies it past as another
+      plane heard through that plane's cockpit (`outside_muffle`: the canopy's or the open
+      cockpit's low-pass and loss on top of the fly-by's falloff). M stacks damage's worst muffle
+      on either (`stack_muffles`), as #410 will in flight.
     - **As written** (no plane) it plays as ever: Enter at full loudness, F in open air.
+  - **An engine's high-cut** (Engine high-cut): every engine plays through its recipe's, times
+    `sound.engine_highcut`, as written and as a plane, Enter and F alike, under every muffle. The
+    panel says where it is, under the throttle (`HIGH CUT 5500 HZ`; with the key moved,
+    `HIGH CUT 5500 HZ X0.50: 2750 HZ`). A tuning reload sets what plays anew, so a changed key is
+    heard on a loop already playing.
   - **`--board-mode arcade|simulation`** (with `--board-as`) opens it in that mode, for a shot:
     `--sound-board --board-sound engine-merlin-2stage --board-as spitfire9:1 --board-mode
     simulation --shot out/board.png`. Without `--board-as` it's a usage error (exit code 2).
@@ -499,6 +563,7 @@ voice noise
 | `length S` | Seconds, above 0 and up to 60. A one-shot's whole length. For a loop, its preview's: the waveform the sound board shows and the WAV `--sound-sheet` saves, faded out at the end with the loop's release. The board itself plays a loop until Enter again. |
 | `loop` | A continuous sound (an engine, the wind), synthesized as it plays for as long as the game wants it. Without it the sound is a one-shot, rendered when it loads. |
 | `kind WORD` | Top level, once (#407): its type, which of Options > Audio's type volumes it plays at on top of Effects (Type volumes): `engines`, `guns`, `explosions` or `wind-cues`. Without it the sound has no type and follows Effects alone. |
+| `highcut HZ` | Top level, once (owner, 2026-12-19; Engine high-cut): the whole sound, its voices added, through two 12 dB low-passes in a row at this cutoff (10 to 20000 Hz): 6 dB down at it, 24 dB an octave above. Every engine recipe has one (a test checks); a plane's engine plays it times `sound.engine_highcut`. Without it nothing is cut, and the sound plays bit for bit as before. Its mistakes: a number out of range or not one number, and the line twice. |
 | `voice WAVE` | Starts a voice: `square`, `triangle`, `saw`, `sine` or `noise`. The lines after it, up to the next voice, set it. Up to 8 voices. |
 | `pitch HZ` | 1 to 20000 Hz; every voice but noise needs one. For noise it's how often it changes (up to 48000); without it, every sample (a plain hiss). |
 | `pitch A -> B over S` | A slide from A to B, in a straight line in Hz, over S seconds, then held. Without `over` it takes until the sound's end. `440->220` needs no spaces. |
@@ -510,7 +575,8 @@ voice noise
 
 - **How a voice is made:** its wave, then the low-pass, the high-pass, the envelope and the gain
   (an engine voice's bark, rough and swell come between the envelope and the gain: Engine lines).
-  The voices are added together. Past full scale a sample is held at full scale, never wrapped.
+  The voices are added together (a twin's pair mixed), then go through the `highcut` if there is
+  one, then the live gain. Past full scale a sample is held at full scale, never wrapped.
 - **Letting go:**
   - **A one-shot's voices** are let go their release before its end, so each ends with it. A
     voice whose start and release reach the end would be silent, so it's a mistake.
@@ -553,6 +619,7 @@ sound 1
 loop
 kind engines                 # every engine plays at the Engines volume (Recipe format)
 length 2.0
+highcut 7500                 # its scratchy top cut (Engine high-cut)
 rpm 3000                     # written at 3,000 rpm: a Merlin at full throttle
 voice noise                  # the exhaust bark
   pitch 14000
@@ -603,8 +670,8 @@ voice sine                   # a turbo: rises faster than the crank
 |---|---|---|
 | Synth | `core/synth.*` | Voices, envelopes, noise and filters, integer-only; renders a recipe to 48 kHz 16-bit samples, and plays a loop block by block with a live pitch and gain (the continuous voice). Pure and deterministic, pinned by a golden hash. (`wof-sound`) |
 | Recipes | `core/sound_recipe.*` | The recipe text format, with errors by line number; a sound's type (`SoundKind`, its `kind` line, #407). Pure: the front end reads the files. (`wof-sound`) |
-| Sound space | `core/sound_space.*` | Pan, loudness by distance and height, Doppler and muffling, as pure maths; `SoundParams`; an engine's rpm share (`engine_share`); Sound Mode's rule for the outside (`HearMode`, `Muffle`, `outside_muffle`, `stack_muffles`, #407). (`wof-sound`) |
-| Engine sounds | `core/engine_sound.*` | Every plane and engine step's real engine, family, rated rpm, prop and engines (#407, `design/sound_engines.md`); its recipe's name, its rpm factor, its blade-pass and its `EngineTune` for a continuous voice; each plane's cockpit, open or closed (`cockpit_of`, Sound Mode). Reads the planes and fits, never changes them. (`wof-sound`) |
+| Sound space | `core/sound_space.*` | Pan, loudness by distance and height, Doppler and muffling, as pure maths; `SoundParams`; an engine's rpm share (`engine_share`); Sound Mode's rule for the outside and for your own engine (`HearMode`, `Muffle`, `outside_muffle`, `own_engine_muffle`, `stack_muffles`, #407). (`wof-sound`) |
+| Engine sounds | `core/engine_sound.*` | Every plane and engine step's real engine, family, rated rpm, prop and engines (#407, `design/sound_engines.md`); its recipe's name, its rpm factor, its blade-pass and its `EngineTune` for a continuous voice (with the tuning's high-cut scale, `highcut_q16`); each plane's cockpit, open or closed (`cockpit_of`, Sound Mode). Reads the planes and fits, never changes them. (`wof-sound`) |
 | Engines in flight | `core/engine_listen.*` | Which planes' engines are heard and how (#407, Engines in flight): the listener, the bed, the heard planes, each one's `VoiceParams`, and the voices' starts, sets and stops as a plan. Pure. (`wof-sound`) |
 | Engine voices | `game/engine_sounds.*` | Plays the plan on `Audio`'s voices, one a heard plane; reads the engine recipes from the library (`wof-sound`) |
 | Mixer | `core/mixer.*` | The voice pools, the effects and music buses, the volumes (squared, `volume_gain`) and the effects' type volumes (`Volume::Engines` to `WindCues`, `type_volume`, #407), the mute, the background fade and pausing the effects; the commands that drive it from the main thread (`MixerCommand`) and which may be thinned (`thin_commands`). Pure; `mix()` allocates nothing and takes no lock, as SDL's audio thread calls it. (`wof-sound`) |
@@ -697,10 +764,12 @@ voice sine                   # a turbo: rises faster than the crank
 
 - **S1:** the synth's output for a recipe is identical on every run and on every compiler (a
   golden hash, as the ground has, tested on Windows and Linux). `tests/test_synth.cpp` pins
-  three: a one-shot (`0xd404cd2a2e828423`), a loop with live pitch and gain
-  (`0xe34cc85908b8b82e`), and since #407 an engine loop with every engine line, as a twin, its
+  four: a one-shot (`0xd404cd2a2e828423`), a loop with live pitch and gain
+  (`0xe34cc85908b8b82e`), since #407 an engine loop with every engine line, as a twin, its
   rpm share and tune changed as it plays (`0x425f7af73a523ecc`: the same on every compiler, MSVC
-  and clang checked, GCC in CI).
+  and clang checked, GCC in CI), and since the engine high-cut (owner, 2026-12-19) the same lines
+  with a `highcut`, as a twin, its scale moved twice as it plays (`0x228a1bf87a009b4c`, MSVC and
+  clang checked). The first three didn't move: their recipes have no `highcut`.
   - Mistakes are reported by line, and the sound board plays every sound.
   - Position, Doppler and muffling are unit-tested on their numbers.
   - Tool modes open no audio device.

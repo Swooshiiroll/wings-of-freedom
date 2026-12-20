@@ -126,7 +126,8 @@ struct EngineRecipes {
 
 // How the listener's own engine is heard: centred, from the cockpit (no falloff, no Doppler), at
 // its throttle's rpm share, as its engine plays the recipe (`tune`); own_engine loud in ARCADE,
-// sim_own_engine in SIMULATION (own_engine_gain).
+// sim_own_engine in SIMULATION (own_engine_gain), and in SIMULATION through its own plane's
+// cockpit's lighter muffle (own_engine_muffle: a closed canopy's or an open cockpit's).
 [[nodiscard]] VoiceParams own_engine_heard(const Body& b, const EngineTune& tune,
                                            const Recipe& recipe, const SoundParams& p,
                                            HearMode mode = HearMode::Arcade) noexcept;

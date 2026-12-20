@@ -245,6 +245,7 @@ RecipeParse parse_recipe(std::string_view text) {
     int rpm_line = 0;
     int idle_line = 0;
     int kind_line = 0;
+    int highcut_line = 0;
     std::vector<VoiceSeen> seen;
     seen.reserve(kMaxRecipeVoices);
     // The voice the lines are setting: the recipe's last, or, past the most voices, a spare whose
@@ -345,6 +346,20 @@ RecipeParse parse_recipe(std::string_view text) {
             } else {
                 r.kind = static_cast<SoundKind>(*k);
                 kind_line = line_no;
+            }
+            continue;
+        }
+        if (word == "highcut") {
+            // The whole sound's high-cut (owner, 2026-12-19): an engine's scratchy top.
+            const auto v = t.size() == 2 ? parse_micros(t[1]) : std::nullopt;
+            if (highcut_line != 0) {
+                fail(line_no, "a sound has one highcut");
+            } else if (!v || *v < std::int64_t{kMinCutoffMhz} * 1000 ||
+                       *v > std::int64_t{kMaxCutoffMhz} * 1000) {
+                fail(line_no, "a highcut is in Hz, 10 to 20000");
+            } else {
+                r.highcut = mhz_of_micros(*v);
+                highcut_line = line_no;
             }
             continue;
         }

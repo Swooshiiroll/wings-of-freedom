@@ -32,8 +32,8 @@ them under its version (see CLAUDE.md, "Releasing").
   `core/engine_listen` and `game/engine_sounds`: your engine is a steady bed under the fight;
   every other plane (the nearest 8) pans, falls off and Doppler-shifts by distance; down or
   watching a teammate you hear from the camera; the effects hold while a singleplayer world is
-  paused or frozen. A joiner keeps its own `sound.*` numbers. Tuning format 57
-  (`sound.twin_detune`, `sound.own_engine`, `sound.engine_voices`; Sound Mode's
+  paused or frozen. A joiner keeps its own `sound.*` numbers. Tuning format 58 (the high-cut's keys
+  below, with `sound.twin_detune`, `sound.own_engine`, `sound.engine_voices`; Sound Mode's
   `sound.canopy_hz`, `sound.canopy_gain`, `sound.open_cockpit_hz`, `sound.open_cockpit_gain`,
   `sound.sim_own_engine`). Tools: `--ref-sheet DIR`
   pictures reference WAVs (with the new pulse panel, an engine's firing note) and the sound
@@ -49,6 +49,12 @@ them under its version (see CLAUDE.md, "Releasing").
   Mute; Guns, Explosions and Wind & Cues greyed out until their sounds land (#408-#410); the sound
   board follows them. Saved as `engines_volume`, `guns_volume`, `explosions_volume`,
   `wind_cues_volume`.
+  **Engine high-cut** (owner 2026-12-19): every engine recipe has a `highcut HZ` line (two 12 dB
+  low-passes, integer, after the twin mix), the BMW 801 cut hardest (5500 Hz) for its scratchy top;
+  `sound.engine_highcut` moves them all live. In SIMULATION your own engine is muffled too, more
+  lightly than the outside (2000 Hz under a canopy, 4500 Hz in an open cockpit). Tuning format 58
+  (`sound.engine_highcut`, `sound.sim_own_canopy_hz`, `sound.sim_own_open_cockpit_hz`); a fourth
+  golden hash pins the cut.
 
 ## [0.1.1] - 2026-12-19
 

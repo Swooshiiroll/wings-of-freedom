@@ -10,6 +10,7 @@ changes the game adds a line under Unreleased.
 - Engines: every plane now sounds like its real engine, in 8-bit style (19 engine types, from the Kestrel to the jet). Yours hums steadily under the fight and follows your throttle; other planes sweep past by distance with Doppler, and twins and bombers throb. An engine upgrade that swaps the engine changes the sound.
 - Options > Audio has a Sound Mode: Arcade (open air, every sound clear) or Simulation (heard from the cockpit: the outside muffled through the canopy, less in an open cockpit, and your engine loud).
 - Options > Audio has a volume for each type of sound under Effects: Engines now, with Guns, Explosions and Wind & Cues greyed out until those sounds arrive.
+- Engines lose their scratchy high hiss (the Fw 190's BMW 801 most), and in Simulation your own engine is heard through the cockpit: still the loudest thing, but duller, and less so in an open cockpit.
 
 ## [0.1.1] - 2026-12-19
 

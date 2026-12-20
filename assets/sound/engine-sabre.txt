@@ -8,6 +8,7 @@ sound 1
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+highcut 7000                # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
 rpm 3700
 voice noise                 # the exhaust: a fast, buzzing bark, one crankshaft's strokes
   pitch 16000

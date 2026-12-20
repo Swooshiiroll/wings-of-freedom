@@ -265,6 +265,110 @@ TEST_CASE("The engine lines give the same samples on every compiler (third golde
     CHECK(hash_samples(all) == 0x425f7af73a523eccull);
 }
 
+TEST_CASE("The engine high-cut gives the same samples on every compiler (fourth golden hash)") {
+    // Owner, 2026-12-19 (design/sound.md, Engine high-cut): the engine lines with a `highcut`,
+    // played as a twin, the tuning's scale moving it twice as it plays (a glide each), then let go.
+    // The three hashes above didn't move: none of their recipes has a `highcut` line, and a sound
+    // without one skips the cut, so it plays exactly as before.
+    const std::string text = std::string(kEngineLines) + "highcut 4000\n";
+    const Recipe recipe = recipe_of(text.c_str());
+    REQUIRE(recipe.highcut == 4'000'000);
+    EngineTune tune;
+    tune.rpm_factor = kUnity * 28 / 27;
+    tune.prop_mhz = 71'550;
+    tune.engines = 2;
+    tune.detune = 262;
+    ContinuousVoice engine;
+    engine.start(recipe, 13, kUnity, kUnity, tune, kUnity);
+    std::vector<std::int16_t> all;
+    for (int block = 0; block < 20; ++block) {
+        if (block == 5) {
+            EngineTune brighter = tune;
+            brighter.highcut = kUnity * 2; // sound.engine_highcut 2: an octave up
+            engine.set_tune(brighter);
+        }
+        if (block == 10) {
+            EngineTune duller = tune;
+            duller.highcut = kUnity / 2;
+            engine.set_tune(duller);
+        }
+        if (block == 15) {
+            engine.release();
+        }
+        const std::vector<std::int16_t> b = play(engine, 480);
+        all.insert(all.end(), b.begin(), b.end());
+    }
+    CHECK(engine.finished());
+    CHECK(hash_samples(all) == 0x228a1bf87a009b4cull);
+}
+
+TEST_CASE("A highcut cuts the whole sound's top, 24 dB an octave and 6 dB down at it, and leaves "
+          "what's under it") {
+    const auto level = [](const char* wave_hz, const char* highcut) {
+        std::string text = std::string("sound 1\nlength 0.2\nvoice sine\npitch ") + wave_hz + "\n";
+        if (highcut != nullptr) {
+            text += std::string("highcut ") + highcut + "\n";
+        }
+        const std::vector<std::int16_t> s = render(recipe_of(text.c_str()));
+        return rms(s, 4800, 8000); // settled, before the release
+    };
+    const double open = level("1000", nullptr);
+    // Two Butterworth low-passes in a row: half (-6 dB) at the cutoff.
+    CHECK(level("1000", "1000") == doctest::Approx(open / 2.0).epsilon(0.03));
+    // An octave over it, about -24 dB; two octaves, -48 dB.
+    CHECK(level("4000", "2000") < 0.07 * open);
+    CHECK(level("4000", "2000") > 0.05 * open);
+    CHECK(level("8000", "2000") < 0.005 * open);
+    // Well under it, untouched.
+    CHECK(level("200", "4000") > 0.99 * open);
+    CHECK(level("1000", "20000") > 0.99 * open);
+    // On every voice at once, added: a high note and a low one, the high one cut away.
+    const std::vector<std::int16_t> both =
+        render(recipe_of("sound 1\nlength 0.2\nhighcut 1500\nvoice sine\npitch 200\ngain 0.5\n"
+                         "voice sine\npitch 9000\ngain 0.5\n"));
+    const std::vector<std::int16_t> low =
+        render(recipe_of("sound 1\nlength 0.2\nvoice sine\npitch 200\ngain 0.5\n"));
+    CHECK(rms(both, 4800, 8000) == doctest::Approx(rms(low, 4800, 8000)).epsilon(0.02));
+}
+
+TEST_CASE("The tune's high-cut scale moves the cut, gliding there; no highcut line, none to move") {
+    const Recipe r = recipe_of("sound 1\nloop\nlength 1\nhighcut 2000\nvoice sine\npitch 4000\n");
+    ContinuousVoice v;
+    v.start(r, 1);
+    CHECK(v.highcut() == 2'000'000);
+    const double cut = rms(settled(v, 4800), 0, 4800);
+    // An octave higher (sound.engine_highcut 2): at the cutoff now, half as loud as open.
+    EngineTune up;
+    up.highcut = kUnity * 2;
+    v.set_tune(up);
+    play(v, kGlideSamples / 2);
+    CHECK(v.highcut() > 2'000'000); // on its way
+    CHECK(v.highcut() < 4'000'000);
+    const double raised = rms(settled(v, 4800), 0, 4800);
+    CHECK(v.highcut() == 4'000'000);
+    CHECK(raised > 6.0 * cut);
+    CHECK(raised == doctest::Approx(32767.0 / std::sqrt(2.0) / 2.0).epsilon(0.05));
+    // Started with a scale, it starts there; none past 20 kHz.
+    EngineTune wide;
+    wide.highcut = kMaxHighcutScale * 4; // kept to eight times
+    v.start(r, 1, kUnity, kUnity, wide);
+    CHECK(v.highcut() == 16'000'000);
+    const Recipe bright =
+        recipe_of("sound 1\nloop\nlength 1\nhighcut 5500\nvoice sine\npitch 400\n");
+    v.start(bright, 1, kUnity, kUnity, wide);
+    CHECK(v.highcut() == kMaxCutoffMhz);
+    // A sound with no highcut line: nothing to cut, whatever the scale.
+    const Recipe plain = recipe_of("sound 1\nloop\nlength 1\nvoice sine\npitch 4000\n");
+    EngineTune half;
+    half.highcut = kUnity / 2;
+    ContinuousVoice a;
+    ContinuousVoice b;
+    a.start(plain, 3);
+    b.start(plain, 3, kUnity, kUnity, half);
+    CHECK(a.highcut() == 0);
+    CHECK(play(a, 4800) == play(b, 4800));
+}
+
 TEST_CASE("A power of an rpm share is worked out with integers, close to the real one") {
     for (const double x : {0.125, 1.0 / 6.0, 0.3, 0.5, 0.9, 1.0, 1.1, 1.5, 2.0, 4.0, 8.0}) {
         for (const double p : {0.0, 0.25, 0.5, 1.0, 1.3, 1.6, 2.0, 3.0, 4.0}) {

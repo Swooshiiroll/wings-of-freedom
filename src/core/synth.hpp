@@ -70,9 +70,15 @@ struct EngineTune {
     // each at kTwinGain, so the pair is about as loud as one. Read when it starts.
     int engines = 1;
     std::int32_t detune = 0;
+    // The recipe's high-cut (its `highcut` line) times this (Q16, kMinHighcutScale..
+    // kMaxHighcutScale): the tuning's sound.engine_highcut, moving every engine's together. A new
+    // one glides there over kGlideSamples. No `highcut` line: nothing to move.
+    std::int32_t highcut = kUnity;
 
     friend constexpr bool operator==(const EngineTune&, const EngineTune&) = default;
 };
+inline constexpr std::int32_t kMinHighcutScale = kUnity / 8;
+inline constexpr std::int32_t kMaxHighcutScale = kUnity * 8;
 inline constexpr int kMaxEngines = 2;
 // Each of a twin's two engines plays at this (1 / sqrt 2, Q16): two unrelated sounds add in power.
 inline constexpr std::int32_t kTwinGain = 46341;
@@ -128,8 +134,12 @@ class ContinuousVoice {
     // is the rest of what moves it (Doppler), and multiplies with it.
     void set_rpm(std::int32_t share) noexcept;
     // A new rpm factor, prop and detune (the number of engines is fixed when it starts): at once,
-    // each wave going on unbroken from where it is.
+    // each wave going on unbroken from where it is. A new high-cut scale glides there over
+    // kGlideSamples.
     void set_tune(const EngineTune& tune) noexcept;
+    // Where its high-cut is now (milli-Hz, kMaxCutoffMhz at most): the recipe's `highcut` times the
+    // tune's scale; 0 with no `highcut` line.
+    [[nodiscard]] std::int32_t highcut() const noexcept;
 
     // Lets every voice go now: each falls silent over its release.
     void release() noexcept;
@@ -204,6 +214,12 @@ class ContinuousVoice {
     Glide rpm_;
     EngineTune tune_;
     bool released_ = false;
+    // The high-cut (a recipe's `highcut` line; design/sound.md, Engine high-cut): the whole sound,
+    // a twin's two engines added, through two low-passes in a row at the recipe's cutoff (milli-Hz;
+    // 0: none) times the tune's scale, which glides.
+    std::int32_t highcut_ = 0;
+    Glide highcut_scale_;
+    std::array<Svf, 2> cut_{};
 };
 
 // A recipe's samples: `length` of them, each voice let go its release before the end (finish_by),

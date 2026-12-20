@@ -51,6 +51,18 @@ struct SoundParams {
     float open_cockpit_hz = 3000.0f;
     float open_cockpit_gain = 0.7f;
     float sim_own_engine = 1.0f;
+    // And your own engine through your cockpit (owner, 2026-12-19): lighter than the outside's
+    // muffle, as it's right in front of you, so it's duller but still loud and the loudest, its
+    // rumble kept and its top cut. A low-pass at sim_own_canopy_hz under a closed canopy, and at
+    // sim_own_open_cockpit_hz in an open cockpit (its bark gets through), with no loss of its own
+    // (sim_own_engine is its loudness).
+    float sim_own_canopy_hz = 2000.0f;
+    float sim_own_open_cockpit_hz = 4500.0f;
+    // Every engine's high-cut (owner, 2026-12-19; design/sound.md, Engine high-cut): each engine
+    // recipe's `highcut` line times this, all together, wherever an engine plays (yours, the
+    // others', the sound board). 1: as each recipe has it; 2: an octave higher, brighter; 0.5: an
+    // octave lower, duller; 0.125 to 8, and no cut goes past 20,000 Hz (8 is about as with none).
+    float engine_highcut = 1.0f;
     // Effects playing at once, at most; past it the quietest (and so the farthest) go first.
     int voice_cap = 32;
     // Other planes' engines heard at once (#407): the nearest, so the loudest, this many (up to
@@ -105,6 +117,11 @@ struct Muffle {
 // Your own engine's loudness from your cockpit: own_engine's bed in ARCADE, sim_own_engine in
 // SIMULATION (0 to 2).
 [[nodiscard]] float own_engine_gain(HearMode mode, const SoundParams& p) noexcept;
+// What your own engine goes through to you, from your cockpit (owner, 2026-12-19): in SIMULATION
+// your cockpit's lighter muffle, a low-pass at sim_own_canopy_hz (a closed canopy) or
+// sim_own_open_cockpit_hz (an open cockpit) with no loss; in ARCADE open air. Damage muffling
+// (#410) stacks on it (stack_muffles), as on the engine recipe's own high-cut.
+[[nodiscard]] Muffle own_engine_muffle(HearMode mode, Cockpit c, const SoundParams& p) noexcept;
 // The Doppler ratio's range.
 inline constexpr float kMinDoppler = 0.5f;
 inline constexpr float kMaxDoppler = 2.0f;

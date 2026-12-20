@@ -100,10 +100,14 @@ struct EngineEntry {
 [[nodiscard]] std::int32_t blade_pass_mhz(const EngineSound& e) noexcept;
 // The engine's rated rpm over the recipe's (recipe_rpm), Q16; kUnity for an engine with none.
 [[nodiscard]] std::int32_t rpm_factor(const EngineSound& e, const Recipe& recipe) noexcept;
+// The high-cut scale as the synth takes it (EngineTune::highcut, Q16): SoundParams::engine_highcut
+// (1: each recipe's `highcut` as written), kept within an eighth to eight times.
+[[nodiscard]] std::int32_t highcut_q16(float scale) noexcept;
 // How `recipe` plays for this engine (core/synth.hpp, EngineTune): its rpm factor, its prop's
-// beat, and a twin's two engines `detune` apart (a share, SoundParams::twin_detune).
-[[nodiscard]] EngineTune engine_tune(const EngineSound& e, const Recipe& recipe,
-                                     float detune) noexcept;
+// beat, a twin's two engines `detune` apart (a share, SoundParams::twin_detune), and its recipe's
+// high-cut times `highcut` (SoundParams::engine_highcut).
+[[nodiscard]] EngineTune engine_tune(const EngineSound& e, const Recipe& recipe, float detune,
+                                     float highcut = 1.0f) noexcept;
 
 // Each plane's cockpit as it was built (Sound Mode, owner 2026-12-19, #407;
 // design/sound_engines.md, Each plane's cockpit): an open cockpit behind a windscreen, or a closed

@@ -186,12 +186,16 @@ VoiceParams SoundBoard::heard(const SoundLibrary& library, const SoundParams& p)
         v.rpm = engine_share(static_cast<float>(throttle_) / 100.0f,
                              static_cast<float>(rec.idle) / static_cast<float>(kUnity));
         x = as_plane(library);
+        // Its high-cut (a recipe's `highcut` line) times the tuning's, as written too.
         if (x != nullptr) {
-            v.engine = engine_tune(sound_of(*x), rec, p.twin_detune);
+            v.engine = engine_tune(sound_of(*x), rec, p.twin_detune, p.engine_highcut);
+        } else {
+            v.engine.highcut = highcut_q16(p.engine_highcut);
         }
     }
     // M: damage's muffle at its worst; as a plane in SIMULATION the fly-by also comes through
-    // that plane's cockpit, the two stacked as they will be in flight (#410).
+    // that plane's cockpit, and Enter's engine (yours) through its lighter muffle, each stacked
+    // with M's as they will be in flight (#410).
     Muffle through{muffle_ ? muffle_hz(1.0f, 0.0f, p) : kOpenHz, 1.0f};
     const HearMode mode = x != nullptr ? mode_ : HearMode::Arcade;
     if (fly_) {
@@ -205,8 +209,10 @@ VoiceParams SoundBoard::heard(const SoundLibrary& library, const SoundParams& p)
     } else if (x != nullptr) {
         // Your engine at the mode's in-flight level (owner, 2026-12-19): ARCADE's bed
         // (own_engine) or SIMULATION's loud engine from that plane's cockpit (sim_own_engine),
-        // so C compares the two. As written it plays at full loudness.
+        // duller through it (own_engine_muffle), so C compares the two. As written it plays at
+        // full loudness.
         v.gain = own_engine_gain(mode, p);
+        through = stack_muffles(own_engine_muffle(mode, cockpit_of(x->plane), p), through);
     }
     v.gain *= through.gain;
     v.muffle_hz = through.hz;
@@ -236,6 +242,7 @@ void SoundBoard::start(Audio* audio, const SoundLibrary& library, const SoundPar
     PlayOptions how;
     how.pauses = false; // the board plays on over a paused game
     voice_ = audio->start(audio->sound(e->name), heard(library, p), how);
+    tuned_ = p;
     playing_ = voice_.valid();
     fly_ = fly_ && playing_;
 }
@@ -350,6 +357,10 @@ void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, con
     }
     const float pitch = heard(library, p).pitch;
     played_s_ += dt * (loop_ ? 1.0f : pitch); // a one-shot's place in its samples
+    // The tuning reloaded while it plays (its sound.* keys; sound.engine_highcut moves an
+    // engine's high-cut, which the synth glides to): heard anew.
+    const bool retuned = p != tuned_;
+    tuned_ = p;
     if (fly_) {
         fly_s_ += dt;
         if (fly_s_ >= kFlyBySeconds) {
@@ -372,6 +383,8 @@ void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, con
         }
     } else if (!loop_ && played_s_ >= length_s_) {
         stop(audio); // it has ended: its handle back
+    } else if (retuned) {
+        audio->set(voice_, heard(library, p));
     }
 }
 
@@ -487,6 +500,17 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
             const int rated = engine.rpm > 0 ? engine.rpm : recipe_rpm(rec);
             note(throttle + fixed(share * static_cast<float>(rated), 0) + " RPM", ui::kText);
         }
+        if (rec.highcut > 0) {
+            // The engine's high-cut (owner, 2026-12-19): its recipe's, times sound.engine_highcut.
+            const std::int32_t q = highcut_q16(p.engine_highcut);
+            const double written = rec.highcut / 1000.0;
+            const double scale = static_cast<double>(q) / kUnity;
+            const double heard_hz = std::min(written * scale, kMaxCutoffMhz / 1000.0);
+            note(q == kUnity ? "HIGH CUT " + fixed(written, 0) + " HZ"
+                             : "HIGH CUT " + fixed(written, 0) + " HZ X" + fixed(scale, 2) + ": " +
+                                   fixed(heard_hz, 0) + " HZ",
+                 ui::kText);
+        }
         // An engine family's: as written, or as which plane, its engine, and its prop.
         const std::vector<const EngineEntry*> planes = users(library);
         if (!planes.empty() && x == nullptr) {
@@ -526,8 +550,12 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
                  sim ? ui::kWarn : ui::kText);
             const std::string you = "YOU " + decibels(own_engine_gain(mode_, p));
             if (sim) {
+                // Yours through the cockpit's lighter muffle, as loud (owner, 2026-12-19); the
+                // outside through it. Two lines: one wouldn't fit the panel's 37 characters.
+                const Muffle own = own_engine_muffle(mode_, cockpit, p);
                 const Muffle outside = cockpit_muffle(cockpit, p);
-                note(you + ", OUTSIDE " + fixed(outside.hz, 0) + " HZ " + decibels(outside.gain),
+                note(you + " " + fixed(own.hz, 0) + " HZ", ui::kText);
+                note("OUTSIDE " + fixed(outside.hz, 0) + " HZ " + decibels(outside.gain),
                      ui::kText);
             } else {
                 note(you + ", OUTSIDE OPEN AIR", ui::kText);

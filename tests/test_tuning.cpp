@@ -90,7 +90,7 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 57\n") != std::string::npos);
+    CHECK(text.find("format = 58\n") != std::string::npos);
     // Where sounds are heard (#210).
     CHECK(text.find("sound.falloff_u = 400\n") != std::string::npos);
     CHECK(text.find("sound.range_u = 6000\n") != std::string::npos);
@@ -108,6 +108,10 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("sound.open_cockpit_hz = 3000\n") != std::string::npos);
     CHECK(text.find("sound.open_cockpit_gain = 0.7\n") != std::string::npos);
     CHECK(text.find("sound.sim_own_engine = 1\n") != std::string::npos);
+    // Format 58 (#407): your own engine through your cockpit, and the engines' high-cut.
+    CHECK(text.find("sound.sim_own_canopy_hz = 2000\n") != std::string::npos);
+    CHECK(text.find("sound.sim_own_open_cockpit_hz = 4500\n") != std::string::npos);
+    CHECK(text.find("sound.engine_highcut = 1\n") != std::string::npos);
     CHECK(text.find("sound.engine_voices = 8\n") != std::string::npos);
     CHECK(text.find("sound.voice_cap = 32\n") != std::string::npos);
     CHECK(text.find("sound.music_voices = 8\n") != std::string::npos);
