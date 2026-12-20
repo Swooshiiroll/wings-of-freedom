@@ -115,6 +115,30 @@ TEST_CASE("Buying a fit takes two presses and fits it at once (#414)") {
     CHECK(fit_state(n, 0, FitPart::Engine, 1, price) == FitState::Open);
     CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::None); // asks
     CHECK(f.confirm);
+    // The lit buy (BUY? on its row) goes out with any move away (#414): up and back...
+    fitting_move(f, -1, n.planes[0].fitted);
+    CHECK_FALSE(f.confirm);
+    fitting_move(f, 1, n.planes[0].fitted);
+    CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::None);
+    // ...the mouse onto another fit, or over to the parts...
+    fitting_point(f, true, 0, n.planes[0].fitted);
+    CHECK_FALSE(f.confirm);
+    fitting_point(f, true, 1, n.planes[0].fitted);
+    CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::None);
+    fitting_point(f, false, f.part, n.planes[0].fitted);
+    CHECK_FALSE(f.confirm);
+    fitting_side(f, 1, n.planes[0].fitted);
+    CHECK(f.in_fits);
+    CHECK(f.fit == 1);
+    CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::None);
+    // ...or Left; over the same fit it stays, and the click is the second press.
+    fitting_side(f, -1, n.planes[0].fitted);
+    CHECK_FALSE(f.confirm);
+    fitting_side(f, 1, n.planes[0].fitted);
+    CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::None);
+    fitting_point(f, true, 1, n.planes[0].fitted);
+    CHECK(f.confirm);
+    CHECK(n.points == 5000); // nothing bought while lit
     CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::Changed); // buys and fits it
     CHECK_FALSE(f.confirm);
     CHECK(n.points == 5000 - price);

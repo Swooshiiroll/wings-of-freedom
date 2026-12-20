@@ -219,8 +219,9 @@ big dial in the middle of the panel, under your plane.
     Friendlies never turn red: a teammate's or seat bot's in their own colour, an AI escort's
     in the escort arrows' green. None on you, a seat not flying, an escort heading home, or a
     plane going down.
-  - **A fixed size**, 3 x 5 pixel chevrons and 4 x 2 bars at any depth (2 thick since v0.1.1-2,
-    #415; they were 1); only their places scale.
+  - **A fixed size**, 3 x 5 pixel chevrons and 5 x 3 bars at any depth (since v0.1.1-2, #415:
+    "3px, centered, slightly wider", owner; they were 4 x 1), the bars centred on the middle row
+    as the chevrons are, their inner ends at the chevrons' tips; only their places scale.
   - **Hidden** with the aid off, during a run's opening and while your plane isn't flying.
     Off-screen planes keep their edge arrows' height marks.
 - **Off** (owner, 2026-11-29): the dial and its centre ring stay, with LEAD above the ring and
