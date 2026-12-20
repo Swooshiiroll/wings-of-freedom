@@ -1,6 +1,7 @@
 #include "core/mixer.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -38,6 +39,18 @@ VoiceParams at(float gain, float pan = 0.0f) {
 
 // A voice on the music bus.
 const PlayOptions kMusic{Bus::Music};
+
+// An effect of a type (#407, Type volumes).
+PlayOptions of_kind(SoundKind kind, bool pauses = true) {
+    PlayOptions how;
+    how.kind = kind;
+    how.pauses = pauses;
+    return how;
+}
+
+constexpr std::array<SoundKind, kSoundKinds> kKinds{SoundKind::None, SoundKind::Engines,
+                                                    SoundKind::Guns, SoundKind::Explosions,
+                                                    SoundKind::WindCues};
 
 Recipe recipe_of(const char* text) {
     const RecipeParse p = parse_recipe(text);
@@ -267,6 +280,173 @@ TEST_CASE("The bus and master volumes scale their voices, and the mute silences 
     CHECK(m.volume(Volume::Music) == 0);
     out = mix(m, kRampFrames + 10);
     CHECK(right(out, kRampFrames + 5) == 0);
+}
+
+TEST_CASE("Each type volume scales only its own type's effects; the music has no types") {
+    const std::vector<std::int16_t> dc(48000, 20000);
+    const auto n = static_cast<int>(dc.size());
+    // Every volume starts at 100, and each is kept from 0 to 100.
+    Mixer fresh(4, 4);
+    for (int v = 0; v < kVolumes; ++v) {
+        CHECK(fresh.volume(static_cast<Volume>(v)) == 100);
+    }
+    fresh.set_volume(Volume::Guns, 150);
+    CHECK(fresh.volume(Volume::Guns) == 100);
+    fresh.set_volume(Volume::WindCues, -20);
+    CHECK(fresh.volume(Volume::WindCues) == 0);
+    CHECK(type_volume(SoundKind::Engines) == Volume::Engines);
+    CHECK(type_volume(SoundKind::Guns) == Volume::Guns);
+    CHECK(type_volume(SoundKind::Explosions) == Volume::Explosions);
+    CHECK(type_volume(SoundKind::WindCues) == Volume::WindCues);
+    CHECK(type_volume(SoundKind::None) == Volume::Effects); // none: Effects alone
+
+    // One type at 50: a quarter for its own effects only, every other kind at full.
+    for (const SoundKind turned : kKinds) {
+        if (turned == SoundKind::None) {
+            continue;
+        }
+        for (const SoundKind kind : kKinds) {
+            CAPTURE(kind_word(turned));
+            CAPTURE(kind_word(kind));
+            Mixer m(4, 4);
+            m.set_volume(type_volume(turned), 50);
+            CHECK(m.volume(type_volume(turned)) == 50);
+            m.play(dc.data(), n, at(1.0f, -1.0f), of_kind(kind));
+            const std::vector<std::int16_t> out = mix(m, kRampFrames + 10);
+            CHECK(left(out, kRampFrames + 5) == (kind == turned ? 4999 : 19999));
+        }
+    }
+
+    // Every kind at once in one mix: each voice at its own type's volume, summed (each 5000 hard
+    // left is 4999 at full).
+    const std::vector<std::int16_t> quiet(48000, 5000);
+    Mixer all(8, 4);
+    all.set_volume(Volume::Engines, 50);    // a quarter: 1249
+    all.set_volume(Volume::Guns, 0);        // silent
+    all.set_volume(Volume::Explosions, 10); // a hundredth: 49
+    all.set_volume(Volume::WindCues, 100);  // full: 4999
+    for (const SoundKind kind : kKinds) {
+        all.play(quiet.data(), n, at(1.0f, -1.0f), of_kind(kind));
+    }
+    std::vector<std::int16_t> out = mix(all, kRampFrames + 10);
+    CHECK(left(out, kRampFrames + 5) == 4999 + 1249 + 0 + 49 + 4999); // none's 4999 first
+
+    // The music has no types: a note given one plays at the music's volume alone.
+    Mixer tunes(4, 4);
+    for (const SoundKind kind : kKinds) {
+        if (kind != SoundKind::None) {
+            tunes.set_volume(type_volume(kind), 0);
+        }
+    }
+    PlayOptions note = kMusic;
+    note.kind = SoundKind::Engines;
+    tunes.play(dc.data(), n, at(1.0f, 1.0f), note);
+    out = mix(tunes, kRampFrames + 10);
+    CHECK(right(out, kRampFrames + 5) == 19999);
+}
+
+TEST_CASE("An effect of no type follows Effects alone; a typed one, Effects times its type") {
+    const std::vector<std::int16_t> dc(48000, 20000);
+    const auto n = static_cast<int>(dc.size());
+    Mixer m(4, 4);
+    for (const SoundKind kind : kKinds) {
+        if (kind != SoundKind::None) {
+            m.set_volume(type_volume(kind), 0); // every type silent
+        }
+    }
+    m.set_volume(Volume::Effects, 50);
+    m.play(dc.data(), n, at(1.0f, -1.0f));                             // no type, on the left
+    m.play(dc.data(), n, at(1.0f, 1.0f), of_kind(SoundKind::Engines)); // an engine, right
+    std::vector<std::int16_t> out = mix(m, kRampFrames + 10);
+    CHECK(left(out, kRampFrames + 5) == 4999); // Effects' quarter: the types don't touch it
+    CHECK(right(out, kRampFrames + 5) == 0);   // its type at 0: silent whatever Effects is
+
+    // Effects x type: each squared, so 50 and 50 are a sixteenth.
+    m.set_volume(Volume::Engines, 50);
+    out = mix(m, kRampFrames + 10);
+    CHECK(right(out, kRampFrames + 5) == 1249); // 19999 / 16
+    CHECK(left(out, kRampFrames + 5) == 4999);
+    // And Master on top: a sixty-fourth.
+    m.set_volume(Volume::Master, 50);
+    out = mix(m, kRampFrames + 10);
+    CHECK(right(out, kRampFrames + 5) == 312);
+    CHECK(left(out, kRampFrames + 5) == 1249);
+    // Effects at 0 silences every type, whatever its own volume.
+    m.set_volume(Volume::Engines, 100);
+    m.set_volume(Volume::Effects, 0);
+    out = mix(m, kRampFrames + 10);
+    CHECK(right(out, kRampFrames + 5) == 0);
+    CHECK(left(out, kRampFrames + 5) == 0);
+
+    // The mute holds a typed effect like any other, and lets it back at its type's volume.
+    Mixer muted(4, 4);
+    muted.set_volume(Volume::Guns, 50);
+    muted.play(dc.data(), n, at(1.0f, -1.0f), of_kind(SoundKind::Guns));
+    muted.set_muted(true);
+    out = mix(muted, kRampFrames + 10);
+    CHECK(left(out, kRampFrames + 5) == 0);
+    muted.set_muted(false);
+    out = mix(muted, kRampFrames + 10);
+    CHECK(left(out, kRampFrames + 5) == 4999);
+
+    // Pausing holds a typed effect that pauses; one that doesn't (the sound board's) plays on at
+    // its type's volume.
+    Mixer paused(4, 4);
+    paused.set_volume(Volume::Engines, 50);
+    paused.play(dc.data(), n, at(1.0f, -1.0f), of_kind(SoundKind::Engines));
+    paused.play(dc.data(), n, at(1.0f, 1.0f), of_kind(SoundKind::Engines, false));
+    paused.pause_effects(true);
+    out = mix(paused, kRampFrames + 10);
+    CHECK(left(out, kRampFrames + 5) == 0);
+    CHECK(right(out, kRampFrames + 5) == 4999);
+}
+
+TEST_CASE("A type volume plays through the same curve as the others, and glides to a change") {
+    const std::vector<std::int16_t> dc(48000, 20000);
+    const auto n = static_cast<int>(dc.size());
+    // The curve: (P / 100) squared, as volume_gain, for each type.
+    for (const SoundKind kind : kKinds) {
+        if (kind == SoundKind::None) {
+            continue;
+        }
+        for (int p = 0; p <= 100; p += 10) {
+            CAPTURE(kind_word(kind));
+            CAPTURE(p);
+            Mixer m(4, 4);
+            m.set_volume(type_volume(kind), p);
+            m.play(dc.data(), n, at(1.0f, -1.0f), of_kind(kind));
+            const std::vector<std::int16_t> out = mix(m, kRampFrames + 10);
+            const int heard = left(out, kRampFrames + 5);
+            CHECK(heard == static_cast<int>((std::int64_t{19999} * volume_gain(p)) >> 16));
+            if (p > 0) {
+                const double db = 20.0 * std::log10(heard / 19999.0);
+                CHECK(db == doctest::Approx(40.0 * std::log10(p / 100.0)).epsilon(0.01));
+            }
+        }
+    }
+
+    // A change glides over kRampFrames, down and back up, with no jump.
+    Mixer m(4, 4);
+    m.play(dc.data(), n, at(1.0f, -1.0f), of_kind(SoundKind::WindCues));
+    std::vector<std::int16_t> out = mix(m, 10);
+    CHECK(left(out, 9) == 19999);
+    m.set_volume(Volume::WindCues, 50);
+    out = mix(m, kRampFrames + 10);
+    CHECK(left(out, 0) > 19000); // it starts where it was
+    for (int i = 1; i < kRampFrames + 10; ++i) {
+        CAPTURE(i);
+        CHECK(left(out, i) <= left(out, i - 1));
+        CHECK(left(out, i - 1) - left(out, i) <= 15000 / kRampFrames + 2);
+    }
+    CHECK(left(out, kRampFrames / 2) == doctest::Approx(12499).epsilon(0.01)); // halfway
+    CHECK(left(out, kRampFrames + 5) == 4999);
+    m.set_volume(Volume::WindCues, 100);
+    out = mix(m, kRampFrames + 10);
+    for (int i = 1; i < kRampFrames + 10; ++i) {
+        CHECK(left(out, i) >= left(out, i - 1));
+        CHECK(left(out, i) - left(out, i - 1) <= 15000 / kRampFrames + 2);
+    }
+    CHECK(left(out, kRampFrames + 5) == 19999);
 }
 
 TEST_CASE("In the background everything fades out over 0.1 s, and back, without a jump") {
@@ -663,27 +843,29 @@ TEST_CASE("Thinning waiting commands drops plays and stale settings, never a sta
         MixerCommand c;
         c.kind = kind;
         c.handle = handle;
-        c.values = {value, value, value};
+        c.values = {value, value, value, value};
         c.flag = value != 0;
         return c;
     };
     std::vector<MixerCommand> waiting{
-        cmd(Kind::Play),             // dropped: a one-shot that late
-        cmd(Kind::Set, 1, 10),       // dropped: its voice's stop follows
-        cmd(Kind::Volumes, 0, 30),   // dropped: later volumes follow
-        cmd(Kind::Stop, 1),          // kept
-        cmd(Kind::Start, 1),         // kept: the handle again, a new voice
-        cmd(Kind::Set, 2, 20),       // dropped: a later setting of 2 follows
-        cmd(Kind::Mute, 0, 1),       // dropped: a later mute follows
-        cmd(Kind::Set, 1, 40),       // kept: the new voice's latest
-        cmd(Kind::Bank),             // kept
-        cmd(Kind::Set, 2, 50),       // kept
-        cmd(Kind::Volumes, 0, 60),   // kept
-        cmd(Kind::StopAll),          // kept
-        cmd(Kind::Play),             // dropped
-        cmd(Kind::Mute, 0, 0),       // kept
-        cmd(Kind::Pause, 0, 1),      // kept
-        cmd(Kind::Background, 0, 1), // kept
+        cmd(Kind::Play),               // dropped: a one-shot that late
+        cmd(Kind::Set, 1, 10),         // dropped: its voice's stop follows
+        cmd(Kind::Volumes, 0, 30),     // dropped: later volumes follow
+        cmd(Kind::TypeVolumes, 0, 70), // dropped: later type volumes follow
+        cmd(Kind::Stop, 1),            // kept
+        cmd(Kind::Start, 1),           // kept: the handle again, a new voice
+        cmd(Kind::Set, 2, 20),         // dropped: a later setting of 2 follows
+        cmd(Kind::Mute, 0, 1),         // dropped: a later mute follows
+        cmd(Kind::Set, 1, 40),         // kept: the new voice's latest
+        cmd(Kind::Bank),               // kept
+        cmd(Kind::Set, 2, 50),         // kept
+        cmd(Kind::Volumes, 0, 60),     // kept: the latest volumes, a type volume after it
+        cmd(Kind::TypeVolumes, 0, 80), // kept: the latest type volumes
+        cmd(Kind::StopAll),            // kept
+        cmd(Kind::Play),               // dropped
+        cmd(Kind::Mute, 0, 0),         // kept
+        cmd(Kind::Pause, 0, 1),        // kept
+        cmd(Kind::Background, 0, 1),   // kept
     };
     thin_commands(waiting);
     struct Want {
@@ -692,9 +874,10 @@ TEST_CASE("Thinning waiting commands drops plays and stale settings, never a sta
         int value;
     };
     const std::vector<Want> want{
-        {Kind::Stop, 1, 0},  {Kind::Start, 1, 0},      {Kind::Set, 1, 40},    {Kind::Bank, 0, 0},
-        {Kind::Set, 2, 50},  {Kind::Volumes, 0, 60},   {Kind::StopAll, 0, 0}, {Kind::Mute, 0, 0},
-        {Kind::Pause, 0, 1}, {Kind::Background, 0, 1},
+        {Kind::Stop, 1, 0},         {Kind::Start, 1, 0},      {Kind::Set, 1, 40},
+        {Kind::Bank, 0, 0},         {Kind::Set, 2, 50},       {Kind::Volumes, 0, 60},
+        {Kind::TypeVolumes, 0, 80}, {Kind::StopAll, 0, 0},    {Kind::Mute, 0, 0},
+        {Kind::Pause, 0, 1},        {Kind::Background, 0, 1},
     };
     REQUIRE(waiting.size() == want.size());
     for (std::size_t i = 0; i < want.size(); ++i) {
@@ -702,7 +885,24 @@ TEST_CASE("Thinning waiting commands drops plays and stale settings, never a sta
         CHECK(waiting[i].kind == want[i].kind);
         CHECK(waiting[i].handle == want[i].handle);
         CHECK(waiting[i].values[0] == want[i].value);
+        CHECK(waiting[i].values[3] == want[i].value); // all four type volumes come through
     }
+    // However many type volume changes wait, the latest always stays: a later one of another
+    // kind (the volumes, the mute) never drops it.
+    std::vector<MixerCommand> types;
+    for (int i = 0; i <= 100; i += 10) {
+        types.push_back(cmd(Kind::TypeVolumes, 0, i));
+        types.push_back(cmd(Kind::Volumes, 0, 100 - i));
+        types.push_back(cmd(Kind::Mute, 0, i % 20));
+    }
+    thin_commands(types);
+    REQUIRE(types.size() == 3);
+    CHECK(types[0].kind == Kind::TypeVolumes);
+    const std::array<int, 4> latest{100, 100, 100, 100};
+    CHECK(types[0].values == latest);
+    CHECK(types[1].kind == Kind::Volumes);
+    CHECK(types[1].values[0] == 0);
+    CHECK(types[2].kind == Kind::Mute);
 
     // However many wait, a start, a stop, stop all and a bank all stay, in order.
     std::vector<MixerCommand> keepers;

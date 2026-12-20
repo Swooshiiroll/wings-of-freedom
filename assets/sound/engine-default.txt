@@ -4,6 +4,7 @@ sound 1
 # cylinders' 150 Hz firing buzz on top, and a grainy exhaust roar. The game plays it lower as the
 # throttle falls: at idle (500 rpm) at a sixth of this pitch.
 loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 voice saw                   # the cylinders firing
   pitch 150

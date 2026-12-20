@@ -178,6 +178,11 @@ fits, and never changes them.
   (`Rules::fits[body.fit]`, `engine_sound`) with its rpm factor, prop beat and twin beat, at your
   throttle's rpm share (`engine_share`). Kept under the action, so guns, hits and planes passing
   close cut through it. In SIMULATION it's loud and close instead (Sound Mode, below).
+- **The Engines volume** (Type volumes): every engine, the bed and every other plane's, plays at
+  Master x Effects x Engines, on top of its gain here. It's the recipe that says so: each engine
+  recipe has `kind engines` (Recipe format), which a test checks for every `engine-*` file. A
+  recipe without it (an old copy in `custom/sound/`) follows Effects alone, and the game logs that
+  as it reads it.
 - **Sound Mode** (Options > Audio's setting, Settings, Sound Mode; `main.cpp` passes it to
   `EngineSounds::update`, which hands core its own `HearMode`, so the sound maths needn't know the
   menus). ARCADE is everything above. SIMULATION changes only what you hear from your cockpit:
@@ -294,6 +299,27 @@ page and its settings are the main session's, like the other menus.
 - **Quiet in Background:** the whole mix fades out over 0.1 s while the window is unfocused, and
   back in after.
 
+### Type volumes (owner, 2026-12-19, #407)
+
+Options > Audio gets a slider for each type of effect, indented under Effects:
+**Engines**, **Guns**, **Explosions** and **Wind & Cues**. Each is a 10-block bar like the
+others, 0 to 100 in steps of 10, default 100. Mute holds them like the other volumes.
+
+- **Each is a share of Effects.** A sound plays at Master x Effects x its type's volume, through
+  the same (P / 100)² curve, so turning Effects down quietens them all.
+- **One slider per type:** yours and other planes' sounds alike.
+  - **Engines:** every engine, your bed and other planes'.
+  - **Guns:** gunfire and hits (#408).
+  - **Explosions:** bombs, planes blowing up and flak (#409).
+  - **Wind & Cues:** wind, bracing wires, cockpit noise, and the SOS call, low-fuel alarm and
+    stall buffet (#410).
+- **A type with no sounds yet is greyed out.** Its row shows, dimmed with no arrows, and can't be
+  changed until its phase lands; the hint says when it comes. Guns, Explosions and Wind & Cues
+  start greyed. Their values are still saved, at 100 by default.
+- **The sound board follows them too,** so a sound there plays at the level the game will play
+  it. Sounds with no type (the `test-*` sounds) follow Effects alone.
+- **Saved** as `engines_volume`, `guns_volume`, `explosions_volume` and `wind_cues_volume`.
+
 ### Sound Mode (owner, 2026-12-19, #407)
 
 The row **Sound Mode** on Options > Audio sits under Music and above Mute. Its values are
@@ -392,8 +418,15 @@ every build has it.
     so a shot of the wrong sound can't pass unnoticed. Opened to play, the board opens on the
     sound as written, or on the first sound if it has none by that name.
 
-  - **Volumes:** it follows Master, Effects and Music and Quiet in Background, and plays even with
-    Mute on ("MUTED IN GAME" shows). Its sounds don't pause with the game's effects.
+  - **Volumes:** it follows Master, Effects and Music, the type volumes and Quiet in Background,
+    and plays even with Mute on ("MUTED IN GAME" shows). Its sounds don't pause with the game's
+    effects.
+    - **The type volumes** (#407, Type volumes): a sound plays at its recipe's type's volume on top
+      of Effects, as the game plays it (the board and the game share one audio, so it's the same
+      mixer doing it). The panel says which, under the volumes: `TYPE: ENGINES, VOLUME 80`, or
+      `TYPE: NONE, EFFECTS ALONE` for a sound with no `kind` line (the `test-*` sounds).
+    - **The drafts are typed** so the sliders can be heard on the board: `draft-gun-burst` is
+      `kind guns` and `draft-explosion` `kind explosions`.
   - **The agents** only ever save it with `--sound-board --shot FILE.png`, which opens no audio
     device.
 - **`--sound-sheet DIR`:** renders every sound and tune, each as a WAV, a waveform and spectrum
@@ -446,6 +479,7 @@ A recipe is a text file in `assets/sound/` (#210; `core/sound_recipe.hpp` says t
 
 ```
 sound 1                      # the format: always the first line
+kind guns                    # its type volume (optional)
 length 0.40                  # seconds
 voice square                 # square, triangle, saw, sine or noise
   pitch 440 -> 220 over 0.30
@@ -463,6 +497,7 @@ voice noise
 | `sound 1` | The format. Always the first line. |
 | `length S` | Seconds, above 0 and up to 60. A one-shot's whole length. For a loop, its preview's: the waveform the sound board shows and the WAV `--sound-sheet` saves, faded out at the end with the loop's release. The board itself plays a loop until Enter again. |
 | `loop` | A continuous sound (an engine, the wind), synthesized as it plays for as long as the game wants it. Without it the sound is a one-shot, rendered when it loads. |
+| `kind WORD` | Top level, once (#407): its type, which of Options > Audio's type volumes it plays at on top of Effects (Type volumes): `engines`, `guns`, `explosions` or `wind-cues`. Without it the sound has no type and follows Effects alone. |
 | `voice WAVE` | Starts a voice: `square`, `triangle`, `saw`, `sine` or `noise`. The lines after it, up to the next voice, set it. Up to 8 voices. |
 | `pitch HZ` | 1 to 20000 Hz; every voice but noise needs one. For noise it's how often it changes (up to 48000); without it, every sample (a plain hiss). |
 | `pitch A -> B over S` | A slide from A to B, in a straight line in Hz, over S seconds, then held. Without `over` it takes until the sound's end. `440->220` needs no spaces. |
@@ -489,6 +524,15 @@ voice noise
   - The game changes its pitch and loudness live (the throttle, Doppler): its pitch glides over
     10 ms (480 samples), its loudness and pan over 256 samples (How the engine runs, What
     glides).
+- **A sound's type** (#407, Type volumes) is its recipe's `kind` line, and nothing else: not its
+  file name, not the code that plays it. So a sound plays at the same type volume wherever it
+  plays (in flight, on the sound board), and each new sound of a later phase says its own: a gun
+  or a hit `kind guns` (#408), a bomb, a blast or flak `kind explosions` (#409), the wind, the
+  wires, the cockpit noise and the cues `kind wind-cues` (#410). It's top level, so it may come
+  anywhere after `sound 1` (by the format line reads best), and the synth never reads it: a
+  recipe's samples, and the golden hashes, are the same with it as without. `sound 1` stays the
+  format; a recipe without the line reads as it always did. Its mistakes: a word that isn't one of
+  the four (`none` included: leave the line out), a second word, and the line twice.
 - **Mistakes:** every one is listed with its line, and the good lines are still read. They include
   a wrong word, a number out of range, a setting given twice, a voice with no pitch, a voice that
   starts at or after the sound's end, and a one-shot's voice whose release (2 ms at least) doesn't
@@ -506,6 +550,7 @@ and the two older golden hashes are unchanged.
 ```
 sound 1
 loop
+kind engines                 # every engine plays at the Engines volume (Recipe format)
 length 2.0
 rpm 3000                     # written at 3,000 rpm: a Merlin at full throttle
 voice noise                  # the exhaust bark
@@ -556,15 +601,15 @@ voice sine                   # a turbo: rises faster than the crank
 | Part | Where | What |
 |---|---|---|
 | Synth | `core/synth.*` | Voices, envelopes, noise and filters, integer-only; renders a recipe to 48 kHz 16-bit samples, and plays a loop block by block with a live pitch and gain (the continuous voice). Pure and deterministic, pinned by a golden hash. (`wof-sound`) |
-| Recipes | `core/sound_recipe.*` | The recipe text format, with errors by line number. Pure: the front end reads the files. (`wof-sound`) |
+| Recipes | `core/sound_recipe.*` | The recipe text format, with errors by line number; a sound's type (`SoundKind`, its `kind` line, #407). Pure: the front end reads the files. (`wof-sound`) |
 | Sound space | `core/sound_space.*` | Pan, loudness by distance and height, Doppler and muffling, as pure maths; `SoundParams`; an engine's rpm share (`engine_share`); Sound Mode's rule for the outside (`HearMode`, `Muffle`, `outside_muffle`, `stack_muffles`, #407). (`wof-sound`) |
 | Engine sounds | `core/engine_sound.*` | Every plane and engine step's real engine, family, rated rpm, prop and engines (#407, `design/sound_engines.md`); its recipe's name, its rpm factor, its blade-pass and its `EngineTune` for a continuous voice; each plane's cockpit, open or closed (`cockpit_of`, Sound Mode). Reads the planes and fits, never changes them. (`wof-sound`) |
 | Engines in flight | `core/engine_listen.*` | Which planes' engines are heard and how (#407, Engines in flight): the listener, the bed, the heard planes, each one's `VoiceParams`, and the voices' starts, sets and stops as a plan. Pure. (`wof-sound`) |
 | Engine voices | `game/engine_sounds.*` | Plays the plan on `Audio`'s voices, one a heard plane; reads the engine recipes from the library (`wof-sound`) |
-| Mixer | `core/mixer.*` | The voice pools, the effects and music buses, the volumes (squared, `volume_gain`), the mute, the background fade and pausing the effects; the commands that drive it from the main thread (`MixerCommand`) and which may be thinned (`thin_commands`). Pure; `mix()` allocates nothing and takes no lock, as SDL's audio thread calls it. (`wof-sound`) |
+| Mixer | `core/mixer.*` | The voice pools, the effects and music buses, the volumes (squared, `volume_gain`) and the effects' type volumes (`Volume::Engines` to `WindCues`, `type_volume`, #407), the mute, the background fade and pausing the effects; the commands that drive it from the main thread (`MixerCommand`) and which may be thinned (`thin_commands`). Pure; `mix()` allocates nothing and takes no lock, as SDL's audio thread calls it. (`wof-sound`) |
 | Audio ring | `core/spsc_ring.hpp` | A fixed-size lock-free queue for one writer and one reader, the main thread's way to the audio thread and back. (`wof-sound`) |
 | Sound sheet | `core/sound_sheet.*` | `--sound-sheet`'s and `--ref-sheet`'s pure parts: a sound's WAV bytes, reading a WAV back (`read_wav`), its numbers, its pulse and its picture. (`wof-sound`) |
-| Audio engine | `game/audio.*` | The recipes (`SoundLibrary`: read beside the game, `custom/sound/` first, re-read when they change) and SDL3's audio stream (`Audio`); feeding the mixer from the world's events and the planes (S2). (`wof-sound`) |
+| Audio engine | `game/audio.*` | The recipes (`SoundLibrary`: read beside the game, `custom/sound/` first, re-read when they change) and SDL3's audio stream (`Audio`); feeding the mixer from the world's events and the planes (S2); the volumes and type volumes from Options > Audio (`set_volumes`, `set_type_volumes`; `main.cpp` sends them as they change), and every sound's type from its recipe. (`wof-sound`) |
 | Asset files | `game/asset_path.*` | A file beside the game, `custom/` before `assets/`, and a folder's list. (`wof-sound`) |
 | Sound board | `game/sound_board.*` | The `--sound-board` screen, and `--ref-sheet`'s file reading and writing (`save_ref_sheet`); `--sound-sheet`'s file writing is in `main.cpp`. (`wof-sound`) |
 | Music | `core/music.*` | The score format, the sequencer that turns a score into note events, and the intensity level as a pure function of the game's state. (`wof-music`) |
@@ -574,16 +619,17 @@ voice sine                   # a turbo: rises faster than the crank
 
 - **Two threads:** the main thread reads the recipes and sends commands; SDL's audio thread
   calls `Audio`'s callback, which runs the commands and mixes.
-- **The command ring:** play, start, change, stop, stop all, the volumes, the mute, the
-  background, pausing and a new bank go from the main thread to the audio thread through a
-  lock-free ring (`core/spsc_ring.hpp`, 2048 commands) of plain values (`MixerCommand`,
+- **The command ring:** play, start, change, stop, stop all, the volumes, the type volumes, the
+  mute, the background, pausing and a new bank go from the main thread to the audio thread through
+  a lock-free ring (`core/spsc_ring.hpp`, 2048 commands) of plain values (`MixerCommand`,
   `core/mixer.hpp`). If it's full, commands wait on the main thread, in order, and go next frame.
 - **When the audio thread isn't keeping up** (8192 commands waiting, then each time what's left
   has doubled; `thin_commands`), only the stale ones go, logged once, and the rest keep their
   order:
   - every play: a one-shot that late would sound at the wrong moment anyway;
   - a voice's change followed by a later change or the stop of the same voice;
-  - the volumes, the mute, the background or the pause followed by a later one of its kind.
+  - the volumes, the type volumes, the mute, the background or the pause followed by a later one
+    of its kind (the type volumes are their own kind, so the latest of each always goes through).
 
   A start, a stop, stop all and a new bank are never dropped: a lost stop would leave a loop
   playing for good, and a lost bank would never be freed.
@@ -597,7 +643,8 @@ voice sine                   # a turbo: rises faster than the crank
   - a one-shot's pitch changes at once: it's resampled, so its wave goes on unbroken, only faster
     or slower;
   - a stop: a one-shot fades out over 256 samples, a loop over its recipe's releases;
-  - the volumes, the mute and pausing the effects: 256 samples; the background: 0.1 s.
+  - the volumes, the type volumes, the mute and pausing the effects: 256 samples; the background:
+    0.1 s.
 - **Banks:** the main thread renders every recipe into a bank, which never changes once made, and
   hands it over through the ring. The bank it replaces stays with the audio thread until no voice
   plays from it (`Mixer::uses`), then comes back on a second ring, and the main thread frees it.
@@ -607,6 +654,13 @@ voice sine                   # a turbo: rises faster than the crank
   changed with `set` and given back with `stop`; one-shots played with `play` need none.
 - **The music's own voices** (`sound.music_voices`, on top of `sound.voice_cap`): effects never
   take them. With every voice of a bus busy, that bus's quietest goes first.
+- **The type volumes** (#407, Type volumes): a voice keeps its type from its start
+  (`PlayOptions::kind`, which `Audio` sets from the recipe's `kind` line; the music's voices have
+  none). The mixer adds each effect into its type's own sum (those that pause and those that don't
+  apart, as before), and once a frame scales each type's sum by that type's volume, then all the
+  effects by Effects, then everything by Master: Master x Effects x type, each squared. A sound of
+  no type skips the type step, so with every type volume at 100 the mix is bit for bit what it was.
+  The voice cap and the quietest-first drop go by a voice's own gain, not its type volume.
 - **Pausing the effects** (`Audio::pause_effects`): the effects that pause fade out over 256
   samples and hold their place, started ones too, and resume from it, fading back in. The music,
   and the effects that don't pause (the sound board's), play on. A held voice that's stopped is

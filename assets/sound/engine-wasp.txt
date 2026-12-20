@@ -4,6 +4,7 @@ sound 1
 # orders: no two strokes alike), and a direct-drive 2-blade prop turning at engine speed, 75 Hz,
 # its tips rasping as they near the speed of sound (the Harvard's note, the same R-1340).
 loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 rpm 2250
 voice noise                 # the exhaust bark: rough

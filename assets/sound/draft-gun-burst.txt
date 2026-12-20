@@ -1,6 +1,7 @@
 sound 1
 # Draft: a short burst from a fighter's machine guns. Six sharp cracks 75 ms apart (about
 # 800 rounds a minute), then a low rumble dying away. A draft for the board, not a weapon's.
+kind guns                   # its type: Options > Audio's Guns volume (#407)
 length 0.8
 voice noise                 # each shot: a short, bright crack
   pitch 12000

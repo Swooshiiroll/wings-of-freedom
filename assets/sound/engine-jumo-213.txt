@@ -3,6 +3,7 @@ sound 1
 # much faster, 3,250 rpm: firing 325 Hz, a harder, rougher bark, and its supercharger louder with
 # the boost (MW 50 at the top). A 3-blade prop at 0.417 (not confirmed) beats 68 Hz.
 loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 rpm 3250
 voice noise                 # the exhaust bark: hard and sharp

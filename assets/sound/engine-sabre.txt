@@ -6,6 +6,7 @@ sound 1
 # and the big, slow prop geared down to 0.274, its 4 blades beating 68 Hz (3 blades 51: each plane
 # its own). The most different engine in the game.
 loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 rpm 3700
 voice noise                 # the exhaust: a fast, buzzing bark, one crankshaft's strokes

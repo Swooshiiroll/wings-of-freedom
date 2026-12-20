@@ -10,6 +10,9 @@ namespace wof {
 namespace {
 
 constexpr std::array<const char*, kWaves> kWaveWords{"square", "triangle", "saw", "sine", "noise"};
+// SoundKind's words, None's first (never written: a recipe of no type leaves the line out).
+constexpr std::array<const char*, kSoundKinds> kKindWords{"none", "engines", "guns", "explosions",
+                                                          "wind-cues"};
 
 constexpr std::int64_t kMicro = 1'000'000;
 constexpr std::int64_t kMaxWhole = 1'000'000; // far past any number a recipe needs
@@ -225,6 +228,10 @@ const char* wave_word(Wave w) noexcept {
     return kWaveWords[static_cast<std::size_t>(w)];
 }
 
+const char* kind_word(SoundKind k) noexcept {
+    return kKindWords[static_cast<std::size_t>(k)];
+}
+
 RecipeParse parse_recipe(std::string_view text) {
     RecipeParse out;
     Recipe& r = out.recipe;
@@ -237,6 +244,7 @@ RecipeParse parse_recipe(std::string_view text) {
     int loop_line = 0;
     int rpm_line = 0;
     int idle_line = 0;
+    int kind_line = 0;
     std::vector<VoiceSeen> seen;
     seen.reserve(kMaxRecipeVoices);
     // The voice the lines are setting: the recipe's last, or, past the most voices, a spare whose
@@ -324,6 +332,19 @@ RecipeParse parse_recipe(std::string_view text) {
             } else {
                 r.idle = *v;
                 idle_line = line_no;
+            }
+            continue;
+        }
+        if (word == "kind") {
+            // Its type (#407): "none" isn't written, so it isn't read either.
+            const auto k = t.size() == 2 ? word_index(kKindWords, t[1]) : std::nullopt;
+            if (kind_line != 0) {
+                fail(line_no, "a sound has one kind");
+            } else if (!k || *k == 0) {
+                fail(line_no, "a kind is engines, guns, explosions or wind-cues");
+            } else {
+                r.kind = static_cast<SoundKind>(*k);
+                kind_line = line_no;
             }
             continue;
         }

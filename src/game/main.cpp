@@ -2860,6 +2860,11 @@ int main(int argc, char** argv) {
             int master = -1;
             int effects = -1;
             int music = -1;
+            // The type volumes (#407, design/sound.md, Type volumes)
+            int engines = -1;
+            int guns = -1;
+            int explosions = -1;
+            int wind_cues = -1;
             bool mute = false;
             bool quiet = false;
             bool operator==(const AudioSent&) const = default;
@@ -6967,14 +6972,23 @@ int main(int argc, char** argv) {
                 (void)sound_library.watch();
             }
             if (sound_out != nullptr) {
-                // Options > Audio (#210), sent as it changes: the volumes, the mute, and Quiet in
-                // Background while the window isn't the one in use.
+                // Options > Audio (#210), sent as it changes: the volumes, the type volumes
+                // (#407), the mute, and Quiet in Background while the window isn't the one in use.
+                // The sound board plays through the same audio, so it follows them too.
                 const bool focused = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
-                const AudioSent now{settings.master_volume, settings.effects_volume,
-                                    settings.music_volume, settings.mute,
+                const AudioSent now{settings.master_volume,
+                                    settings.effects_volume,
+                                    settings.music_volume,
+                                    settings.engines_volume,
+                                    settings.guns_volume,
+                                    settings.explosions_volume,
+                                    settings.wind_cues_volume,
+                                    settings.mute,
                                     settings.quiet_in_background && !focused};
                 if (now != audio_sent) {
                     sound_out->set_volumes(now.master, now.effects, now.music);
+                    sound_out->set_type_volumes(now.engines, now.guns, now.explosions,
+                                                now.wind_cues);
                     sound_out->set_muted(now.mute);
                     sound_out->set_background(now.quiet);
                     audio_sent = now;

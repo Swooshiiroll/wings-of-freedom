@@ -5,6 +5,7 @@ sound 1
 # crank's uneven turn, and a heavy 3-blade prop at 16:9 beating 62 Hz, which carries the beat at
 # take-off power (the B-17's run at Paine Field).
 loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 rpm 2200
 voice noise                 # the exhaust bark: rough

@@ -4,6 +4,7 @@ sound 1
 # round the bark off, less crackle, and its single-stage supercharger hardly heard. A 3-blade
 # Curtiss Electric prop at 2:1 beats 75 Hz (each plane its own).
 loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 rpm 3000
 voice noise                 # the exhaust bark, rounded by the long stacks

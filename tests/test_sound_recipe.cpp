@@ -8,6 +8,7 @@
 #include <system_error>
 
 #include "core/engine_sound.hpp"
+#include "core/synth.hpp"
 
 #include <doctest/doctest.h>
 
@@ -306,6 +307,64 @@ TEST_CASE("An engine line's mistakes are reported by line") {
     CHECK(p.recipe.voices[1].rough == kUnity / 5);
 }
 
+TEST_CASE("A recipe's kind line gives its type; without one it has none, and no sample changes") {
+    // Each of the four, anywhere at the top level (#407, Type volumes); still sound format 1.
+    const struct {
+        const char* word;
+        SoundKind kind;
+    } kinds[] = {{"engines", SoundKind::Engines},
+                 {"guns", SoundKind::Guns},
+                 {"explosions", SoundKind::Explosions},
+                 {"wind-cues", SoundKind::WindCues}};
+    for (const auto& k : kinds) {
+        CAPTURE(k.word);
+        const RecipeParse p = parse_recipe(std::string("sound 1\nkind ") + k.word +
+                                           "  # its type\nlength 0.5\nvoice sine\npitch 440\n");
+        REQUIRE(p.ok());
+        CHECK(p.recipe.kind == k.kind);
+        CHECK(std::string(kind_word(k.kind)) == k.word);
+    }
+    CHECK(std::string(kind_word(SoundKind::None)) == "none");
+    // After the voices too, as rpm may be.
+    const RecipeParse late =
+        parse_recipe("sound 1\nloop\nlength 1\nvoice sine\npitch 100\nkind engines\n");
+    REQUIRE(late.ok());
+    CHECK(late.recipe.kind == SoundKind::Engines);
+    CHECK(late.recipe.voices.size() == 1);
+    // None without the line: the older recipes read as before, at Effects alone.
+    const RecipeParse plain = parse_recipe(kSketch);
+    REQUIRE(plain.ok());
+    CHECK(plain.recipe.kind == SoundKind::None);
+    // The synth never reads it: the same samples with it as without.
+    const RecipeParse typed = parse_recipe(std::string(kSketch) + "kind explosions\n");
+    REQUIRE(typed.ok());
+    CHECK(typed.recipe.kind == SoundKind::Explosions);
+    CHECK(render(typed.recipe) == render(plain.recipe));
+    CHECK_FALSE(typed.recipe == plain.recipe); // but it's a change to the recipe
+}
+
+TEST_CASE("A kind line's mistakes are reported by line") {
+    const RecipeParse p = parse_recipe("sound 1\n"              // 1
+                                       "kind tanks\n"           // 2: no such type
+                                       "kind none\n"            // 3: not written: leave it out
+                                       "kind\n"                 // 4: needs its word
+                                       "kind guns explosions\n" // 5: one word
+                                       "kind Guns\n"            // 6: lower case only
+                                       "kind guns\n"            // 7
+                                       "kind engines\n"         // 8: twice
+                                       "length 0.5\n"           // 9
+                                       "voice sine\n"           // 10
+                                       "  pitch 440\n");        // 11
+    CHECK(has_error(p, 2, "engines, guns, explosions or wind-cues"));
+    CHECK(has_error(p, 3, "engines, guns, explosions or wind-cues"));
+    CHECK(has_error(p, 4, "engines, guns, explosions or wind-cues"));
+    CHECK(has_error(p, 5, "engines, guns, explosions or wind-cues"));
+    CHECK(has_error(p, 6, "engines, guns, explosions or wind-cues"));
+    CHECK(has_error(p, 8, "one kind"));
+    CHECK(p.errors.size() == 6);
+    CHECK(p.recipe.kind == SoundKind::Guns); // the first good one
+}
+
 TEST_CASE("A one-shot's voice whose release doesn't fit before the sound's end is a mistake") {
     // It's let go its release before the end: at or before its start, it would be silent.
     const RecipeParse p = parse_recipe("sound 1\n"                  // 1
@@ -385,13 +444,26 @@ TEST_CASE("Every recipe in assets/sound reads cleanly") {
             CHECK(false);
         }
         // Every engine is a loop, each family's (#407) as much as the default: a family's recipe
-        // that lost its `loop` would play engine-default in flight, with nothing said.
+        // that lost its `loop` would play engine-default in flight, with nothing said. And each
+        // plays at the Engines volume (Type volumes), in flight and on the sound board alike.
         if (name.starts_with("engine-")) {
             CHECK(p.recipe.loop);
+            CHECK(p.recipe.kind == SoundKind::Engines);
             ++engines;
+        } else if (name.starts_with("test-")) {
+            CHECK(p.recipe.kind == SoundKind::None); // Effects alone
         }
         ++read;
     }
+    // The board's drafts are typed, so the owner hears their sliders there.
+    const auto kind_of = [&dir](const char* file) {
+        std::ifstream in(dir / file, std::ios::binary);
+        std::stringstream s;
+        s << in.rdbuf();
+        return parse_recipe(s.str()).recipe.kind;
+    };
+    CHECK(kind_of("draft-gun-burst.txt") == SoundKind::Guns);
+    CHECK(kind_of("draft-explosion.txt") == SoundKind::Explosions);
     // S1's: a test sound for each wave and shape, two drafts and the default engine, a loop.
     CHECK(read >= 11);
     // Each engine family's (core/engine_sound.hpp) and engine-default.

@@ -4,6 +4,7 @@ sound 1
 # nine-cylinder Wasp; a quiet half-rate voice; a 3-blade Curtiss Electric prop at 16:9 (0.5625)
 # beating 76 Hz (each plane its own).
 loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 rpm 2700
 voice noise                 # the exhaust bark, smooth

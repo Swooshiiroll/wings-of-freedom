@@ -5,6 +5,7 @@ sound 1
 # bark, and the turbo's whine over it, rising faster than the crank as the boost builds. A 3-blade
 # prop at 2:1 beats 75 Hz (each plane its own).
 loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 rpm 3000
 voice noise                 # the exhaust bark, muffled by the turbine

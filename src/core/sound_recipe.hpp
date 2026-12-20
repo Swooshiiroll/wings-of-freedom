@@ -22,6 +22,11 @@ namespace wof {
 //                              plays the loop itself until it's stopped)
 //   loop                       a continuous sound (an engine, the wind), synthesized as it plays
 //                              for as long as the game wants it; without it, a one-shot
+//   kind engines               its type (#407; design/sound.md, Type volumes): which of Options >
+//                              Audio's type volumes it follows on top of Effects, wherever it
+//                              plays (the game, the sound board): engines, guns, explosions or
+//                              wind-cues. Without it, Effects alone (the test sounds). The synth
+//                              never reads it, so it changes no sample
 //
 //   voice square               a voice: square, triangle, saw, sine or noise. The lines after it,
 //                              up to the next voice, set it (at most kMaxRecipeVoices voices)
@@ -106,6 +111,15 @@ inline constexpr int kWaves = 5;
 // The word each wave is written with in a recipe.
 [[nodiscard]] const char* wave_word(Wave w) noexcept;
 
+// A sound's type (#407; design/sound.md, Type volumes): the type volume it plays at, on top of
+// Effects (core/mixer.hpp). None: Effects alone. In this order, the type volumes' (Volume).
+enum class SoundKind : std::uint8_t { None, Engines, Guns, Explosions, WindCues };
+inline constexpr int kSoundKinds = 5; // None too
+
+// The word each type is written with on a recipe's `kind` line ("engines", ..., "wind-cues");
+// None's is "none", which a recipe never writes (it leaves the line out).
+[[nodiscard]] const char* kind_word(SoundKind k) noexcept;
+
 // A value that moves in a straight line from `from` to `to` over `over` samples from its voice's
 // start, then holds `to`. A value that doesn't move has `to` equal to `from` and `over` 0.
 struct Slide {
@@ -160,7 +174,8 @@ struct Recipe {
     bool loop = false;
     std::int32_t rpm = 0;  // the rpm it's written at; 0: none given (kDefaultRecipeRpm)
     std::int32_t idle = 0; // a jet's idle share of its full pitch (Q16); 0: a piston's 500-3000
-    std::vector<RecipeVoice> voices; // at most kMaxRecipeVoices
+    SoundKind kind = SoundKind::None; // its type volume; None: Effects alone
+    std::vector<RecipeVoice> voices;  // at most kMaxRecipeVoices
 
     friend bool operator==(const Recipe&, const Recipe&) = default;
 };

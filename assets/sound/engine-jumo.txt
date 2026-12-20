@@ -4,6 +4,7 @@ sound 1
 # faint two-speed supercharger; the Bf 109B's 2-blade prop at 0.645 beats 58 Hz (the Stuka's
 # 3-blade at 0.595, 77 Hz: each plane its own).
 loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 rpm 2700
 voice noise                 # the exhaust bark

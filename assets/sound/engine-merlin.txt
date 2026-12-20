@@ -6,6 +6,7 @@ sound 1
 # supercharger's whine high up, and the uneven after-firing crackle (Bennett 2021). The game plays
 # it at the throttle's rpm share, times each engine's rated rpm over 3,000.
 loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 rpm 3000
 voice noise                 # the exhaust bark: a swell of noise on every firing stroke

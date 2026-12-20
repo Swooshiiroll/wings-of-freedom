@@ -28,6 +28,14 @@ void EngineSounds::read_recipes(const SoundLibrary& library) {
         if (recipes_.recipe[k] == nullptr || !(kept_[k] == e->parse.recipe)) {
             kept_[k] = e->parse.recipe;
             ++recipes_.generation[k];
+            // Engines play at the Engines volume by their recipe's `kind engines` (#407, Type
+            // volumes); one without it (an old custom copy) follows Effects alone, said as read.
+            if (e->parse.recipe.kind != SoundKind::Engines) {
+                SDL_Log("sound: %s has no \"kind engines\" line; it plays at %s", e->name.c_str(),
+                        e->parse.recipe.kind == SoundKind::None
+                            ? "Effects alone, not the Engines volume"
+                            : "another type's volume, not the Engines volume");
+            }
         }
         recipes_.recipe[k] = &kept_[k];
     }

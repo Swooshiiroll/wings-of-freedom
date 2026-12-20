@@ -62,6 +62,24 @@ std::string upper(std::string_view s) {
     return out;
 }
 
+// A sound's type as the board says it (#407), with its volume, which it plays at on top of
+// Effects as in the game: "TYPE: ENGINES, VOLUME 80"; none, "TYPE: NONE, EFFECTS ALONE".
+std::string type_line(SoundKind kind, const Settings& s) {
+    switch (kind) {
+    case SoundKind::Engines:
+        return "TYPE: ENGINES, VOLUME " + std::to_string(s.engines_volume);
+    case SoundKind::Guns:
+        return "TYPE: GUNS, VOLUME " + std::to_string(s.guns_volume);
+    case SoundKind::Explosions:
+        return "TYPE: EXPLOSIONS, VOLUME " + std::to_string(s.explosions_volume);
+    case SoundKind::WindCues:
+        return "TYPE: WIND & CUES, VOLUME " + std::to_string(s.wind_cues_volume);
+    case SoundKind::None:
+        break;
+    }
+    return "TYPE: NONE, EFFECTS ALONE";
+}
+
 // The engine a board entry plays as: its plane with that engine step fitted.
 EngineSound sound_of(const EngineEntry& x) {
     return engine_sound(x.plane, outfit_with(FitPart::Engine, x.step));
@@ -526,6 +544,9 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     note("MASTER " + std::to_string(s.master_volume) + "  EFFECTS " +
              std::to_string(s.effects_volume) + "  MUSIC " + std::to_string(s.music_volume),
          ui::kDim);
+    if (e != nullptr && e->ok()) {
+        note(type_line(e->parse.recipe.kind, s), ui::kDim); // the type volume it plays at too
+    }
     note(std::string("QUIET IN BACKGROUND: ") + (s.quiet_in_background ? "ON" : "OFF"), ui::kDim);
     if (!has_audio) {
         note("NO AUDIO DEVICE OPEN: NOTHING PLAYS", ui::kWarn);

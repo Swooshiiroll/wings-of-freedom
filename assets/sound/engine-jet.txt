@@ -6,6 +6,7 @@ sound 1
 # (owner, 2026-12-19), so the game plays it from `idle` at idle throttle to 1 at full, not on the
 # pistons' rev counter. No `rpm` line: every F119 plays it as written.
 loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 idle 0.6                    # a turbofan's idle spool share (not confirmed for the F119)
 voice noise                 # the low rumble

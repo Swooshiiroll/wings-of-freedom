@@ -181,6 +181,7 @@ void Audio::Engine::run(const Command& c) noexcept {
         }
         PlayOptions how = c.how;
         how.owner = bank;
+        how.kind = s.recipe.kind; // its type volume: the recipe's (#407)
         const VoiceId id = s.loop ? mixer.play_continuous(s.recipe, c.params, how)
                                   : mixer.play(s.samples.data(), static_cast<int>(s.samples.size()),
                                                c.params, how);
@@ -203,6 +204,12 @@ void Audio::Engine::run(const Command& c) noexcept {
         mixer.set_volume(Volume::Master, c.values[0]);
         mixer.set_volume(Volume::Effects, c.values[1]);
         mixer.set_volume(Volume::Music, c.values[2]);
+        break;
+    case Command::Kind::TypeVolumes:
+        mixer.set_volume(Volume::Engines, c.values[0]);
+        mixer.set_volume(Volume::Guns, c.values[1]);
+        mixer.set_volume(Volume::Explosions, c.values[2]);
+        mixer.set_volume(Volume::WindCues, c.values[3]);
         break;
     case Command::Kind::Mute:
         mixer.set_muted(c.flag);
@@ -442,7 +449,14 @@ void Audio::stop_all() {
 void Audio::set_volumes(int master, int effects, int music) {
     Command c;
     c.kind = Command::Kind::Volumes;
-    c.values = {master, effects, music};
+    c.values = {master, effects, music, 0};
+    send(c);
+}
+
+void Audio::set_type_volumes(int engines, int guns, int explosions, int wind_cues) {
+    Command c;
+    c.kind = Command::Kind::TypeVolumes;
+    c.values = {engines, guns, explosions, wind_cues};
     send(c);
 }
 

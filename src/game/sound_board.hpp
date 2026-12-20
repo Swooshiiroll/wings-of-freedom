@@ -31,9 +31,10 @@ namespace wof::game {
 // own_engine, or SIMULATION's loud engine from that plane's cockpit, sim_own_engine), so C
 // compares the two; as written it plays at full loudness. F flies it past in open air in ARCADE,
 // and in SIMULATION heard through that plane's cockpit (core/sound_space.hpp, outside_muffle).
-// It follows the Master, Effects and Music volumes and Quiet in Background (main.cpp sends them to
-// the audio every frame they change, board open or not), and plays even with Mute on ("MUTED IN
-// GAME" shows).
+// It follows the Master, Effects and Music volumes, the type volumes (#407: a sound plays at its
+// recipe's type's, as in the game; the panel says which) and Quiet in Background (main.cpp sends
+// them to the audio every frame they change, board open or not), and plays even with Mute on
+// ("MUTED IN GAME" shows).
 //
 // `audio` is null in a shot (--sound-board --shot): it only draws.
 class SoundBoard {

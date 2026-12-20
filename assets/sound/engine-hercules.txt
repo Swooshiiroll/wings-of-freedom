@@ -5,6 +5,7 @@ sound 1
 # of the engine"); a 3-blade Rotol prop at 0.44 beats 62 Hz. In the game the twin's two engines
 # play a little apart, so they beat.
 loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 rpm 2800
 voice noise                 # the exhaust: a smooth, dark bark

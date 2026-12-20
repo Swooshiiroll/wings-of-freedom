@@ -4,6 +4,7 @@ sound 1
 # through individual stubs (a sharper bark and more crackle), with a second supercharger stage and
 # its intercooler whining over the first, and a 4-blade prop: 95 Hz at 0.477 (each plane its own).
 loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 rpm 3000
 voice noise                 # the exhaust bark: six stubs a side, each its own swell

@@ -4,6 +4,7 @@ sound 1
 # at 85, and a heavy 2-blade prop turning at engine speed on the fighters (direct drive), 57 Hz
 # (the Do 23's geared one its own). No whine at all.
 loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 rpm 1700
 voice noise                 # the exhaust bark: big, slow, deep

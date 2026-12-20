@@ -5,6 +5,7 @@ sound 1
 # broadband roar of the Paine Field run); and the 12-blade cooling fan geared 1.72 to the crank,
 # whining 929 Hz, as no other engine here does. A 3-blade VDM prop at 0.543 beats 73 Hz.
 loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 rpm 2700
 voice noise                 # the exhaust bark, smoother than a V12's
