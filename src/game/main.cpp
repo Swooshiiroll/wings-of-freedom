@@ -1656,7 +1656,8 @@ void draw_height_aid(SDL_Renderer* r, const ViewXf& xf, const Body& b, const Che
         // A pixel clear of the bracket's side.
         const float tip = std::round(at.x + sx * half) + sx * 2.0f;
         if (mark.level) {
-            const SDL_FRect bar{sx < 0.0f ? tip - 3.0f : tip, cy, 4.0f, 1.0f};
+            // 2 px thick, to show up better (owner, 2026-12-20, #415; it was 1).
+            const SDL_FRect bar{sx < 0.0f ? tip - 3.0f : tip, cy, 4.0f, 2.0f};
             SDL_RenderFillRect(r, &bar);
             continue;
         }
