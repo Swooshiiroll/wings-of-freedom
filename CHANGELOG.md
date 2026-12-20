@@ -76,9 +76,9 @@ them under its version (see CLAUDE.md, "Releasing").
   a second. The tachometer reads each engine's revs as a share of its own rated rpm, rated at
   the last tick on every plane (`tach_angle` replaces `rpm_angle`), and the needle wag and
   cockpit damage's stuck tach follow them. **Steps 1-2:** the spec's Validation measures in
-  `--sound-sheet` and `--ref-sheet` (`--ref-cylinders N` for the comb); the spec-file format (`core/engine_spec`,
-  mistakes by line, `like` and `custom/`) and the integer engine model (`core/engine_model`: crank
-  clock with wander, the real firing order with per-cylinder trim and jitter, exhaust pulses and
+  `--sound-sheet` and `--ref-sheet` (`--ref-cylinders N` for the comb); the spec-file format
+  (`core/engine_spec`, mistakes by line, `like` and `custom/`) and the integer engine model
+  (`core/engine_model`: crank clock with wander, the real firing order with per-cylinder trim and jitter, exhaust pulses and
   the stubs' ring, flow noise, afterfire, the prop's blade-pass, a whine only with vanes; no
   allocation, 6.8 KB and about 0.3% of a core per engine); `assets/sound/engines/merlin-66.txt`
   and `merlin-iii.txt`, rendered by the sheet at idle, cruise, full, a ground run-up and a
