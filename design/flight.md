@@ -344,7 +344,7 @@ becomes a game rule with only those two: the enemy's Auto-aim goes; `bots_and_ru
 
 You judge other planes' heights from their **shadows**, and, with the Targeting Aid on, from its
 **height chevrons** (#394, owner 2026-12-18; `dashboard.md`, The targeting gauge): a pair on
-each plane in your guns' reach marking where you are against it, flat red bars when you're
+every plane in view, near or far (#418), marking where you are against it, flat red bars when you're
 inside your height rule's margin. It was shadows only, with no height markers, until then.
 
 Under auto-aim, a round's climb is set when it's fired, toward the nearest plane or drone in the

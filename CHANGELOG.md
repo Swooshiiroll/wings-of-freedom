@@ -20,6 +20,12 @@ them under its version (see CLAUDE.md, "Releasing").
   not 1 (owner: "Make the bar a little thicker"; every level bar, friendlies' too). Off-level
   chevrons stay white, friendlies' stay in their own colours, and the bracket keeps its amber
   while auto-targeting holds (`core/height_aid`, `game/main.cpp` `draw_height_aid`).
+- **Height chevrons on every plane in view** (#418; owner, 2026-12-20, "make the altitude always
+  visible"). They were only on planes, and drones, within your guns' reach. Now every enemy,
+  escort, flying teammate and practice drone gets them, near or far, and the bars turn red when
+  you're level at any range (owner). They're still part of the Targeting Aid, hidden with it off.
+  `height_aid_sides` drops its reach check (and its `Rules`), and `drone_in_reach` becomes
+  `drone_aided` (any drone).
 
 ## [0.1.1-1] - 2026-12-19
 
