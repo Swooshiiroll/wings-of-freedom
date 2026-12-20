@@ -650,7 +650,7 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     }
 }
 
-int save_ref_sheet(const char* dir, double from_s, double len_s, double mark_hz) {
+int save_ref_sheet(const char* dir, double from_s, double len_s, double mark_hz, int cylinders) {
     int count = 0;
     char** found = SDL_GlobDirectory(dir, "*.wav", SDL_GLOB_CASEINSENSITIVE, &count);
     if (found == nullptr) {
@@ -712,6 +712,10 @@ int save_ref_sheet(const char* dir, double from_s, double len_s, double mark_hz)
                                 "recording " + span + " of " +
                                     fixed(static_cast<double>(total) / kRate, 3) + " s") +
                    "\n";
+        // The engine measures, the firing line looked for near the marked frequency (else the
+        // pulse): the same code measures a render on the sound sheet.
+        numbers += measures_lines(
+            engine_measures(stretch, mark_hz > 0.0 ? mark_hz : n.pulse_hz, cylinders));
         std::string title = name;
         std::transform(title.begin(), title.end(), title.begin(), [](char c) {
             return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;

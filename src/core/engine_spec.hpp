@@ -1,0 +1,170 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/sound_recipe.hpp"
+
+namespace wof {
+
+// An engine variant's spec file (#419; design/sound_engine_model.md, The spec files):
+// assets/sound/engines/<variant>.txt, the real engine the engine model (core/engine_model.hpp)
+// sounds from. Pure: the front end reads the file (a custom/sound/engines/ one of the same name
+// first) and hands its text here. Numbers are read with integer maths only, so every compiler reads
+// a file the same way and the model's golden hashes hold.
+//
+// One setting a line; '#' starts a comment; blank lines and indentation don't matter. Numbers are
+// decimals, signed where a range goes below 0 (dB). Every mistake is listed with its line, and a
+// file with any plays its family's recipe instead (decided 2).
+//
+//   like merlin-61             start from another variant's file, then change a line or two: each
+//                              key given here replaces what it had (the first `formant` line here
+//                              replaces its formants; the ones after it add). The first setting,
+//                              if any; at most kMaxLikeDepth files deep
+//   name MERLIN 66             as the sound board shows it (1-24 letters, digits, spaces, - . / (
+//   )) layout vee 12 60           vee or inverted-vee CYLINDERS BANK-ANGLE (2-24, even; 15-180
+//                              degrees), radial ROWS CYLINDERS (1-4; 3-24), h CYLINDERS (16 or 24)
+//   order 1A 6B 4A 3B ...      the firing order, one event a word, every cylinder once: on a vee
+//                              a number and its bank (A or B, L or R: 1A), or 1 to CYLINDERS (the
+//                              first half one bank); on a radial 1 to CYLINDERS; an h's events fire
+//                              two cylinders at once, T (top crankshaft) or B and 1 to half its
+//                              cylinders: T1/B6
+//   angles 0 60 120 ...        optional: each event's crank angle (0 up to 720, rising, 0.001
+//                              degree steps); without it the events are even (720 / events apart)
+//   rpm idle 600               its idle rpm (200-1500)
+//   supercharger 2 gears 5.79 7.06 vanes 16 15 level -28
+//                              STAGES (1-2), its speeds' GEARS (1 or 2 ratios, 1-15: it whines in
+//                              the highest, decided 25), optional `vanes` (one count a stage, 3-40;
+//                              without it, no whine: decided 17, 24) and `level` (dB, -60 to 0, at
+//                              full load; -30 without it)
+//   outlets stubs 6 side spacing 0.15 from 0.6 height 0.3
+//                              where the exhaust leaves: `stubs` (one cylinder each, a bank's
+//                              cylinders a side: 6 on a V12) or `pairs` (two neighbours each,
+//                              1-2, 3-4, 5-6: 3 a side on a V12); a vee's only for now. Its places
+//                              (metres): `spacing` between outlets (0.05-1), the first `from` the
+//                              prop (0-5) and `height` above the crank (-1 to 1; below on an
+//                              inverted vee)
+//   pulse rise 0.3 decay 1.2 dip 0.4
+//                              each firing's exhaust pulse at full load and rated rpm: its rise and
+//                              decay (ms, 0.05-2 and 0.2-8) and its negative dip after (0.05-1 of
+//                              the spike: as wide as it needs to bring the flow back to nothing)
+//   stub 0.12 q 2 level -6     optional: the stubs' quarter-wave ring (metres, 0.03-1: hot gas at
+//                              600 m/s, so 0.12 m rings at 1,250 Hz), its Q (0.3-20; 2) and level
+//                              (dB, -40 to 12; -6)
+//   formant 220 2 -4           a resonance of the outlets (Hz 20-8000, Q 0.3-20, dB -40 to 12);
+//                              up to kMaxFormants of them
+//   direct -6                  optional: the pulse heard straight, beside its resonances (dB, -40
+//                              to 12; 0)
+//   flow 0.4                   the turbulent noise each pulse carries (0-1 of the pulse; 0)
+//   jitter 0.25 timing 0.12 wander 0.03 1.0
+//                              each firing's size spread (0-1 of it: its standard deviation),
+//                              its timing's (0-0.4 of a firing interval), and the rpm's slow
+//                              wander (0-0.1 of it, standard deviation) and how often it moves
+//                              (0.1-5 Hz). Any of the three parts, `jitter` with the size first
+//   trim 0 -1 1 0 ...          each event's fixed size (dB, -12 to 12), one for each word of
+//                              `order`, in its order (0 each without it)
+//   afterfire 0.3 rate 4 for 1.5   the pops after a throttle chop and in a dive with the throttle
+//                              back (decided 5): their size (0-1 of a full-load pulse x 3), how
+//                              often (1-20 a second; 4) and how long after a chop (0.2-5 s; 1.5)
+//   highcut 8000               optional: the whole sound through two 12 dB low-passes there (Hz,
+//                              100-20000), as a recipe's `highcut`
+//
+// Not built yet, so a mistake for now, naming the build step that brings it: `fan`, `turbo`,
+// `pipe`, `valves`, `gear`, `cockpit`, and outlets `groups`, `ring`, `shroud` and `turbo`
+// (design/sound_engine_model.md, Build plan).
+
+inline constexpr int kMaxCylinders = 24;
+inline constexpr int kMaxEngineEvents = 24;
+inline constexpr int kMaxFormants = 4;
+inline constexpr int kMaxStages = 2;
+inline constexpr int kMaxLikeDepth = 4;
+inline constexpr std::size_t kMaxEngineName = 24;
+
+enum class EngineLayout : std::uint8_t { Vee, InvertedVee, Radial, H };
+enum class OutletKind : std::uint8_t { Stubs, Pairs };
+
+// A resonance: its centre (milli-Hz), Q (Q16) and level (hundredths of a dB).
+struct Formant {
+    std::int32_t mhz = 0;
+    std::int32_t q = kUnity;
+    std::int32_t level_cdb = 0;
+
+    friend constexpr bool operator==(const Formant&, const Formant&) = default;
+};
+
+// A spec file read: plain numbers in integer units.
+struct EngineSpec {
+    std::string name;
+    EngineLayout layout = EngineLayout::Vee;
+    int cylinders = 0;
+    int bank_angle = 0; // degrees (a vee)
+    int rows = 0;       // a radial's
+    // The firing events in order: each fires one cylinder, or two (an h's pairs; -1 none).
+    int events = 0;
+    std::array<std::array<std::int8_t, 2>, kMaxEngineEvents> event_cylinders{};
+    // Each event's crank angle, thousandths of a degree of the 720-degree cycle.
+    std::array<std::int32_t, kMaxEngineEvents> event_angle{};
+    bool even = true; // no `angles` line: 720 / events apart
+    // Each cylinder's bank (0 or 1: A or L, B or R, a vee's first half; an h's T and B) and its
+    // place along it (1 up).
+    std::array<std::int8_t, kMaxCylinders> bank{};
+    std::array<std::int8_t, kMaxCylinders> place{};
+    std::int32_t idle_rpm = 0;
+    // The supercharger: stages (0: none), its speeds' gears (Q16), vanes a stage (0: no whine),
+    // level (hundredths of a dB).
+    int stages = 0;
+    int gear_count = 0;
+    std::array<std::int32_t, 2> gears{};
+    std::array<std::int32_t, kMaxStages> vanes{};
+    std::int32_t super_level_cdb = -3000;
+    // The outlets: how many a side, their places (millimetres).
+    OutletKind outlets = OutletKind::Stubs;
+    int outlet_count = 0;
+    std::int32_t outlet_spacing_mm = 0;
+    std::int32_t outlet_from_mm = 0;
+    std::int32_t outlet_height_mm = 0;
+    // The pulse (microseconds; the dip Q16).
+    std::int32_t rise_us = 0;
+    std::int32_t decay_us = 0;
+    std::int32_t dip = 0;
+    std::int32_t stub_mm = 0; // 0: no stub ring
+    std::int32_t stub_q = 2 * kUnity;
+    std::int32_t stub_level_cdb = -600;
+    int formant_count = 0;
+    std::array<Formant, kMaxFormants> formants{};
+    std::int32_t direct_cdb = 0;
+    std::int32_t flow = 0;       // Q16
+    std::int32_t jitter = 0;     // Q16
+    std::int32_t timing = 0;     // Q16, of a firing interval
+    std::int32_t wander = 0;     // Q16, of the rpm
+    std::int32_t wander_mhz = 0; // how often, milli-Hz
+    std::array<std::int32_t, kMaxEngineEvents> trim_cdb{};
+    std::int32_t afterfire = 0; // Q16
+    std::int32_t afterfire_mhz = 4000;
+    std::int32_t afterfire_ms = 1500;
+    std::int32_t highcut_mhz = 0; // 0: none
+
+    friend bool operator==(const EngineSpec&, const EngineSpec&) = default;
+};
+
+struct EngineSpecParse {
+    EngineSpec spec;
+    std::vector<RecipeError> errors; // every mistake found, in line order
+    [[nodiscard]] bool ok() const noexcept { return errors.empty(); }
+};
+
+// Where `like` finds another variant's file: its text, or nothing if there's no such file. The
+// front end's reads custom/sound/engines/ then assets/sound/engines/; a test's, a table.
+using EngineSpecSource = std::function<std::optional<std::string>(std::string_view variant)>;
+
+// Reads a spec file's text. Every mistake is listed with its line; a `like` whose file is missing
+// or has mistakes is one at its line.
+[[nodiscard]] EngineSpecParse parse_engine_spec(std::string_view text,
+                                                const EngineSpecSource& source = {});
+
+} // namespace wof

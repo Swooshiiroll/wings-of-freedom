@@ -1,0 +1,182 @@
+#include "game/engine_sheet.hpp"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/engine_model.hpp"
+#include "core/engine_sound.hpp"
+#include "core/engine_spec.hpp"
+#include "core/planes.hpp"
+#include "core/sound_sheet.hpp"
+#include "game/asset_path.hpp"
+
+namespace wof::game {
+namespace {
+
+// The variants the sheet renders, each as a plane and engine step of the game's table (its rated
+// rpm, blades and reduction), with its prop's diameter: the table gains those in step 4 (decided
+// 9). 3.28 m is the Spitfire I's (design/sound_engine_model.md, Props and tip speed, nc); the
+// Spitfire IX's four-blade Rotol is taken as the same until its own is found.
+struct SheetEngine {
+    const char* variant;
+    PlaneId plane;
+    int step;
+    int prop_mm;
+};
+constexpr std::array<SheetEngine, 2> kSheetEngines{{
+    {"merlin-iii", PlaneId::Spitfire1, 0, 3280},
+    {"merlin-66", PlaneId::Spitfire9, 1, 3280},
+}};
+
+// What each is rendered at (design/sound_engine_model.md, The sheet's renders): its rpm (0: the
+// spec's idle; -1: the row's rated), load and airspeed; the chop goes to no load halfway through.
+struct SheetCondition {
+    const char* name;
+    const char* says;
+    int rpm;
+    double load;
+    int airspeed; // m/s
+    bool chop;
+};
+constexpr std::array<SheetCondition, 5> kConditions{{
+    {"idle", "IDLE", 0, 0.0, 0, false},
+    {"cruise", "CRUISE", 2650, 0.5, 120, false},
+    {"full", "FULL", -1, 1.0, 150, false},
+    {"n1-2630", "N1'S RUN-UP", 2630, 0.45, 0, false},
+    {"chop", "FULL, CHOPPED AT 3 S", -1, 1.0, 150, true},
+}};
+
+constexpr int kRate = 48000;
+constexpr int kSettle = kRate / 4; // let go before each render
+constexpr int kSeconds = 6;
+constexpr int kFade = kRate / 50; // 20 ms each end of the WAV, so it doesn't click
+
+std::string fixed(double v, int places) {
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%.*f", places, v);
+    return buf;
+}
+
+std::string upper(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](char c) {
+        return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+    });
+    return s;
+}
+
+std::optional<std::string> read_text(const std::string& path) {
+    std::size_t size = 0;
+    void* data = SDL_LoadFile(path.c_str(), &size);
+    if (data == nullptr) {
+        return std::nullopt;
+    }
+    std::string text(static_cast<const char*>(data), size);
+    SDL_free(data);
+    return text;
+}
+
+bool save_picture(const Canvas& picture, const std::string& path) {
+    std::vector<Colour> pixels = picture.pixels();
+    SDL_Surface* s =
+        SDL_CreateSurfaceFrom(picture.width(), picture.height(), SDL_PIXELFORMAT_ARGB8888,
+                              pixels.data(), picture.width() * 4);
+    const bool ok = s != nullptr && SDL_SavePNG(s, path.c_str());
+    if (!ok) {
+        SDL_Log("saving %s failed: %s", path.c_str(), SDL_GetError());
+    }
+    SDL_DestroySurface(s);
+    return ok;
+}
+
+} // namespace
+
+int save_engine_models(const std::string& base, const std::string& folder, std::string& numbers) {
+    int result = 0;
+    const EngineSpecSource source = [&base](std::string_view variant) {
+        return read_text(asset_file(base, "sound/engines", std::string(variant) + ".txt"));
+    };
+    for (const SheetEngine& e : kSheetEngines) {
+        const std::string path = asset_file(base, "sound/engines", std::string(e.variant) + ".txt");
+        const std::optional<std::string> text = read_text(path);
+        const EngineEntry* entry = engine_entry(e.plane, e.step);
+        if (!text || entry == nullptr) {
+            std::fprintf(stderr, "%s: can't read it\n", path.c_str());
+            numbers +=
+                std::string("model-") + e.variant + "  NOT RENDERED: can't read " + path + "\n";
+            result = 1;
+            continue;
+        }
+        const EngineSpecParse parse = parse_engine_spec(*text, source);
+        if (!parse.ok()) {
+            for (const RecipeError& err : parse.errors) {
+                std::fprintf(stderr, "%s:%d: %s\n", path.c_str(), err.line, err.message.c_str());
+            }
+            numbers +=
+                std::string("model-") + e.variant + "  MISTAKES, not rendered (" + path + ")\n";
+            result = 1;
+            continue;
+        }
+        const EngineSpec& spec = parse.spec;
+        const EngineRow row{entry->sound.rpm, entry->sound.blades, entry->sound.reduction,
+                            e.prop_mm};
+        const EngineBuild build = build_engine(spec, row);
+        const std::uint32_t seed = engine_seed(e.variant, 0, 0);
+        for (const SheetCondition& c : kConditions) {
+            const int rpm = c.rpm == 0 ? spec.idle_rpm : c.rpm < 0 ? row.rated_rpm : c.rpm;
+            const EngineInputs in{rpm * kUnity, static_cast<std::int32_t>(c.load * kUnity), 0,
+                                  c.airspeed};
+            EngineInputs chopped = in;
+            chopped.load = 0;
+            const int count = kSeconds * kRate;
+            const std::uint64_t t0 = SDL_GetPerformanceCounter();
+            std::vector<std::int16_t> samples =
+                render_engine(build, seed, in, count, kSettle, c.chop ? count / 2 : -1, chopped);
+            const double took = static_cast<double>(SDL_GetPerformanceCounter() - t0) /
+                                static_cast<double>(SDL_GetPerformanceFrequency());
+            const double share = 100.0 * took / (kSeconds + static_cast<double>(kSettle) / kRate);
+            const std::string name = std::string("model-") + e.variant + "-" + c.name;
+            const double firing = rpm * spec.events / 120.0;
+            const SoundNumbers n = sound_numbers(samples);
+            const std::string kind = "engine model " + std::to_string(rpm) + " rpm, load " +
+                                     fixed(c.load, 2) + ", " + std::to_string(c.airspeed) + " m/s" +
+                                     (c.chop ? ", load 0 from 3 s" : "") + ", firing " +
+                                     fixed(firing, 1) + " Hz";
+            numbers +=
+                numbers_line(name, n, kind) + "  render " + fixed(share, 3) + "% of a core\n";
+            numbers += measures_lines(engine_measures(samples, firing, spec.events));
+            SDL_Log("%s: rendered at %.3f%% of a core", name.c_str(), share);
+            // The WAV fades in and out over 20 ms so it plays without a click; the numbers and
+            // picture are of the render as it is.
+            const Canvas picture =
+                sound_picture(upper(spec.name) + "  (" + c.says + ", " + std::to_string(rpm) +
+                                  " RPM, LOAD " + fixed(c.load, 2) + ")",
+                              samples, n, firing);
+            for (int i = 0; i < kFade && i < count; ++i) {
+                const auto k = static_cast<std::size_t>(i);
+                const auto j = static_cast<std::size_t>(count - 1 - i);
+                samples[k] = static_cast<std::int16_t>(samples[k] * i / kFade);
+                samples[j] = static_cast<std::int16_t>(samples[j] * i / kFade);
+            }
+            const std::vector<std::uint8_t> wav = wav_bytes(samples);
+            const std::string wav_path = folder + name + ".wav";
+            if (!SDL_SaveFile(wav_path.c_str(), wav.data(), wav.size())) {
+                SDL_Log("saving %s failed: %s", wav_path.c_str(), SDL_GetError());
+                result = 1;
+            }
+            if (!save_picture(picture, folder + name + ".png")) {
+                result = 1;
+            }
+        }
+    }
+    return result;
+}
+
+} // namespace wof::game

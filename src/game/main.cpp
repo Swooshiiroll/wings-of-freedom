@@ -116,7 +116,10 @@
 //                     recording to match a recipe against) as NAME.png like the sound sheet's,
 //                     with numbers.txt, and exit; --ref-from S and --ref-len S picture a stretch
 //                     of each, --ref-mark HZ marks a frequency and its multiples (design/sound.md,
-//                     The sound board, --ref-sheet); needs no window and plays nothing
+//                     The sound board, --ref-sheet); needs no window and plays nothing. Its
+//                     numbers.txt has the engine measures (design/sound_engine_model.md,
+//                     Validation): the firing line looked for near --ref-mark (else the pulse),
+//                     and with --ref-cylinders N (firing events a cycle) the comb
 //     --nation us|de|uk  skip the nation screen
 //     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a, p40b,
 //                     p40e, f4f4, p38f (US), ar65, he51b, bf109b, bf109e3, bf110c, bf109f4,
@@ -222,6 +225,7 @@
 #include "game/bomb_sprites.hpp"
 #include "game/dashboard_view.hpp"
 #include "game/effects.hpp"
+#include "game/engine_sheet.hpp"
 #include "game/engine_sounds.hpp"
 #include "game/front_view.hpp"
 #include "game/game_dir.hpp"
@@ -370,7 +374,8 @@ struct Options {
     float ref_from = 0.0f;                // --ref-from S
     float ref_len = 0.0f;                 // --ref-len S (0: to the end)
     float ref_mark = 0.0f;                // --ref-mark HZ (0: none)
-    bool has_ref_options = false;         // any of the three
+    int ref_cylinders = 0;                // --ref-cylinders N (0: no comb)
+    bool has_ref_options = false;         // any of the four
     bool sound_board = false;             // --sound-board: start on the sound board
     const char* board_sound = nullptr;    // --board-sound NAME: the board's sound, picked
     const char* board_as = nullptr;       // --board-as ID[:STEP]: its engine as that plane
@@ -511,6 +516,13 @@ int parse_options(int argc, char** argv, Options& out) {
             if (!parse_number(argv[++i], out.ref_mark) || out.ref_mark < 1.0f ||
                 out.ref_mark > 20000.0f) {
                 std::fprintf(stderr, "--ref-mark takes Hz, 1-20000\n");
+                return 2;
+            }
+            out.has_ref_options = true;
+        } else if (std::strcmp(argv[i], "--ref-cylinders") == 0 && has_value) {
+            if (!parse_int(argv[++i], out.ref_cylinders) || out.ref_cylinders < 1 ||
+                out.ref_cylinders > 24) {
+                std::fprintf(stderr, "--ref-cylinders takes firing events a cycle, 1-24\n");
                 return 2;
             }
             out.has_ref_options = true;
@@ -916,14 +928,16 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--sound-board [--board-sound NAME [--board-as ID[:STEP] "
                          "[--board-mode arcade|simulation]]]] "
                          "[--sound-sheet DIR] "
-                         "[--ref-sheet DIR [--ref-from S] [--ref-len S] [--ref-mark HZ]] "
+                         "[--ref-sheet DIR [--ref-from S] [--ref-len S] [--ref-mark HZ] "
+                         "[--ref-cylinders N]] "
                          "[--game-dir DIR] "
                          "[--version]\n");
             return 2;
         }
     }
     if (out.has_ref_options && out.ref_sheet == nullptr) {
-        std::fprintf(stderr, "--ref-from, --ref-len and --ref-mark go with --ref-sheet DIR\n");
+        std::fprintf(stderr, "--ref-from, --ref-len, --ref-mark and --ref-cylinders go with "
+                             "--ref-sheet DIR\n");
         return 2;
     }
     // The board's sound and plane (#407) only open the sound board: never quietly ignored.
@@ -1234,8 +1248,9 @@ int save_crash_sheet(const char* out_path) {
 
 // --sound-sheet: renders every recipe beside the game (assets/sound/, custom/sound/ taking a
 // name's place) into `dir`: NAME.wav, NAME.png (its waveform and spectrum) and numbers.txt, a line
-// for each (core/sound_sheet.hpp). Plays nothing. A recipe with mistakes is listed by line and
-// left out. 0 if every recipe was good and every file saved, as the process's exit code.
+// for each (core/sound_sheet.hpp), then the engine model's renders (game/engine_sheet.hpp, #419).
+// Plays nothing. A recipe or engine spec with mistakes is listed by line and left out. 0 if every
+// recipe and spec was good and every file saved, as the process's exit code.
 int save_sound_sheet(const char* dir) {
     const char* base = SDL_GetBasePath();
     game::SoundLibrary library(base != nullptr ? base : "");
@@ -1262,6 +1277,11 @@ int save_sound_sheet(const char* dir) {
         const SoundNumbers n = sound_numbers(e.samples);
         numbers +=
             numbers_line(e.name, n, e.parse.recipe.loop) + (e.custom ? "  (custom)" : "") + "\n";
+        // A loop (an engine) gets the engine measures (#419), its firing line looked for near
+        // its pulse.
+        if (e.parse.recipe.loop) {
+            numbers += measures_lines(engine_measures(e.samples, n.pulse_hz, 0));
+        }
         const std::vector<std::uint8_t> wav = wav_bytes(e.samples);
         const std::string wav_path = folder + e.name + ".wav";
         if (!SDL_SaveFile(wav_path.c_str(), wav.data(), wav.size())) {
@@ -1284,6 +1304,11 @@ int save_sound_sheet(const char* dir) {
             result = 1;
         }
         SDL_DestroySurface(s);
+    }
+    // The engine model's renders (#419, step 2): the Merlins' specs at idle, cruise, full, N1's
+    // run-up and a chop.
+    if (game::save_engine_models(base != nullptr ? base : "", folder, numbers) != 0) {
+        result = 1;
     }
     const std::string numbers_path = folder + "numbers.txt";
     if (!SDL_SaveFile(numbers_path.c_str(), numbers.data(), numbers.size())) {
@@ -2493,7 +2518,8 @@ int main(int argc, char** argv) {
     }
     // Nor the reference recordings' pictures (design/sound.md, The sound board, --ref-sheet).
     if (opts.ref_sheet != nullptr) {
-        return game::save_ref_sheet(opts.ref_sheet, opts.ref_from, opts.ref_len, opts.ref_mark);
+        return game::save_ref_sheet(opts.ref_sheet, opts.ref_from, opts.ref_len, opts.ref_mark,
+                                    opts.ref_cylinders);
     }
     // The annotated map needs no window: draw it and stop.
     if (opts.layout_preview != nullptr) {

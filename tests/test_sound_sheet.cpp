@@ -384,3 +384,114 @@ TEST_CASE(
     CHECK(plain.at(x320 - 1, 886) == wave);
     CHECK(plain.at(x480, 886) != wave);
 }
+
+namespace {
+
+// A train of decaying bursts of a 1.5 kHz tone, one each `period` samples (each moved by `shift`
+// samples, its height `heights` in turn), `seconds` long: a firing note with nothing else.
+std::vector<std::int16_t> burst_train(double period, const std::vector<double>& heights,
+                                      double jitter, double seconds) {
+    constexpr double kPi = 3.14159265358979323846;
+    std::vector<std::int16_t> out(static_cast<std::size_t>(seconds * 48000.0));
+    std::vector<double> mix(out.size(), 0.0);
+    Lcg rng;
+    std::size_t k = 0;
+    for (double at = 0.0; at < static_cast<double>(out.size()); at += period, ++k) {
+        const double start = at + jitter * period * rng.next();
+        const double h = heights[k % heights.size()];
+        for (int i = 0; i < 160; ++i) {
+            const auto j = static_cast<std::ptrdiff_t>(start) + i;
+            if (j >= 0 && j < static_cast<std::ptrdiff_t>(mix.size())) {
+                mix[static_cast<std::size_t>(j)] +=
+                    h * std::exp(-i / 25.0) * std::sin(2.0 * kPi * 1500.0 * i / 48000.0);
+            }
+        }
+    }
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        out[i] = static_cast<std::int16_t>(std::lround(12000.0 * mix[i]));
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("The third octaves run from 20 Hz to 20 kHz, 1 kHz the 18th") {
+    CHECK(third_octave_hz(17) == doctest::Approx(1000.0));
+    CHECK(third_octave_hz(0) == doctest::Approx(19.84).epsilon(0.01));
+    CHECK(third_octave_hz(30) == doctest::Approx(20159.0).epsilon(0.01));
+}
+
+TEST_CASE("Engine measures: an even firing note stands out, steady, the same each firing") {
+    const std::vector<std::int16_t> s = burst_train(200.0, {1.0}, 0.0, 2.0); // 240 Hz
+    const EngineMeasures m = engine_measures(s, 245.0, 12);
+    CHECK(m.firing_hz == doctest::Approx(240.0).epsilon(0.005));
+    CHECK(m.pulse_db > 10.0);
+    CHECK(m.r_firing > 0.8);
+    CHECK(m.wander < 0.005);
+    CHECK(m.pulse_cv < 0.05);
+    CHECK(m.interval_sd < 0.05);
+    REQUIRE(m.comb.size() == 24);
+    // With nothing but the firing, the cycle's orders have no lines of their own.
+    CHECK(m.comb_mean < 3.0);
+    const std::string lines = measures_lines(m);
+    CHECK(lines.find("  measures: firing 240.0 Hz") == 0);
+    CHECK(lines.find("  spectrum: ") != std::string::npos);
+    CHECK(lines.find("  comb") != std::string::npos);
+    CHECK(lines.find("  bands (dB of the whole):") != std::string::npos);
+    // No guess, no envelope measures (not a number: unmeasured); no cylinders, no comb.
+    CHECK(std::isnan(engine_measures(s, 0.0, 0).firing_hz));
+    CHECK(measures_lines(engine_measures(s, 245.0, 0)).find("  comb") == std::string::npos);
+}
+
+TEST_CASE("Engine measures: each cylinder's own size shows as the fixed part and as a comb") {
+    // Three cylinders a cycle, one louder: the cycle (80 Hz) and its orders stand out.
+    const EngineMeasures m =
+        engine_measures(burst_train(200.0, {1.0, 0.5, 0.5}, 0.0, 2.0), 240.0, 3);
+    CHECK(m.cv_fixed > 0.2);
+    CHECK(m.cv_random < 0.05);
+    CHECK(m.r_cycle > m.r_firing);
+    REQUIRE(m.comb.size() == 6);
+    CHECK(m.comb[0] > 6.0); // the cycle's own line
+}
+
+TEST_CASE("Engine measures: random timing shows as the intervals' spread") {
+    const EngineMeasures steady = engine_measures(burst_train(200.0, {1.0}, 0.0, 2.0), 240.0, 12);
+    const EngineMeasures shaky = engine_measures(burst_train(200.0, {1.0}, 0.3, 2.0), 240.0, 12);
+    CHECK(shaky.interval_sd > steady.interval_sd + 0.1);
+    CHECK(shaky.pulse_db < steady.pulse_db);
+}
+
+TEST_CASE("Engine measures: noise is flat and noise-like, a sine is neither, a buzz is rough") {
+    constexpr double kPi = 3.14159265358979323846;
+    std::vector<std::int16_t> noise(96000);
+    std::vector<std::int16_t> buzz(96000);
+    std::vector<std::int16_t> sine(96000);
+    Lcg rng;
+    for (std::size_t i = 0; i < noise.size(); ++i) {
+        const double n = rng.next();
+        const double t = static_cast<double>(i) / 48000.0;
+        noise[i] = static_cast<std::int16_t>(std::lround(8000.0 * n));
+        // The same noise chopped right down 70 times a second.
+        buzz[i] = static_cast<std::int16_t>(
+            std::lround(8000.0 * n * (0.5 + 0.5 * std::cos(2.0 * kPi * 70.0 * t))));
+        sine[i] = static_cast<std::int16_t>(std::lround(8000.0 * std::sin(2.0 * kPi * 1000.0 * t)));
+    }
+    const EngineMeasures n = engine_measures(noise, 0.0, 0);
+    const EngineMeasures b = engine_measures(buzz, 0.0, 0);
+    const EngineMeasures s = engine_measures(sine, 0.0, 0);
+    CHECK(n.flat_low_db > -2.0);
+    CHECK(n.flat_high_db > -2.0);
+    CHECK(n.kurtosis == doctest::Approx(3.0).epsilon(0.15));
+    CHECK(n.centre_hz > 5000.0); // white: its centre high up
+    CHECK(s.kurtosis == doctest::Approx(1.5).epsilon(0.05));
+    CHECK(s.crest_db == doctest::Approx(3.0).epsilon(0.1));
+    CHECK(s.centre_hz == doctest::Approx(1000.0).epsilon(0.05));
+    CHECK(s.flat_high_db < -20.0);
+    // (From 1 kHz up: at 500 Hz a third octave is so narrow that noise beats in it by itself.)
+    for (std::size_t i = 1; i < 4; ++i) {
+        CAPTURE(i);
+        CHECK(b.roughness[i] > n.roughness[i] + 0.2);
+    }
+    // White noise has as much in each hertz: an octave up, 3 dB more.
+    CHECK(n.bands_db[20] - n.bands_db[17] == doctest::Approx(3.0).epsilon(0.5));
+}

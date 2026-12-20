@@ -6,7 +6,10 @@
 #include <complex>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
+#include <limits>
 #include <numbers>
+#include <utility>
 
 #include "core/colour.hpp"
 #include "core/pixel_font.hpp"
@@ -180,6 +183,178 @@ double median_of(const std::vector<double>& p, std::size_t from, std::size_t to,
     const auto middle = scratch.begin() + static_cast<std::ptrdiff_t>(scratch.size() / 2);
     std::nth_element(scratch.begin(), middle, scratch.end());
     return *middle;
+}
+
+// ---- The engine measures ----
+// Kept to the definitions of the scratch analysis behind design/sound_engine_model.md (its table
+// of recordings against pre.6), so the same window of the same recording gives its numbers.
+
+constexpr double kMeasureMaxSeconds = 30.0; // a longer stretch is measured over its start
+constexpr std::size_t kMeasureSpectrumN = 8192;
+constexpr std::size_t kMeasureEnvelopeN = 65536;
+constexpr double kNan = std::numeric_limits<double>::quiet_NaN();
+
+std::size_t pow2_at_least(std::size_t n) {
+    std::size_t m = 1;
+    while (m < n) {
+        m <<= 1u;
+    }
+    return m;
+}
+
+void inverse_fft(std::vector<std::complex<double>>& a) {
+    for (std::complex<double>& v : a) {
+        v = std::conj(v);
+    }
+    fft(a);
+    const auto n = static_cast<double>(a.size());
+    for (std::complex<double>& v : a) {
+        v = std::conj(v) / n;
+    }
+}
+
+// A periodic Hann window's weight at i of n.
+double hann_periodic(std::size_t i, std::size_t n) {
+    return 0.5 -
+           0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(n));
+}
+
+// The averaged power spectrum of x in frames of n (periodic Hann, half overlapping, whole frames
+// only); a stretch shorter than a frame is windowed over its own length and padded with silence.
+std::vector<double> psd(const std::vector<double>& x, std::size_t n) {
+    std::vector<double> acc(n / 2 + 1, 0.0);
+    std::vector<std::complex<double>> a(n);
+    std::vector<double> w(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        w[i] = hann_periodic(i, n);
+    }
+    int frames = 0;
+    for (std::size_t s = 0; s + n <= x.size(); s += n / 2) {
+        for (std::size_t i = 0; i < n; ++i) {
+            a[i] = x[s + i] * w[i];
+        }
+        fft(a);
+        for (std::size_t k = 0; k < acc.size(); ++k) {
+            acc[k] += std::norm(a[k]);
+        }
+        ++frames;
+    }
+    if (frames == 0) {
+        for (std::size_t i = 0; i < n; ++i) {
+            a[i] = i < x.size() ? x[i] * hann_periodic(i, x.size()) : 0.0;
+        }
+        fft(a);
+        for (std::size_t k = 0; k < acc.size(); ++k) {
+            acc[k] += std::norm(a[k]);
+        }
+        frames = 1;
+    }
+    for (double& v : acc) {
+        v /= frames;
+    }
+    return acc;
+}
+
+// x through a band-pass from lo to hi Hz (raised-cosine edges 10% wide), by a mask on its whole
+// spectrum; `envelope`: the size of the band's analytic signal (its loudness over time).
+std::vector<double> band(const std::vector<double>& x, double lo, double hi, bool envelope) {
+    if (x.empty()) {
+        return {};
+    }
+    const std::size_t n = pow2_at_least(x.size());
+    std::vector<std::complex<double>> a(n);
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        a[i] = x[i];
+    }
+    fft(a);
+    for (std::size_t k = 0; k < n; ++k) {
+        const std::size_t kk = k <= n / 2 ? k : n - k;
+        const double f = static_cast<double>(kk) * kRate / static_cast<double>(n);
+        double g = 0.0;
+        if (f >= lo && f <= hi) {
+            g = 1.0;
+        } else if (f < lo && f > lo * 0.9) {
+            g = 0.5 - 0.5 * std::cos(std::numbers::pi * (f - lo * 0.9) / (lo * 0.1));
+        } else if (f > hi && f < hi * 1.1) {
+            g = 0.5 + 0.5 * std::cos(std::numbers::pi * (f - hi) / (hi * 0.1));
+        }
+        if (envelope) {
+            if (k > n / 2) {
+                g = 0.0;
+            } else if (k > 0 && k < n / 2) {
+                g *= 2.0;
+            }
+        }
+        a[k] *= g;
+    }
+    inverse_fft(a);
+    std::vector<double> y(x.size());
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        y[i] = envelope ? std::abs(a[i]) : a[i].real();
+    }
+    return y;
+}
+
+double median_value(std::vector<double> v) {
+    if (v.empty()) {
+        return 1e-30;
+    }
+    std::sort(v.begin(), v.end());
+    return v[v.size() / 2];
+}
+
+double mean_of(const std::vector<double>& v) {
+    double sum = 0.0;
+    for (const double a : v) {
+        sum += a;
+    }
+    return v.empty() ? kNan : sum / static_cast<double>(v.size());
+}
+
+// The strongest bin within two of frequency f in spectrum s (bins d Hz apart).
+double peak_near(const std::vector<double>& s, double f, double d) {
+    const long k = std::lround(f / d);
+    double pk = 0.0;
+    for (long j = k - 2; j <= k + 2; ++j) {
+        if (j > 0 && j < static_cast<long>(s.size())) {
+            pk = std::max(pk, s[static_cast<std::size_t>(j)]);
+        }
+    }
+    return pk;
+}
+
+// How far the line at f stands above the median of its neighbourhood (8% of f each way, 6 Hz at
+// least, leaving out the three bins either side of it), dB.
+double line_db(const std::vector<double>& s, double f, double d) {
+    const long k = std::lround(f / d);
+    const double pk = peak_near(s, f, d);
+    std::vector<double> nb;
+    const double span = std::max(f * 0.08, 6.0);
+    const auto from = static_cast<long>((f - span) / d);
+    const auto to = static_cast<long>((f + span) / d);
+    for (long j = from; j <= to; ++j) {
+        if (j > 0 && j < static_cast<long>(s.size()) && std::abs(j - k) > 3) {
+            nb.push_back(s[static_cast<std::size_t>(j)]);
+        }
+    }
+    return 10.0 * std::log10(pk / median_value(std::move(nb)));
+}
+
+// v to `places`, never "-0"; "-" for what wasn't measured. `sign`: "+7" for 7.
+std::string measured(double v, int places, bool sign = false) {
+    if (!std::isfinite(v)) {
+        return "-";
+    }
+    if (std::abs(v) < 0.5 * std::pow(10.0, -places)) {
+        v = 0.0;
+    }
+    char buf[32];
+    std::snprintf(buf, sizeof buf, sign ? "%+.*f" : "%.*f", places, v);
+    return buf;
+}
+
+std::string signed_measured(double v, int places) {
+    return measured(v, places, true);
 }
 
 // ---- Drawing ----
@@ -577,6 +752,424 @@ std::string numbers_line(std::string_view name, const SoundNumbers& n, std::stri
                 ? "  pulse " + fixed(n.pulse_hz, 1) + " Hz (+" + fixed(n.pulse_db, 0) + " dB)"
                 : std::string("  pulse none");
     return line;
+}
+
+double third_octave_hz(int band_index) noexcept {
+    return 1000.0 * std::pow(2.0, static_cast<double>(band_index - 17) / 3.0);
+}
+
+EngineMeasures engine_measures(const std::vector<std::int16_t>& samples, double guess_hz,
+                               int cylinders) {
+    EngineMeasures m;
+    m.guess_hz = guess_hz;
+    m.cylinders = cylinders;
+    for (double* v :
+         {&m.firing_hz,   &m.pulse_db,     &m.r_firing,         &m.r_two,        &m.r_half,
+          &m.r_cycle,     &m.wander,       &m.pulse_cv,         &m.cv_fixed,     &m.cv_random,
+          &m.interval_sd, &m.comb_mean,    &m.comb_max,         &m.rms_db,       &m.centre_hz,
+          &m.above_2k_db, &m.above_4k_db,  &m.from_2k_to_5k_db, &m.below_150_db, &m.slope_db,
+          &m.flat_low_db, &m.flat_high_db, &m.crest_db,         &m.kurtosis}) {
+        *v = kNan;
+    }
+    m.roughness.fill(kNan);
+    m.bands_db.fill(kNan);
+    const std::size_t count =
+        std::min(samples.size(), static_cast<std::size_t>(kMeasureMaxSeconds * kRate));
+    if (count < static_cast<std::size_t>(kSampleRate / 10)) {
+        return m;
+    }
+    std::vector<double> x(count);
+    double square = 0.0;
+    for (std::size_t i = 0; i < count; ++i) {
+        x[i] = samples[i] / kFullScale;
+        square += x[i] * x[i];
+    }
+    m.rms_db = 20.0 * std::log10(std::sqrt(square / static_cast<double>(count)));
+
+    // The spectrum: its centre, shares, third octaves, flatness and slope.
+    const std::vector<double> p = psd(x, kMeasureSpectrumN);
+    const double df = kRate / static_cast<double>(kMeasureSpectrumN);
+    double tot = 0.0;
+    double mom = 0.0;
+    double a2 = 0.0;
+    double a4 = 0.0;
+    double a25 = 0.0;
+    double b150 = 0.0;
+    for (std::size_t k = 1; k < p.size(); ++k) {
+        const double f = static_cast<double>(k) * df;
+        if (f < 20.0) {
+            continue;
+        }
+        tot += p[k];
+        mom += p[k] * f;
+        a2 += f > 2000.0 ? p[k] : 0.0;
+        a4 += f > 4000.0 ? p[k] : 0.0;
+        a25 += f > 2000.0 && f <= 5000.0 ? p[k] : 0.0;
+        b150 += f < 150.0 ? p[k] : 0.0;
+    }
+    if (tot > 0.0) {
+        m.centre_hz = mom / tot;
+        m.above_2k_db = 10.0 * std::log10(a2 / tot);
+        m.above_4k_db = 10.0 * std::log10(a4 / tot);
+        m.from_2k_to_5k_db = 10.0 * std::log10(a25 / tot);
+        m.below_150_db = 10.0 * std::log10(b150 / tot);
+        const double sixth = std::pow(2.0, 1.0 / 6.0);
+        for (int b = 0; b < kThirdOctaves; ++b) {
+            const double c = third_octave_hz(b);
+            double s = 0.0;
+            for (std::size_t k = 1; k < p.size(); ++k) {
+                const double f = static_cast<double>(k) * df;
+                s += f >= c / sixth && f < c * sixth ? p[k] : 0.0;
+            }
+            m.bands_db[static_cast<std::size_t>(b)] = 10.0 * std::log10(s / tot + 1e-20);
+        }
+        const auto flatness = [&p, df](double lo, double hi) {
+            double logs = 0.0;
+            double sum = 0.0;
+            int n = 0;
+            for (std::size_t k = 1; k < p.size(); ++k) {
+                const double f = static_cast<double>(k) * df;
+                if (f >= lo && f < hi) {
+                    logs += std::log(p[k] + 1e-30);
+                    sum += p[k];
+                    ++n;
+                }
+            }
+            return 10.0 * std::log10(std::exp(logs / n) / (sum / n));
+        };
+        m.flat_low_db = flatness(100.0, 1000.0);
+        m.flat_high_db = flatness(1000.0, 4000.0);
+        double sx = 0.0;
+        double sy = 0.0;
+        double sxx = 0.0;
+        double sxy = 0.0;
+        int sn = 0;
+        for (int b = 0; b < kThirdOctaves; ++b) {
+            const double c = third_octave_hz(b);
+            if (c < std::max(2.0 * guess_hz, 250.0) || c > 4000.0) {
+                continue;
+            }
+            const double lx = std::log2(c);
+            const double ly = m.bands_db[static_cast<std::size_t>(b)];
+            sx += lx;
+            sy += ly;
+            sxx += lx * lx;
+            sxy += lx * ly;
+            ++sn;
+        }
+        if (sn > 2) {
+            m.slope_db = (sn * sxy - sx * sy) / (sn * sxx - sx * sx);
+        }
+    }
+
+    // How spiky: the 100-5,000 Hz band's crest and kurtosis.
+    {
+        const std::vector<double> bp = band(x, 100.0, 5000.0, false);
+        double s2 = 0.0;
+        double s4 = 0.0;
+        double most = 0.0;
+        for (const double v : bp) {
+            s2 += v * v;
+            s4 += v * v * v * v;
+            most = std::max(most, std::abs(v));
+        }
+        const double brms = std::sqrt(s2 / static_cast<double>(bp.size()));
+        m.kurtosis = s4 / static_cast<double>(bp.size()) / std::pow(brms, 4.0);
+        m.crest_db = 20.0 * std::log10(most / brms);
+    }
+
+    // Roughness: each third octave's envelope, chopped at 20-300 Hz (weighted towards 70 Hz).
+    constexpr std::array<double, 4> kRoughHz{500.0, 1000.0, 2000.0, 4000.0};
+    for (std::size_t i = 0; i < kRoughHz.size(); ++i) {
+        const double fc = kRoughHz[i];
+        const double sixth = std::pow(2.0, 1.0 / 6.0);
+        std::vector<double> ev = band(x, fc / sixth, fc * sixth, true);
+        const double mu = mean_of(ev);
+        double var = 0.0;
+        for (double& v : ev) {
+            v -= mu;
+            var += v * v;
+        }
+        var /= static_cast<double>(ev.size());
+        const std::vector<double> pm = psd(ev, 16384);
+        const double dm = kRate / 16384.0;
+        double acc = 0.0;
+        double totm = 0.0;
+        for (std::size_t k = 1; k < pm.size(); ++k) {
+            const double f = static_cast<double>(k) * dm;
+            totm += pm[k];
+            if (f >= 20.0 && f <= 300.0) {
+                acc += (f / 70.0) * std::exp(1.0 - f / 70.0) * pm[k];
+            }
+        }
+        m.roughness[i] = std::sqrt(2.0 * var * acc / (totm + 1e-30)) / (mu + 1e-30);
+    }
+
+    if (guess_hz <= 0.0) {
+        return m;
+    }
+    // The envelope (the 100-4,000 Hz band's loudness), its mean taken off, and its spectrum.
+    std::vector<double> e0 = band(x, 100.0, 4000.0, true);
+    const double emean = mean_of(e0);
+    for (double& v : e0) {
+        v -= emean;
+    }
+    const std::vector<double> pe = psd(e0, kMeasureEnvelopeN);
+    const double dfe = kRate / static_cast<double>(kMeasureEnvelopeN);
+    double f1 = guess_hz;
+    {
+        double best = -1.0;
+        const auto from = static_cast<std::size_t>(guess_hz * 0.85 / dfe);
+        const auto to = std::min(pe.size() - 2, static_cast<std::size_t>(guess_hz * 1.15 / dfe));
+        for (std::size_t k = std::max<std::size_t>(from, 1); k <= to; ++k) {
+            if (pe[k] > best) {
+                best = pe[k];
+                f1 = static_cast<double>(k) * dfe;
+            }
+        }
+        const auto k = static_cast<std::size_t>(std::lround(f1 / dfe));
+        if (k >= 1 && k + 1 < pe.size()) {
+            const double a = std::log(pe[k - 1] + 1e-30);
+            const double b = std::log(pe[k] + 1e-30);
+            const double c = std::log(pe[k + 1] + 1e-30);
+            const double d = 0.5 * (a - c) / (a - 2.0 * b + c);
+            if (std::isfinite(d) && std::abs(d) < 1.0) {
+                f1 += d * dfe;
+            }
+        }
+    }
+    m.firing_hz = f1;
+    m.pulse_db = line_db(pe, f1, dfe);
+
+    // The comb: the envelope's (and the sound's) lines at every order k x firing / cylinders.
+    if (cylinders > 0) {
+        const std::vector<double> ps = psd(x, kMeasureEnvelopeN);
+        const double h = f1 / cylinders;
+        const double firing_peak = peak_near(pe, f1, dfe);
+        double non_firing = 0.0;
+        int non_firing_n = 0;
+        double most = -99.0;
+        for (int k = 1; k <= 2 * cylinders; ++k) {
+            const double f = k * h;
+            if (f < 15.0) {
+                m.comb.push_back(kNan);
+                m.comb_signal.push_back(kNan);
+                m.comb_re_firing.push_back(kNan);
+                continue;
+            }
+            const double db = line_db(pe, f, dfe);
+            m.comb.push_back(db);
+            m.comb_signal.push_back(line_db(ps, f, dfe));
+            m.comb_re_firing.push_back(10.0 * std::log10(peak_near(pe, f, dfe) / firing_peak));
+            if (k % cylinders != 0) {
+                non_firing += db;
+                ++non_firing_n;
+                most = std::max(most, db);
+            }
+        }
+        if (non_firing_n > 0) {
+            m.comb_mean = non_firing / non_firing_n;
+            m.comb_max = most;
+        }
+    }
+
+    // How alike the envelope is a firing, two, half a cycle and a cycle later: its correlation,
+    // low-passed at 1.5 kHz and taken at 6 kHz, the best within 5% of each lag.
+    {
+        const std::vector<double> low = band(e0, 1.0, 1500.0, false);
+        constexpr std::size_t kDec = 8;
+        const std::size_t n6 = low.size() / kDec;
+        std::vector<double> d6(n6);
+        double var0 = 0.0;
+        for (std::size_t i = 0; i < n6; ++i) {
+            d6[i] = low[i * kDec];
+            var0 += d6[i] * d6[i];
+        }
+        var0 /= static_cast<double>(n6);
+        const auto r_at = [&d6, n6, var0](double lag_s) {
+            double best = -1.0;
+            const long c = std::lround(lag_s * kRate / kDec);
+            for (long lag = static_cast<long>(static_cast<double>(c) * 0.95) - 1;
+                 lag <= static_cast<long>(static_cast<double>(c) * 1.05) + 1; ++lag) {
+                if (lag <= 0 || lag >= static_cast<long>(n6 / 2)) {
+                    continue;
+                }
+                const auto l = static_cast<std::size_t>(lag);
+                double s = 0.0;
+                for (std::size_t i = 0; i + l < n6; ++i) {
+                    s += d6[i] * d6[i + l];
+                }
+                best = std::max(best, s / static_cast<double>(n6 - l) / var0);
+            }
+            return best;
+        };
+        const double t1 = 1.0 / f1;
+        m.r_firing = r_at(t1);
+        m.r_two = r_at(2.0 * t1);
+        if (cylinders > 0) {
+            m.r_cycle = r_at(cylinders * t1);
+            m.r_half = r_at(cylinders * t1 / 2.0);
+        }
+    }
+
+    // Each firing's height and interval: the envelope smoothed (to 2.5 x firing), its peak near
+    // each period after the last.
+    {
+        const std::vector<double> sm = band(e0, 1.0, std::min(2.5 * f1, 3000.0), false);
+        const long per = std::lround(kRate / f1);
+        std::vector<double> heights;
+        std::vector<double> intervals;
+        long pos = 0;
+        double most = -1e9;
+        for (long i = 0; i < per && i < static_cast<long>(sm.size()); ++i) {
+            if (sm[static_cast<std::size_t>(i)] > most) {
+                most = sm[static_cast<std::size_t>(i)];
+                pos = i;
+            }
+        }
+        heights.push_back(sm[static_cast<std::size_t>(pos)] + emean);
+        long last = pos;
+        while (true) {
+            const long c = last + per;
+            const long lo = c - per / 3;
+            const long hi = c + per / 3;
+            if (hi >= static_cast<long>(sm.size())) {
+                break;
+            }
+            double mx = -1e9;
+            long at = c;
+            for (long i = lo; i <= hi; ++i) {
+                if (sm[static_cast<std::size_t>(i)] > mx) {
+                    mx = sm[static_cast<std::size_t>(i)];
+                    at = i;
+                }
+            }
+            heights.push_back(mx + emean);
+            intervals.push_back(static_cast<double>(at - last) / static_cast<double>(per));
+            last = at;
+        }
+        const double hm = mean_of(heights);
+        double hv = 0.0;
+        for (const double v : heights) {
+            hv += (v - hm) * (v - hm);
+        }
+        m.pulse_cv = std::sqrt(hv / static_cast<double>(heights.size())) / hm;
+        if (!intervals.empty()) {
+            const double im = mean_of(intervals);
+            double iv = 0.0;
+            for (const double v : intervals) {
+                iv += (v - im) * (v - im);
+            }
+            m.interval_sd = std::sqrt(iv / static_cast<double>(intervals.size()));
+        }
+        const auto cyl = static_cast<std::size_t>(std::max(cylinders, 0));
+        if (cyl > 0 && heights.size() > 4 * cyl) {
+            std::vector<double> gm(cyl, 0.0);
+            std::vector<double> gv(cyl, 0.0);
+            std::vector<int> gc(cyl, 0);
+            for (std::size_t i = 0; i < heights.size(); ++i) {
+                gm[i % cyl] += heights[i];
+                ++gc[i % cyl];
+            }
+            for (std::size_t j = 0; j < cyl; ++j) {
+                gm[j] /= gc[j];
+            }
+            for (std::size_t i = 0; i < heights.size(); ++i) {
+                gv[i % cyl] += (heights[i] - gm[i % cyl]) * (heights[i] - gm[i % cyl]);
+            }
+            double within = 0.0;
+            for (std::size_t j = 0; j < cyl; ++j) {
+                within += gv[j] / gc[j];
+            }
+            within /= static_cast<double>(cyl);
+            const double gmm = mean_of(gm);
+            double between = 0.0;
+            for (const double v : gm) {
+                between += (v - gmm) * (v - gmm);
+            }
+            between /= static_cast<double>(cyl);
+            // The groups' spread has a share within / count of the random part in it.
+            const double per_group = static_cast<double>(heights.size()) / static_cast<double>(cyl);
+            m.cv_fixed = std::sqrt(std::max(0.0, between - within / per_group)) / hm;
+            m.cv_random = std::sqrt(within) / hm;
+        }
+    }
+
+    // Wander: the firing line found in each half second (half-overlapping), its spread.
+    {
+        std::vector<double> lines;
+        constexpr auto kFrame = static_cast<std::size_t>(kSampleRate / 2);
+        const double d32 = kRate / 32768.0;
+        std::vector<double> seg(kFrame);
+        for (std::size_t s = 0; s + kFrame <= e0.size(); s += kFrame / 2) {
+            std::copy(e0.begin() + static_cast<std::ptrdiff_t>(s),
+                      e0.begin() + static_cast<std::ptrdiff_t>(s + kFrame), seg.begin());
+            const std::vector<double> ps = psd(seg, 32768);
+            double best = -1.0;
+            double at = f1;
+            const auto to = std::min(ps.size() - 1, static_cast<std::size_t>(f1 * 1.08 / d32));
+            for (auto k = static_cast<std::size_t>(f1 * 0.92 / d32); k <= to; ++k) {
+                if (ps[k] > best) {
+                    best = ps[k];
+                    at = static_cast<double>(k) * d32;
+                }
+            }
+            lines.push_back(at);
+        }
+        if (lines.size() >= 2) {
+            const double fm = mean_of(lines);
+            double fv = 0.0;
+            for (const double v : lines) {
+                fv += (v - fm) * (v - fm);
+            }
+            m.wander = std::sqrt(fv / static_cast<double>(lines.size())) / fm;
+        }
+    }
+    return m;
+}
+
+std::string measures_lines(const EngineMeasures& m) {
+    std::string out;
+    if (m.guess_hz > 0.0) {
+        out += "  measures: firing " + measured(m.firing_hz, 1) + " Hz (near " +
+               measured(m.guess_hz, 1) + ")  pulse " + signed_measured(m.pulse_db, 0) +
+               " dB  r(T) " + measured(m.r_firing, 2) + "  r(2T) " + measured(m.r_two, 2) +
+               "  r(half) " + measured(m.r_half, 2) + "  r(cycle) " + measured(m.r_cycle, 2) +
+               "  wander " + measured(m.wander * 100.0, 2) + "%  heights cv " +
+               measured(m.pulse_cv, 2) + " (fixed " + measured(m.cv_fixed, 2) + ", random " +
+               measured(m.cv_random, 2) + ")  interval sd " + measured(m.interval_sd, 3) + "\n";
+    } else {
+        out += "  measures: no firing frequency to measure by\n";
+    }
+    out += "  spectrum: rms " + measured(m.rms_db, 1) + " dBFS  centre " +
+           measured(m.centre_hz, 0) + " Hz  >2k " + measured(m.above_2k_db, 1) + " dB  2-5k " +
+           measured(m.from_2k_to_5k_db, 1) + " dB  >4k " + measured(m.above_4k_db, 1) +
+           " dB  <150 " + measured(m.below_150_db, 1) + " dB  slope " + measured(m.slope_db, 1) +
+           " dB/oct  flat " + measured(m.flat_low_db, 1) + "/" + measured(m.flat_high_db, 1) +
+           " dB  crest " + measured(m.crest_db, 1) + " dB  kurtosis " + measured(m.kurtosis, 1) +
+           "  rough " + measured(m.roughness[0], 2) + "/" + measured(m.roughness[1], 2) + "/" +
+           measured(m.roughness[2], 2) + "/" + measured(m.roughness[3], 2) + " (500/1k/2k/4k)\n";
+    if (!m.comb.empty()) {
+        const auto list = [](const std::vector<double>& v) {
+            std::string s;
+            for (std::size_t k = 0; k < v.size(); ++k) {
+                s += " " + std::to_string(k + 1) + ":" + measured(v[k], 0);
+            }
+            return s;
+        };
+        out += "  comb (" + std::to_string(m.cylinders) + " a cycle): mean " +
+               measured(m.comb_mean, 1) + " dB  max " + measured(m.comb_max, 1) + " dB  envelope" +
+               list(m.comb) + "\n";
+        out += "  comb in the sound:" + list(m.comb_signal) + "\n";
+        out += "  comb against the firing line:" + list(m.comb_re_firing) + "\n";
+    }
+    out += "  bands (dB of the whole):";
+    for (int b = 0; b < kThirdOctaves; ++b) {
+        out += " " + measured(third_octave_hz(b), 0) + ":" +
+               measured(m.bands_db[static_cast<std::size_t>(b)], 0);
+    }
+    out += "\n";
+    return out;
 }
 
 std::vector<WaveColumn> wave_columns(const std::vector<std::int16_t>& samples, int columns) {

@@ -101,8 +101,12 @@ class SoundBoard {
 // pictures a sound (core/sound_sheet.hpp), with numbers.txt in the sound sheet's layout. `from_s`
 // and `len_s` (0: to its end) pick the stretch of each to picture, a steady run at full power;
 // `mark_hz` (0: none) marks a frequency and its multiples, the firing frequency worked out from
-// the engine's rpm. Needs no SDL_Init, so no window and no audio device. 0 if every file was read
-// and pictured, else 1 (each bad file's reason on stderr and in numbers.txt): the exit code.
-[[nodiscard]] int save_ref_sheet(const char* dir, double from_s, double len_s, double mark_hz);
+// the engine's rpm. Each file's numbers.txt lines carry the engine measures (#419,
+// core/sound_sheet.hpp, engine_measures): the firing line looked for near `mark_hz` (0: near the
+// pulse), and the comb with `cylinders` (firing events a cycle; 0: none). Needs no SDL_Init, so no
+// window and no audio device. 0 if every file was read and pictured, else 1 (each bad file's
+// reason on stderr and in numbers.txt): the exit code.
+[[nodiscard]] int save_ref_sheet(const char* dir, double from_s, double len_s, double mark_hz,
+                                 int cylinders);
 
 } // namespace wof::game

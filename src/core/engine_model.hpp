@@ -1,0 +1,222 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+#include "core/engine_spec.hpp"
+#include "core/synth.hpp"
+
+namespace wof {
+
+// The engine model (#419; design/sound_engine_model.md, The model): one piston engine rendered
+// from its real spec (core/engine_spec.hpp) and its plane's row, sample by sample, as the parts
+// of a real one sound:
+//
+//   crank clock (rpm x a slow wander) -> firing events in the real order and angles, each
+//   cylinder's pulse its trim's size with a random jitter in size and timing -> the exhaust pulse
+//   (a sharp spike, its decay and a dip) -> the outlets' groups (a side each) -> each group's
+//   resonances (the stubs' quarter-wave ring and the formants) with the turbulent flow noise each
+//   pulse carries -> + afterfire pops after a throttle chop or in a dive with the throttle back
+//   -> + the supercharger's whine (only with a vane count) -> + the prop (blade-pass harmonics
+//   from its helical tip Mach, and its blades' noise) -> one sample
+//
+// Integer maths only (Q16, the synth's sine table, xorshift noise, two-pole filters), so a spec and
+// its inputs give the same samples on every compiler; tests/test_engine_model.cpp pins them with
+// golden hashes. It allocates nothing and takes no lock once started, so the audio thread can run
+// it (src/game/CLAUDE.md). Step 2 of the build plan: position (the outlets' delays by where the
+// listener is, each part's angle pattern, Doppler, the cockpit) is step 3, so it's heard as from a
+// fixed place abeam, the prop at its plane's angle.
+
+// The control rate: inputs, wander, the pulse's shape, the prop's harmonics and the afterfire
+// are worked out once every this many samples (5.3 ms).
+inline constexpr int kEngineBlock = 256;
+inline constexpr int kMaxPulseSamples = 960; // 20 ms
+inline constexpr int kMaxActivePulses = 40;
+inline constexpr int kPropTable = 256;
+inline constexpr int kPropHarmonics = 12;
+inline constexpr int kEngineGroups = 2; // the outlets' sides
+
+// The plane's side of an engine: its game row (core/engine_sound.cpp: rated rpm, blades,
+// reduction) and its prop's diameter (decided 9; the table gains it in step 4).
+struct EngineRow {
+    int rated_rpm = 0;
+    int blades = 0;
+    int reduction = 0; // prop turns per crank turn, ten-thousandths (0.477 is 4770)
+    int prop_mm = 0;   // the prop's diameter
+};
+
+// What the model is given each frame (design/sound_engine_model.md, The model's inputs): the
+// shared rpm model's rpm and load (the main session's, step 4), and what the afterfire and the
+// prop's tips need. Set any time; the model glides to them over a control block or so.
+struct EngineInputs {
+    std::int32_t rpm = 0;      // the crank's rpm, Q16 (0: stopped, no firing)
+    std::int32_t load = 0;     // how hard it works, Q16 0..1: closed throttle 0, full boost 1
+    std::int32_t overrun = 0;  // Q16 0..1: the prop turning the engine, throttle back in a dive
+    std::int32_t airspeed = 0; // m/s: the prop tips' forward speed (helical tip Mach)
+
+    friend constexpr bool operator==(const EngineInputs&, const EngineInputs&) = default;
+};
+
+// A resonance as the model plays it: centre (milli-Hz), Q (Q16) and gain (Q16, linear).
+struct EngineResonance {
+    std::int32_t mhz = 0;
+    std::int32_t q = kUnity;
+    std::int32_t gain = 0;
+};
+
+// A spec and its plane's row as the model plays them: plain numbers, immutable once built, so the
+// game thread builds one and hands it to the audio thread (step 4).
+struct EngineBuild {
+    int events = 0;
+    std::array<std::uint32_t, kMaxEngineEvents> event_phase{}; // where in the cycle (2^32 is 720)
+    std::array<std::uint8_t, kMaxEngineEvents> event_group{};  // the outlets' side it sounds from
+    std::array<std::int32_t, kMaxEngineEvents> event_gain{};   // its trim, Q16 linear
+    std::int32_t rated_rpm = 0;
+    std::int32_t idle_rpm = 0;
+    std::int32_t rise_us = 0;
+    std::int32_t decay_us = 0;
+    std::int32_t dip = 0; // Q16
+    int resonances = 0;
+    std::array<EngineResonance, kMaxFormants + 1> resonance{};
+    std::int32_t direct = kUnity; // Q16
+    std::int32_t flow = 0;
+    std::int32_t jitter = 0;
+    std::int32_t timing = 0;
+    std::int32_t wander = 0;
+    std::int32_t wander_mhz = 0;
+    std::int32_t afterfire = 0;
+    std::int32_t afterfire_mhz = 0;
+    std::int32_t afterfire_ms = 0;
+    // The supercharger's whine: each stage's tone per crank turn (vanes x the high gear, Q16; 0:
+    // none) and its level at full load (Q16 linear).
+    int whines = 0;
+    std::array<std::int64_t, kMaxStages> whine_per_turn{};
+    std::int32_t whine_level = 0;
+    // The prop: blade-passes per crank turn (Q16), blades, diameter.
+    std::int64_t blade_pass_per_turn = 0;
+    int blades = 0;
+    int prop_mm = 0;
+    std::int32_t highcut_mhz = 0;
+};
+
+// The build of `spec` for an engine of `row`.
+[[nodiscard]] EngineBuild build_engine(const EngineSpec& spec, const EngineRow& row) noexcept;
+
+// dB (hundredths) as a Q16 gain: 10^(cdb / 2000), integer maths only (-96 dB to +24).
+[[nodiscard]] std::int32_t gain_of_cdb(std::int32_t cdb) noexcept;
+
+// An engine's random seed (design/sound_engine_model.md, Determinism): from its variant's name,
+// which of the plane's engines it is (0 the left or only one, 1 the right) and its voice, never the
+// clock.
+[[nodiscard]] std::uint32_t engine_seed(std::string_view variant, int engine, int voice) noexcept;
+
+// A two-pole band-pass (the trapezoidal state-variable kind, as the synth's Svf) of any Q,
+// normalised to a gain of 1 at its centre. Fixed point, stable from 10 Hz to 20 kHz.
+class Resonator {
+  public:
+    void set(std::int32_t mhz, std::int32_t q) noexcept; // q Q16, 0.3 to 20
+    [[nodiscard]] std::int32_t band(std::int32_t x) noexcept;
+    void clear() noexcept { ic1_ = ic2_ = 0; }
+
+  private:
+    std::int64_t a1_ = 0; // Q28
+    std::int64_t a2_ = 0;
+    std::int64_t a3_ = 0;
+    std::int64_t k_ = 0;
+    std::int64_t ic1_ = 0;
+    std::int64_t ic2_ = 0;
+};
+
+class EngineModel {
+  public:
+    // Starts the engine running at `in` (no glide), with `seed` its own randomness: two engines of
+    // the same spec never fire in step (a twin's, two planes'). Allocates nothing.
+    void start(const EngineBuild& build, std::uint32_t seed, const EngineInputs& in) noexcept;
+    // New inputs: rpm glides there over a control block, load over a few.
+    void set(const EngineInputs& in) noexcept { target_ = in; }
+    [[nodiscard]] const EngineInputs& inputs() const noexcept { return target_; }
+
+    // The next `count` samples into `out`.
+    void render(std::int16_t* out, int count) noexcept;
+    // Samples played since the start.
+    [[nodiscard]] std::int64_t position() const noexcept { return now_; }
+
+  private:
+    struct Pulse {
+        std::int32_t t = 0;   // samples into the pulse
+        std::int32_t amp = 0; // Q16 of a full-load pulse
+        std::uint8_t group = 0;
+    };
+    struct Pop {
+        std::int64_t at = 0;
+        std::int32_t amp = 0;
+        std::uint8_t group = 0;
+    };
+
+    void control() noexcept;
+    void build_pulse() noexcept;
+    void build_prop() noexcept;
+    void fire(int event) noexcept;
+    void add_pulse(std::int32_t amp, std::uint8_t group) noexcept;
+    std::int32_t next_random() noexcept; // 0..65535, the events' stream
+    std::int32_t noise() noexcept;       // -32768..32767, the noises' stream
+    std::int32_t normal() noexcept;      // about N(0, 1) in Q16, within 3, the events' stream
+    std::int32_t sample() noexcept;
+
+    EngineBuild b_;
+    EngineInputs target_;
+    std::uint32_t rng_ = 1;
+    std::uint32_t noise_rng_ = 1;
+    std::int64_t now_ = 0;
+    int block_pos_ = 0;
+    // The crank: rpm (Q16) now and where the block glides it, the wander, the phase step.
+    std::int64_t rpm_ = 0;
+    std::int64_t load_ = 0; // smoothed, Q16
+    std::int32_t wander_from_ = 0;
+    std::int32_t wander_to_ = 0;
+    std::int32_t wander_t_ = 0;
+    std::int32_t wander_len_ = 1;
+    std::int32_t wander_now_ = 0;
+    std::int64_t inc_ = 0;      // phase a sample (2^32 a cycle)
+    std::int64_t inc_step_ = 0; // its glide over the block
+    std::int64_t to_next_ = 0;  // phase to the next event
+    int next_event_ = 0;
+    std::int64_t shift_ = 0; // the next event's timing shift
+    // The pulse's shape and what it was built for.
+    std::array<std::int32_t, kMaxPulseSamples> pulse_{};
+    std::int32_t pulse_len_ = 0;
+    std::int64_t pulse_rpm_ = -1;
+    std::int64_t pulse_load_ = -1;
+    std::array<Pulse, kMaxActivePulses> pulses_{};
+    int active_ = 0;
+    // Each group's flow-noise envelope (Q16 of a full-load pulse) and resonances.
+    std::array<std::int64_t, kEngineGroups> flow_env_{};
+    std::int64_t flow_decay_ = 0; // Q30 a sample
+    std::array<Svf, kEngineGroups> flow_cut_{};
+    std::array<std::array<Resonator, kMaxFormants + 1>, kEngineGroups> res_{};
+    // Afterfire: the chop's memory, how long it lasts yet, pops due.
+    std::int64_t load_hold_ = 0;
+    std::int32_t after_left_ = 0; // control blocks
+    std::array<Pop, 8> pops_{};
+    int pop_count_ = 0;
+    // The whine's phases, the prop's phase and table, its blades' noise.
+    std::array<std::uint32_t, kMaxStages> whine_phase_{};
+    std::int64_t whine_amp_ = 0;
+    std::uint32_t prop_phase_ = 0;
+    std::array<std::int32_t, kPropTable + 1> prop_{};
+    std::int64_t blade_noise_amp_ = 0;
+    Resonator blade_noise_;
+    std::array<Svf, 2> cut_{};
+};
+
+// `count` samples of an engine started at `in` (after `settle` samples let go, while its clock,
+// resonators and prop settle), switched to `then` at sample `change_at` (-1: never). For the sound
+// sheet's renders and the tests, not the audio thread (it allocates the samples).
+[[nodiscard]] std::vector<std::int16_t> render_engine(const EngineBuild& build, std::uint32_t seed,
+                                                      const EngineInputs& in, int count,
+                                                      int settle = 0, int change_at = -1,
+                                                      const EngineInputs& then = {});
+
+} // namespace wof

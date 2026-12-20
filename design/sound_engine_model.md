@@ -590,6 +590,12 @@ The F119 (two-spool afterburning turbofan, bypass 0.30, counter-rotating spools 
   idle, cruise and full, for one second, at a fixed listener angle. The existing five synth hashes
   don't move: the recipes stay as the fallback (decided 2) and the model is new code beside the
   synth.
+- **As built in step 2** (`tests/test_engine_model.cpp`): the shipped `merlin-iii` and `merlin-66`
+  at idle, cruise and full (the sheet's conditions below, one second each, seeded by
+  `engine_seed(variant, 0, 0)`), and a test spec using every built line (a whine and a high-cut
+  too) through a throttle chop: seven hashes, the same from MSVC and clang. The `bmw801` and
+  `jet-f119` hashes come with their steps. A tuned Merlin spec changes its hashes on purpose, in
+  the same pull request.
 
 ## The spec files
 
@@ -650,6 +656,151 @@ keys and out-of-range values are mistakes by line.
 - **`sound.*` tuning:** the keys stay. New (proposed): `sound.engine_detail_near_u` and
   `sound.engine_detail_far_u` (the levels' distances), bumping `kTuningFormat`.
 
+## Step 2 as built (2026-12-20)
+
+What the build of step 2 settled where the plan above left it open. The code: `core/engine_spec`
+(the format), `core/engine_model` (the model), `game/engine_sheet` (the sheet's renders).
+
+### The spec format
+
+- **Units and ranges** (a value outside is a mistake at its line, and the file is refused):
+  - `name TEXT` (1-24 letters, digits, spaces, `- . / ( )`).
+  - `layout vee|inverted-vee CYLINDERS ANGLE` (2-24, even; 15-180 degrees), `layout radial ROWS
+    CYLINDERS` (1-4; 3-24), `layout h 16|24`.
+  - `order`: each event's cylinder(s) as fired. On a vee `1A`/`6B` or `1L`/`6R` (number, then
+    bank), or 1 to its cylinders straight through; on a radial 1 to its cylinders; on an h a pair
+    `T1/B6` each event (a pair is an h's only). Each cylinder once; at most 24 events.
+  - `angles`: one per event, degrees 0 up to 720, each above the last (without it, even).
+  - `rpm idle RPM` (200-1,500).
+  - `supercharger STAGES gears G [G2] [vanes V [V2]] [level DB]` (1-2 stages; 1-2 gears, 1-15; a
+    vane count a stage, 3-40; level -60 to 0 dB, default -30). No `vanes`, no whine.
+  - `outlets stubs|pairs N side spacing M from M height M` (spacing 0.05-1, from 0-5, height -1
+    to 1, metres). For now a vee's only, `stubs` = cylinders / 2 a side, `pairs` = cylinders / 4;
+    `groups`, `ring`, `shroud` and `turbo` say they come with steps 5 and 6.
+  - `pulse rise MS decay MS dip SHARE` (0.05-2, 0.2-8, 0.05-1).
+  - `stub METRES [q Q] [level DB]` (0.03-1; Q 0.3-20, default 2; -40 to 12 dB, default -6): its
+    quarter-wave ring at 150 / metres Hz (hot gas at 600 m/s).
+  - `formant HZ Q DB` (20-8,000; 0.3-20; -40 to 12), up to four.
+  - `direct DB` (-40 to 12, default 0): the dry pulse beside the resonators.
+  - `flow SHARE` (0-1), `jitter SIZE [timing SHARE] [wander DEPTH RATE]` (size 0-1, timing 0-0.4
+    of a firing interval, wander 0-0.1 of the rpm at 0.1-5 Hz; each a standard deviation).
+  - `trim DB ...` (-12 to 12): one per event **in firing order**, as the comb is fitted.
+  - `afterfire SIZE [rate N] [for S]` (0-1; 1-20 pops a second, default 4; 0.2-5 s, default 1.5).
+  - `highcut HZ` (100-20,000; none by default).
+  - `fan`, `turbo`, `pipe`, `valves`, `gear` and `cockpit` are refused as not built yet, naming the
+    step that brings each.
+- **`like VARIANT`** must be the first setting. The base's settings come first; each line after
+  replaces the base's whole line (a `supercharger` line its stages, gears and vanes together),
+  and the first `formant` replaces all the base's formants. A new `layout` needs its `order` given
+  again; a new `order` drops the base's trims unless `trim` follows. A base's mistakes, a missing
+  base and a chain over four deep (a loop) are each one mistake at the `like` line. Each key once a
+  file (formants up to four). `#` starts a comment. As recipes, the files are plain UTF-8 with no
+  byte-order mark.
+- **The two Merlins:** `merlin-66.txt` is fitted to N1. `merlin-iii.txt` is `like merlin-66`
+  (its nearest recorded sibling, decided 16) with one stage at 8.588, pairs (its likely triple
+  ejectors, decided 22, marked unconfirmed in the file) and a longer stub (0.22 m: an ejector's
+  pair outlet). Until step 3's outlet delays, the III and the 66 differ only in that stub's ring
+  and their props (3 blades and 4).
+
+### The model's inputs (for step 4)
+
+- **`EngineRow`** (the plane's side): rated rpm, blades, reduction (ten-thousandths) and the
+  prop's diameter (mm), from the game's table (the diameter joins it in step 4, decided 9).
+- **`EngineInputs`**, set any time: `rpm` (Q16; 0 stopped, silent), `load` (Q16 0..1: closed
+  throttle 0, full boost 1), `overrun` (Q16 0..1: the prop driving the engine, throttle back in a
+  dive; it brings afterfire as a chop does) and `airspeed` (m/s, for the helical tip Mach). The
+  rpm is the shared rpm model's (decided 26): the model has **no throttle-to-rpm logic** and no
+  governor of its own. The rpm moves to a new value over one control block (5.3 ms), the load
+  over about 40 ms.
+- **`EngineBuild`** = `build_engine(spec, row)`: plain fixed-size numbers, built on the game
+  thread and handed over. **`EngineModel`**: `start(build, seed, inputs)`, `set(inputs)`,
+  `render(out, count)`; fixed size (about 7 KB), trivially copyable, allocating nothing.
+  **`engine_seed(variant, engine, voice)`** gives its seed.
+
+### The model's numbers
+
+- **Control rate** every 256 samples: inputs, wander, the pulse's table, the prop's table,
+  afterfire.
+- **Wander:** every 1 / rate seconds a new target, minus half the last plus 0.87 x depth x a
+  normal random number, reached on an S-curve: mean-reverting, so its depth is its standard
+  deviation and a few seconds' firing line stays within 1% (a free random walk drifted it).
+- **A firing's size:** (1 + 3 x load) / 4 (a quarter at no load: `load x` as written above would
+  silence idle) x its trim x (1 + jitter x a normal number); at no load the jitter is 1.5 times;
+  below a quarter load up to 2% of firings misfire (an eighth of their size). Its timing shifts by
+  `timing` x a firing interval x a normal number, at most 40% of it.
+- **The pulse's shape:** a raised-cosine rise over `rise`, an exponential decay over `decay` (to
+  e^-6), minus a dip: the spike again, `dip` as deep and 1 / `dip` as long, one rise and decay
+  after the top; scaled so the whole pulse has no area (no offset). The spike-to-dip spacing
+  shapes the spectrum: a hump at about 1 / (2 x spacing) and a notch at 1 / spacing (N1's notch
+  near 500 Hz). Rise and decay lengthen at low rpm by (rated / rpm)^0.75 (at most 9 times rated
+  / rpm) and soften at low load (1.4 times at none); rebuilt when the rpm moves 3% or the load a
+  sixteenth; at most 20 ms long.
+- **Flow noise:** white noise low-passed at 1 kHz (12 dB an octave: undarkened it lifted the
+  2-5 kHz share over N1's), its level set by each pulse (its size x `flow`) and decaying six
+  times slower than the pulse, fed to the resonators with it.
+- **Outlets in step 2:** two groups, a bank's side each (an event's from its cylinder's bank),
+  each with the stub ring and the formants; no delays or places yet (step 3).
+- **Afterfire:** a chop is the load falling 0.35 below its recent top (the top falling 0.7 a
+  second) at 1.3 times idle rpm or more. Then pops come at `rate` a second for the first half of
+  `for`, fading to none over the second half; `overrun` brings them at its share of `rate`. Each
+  is one to three pops 3-12 ms apart, 3 x `afterfire` x 0.6-1.0 the size of a full-load pulse,
+  through a random side's resonators.
+- **The prop:** its tips' helical Mach from rotation and airspeed; harmonic m's level from
+  Gutin's form, x = 0.8 x tip Mach (at most 0.97), its Bessel term approximated as
+  sqrt(m / s) x (x e^s / (1 + s))^(m x blades) with s = sqrt(1 - x^2), times its share of the
+  torque (0.2 + 0.8 x load); 12 harmonics in a one-cycle table. Blade noise: noise band-passed at
+  10 times the blade-pass (Q 0.8), swelling once a blade-pass, by torque x Mach^2. Heard abeam
+  until step 3.
+- **The whine** (with `vanes` only): each stage at rpm x its high gear x vanes / 60, its level by
+  load.
+- **Level:** full power at about -19.5 dBFS RMS, cruise -23.5, idle -39; pre.6's Merlin recipes
+  reach -17.8 (decided 15).
+
+### The sheet's renders
+
+`--sound-sheet` renders each spec the sheet has a plane for: the Merlin III as the Spitfire I's
+step 0 (3,000 rpm, 3 blades, 0.477, 3.28 m) and the Merlin 66 as the Spitfire IX's step 1 (3,000
+rpm, 4 blades, 0.477, 3.28 m *nc*: the Spitfire I's diameter until the IX's is found). Each is
+six seconds after a quarter-second settle, seeded by `engine_seed(variant, 0, 0)`, as
+`model-VARIANT-CONDITION.wav` (20 ms fades at its ends) and `.png` (its firing frequency marked),
+with its numbers, measures and render cost in `numbers.txt`:
+
+| Condition | rpm | Load | Airspeed |
+|---|---|---|---|
+| `idle` | the spec's idle (600) | 0 | 0 |
+| `cruise` | 2,650 | 0.5 | 120 m/s |
+| `full` | rated (3,000) | 1 | 150 m/s |
+| `n1-2630` | 2,630 | 0.45 | 0 (N1's ground run-up) |
+| `chop` | rated | 1, then 0 from 3 s | 150 m/s |
+
+### Results (step 2)
+
+**The Merlin 66 against N1** (2,630 rpm, the sheet's render against N1's 120-126 s; the comb with
+12 cylinders):
+
+| Measure | Render | N1 | Target | |
+|---|---|---|---|---|
+| Firing line | 260.4 Hz | 263.0 | within 1% of 263.0 | pass (-1.0%) |
+| Pulse prominence | +8.9 dB | +6.8 | N1 + 4 or less | pass |
+| r(T); r(half), r(cycle) | -0.07; 0.23 | 0.02; 0.18 | 0.25 or less; one above r(T) | pass |
+| Comb mean | 2.7 dB | 2.4 | within 2 dB | pass |
+| Comb k = 4, 8, 12, 16, 20 | 17.2, 8.2, 8.9, 4.5, 1.6 | 20.4, 8.2, 6.8, 1.0, 3.2 | each within 6 dB | pass |
+| Wander; interval spread | 2.3%; 0.22 | 4.2%; 0.23 | 0.5-5%; 0.18 or more | pass |
+| Third octaves 100 Hz-2 kHz | worst 5.3 dB off (2 kHz) | | within 6 dB | pass |
+| Centre | 367 Hz | 467 | within 30% | pass |
+| Roughness 2k, 4k | 0.57, 0.49 | 0.83, 0.55 | N1 + 0.1 or less | pass |
+| Kurtosis; crest | 3.3; 12.7 dB | 3.3; 13.1 | 3.5 or less; 14 or less | pass |
+| Brightness: slope 250 Hz-4 kHz | -11.4 dB/oct | -9.8 | about -10 (decided 14) | pass |
+| Loudness: RMS (full power) | -19.6 dBFS | pre.6 -17.8 | no louder than pre.6 (decided 15) | pass |
+| 2-5 kHz share | -28.2 dB | -24.3 | N1's or less | pass |
+
+Across eight other seeds seven pass every line; one's firing line is 1.3% high (its six seconds'
+wander). **Idle against R4** (1,200 rpm, no load; not a step-2 target): pulse +13 dB (R4 +6),
+kurtosis 5.0 (3.1), wander 0.8% (4.3%): the model's idle is spikier and steadier than R4's, left
+for the owner's ear and a later fit. **Cost** (MSVC Release, the 3.8 GHz Xeon W-2235 above, 30 s
+renders three times): 0.27-0.32% of one core per engine at idle, 0.32-0.35% at cruise,
+0.35-0.39% at full power: under the 0.5% budget.
+
 ## Validation
 
 "Real" is checked in numbers against the recordings, then by the owner's ear.
@@ -657,6 +808,9 @@ keys and out-of-range values are mistakes by line.
 - **Step 1 builds the measures into the tools:** `--ref-sheet` and `--sound-sheet` write the
   pulse prominence, r(T), r(half cycle), r(cycle), wander, the half-order comb, slope, kurtosis
   and roughness to `numbers.txt`, so a recording and a render are measured by the same code.
+  As built: `core/sound_sheet.hpp`'s `engine_measures`; `--ref-sheet` looks for the firing line
+  near `--ref-mark` and takes the comb's cylinders from **`--ref-cylinders N`** (firing events a
+  cycle, 1-24; without it, no comb); a sheet render gives both from its spec and rpm.
 - **Each variant with a recording** is rendered at the recording's rpm (from its pulse) and
   situation (ground run abeam, or a pass with Doppler), and must meet:
 
@@ -787,6 +941,11 @@ After the second pass (2026-12-20):
 - **The cause** of the V12s' half-turn pattern (the model fits it from the recordings either way).
 - **Recordings:** N1's engine (a Packard Merlin 266 is assumed for G-MXVI) and which plane N5's
   ground run is.
+- **From step 2's build:** the Spitfire IX's prop diameter (the sheet takes the Spitfire I's
+  3.28 m); the Merlin III's stub length (0.22 m, a guess for its ejector pairs); where the
+  governor hunt the crank clock names lives (the step-2 model has none: in the shared rpm model,
+  the tachometer showing it too, or in the sound model only); the model's idle against R4
+  (Results above).
 
 ## Sources
 
