@@ -26,9 +26,9 @@ quality of the samples."**
   character but not a note.
 - **Heard in the game** (decided 34): judged in a test build, on the sound board and in flight,
   and as WAVs too, sent to the owner's phone with each build.
-- **A few first** (decided 35, 42): the first test build moves the **Merlin, Merlin two-stage, DB
-  60X, BMW 801 and Double Wasp** families onto the model; the other families keep today's
-  recipes until the next build. The recipes stay the fallback for any family without a good spec
+- **A few first** (decided 35, 42, 45): the first test build moves the **Merlin, Merlin two-stage,
+  DB 60X, BMW 801, Double Wasp and Double Wasp Turbo** families onto the model; the other
+  families keep today's recipes until the next build. The recipes stay the fallback for any family without a good spec
   (decided 2).
 - **The jet keeps today's recipe** (decided 36); a jet model may come later.
 - **Direction stays** (decided 37): the sound changes with where it's heard from (prop ahead,
@@ -40,7 +40,8 @@ quality of the samples."**
 - **Prop diameters** (a hidden figure, decided 9): a plane's own where its plane doc gives one,
   otherwise a typical size for its blade count, set by ear.
 - **No supercharger whine** on any engine (decided 38), replacing decided 17 and 24 and the
-  Allisons' whines in step 5. The model keeps the code (no spec turns it on).
+  Allisons' whines in step 5. The model keeps the code (no spec turns it on). The BMW 801's
+  cooling fan isn't a supercharger: it's a soft hum (decided 46).
 - **A quieter idle** (decided 39): smaller pulses at a closed throttle than the quarter built in
   step 2; a start value, set by ear in the test build.
 - **The pulse rebuild's cost is fixed now** (decided 40), before the model plays in the game with
@@ -1268,6 +1269,8 @@ samples."
 | 42 | "Merlin" in the first batch | Both Merlins: the single-stage and the two-stage. | Generic engines; Build plan B |
 | 43 | Direction in the first test build | No: the first comes sooner, direction in the next. | Build plan C, D |
 | 44 | The Mosquito | Keeps its muffled shrouds. | Generic engines |
+| 45 | The P-47 (its own `double-wasp-turbo` family, not the plain Double Wasp the main session had first named it under) | Add it to the first batch: six families. | Generic engines; Build plan B |
+| 46 | The BMW 801's cooling fan (not a supercharger, so 38 didn't decide it) | A soft fan hum, rising with rpm, mostly heard from ahead (the ahead part with direction, build plan D). | Generic families as built |
 
 The owner confirmed the plan: "Yes, build it" (2026-12-20).
 

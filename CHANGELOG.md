@@ -80,11 +80,14 @@ them under its version (see CLAUDE.md, "Releasing").
   (`core/engine_spec`, mistakes by line, `like` and `custom/`) and the integer engine model
   (`core/engine_model`: crank clock with wander, the real firing order with per-cylinder trim and
   jitter, exhaust pulses and the stubs' ring, flow noise, afterfire, the prop's blade-pass, a
-  whine only with vanes; no allocation, 7.1 KB and 0.3-0.4% of a core per engine at a steady
-  throttle); `assets/sound/engines/merlin-66.txt` and `merlin-iii.txt`, rendered by the sheet at
-  idle, half throttle, full, a ground run-up and a throttle chop. The Merlin 66 meets every
-  Validation target against a real Spitfire XVI run-up; seven new golden hashes. Not yet heard in
-  the game (step 4).
+  whine only with vanes; no allocation, 0.2-0.4% of a core per engine with the throttle moving).
+  **Generic engines** (owner, decided 31-46: "Let's just make some generic engines"): one
+  generic spec per engine family, set by ear rather than matched to recordings, no whine, a
+  quieter idle (`closed`); the first six in `assets/sound/engines/`: `merlin`, `merlin-2stage`,
+  `db60x`, `bmw801` (with a soft fan hum), `double-wasp` and `double-wasp-turbo` (muffled through
+  its turbo), each no louder than its pre.6 recipe and no brighter above 2 kHz than the
+  two-stage Merlin, rendered by the sheet as a plane of the family at idle, half throttle, full
+  and a throttle chop; 19 golden hashes. Not yet heard in the game (build plan C).
 
 ## [0.1.1] - 2026-12-19
 
