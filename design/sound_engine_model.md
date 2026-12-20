@@ -1,7 +1,59 @@
 # Engine sounds: the engine model (redo of #407's engines)
 
-Research and spec for redoing every engine sound from research: each engine modelled from its real
-specs, per engine variant, tuned against free-licence recordings (#419, stacked on #407's PR #411).
+> **Generic engines now (the owner's third round, 2026-12-20, decided 31-41):** one generic sound
+> per engine family on the engine model, tuned by ear, not one per variant matched to recordings.
+> The next section is the plan; the rest of this document is the research and the model it builds
+> on, and where they disagree the next section wins.
+
+## Generic engines (the third round, 2026-12-20)
+
+After listening to the model's Merlins beside the recordings: **"Let's just make some generic
+engines. It's difficult to really get a sense of the engine sound due to their age and the
+quality of the samples."**
+
+- **One sound per family** (decided 31): the game's 19 engine families (`core/engine_sound.cpp`:
+  18 piston families and the jet) each get one generic sound, not the 32 variants. Replaces
+  "Per engine variant" below. A family's spec file is `assets/sound/engines/<family>.txt` (the
+  family id, as the recipes' `engine-<family>.txt`), so the game's table needs no variant column.
+- **Built on the engine model** (decided 32): steps 1-2's model (firing rhythm from the family's
+  real cylinder layout and firing order, exhaust pulses, the stubs' ring, flow noise, afterfire,
+  the prop), with generic spec values **set by ear**, not fitted to recordings. The recordings and
+  Validation's targets are no longer the test of a sound; the owner's ear is. Kept as automatic
+  guards: no louder than pre.6 at full power, and no brighter above 2 kHz than the model's Merlin
+  66 (the harshness pre.6 was rejected for).
+- **Planes still differ a little** (decided 33): every plane plays its family's sound at its own
+  rated rpm, with its own prop (blades, reduction, diameter), so a family's planes share a
+  character but not a note.
+- **Heard in the game** (decided 34): judged in a test build, on the sound board and in flight,
+  and as WAVs too, sent to the owner's phone with each build.
+- **A few first** (decided 35): the first test build moves the **Merlin, DB 60X, BMW 801 and
+  Double Wasp** families onto the model; the other families keep today's recipes until the next
+  build. The recipes stay the fallback for any family without a good spec (decided 2).
+- **The jet keeps today's recipe** (decided 36); a jet model may come later.
+- **Direction stays** (decided 37): the sound changes with where it's heard from (prop ahead,
+  exhaust bark beside, roar behind, a fly-by sweeping through them, on every plane; your own
+  plane from the chase view: decided 10 and 11).
+- **No supercharger whine** on any engine (decided 38), replacing decided 17 and 24 and the
+  Allisons' whines in step 5. The model keeps the code (no spec turns it on).
+- **A quieter idle** (decided 39): smaller pulses at a closed throttle than the quarter built in
+  step 2; a start value, set by ear in the test build.
+- **The pulse rebuild's cost is fixed now** (decided 40), before the model plays in the game with
+  several planes at once: 0.5% of a core per engine with the throttle moving, not 0.6.
+- **The click fix stays** (decided 41): each pulse dies away fully, an over-long one is
+  shortened at very low rpm, and a spec whose pulse can't fit is a mistake.
+- **Carried over:** the recipes as the fallback (2), afterfire "noticeable" (5), rpm only with
+  altitude (12), the prop's rasp softened on the early fixed-prop planes (18), twins slightly
+  detuned (19), reference playback on the board in local builds (20; the recordings stay for
+  comparison by ear), the Sabre's real note (paired firing, 21), the scaled tachometer (29) and
+  the rpm following the throttle, full throttle the highest (30).
+- **Replaced or dropped:** 32 variants (3) by 31; matching recordings (14, 16) by the owner's ear
+  (32); the exhaust-confirmation pass (6, 22: a family's generic outlets are enough); the vane
+  research and the gears that only set the whine's pitch (8, 17, 23, 24, 25) by 38; the jet's
+  afterburner and spool lag (13) wait for a jet model (36); the assumed Spitfire IX prop and
+  Merlin III stubs (set by ear for the family).
+
+Research specs for real engines (below) remain the starting point for each family's layout,
+firing order and outlets.
 **The owner answered every open question on 2026-12-20** (Decided, at the end, in two rounds: 21
 from the first research pass, 8 more from the second); the spec below follows the answers. What is
 still unconfirmed is listed in Still unconfirmed. The research it builds on (every plane's
@@ -896,6 +948,26 @@ moves.
 
 ## Build plan
 
+**The generic engines' plan (decided 31-41)** replaces steps 3-8 below, which stay for the record.
+Steps 1 and 2 are built (PR #420).
+
+- **A. The model's fixes** (`wof-sound`): the pulse rebuild made cheap enough for 0.5% of a core
+  with the throttle moving (decided 40); step 4's list below ("Before the model goes on the audio
+  thread"); a quieter idle (decided 39).
+- **B. Four generic families** (`wof-sound`): `merlin`, `db60x`, `bmw801` and `double-wasp` spec
+  files, each from its family's real layout and firing order (the research tables above), set by
+  ear, no whine; `merlin-iii` and `merlin-66` become the family's file. The sheet renders each
+  family at idle, half throttle, full and a chop, as WAVs for the owner's phone.
+- **C. Direction** (`wof-sound`, step 3 below): outlet patterns and delays, a flyby on the sheet,
+  the angle effect on every heard plane.
+- **D. In the game** (`wof-sound`, main session wiring; step 4 below): the four families on the
+  model for every plane of theirs, each at its own rated rpm and prop, fed from `EngineRevs`; the
+  other families and the jet on their recipes; Sound Mode and twins; the board's reference
+  playback in local builds. Then a test build (`v0.1.2-pre.N`) with WAVs. **Hear:** a Spitfire, a
+  Bf 109, an Fw 190 and a P-47 on the board and in flight.
+- **E. The other 14 piston families,** a second test build; then levels of detail and the cost
+  check (step 8).
+
 Each step a test build the owner can listen to.
 
 1. **Measures in the tools** (`--ref-sheet`, `--sound-sheet` numbers). Nothing new to hear;
@@ -1010,6 +1082,26 @@ a test build; merge only on the owner's word, after listening.
 | # | Question | The owner's answer | In this spec |
 |---|---|---|---|
 | 30 | How the rpm follows the throttle | "Let's keep the max throttle the highest rpm for engines and scale it that way": on every plane the rpm scales with the throttle, from idle to rated at full throttle, and never goes past it. It replaces 4's governor and dive overspeed, 27's windmilling in a dive and climb, and 28's fixed-prop list (no longer needed). The load stays the throttle. | Crank clock, rpm and load |
+
+### The third round (2026-12-20, generic engines)
+
+After the model's Merlins and the recordings: "Let's just make some generic engines. It's
+difficult to really get a sense of the engine sound due to their age and the quality of the
+samples."
+
+| # | Question | The owner's answer | In this spec |
+|---|---|---|---|
+| 31 | How many sounds | Keep the 19 families: one generic sound each, not 32 variants. Replaces 3. | Generic engines |
+| 32 | Built from | The new engine model, set by ear. Replaces 14 and 16. | Generic engines |
+| 33 | Planes sharing a family | Still a little different, from each plane's rated rpm and prop. | Generic engines |
+| 34 | How to judge them | In the game, in a test build; and as WAVs as well. | Generic engines; Build plan |
+| 35 | All at once or a few | A few first: Merlin, DB 60X, BMW 801, Double Wasp. | Build plan |
+| 36 | The jet | Keeps today's recipe. | Generic engines |
+| 37 | Sound by direction and the fly-by | Keep it. | Generic engines; Build plan C |
+| 38 | Supercharger whine | None, on any engine. Replaces 17 and 24. | Generic engines |
+| 39 | Idle | Quieter than step 2's quarter at a closed throttle. | Build plan A |
+| 40 | The pulse rebuild's cost | Fix it now. | Build plan A |
+| 41 | The click fix | Keep it. | The model's numbers |
 
 ## Still unconfirmed
 
