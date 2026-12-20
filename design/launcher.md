@@ -109,7 +109,8 @@ Wings of Freedom/
   of the launcher is made for the owner's approval before the rest of it is built.
 - **The header's icon is the 32 x 32 one** (owner, #278; the splash's), with the title centred
   beside it.
-- **The Play button reads "LAUNCH v0.1.0"** (owner, #278). This doc still calls it Play.
+- **The Play button reads "LAUNCH v0.1.0"** (owner, #278), or "INSTALL v0.1.0" with a version
+  that isn't installed picked (owner, #412; see Play). This doc still calls it Play.
 
 Proposed layout, to be drawn as that picture:
 
@@ -190,6 +191,10 @@ Proposed layout, to be drawn as that picture:
 
 - **Play starts the last played version** (`last_played`), until you pick another. Picking a
   version and pressing Play makes it the last played.
+- **With a version that isn't installed picked, Play reads "INSTALL v0.1.0"** (owner, #412) and
+  installs that one, like the Install button; once it's installed it reads LAUNCH again. When it
+  can't be installed (offline, or no download for this computer) it's a greyed INSTALL, not the
+  last played. Enter on a version goes to Play either way.
 - **The launcher hides while the game runs** and comes back when the game closes. On the Deck in
   Game Mode, that hands the screen to the game and back.
 - The game runs with its own folder as its working folder, so it finds its assets and
