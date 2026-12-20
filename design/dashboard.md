@@ -210,10 +210,11 @@ big dial in the middle of the panel, under your plane.
     stopping at the bracket's corners at **100 u** (about 5,000 ft) apart
     (`look.height_aid_full_u`).
   - **Lined up:** inside your Aiming Tolerance's margin (Loose 10 u, Tight 3 u, Auto 40 u) they
-    become **flat bars** at the middle, **gold** (the bracket's amber) on a target. Off it, a
-    target's are **white**, as the bracket.
-  - **Who gets them:** enemy fighters and bombers, and Training's drones, white and gold.
-    Friendlies never turn gold: a teammate's or seat bot's in their own colour, an AI escort's
+    become **flat bars** at the middle, **red** on a target: rgb(255, 48, 48), `kTargetingLevel`
+    (owner, 2026-12-20, #415, v0.1.1-2: the bracket's amber they had blended into the land). Off
+    it, a target's are **white**, as the bracket.
+  - **Who gets them:** enemy fighters and bombers, and Training's drones, white and red.
+    Friendlies never turn red: a teammate's or seat bot's in their own colour, an AI escort's
     in the escort arrows' green. None on you, a seat not flying, an escort heading home, or a
     plane going down.
   - **A fixed size**, 3 x 5 pixel chevrons and 4 x 1 bars at any depth; only their places scale.

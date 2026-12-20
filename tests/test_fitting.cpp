@@ -96,7 +96,7 @@ TEST_CASE("The fighters of 1943-45: factory flaps, and their real armour kit to 
     CHECK(leak(PlaneId::Spitfire9, 1) == doctest::Approx(leak(PlaneId::Spitfire9, 0) * 2.0f));
 }
 
-TEST_CASE("Buying a fit takes two presses and leaves it owned; another press fits it") {
+TEST_CASE("Buying a fit takes two presses and fits it at once (#414)") {
     const Rules r;
     NationProgress n{Nation::US};
     n.points = 5000;
@@ -115,14 +115,17 @@ TEST_CASE("Buying a fit takes two presses and leaves it owned; another press fit
     CHECK(fit_state(n, 0, FitPart::Engine, 1, price) == FitState::Open);
     CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::None); // asks
     CHECK(f.confirm);
-    CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::Changed); // buys
+    CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::Changed); // buys and fits it
+    CHECK_FALSE(f.confirm);
     CHECK(n.points == 5000 - price);
     CHECK(owns_fit(n.planes[0], FitPart::Engine, 1));
-    CHECK(n.planes[0].fitted.at(FitPart::Engine) == 0); // not on yet
-    CHECK(fit_state(n, 0, FitPart::Engine, 1, price) == FitState::Owned);
-    CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::Changed); // fits it
-    CHECK(n.planes[0].fitted.at(FitPart::Engine) == 1);
+    CHECK(n.planes[0].fitted.at(FitPart::Engine) == 1); // on at once
     CHECK(fit_state(n, 0, FitPart::Engine, 1, price) == FitState::Fitted);
+    // Another press on it changes nothing, and costs nothing.
+    CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::None);
+    CHECK(n.points == 5000 - price);
+    // The factory engine it replaced stays owned, and one press puts it back.
+    CHECK(fit_state(n, 0, FitPart::Engine, 0, 0) == FitState::Owned);
     // Back to the factory engine: still owned, taken off.
     fitting_move(f, -1, n.planes[0].fitted);
     CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::Changed);
@@ -420,8 +423,7 @@ TEST_CASE("Each ladder goes from least to most beneficial, so its prices go up (
     CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::None);
     CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::Changed);
     CHECK(owns_fit(n.planes[at], FitPart::Engine, 3));
-    CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::Changed);
-    CHECK(n.planes[at].fitted.at(FitPart::Engine) == 3);
+    CHECK(n.planes[at].fitted.at(FitPart::Engine) == 3); // bought and fitted (#414)
     // Reopened, the cursor finds the fitted step's row.
     CHECK(open_fitting(PlaneId::P40E, p40e, n.planes[at].fitted, false).fit == 1);
 }

@@ -6,6 +6,11 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+## [0.1.1-2] - 2026-12-20
+
+- An upgrade you buy in the Hangar is fitted to your plane at once, with no extra press to put it on.
+- The bars that show you're level with an enemy are now red instead of gold, so they stand out against the land.
+
 ## [0.1.1-1] - 2026-12-19
 
 - With a pad, the RUNWAY CLOSED warning that pops up as you head back to base now shows your pad's SOS button, in place of a broken box.

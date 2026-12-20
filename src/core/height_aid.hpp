@@ -18,7 +18,7 @@ enum class HeightRule : std::uint8_t; // core/weapons.hpp
 // The height chevrons (#394, design/dashboard.md, The targeting gauge): part of the targeting aid.
 // A pair of chevrons on each plane within your guns' reach, one on each side, slides up and down
 // its sides to mark where you are against it: it's above you, they sit low; below you, high;
-// level, the middle. Inside your gun margin they become flat bars there, gold for a target.
+// level, the middle. Inside your gun margin they become flat bars there, red for a target.
 
 // The gun margin they turn level inside: your Aiming Tolerance's (Loose band_forgiving_u, Tight
 // band_strict_u, Auto autoaim_height_u).
@@ -43,12 +43,15 @@ struct ChevronPlace {
 // Whether a practice drone is within your guns' reach (it gets an enemy's chevrons).
 [[nodiscard]] bool drone_in_reach(const Rules& rules, const Body& self, const Target& t) noexcept;
 
-// The targeting aid's two colours: its bracket's white, and amber while auto-targeting holds;
-// a target's chevrons share them.
+// The targeting aid's colours: its bracket's white, and amber while auto-targeting holds; a
+// target's chevrons are white, and its level bars red, which stands out from the land (owner,
+// 2026-12-20, #415; they were the bracket's amber), from the players' colours and the escort's
+// green.
 inline constexpr Colour kTargetingWhite = rgb(255, 255, 255, 220);
 inline constexpr Colour kTargetingGold = rgb(240, 188, 60);
+inline constexpr Colour kTargetingLevel = rgb(255, 48, 48);
 
-// The chevrons' colour for a side: an enemy's white, gold when level; an escort's green and a
+// The chevrons' colour for a side: an enemy's white, red when level; an escort's green and a
 // teammate's own colour (core/mp_screens.hpp), level or not.
 [[nodiscard]] Colour height_aid_colour(int side, bool level) noexcept;
 

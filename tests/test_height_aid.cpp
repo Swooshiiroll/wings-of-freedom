@@ -149,14 +149,17 @@ TEST_CASE("Practice drones in your guns' reach get an enemy's chevrons") {
     CHECK_FALSE(drone_in_reach(r, w.bodies[0], ground));
 }
 
-TEST_CASE("The chevrons are white for a target, gold when level; a friend's never gold") {
+TEST_CASE("The chevrons are white for a target, red when level (#415); a friend's never red") {
     CHECK(height_aid_colour(kEnemyArrows, false) == kTargetingWhite);
-    CHECK(height_aid_colour(kEnemyArrows, true) == kTargetingGold);
+    CHECK(height_aid_colour(kEnemyArrows, true) == kTargetingLevel);
+    CHECK(kTargetingLevel == rgb(255, 48, 48));
+    CHECK_FALSE(kTargetingLevel == kTargetingGold); // the bracket keeps its amber
     CHECK(height_aid_colour(kEscortArrows, false) == kEscortArrow);
     CHECK(height_aid_colour(kEscortArrows, true) == kEscortArrow);
     for (int seat = 0; seat < 8; ++seat) {
         CHECK(height_aid_colour(kPlayerArrows + seat, false) == player_colour(seat));
         CHECK(height_aid_colour(kPlayerArrows + seat, true) == player_colour(seat));
+        CHECK_FALSE(player_colour(seat) == kTargetingLevel);
     }
 }
 
