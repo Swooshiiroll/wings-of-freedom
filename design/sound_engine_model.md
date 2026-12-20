@@ -28,8 +28,8 @@ quality of the samples."**
   and as WAVs too, sent to the owner's phone with each build.
 - **A few first** (decided 35, 42, 45): the first test build moves the **Merlin, Merlin two-stage,
   DB 60X, BMW 801, Double Wasp and Double Wasp Turbo** families onto the model; the other
-  families keep today's recipes until the next build. The recipes stay the fallback for any family without a good spec
-  (decided 2).
+  families keep today's recipes until the next build. The recipes stay the fallback for any
+  family without a good spec (decided 2).
 - **The jet keeps today's recipe** (decided 36); a jet model may come later.
 - **Direction stays** (decided 37): the sound changes with where it's heard from (prop ahead,
   exhaust bark beside, roar behind, a fly-by sweeping through them, on every plane; your own
