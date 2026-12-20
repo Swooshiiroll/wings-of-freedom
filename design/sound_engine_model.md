@@ -1107,8 +1107,8 @@ headroom change: each family is about 1 dB quieter now.)
   plane heard, stepped at the world's tick (cosmetic, nothing on the network). Each engine's rpm is
   its revs times its row's rated rpm (a twin's right engine `twin_detune` higher, decided 19), its
   load `engine_load` (the throttle while it runs), it fires while it runs, and the plane's
-  airspeed (m/s) goes to its prop's tips. No overrun yet (a question: what makes a dive's
-  afterfire).
+  airspeed (m/s) goes to its prop's tips. No overrun yet: decided 47 answers what makes a dive's
+  afterfire (throttle back and diving), to build.
 - **Idle:** each engine idles at its spec's `rpm idle` over its row's rated rpm
   (`RevsInput::idle_share`, `idle_share_of`; `revs.idle_share` for a family on its recipe), the
   tachometer's too, so the needle and the sound idle together (a Spitfire IX at 600 / 3,000).
@@ -1346,6 +1346,15 @@ samples."
 | 44 | The Mosquito | Keeps its muffled shrouds. | Generic engines |
 | 45 | The P-47 (its own `double-wasp-turbo` family, not the plain Double Wasp the main session had first named it under) | Add it to the first batch: six families. | Generic engines; Build plan B |
 | 46 | The BMW 801's cooling fan (not a supercharger, so 38 didn't decide it) | A soft fan hum, rising with rpm, mostly heard from ahead (the ahead part with direction, build plan D). | Generic families as built |
+
+### The questions from C (2026-12-20)
+
+| # | Question | Owner's answer | Where |
+|---|---|---|---|
+| 47 | What makes a dive's afterfire (the `overrun` input, fed 0 in C) | Throttle back and diving: pops keep coming while the throttle is low and the plane is faster than level flight, more of both bringing more. A chop's pops stay as they are. | Build plan C |
+| 48 | A prop diameter for a plane whose doc gives none | Keep the typical size by blades (3.0 m two, 3.28 m three, 3.4 m four). | Build plan C |
+| 49 | The sound board's airspeed (a ground run, 0, in C) | Flying speed: the board plays the model as heard in flight, at a speed that goes with the throttle. | Build plan C |
+| 50 | `sound.engine_highcut` on the model (C used only each spec's own) | The model obeys it too: one setting tames every engine's top end. | Build plan C |
 
 The owner confirmed the plan: "Yes, build it" (2026-12-20).
 
