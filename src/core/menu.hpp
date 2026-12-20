@@ -153,6 +153,7 @@ enum AudioRow : int {
     kAudioMaster,
     kAudioEffects,
     kAudioMusic,
+    kAudioMode, // Sound Mode: Arcade or Simulation (owner, 2026-12-19, #407)
     kAudioMute,
     kAudioBackground, // Quiet in Background
     kAudioBoard,      // Sound Board..., test builds only

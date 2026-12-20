@@ -299,6 +299,10 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
             return "Guns, engines, explosions: coming next";
         case kAudioMusic:
             return "The music: coming after the effects";
+        case kAudioMode:
+            return s.sound_mode == SoundMode::Arcade
+                       ? "Open air: every sound clear, your engine under the fight"
+                       : "From the cockpit: the outside muffled, your engine loud";
         case kAudioMute:
             return s.mute ? "Every sound off; the volumes are kept" : "Sound is on";
         case kAudioBackground:
@@ -519,12 +523,15 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
         label = kLabels[static_cast<std::size_t>(i)];
     } else if (m.page == MenuPage::Audio) {
         constexpr std::array<const char*, kAudioRows> kLabels = {
-            "Master", "Effects", "Music", "Mute", "Quiet in Background", "Sound Board...", "Back"};
+            "Master",         "Effects", "Music", "Sound Mode", "Mute", "Quiet in Background",
+            "Sound Board...", "Back"};
         const int item = audio_item(m, i);
         label = kLabels[static_cast<std::size_t>(item)];
-        value = item == kAudioMaster       ? volume_bar(s.master_volume)
-                : item == kAudioEffects    ? volume_bar(s.effects_volume)
-                : item == kAudioMusic      ? volume_bar(s.music_volume)
+        value = item == kAudioMaster    ? volume_bar(s.master_volume)
+                : item == kAudioEffects ? volume_bar(s.effects_volume)
+                : item == kAudioMusic   ? volume_bar(s.music_volume)
+                : item == kAudioMode
+                    ? std::string(s.sound_mode == SoundMode::Arcade ? "Arcade" : "Simulation")
                 : item == kAudioMute       ? on_off(s.mute)
                 : item == kAudioBackground ? on_off(s.quiet_in_background)
                                            : "";

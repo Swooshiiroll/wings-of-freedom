@@ -275,6 +275,11 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         v = next;
         return true;
     }
+    if (item == kAudioMode) { // two values: either way flips it
+        s.sound_mode =
+            s.sound_mode == SoundMode::Arcade ? SoundMode::Simulation : SoundMode::Arcade;
+        return true;
+    }
     if (item == kAudioMute) {
         s.mute = !s.mute;
         return true;

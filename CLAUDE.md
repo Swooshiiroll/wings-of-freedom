@@ -186,7 +186,8 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   window, no audio device, exit code 1 if any file can't be pictured. `--sound-board` starts the game on the sound board
   (design/sound.md, The sound board; Esc quits), and with `--shot` saves it at 1080p and exits
   without opening an audio device; `--board-sound NAME --board-as ID[:STEP]` opens it on a sound
-  played as a plane at an engine step (`--board-as spitfire9:1`). Shots and sheets skip the title
+  played as a plane at an engine step (`--board-as spitfire9:1`), and `--board-mode
+  arcade|simulation` hears it in that Sound Mode (with `--board-as`). Shots and sheets skip the title
   and the hangar, and never save progress. `--menu pause|options|display|audio|gameplay|controls|controller|base|shop|end` shows a menu page over the shot (controls and controller are the Controls page's Keyboard and Controller tabs; base and shop
   land you first, shop with the fitting screen open; end ends the run), `--runway S` closes the runway (`--runway once`: shut until the wave is cleared, #361's mock-up), `--sos` calls the SOS, `--tips off` turns Navigation Tips off and `--targeting off` the Targeting Aid (its bracket, gauge needles and height chevrons, #394), and `--stick-layout classic|twin` sets the pad's stick layout (#399); `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the secret plane

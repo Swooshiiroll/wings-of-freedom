@@ -158,15 +158,32 @@ TEST_CASE("Audio: volumes step by 10 and stop at the ends; mute and quiet flip (
     press(m, s, MenuInput::Right);
     CHECK(s.music_volume == 80);
     press(m, s, MenuInput::Down);
+    // Sound Mode (owner, 2026-12-19, #407): Arcade by default; either way flips it.
+    REQUIRE(audio_item(m, m.row) == kAudioMode);
+    CHECK(s.sound_mode == SoundMode::Arcade);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(s.sound_mode == SoundMode::Simulation);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(s.sound_mode == SoundMode::Arcade);
+    CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
+    CHECK(s.sound_mode == SoundMode::Simulation);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
+    CHECK(s.sound_mode == SoundMode::Arcade);
+    press(m, s, MenuInput::Down);
     REQUIRE(audio_item(m, m.row) == kAudioMute);
     CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
     CHECK(s.mute);
-    // Muted, the volumes are held where they are.
+    // Muted, the volumes are held where they are; the mode isn't a volume, so it still changes.
+    press(m, s, MenuInput::Up);
+    REQUIRE(audio_item(m, m.row) == kAudioMode);
+    CHECK_FALSE(volume_held(s, kAudioMode));
+    CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
+    CHECK(s.sound_mode == SoundMode::Simulation);
     press(m, s, MenuInput::Up);
     CHECK(volume_held(s, kAudioMusic));
     CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::None);
     CHECK(s.music_volume == 80);
-    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Down, 2);
     press(m, s, MenuInput::Select); // unmuted
     CHECK_FALSE(s.mute);
     CHECK_FALSE(volume_held(s, kAudioMusic));

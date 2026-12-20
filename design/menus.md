@@ -147,6 +147,7 @@ Settled with the owner on 2026-12-19 (#210, `sound.md`).
 | Master | A 10-block bar, `< ■■■■■■■■■■ >`: 0 to 100% in steps of 10. Default 100 |
 | Effects | The same. Default 100 |
 | Music | The same. Default 70 |
+| Sound Mode | Arcade, Simulation (owner, 2026-12-19, #407; `sound.md`, Sound Mode): open air, or heard from the cockpit |
 | Mute | Off, On. While it's on, the three volumes are dimmed, have no arrows and stay put |
 | Quiet in Background | On, Off: silent while the game's window isn't the one in use |
 | Sound Board... | Test builds only (pre, alpha and dev; never a stable or a fix): opens the sound board |
@@ -155,8 +156,8 @@ Settled with the owner on 2026-12-19 (#210, `sound.md`).
   steps up, and a click on `<` steps down. They're drawn as blocks between the arrows.
 - **No mute key:** muting is this row only (owner).
 - **Saved** in `settings.txt` as `master_volume`, `effects_volume` and `music_volume` (0-100; a
-  value between steps goes to the nearest), `mute = on|off` and `quiet_in_background = on|off`. A
-  file from before them reads the defaults.
+  value between steps goes to the nearest), `mute = on|off`, `quiet_in_background = on|off` and
+  `sound_mode = arcade|simulation`. A file from before them reads the defaults.
 - **Without the Sound Board row,** Back moves up into its place.
 
 ### Controls

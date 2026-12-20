@@ -192,16 +192,32 @@ TEST_CASE("Audio: the owner's defaults, saved, and kept for a file from before i
     chosen.music_volume = 100;
     chosen.mute = true;
     chosen.quiet_in_background = false;
+    chosen.sound_mode = SoundMode::Simulation;
     Settings back;
     std::string errors;
     CHECK(from_settings(to_settings(chosen), back, errors));
     CHECK(errors.empty());
     CHECK(back == chosen);
+    CHECK(to_settings(chosen).find("sound_mode = simulation\n") != std::string::npos);
     Settings old; // no audio keys: the defaults
     CHECK(from_settings("vsync = off\n", old, errors));
     CHECK(old.master_volume == 100);
     CHECK(old.music_volume == 70);
     CHECK(old.quiet_in_background);
+    CHECK(old.sound_mode == SoundMode::Arcade); // the owner's default (#407)
+}
+
+TEST_CASE("Sound Mode reads arcade and simulation; anything else is reported (#407)") {
+    Settings s;
+    std::string errors;
+    CHECK(from_settings("sound_mode = simulation\n", s, errors));
+    CHECK(s.sound_mode == SoundMode::Simulation);
+    CHECK(from_settings("sound_mode = arcade\n", s, errors));
+    CHECK(s.sound_mode == SoundMode::Arcade);
+    Settings bad;
+    CHECK_FALSE(from_settings("sound_mode = cockpit\n", bad, errors));
+    CHECK(bad.sound_mode == SoundMode::Arcade);
+    CHECK(errors.find("sound_mode") != std::string::npos);
 }
 
 TEST_CASE("Audio: a volume off the bar's steps goes to the nearest; a bad one is reported") {

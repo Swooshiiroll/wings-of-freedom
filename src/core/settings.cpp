@@ -41,6 +41,7 @@ constexpr std::array<const char*, kPadButtons> kPadWords = {
 constexpr std::array<const char*, kDeadZones> kDeadZoneWords = {"none", "small", "medium", "large"};
 constexpr std::array<const char*, 2> kResponseWords = {"curved", "straight"};
 constexpr std::array<const char*, kStickLayouts> kLayoutWords = {"classic", "twin"}; // (#399)
+constexpr std::array<const char*, kSoundModes> kSoundModeWords = {"arcade", "simulation"};
 
 constexpr std::array<const char*, 4> kStyleWords = {"mixed", "turn", "dive", "head-on"};
 constexpr std::array<const char*, kRangeSkills> kSkillWords = {"rookie", "regular", "veteran",
@@ -514,6 +515,8 @@ std::string to_settings(const Settings& s) {
     out += "music_volume = " + std::to_string(s.music_volume) + "\n";
     out += std::string("mute = ") + (s.mute ? "on" : "off") + "\n";
     out += std::string("quiet_in_background = ") + (s.quiet_in_background ? "on" : "off") + "\n";
+    out += std::string("sound_mode = ") + kSoundModeWords[static_cast<std::size_t>(s.sound_mode)] +
+           "\n";
     out += std::string("nation = ") + nation_word(s.nation) + "\n";
     out += range_lines(s.range);
     out += std::string("pad_invert = ") + (s.pad.invert ? "on" : "off") + "\n";
@@ -593,6 +596,13 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             ok = parse_switch(value, s.mute);
         } else if (key == "quiet_in_background") {
             ok = parse_switch(value, s.quiet_in_background);
+        } else if (key == "sound_mode") {
+            for (std::size_t i = 0; i < kSoundModeWords.size(); ++i) {
+                if (value == kSoundModeWords[i]) {
+                    s.sound_mode = static_cast<SoundMode>(i);
+                    ok = true;
+                }
+            }
         } else if (key == "panel_size") {
             ok = true; // the size option of before the pixel dashboard: ignored
         } else if (key == "nation") {

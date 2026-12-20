@@ -36,6 +36,10 @@ them under its version (see CLAUDE.md, "Releasing").
   (`sound.twin_detune`, `sound.own_engine`, `sound.engine_voices`). Tools: `--ref-sheet DIR`
   pictures reference WAVs (with the new pulse panel, an engine's firing note) and the sound
   board plays an engine as each plane that uses it (Q/E; `--board-sound`, `--board-as`).
+  **Sound Mode** (Options > Audio, owner 2026-12-19): ARCADE (the default, open air as above) or
+  SIMULATION, heard from the cockpit while you fly: the outside muffled through the canopy (less
+  in an open cockpit, by each plane's real one) and your engine loud and close; from the camera
+  it's open air. Saved as `sound_mode`.
 
 ## [0.1.1] - 2026-12-19
 
