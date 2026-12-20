@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 312> kFloats = {{
+constexpr std::array<FloatKey, 318> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -473,6 +473,18 @@ constexpr std::array<FloatKey, 312> kFloats = {{
      "written, 2 an octave brighter, 0.5 an octave duller; none past 20000 Hz)",
      "sound.engine_highcut", [](Tuning& t) -> float& { return t.sound.engine_highcut; }, 0.125f,
      8.0f},
+    {"How fast engines turn (the tachometer and the engines' sound), as a share of each engine's "
+     "rated rpm: at a closed throttle; a constant-speed prop rated from this much throttle; the "
+     "revs reach a new aim in about this long (s); a constant-speed prop this much over rated at "
+     "the dive limit; a fixed prop gains this much per top speed of airspeed past its own, and "
+     "never more than this",
+     "revs.idle_share", [](Tuning& t) -> float& { return t.revs.idle_share; }, 0.0f, 1.0f},
+    {nullptr, "revs.govern_from", [](Tuning& t) -> float& { return t.revs.govern_from; }, 0.0f,
+     1.0f},
+    {nullptr, "revs.settle_s", [](Tuning& t) -> float& { return t.revs.settle_s; }, 0.05f, 10.0f},
+    {nullptr, "revs.overspeed", [](Tuning& t) -> float& { return t.revs.overspeed; }, 0.0f, 0.5f},
+    {nullptr, "revs.fixed_wind", [](Tuning& t) -> float& { return t.revs.fixed_wind; }, 0.0f, 2.0f},
+    {nullptr, "revs.fixed_most", [](Tuning& t) -> float& { return t.revs.fixed_most; }, 1.0f, 2.0f},
     {"Damage (each plane's HP is its own, design/planes.md): the pilot's wound size, what's left "
      "at 1 HP (shares), the leak (s for a tank), collisions (u), going down (degrees/s, degrees)",
      "damage.wound_damage", [](Tuning& t) -> float& { return t.rules.damage.wound_damage; }, 0.1f,

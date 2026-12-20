@@ -201,6 +201,7 @@ TEST_CASE("The worst cracked gauge sticks at its old reading for spells") {
         s.speed_mph = s.height_u = s.heading_deg = s.turn_deg_s = s.vz_u_s = s.pitch_deg = now;
         s.aim_turn_deg = s.throttle = s.fuel = s.run_s = now;
         s.engine_share = {now, now};
+        s.revs = {now, now};
         s.bombs = static_cast<int>(tick);
         s.ammo[0].rounds = static_cast<int>(tick);
         const PanelState before = s;
@@ -211,8 +212,8 @@ TEST_CASE("The worst cracked gauge sticks at its old reading for spells") {
                           s.pitch_deg == before.pitch_deg &&
                           s.aim_turn_deg == before.aim_turn_deg && s.throttle == before.throttle &&
                           s.fuel == before.fuel && s.run_s == before.run_s &&
-                          s.engine_share == before.engine_share && s.bombs == before.bombs &&
-                          s.ammo[0].rounds == before.ammo[0].rounds;
+                          s.engine_share == before.engine_share && s.revs == before.revs &&
+                          s.bombs == before.bombs && s.ammo[0].rounds == before.ammo[0].rounds;
         (same ? live : stuck) += 1;
     }
     CHECK(stuck > 600);

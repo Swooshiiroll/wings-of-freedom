@@ -921,16 +921,18 @@ TEST_CASE("Power-on: the needles swing up from where their dials read zero to th
         CHECK_FALSE(points(p.paint(at(s, 1.25f)), dial, full[0], r, hundreds));
     }
 
-    SUBCASE("The tachometer: from 0 rpm, at the bottom, up to full throttle") {
+    SUBCASE("The tachometer: from 0 rpm, at the bottom, up to the engine's rating") {
         const ArtRect dial = *p.layout.find("tach_face");
         const Colour needle = p.layout.colour("tach_needle");
         const float r = reach("tach_face", "tach_needle") * 0.7f;
         PanelState s;
         s.throttle = 1.0f;
-        REQUIRE(rpm_angle(0.0f) == doctest::Approx(-135.0f));
-        REQUIRE(rpm_angle(engine_rpm(1.0f, true)) == doctest::Approx(135.0f));
+        s.revs = {1.0f, 1.0f}; // rated (#419)
+        REQUIRE(tach_angle(0.0f) == doctest::Approx(-135.0f));
+        REQUIRE(tach_angle(1.0f) == doctest::Approx(135.0f));
         PanelState stopped; // the engine out: the needle at 0
         stopped.engine_running = {false, false};
+        stopped.revs = {0.0f, 0.0f};
         CHECK(same_in(p.paint(at(s, 0.0f)), p.paint(stopped), dial));
         const Canvas half = p.paint(at(s, 0.5f));
         CHECK(points(half, dial, 0.0f, r, needle));

@@ -197,11 +197,10 @@ void dials(const PanelState& s, Painter& p) {
     const ArtRect tach = p.rect("tach_face");
     face(p, "tach", units);
     p.use(s, Gauge::Tach, 215.0f);
-    p.swings_from(rpm_angle(0.0f), s.swing);
+    p.swings_from(tach_angle(0.0f), s.swing);
     for (int e = engines - 1; e >= 0; --e) {
         const auto i = static_cast<std::size_t>(e);
-        p.needle(e == 0 ? "tach_needle" : "tach_needle_2", tach,
-                 rpm_angle(engine_rpm(s.throttle, s.engine_running[i])));
+        p.needle(e == 0 ? "tach_needle" : "tach_needle_2", tach, tach_angle(s.revs[i]));
     }
     p.image("tach_hub");
 

@@ -173,6 +173,7 @@
 #include "core/crash_sheet.hpp"
 #include "core/damage.hpp"
 #include "core/dashboard.hpp"
+#include "core/engine_revs.hpp"
 #include "core/fire.hpp"
 #include "core/fixed_step.hpp"
 #include "core/flight.hpp"
@@ -3163,6 +3164,7 @@ int main(int argc, char** argv) {
         AssistState steering;  // auto-targeting's hold on it
         CockpitDamage cockpit; // the damage your panel shows
         NeedleWag wag;         // its needles' springs
+        EngineRevs revs;       // your engines' revs, the tachometer's (#419)
         // What the targeting gauge and auto-targeting aim in (#391): the world, or in a player's
         // game the others where they are at your plane's time rather than where they're shown.
         World aim_view;
@@ -3332,6 +3334,7 @@ int main(int argc, char** argv) {
             steering = AssistState{};
             cockpit = CockpitDamage(splitmix64(seed + runs) ^ 0xc0c4u);
             wag = NeedleWag{};
+            revs = EngineRevs{};
             // A game of seats opens with the co-op opening, the formation's
             // (design/multiplayer.md), which never holds the world; a shot skips either unless
             // --intro asks for it.
@@ -5292,6 +5295,7 @@ int main(int argc, char** argv) {
             cockpit = CockpitDamage(
                 splitmix64(seed + runs + static_cast<std::uint64_t>(world.tick)) ^ 0xc0c4u);
             wag = NeedleWag{};
+            revs = EngineRevs{};
             intro = intro_live_now(); // a take-off starts live
             own_blast_s = 0.0f;
             banner = escorts_flying(world) > 0 ? "YOUR ESCORT IS WITH YOU" : "BACK IN THE AIR";
@@ -7712,6 +7716,11 @@ int main(int argc, char** argv) {
             const Nation flying_for = training ? plane_type(plane.type).nation : nation;
             PanelState gauges =
                 panel_state(world, you, previous[you], plane, tuning.rules, flying_for);
+            // Your engines' revs (core/engine_revs.hpp, #419), which the tachometer reads.
+            const Body& turning = world.bodies[you];
+            revs.update(revs_input(turning, plane_of(tuning.rules, turning)), gauges.tick,
+                        tuning.revs);
+            gauges.revs = revs.all();
             const AutoLevel level_now = auto_level_in_use(settings, pads.any()); // #325
             gauges.assisted =
                 level_now == AutoLevel::Assisted || level_now == AutoLevel::AssistGlide;

@@ -64,8 +64,9 @@ constexpr float kReachSettleS = 0.4f;     // the sway takes this long to follow 
 } // namespace
 
 float quiver_reach(const PanelState& s, const WagParams& p) noexcept {
-    const bool running = s.engine_running[0] || (s.engines > 1 && s.engine_running[1]);
-    const float revs = engine_rpm(s.throttle, running) / 3000.0f;
+    // The faster engine's revs, of its rating (core/engine_revs.hpp), as the tachometer reads them.
+    const float revs =
+        std::clamp(std::max(s.revs[0], s.engines > 1 ? s.revs[1] : 0.0f), 0.0f, 1.0f);
     const float wind = std::clamp(s.speed_mph / std::max(1.0f, p.full_mph), 0.0f, 1.0f);
     const float mix = std::clamp(p.rpm_share, 0.0f, 1.0f);
     return 0.5f * p.quiver_px * (mix * revs + (1.0f - mix) * wind);

@@ -96,8 +96,8 @@ using Reading = std::array<float, 3>;
         return {s.pitch_deg, 0.0f, 0.0f};
     case Gauge::Target:
         return {s.aim_turn_deg, s.aim_pitch_deg, s.target_ft};
-    case Gauge::Tach:
-        return {s.throttle, 0.0f, 0.0f};
+    case Gauge::Tach: // the revs, and the jet's engine reading (its throttle)
+        return {s.throttle, s.revs[0], s.revs[1]};
     case Gauge::Fuel:
         return {s.fuel, 0.0f, 0.0f};
     case Gauge::Oil:
@@ -144,6 +144,7 @@ void write(PanelState& s, Gauge g, const Reading& v) noexcept {
         break;
     case Gauge::Tach:
         s.throttle = v[0];
+        s.revs = {v[1], v[2]};
         break;
     case Gauge::Fuel:
         s.fuel = v[0];
