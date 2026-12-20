@@ -11,6 +11,13 @@ installed, the launcher updates itself.
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-19
+
+- **The big button reads INSTALL for a version that isn't installed** (#412): pick one in the
+  list and the button at the bottom right says `INSTALL <version>` and installs it, instead of
+  launching the last played version. Once it's installed, it reads LAUNCH again. Enter on a
+  version goes to that button either way.
+
 ## [1.0.5] - 2026-12-18
 
 - **Three release types: STABLE, FIX and TEST** (#386): every version is marked STABLE (green),
