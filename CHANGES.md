@@ -10,6 +10,7 @@ changes the game adds a line under Unreleased.
 
 - An upgrade you buy in the Hangar or the base's shop is fitted to your plane at once, with no extra press to put it on.
 - The bars that show you're level with an enemy are now red instead of gold, and a little thicker, so they stand out against the land.
+- The height markers beside other planes now show on every plane in view, not just those in range of your guns.
 
 ## [0.1.1-1] - 2026-12-19
 

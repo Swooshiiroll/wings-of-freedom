@@ -7286,12 +7286,12 @@ int main(int argc, char** argv) {
                 draw_target_bracket(renderer, xf, drawn[static_cast<std::size_t>(locked)],
                                     auto_holding);
             }
-            // Its height chevrons (#394): on every plane in your guns' reach, and the practice
-            // drones, where you are against each.
+            // Its height chevrons (#394): on every plane and practice drone, near or far (#418),
+            // where you are against each.
             if (settings.targeting && !opening && plane.outcome == Outcome::Flying) {
                 const float margin = height_aid_margin_u(tuning.rules.weapon, settings.your_aim);
                 const float full_u = tuning.look.height_aid_full_u;
-                const std::vector<int> aid = height_aid_sides(world, tuning.rules, you);
+                const std::vector<int> aid = height_aid_sides(world, you);
                 for (std::size_t i = 0; i < aid.size() && i < drawn.size(); ++i) {
                     if (aid[i] == kNoArrow) {
                         continue;
@@ -7301,7 +7301,7 @@ int main(int argc, char** argv) {
                                     sdl_colour(height_aid_colour(aid[i], mark.level)));
                 }
                 for (const Target& t : world.targets) {
-                    if (!drone_in_reach(tuning.rules, world.bodies[you], t)) {
+                    if (!drone_aided(t)) {
                         continue;
                     }
                     const Target seen = target_between(t, tuning.rules.targets, scene_alpha);
