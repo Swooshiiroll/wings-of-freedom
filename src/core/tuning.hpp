@@ -162,9 +162,8 @@ struct Tuning {
 // 58 (#407): in SIMULATION your own engine through your cockpit, duller and as loud
 // (sound.sim_own_canopy_hz, sim_own_open_cockpit_hz); and every engine recipe's high-cut moved
 // together (sound.engine_highcut).
-// 59 (#419): how fast engines turn, for the tachometer and the engines' sound: a constant-speed
-// prop's governor and dive overspeed, a fixed prop's revs with the airspeed (revs.idle_share,
-// govern_from, settle_s, overspeed, fixed_wind, fixed_most).
+// 59 (#419): how fast engines turn, for the tachometer and the engines' sound, scaling with the
+// throttle from idle to rated (revs.idle_share, settle_s).
 inline constexpr int kTuningFormat = 59;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from

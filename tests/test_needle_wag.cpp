@@ -126,7 +126,7 @@ TEST_CASE("Needle wag: the quiver grows with the revs and the airspeed, and repe
     s.revs = {RevsParams{}.idle_share, RevsParams{}.idle_share}; // idling
     CHECK(quiver_reach(s, p) < revving);
     CHECK(quiver_reach(s, p) > 0.0f);
-    s.revs = {1.04f, 1.04f}; // a dive's overspeed shakes no more than rated
+    s.revs = {1.04f, 1.04f}; // past rated (the revs never are) shakes no more than rated
     CHECK(quiver_reach(s, p) == doctest::Approx(revving));
     s.revs = {0.0f, 1.0f};
     CHECK(quiver_reach(s, p) == doctest::Approx(0.0f)); // one engine fitted: only the first's

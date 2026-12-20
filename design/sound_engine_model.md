@@ -145,7 +145,7 @@ Source numbers: S1-S9 below, [n] in `design/sound_engines.md`'s Sources.
 - **Idle and cruise rpm** per variant aren't in the game: the throttle maps 500-3,000 on the rev
   counter for every piston engine (`design/sound.md`). Typical figures: idle 500-700 rpm,
   maximum continuous about 2,650 on the Merlin and 2,550 on the R-2800 *nc*. The model takes an
-  `idle` rpm per variant (how rpm and load follow the throttle: decided 4, Crank clock, rpm and
+  `idle` rpm per variant (how rpm and load follow the throttle: decided 30, Crank clock, rpm and
   load).
 
 ### Exhausts: the confirmation pass (decided 6)
@@ -380,7 +380,9 @@ In plain words:
    alongside it's exhaust bark, going away it's exhaust roar.
 7. **The throttle only slides the pitch.** On a real plane with a constant-speed prop the rpm
    hardly moves in combat; the throttle changes the boost, so loudness and roughness change while
-   the note stays (decided 4: the model does this).
+   the note stays. Decided 4 had the model do this; decided 30 keeps the pitch following the
+   throttle instead, full throttle the highest, with the load still changing the loudness and
+   roughness.
 8. **The Sabre's note is an octave too high** (paired firing, above).
 
 ## The model
@@ -402,31 +404,25 @@ so the sound follows from the data, with a few tuned numbers per variant fitted 
 
 - **A 32-bit phase over the cycle** (720 degrees: two turns); each sample adds rpm / 120 / 48,000
   of it. The rpm (below) is multiplied by a slow **wander**: a smoothed random walk (0.3-2 Hz,
-  depth per variant: 0.3-5% measured), plus a governor hunt on constant-speed props.
-- **Rpm and load follow the throttle as on the real planes** (decided 4):
-  - **Constant-speed props** (every plane not listed under fixed props): opening the throttle
-    takes the rpm up to near its rating within about a second (the governor) and it stays there;
-    the throttle sets the **load** (boost), which sets loudness and roughness. Closed, it falls to
-    idle. In a steep dive the rpm **overspeeds slightly** (a few per cent at the highest dive
-    speeds). Start values, tuned by ear: governed from 15% throttle, overspeed up to 4%.
-  - **Fixed and two-pitch props** (decided 4, 28): the P-12, P-26, He 51 and Ar 65, and the Bf
-    109B-1, Fury I, Gladiator I, Gauntlet II, the early Hurricane I and Spitfire I, the Heyford, the
-    Do 23G and the B-6A. The rpm follows the throttle (idle to rated), the load with it, and it
-    also **rises with airspeed in a dive and falls in a climb**, as a windmilling fixed prop does
-    (decided 27). Start value, tuned by ear. The game's Hurricane I and Spitfire I are the 1940
-    constant-speed standard on every step (`design/planes/hurricane1.md`, `spitfire1.md`), so no
-    early fixed or two-pitch one is in the game and both stay constant-speed (told to the owner
-    2026-12-20).
+  depth per variant: 0.3-5% measured).
+- **The rpm scales with the throttle on every plane** (decided 30, which replaces the governor,
+  dive overspeed and windmilling of decided 4, 27 and 28): from the engine's idle at a closed
+  throttle, in a straight line, to its rated rpm at full throttle, the highest it ever turns. No
+  governor holds it, a dive doesn't overspeed it and a climb doesn't slow it, whatever the prop.
+  The **load** (how hard it works: loudness and roughness) is the throttle too. The revs reach a
+  new throttle's rpm over about a second, and spin down over about a second when an engine
+  stops. Start values, tuned by ear: idle at 1/6 of rated (`revs.idle_share`), a second to
+  settle (`revs.settle_s`).
 - **One rpm for the sound and the rev counter** (decided 26): the rpm and load come from a shared,
-  pure model in `src/core` (the main session's: flight and dashboard), stepped each tick per
-  engine from what each plane's state already carries (throttle, running, airspeed, climb or
-  dive): no new network data. The engine sound (every plane), the dashboard's tachometer and the
+  pure model in `src/core/engine_revs` (the main session's: flight and dashboard), stepped each
+  tick per engine from what each plane's state already carries (throttle and running): no new
+  network data. The engine sound (every plane), the dashboard's tachometer and the
   needle wag all read it. Its start values are tuning keys (a `kTuningFormat` bump).
 - **The tachometer, scaled per plane** (decided 29): one dial serves every piston plane, so each
   needle shows its engine's rpm as a share of that engine's own rated rpm, rated at the last tick
   (the Sabre's 3,700 and a radial's 2,400 both read full there). The printed numbers no longer
-  mean real rpm. At idle the needle sits at the engine's idle share; past rated (dive overspeed)
-  it stops at the last tick, as the dial stops at 3,000 now. Twins keep a needle each.
+  mean real rpm. At idle the needle sits at the engine's idle share, and full throttle puts it on
+  the last tick (decided 30: never past it). Twins keep a needle each.
 - **Load** (0..1) is the second input beside rpm: how hard the engine works. It sets the pulses'
   size and sharpness, the flow noise and the supercharger's level.
 
@@ -609,11 +605,9 @@ The F119 (two-spool afterburning turbofan, bypass 0.30, counter-rotating spools 
   (decided 20). Live reload as recipes: the sound board picks up a changed file.
 - **The game's table** (`core/engine_sound.cpp`) keeps every row (plane, step, engine name, rated
   rpm, blades, reduction) and gains the variant's id (beside the family, which names the fallback
-  recipe) and the prop's diameter (sound only, decided 9). Whether the prop is fixed or
-  constant-speed (decided 4, 28) is `prop_kind` in `core/engine_revs.hpp`, by plane: no plane
-  changes kind between steps (the game's Hurricane I and Spitfire I are the 1940 Rotol standard
-  on every step, so decided 28's early Watts and two-pitch aircraft aren't among them). A missing
-  spec for a row's variant fails a test, as a missing row does now. The Spitfire IX keeps 0.477 on
+  recipe) and the prop's diameter (sound only, decided 9). Whether a prop is fixed or
+  constant-speed no longer matters to the rpm (decided 30), so the table doesn't carry it. A
+  missing spec for a row's variant fails a test, as a missing row does now. The Spitfire IX keeps 0.477 on
   every step (decided 23).
 
 An example (values for the shape, not tuned):
@@ -779,6 +773,12 @@ with its numbers, measures and render cost in `numbers.txt`:
 | `n1-2630` | 2,630 | 0.45 | 0 (N1's ground run-up) |
 | `chop` | rated | 1, then 0 from 3 s | 150 m/s |
 
+With decided 30 the game's rpm follows the throttle in a straight line, so from the next
+dispatch the sheet's `cruise` takes the rpm and load of one throttle setting (half throttle: idle
+plus half of rated less idle, load 0.5, 1,800 rpm on a Merlin idling at 600) instead of a
+governed 2,650 at half load. `n1-2630` stays as it is: it matches a real ground run-up, not the
+game's throttle.
+
 ### Results (step 2)
 
 **The Merlin 66 against N1** (2,630 rpm, the sheet's render against N1's 120-126 s; the comb with
@@ -850,7 +850,7 @@ Each step a test build the owner can listen to.
 
 1. **Measures in the tools** (`--ref-sheet`, `--sound-sheet` numbers). Nothing new to hear;
    the numbers above are reproducible.
-2. **The core model, one engine:** crank clock, rpm and load (decided 4), events, pulses,
+2. **The core model, one engine:** crank clock, rpm and load (decided 30), events, pulses,
    outlets, resonators, flow noise, afterfire, prop, from `merlin-iii` and `merlin-66` spec files,
    with no supercharger whine until their vane counts are found (decided 17) and the Merlin III on
    its likely triple ejectors (decided 22); rendered by `--sound-sheet` at idle,
@@ -860,14 +860,15 @@ Each step a test build the owner can listen to.
    with Doppler) and the own-engine cockpit. **Hear:** a Spitfire flying past; your own engine
    from the cockpit.
 4. **In the game:** the engine pool in the mixer (audio-thread rules), the variant id and prop
-   diameter in the game's table (the prop kind is `prop_kind`, `core/engine_revs.hpp`), the
+   diameter in the game's table, the
    spec files' parsing, logging and reload, the recipe fallback, Sound Mode, twins; the sound
    board's reference playback (local builds only, decided 20). **Hear:** the Merlins in flight,
    and on the board beside their recordings. The sound is fed from `EngineRevs` (decided 26),
    which settles here:
    - **Idle:** each engine's own idle share (its spec file's `rpm idle` over rated) goes into
      `RevsInput`, with `revs.idle_share` the fallback, so the needle and the sound idle together.
-   - **The jet** gets its own kind in `prop_kind`, with spool lag (decided 13), not a governor.
+   - **The jet's** revs get its spool lag (decided 13) in the shared rpm model, slower than a
+     piston engine's second.
    - **Running** means the same for both: whether an engine sounds after a landing or a crash
      (`engine_listen` hears only flying planes) goes for the tachometer too.
    - The comments that call the recipes' pitch "the rev counter's 500-3000 rpm"
@@ -882,12 +883,11 @@ Each step a test build the owner can listen to.
 8. **Levels of detail, cost check, golden hashes.** The recipes stay as the fallback (decided 2).
    Whines are added engine by engine as their vane counts are found.
 
-**Beside steps 1-3, the main session** builds the shared rpm model and the tachometer (decided 26-29):
-the prop kind per plane (`prop_kind`; no plane changes kind between steps), the model in
-`src/core/engine_revs` with its tests and tuning keys (`revs.*`), and the tachometer and needle
-wag reading it; the engine sound is fed from it in step 4. **See:** the
-needle settling near rated as you open up, a fixed-prop plane revving in a dive. Its files don't
-overlap `wof-sound`'s, so the two run side by side.
+**Beside steps 1-3, the main session** builds the shared rpm model and the tachometer (decided
+26, 29 and 30): the model in `src/core/engine_revs` with its tests and tuning keys (`revs.*`),
+and the tachometer and needle wag reading it; the engine sound is fed from it in step 4.
+**See:** the needle following the throttle, idle at the first notch and full throttle at the
+last tick on every plane. Its files don't overlap `wof-sound`'s, so the two run side by side.
 
 **Branch** (decided 1): `feat/419-engine-model`, issue #419, stacked on `feat/407-engine-sounds`
 (PR #411). #411 may merge first with pre.6's engines, after the owner has listened. Each step is
@@ -900,7 +900,7 @@ a test build; merge only on the owner's word, after listening.
 | 1 | Where to build it | A new branch stacked on #411; #411 can merge first with pre.6's engines, after the owner has listened. | Build plan, Branch |
 | 2 | The old recipes | Kept as a fallback, used when a spec file is broken or missing. Not a menu option. | What changes; The spec files |
 | 3 | How many sounds | 32 variants accepted; rpm, boost and prop differences share a file. | The variants |
-| 4 | Throttle | Real constant-speed behaviour: rpm near rated once opened, the throttle sets loudness and roughness, slight overspeed in steep dives. The fixed-prop P-12, P-26, He 51 and Ar 65 keep rpm following the throttle. | Crank clock, rpm and load |
+| 4 | Throttle | Real constant-speed behaviour: rpm near rated once opened, the throttle sets loudness and roughness, slight overspeed in steep dives. The fixed-prop P-12, P-26, He 51 and Ar 65 keep rpm following the throttle. **Replaced by 30.** | Crank clock, rpm and load |
 | 5 | Afterfire | Noticeable: crackle on throttle chops and in dives. | Firing events |
 | 6 | Unconfirmed exhaust layouts | Confirm each first. | Exhausts: the confirmation pass |
 | 7 | The Mosquito FB.VI | Shrouded and muffled, as its model has it. | The table (4, 7) |
@@ -928,9 +928,15 @@ a test build; merge only on the owner's word, after listening.
 | 24 | An engine whose vane count never turns up | No whine. | Superchargers: impeller vanes |
 | 25 | Two-speed superchargers, by rpm only | Always the high gear. | Supercharger, fan and turbo |
 | 26 | The rev counter | Shows the same rpm as the sound: one shared rpm model (the main session's). | Crank clock, rpm and load |
-| 27 | Fixed props in a dive | Rpm rises with airspeed in a dive (and falls in a climb). | Crank clock, rpm and load |
-| 28 | Other fixed or two-pitch props | All follow the throttle as fixed props: the Bf 109B-1, Fury I, Gladiator I, Gauntlet II, the early Hurricane I and Spitfire I (their Watts and two-pitch steps), the Heyford, Do 23G and B-6A. | Crank clock, rpm and load; The game's table |
+| 27 | Fixed props in a dive | Rpm rises with airspeed in a dive (and falls in a climb). **Replaced by 30.** | Crank clock, rpm and load |
+| 28 | Other fixed or two-pitch props | All follow the throttle as fixed props: the Bf 109B-1, Fury I, Gladiator I, Gauntlet II, the early Hurricane I and Spitfire I (their Watts and two-pitch steps), the Heyford, Do 23G and B-6A. **Replaced by 30.** | Crank clock, rpm and load; The game's table |
 | 29 | The Sabre's 3,700 rpm on a dial printed to 3,000 | Scale every dial: each needle shows its engine's share of its own rated rpm, rated at the last tick. | Crank clock, rpm and load |
+
+### Later (2026-12-20, after the rev counter was built)
+
+| # | Question | The owner's answer | In this spec |
+|---|---|---|---|
+| 30 | How the rpm follows the throttle | "Let's keep the max throttle the highest rpm for engines and scale it that way": on every plane the rpm scales with the throttle, from idle to rated at full throttle, and never goes past it. It replaces 4's governor and dive overspeed, 27's windmilling in a dive and climb, and 28's fixed-prop list (no longer needed). The load stays the throttle. | Crank clock, rpm and load |
 
 ## Still unconfirmed
 
@@ -948,19 +954,17 @@ After the second pass (2026-12-20):
   E5B03 (a scan, to be read by eye). Turbo blade counts.
 - **Supercharger gears:** the Merlin III's 8.588 and 45's 9.089, the Merlin 70's (not in the
   manual's lists), the V-1650-7's, the Allisons', and the German and radial engines'.
-- **Prop diameters** for every plane and step (decided 9: research to do), and which planes' props
-  were fixed or two-pitch beyond the game's plane docs (decided 28 follows those docs; the
-  Heyford's, Do 23G's and B-6A's are to be checked).
-- **Idle and cruise rpm** per variant; the governed rpm and dive overspeed are start values.
+- **Prop diameters** for every plane and step (decided 9: research to do).
+- **Idle rpm** per variant; `revs.idle_share` is a start value until each engine's own idle is used
+  (step 4).
 - **The F119's** fan blade counts and spool speeds (not published).
 - **The Kestrel's** marks' differences and the **Hercules XI's and VI's** rpm and superchargers.
 - **The cause** of the V12s' half-turn pattern (the model fits it from the recordings either way).
 - **Recordings:** N1's engine (a Packard Merlin 266 is assumed for G-MXVI) and which plane N5's
   ground run is.
 - **From step 2's build:** the Spitfire IX's prop diameter (the sheet takes the Spitfire I's
-  3.28 m); the Merlin III's stub length (0.22 m, a guess for its ejector pairs); where the
-  governor hunt the crank clock names lives (the step-2 model has none: in the shared rpm model,
-  the tachometer showing it too, or in the sound model only); the model's idle against R4
+  3.28 m); the Merlin III's stub length (0.22 m, a guess for its ejector pairs); (decided 30
+  leaves no governor, so no governor hunt either); the model's idle against R4
   (Results above).
 
 ## Sources

@@ -178,11 +178,18 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   `NAME.wav` (48 kHz mono 16-bit; a loop its `length` preview, let go at its end) and `NAME.png`
   (waveform, spectrum over time, spectrum, pulse spectrum), with `numbers.txt` (length, peak, RMS,
   main pitch, centre, pulse: the envelope's strongest periodicity, an engine's firing note; when
-  it's loudest and 40 dB down), with no window and no audio device; a recipe with mistakes is
-  listed by line and left out (exit code 1). `--ref-sheet DIR` pictures every 48 kHz mono 16-bit
+  it's loudest and 40 dB down, and an engine loop's measures from design/sound_engine_model.md,
+  Validation), with no window and no audio device; a recipe with mistakes is
+  listed by line and left out (exit code 1). It also renders each engine-model spec the sheet has
+  a plane for (#419; the Merlin III and Merlin 66 so far, from `assets/sound/engines/`, a
+  `custom/sound/engines/` file of the same name first) as
+  `model-VARIANT-{idle,cruise,full,n1-2630,chop}.wav` and `.png`, each with its measures and its
+  cost as a share of a core; a spec with mistakes is listed by line and left out (exit code 1). `--ref-sheet DIR` pictures every 48 kHz mono 16-bit
   `*.wav` in DIR (real recordings, kept outside the repo; design/sound_engines.md) as `NAME.png`
   beside it, with a `numbers.txt` in DIR, in the same panels and numbers; `--ref-from S --ref-len
-  S` pictures a window of each, and `--ref-mark HZ` marks a frequency and its multiples dashed; no
+  S` pictures a window of each, `--ref-mark HZ` marks a frequency and its multiples dashed (and
+  the engine measures look for the firing line near it), and `--ref-cylinders N` (firing events a
+  cycle) adds the comb measure; no
   window, no audio device, exit code 1 if any file can't be pictured. `--sound-board` starts the game on the sound board
   (design/sound.md, The sound board; Esc quits), and with `--shot` saves it at 1080p and exits
   without opening an audio device; `--board-sound NAME --board-as ID[:STEP]` opens it on a sound

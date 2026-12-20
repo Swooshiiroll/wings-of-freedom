@@ -7718,8 +7718,7 @@ int main(int argc, char** argv) {
                 panel_state(world, you, previous[you], plane, tuning.rules, flying_for);
             // Your engines' revs (core/engine_revs.hpp, #419), which the tachometer reads.
             const Body& turning = world.bodies[you];
-            revs.update(revs_input(turning, plane_of(tuning.rules, turning)), gauges.tick,
-                        tuning.revs);
+            revs.update(revs_input(turning), gauges.tick, tuning.revs);
             gauges.revs = revs.all();
             const AutoLevel level_now = auto_level_in_use(settings, pads.any()); // #325
             gauges.assisted =

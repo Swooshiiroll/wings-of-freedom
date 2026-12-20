@@ -67,16 +67,23 @@ them under its version (see CLAUDE.md, "Releasing").
   all of the engine sounds from research", as real as possible, each engine modelled from its
   real specs, per variant). The spec: 32 variants from the game's 79 engine names, free-licence
   recordings analysed, why pre.6 isn't real, the integer model, the spec-file format, the CPU
-  budget, validation and the build plan, with the owner's 29 answers. **The engines' rpm, the
-  tachometer's now and the sound's from step 4** (`core/engine_revs`, `revs.*`, tuning format 59;
-  until then the sound keeps the recipes' throttle pitch): a constant-speed prop's
-  governor takes the revs to rated from 15% throttle within about a second, the throttle then
-  setting the load, with up to 4% overspeed at the dive limit; a fixed or two-pitch prop (the
-  P-12E, P-26A, He 51B, Ar 65E, Bf 109B, Fury I, Gladiator I, Gauntlet II, Heyford, Do 23G and
-  B-6A) follows the throttle and the airspeed, revving in a dive and slowing in a climb. The
-  tachometer reads each engine's revs as a share of its own rated rpm, rated at the last tick on
-  every plane (`tach_angle` replaces `rpm_angle`), and the needle wag and cockpit damage's stuck
-  tach follow them.
+  budget, validation and the build plan, with the owner's 30 answers. **The engines' rpm, the
+  tachometer's now and the sound's from step 4** (`core/engine_revs`, `revs.idle_share` and
+  `revs.settle_s`, tuning format 59; until then the sound keeps the recipes' throttle pitch): on
+  every plane the revs scale with the throttle, from idle to rated at full throttle and never
+  past it (owner, decided 30: "keep the max throttle the highest rpm for engines and scale it
+  that way"; no governor, dive overspeed or windmilling), settling on a new throttle over about
+  a second. The tachometer reads each engine's revs as a share of its own rated rpm, rated at
+  the last tick on every plane (`tach_angle` replaces `rpm_angle`), and the needle wag and
+  cockpit damage's stuck tach follow them. **Steps 1-2:** the spec's Validation measures in `--sound-sheet` and
+  `--ref-sheet` (`--ref-cylinders N` for the comb); the spec-file format (`core/engine_spec`,
+  mistakes by line, `like` and `custom/`) and the integer engine model (`core/engine_model`: crank
+  clock with wander, the real firing order with per-cylinder trim and jitter, exhaust pulses and
+  the stubs' ring, flow noise, afterfire, the prop's blade-pass, a whine only with vanes; no
+  allocation, 6.8 KB and about 0.3% of a core per engine); `assets/sound/engines/merlin-66.txt`
+  and `merlin-iii.txt`, rendered by the sheet at idle, cruise, full, a ground run-up and a
+  throttle chop. The Merlin 66 meets every Validation target against a real Spitfire XVI run-up;
+  seven new golden hashes. Not yet heard in the game (step 4).
 
 ## [0.1.1] - 2026-12-19
 

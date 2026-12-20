@@ -2,8 +2,8 @@
 
 #include <cmath>
 #include <cstdint>
-#include <initializer_list>
 
+#include "core/planes.hpp"
 #include "core/world.hpp"
 
 #include <doctest/doctest.h>
@@ -14,100 +14,33 @@ namespace {
 
 constexpr auto kSecond = static_cast<std::uint32_t>(kTicksPerSecond);
 
-// A plane levelling off at 100 u/s, its dive limit 160.
-RevsInput flying(PropKind prop, float throttle, float speed_u_s) {
+RevsInput at(float throttle) {
     RevsInput in;
-    in.prop = prop;
     in.throttle = throttle;
-    in.speed_u_s = speed_u_s;
-    in.level_u_s = 100.0f;
-    in.dive_u_s = 160.0f;
     return in;
 }
 
 } // namespace
 
-TEST_CASE("Revs: fixed props on the planes the owner named, constant-speed on the rest") {
-    for (const PlaneId fixed :
-         {PlaneId::P12E, PlaneId::P26A, PlaneId::He51B, PlaneId::Ar65E, PlaneId::Bf109B,
-          PlaneId::Fury1, PlaneId::Gladiator1, PlaneId::Gauntlet2, PlaneId::Heyford, PlaneId::Do23G,
-          PlaneId::B6A}) {
-        CAPTURE(static_cast<int>(fixed));
-        CHECK(prop_kind(fixed) == PropKind::Fixed);
+TEST_CASE("Revs: they scale with the throttle, full throttle the highest") {
+    const RevsParams p;
+    const auto aim = [&](float throttle) { return revs_aim(at(throttle), true, p); };
+    CHECK(revs_aim(at(1.0f), false, p) == 0.0f); // stopped
+    CHECK(aim(0.0f) == doctest::Approx(p.idle_share));
+    CHECK(aim(0.3f) == doctest::Approx(p.idle_share + 0.3f * (1.0f - p.idle_share)));
+    CHECK(aim(0.5f) == doctest::Approx(p.idle_share + 0.5f * (1.0f - p.idle_share)));
+    CHECK(aim(1.0f) == doctest::Approx(1.0f));
+    // Every step up in throttle is a step up in revs: no governor holding them flat.
+    for (int t = 1; t <= 10; ++t) {
+        CAPTURE(t);
+        CHECK(aim(static_cast<float>(t) / 10.0f) > aim(static_cast<float>(t - 1) / 10.0f));
     }
-    // The game's Hurricane I and Spitfire I are the 1940 Rotol standard (design/planes).
-    for (const PlaneId governed : {PlaneId::Hurricane1, PlaneId::Spitfire1, PlaneId::Spitfire9,
-                                   PlaneId::P51D, PlaneId::Bf109E3, PlaneId::B10B}) {
-        CAPTURE(static_cast<int>(governed));
-        CHECK(prop_kind(governed) == PropKind::ConstantSpeed);
-    }
-}
-
-TEST_CASE("Revs: a constant-speed prop holds rated once the throttle opens, and overspeeds in a "
-          "dive") {
-    const RevsParams p;
-    const auto aim = [&](float throttle, float speed) {
-        return revs_aim(flying(PropKind::ConstantSpeed, throttle, speed), true, p);
-    };
-    CHECK(revs_aim(flying(PropKind::ConstantSpeed, 1.0f, 100.0f), false, p) == 0.0f); // stopped
-    CHECK(aim(0.0f, 80.0f) == doctest::Approx(p.idle_share));
-    CHECK(aim(0.5f * p.govern_from, 80.0f) == doctest::Approx(0.5f + 0.5f * p.idle_share));
-    // Governed: rated from govern_from up, whatever the throttle and below the level top speed.
-    CHECK(aim(p.govern_from, 80.0f) == doctest::Approx(1.0f));
-    CHECK(aim(0.6f, 50.0f) == doctest::Approx(1.0f));
-    CHECK(aim(1.0f, 100.0f) == doctest::Approx(1.0f));
-    // A dive: over rated as the airspeed goes from the level top speed to the dive limit.
-    CHECK(aim(1.0f, 130.0f) == doctest::Approx(1.0f + 0.5f * p.overspeed));
-    CHECK(aim(1.0f, 160.0f) == doctest::Approx(1.0f + p.overspeed));
-    CHECK(aim(1.0f, 400.0f) == doctest::Approx(1.0f + p.overspeed));
-    // Closed in a dive: idling, no overspeed.
-    CHECK(aim(0.0f, 160.0f) == doctest::Approx(p.idle_share));
-}
-
-TEST_CASE("Revs: odd numbers stay sane") {
-    // govern_from 0: governed from any opening, but still idling when closed.
-    RevsParams at_once;
-    at_once.govern_from = 0.0f;
-    CHECK(revs_aim(flying(PropKind::ConstantSpeed, 0.0f, 80.0f), true, at_once) ==
-          doctest::Approx(at_once.idle_share));
-    CHECK(revs_aim(flying(PropKind::ConstantSpeed, 0.01f, 80.0f), true, at_once) ==
-          doctest::Approx(1.0f));
-    const RevsParams p;
-    // A dive limit at or below the level top speed: no overspeed below it, and no division by 0.
-    RevsInput flat = flying(PropKind::ConstantSpeed, 1.0f, 100.0f);
-    flat.dive_u_s = 90.0f;
-    CHECK(revs_aim(flat, true, p) == doctest::Approx(1.0f));
-    flat.speed_u_s = 100.5f;
-    CHECK(revs_aim(flat, true, p) == doctest::Approx(1.0f + 0.5f * p.overspeed));
-    // No top speed (a plane with no flight numbers): taken as 1 u/s, finite either way.
-    RevsInput none = flying(PropKind::Fixed, 1.0f, 0.0f);
-    none.level_u_s = 0.0f;
-    CHECK(revs_aim(none, true, p) == doctest::Approx(1.0f - p.fixed_wind));
-    none.prop = PropKind::ConstantSpeed;
-    CHECK(revs_aim(none, true, p) == doctest::Approx(1.0f));
-    // Flying backwards (never in flight; a sheet's posed plane might): a fixed prop idles.
-    RevsInput back = flying(PropKind::Fixed, 0.0f, -50.0f);
-    CHECK(revs_aim(back, true, p) == doctest::Approx(p.idle_share));
-}
-
-TEST_CASE("Revs: a fixed prop follows the throttle and the airspeed, revving in a dive") {
-    const RevsParams p;
-    const auto aim = [&](float throttle, float speed) {
-        return revs_aim(flying(PropKind::Fixed, throttle, speed), true, p);
-    };
-    CHECK(revs_aim(flying(PropKind::Fixed, 1.0f, 100.0f), false, p) == 0.0f); // stopped
-    CHECK(aim(1.0f, 100.0f) == doctest::Approx(1.0f)); // full and level, at its top speed
-    CHECK(aim(0.0f, 100.0f) == doctest::Approx(p.idle_share));
-    CHECK(aim(0.5f, 100.0f) == doctest::Approx(p.idle_share + 0.5f * (1.0f - p.idle_share)));
-    // A climb at full throttle, slow: below rated.
-    CHECK(aim(1.0f, 60.0f) == doctest::Approx(1.0f - 0.4f * p.fixed_wind));
-    // A dive: past rated, up to fixed_most.
-    CHECK(aim(1.0f, 120.0f) == doctest::Approx(1.0f + 0.2f * p.fixed_wind));
-    CHECK(aim(1.0f, 160.0f) == doctest::Approx(p.fixed_most));
-    // Never below idle while it runs, even closed and slow.
-    CHECK(aim(0.0f, 20.0f) == doctest::Approx(p.idle_share));
-    // Closed in a dive: windmilling above idle.
-    CHECK(aim(0.0f, 160.0f) > p.idle_share);
+    // Never past full throttle's, whatever comes in.
+    CHECK(aim(1.5f) == doctest::Approx(1.0f));
+    CHECK(aim(-0.5f) == doctest::Approx(p.idle_share));
+    RevsParams odd;
+    odd.idle_share = 2.0f; // out of range: held to rated
+    CHECK(revs_aim(at(0.0f), true, odd) == doctest::Approx(1.0f));
 }
 
 TEST_CASE("Revs: an engine's load is its throttle while it runs") {
@@ -119,7 +52,7 @@ TEST_CASE("Revs: an engine's load is its throttle while it runs") {
 TEST_CASE("Revs: they settle on a new aim over settle_s, and start on it") {
     const RevsParams p;
     EngineRevs revs;
-    RevsInput in = flying(PropKind::ConstantSpeed, 0.0f, 80.0f);
+    RevsInput in = at(0.0f);
     revs.update(in, 100u, p);
     CHECK(revs.revs(0) == doctest::Approx(p.idle_share)); // the first update: on the aim
     CHECK(revs.revs(1) == 0.0f);                          // no second engine
@@ -147,7 +80,7 @@ TEST_CASE("Revs: they settle on a new aim over settle_s, and start on it") {
 
 TEST_CASE("Revs: a break, or the ticks going back, starts afresh on the aim") {
     const RevsParams p;
-    RevsInput in = flying(PropKind::ConstantSpeed, 0.0f, 80.0f);
+    RevsInput in = at(0.0f);
     EngineRevs gap;
     gap.update(in, 0u, p);
     in.throttle = 1.0f;
@@ -163,7 +96,7 @@ TEST_CASE("Revs: a break, or the ticks going back, starts afresh on the aim") {
 
 TEST_CASE("Revs: a twin's engines each follow their own") {
     const RevsParams p;
-    RevsInput in = flying(PropKind::ConstantSpeed, 1.0f, 80.0f);
+    RevsInput in = at(1.0f);
     in.running = {true, true};
     EngineRevs revs;
     revs.update(in, 0u, p);
@@ -179,40 +112,32 @@ TEST_CASE("Revs: a twin's engines each follow their own") {
 }
 
 TEST_CASE("Revs: what a plane's state gives them") {
-    const Rules rules;
     Body b;
-    b.type = static_cast<std::uint8_t>(PlaneId::P26A);
+    b.type = static_cast<std::uint8_t>(PlaneId::Spitfire9);
     b.throttle = 0.6f;
-    b.speed_u_s = 90.0f;
-    const PlaneRules& pr = plane_of(rules, b);
-    RevsInput in = revs_input(b, pr);
-    CHECK(in.prop == PropKind::Fixed);
+    RevsInput in = revs_input(b);
     CHECK(in.throttle == doctest::Approx(0.6f));
-    CHECK(in.speed_u_s == doctest::Approx(90.0f));
-    CHECK(in.level_u_s == doctest::Approx(pr.flight.max_level_u_s));
-    CHECK(in.dive_u_s == doctest::Approx(pr.flight.dive_limit_u_s));
     CHECK(in.running[0]);
     CHECK_FALSE(in.running[1]); // one engine
     b.engine_on = false;
-    CHECK_FALSE(revs_input(b, pr).running[0]);
+    CHECK_FALSE(revs_input(b).running[0]);
     b.engine_on = true;
     b.damage.engine = 0.0f; // shot out
-    CHECK_FALSE(revs_input(b, pr).running[0]);
+    CHECK_FALSE(revs_input(b).running[0]);
 
     Body twin;
     twin.type = static_cast<std::uint8_t>(PlaneId::Bf110C);
     twin.damage.engines = 2;
     twin.damage.engine2 = 40.0f;
-    const RevsInput both = revs_input(twin, plane_of(rules, twin));
-    CHECK(both.prop == PropKind::ConstantSpeed);
+    const RevsInput both = revs_input(twin);
     CHECK(both.running[0]);
     CHECK(both.running[1]);
     twin.damage.engine2 = 0.0f; // the right engine shot out
-    const RevsInput one = revs_input(twin, plane_of(rules, twin));
+    const RevsInput one = revs_input(twin);
     CHECK(one.running[0]);
     CHECK_FALSE(one.running[1]);
     twin.engine_on = false; // both switched off
-    const RevsInput off = revs_input(twin, plane_of(rules, twin));
+    const RevsInput off = revs_input(twin);
     CHECK_FALSE(off.running[0]);
     CHECK_FALSE(off.running[1]);
 }
