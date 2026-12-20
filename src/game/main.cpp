@@ -1644,7 +1644,7 @@ void draw_target_bracket(SDL_Renderer* r, const ViewXf& xf, const Body& b, bool 
 // The targeting aid's height chevrons on plane `b` (#394, core/height_aid.hpp): a `>` and a `<`
 // either side, their tips just outside the bracket's sides, as far up them as `mark` says (where
 // you are against it); level, a flat bar on each side at the middle. Whole pixels, the same size
-// at any depth: 3 x 5 chevrons, 4 x 1 bars.
+// at any depth: 3 x 5 chevrons, 5 x 3 bars.
 void draw_height_aid(SDL_Renderer* r, const ViewXf& xf, const Body& b, const ChevronPlace& mark,
                      SDL_Color c) {
     const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
@@ -1656,7 +1656,9 @@ void draw_height_aid(SDL_Renderer* r, const ViewXf& xf, const Body& b, const Che
         // A pixel clear of the bracket's side.
         const float tip = std::round(at.x + sx * half) + sx * 2.0f;
         if (mark.level) {
-            const SDL_FRect bar{sx < 0.0f ? tip - 3.0f : tip, cy, 4.0f, 1.0f};
+            // 5 x 3, centred on the middle row as the chevrons are, its inner end at the tip, to
+            // show up better (owner, 2026-12-20, #415: "3px, centered, slightly wider"; was 4 x 1).
+            const SDL_FRect bar{sx < 0.0f ? tip - 4.0f : tip, cy - 1.0f, 5.0f, 3.0f};
             SDL_RenderFillRect(r, &bar);
             continue;
         }
@@ -5368,7 +5370,8 @@ int main(int argc, char** argv) {
             }
         };
         // The fitting screen's keys and mouse (#262): up and down within a column, left and right
-        // between the parts and the fits, Enter buys or fits, Esc goes back.
+        // between the parts and the fits, Enter buys and fits (or fits an owned one), Esc goes
+        // back.
         const auto fitting_event = [&](const SDL_Event& e) {
             if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                 const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
@@ -5395,7 +5398,7 @@ int main(int argc, char** argv) {
                 }
                 fitting_point(*fitting, fits, index, fit_fitted());
                 if (click && (fits || fitting_on_back(*fitting))) {
-                    fit_press(); // a fit is bought or fitted; BACK closes
+                    fit_press(); // a fit is bought and fitted, or fitted; BACK closes
                 } else if (click && !fitting->in_zones &&
                            fitting_part(*fitting) == FitPart::Armour) {
                     fitting_side(*fitting, 1, fit_fitted()); // ARMOUR opens its zones (#315)
@@ -7284,12 +7287,12 @@ int main(int argc, char** argv) {
                 draw_target_bracket(renderer, xf, drawn[static_cast<std::size_t>(locked)],
                                     auto_holding);
             }
-            // Its height chevrons (#394): on every plane in your guns' reach, and the practice
-            // drones, where you are against each.
+            // Its height chevrons (#394): on every plane and practice drone, near or far (#418),
+            // where you are against each.
             if (settings.targeting && !opening && plane.outcome == Outcome::Flying) {
                 const float margin = height_aid_margin_u(tuning.rules.weapon, settings.your_aim);
                 const float full_u = tuning.look.height_aid_full_u;
-                const std::vector<int> aid = height_aid_sides(world, tuning.rules, you);
+                const std::vector<int> aid = height_aid_sides(world, you);
                 for (std::size_t i = 0; i < aid.size() && i < drawn.size(); ++i) {
                     if (aid[i] == kNoArrow) {
                         continue;
@@ -7299,7 +7302,7 @@ int main(int argc, char** argv) {
                                     sdl_colour(height_aid_colour(aid[i], mark.level)));
                 }
                 for (const Target& t : world.targets) {
-                    if (!drone_in_reach(tuning.rules, world.bodies[you], t)) {
+                    if (!drone_aided(t)) {
                         continue;
                     }
                     const Target seen = target_between(t, tuning.rules.targets, scene_alpha);

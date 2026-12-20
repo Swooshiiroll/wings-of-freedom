@@ -57,8 +57,7 @@ struct Lead {
 };
 [[nodiscard]] Lead lead_of(const Rules& rules, const Body& self, float x, float y, float z,
                            float vx, float vy, float vz) noexcept;
-// The lead on plane `them` as it flies now (its heading, pitch and speed): the gauge's sum, and
-// the height chevrons' reach (core/height_aid.hpp).
+// The lead on plane `them` as it flies now (its heading, pitch and speed): the gauge's sum.
 [[nodiscard]] Lead lead_on(const Rules& rules, const Body& self, const Body& them) noexcept;
 
 // Auto-targeting (design/dashboard.md): each player's own choice, in Options.
