@@ -9,6 +9,9 @@
 #include <utility>
 #include <vector>
 
+#include "core/engine_model.hpp"
+#include "core/engine_revs.hpp"
+#include "core/engine_spec.hpp"
 #include "core/fit_data.hpp"
 #include "core/pad_icons.hpp"
 #include "core/planes.hpp"
@@ -83,6 +86,26 @@ std::string type_line(SoundKind kind, const Settings& s) {
 // The engine a board entry plays as: its plane with that engine step fitted.
 EngineSound sound_of(const EngineEntry& x) {
     return engine_sound(x.plane, outfit_with(FitPart::Engine, x.step));
+}
+
+// The family's spec, when it plays the engine model (#419): good, and the engine has a rated rpm
+// (not the jet). nullptr for its recipe.
+const EngineSpec* model_spec(const SoundLibrary& library, const EngineSound& e) {
+    const auto f = static_cast<std::size_t>(e.family);
+    if (f >= library.engine_specs().size() || e.rpm <= 0 || e.family == EngineFamily::Jet) {
+        return nullptr;
+    }
+    const EngineSpecEntry& s = library.engine_specs()[f];
+    return s.ok() ? &s.parse.spec : nullptr;
+}
+
+// The engine model's rpm share at a throttle: from its spec's idle to rated, as the revs aim
+// (core/engine_revs.hpp, decided 30).
+float model_share(const EngineSpec& spec, const EngineSound& e, float throttle) {
+    RevsInput in;
+    in.throttle = throttle;
+    in.idle_share = idle_share_of(spec.idle_rpm, e.rpm, RevsParams{}.idle_share);
+    return revs_aim(in, true, RevsParams{});
 }
 
 } // namespace
@@ -188,7 +211,23 @@ VoiceParams SoundBoard::heard(const SoundLibrary& library, const SoundParams& p)
         x = as_plane(library);
         // Its high-cut (a recipe's `highcut` line) times the tuning's, as written too.
         if (x != nullptr) {
-            v.engine = engine_tune(sound_of(*x), rec, p.twin_detune, p.engine_highcut);
+            const EngineSound engine = sound_of(*x);
+            v.engine = engine_tune(engine, rec, p.twin_detune, p.engine_highcut);
+            // On the engine model (#419): its rpm from its spec's idle to rated with the
+            // throttle, its load the throttle, firing, as a ground run (airspeed 0, as the
+            // reference recordings), a twin's right engine twin_detune higher.
+            if (const EngineSpec* spec = model_spec(library, engine)) {
+                const float t = static_cast<float>(throttle_) / 100.0f;
+                const float share = model_share(*spec, engine, t);
+                for (int k = 0; k < std::clamp(engine.engines, 1, 2); ++k) {
+                    EngineInputs& in = v.model[static_cast<std::size_t>(k)];
+                    const float detune = k == 1 ? 1.0f + p.twin_detune : 1.0f;
+                    in.rpm = static_cast<std::int32_t>(
+                        std::lround(share * static_cast<float>(engine.rpm) * detune * kUnity));
+                    in.load = static_cast<std::int32_t>(std::lround(t * kUnity));
+                    in.firing = true;
+                }
+            }
         } else {
             v.engine.highcut = highcut_q16(p.engine_highcut);
         }
@@ -226,6 +265,7 @@ void SoundBoard::stop(Audio* audio) {
     voice_ = Voice{};
     playing_ = false;
     fly_ = false;
+    model_ = false;
 }
 
 void SoundBoard::start(Audio* audio, const SoundLibrary& library, const SoundParams& p, bool fly) {
@@ -241,7 +281,20 @@ void SoundBoard::start(Audio* audio, const SoundLibrary& library, const SoundPar
     length_s_ = static_cast<float>(e->samples.size()) / static_cast<float>(kSampleRate);
     PlayOptions how;
     how.pauses = false; // the board plays on over a paused game
-    voice_ = audio->start(audio->sound(e->name), heard(library, p), how);
+    // As a plane whose family has a good spec, the engine model on that plane's row (#419); else
+    // the recipe.
+    const EngineEntry* x = loop_ ? as_plane(library) : nullptr;
+    const EngineSound engine = x != nullptr ? sound_of(*x) : EngineSound{};
+    model_ =
+        x != nullptr && model_spec(library, engine) != nullptr && audio->has_engine(engine.family);
+    if (model_) {
+        const char* id = family_id(engine.family);
+        voice_ = audio->start_engine(
+            engine.family, engine_row(engine), std::clamp(engine.engines, 1, 2),
+            {engine_seed(id, 0, 0), engine_seed(id, 1, 0)}, heard(library, p), how);
+    } else {
+        voice_ = audio->start(audio->sound(e->name), heard(library, p), how);
+    }
     tuned_ = p;
     playing_ = voice_.valid();
     fly_ = fly_ && playing_;
@@ -319,6 +372,10 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
             as_ = (as_ + (key == SDL_SCANCODE_E ? 1 : planes)) % (planes + 1);
             if (playing_ && loop_ && !fly_) {
                 start(audio, library, p, false); // a twin's second engine comes in at its start
+            } else if (playing_ && loop_ && fly_) {
+                // Flying past: as another plane on the model, or between the model and the
+                // recipe, it flies past again.
+                start(audio, library, p, true);
             } else if (playing_ && audio != nullptr) {
                 audio->set(voice_, heard(library, p));
             }
@@ -493,14 +550,28 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
                                          static_cast<float>(rec.idle) / static_cast<float>(kUnity));
         const EngineEntry* x = as_plane(library);
         const EngineSound engine = x != nullptr ? sound_of(*x) : EngineSound{};
+        const EngineSpec* spec = x != nullptr ? model_spec(library, engine) : nullptr;
         const std::string throttle = "THROTTLE " + std::to_string(throttle_) + "%: ";
-        if (rec.idle > 0) {
+        if (spec != nullptr) {
+            // On the engine model: from its spec's idle to rated.
+            const float t = static_cast<float>(throttle_) / 100.0f;
+            note(throttle +
+                     fixed(model_share(*spec, engine, t) * static_cast<float>(engine.rpm), 0) +
+                     " RPM",
+                 ui::kText);
+        } else if (rec.idle > 0) {
             note(throttle + "SPOOL " + fixed(share * 100.0f, 0) + "%", ui::kText);
         } else {
             const int rated = engine.rpm > 0 ? engine.rpm : recipe_rpm(rec);
             note(throttle + fixed(share * static_cast<float>(rated), 0) + " RPM", ui::kText);
         }
-        if (rec.highcut > 0) {
+        if (spec != nullptr) {
+            // The model's own (its spec's `highcut` line), not the recipe's.
+            note(spec->highcut_mhz > 0
+                     ? "HIGH CUT " + fixed(spec->highcut_mhz / 1000.0, 0) + " HZ (ITS SPEC)"
+                     : std::string("NO HIGH CUT (ITS SPEC)"),
+                 ui::kText);
+        } else if (rec.highcut > 0) {
             // The engine's high-cut (owner, 2026-12-19): its recipe's, times sound.engine_highcut.
             const std::int32_t q = highcut_q16(p.engine_highcut);
             const double written = rec.highcut / 1000.0;
@@ -525,12 +596,26 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
                      upper(model_name(x->plane)) +
                      (ladder ? " STEP " + std::to_string(x->step) : ""),
                  ui::kTitle);
+            // What it plays (#419): its family's engine model, else its recipe and why.
+            const auto f = static_cast<std::size_t>(engine.family);
+            const EngineSpecEntry* entry =
+                f < library.engine_specs().size() ? &library.engine_specs()[f] : nullptr;
+            if (spec != nullptr) {
+                note("ENGINE MODEL: " + upper(family_id(engine.family)) +
+                         (entry->custom ? " (CUSTOM)" : "") + (engine.shroud ? ", SHROUDS" : ""),
+                     ui::kGood);
+            } else if (entry != nullptr && entry->read) {
+                note("RECIPE: ITS SPEC HAS MISTAKES", ui::kWarn);
+            } else {
+                note("RECIPE: NO ENGINE SPEC YET", ui::kText);
+            }
             const std::string twin = engine.engines > 1 ? ", TWIN" : "";
             if (engine.rpm > 0) {
                 const double factor =
                     static_cast<double>(rpm_factor(engine, rec)) / static_cast<double>(kUnity);
-                note(std::string(engine.engine) + ": " + std::to_string(engine.rpm) + " RPM X" +
-                         fixed(factor, 2),
+                // (the recipe's pitch factor; the model plays the rpm itself)
+                note(std::string(engine.engine) + ": " + std::to_string(engine.rpm) + " RPM" +
+                         (spec != nullptr ? std::string() : " X" + fixed(factor, 2)),
                      ui::kText);
                 note(std::to_string(engine.blades) + " BLADES X " +
                          (engine.reduction == 10000 ? std::string("1 (DIRECT)")

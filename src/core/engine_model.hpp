@@ -20,7 +20,8 @@ namespace wof {
 //   right and under), each pulse arriving as late as its group's pipe is long -> each group's
 //   ring (its stub's or pipe's quarter-wave) with the turbulent flow noise each pulse carries,
 //   and the outlets' formants on them all -> + afterfire pops after a throttle chop or in a dive
-//   with the throttle back -> (a turbo's muffle on all of that) -> + the supercharger's whine
+//   with the throttle back -> (a turbo's muffle on all of that, and a shrouded plane's: the
+//   Mosquito's flame-damping shrouds, decided 44) -> + the supercharger's whine
 //   (only with a vane count, which no spec gives: decided 38) and a cooling fan's hum (each silent
 //   as the crank stops, and faded out between 16 and 20 kHz) -> + the prop (blade-pass harmonics
 //   from its helical tip Mach, and its blades' noise) -> one sample
@@ -46,22 +47,29 @@ inline constexpr int kPropHarmonics = 12;
 inline constexpr int kEngineGroups = kMaxOutletGroups; // the outlets' groups
 
 // The plane's side of an engine: its game row (core/engine_sound.cpp: rated rpm, blades,
-// reduction) and its prop's diameter (decided 9; the table gains it in build plan C).
+// reduction, its prop's diameter, decided 9, and whether its exhausts are shrouded, decided 44).
 struct EngineRow {
     int rated_rpm = 0;
     int blades = 0;
-    int reduction = 0; // prop turns per crank turn, ten-thousandths (0.477 is 4770)
-    int prop_mm = 0;   // the prop's diameter
+    int reduction = 0;   // prop turns per crank turn, ten-thousandths (0.477 is 4770)
+    int prop_mm = 0;     // the prop's diameter
+    bool shroud = false; // flame-damping shrouds over its exhausts (the Mosquito's)
+
+    friend constexpr bool operator==(const EngineRow&, const EngineRow&) = default;
 };
 
 // What the model is given each frame (design/sound_engine_model.md, The model's inputs): the
-// shared rpm model's rpm and load (the main session's, build plan C), and what the afterfire and
+// shared rpm model's rpm and load (core/engine_revs.hpp, build plan C), and what the afterfire and
 // the prop's tips need. Set any time; the model glides to them over a control block or so.
 struct EngineInputs {
     std::int32_t rpm = 0;      // the crank's rpm, Q16 (0: stopped, no firing)
     std::int32_t load = 0;     // how hard it works, Q16 0..1: closed throttle 0, full boost 1
     std::int32_t overrun = 0;  // Q16 0..1: the prop turning the engine, throttle back in a dive
     std::int32_t airspeed = 0; // m/s: the prop tips' forward speed (helical tip Mach)
+    // Whether its cylinders fire: an engine that has stopped (out of fuel, shot out, switched off)
+    // still turns while its revs spin down, its prop and fan heard, but nothing fires and nothing
+    // pops (the review of build plan B, note 7).
+    bool firing = true;
 
     friend constexpr bool operator==(const EngineInputs&, const EngineInputs&) = default;
 };
@@ -116,6 +124,11 @@ struct EngineBuild {
     // A turbo's muffle on the exhaust: its low-pass (milli-Hz; 0: none) and level (Q16 linear).
     std::int32_t muffle_mhz = 0;
     std::int32_t muffle_level = kUnity;
+    // Flame-damping shrouds' muffle on the exhaust, as the spec has it (its `shroud` line, else
+    // kDefaultShroudMhz and kDefaultShroudCdb), played only on a shrouded plane's row (`shrouded`).
+    std::int32_t shroud_mhz = kDefaultShroudMhz;
+    std::int32_t shroud_level = kUnity;
+    bool shrouded = false;
     // The prop: blade-passes per crank turn (Q16), blades, diameter.
     std::int64_t blade_pass_per_turn = 0;
     int blades = 0;
@@ -125,6 +138,9 @@ struct EngineBuild {
 
 // The build of `spec` for an engine of `row`.
 [[nodiscard]] EngineBuild build_engine(const EngineSpec& spec, const EngineRow& row) noexcept;
+// A build's plane side set to `row` (its rated rpm, prop and shrouds): the spec's build is made
+// once on the game thread, and each plane's engine is that build on its own row.
+void set_row(EngineBuild& build, const EngineRow& row) noexcept;
 
 // An exhaust pulse's shape as the model plays it (design/sound_engine_model.md, The model's
 // numbers): a raised-cosine rise, a decay to e^-6, and a dip that brings the flow back to nothing
@@ -178,6 +194,10 @@ class EngineModel {
     // Starts the engine running at `in` (no glide), with `seed` its own randomness: two engines of
     // the same spec never fire in step (a twin's, two planes'). Allocates nothing.
     void start(const EngineBuild& build, std::uint32_t seed, const EngineInputs& in) noexcept;
+    // The same, the build set to a plane's `row` (set_row) as it's copied: the game's way, one
+    // build a family and each plane's engine on its own row (build plan C).
+    void start(const EngineBuild& build, const EngineRow& row, std::uint32_t seed,
+               const EngineInputs& in) noexcept;
     // New inputs: rpm glides there over a control block, load over a few, each ending exactly on
     // it.
     void set(const EngineInputs& in) noexcept { target_ = in; }
@@ -192,6 +212,12 @@ class EngineModel {
     [[nodiscard]] std::int64_t dropped() const noexcept { return dropped_; }
     // The load as it glides to its input's (Q16).
     [[nodiscard]] std::int64_t load() const noexcept { return load_; }
+    // Stopped and done: its crank still (rpm 0), no pulse or pop sounding, so nothing it plays
+    // moves any more (its filters may hold their last bit, -2 of 32,767 at most): a voice playing
+    // it can go. Not a wait for exact silence, which a two-pole filter may never reach.
+    [[nodiscard]] bool silent() const noexcept {
+        return rpm_ == 0 && inc_ == 0 && target_.rpm <= 0 && active_ == 0 && pop_count_ == 0;
+    }
 
   private:
     struct Pulse {
@@ -206,6 +232,7 @@ class EngineModel {
         std::uint8_t group = 0;
     };
 
+    void begin(std::uint32_t seed, const EngineInputs& in) noexcept;
     void control() noexcept;
     void build_pulse() noexcept;
     void build_prop() noexcept;
@@ -254,8 +281,9 @@ class EngineModel {
     std::int32_t after_left_ = 0; // control blocks
     std::array<Pop, 8> pops_{};
     int pop_count_ = 0;
-    // The turbo's muffle.
+    // The turbo's muffle, and the shrouds'.
     Svf muffle_;
+    Svf shroud_;
     // The whine's phases, the fan's, the prop's phase and table (and what it was built for), its
     // blades' noise.
     std::array<std::uint32_t, kMaxStages> whine_phase_{};
@@ -275,10 +303,12 @@ class EngineModel {
 
 // `count` samples of an engine started at `in` (after `settle` samples let go, while its clock,
 // resonators and prop settle), switched to `then` at sample `change_at` (-1: never). For the sound
-// sheet's renders and the tests, not the audio thread (it allocates the samples).
+// sheet's renders and the tests, not the audio thread (it allocates the samples). `dropped`, when
+// given, is set to the firings and pops dropped (EngineModel::dropped).
 [[nodiscard]] std::vector<std::int16_t> render_engine(const EngineBuild& build, std::uint32_t seed,
                                                       const EngineInputs& in, int count,
                                                       int settle = 0, int change_at = -1,
-                                                      const EngineInputs& then = {});
+                                                      const EngineInputs& then = {},
+                                                      std::int64_t* dropped = nullptr);
 
 } // namespace wof

@@ -22,8 +22,8 @@ is in Each plane's cockpit.
   engine sound alike, and an engine fit that changes the engine changes the sound. This replaces
   `design/sound.md`'s `engine-<plane id>` rule.
 - **A recipe is written at full throttle,** at its family's rated rpm (its `rpm` line,
-  `design/sound.md`, Engine lines): the game maps the throttle to 500-3000 on the rev counter
-  and plays the recipe at that rpm share times the engine's rated rpm over the recipe's. So a
+  `design/sound.md`, Engine lines): the game maps the throttle to its 500-3000 line
+  (`engine_rpm`) and plays the recipe at that rpm share times the engine's rated rpm over the recipe's. So a
   Merlin recipe's firing note is written at 300 Hz (3,000 rpm) and a Sabre's at 740 Hz
   (3,700 rpm), each plays at a sixth of that at idle, and a Sabre IV (4,000 rpm) plays the Sabre
   recipe 4,000 / 3,700 higher.

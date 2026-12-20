@@ -13,8 +13,11 @@
 #include <type_traits>
 #include <vector>
 
+#include "core/engine_sound.hpp"
 #include "core/hash.hpp"
+#include "core/sound_recipe.hpp"
 #include "core/sound_sheet.hpp"
+#include "core/synth.hpp"
 
 #include <doctest/doctest.h>
 
@@ -75,12 +78,27 @@ struct Family {
     const char* id;
     EngineRow row;
     int idle;
+    PlaneId plane; // the sheet's plane and engine step
+    int step;
 };
 constexpr Family kFamilies[] = {
-    {"merlin", {3000, 3, 4770, 3280}, 600},      {"merlin-2stage", {3000, 4, 4770, 3277}, 600},
-    {"db60x", {2800, 3, 5940, 3000}, 600},       {"bmw801", {2700, 3, 5430, 3300}, 550},
-    {"double-wasp", {2700, 3, 5000, 3988}, 500}, {"double-wasp-turbo", {2700, 4, 5000, 3708}, 500},
+    {"merlin", {3000, 3, 4770, 3280}, 600, PlaneId::Spitfire1, 0},
+    {"merlin-2stage", {3000, 4, 4770, 3277}, 600, PlaneId::Spitfire9, 1},
+    {"db60x", {2800, 3, 5940, 3000}, 600, PlaneId::Bf109G6, 0},
+    {"bmw801", {2700, 3, 5430, 3300}, 550, PlaneId::Fw190A8, 0},
+    {"double-wasp", {2700, 3, 5000, 3988}, 500, PlaneId::F6F3, 0},
+    {"double-wasp-turbo", {2700, 4, 5000, 3708}, 500, PlaneId::P47D, 0},
 };
+
+// The sheet's renders (design/sound_engine_model.md, The sheet's renders): six seconds after a
+// quarter-second settle at rated rpm and full load, 150 m/s; the chop to no load at 3 s.
+constexpr int kSheetSettle = kRate / 4;
+constexpr int kSheetCount = 6 * kRate;
+
+// dBFS of a level (32,768 full scale).
+double dbfs(double level) {
+    return 20.0 * std::log10(std::max(level, 1e-9) / 32768.0);
+}
 
 EngineSpec spec_of(const std::string& text) {
     const EngineSpecParse p = parse_engine_spec(text);
@@ -155,6 +173,20 @@ double level_at(const std::vector<std::int16_t>& s, double hz) {
         im += w * s[i] * std::sin(2.0 * kPi * hz * t / kRate);
     }
     return 10.0 * std::log10(re * re + im * im + 1.0);
+}
+
+// A family's engine `engine` (0 or 1, a twin's second a little higher: sound.twin_detune's 0.4%)
+// as the sheet renders it at full power, chopped at 3 s or not, seeded for `voice`.
+std::vector<std::int16_t> sheet_full(const Family& f, int engine, int voice, bool chop) {
+    const EngineBuild b = build_engine(shipped_spec(f.id), f.row);
+    const std::int64_t rpm_q16 =
+        std::int64_t{f.row.rated_rpm} * kUnity * (engine == 0 ? 1000 : 1004) / 1000;
+    EngineInputs in = inputs(0, 1.0, 150);
+    in.rpm = static_cast<std::int32_t>(rpm_q16);
+    EngineInputs off = in;
+    off.load = 0;
+    return render_engine(b, engine_seed(f.id, engine, voice), in, kSheetCount, kSheetSettle,
+                         chop ? kSheetCount / 2 : -1, off);
 }
 
 } // namespace
@@ -659,6 +691,232 @@ TEST_CASE("A throttle chop pops: afterfire for a while after it, none with no af
     CHECK(peak(overrun, 0, overrun.size()) > 2 * peak(steady, 0, steady.size()));
 }
 
+TEST_CASE("Headroom: every shipped family peaks at -6 dBFS or under, full and through a chop; a "
+          "twin's two engines together stay under full scale") {
+    // The review of build plan B: the mixer only clips after summing every voice, and a twin's
+    // engines add with no gain (the spec dropped pre.6's 1/sqrt 2), so each engine keeps 6 dB of
+    // headroom at the model's output, and a twin's two peaks, even landing on the same sample, add
+    // to under full scale. Four seeds each (the pops are random), as the sheet renders them.
+    for (const Family& f : kFamilies) {
+        for (int voice = 0; voice < 4; ++voice) {
+            for (const bool chop : {false, true}) {
+                CAPTURE(f.id);
+                CAPTURE(voice);
+                CAPTURE(chop);
+                const std::vector<std::int16_t> left = sheet_full(f, 0, voice, chop);
+                const std::vector<std::int16_t> right = sheet_full(f, 1, voice, chop);
+                const int l = peak(left, 0, left.size());
+                const int r = peak(right, 0, right.size());
+                CHECK(dbfs(l) <= -6.0);
+                CHECK(dbfs(r) <= -6.0);
+                CHECK(l + r < 32767);
+            }
+        }
+    }
+}
+
+TEST_CASE("The guards, automatic (decided 32): at full power no louder than its family's pre.6 "
+          "recipe, and no brighter above 2 kHz than the Merlin 66 was") {
+    // Each family on its sheet row at full power, against its pre.6 recipe as the game played it
+    // for the same plane at full throttle (the synth, one engine, its tune), both measured from 1 s
+    // (past the recipe's 0.3 s attack). The brightness guard is pinned: step 2's Merlin 66, the
+    // merlin-2stage family as built in build plan B, -27.2 dB above 2 kHz.
+    constexpr double kBrightest = -27.2;
+    for (const Family& f : kFamilies) {
+        CAPTURE(f.id);
+        const std::vector<std::int16_t> model = sheet_full(f, 0, 0, false);
+        const EngineMeasures m = engine_measures(model, 0.0, 0); // the sheet's six seconds
+
+        const EngineEntry* entry = engine_entry(f.plane, f.step);
+        REQUIRE(entry != nullptr);
+        const std::filesystem::path path = std::filesystem::path(WOF_ASSETS_DIR) / "sound" /
+                                           (family_recipe(entry->sound.family) + ".txt");
+        std::ifstream in(path, std::ios::binary);
+        REQUIRE(in);
+        std::ostringstream text;
+        text << in.rdbuf();
+        const RecipeParse recipe = parse_recipe(text.str());
+        REQUIRE(recipe.ok());
+        EngineSound one = entry->sound;
+        one.engines = 1;
+        ContinuousVoice voice;
+        voice.start(recipe.recipe, 1, kUnity, kUnity, engine_tune(one, recipe.recipe, 0.0f),
+                    kUnity);
+        std::vector<std::int16_t> pre6(static_cast<std::size_t>(kSheetCount));
+        voice.render(pre6.data(), kSheetCount);
+        const double pre6_rms = dbfs(rms(pre6, kRate, pre6.size()));
+        const double model_rms = dbfs(rms(model, kRate, model.size()));
+        CHECK(model_rms <= pre6_rms);
+        CHECK(m.above_2k_db <= kBrightest + 0.05);
+    }
+}
+
+TEST_CASE("The whine and the fan fade out from 16 kHz to nothing at 20 kHz, and below idle with "
+          "the rpm") {
+    // Not firing (an engine spinning down), with no prop: the whine or the fan alone, a pure tone.
+    const EngineRow bare{2700, 0, 0, 0};
+    const auto tone = [&bare](const std::string& line, int rpm, double hz) {
+        const EngineBuild b = build_engine(spec_of(std::string(kPlain) + line + "\n"), bare);
+        EngineInputs in = inputs(rpm, 1.0);
+        in.firing = false;
+        const std::vector<std::int16_t> s = render_engine(b, 4, in, kRate, kRate / 10);
+        return level_at(s, hz);
+    };
+    // The whine: 15 x 40 a crank turn, at 1,500 rpm 15 kHz (whole), 1,800 rpm 18 kHz (half: -6
+    // dB), 1,900 rpm 19 kHz (a quarter: -12 dB). Its level doesn't change with the rpm above idle.
+    const std::string whine = "supercharger 1 gears 15 vanes 40 level 0";
+    const double whole = tone(whine, 1500, 15000.0);
+    CHECK(tone(whine, 1800, 18000.0) - whole == doctest::Approx(-6.02).epsilon(0.05));
+    CHECK(tone(whine, 1900, 19000.0) - whole == doctest::Approx(-12.04).epsilon(0.05));
+    // Below idle (600) it falls with the rpm: at 300 half as loud as at idle, at 150 a quarter.
+    const double idle = tone(whine, 600, 6000.0);
+    CHECK(tone(whine, 300, 3000.0) - idle == doctest::Approx(-6.02).epsilon(0.05));
+    CHECK(tone(whine, 150, 1500.0) - idle == doctest::Approx(-12.04).epsilon(0.05));
+    // The fan: 40 x 10 a crank turn, its level with the rpm squared (rated 2,700) and the same
+    // fade: at 2,400 rpm 16 kHz (whole, (24 / 27)^2: -2.05 dB), at 2,700 18 kHz (half: -6.02).
+    const std::string fan = "fan 40 10 level 0";
+    CHECK(tone(fan, 2700, 18000.0) - tone(fan, 2400, 16000.0) ==
+          doctest::Approx(-6.02 + 2.05).epsilon(0.1));
+    CHECK(tone(fan, 2850, 19000.0) - tone(fan, 2400, 16000.0) ==
+          doctest::Approx(-12.04 + 20.0 * std::log10(2850.0 * 2850.0 / (2400.0 * 2400.0)))
+              .epsilon(0.05));
+    // ... and below idle with the rpm squared too: at 300 a quarter of 600's (-12 dB).
+    CHECK(tone(fan, 300, 2000.0) - tone(fan, 600, 4000.0) == doctest::Approx(-12.04).epsilon(0.05));
+}
+
+TEST_CASE("Every shipped family, stopped, stays silent four minutes on; silent() says so") {
+    for (const Family& f : kFamilies) {
+        CAPTURE(f.id);
+        const EngineBuild b = build_engine(shipped_spec(f.id), f.row);
+        EngineModel m;
+        m.start(b, engine_seed(f.id, 0, 0), inputs(f.row.rated_rpm, 1.0, 150));
+        std::vector<std::int16_t> block(kRate / 10);
+        m.render(block.data(), static_cast<int>(block.size()));
+        CHECK_FALSE(m.silent());
+        m.set(inputs(0, 1.0, 0));
+        int highest = -32768;
+        int lowest = 32767;
+        for (int i = 0; i < 2400; ++i) {
+            m.render(block.data(), static_cast<int>(block.size()));
+            if (i == 10) {
+                CHECK(m.silent()); // a second after the stop: at rest, nothing sounding
+            }
+            if (i >= 20) {
+                for (const std::int16_t v : block) {
+                    highest = std::max<int>(highest, v);
+                    lowest = std::min<int>(lowest, v);
+                }
+            }
+        }
+        CHECK(highest == lowest);
+        CHECK(std::abs(highest) <= 2);
+    }
+}
+
+TEST_CASE(
+    "A stopped engine fires nothing as it spins down, and pops nothing; at rest it's silent") {
+    // The review of build plan B, note 7: once an engine isn't running its cylinders stop firing,
+    // though its revs (and its prop) take a while to run down.
+    const std::string pops = std::string(kPlain) + "afterfire 1 rate 20 for 3\n";
+    const EngineRow bare{3000, 0, 0, 0};
+    const EngineBuild b = build_engine(spec_of(pops), bare);
+    EngineInputs dead = inputs(3000, 0.0, 150);
+    dead.firing = false;
+    dead.overrun = kUnity; // a dive: it would pop all the time if it fired
+    // Chopped and stopped at once at half a second: after the last pulses ring down, nothing.
+    const std::vector<std::int16_t> s =
+        render_engine(b, 3, inputs(3000, 1.0, 150), 3 * kRate, 0, kRate / 2, dead);
+    CHECK(peak(s, 0, kRate / 2) > 1000);
+    CHECK(peak(s, kRate, s.size()) <= 2);
+    // Its prop still turns, heard while the revs run down.
+    const std::vector<std::int16_t> prop =
+        render_engine(build_engine(spec_of(pops), kSpitfireIX), 3, dead, kRate);
+    const std::vector<std::int16_t> no_prop = render_engine(b, 3, dead, kRate);
+    CHECK(level_at(prop, 95.4) > level_at(no_prop, 95.4) + 20.0);
+    // silent(): running or turning is not; at rest, its last pulses gone, it is, and stays so.
+    EngineModel m;
+    m.start(b, 3, inputs(3000, 1.0));
+    CHECK_FALSE(m.silent());
+    std::vector<std::int16_t> block(kEngineBlock);
+    m.render(block.data(), kEngineBlock);
+    m.set(dead);
+    for (int i = 0; i < 20; ++i) {
+        m.render(block.data(), kEngineBlock);
+    }
+    CHECK_FALSE(m.silent()); // still turning
+    dead.rpm = 0;
+    m.set(dead);
+    for (int i = 0; i < 20; ++i) {
+        m.render(block.data(), kEngineBlock);
+    }
+    CHECK(m.silent());
+    m.render(block.data(), kEngineBlock);
+    CHECK(m.silent());
+}
+
+TEST_CASE("A shrouded plane's exhaust is duller and its bark softer; its prop the same") {
+    // decided 44: the Mosquito's flame-damping shrouds, its row's, not its family's.
+    const EngineSpec merlin = shipped_spec("merlin");
+    EngineRow mosquito{3000, 3, 4200, 3658, false};
+    const EngineBuild open = build_engine(merlin, mosquito);
+    mosquito.shroud = true;
+    const EngineBuild shrouded = build_engine(merlin, mosquito);
+    CHECK(shrouded.shrouded);
+    CHECK_FALSE(open.shrouded);
+    const std::vector<std::int16_t> o = render_engine(open, 5, inputs(3000, 1.0, 150), 2 * kRate);
+    const std::vector<std::int16_t> s =
+        render_engine(shrouded, 5, inputs(3000, 1.0, 150), 2 * kRate);
+    const EngineMeasures om = engine_measures(o, 300.0, 12);
+    const EngineMeasures sm = engine_measures(s, 300.0, 12);
+    CHECK(sm.rms_db < om.rms_db - 1.0);
+    CHECK(sm.above_2k_db < om.above_2k_db - 6.0);
+    CHECK(sm.centre_hz < om.centre_hz);
+    // The prop's blade-pass (3,000 / 60 x 0.42 x 3 = 63 Hz) as loud either way.
+    CHECK(std::abs(level_at(s, 63.0) - level_at(o, 63.0)) < 1.5);
+    // The spec's shroud line sets how it sounds; an open plane never hears it.
+    const EngineSpec darker = spec_of(std::string(kPlain) + "shroud muffle 400 level -10\n");
+    EngineRow row{3000, 0, 0, 0, true};
+    const std::vector<std::int16_t> dark =
+        render_engine(build_engine(darker, row), 5, inputs(3000, 1.0), kRate);
+    const std::vector<std::int16_t> plain =
+        render_engine(build_engine(spec_of(kPlain), row), 5, inputs(3000, 1.0), kRate);
+    CHECK(rms(dark, 0, dark.size()) < rms(plain, 0, plain.size()) / 2.0);
+    row.shroud = false;
+    CHECK(render_engine(build_engine(darker, row), 5, inputs(3000, 1.0), kRate / 2) ==
+          render_engine(build_engine(spec_of(kPlain), row), 5, inputs(3000, 1.0), kRate / 2));
+}
+
+TEST_CASE("A build set to another row plays as if built for it") {
+    const EngineSpec spec = spec_of(kEvery);
+    EngineBuild moved = build_engine(spec, EngineRow{2400, 2, 10000, 2500, false});
+    const EngineRow row{3000, 4, 4770, 3277, true};
+    set_row(moved, row);
+    CHECK(render_engine(moved, 2, inputs(3000, 1.0, 150), kRate / 2) ==
+          render_engine(build_engine(spec, row), 2, inputs(3000, 1.0, 150), kRate / 2));
+    // Started on a row (the game's way: one build a family, each plane's row as it starts), the
+    // same, rendered in uneven pieces as the mixer asks.
+    const EngineBuild family = build_engine(spec, EngineRow{});
+    EngineModel m;
+    m.start(family, row, 2, inputs(3000, 1.0, 150));
+    std::vector<std::int16_t> pieces(static_cast<std::size_t>(kRate / 2));
+    for (std::size_t at = 0, n = 1; at < pieces.size(); at += n, n = n * 7 % 515 + 1) {
+        n = std::min(n, pieces.size() - at);
+        m.render(pieces.data() + at, static_cast<int>(n));
+    }
+    CHECK(pieces == render_engine(build_engine(spec, row), 2, inputs(3000, 1.0, 150), kRate / 2));
+}
+
+TEST_CASE("The families' rows here are the game's table's, as the sheet plays them") {
+    for (const Family& f : kFamilies) {
+        CAPTURE(f.id);
+        const EngineEntry* e = engine_entry(f.plane, f.step);
+        REQUIRE(e != nullptr);
+        CHECK(engine_row(e->sound) == f.row);
+        CHECK(std::string(family_id(e->sound.family)) == f.id);
+        CHECK(shipped_spec(f.id).idle_rpm == f.idle);
+    }
+}
+
 TEST_CASE("The model gives the same samples on every compiler (golden hashes)") {
     struct Golden {
         const char* what;
@@ -677,22 +935,24 @@ TEST_CASE("The model gives the same samples on every compiler (golden hashes)") 
     //   throttle's firings an eighth (decided 39, was a quarter), the formants on the groups' sum;
     //   the test spec gained `closed`, `pipe`, `fan` and `turbo`; the shipped specs are the six
     //   families, each at its plane's row (merlin-iii and merlin-66 went).
+    // - the review of build plan B (headroom): the whole engine 1 dB down (kEngineGain 15,500 to
+    //   13,815) and the afterfire's pops half the size (kPopGain 3 to 1.5), every hash.
     // The test spec with every line, through a chop at half a second.
     {
         const EngineBuild b = build_engine(spec_of(kEvery), kSpitfireIX);
         const std::vector<std::int16_t> s =
             render_engine(b, engine_seed("every", 0, 0), inputs(3000, 1.0, 150), kRate, 0,
                           kRate / 2, inputs(3000, 0.0, 150));
-        CHECK(hash_samples(s) == 13083341315549413593ull);
+        CHECK(hash_samples(s) == 9886775480637806613ull);
     }
     // The shipped families at idle, half throttle and full (the sheet's conditions), a second each.
     const std::uint64_t hashes[][3] = {
-        {10955098126849038115ull, 13262205012336847672ull, 6483243808303485651ull}, // merlin
-        {4473737504521935695ull, 15897834730325619296ull, 10720087290829055199ull}, // 2stage
-        {13173628324558187055ull, 13739173634459351447ull, 3071921642500508684ull}, // db60x
-        {2939651623888393814ull, 3109618642366802480ull, 7523387483113292768ull},   // bmw801
-        {10876276945780782823ull, 4741228525236594536ull, 3653527184677110106ull},  // double-wasp
-        {2667521349675234552ull, 7658105265222787043ull, 1441240763130205669ull},   // its turbo
+        {2844492316116216184ull, 13948524382298939483ull, 6502909290773112453ull},   // merlin
+        {3481511675659078782ull, 11786775064021392719ull, 12185480822225165978ull},  // 2stage
+        {4128828346887518838ull, 8208894924575237215ull, 13775499438381996219ull},   // db60x
+        {15538695241109696214ull, 10143262722253298749ull, 16480191818231059565ull}, // bmw801
+        {9398425952269818518ull, 4317828807741920181ull, 17128813155933867965ull},   // double-wasp
+        {6441178324829036422ull, 2605813896004146111ull, 5183958971110508653ull},    // its turbo
     };
     for (std::size_t f = 0; f < std::size(kFamilies); ++f) {
         const Family& family = kFamilies[f];

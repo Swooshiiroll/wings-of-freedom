@@ -30,6 +30,14 @@ constexpr std::size_t effects_acc(SoundKind k, bool pausing) noexcept {
     return static_cast<std::size_t>(k) * kKindAcc + (pausing ? 0 : kFreeAcc);
 }
 
+// An engine-model voice's fade, Q24: in over kModelAttack, out over kModelRelease.
+constexpr std::int64_t kFadeUnity = std::int64_t{1} << 24;
+constexpr std::int64_t kFadeIn = kFadeUnity / kModelAttack;
+constexpr std::int64_t kFadeOut = kFadeUnity / kModelRelease;
+// Its time scale (Doppler): a half to 2.
+constexpr float kRunPitchLo = 0.5f;
+constexpr float kRunPitchHi = 2.0f;
+
 } // namespace
 
 void Mixer::Ramp::jump(std::int32_t v) noexcept {
@@ -97,7 +105,10 @@ Mixer::Mixer(int voice_cap, int music_voices)
     : slots_(static_cast<std::size_t>(std::clamp(voice_cap, 1, kMaxVoiceCap) +
                                       std::clamp(music_voices, 1, kMaxVoiceCap))),
       effects_cap_(std::clamp(voice_cap, 1, kMaxVoiceCap)),
-      synth_buf_(static_cast<std::size_t>(kMixChunk)), acc_(kAccSize) {
+      synth_buf_(static_cast<std::size_t>(kMixChunk)),
+      runs_(static_cast<std::size_t>(kEngineModelVoices)),
+      run_out_(static_cast<std::size_t>(kMixChunk)),
+      run_tmp_(static_cast<std::size_t>(kModelAhead)), acc_(kAccSize) {
     percent_.fill(100);
     for (Ramp& r : volume_) {
         r.jump(kUnity);
@@ -148,7 +159,19 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
         s.right.jump(rg);
     }
     const std::int32_t pitch = to_q16(p.pitch, 0.125f, 8.0f);
-    if (s.continuous) {
+    if (s.run >= 0) {
+        // An engine-model voice: its time scale glides; its engines glide to their inputs.
+        EngineRun& run = runs_[static_cast<std::size_t>(s.run)];
+        const std::int32_t scale = to_q16(p.pitch, kRunPitchLo, kRunPitchHi);
+        if (glide) {
+            run.pitch.to(scale);
+        } else {
+            run.pitch.jump(scale);
+        }
+        for (int e = 0; e < run.engines; ++e) {
+            run.model[static_cast<std::size_t>(e)].set(p.model[static_cast<std::size_t>(e)]);
+        }
+    } else if (s.continuous) {
         if (glide) {
             s.synth.set_pitch(pitch);
             s.synth.set_rpm(to_q16(p.rpm, 0.125f, 8.0f));
@@ -217,6 +240,7 @@ VoiceId Mixer::start_slot(bool continuous, const VoiceParams& params,
             return {};
         }
     }
+    end(*pick); // its engines back, if it had any
     *pick = Slot{};
     pick->active = true;
     pick->continuous = continuous;
@@ -258,6 +282,102 @@ VoiceId Mixer::play_continuous(const Recipe& recipe, const VoiceParams& params,
     return id;
 }
 
+VoiceId Mixer::play_engine(const EngineBuild& build, const EngineRow& row, int engines,
+                           const std::array<std::uint32_t, 2>& seeds, const VoiceParams& params,
+                           const PlayOptions& how) noexcept {
+    // Its engines from the pool; all in use, one fading out gives its own up.
+    auto spare =
+        std::find_if(runs_.begin(), runs_.end(), [](const EngineRun& r) { return !r.used; });
+    if (spare == runs_.end()) {
+        for (Slot& s : slots_) {
+            if (s.active && s.run >= 0 && s.stopping) {
+                const int at = s.run;
+                end(s);
+                spare = runs_.begin() + at;
+                break;
+            }
+        }
+    }
+    if (spare == runs_.end()) {
+        return {};
+    }
+    const VoiceId id = start_slot(false, params, how);
+    Slot* s = find(id);
+    if (s == nullptr) {
+        return {};
+    }
+    EngineRun& r = *spare;
+    r.used = true;
+    r.engines = std::clamp(engines, 1, 2);
+    for (int e = 0; e < r.engines; ++e) {
+        const auto i = static_cast<std::size_t>(e);
+        r.model[i].start(build, row, seeds[i], params.model[i]);
+    }
+    r.pitch.jump(to_q16(params.pitch, kRunPitchLo, kRunPitchHi));
+    r.fade = 0;
+    r.releasing = false;
+    r.have = 0;
+    r.frac = 0;
+    s->run = static_cast<int>(spare - runs_.begin());
+    return id;
+}
+
+int Mixer::engines_playing() const noexcept {
+    return static_cast<int>(
+        std::count_if(runs_.begin(), runs_.end(), [](const EngineRun& r) { return r.used; }));
+}
+
+void Mixer::end(Slot& s) noexcept {
+    if (s.run >= 0) {
+        runs_[static_cast<std::size_t>(s.run)].used = false;
+        s.run = -1;
+    }
+    s.active = false;
+}
+
+void Mixer::render_run(EngineRun& r, int frames) noexcept {
+    // Enough of the models ahead for this chunk at its fastest (the pitch glides between where it
+    // is and where it's going), and the one after for the straight line between.
+    const std::int64_t fastest = std::max<std::int64_t>(r.pitch.value(), r.pitch.target);
+    const auto need = static_cast<int>(
+        std::min<std::int64_t>(kModelAhead, ((r.frac + fastest * frames) >> 16) + 2));
+    if (need > r.have) {
+        const int count = need - r.have;
+        std::fill_n(r.ahead.begin() + r.have, count, 0);
+        for (int e = 0; e < r.engines; ++e) {
+            EngineModel& m = r.model[static_cast<std::size_t>(e)];
+            if (m.silent()) {
+                continue; // stopped turning (a twin's shot-out engine): nothing to add
+            }
+            m.render(run_tmp_.data(), count);
+            for (int i = 0; i < count; ++i) {
+                r.ahead[static_cast<std::size_t>(r.have + i)] +=
+                    run_tmp_[static_cast<std::size_t>(i)];
+            }
+        }
+        r.have = need;
+    }
+    for (int i = 0; i < frames; ++i) {
+        const auto at = static_cast<std::size_t>(r.frac >> 16u);
+        const std::int64_t a = r.ahead[at];
+        const std::int64_t b = r.ahead[at + 1];
+        const std::int64_t x = a + (((b - a) * static_cast<std::int64_t>(r.frac & 0xffffu)) >> 16);
+        if (r.releasing) {
+            r.fade = std::max<std::int64_t>(0, r.fade - kFadeOut);
+        } else if (r.fade < kFadeUnity) {
+            r.fade = std::min(kFadeUnity, r.fade + kFadeIn);
+        }
+        run_out_[static_cast<std::size_t>(i)] = static_cast<std::int32_t>((x * r.fade) >> 24);
+        r.frac += static_cast<std::uint32_t>(r.pitch.next());
+    }
+    // What's been read past goes.
+    const auto used = static_cast<int>(
+        std::min<std::uint32_t>(r.frac >> 16u, static_cast<std::uint32_t>(r.have)));
+    std::copy(r.ahead.begin() + used, r.ahead.begin() + r.have, r.ahead.begin());
+    r.have -= used;
+    r.frac -= static_cast<std::uint32_t>(used) << 16u;
+}
+
 void Mixer::set(VoiceId id, const VoiceParams& params) noexcept {
     Slot* s = find(id);
     if (s == nullptr || (s->stopping && !s->continuous)) {
@@ -272,7 +392,11 @@ void Mixer::stop(VoiceId id) noexcept {
         return;
     }
     s->stopping = true;
-    if (s->continuous) {
+    if (s->run >= 0) {
+        // It fades out as it was (a plane out of range or out-ranked still runs; a dead engine has
+        // already stopped firing by its inputs, note 7).
+        runs_[static_cast<std::size_t>(s->run)].releasing = true;
+    } else if (s->continuous) {
         s->synth.release();
     } else {
         s->left.to(0);
@@ -327,19 +451,24 @@ void Mixer::pause_effects(bool paused) noexcept {
 }
 
 void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
-    if (s.continuous) {
+    EngineRun* run = s.run >= 0 ? &runs_[static_cast<std::size_t>(s.run)] : nullptr;
+    if (run != nullptr) {
+        render_run(*run, frames);
+    } else if (s.continuous) {
         s.synth.render(synth_buf_.data(), frames);
     }
     for (int i = 0; i < frames; ++i) {
         std::int32_t x = 0;
-        if (s.continuous) {
+        if (run != nullptr) {
+            x = run_out_[static_cast<std::size_t>(i)];
+        } else if (s.continuous) {
             x = synth_buf_[static_cast<std::size_t>(i)];
         } else {
             // A one-shot resampled by its pitch: between its samples, a straight line.
             const std::uint64_t at = s.pos >> 16u;
             const auto length = static_cast<std::uint64_t>(s.length);
             if (at >= length) {
-                s.active = false;
+                end(s);
                 return;
             }
             const std::int32_t a = s.samples[at];
@@ -375,8 +504,18 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
         acc[2 * i] += static_cast<std::int32_t>((x * l) >> 16);
         acc[2 * i + 1] += static_cast<std::int32_t>((x * r) >> 16);
     }
-    if (s.continuous ? s.synth.finished() : s.stopping && s.left.still() && s.right.still()) {
-        s.active = false;
+    if (run != nullptr) {
+        // Let go: gone once faded out, or sooner once every engine has stopped turning.
+        bool turning = false;
+        for (int e = 0; e < run->engines; ++e) {
+            turning = turning || !run->model[static_cast<std::size_t>(e)].silent();
+        }
+        if (s.stopping && (run->fade == 0 || !turning)) {
+            end(s);
+        }
+    } else if (s.continuous ? s.synth.finished()
+                            : s.stopping && s.left.still() && s.right.still()) {
+        end(s);
     }
 }
 
@@ -397,7 +536,7 @@ void Mixer::mix(std::int16_t* out, int frames) noexcept {
             const bool pausing = s.bus == Bus::Effects && s.pauses;
             if (pausing && holding) {
                 if (s.stopping) {
-                    s.active = false;
+                    end(s);
                 }
                 continue;
             }
@@ -471,6 +610,7 @@ void thin_commands(std::vector<MixerCommand>& waiting) {
             break;
         }
         case Kind::Start:
+        case Kind::StartEngine:
         case Kind::StopAll:
         case Kind::Bank:
             break; // never dropped

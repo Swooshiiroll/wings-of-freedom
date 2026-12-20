@@ -1,6 +1,8 @@
 #include "game/audio.hpp"
 
 #include <algorithm>
+#include <optional>
+#include <string>
 #include <utility>
 
 #include "core/spsc_ring.hpp"
@@ -60,6 +62,83 @@ void SoundLibrary::read(SoundEntry& e, bool again) {
     }
 }
 
+namespace {
+
+constexpr std::string_view kEngineSpecs = "sound/engines";
+
+std::optional<std::string> read_text(const std::string& path) {
+    std::size_t size = 0;
+    void* data = SDL_LoadFile(path.c_str(), &size);
+    if (data == nullptr) {
+        return std::nullopt;
+    }
+    std::string text(static_cast<const char*>(data), size);
+    SDL_free(data);
+    return text;
+}
+
+// A file's last change, 0 for none.
+SDL_Time modified_at(const std::string& path) {
+    SDL_PathInfo info{};
+    return SDL_GetPathInfo(path.c_str(), &info) ? info.modify_time : 0;
+}
+
+} // namespace
+
+std::string SoundLibrary::engines_stamp() const {
+    // Each family's file and every spec in assets/sound/engines/ (one may be only another's like).
+    std::vector<std::string> names = asset_names(base_, kEngineSpecs, ".txt");
+    for (int f = 0; f < kEngineFamilies; ++f) {
+        names.emplace_back(family_id(static_cast<EngineFamily>(f)));
+    }
+    std::string stamp;
+    for (const std::string& name : names) {
+        const std::string path = asset_file(base_, kEngineSpecs, name + ".txt");
+        stamp += path + "@" + std::to_string(modified_at(path)) + "\n";
+    }
+    return stamp;
+}
+
+void SoundLibrary::read_engines(bool again) {
+    const EngineSpecSource source = [this](std::string_view family) {
+        return read_text(asset_file(base_, kEngineSpecs, std::string(family) + ".txt"));
+    };
+    std::string on;
+    int bad = 0;
+    for (std::size_t f = 0; f < specs_.size(); ++f) {
+        const auto family = static_cast<EngineFamily>(f);
+        EngineSpecEntry& e = specs_[f];
+        e = EngineSpecEntry{};
+        if (family == EngineFamily::Jet) {
+            continue; // the jet keeps its recipe (no piston engine to model)
+        }
+        const std::string path =
+            asset_file(base_, kEngineSpecs, std::string(family_id(family)) + ".txt");
+        const std::optional<std::string> text = read_text(path);
+        if (!text) {
+            continue; // no spec yet: its recipe
+        }
+        e.path = path;
+        e.custom = path.starts_with(base_ + "custom/");
+        e.read = true;
+        e.parse = parse_engine_spec(*text, source);
+        if (!e.parse.ok()) {
+            // Logged with its lines; the family plays its recipe until it's fixed (decided 2).
+            SDL_Log("engine spec %s: %zu mistake(s), its engines play their recipe until fixed:",
+                    family_id(family), e.parse.errors.size());
+            for (const RecipeError& err : e.parse.errors) {
+                SDL_Log("  %s:%d: %s", path.c_str(), err.line, err.message.c_str());
+            }
+            ++bad;
+            continue;
+        }
+        on += std::string(on.empty() ? "" : ", ") + family_id(family) + (e.custom ? "*" : "");
+    }
+    SDL_Log("engine specs%s: on the engine model: %s; %d with mistakes", again ? " read again" : "",
+            on.empty() ? "none" : on.c_str(), bad);
+    specs_stamp_ = engines_stamp();
+}
+
 void SoundLibrary::load() {
     sounds_.clear();
     for (const std::string& name : asset_names(base_, "sound", ".txt")) {
@@ -68,6 +147,7 @@ void SoundLibrary::load() {
         read(e, false);
         sounds_.push_back(std::move(e));
     }
+    read_engines(false);
     music_ = asset_names(base_, "music", ".txt");
     const auto bad =
         std::count_if(sounds_.begin(), sounds_.end(), [](const SoundEntry& e) { return !e.ok(); });
@@ -117,6 +197,11 @@ bool SoundLibrary::watch() {
             changed = true;
         }
     }
+    // The engine specs: all read again if any changed, as one may be another's like.
+    if (engines_stamp() != specs_stamp_) {
+        read_engines(true);
+        changed = true;
+    }
     std::vector<std::string> tunes = asset_names(base_, "music", ".txt");
     if (tunes != music_) {
         music_ = std::move(tunes);
@@ -149,6 +234,10 @@ struct Audio::Bank {
         std::vector<std::int16_t> samples;
     };
     std::vector<Sound> sounds;
+    // Each engine family's spec built for the engine model (#419), each plane's row set as it
+    // starts; `engine_ok` where its spec is good.
+    std::array<EngineBuild, kEngineFamilies> engines{};
+    std::array<bool, kEngineFamilies> engine_ok{};
 };
 
 // The audio thread's side. Everything is set aside up front; nothing here allocates.
@@ -188,6 +277,21 @@ void Audio::Engine::run(const Command& c) noexcept {
         if (c.kind == Command::Kind::Start) {
             voices[c.handle] = id;
         }
+        break;
+    }
+    case Command::Kind::StartEngine: {
+        const auto family = static_cast<std::size_t>(c.sound);
+        if (bank == nullptr || c.sound < 0 || family >= bank->engines.size() ||
+            !bank->engine_ok[family]) {
+            voices[c.handle] = VoiceId{};
+            break;
+        }
+        // The build is copied into the voice: the bank isn't held.
+        PlayOptions how = c.how;
+        how.owner = nullptr;
+        how.kind = SoundKind::Engines;
+        voices[c.handle] =
+            mixer.play_engine(bank->engines[family], c.row, c.engines, c.seeds, c.params, how);
         break;
     }
     case Command::Kind::Set:
@@ -366,6 +470,14 @@ void Audio::update(const SoundLibrary& library) {
             }
             bank->sounds.push_back(std::move(s));
         }
+        // The engine specs, built once a family (each plane's row is set as its voice starts).
+        for (std::size_t f = 0; f < library.engine_specs().size(); ++f) {
+            const EngineSpecEntry& spec = library.engine_specs()[f];
+            bank->engine_ok[f] = spec.ok();
+            if (spec.ok()) {
+                bank->engines[f] = build_engine(spec.parse.spec, EngineRow{});
+            }
+        }
         Command c;
         c.kind = Command::Kind::Bank;
         c.bank = bank.get();
@@ -412,6 +524,34 @@ Voice Audio::start(int sound, const VoiceParams& params, const PlayOptions& how)
     c.sound = sound;
     c.params = params;
     c.how = how;
+    send(c);
+    return {slot, gen};
+}
+
+bool Audio::has_engine(EngineFamily family) const noexcept {
+    const auto f = static_cast<std::size_t>(family);
+    return published_ != nullptr && f < published_->engine_ok.size() && published_->engine_ok[f];
+}
+
+Voice Audio::start_engine(EngineFamily family, const EngineRow& row, int engines,
+                          const std::array<std::uint32_t, 2>& seeds, const VoiceParams& params,
+                          const PlayOptions& how) {
+    if (!live() || !has_engine(family) || free_.empty()) {
+        return {};
+    }
+    const std::uint16_t slot = free_.back();
+    free_.pop_back();
+    std::uint16_t& gen = gens_[slot];
+    gen = next_gen(gen);
+    Command c;
+    c.kind = Command::Kind::StartEngine;
+    c.handle = slot;
+    c.sound = static_cast<std::int32_t>(family);
+    c.params = params;
+    c.how = how;
+    c.row = row;
+    c.engines = engines;
+    c.seeds = seeds;
     send(c);
     return {slot, gen};
 }

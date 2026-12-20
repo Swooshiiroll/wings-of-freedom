@@ -2873,6 +2873,8 @@ int main(int argc, char** argv) {
         game::SoundLibrary sound_library(exe_dir);
         if (sound_wanted) {
             sound_library.load();
+        } else {
+            sound_library.load_engines(); // the tachometer's idle in a shot (#419)
         }
         std::optional<game::Audio> audio;
         if (!tool_mode) {
@@ -7642,7 +7644,8 @@ int main(int argc, char** argv) {
             const Listener listener{static_cast<int>(you), static_cast<int>(eye_body), xf,
                                     static_cast<float>(area.w)};
             engine_sounds.update(sound_out, sound_library, drawn, tuning.rules, listener,
-                                 tuning.sound, settings.sound_mode);
+                                 tuning.sound, settings.sound_mode,
+                                 static_cast<std::uint32_t>(world.tick), tuning.revs);
             draw_scene(renderer, xf, world, shown, drawn, you, sprites, bomb_sprites, effects,
                        tuning, marker && !opening, scene_alpha);
             if (overlay) {
@@ -7718,7 +7721,16 @@ int main(int argc, char** argv) {
                 panel_state(world, you, previous[you], plane, tuning.rules, flying_for);
             // Your engines' revs (core/engine_revs.hpp, #419), which the tachometer reads.
             const Body& turning = world.bodies[you];
-            revs.update(revs_input(turning), gauges.tick, tuning.revs);
+            // Idling at its engine family's spec idle over its rated rpm, so the needle and the
+            // sound idle together (#419, build plan C); a family on its recipe at revs.idle_share.
+            RevsInput turning_in = revs_input(turning);
+            const EngineSound turning_engine = body_engine(turning, tuning.rules);
+            const game::EngineSpecEntry& turning_spec =
+                sound_library.engine_specs()[static_cast<std::size_t>(turning_engine.family)];
+            turning_in.idle_share =
+                idle_share_of(turning_spec.ok() ? turning_spec.parse.spec.idle_rpm : 0,
+                              turning_engine.rpm, tuning.revs.idle_share);
+            revs.update(turning_in, gauges.tick, tuning.revs);
             gauges.revs = revs.all();
             const AutoLevel level_now = auto_level_in_use(settings, pads.any()); // #325
             gauges.assisted =

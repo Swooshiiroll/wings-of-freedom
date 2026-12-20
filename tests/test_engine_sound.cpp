@@ -271,6 +271,41 @@ TEST_CASE("A same-engine boost repeats its engine; a prop fit changes only the b
     CHECK(std::abs(blade_pass_mhz(three) * 2 - blade_pass_mhz(two) * 3) <= 3);
 }
 
+TEST_CASE("Every row with a prop has its diameter; only the Mosquito's are shrouded") {
+    // #419, decided 9: a hidden figure, its plane doc's where it gives one, else a typical one for
+    // its blades; decided 44: the Mosquito's flame-damping shrouds, a plane's.
+    for (const EngineEntry& x : engine_entries()) {
+        CAPTURE(model_name(x.plane));
+        CAPTURE(x.step);
+        if (x.sound.blades > 0) {
+            CHECK(x.sound.prop_mm >= 2'500);
+            CHECK(x.sound.prop_mm <= 4'500);
+        } else {
+            CHECK(x.sound.prop_mm == 0); // the jet
+        }
+        CHECK(x.sound.shroud == (x.plane == PlaneId::Mosquito6));
+        // Its model row.
+        const EngineRow row = engine_row(x.sound);
+        CHECK(row.rated_rpm == x.sound.rpm);
+        CHECK(row.blades == x.sound.blades);
+        CHECK(row.reduction == x.sound.reduction);
+        CHECK(row.prop_mm == x.sound.prop_mm);
+        CHECK(row.shroud == x.sound.shroud);
+    }
+    // From the plane docs: the Spitfire IX's Rotol 10 ft 9 in, the Fw 190A-8's VDM 3.3 m, the
+    // P-47D's Curtiss 12 ft 2 in and then its 13 ft paddle blades, the Mosquito's 12 ft.
+    CHECK(engine_entry(PlaneId::Spitfire9, 1)->sound.prop_mm == 3'277);
+    CHECK(engine_entry(PlaneId::Fw190A8, 0)->sound.prop_mm == 3'300);
+    CHECK(engine_entry(PlaneId::P47D, 0)->sound.prop_mm == 3'708);
+    CHECK(engine_entry(PlaneId::P47D, 1)->sound.prop_mm == 3'962);
+    CHECK(engine_entry(PlaneId::Mosquito6, 0)->sound.prop_mm == 3'658);
+    // Typical where the doc gives none: the Spitfire I's three blades.
+    CHECK(engine_entry(PlaneId::Spitfire1, 0)->sound.prop_mm == typical_prop_mm(3));
+    CHECK(typical_prop_mm(0) == 0);
+    CHECK(typical_prop_mm(2) < typical_prop_mm(3));
+    CHECK(typical_prop_mm(3) < typical_prop_mm(4));
+}
+
 TEST_CASE("An engine plays its recipe by its rated rpm, under its own prop's beat") {
     // A Merlin III: 3,000 rpm, 0.477:1, 3 blades: 3000 / 60 x 0.477 x 3 = 71.55 Hz.
     const EngineSound merlin = engine_entry(PlaneId::Hurricane1, 0)->sound;

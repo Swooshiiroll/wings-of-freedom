@@ -451,6 +451,31 @@ TEST_CASE("closed, fan and turbo read into their units; left out, an eighth and 
     CHECK(quiet.spec.turbo_level_cdb == -600);
 }
 
+TEST_CASE("shroud: how a shrouded plane hears the engine; left out, the start values") {
+    // decided 44: the shrouds are the Mosquito's, a plane's, so the spec only says how they sound.
+    const EngineSpecParse plain = parse_engine_spec(kHead);
+    REQUIRE(plain.ok());
+    CHECK(plain.spec.shroud_mhz == kDefaultShroudMhz);
+    CHECK(plain.spec.shroud_level_cdb == kDefaultShroudCdb);
+    const EngineSpecParse p =
+        parse_engine_spec(std::string(kHead) + "shroud muffle 900 level -5\n");
+    INFO(mistakes(std::string(kHead) + "shroud muffle 900 level -5\n"));
+    REQUIRE(p.ok());
+    CHECK(p.spec.shroud_mhz == 900'000);
+    CHECK(p.spec.shroud_level_cdb == -500);
+    const EngineSpecParse level = parse_engine_spec(std::string(kHead) + "shroud muffle 900\n");
+    REQUIRE(level.ok());
+    CHECK(level.spec.shroud_level_cdb == kDefaultShroudCdb);
+    one_mistake("shroud muffle 50", "shroud is written like");
+    one_mistake("shroud dull 900", "shroud is written like");
+    one_mistake("shroud muffle 900 level 3", "shroud is written like");
+    // Outlets shroud isn't a family's: its message says where the shrouds are.
+    std::string shrouded = kHead;
+    shrouded.replace(shrouded.find("outlets stubs 6 side spacing 0.15 from 0.6 height 0.3"), 53,
+                     "outlets shroud 2 side length 1.2");
+    CHECK(mistakes(shrouded).find("5: outlets shroud: shrouds are a plane's") == 0);
+}
+
 TEST_CASE("like takes another variant's spec and changes what follows it") {
     std::map<std::string, std::string, std::less<>> files{
         {"base", kFull},
@@ -506,7 +531,7 @@ TEST_CASE("like takes another variant's spec and changes what follows it") {
          {"../../x", "..", "merlin/66", "merlin\\66", "Merlin-66", "c:x", ".x"}) {
         CAPTURE(name);
         CHECK(mistakes(std::string("like ") + name + "\n", counting)
-                  .find("1: like names a variant: lower-case letters, digits and -") == 0);
+                  .find("1: like names a family: lower-case letters, digits and -") == 0);
     }
     CHECK(asked == 0);
     CHECK(mistakes("like base\n", counting).empty());
@@ -518,6 +543,100 @@ TEST_CASE("like takes another variant's spec and changes what follows it") {
         parse_engine_spec("like base\norder 1 12 4 9 2 11 6 7 3 10 5 8\n", source);
     REQUIRE(reordered.ok());
     CHECK(reordered.spec.trim_cdb[1] == 0);
+}
+
+TEST_CASE("like over a radial: its pipes, its groups, and the lines a child gives again") {
+    const std::string radial =
+        "name R\nlayout radial 2 14\norder 1 10 5 14 9 4 13 8 3 12 7 2 11 6\n"
+        "rpm idle 550\npulse rise 0.45 decay 1 dip 0.6\n"
+        "outlets groups left 12 13 14 1 right 2 3 4 5 under 6 7 8 9 10 11\n"
+        "stub 0.3\n";
+    std::map<std::string, std::string, std::less<>> files{
+        {"piped", radial + "pipe under 0.7 q 1.2\npipe right 0.5\n"},
+        {"plain", radial},
+        {"parts", radial + "closed 0.25\nfan 12 1.72 level -24\nturbo muffle 700 level -2\n"
+                           "shroud muffle 1000 level -4\n"},
+    };
+    const EngineSpecSource source = [&files](std::string_view v) -> std::optional<std::string> {
+        const auto it = files.find(v);
+        return it == files.end() ? std::nullopt : std::optional<std::string>(it->second);
+    };
+    const EngineSpecParse base = parse_engine_spec(files.at("piped"), source);
+    REQUIRE(base.ok());
+
+    // Its groups and pipes carry through like.
+    const EngineSpecParse same = parse_engine_spec("like piped\nname SAME\n", source);
+    INFO(mistakes("like piped\nname SAME\n", source));
+    REQUIRE(same.ok());
+    CHECK(same.spec.outlets == OutletKind::Groups);
+    CHECK(same.spec.outlet_group == base.spec.outlet_group);
+    CHECK(same.spec.pipes[kGroupUnder].mm == 700);
+    CHECK(same.spec.pipes[kGroupRight].mm == 500);
+
+    // The first pipe in a file replaces the base's pipes; the ones after it add.
+    const EngineSpecParse repiped =
+        parse_engine_spec("like piped\npipe left 0.4\npipe under 0.9\n", source);
+    REQUIRE(repiped.ok());
+    CHECK(repiped.spec.pipes[kGroupLeft].mm == 400);
+    CHECK(repiped.spec.pipes[kGroupUnder].mm == 900);
+    CHECK(repiped.spec.pipes[kGroupRight].mm == 0); // the base's right pipe is gone
+
+    // A new layout over a base's groups needs its outlets again (the groups name its cylinders),
+    // said at the layout line; given again, it's good.
+    const std::string bigger = "like plain\nlayout radial 2 18\n"
+                               "order 1 12 5 16 9 2 13 6 17 10 3 14 7 18 11 4 15 8\n";
+    CHECK(mistakes(bigger, source).find("2: a new layout needs its outlets given again") == 0);
+    const std::string regrouped =
+        bigger + "outlets groups left 1 2 3 4 5 6 right 7 8 9 10 11 12 under 13 14 15 16 17 18\n";
+    const EngineSpecParse grown = parse_engine_spec(regrouped, source);
+    INFO(mistakes(regrouped, source));
+    REQUIRE(grown.ok());
+    CHECK(grown.spec.outlet_group[17] == kGroupUnder);
+
+    // Stubs over a radial base (with a vee's layout) clear its groups.
+    const std::string vee =
+        "like plain\nlayout vee 12 60\norder 1A 6B 4A 3B 2A 5B 6A 1B 3A 4B 5A 2B\n"
+        "outlets stubs 6 side spacing 0.15 from 0.6 height 0.3\n";
+    const EngineSpecParse stubs = parse_engine_spec(vee, source);
+    INFO(mistakes(vee, source));
+    REQUIRE(stubs.ok());
+    CHECK(stubs.spec.outlets == OutletKind::Stubs);
+    CHECK(stubs.spec.outlet_group == no_groups());
+    // ... and a base's pipe for a group the new outlets haven't is said at the outlets' line, not
+    // the file's last.
+    std::string piped_vee = vee;
+    piped_vee.replace(piped_vee.find("plain"), 5, "piped");
+    CHECK(mistakes(piped_vee + "flow 0.2\n", source)
+              .find("4: pipe under (its like's): the outlets have no under group") == 0);
+
+    // A child's closed, fan, turbo and shroud lines replace the base's.
+    const EngineSpecParse kept = parse_engine_spec("like parts\n", source);
+    REQUIRE(kept.ok());
+    CHECK(kept.spec.closed == kUnity / 4);
+    CHECK(kept.spec.fan_blades == 12);
+    CHECK(kept.spec.turbo_mhz == 700'000);
+    CHECK(kept.spec.shroud_mhz == 1'000'000);
+    const std::string over = "like parts\nclosed 0.5\nfan 10 2 level -30\nturbo muffle 900\n"
+                             "shroud muffle 1500 level -6\n";
+    const EngineSpecParse child = parse_engine_spec(over, source);
+    INFO(mistakes(over, source));
+    REQUIRE(child.ok());
+    CHECK(child.spec.closed == kUnity / 2);
+    CHECK(child.spec.fan_blades == 10);
+    CHECK(child.spec.fan_ratio == 2 * kUnity);
+    CHECK(child.spec.fan_level_cdb == -3000);
+    CHECK(child.spec.turbo_mhz == 900'000);
+    CHECK(child.spec.turbo_level_cdb == -600); // its own line's default, not the base's -2
+    CHECK(child.spec.shroud_mhz == 1'500'000);
+    CHECK(child.spec.shroud_level_cdb == -600);
+}
+
+TEST_CASE("A radial missing its outlets is shown a radial's") {
+    const std::string head = "name R\nlayout radial 2 14\norder 1 10 5 14 9 4 13 8 3 12 7 2 11 6\n"
+                             "rpm idle 550\npulse rise 0.45 decay 1 dip 0.6\n";
+    const std::string said = mistakes(head);
+    CHECK(said.find("an engine needs its outlets (outlets groups left") != std::string::npos);
+    CHECK(said.find("outlets stubs") == std::string::npos);
 }
 
 TEST_CASE("Every shipped engine spec is a family's, and reads cleanly; the first six are there") {

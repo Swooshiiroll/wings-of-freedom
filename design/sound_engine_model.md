@@ -1,6 +1,6 @@
 # Engine sounds: the engine model (redo of #407's engines)
 
-> **Generic engines now (the owner's third round, 2026-12-20, decided 31-41):** one generic sound
+> **Generic engines now (the owner's third round, 2026-12-20, decided 31-46):** one generic sound
 > per engine family on the engine model, tuned by ear, not one per variant matched to recordings.
 > The next section is the plan; the rest of this document is the research and the model it builds
 > on, and where they disagree the next section wins.
@@ -1014,7 +1014,7 @@ be is said here; whether it is is the owner's ear (decided 32).
 ### B: the families
 
 Six spec files in `assets/sound/engines/`, named by family id: the five of decided 35 and 42 and
-the P-47's `double-wasp-turbo` (the main session's addition, recorded as decided 45 and 46).
+the P-47's `double-wasp-turbo` (the owner's answer, decided 45; the BMW 801's fan, decided 46).
 `merlin-iii.txt` and `merlin-66.txt` are gone; the Merlin 66's values are the `merlin-2stage`
 family's. No spec gives `vanes` (decided 38). Layout, firing order and outlets come from each
 family's real engine; the rest is generic, set by ear within the two guards:
@@ -1054,14 +1054,88 @@ against -17.9), and none is brighter above 2 kHz than the `merlin-2stage` (step 
 **What makes each its own,** in numbers: the V12s fire 12 a cycle with a strong half-turn line
 (k = 4: 19-22 dB) and a centre near 400 Hz; the DB's half-turn line is the strongest (22 dB), its
 firing note 280 Hz, its rpm the steadiest, its spectrum with a hump near 1 kHz (its short stubs)
-over a dip near 600 Hz. The radials' firing lines are weaker (+9 to +13) and their sound darker
-(centres 300-340 Hz, 32-35 dB down above 2 kHz). The BMW 801 fires 14 a cycle with its groups
+over a dip near 600 Hz. The radials' pulses stand out no less as a group (+9 on the BMW 801,
++13 on the Double Wasps, against the V12s' +10 to +13), but their sound is darker (centres
+300-340 Hz, 32-35 dB down above 2 kHz). The BMW 801 fires 14 a cycle with its groups
 taking turns (comb lines at 5/14 and 9/14 of the firing, a mean of 4 dB) and its fan's line at 929
 Hz. The Double Wasp fires 18 a cycle, 405 Hz at rated, its half-rate voice at 203 Hz the loudest
 line; the turbo's is the same engine 3 dB quieter and far darker (49 dB down above 2 kHz: a broad
 hump to 1 kHz, falling 12 dB an octave above). The inverted vee's outlets under the crank are
 heard only once build plan D gives the groups their places: until then the DB differs from the
 Merlins by its values, not its layout.
+
+### The review of B, and C: the families in the game
+
+**Headroom** (the review of B): every shipped family's full and chop renders peak at -6 dBFS or
+lower at the model's output, each engine of four voices (a test). Met by the whole engine 1 dB
+down (`kEngineGain` 15,500 to 13,815) and the afterfire's pops half the size (`kPopGain` 3 to
+1.5); the mixer has no limiter or soft clip. A twin's two engines add as in air, no twin gain:
+their peaks meeting at once would reach about -1.2 dBFS at worst, under full scale. The sheet's
+peaks (dBFS), before and after:
+
+| Family | Full | Chop |
+|---|---|---|
+| `merlin` | -7.2, -8.2 | -4.1, -8.2 |
+| `merlin-2stage` | -7.3, -8.3 | -1.0, -7.9 |
+| `db60x` | -6.9, -7.9 | -6.9, -7.9 |
+| `bmw801` | -9.2, -10.2 | -9.2, -10.2 |
+| `double-wasp` | -7.2, -8.2 | -7.0, -8.2 |
+| `double-wasp-turbo` | -10.0, -11.0 | -10.8, -11.8 |
+
+**The guards, now tests** (decided 32, `tests/test_engine_model.cpp`): each family at full power on
+its sheet row is no louder (RMS) than its pre.6 recipe as the game plays it (the synth's steady
+voice at full throttle), and no brighter above 2 kHz than a pinned -27.2 dB (step 2's Merlin 66,
+now `merlin-2stage`). After the headroom change, both measured from 1 s: RMS -20.0, -20.6, -20.8,
+-20.3, -20.2 and -23.2 dBFS (`merlin`, `merlin-2stage`, `db60x`, `bmw801`, `double-wasp`,
+`double-wasp-turbo`) against the recipes' -16.7, -16.6, -16.9, -17.4, -16.5 and -16.6; above
+2 kHz -28.7, -27.2, -27.8, -34.5, -31.6 and -49.1 dB. (B's renders table above is from before the
+headroom change: each family is about 1 dB quieter now.)
+
+**C, as built:**
+
+- **Which planes:** every plane whose family has a good spec (`assets/sound/engines/FAMILY.txt`,
+  a `custom/sound/engines/` file first) plays the model at its own row: the six families' planes.
+  The other families and the jet keep their recipes. A missing spec, or one with mistakes
+  (logged by line as it's read, and again on every reload), leaves its family on its recipe
+  (decided 2). The specs are watched with the recipes, all read again when any changes (one may be
+  another's `like`), and a changed spec starts its engines again.
+- **The table** (`core/engine_sound.cpp`) gained each row's prop diameter (decided 9, hidden: the
+  plane doc's where it gives one for that prop, else a typical one for its blades, Still
+  unconfirmed) and the Mosquito's shrouds (decided 44: its rows, not its family); `engine_row`
+  is the model's row.
+- **Fed from the revs** (decided 26, 30): `core/engine_listen` keeps an `EngineRevs` for every
+  plane heard, stepped at the world's tick (cosmetic, nothing on the network). Each engine's rpm is
+  its revs times its row's rated rpm (a twin's right engine `twin_detune` higher, decided 19), its
+  load `engine_load` (the throttle while it runs), it fires while it runs, and the plane's
+  airspeed (m/s) goes to its prop's tips. No overrun yet (a question: what makes a dive's
+  afterfire).
+- **Idle:** each engine idles at its spec's `rpm idle` over its row's rated rpm
+  (`RevsInput::idle_share`, `idle_share_of`; `revs.idle_share` for a family on its recipe), the
+  tachometer's too, so the needle and the sound idle together (a Spitfire IX at 600 / 3,000).
+- **Running:** one rule, `engine_running` (flying and switched on), moved to `core/engine_revs`
+  and used by both; `revs_input` now needs it too, so the tachometer reads stopped once a plane
+  has crashed, gone home or been shot down, as the sound does.
+- **A stopped engine** (note 7) stops firing at once and is heard spinning down (its prop and fan,
+  where it's heard from) while its revs fall; it's let go once they're under 1% (`kSpunDown`,
+  about 1.5 s at `revs.settle_s` 1). A twin's shot-out engine spins down so while the other plays
+  on. A body that's gone is let go at once.
+- **The mixer** (note 6): a pool of `kEngineModelVoices` (40) voices' engines set aside when it's
+  made (two models each, 7.9 KB a model, about 0.7 MB), a `StartEngine` command (never thinned),
+  each engine-model voice's pitch a time scale (Doppler: resampled, a straight line between
+  samples, within 0.5-2), a fade in over 0.3 s and out over 0.4 s (the recipes' attack and
+  release, start values), retired at the fade's end or once every engine is `silent()`. Gain,
+  pan, muffles, the Engines type volume and pausing as every voice; `sound.voice_cap` and
+  `sound.engine_voices` unchanged. No direction effects (decided 43).
+- **Sound Mode, muffles and twins** as before: your own engine centred (ARCADE's bed, SIMULATION's
+  loud engine through your cockpit), the others panned, Doppler'd and muffled.
+- **The sound board** (TEST builds): as a plane (Q/E, `--board-as`) whose family has a good spec,
+  Enter and F play the model on that plane's row (the spec's idle to rated with the throttle,
+  firing, a ground run: airspeed 0), and the panel says ENGINE MODEL (and SHROUDS) or RECIPE and
+  why, with the spec's high-cut. Its waveform is still the recipe's preview. The specs aren't
+  listed. The reference playback beside the model (decided 20) is left for later.
+- **Cost** (the sheet's `model-busy` lines, your own and 8 heard on the model through the mixer):
+  2.5% of a core with single engines, 4.7% with every plane a twin (18 engines); pre.6's busiest
+  was about 11%.
 
 ## Validation
 
@@ -1107,24 +1181,25 @@ Merlins by its values, not its layout.
 
 ## Build plan
 
-**The generic engines' plan (decided 31-41)** replaces steps 3-8 below, which stay for the record.
+**The generic engines' plan (decided 31-46)** replaces steps 3-8 below, which stay for the record.
 Steps 1 and 2 are built (PR #420).
 
 - **A. The model's fixes** (`wof-sound`): the pulse rebuild made cheap enough for 0.5% of a core
   with the throttle moving (decided 40); step 4's list below ("Before the model goes on the audio
   thread"); a quieter idle (decided 39). **Built** (Generic families as built).
-- **B. Five generic families** (`wof-sound`): `merlin`, `merlin-2stage`, `db60x`, `bmw801` and
-  `double-wasp` spec files, each from its family's real layout and firing order (the research
-  tables above), set by ear, no whine; `merlin-iii` and `merlin-66` become the two Merlin
-  families' files. The sheet renders each family at idle, half throttle, full and a chop, as WAVs
-  for the owner's phone. **Built**, with the P-47's `double-wasp-turbo` a sixth and the BMW 801's
-  fan (Generic families as built).
-- **C. In the game** (`wof-sound`, main session wiring; step 4 below): the five families on the
+- **B. Six generic families** (`wof-sound`): `merlin`, `merlin-2stage`, `db60x`, `bmw801`,
+  `double-wasp` and `double-wasp-turbo` spec files (the P-47's the sixth, decided 45), each from
+  its family's real layout and firing order (the research tables above), set by ear, no whine;
+  `merlin-iii` and `merlin-66` become the two Merlin families' files. The sheet renders each
+  family at idle, half throttle, full and a chop, as WAVs for the owner's phone. **Built**, with
+  the BMW 801's fan (decided 46; Generic families as built).
+- **C. In the game** (`wof-sound`, main session wiring; step 4 below): the six families on the
   model for every plane of theirs, each at its own rated rpm and prop, the Mosquito through its
   shrouds, fed from `EngineRevs`; the other families and the jet on their recipes; Sound Mode and
   twins; the board's reference playback in local builds. Then the first test build
   (`v0.1.2-pre.N`) with WAVs. **Hear:** a Spitfire I, a Spitfire IX, a Bf 109, an Fw 190 and a
-  P-47 on the board and in flight.
+  P-47 on the board and in flight. **Built** (The review of B, and C), but the board's reference
+  playback.
 - **D. Direction** (`wof-sound`, step 3 below; decided 43): outlet patterns and delays, a flyby on
   the sheet, the angle effect on every heard plane; the second test build.
 - **E. The other 13 piston families,** a third test build; then levels of detail and the cost
@@ -1290,23 +1365,24 @@ After the second pass (2026-12-20):
   E5B03 (a scan, to be read by eye). Turbo blade counts.
 - **Supercharger gears:** the Merlin III's 8.588 and 45's 9.089, the Merlin 70's (not in the
   manual's lists), the V-1650-7's, the Allisons', and the German and radial engines'.
-- **Prop diameters** for every plane and step (decided 9: research to do).
-- **Idle rpm** per variant; `revs.idle_share` is a start value until each engine's own idle is used
-  (step 4).
+- **Prop diameters** (decided 9): the plane docs' where they give one for the prop (build plan C,
+  `core/engine_sound.cpp`); the rest take a typical one for their blades (start values: two
+  blades 3.0 m, three 3.28 m, four 3.4 m): the planes whose docs give none (the Spitfire I and V,
+  Hurricane II, the biplanes, the P-12E, P-26A, P-36A, Bf 109B, Bf 110C, the bombers) and the
+  steps whose prop has other blades than the doc's (the F6F's and F4U's four-blade R-2800-18W, the
+  Typhoon's four-blade Sabres, the P-40E's last step).
+- **Idle rpm:** each family's spec's (600 the V12s, 550 the BMW 801, 500 the Double Wasps),
+  generic, set by ear; `revs.idle_share` for the families still on their recipes.
 - **The F119's** fan blade counts and spool speeds (not published).
 - **The Kestrel's** marks' differences and the **Hercules XI's and VI's** rpm and superchargers.
 - **The cause** of the V12s' half-turn pattern (the model fits it from the recordings either way).
 - **Recordings:** N1's engine (a Packard Merlin 266 is assumed for G-MXVI) and which plane N5's
   ground run is.
-- **From step 2's build:** the Spitfire IX's prop diameter (the sheet takes the Spitfire I's
-  3.28 m); the Merlin III's stub length (0.22 m, a guess for its ejector pairs); (decided 30
-  leaves no governor, so no governor hunt either); the model's idle against R4, and when to fit
-  it (Results above).
-- **The idle pulse's size (an owner question):** the spec says a firing's size is "load x the
-  cylinder's trim x ...", which at a closed throttle (load 0) would silence the idle; step 2 builds
-  (1 + 3 x load) / 4 instead, a quarter of a full-load pulse at no load (a closed throttle's
-  manifold pressure), rising in a straight line to full at full load (The model's numbers). The
-  owner hasn't confirmed it.
+- **From step 2's build:** the Merlin III's stub length (0.22 m, a guess for its ejector pairs);
+  (decided 30 leaves no governor, so no governor hunt either). The Spitfire IX's prop is its doc's
+  10 ft 9 in (3.277 m) now. The model's idle differs from R4's (Results above) and is left so:
+  the families are built by ear, not fitted to recordings (decided 32). The idle pulse's size was
+  answered by decided 39 (`closed`, an eighth).
 
 ## Sources
 

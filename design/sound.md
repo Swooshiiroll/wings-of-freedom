@@ -54,7 +54,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   that share an engine sound alike and an engine fit that changes the engine changes the sound.
   The families, which plane and step uses each, and the research behind them are in
   `design/sound_engines.md`.
-  - **Being redone** (owner, 2026-12-20): an engine model per engine variant, `design/sound_engine_model.md`.
+  - **Being redone** (owner, 2026-12-20): an engine model per engine family, `design/sound_engine_model.md`.
   - **Finding an engine's recipe** (`core/engine_sound.hpp`): a plane and its engine step (its
     `Outfit`'s ENGINE level) give an `EngineSound`: the step's real engine, its family, its rated
     rpm, its prop's blades and reduction, and how many engines the plane has. A step the table
@@ -76,8 +76,8 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     A boost, fuel or prop step repeats its engine's figures (a prop step its own blades).
   - **Your engine follows the throttle:** pitch and roar follow RPM.
   - **A recipe is written at full throttle,** at its `rpm` line (Engine lines): the game plays it
-    at the throttle's rpm share (the rev counter's 500-3000, so a sixth of its pitch at idle,
-    `engine_share` in `core/sound_space.hpp`) times the engine's rated rpm over the recipe's
+    at the throttle's rpm share (the throttle's 500-3000 line, `engine_rpm`, so a sixth of its
+    pitch at idle, `engine_share` in `core/sound_space.hpp`) times the engine's rated rpm over the recipe's
     (`rpm_factor`). So the family's one recipe plays each engine at its own rpm: the DB 60x,
     written at 2,600, plays a DB 601A at 2,400 / 2,600 of its pitch and a DB 605 at 2,800 / 2,600
     (owner: a pitch factor, no extra recipes).
@@ -677,7 +677,7 @@ voice sine                   # a turbo: rises faster than the crank
 | Line | What it sets |
 |---|---|
 | `rpm N` | Top level, once: the rpm the recipe is written at, its full throttle (100 to 10000; without it, 3000). The game plays it at the throttle's rpm share times the engine's rated rpm over N (`rpm_factor`, `core/engine_sound.hpp`), so one recipe serves every engine of its family at its own rpm. |
-| `idle SHARE` | Top level, once: a jet's. At idle it plays at this share of its full pitch, rising in a straight line to full at full throttle (0.01 to 1). Without it, a piston's: the rev counter's 500-3000 rpm, a sixth at idle. |
+| `idle SHARE` | Top level, once: a jet's. At idle it plays at this share of its full pitch, rising in a straight line to full at full throttle (0.01 to 1). Without it, a piston's: the throttle's 500-3000 line (`engine_rpm`), a sixth at idle. |
 | `bark HZ [width SHARE] [depth SHARE] [rise SHARE]` | The exhaust bark, any voice (made for noise): the voice swells HZ times a second at full throttle (1 to 20000), its rate following the engine's speed as a pitch does. Each swell is a firing stroke's pulse: full at its start, falling away squared over `width` of the cycle (0.05 to 1; 0.5), down by `depth` (0 to 1; 1, silent between). With `rise` (owner, 2026-12-20, the warm engines; 0.01 to 1, rise and width a whole cycle at most) it's a **soft bark**: it rises from the floor on an S-curve over `rise` of the cycle, then falls on another over `width`, so it has no edge anywhere and thumps rather than sizzles. Without `rise`, the sharp bark, bit for bit as before. |
 | `rough SHARE` | Pulse roughness: each cycle (the bark's, or a tone's own) plays at a random level from 1 - SHARE to 1, so no two strokes are alike (0 to 1). The levels come from the sound's seed, so a seed always gives the same ones. A noise voice needs a bark for it. On a soft bark it sets only each swell's height: the floor between swells stays steady, so a new stroke's level brings no step either. |
 | `follow POWER` | A whine apart from the crank (a turbo, the DB 60x's fluid coupling): its pitch follows the throttle's rpm share to this power (0 to 4; 1, with the crank). 2 rises two octaves for each octave the engine rises. At full throttle it's as written. |

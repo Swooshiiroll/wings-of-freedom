@@ -10,6 +10,9 @@
 #include <string_view>
 #include <vector>
 
+#include "core/engine_model.hpp"
+#include "core/engine_sound.hpp"
+#include "core/engine_spec.hpp"
 #include "core/mixer.hpp"
 #include "core/sound_recipe.hpp"
 #include "core/sound_space.hpp"
@@ -46,21 +49,44 @@ struct SoundEntry {
     [[nodiscard]] bool ok() const noexcept { return read && parse.ok(); }
 };
 
+// An engine family's spec as the game has it (#419, design/sound_engine_model.md, The spec
+// files): assets/sound/engines/<family>.txt (a custom/sound/engines/ file of the same name in its
+// place), read with the files it's `like`. A good one plays the family's planes on the engine
+// model; none, or one with mistakes (logged by line), leaves them on its recipe (decided 2).
+struct EngineSpecEntry {
+    std::string path; // the file read; empty: the family has none
+    bool custom = false;
+    bool read = false; // there's a file, and it could be read
+    EngineSpecParse parse;
+
+    [[nodiscard]] bool ok() const noexcept { return read && parse.ok(); }
+};
+
 // Every recipe in assets/sound/ beside the game (a file of the same name in custom/sound/ taking
-// its place), and the tunes in assets/music/ (wof-music's, played from M1).
+// its place), every engine family's spec in assets/sound/engines/ (#419), and the tunes in
+// assets/music/ (wof-music's, played from M1).
 class SoundLibrary {
   public:
     // `base`: the game's folder (SDL_GetBasePath).
     explicit SoundLibrary(std::string base);
 
-    // Reads every recipe and lists the tunes. A recipe with mistakes is logged with its line
-    // numbers and left silent.
+    // Reads every recipe and engine spec and lists the tunes. A recipe with mistakes is logged
+    // with its line numbers and left silent; a spec with mistakes is logged so, its family on its
+    // recipe.
     void load();
-    // Every kWatchNs: reads again any recipe whose file changed (or that came or went), and the
-    // lists. True if anything changed.
+    // Reads only the engine specs (a shot's tachometer idles at its engine's spec idle, #419).
+    void load_engines() { read_engines(false); }
+    // Every kWatchNs: reads again any recipe whose file changed (or that came or went), every
+    // engine spec if any of their files did (one may be another's like), and the lists. True if
+    // anything changed.
     bool watch();
 
     [[nodiscard]] const std::vector<SoundEntry>& sounds() const noexcept { return sounds_; }
+    // Each family's spec, by EngineFamily (the jet's always none: it keeps its recipe).
+    [[nodiscard]] const std::array<EngineSpecEntry, kEngineFamilies>&
+    engine_specs() const noexcept {
+        return specs_;
+    }
     [[nodiscard]] const std::vector<std::string>& music() const noexcept { return music_; }
     // A sound's place in sounds(), or -1.
     [[nodiscard]] int find(std::string_view name) const noexcept;
@@ -72,9 +98,14 @@ class SoundLibrary {
 
   private:
     void read(SoundEntry& e, bool again);
+    void read_engines(bool again);
+    // The engine specs' files as they stand: each one's path and time, so a change is seen.
+    [[nodiscard]] std::string engines_stamp() const;
 
     std::string base_;
     std::vector<SoundEntry> sounds_;
+    std::array<EngineSpecEntry, kEngineFamilies> specs_{};
+    std::string specs_stamp_;
     std::vector<std::string> music_;
     std::uint64_t version_ = 0;
     Uint64 last_check_ = 0;
@@ -134,6 +165,14 @@ class Audio {
     // Starts a sound the caller controls, its bank and type set as play's. No voice (not valid)
     // if it isn't open, the sound isn't there, or every handle is out.
     [[nodiscard]] Voice start(int sound, const VoiceParams& params, const PlayOptions& how = {});
+    // Whether the latest bank has `family`'s engine model (its spec good as update last read it).
+    [[nodiscard]] bool has_engine(EngineFamily family) const noexcept;
+    // Starts a plane's engines on the engine model (#419, core/mixer.hpp play_engine): the latest
+    // bank's build of `family`'s spec on `row`, `engines` of them seeded by `seeds`, at the
+    // Engines type volume. No voice (not valid) as start's, or if the bank hasn't the family's.
+    [[nodiscard]] Voice start_engine(EngineFamily family, const EngineRow& row, int engines,
+                                     const std::array<std::uint32_t, 2>& seeds,
+                                     const VoiceParams& params, const PlayOptions& how = {});
     void set(Voice voice, const VoiceParams& params);
     // Stops it (a one-shot fades out, a loop is let go) and gives its handle back; `voice` is
     // left not valid.

@@ -12,18 +12,18 @@
 
 namespace wof {
 
-// An engine variant's spec file (#419; design/sound_engine_model.md, The spec files):
-// assets/sound/engines/<variant>.txt, the real engine the engine model (core/engine_model.hpp)
-// sounds from. Pure: the front end reads the file (a custom/sound/engines/ one of the same name
-// first) and hands its text here. Numbers are read with integer maths only, so every compiler reads
-// a file the same way and the model's golden hashes hold.
+// An engine family's spec file (#419; design/sound_engine_model.md, The spec files, decided 31):
+// assets/sound/engines/<family>.txt, the generic engine the engine model (core/engine_model.hpp)
+// sounds a family's planes from. Pure: the front end reads the file (a custom/sound/engines/ one of
+// the same name first) and hands its text here. Numbers are read with integer maths only, so every
+// compiler reads a file the same way and the model's golden hashes hold.
 //
 // One setting a line; '#' starts a comment; blank lines and indentation don't matter. Numbers are
 // decimals, signed where a range goes below 0 (dB). Every mistake is listed with its line, and a
 // file with any plays its family's recipe instead (decided 2).
 //
 // clang-format off
-//   like merlin-61             start from another variant's file (its name: lower-case letters,
+//   like merlin-2stage         start from another family's file (its name: lower-case letters,
 //                              digits and -), then change a line or two: each key given here
 //                              replaces what it had (the first `formant` line here replaces its
 //                              formants; the ones after it add). The first setting, if any; at
@@ -90,7 +90,7 @@ namespace wof {
 //   trim 0 -1 1 0 ...          each event's fixed size (dB, -12 to 12), one for each word of
 //                              `order`, in its order (0 each without it)
 //   afterfire 0.3 rate 4 for 1.5   the pops after a throttle chop and in a dive with the throttle
-//                              back (decided 5): their size (0-1 of a full-load pulse x 3), how
+//                              back (decided 5): their size (0-1 of a full-load pulse x 1.5), how
 //                              often (1-20 a second; 4) and how long after a chop (0.2-5 s; 1.5)
 //   fan 12 1.72 level -24      optional: a cooling fan's hum (the BMW 801's), a tone at its
 //                              blade-pass: BLADES (2-40) x RATIO (its turns a crank turn,
@@ -101,13 +101,20 @@ namespace wof {
 //                              12 dB-an-octave low-pass at HZ (100-4000; as pre.6's turbo
 //                              recipes' bark) and at its level (dB, -40 to 0; -6). The prop and
 //                              the fan aren't muffled; no turbine whine (decided 38)
+//   shroud muffle 1200 level -3
+//                              optional: how a plane with flame-damping shrouds over its exhausts
+//                              (the Mosquito's, decided 44: a plane's, not its family's, so its row
+//                              in core/engine_sound.cpp says it) hears this engine: the exhaust
+//                              through a 12 dB-an-octave low-pass at HZ (100-4000; 1200) and at
+//                              its level (dB, -40 to 0; -3), as a turbo's muffle. Only a shrouded
+//                              plane plays it
 //   highcut 8000               optional: the whole sound through two 12 dB low-passes there (Hz,
 //                              100-20000), as a recipe's `highcut`
 // clang-format on
 //
 // Not built yet, so a mistake for now, naming the build step that brings it: `valves`, `gear`,
-// `cockpit`, outlets `ring`, `shroud` and `turbo`, and an h's outlets
-// (design/sound_engine_model.md, Build plan).
+// `cockpit`, outlets `ring` and `turbo`, and an h's outlets (design/sound_engine_model.md, Build
+// plan). Outlets `shroud` is a mistake too: the shrouds are the plane's (`shroud` above).
 
 inline constexpr int kMaxCylinders = 24;
 inline constexpr int kMaxEngineEvents = 24;
@@ -115,14 +122,18 @@ inline constexpr int kMaxFormants = 4;
 inline constexpr int kMaxStages = 2;
 inline constexpr int kMaxLikeDepth = 4;
 inline constexpr std::size_t kMaxEngineName = 24;
-// The outlets' groups: a vee's two banks, a radial's left, right and under (core/engine_model's
-// resonators run per group).
+// The outlets' groups: a vee's two banks, a radial's left, right and under (core/engine_model rings
+// each group's pipe or stub on its own; the formants are on them all).
 inline constexpr int kMaxOutletGroups = 3;
 inline constexpr int kGroupLeft = 0;
 inline constexpr int kGroupRight = 1;
 inline constexpr int kGroupUnder = 2;
 // A firing's size at a closed throttle when the spec doesn't say (decided 39: an eighth, Q16).
 inline constexpr std::int32_t kDefaultClosed = kUnity / 8;
+// A shrouded plane's muffle when the spec has no `shroud` line: its low-pass (milli-Hz) and level
+// (hundredths of a dB). Start values, set by ear (decided 44).
+inline constexpr std::int32_t kDefaultShroudMhz = 1'200'000;
+inline constexpr std::int32_t kDefaultShroudCdb = -300;
 
 // The longest exhaust pulse the engine model plays, its dip and all: 2,048 samples at 48 kHz,
 // 42.7 ms (core/engine_model.hpp's pulse table), and where one may end (pulse_end_q8 below), two
@@ -246,6 +257,9 @@ struct EngineSpec {
     // (hundredths of a dB).
     std::int32_t turbo_mhz = 0;
     std::int32_t turbo_level_cdb = -600;
+    // A shrouded plane's muffle on the exhaust (milli-Hz, hundredths of a dB).
+    std::int32_t shroud_mhz = kDefaultShroudMhz;
+    std::int32_t shroud_level_cdb = kDefaultShroudCdb;
     std::int32_t highcut_mhz = 0; // 0: none
 
     friend bool operator==(const EngineSpec&, const EngineSpec&) = default;
@@ -257,9 +271,9 @@ struct EngineSpecParse {
     [[nodiscard]] bool ok() const noexcept { return errors.empty(); }
 };
 
-// Where `like` finds another variant's file: its text, or nothing if there's no such file. The
+// Where `like` finds another family's file: its text, or nothing if there's no such file. The
 // front end's reads custom/sound/engines/ then assets/sound/engines/; a test's, a table.
-using EngineSpecSource = std::function<std::optional<std::string>(std::string_view variant)>;
+using EngineSpecSource = std::function<std::optional<std::string>(std::string_view family)>;
 
 // Reads a spec file's text. Every mistake is listed with its line; a `like` whose file is missing
 // or has mistakes is one at its line.

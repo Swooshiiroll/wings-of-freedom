@@ -32,7 +32,10 @@ namespace wof::game {
 // through it, own_engine_muffle), so C compares the two; as written it plays at full loudness. F
 // flies it past in open air in ARCADE, and in SIMULATION heard through that plane's cockpit
 // (core/sound_space.hpp, outside_muffle). M's muffle stacks on either. An engine plays through its
-// recipe's high-cut times sound.engine_highcut (the panel says where), as in flight.
+// recipe's high-cut times sound.engine_highcut (the panel says where), as in flight. As a plane
+// whose family has a good engine spec (#419, build plan C), Enter and F play the engine model on
+// that plane's row instead (its spec's idle to rated with the throttle, a ground run), and the
+// panel says so (ENGINE MODEL) or why it plays the recipe; the waveform stays the recipe's.
 // It follows the Master, Effects and Music volumes, the type volumes (#407: a sound plays at its
 // recipe's type's, as in the game; the panel says which) and Quiet in Background (main.cpp sends
 // them to the audio every frame they change, board open or not), and plays even with Mute on
@@ -80,6 +83,7 @@ class SoundBoard {
     Voice voice_;            // what plays
     bool playing_ = false;
     bool loop_ = false;
+    bool model_ = false;    // what plays is the engine model (#419), not the recipe
     float played_s_ = 0.0f; // since it started
     float length_s_ = 0.0f; // a one-shot's, at its pitch
     bool fly_ = false;      // flying past

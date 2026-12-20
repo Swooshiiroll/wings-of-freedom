@@ -13,20 +13,31 @@ constexpr auto kBreakTicks = static_cast<std::uint32_t>(kTicksPerSecond);
 
 } // namespace
 
+bool engine_running(const Body& b) noexcept {
+    return b.outcome == Outcome::Flying && b.engine_on;
+}
+
 RevsInput revs_input(const Body& b) noexcept {
     RevsInput in;
     in.throttle = b.throttle;
+    const bool on = engine_running(b);
     const bool twin = b.damage.engines > 1;
-    in.running = {b.engine_on && b.damage.engine > 0.0f,
-                  twin && b.engine_on && b.damage.engine2 > 0.0f};
+    in.running = {on && b.damage.engine > 0.0f, twin && on && b.damage.engine2 > 0.0f};
     return in;
+}
+
+float idle_share_of(int idle_rpm, int rated_rpm, float fallback) noexcept {
+    if (idle_rpm <= 0 || rated_rpm <= 0) {
+        return fallback;
+    }
+    return std::clamp(static_cast<float>(idle_rpm) / static_cast<float>(rated_rpm), 0.0f, 1.0f);
 }
 
 float revs_aim(const RevsInput& in, bool running, const RevsParams& p) noexcept {
     if (!running) {
         return 0.0f;
     }
-    const float idle = std::clamp(p.idle_share, 0.0f, 1.0f);
+    const float idle = std::clamp(in.idle_share >= 0.0f ? in.idle_share : p.idle_share, 0.0f, 1.0f);
     const float throttle = std::clamp(in.throttle, 0.0f, 1.0f);
     return idle + (1.0f - idle) * throttle;
 }

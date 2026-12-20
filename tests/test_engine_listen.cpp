@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -57,6 +58,9 @@ struct Rig {
     std::array<bool, kEngineSlots> on{};
     std::array<int, kEngineSlots> body{};
     std::array<VoiceParams, kEngineSlots> heard{};
+    std::array<EngineAction, kEngineSlots> started{}; // each voice's Start
+    std::uint32_t tick = 0;                           // the world's, for the revs
+    RevsParams revs;
 
     Rig() {
         recipes.recipe.fill(&recipe);
@@ -77,7 +81,7 @@ struct Rig {
 
     std::vector<EngineAction> plan(const Listener& l) {
         std::vector<EngineAction> out;
-        listen.plan(bodies, rules, l, recipes, p, out);
+        listen.plan(bodies, rules, l, recipes, p, out, tick, revs);
         carry_out(out);
         return out;
     }
@@ -94,6 +98,7 @@ struct Rig {
                 on[s] = true;
                 body[s] = a.body;
                 heard[s] = a.params;
+                started[s] = a;
                 break;
             case EngineAction::Kind::Set:
                 CHECK(on[s]);
@@ -1204,4 +1209,267 @@ TEST_CASE("In another seat (body 2) in SIMULATION: your own plane's engine and i
     CHECK(rig.of(0).gain == 1.0f);
     CHECK(rig.of(0).muffle_hz == kOpenHz);
     CHECK(rig.of(1).muffle_hz == kOpenHz);
+}
+
+// ---- The engine model in the game (#419, build plan C) ----
+
+namespace {
+
+// The rig with these families' specs good (on the engine model), idling at `idle` rpm.
+void on_model(Rig& rig, std::initializer_list<EngineFamily> families, int idle = 600) {
+    for (const EngineFamily f : families) {
+        const auto i = static_cast<std::size_t>(f);
+        rig.recipes.model[i] = true;
+        rig.recipes.idle_rpm[i] = idle;
+    }
+}
+
+// The Start that began body `b`'s voice.
+const EngineAction& start_of(const Rig& rig, int b) {
+    return rig.started[static_cast<std::size_t>(rig.slot_of(b))];
+}
+
+double rpm_of(const EngineInputs& in) {
+    return static_cast<double>(in.rpm) / kUnity;
+}
+
+} // namespace
+
+TEST_CASE("Model: a family with a good spec plays the engine model on each plane's own row; the "
+          "rest their recipes, the jet always") {
+    Rig rig;
+    on_model(rig, {EngineFamily::Merlin2Stage, EngineFamily::Bmw801, EngineFamily::Jet});
+    rig.bodies = {
+        flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f),    // a Merlin 61
+        flying(PlaneId::Fw190A8, 60.0f, 0.0f, 100.0f, 0.0f, 300.0f),     // BMW 801D-2
+        flying(PlaneId::Hurricane1, -60.0f, 0.0f, 100.0f, 0.0f, 300.0f), // Merlin: no spec here
+        flying(PlaneId::F22A, 0.0f, 60.0f, 100.0f, 0.0f, 300.0f),        // the jet
+    };
+    (void)rig.frame();
+    REQUIRE(rig.playing() == 4);
+    const EngineAction& spit = start_of(rig, 0);
+    const EngineSound spit_engine = engine_sound(PlaneId::Spitfire9, Outfit{});
+    CHECK(spit.model);
+    CHECK(spit.recipe == -1);
+    CHECK(spit.family == EngineFamily::Merlin2Stage);
+    CHECK(spit.row == engine_row(spit_engine));
+    CHECK(spit.row.prop_mm == spit_engine.prop_mm);
+    CHECK(spit.engines == 1);
+    const EngineAction& fw = start_of(rig, 1);
+    CHECK(fw.model);
+    CHECK(fw.row == engine_row(engine_sound(PlaneId::Fw190A8, Outfit{})));
+    // Its own randomness from its family, engine and plane: two planes differ, and its two
+    // engines would.
+    CHECK(fw.seeds[0] != spit.seeds[0]);
+    CHECK(fw.seeds[0] != fw.seeds[1]);
+    CHECK_FALSE(start_of(rig, 2).model);
+    CHECK(start_of(rig, 2).recipe == static_cast<int>(EngineFamily::Merlin));
+    CHECK_FALSE(start_of(rig, 3).model); // the jet keeps its recipe
+    // A plane on another engine step plays that step's row: the Spitfire IX's Merlin 66.
+    rig.rules.fits.push_back({PlaneId::Spitfire9, outfit_with(FitPart::Engine, 1)});
+    rig.bodies[0].fit = 0;
+    std::vector<EngineAction> out = rig.frame();
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 0) == 1);
+    CHECK(count_kind(out, EngineAction::Kind::Start, 0) == 1);
+    CHECK(start_of(rig, 0).row ==
+          engine_row(engine_sound(PlaneId::Spitfire9, outfit_with(FitPart::Engine, 1))));
+}
+
+TEST_CASE(
+    "Model: each engine's rpm is its revs times its rated rpm, from its spec's idle; its load "
+    "the throttle") {
+    Rig rig;
+    on_model(rig, {EngineFamily::Merlin2Stage}, 600);
+    rig.bodies = {flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+    rig.bodies[0].throttle = 0.0f;
+    (void)rig.frame();
+    // At a closed throttle: its spec's 600 rpm idle, no load, firing; the plane's airspeed in m/s.
+    const EngineInputs idle = rig.of(0).model[0];
+    CHECK(rpm_of(idle) == doctest::Approx(600.0).epsilon(0.001));
+    CHECK(idle.load == 0);
+    CHECK(idle.firing);
+    const double mps = mph_of(300.0f, rig.rules.scale) * 0.44704;
+    CHECK(idle.airspeed == static_cast<std::int32_t>(std::lround(mps)));
+    CHECK_FALSE(rig.of(0).model[1].firing); // a single engine
+    CHECK(rig.of(0).model[1].rpm == 0);
+    // Full throttle: the load at once, the rpm following over about a second (revs.settle_s) to
+    // its rated 3,000.
+    rig.bodies[0].throttle = 1.0f;
+    rig.tick = 6; // a tenth of a second
+    (void)rig.frame();
+    CHECK(rig.of(0).model[0].load == kUnity);
+    const double early = rpm_of(rig.of(0).model[0]);
+    CHECK(early > 700.0);
+    CHECK(early < 2000.0);
+    rig.tick = 120;
+    (void)rig.frame();
+    CHECK(rpm_of(rig.of(0).model[0]) == doctest::Approx(3000.0).epsilon(0.01));
+    // Half throttle: halfway from idle to rated (decided 30).
+    rig.bodies[0].throttle = 0.5f;
+    rig.tick = 600;
+    (void)rig.frame();
+    CHECK(rpm_of(rig.of(0).model[0]) == doctest::Approx(1800.0).epsilon(0.01));
+    CHECK(rig.of(0).model[0].load == kUnity / 2);
+    // The same tick again: nothing moves, nothing is sent.
+    CHECK(rig.frame().empty());
+}
+
+TEST_CASE("Model: a twin's two engines, the right one detuned; one shot out stops firing and spins "
+          "down while the other plays on") {
+    Rig rig;
+    on_model(rig, {EngineFamily::Merlin});
+    Body mossie = flying(PlaneId::Mosquito6, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f);
+    mossie.damage.engines = 2;
+    mossie.damage.engine2 = 40.0f;
+    rig.bodies = {mossie};
+    (void)rig.frame();
+    const EngineAction& start = start_of(rig, 0);
+    REQUIRE(start.model);
+    CHECK(start.engines == 2);
+    // The Mosquito's flame-damping shrouds go with its row (decided 44): a plane's, not its
+    // family's.
+    CHECK(start.row.shroud);
+    CHECK(start.row.prop_mm == 3658);
+    const EngineInputs left = rig.of(0).model[0];
+    const EngineInputs right = rig.of(0).model[1];
+    CHECK(left.firing);
+    CHECK(right.firing);
+    CHECK(rpm_of(right) == doctest::Approx(rpm_of(left) * (1.0 + rig.p.twin_detune)));
+    // Its right engine shot out: it stops firing and spins down; the left plays on.
+    rig.bodies[0].damage.engine2 = 0.0f;
+    rig.tick = 30;
+    (void)rig.frame();
+    CHECK_FALSE(rig.of(0).model[1].firing);
+    CHECK(rig.of(0).model[1].load == 0);
+    CHECK(rpm_of(rig.of(0).model[1]) < rpm_of(left));
+    CHECK(rpm_of(rig.of(0).model[1]) > 0.0);
+    CHECK(rig.of(0).model[0].firing);
+    rig.tick = 300;
+    (void)rig.frame();
+    CHECK(rig.of(0).model[1].rpm == 0); // spun down
+    CHECK(rpm_of(rig.of(0).model[0]) == doctest::Approx(3000.0).epsilon(0.01));
+    // An unshrouded twin's row isn't.
+    Rig beau;
+    on_model(beau, {EngineFamily::Hercules});
+    beau.bodies = {flying(PlaneId::Beaufighter1, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+    (void)beau.frame();
+    CHECK_FALSE(start_of(beau, 0).row.shroud);
+}
+
+TEST_CASE("Model: an engine that stops is heard spinning down, firing nothing, then let go") {
+    for (const bool crash : {false, true}) {
+        CAPTURE(crash);
+        Rig rig;
+        on_model(rig, {EngineFamily::Merlin2Stage, EngineFamily::Db60x});
+        rig.bodies = {
+            flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f),
+            flying(PlaneId::Bf109G6, 80.0f, 0.0f, 100.0f, 0.0f, 300.0f),
+        };
+        (void)rig.frame();
+        REQUIRE(rig.playing() == 2);
+        // The Bf 109 runs out of fuel, or crashes: its engine stops firing at once and its revs
+        // fall over about a second, heard all the while; then its voice goes.
+        if (crash) {
+            rig.bodies[1].outcome = Outcome::Crashed;
+        } else {
+            rig.bodies[1].engine_on = false;
+        }
+        rig.tick = 6;
+        std::vector<EngineAction> out = rig.frame();
+        CHECK(count_kind(out, EngineAction::Kind::Stop, 1) == 0);
+        REQUIRE(rig.slot_of(1) >= 0);
+        CHECK_FALSE(rig.of(1).model[0].firing);
+        CHECK(rig.of(1).model[0].load == 0);
+        const double falling = rpm_of(rig.of(1).model[0]);
+        CHECK(falling > 0.0);
+        CHECK(falling < 2800.0);
+        int stopped_at = -1;
+        for (std::uint32_t t = 12; t <= 240 && stopped_at < 0; t += 6) {
+            rig.tick = t;
+            out = rig.frame();
+            if (count_kind(out, EngineAction::Kind::Stop, 1) == 1) {
+                stopped_at = static_cast<int>(t);
+            }
+        }
+        // Let go once its revs are down to kSpunDown: 1% is about 1.5 s at settle_s 1.
+        CHECK(stopped_at >= 60);
+        CHECK(stopped_at <= 150);
+        CHECK(rig.slot_of(1) < 0);
+        CHECK(rig.slot_of(0) >= 0); // the Spitfire plays on
+    }
+    // Your own engine stops: from your cockpit, still yours (centred, at your engine's loudness),
+    // spinning down.
+    Rig rig;
+    on_model(rig, {EngineFamily::Merlin2Stage});
+    rig.bodies = {flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+    (void)rig.frame();
+    const float bed = rig.of(0).gain;
+    rig.bodies[0].engine_on = false;
+    rig.tick = 6;
+    (void)rig.frame();
+    REQUIRE(rig.slot_of(0) >= 0);
+    CHECK(rig.of(0).gain == bed);
+    CHECK(rig.of(0).pan == 0.0f);
+    CHECK_FALSE(rig.of(0).model[0].firing);
+    // A body that's gone is let go at once.
+    Rig gone;
+    on_model(gone, {EngineFamily::Merlin2Stage});
+    gone.bodies = {flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f),
+                   flying(PlaneId::Spitfire9, 50.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+    (void)gone.frame();
+    gone.bodies.pop_back();
+    CHECK(count_kind(gone.frame(), EngineAction::Kind::Stop, 1) == 1);
+}
+
+TEST_CASE("Model: a spec that comes good, changes or goes bad starts the engines again on what "
+          "plays now") {
+    Rig rig;
+    rig.bodies = {flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+    (void)rig.frame();
+    CHECK_FALSE(start_of(rig, 0).model); // no spec: its recipe
+    // The spec read good: on the model.
+    on_model(rig, {EngineFamily::Merlin2Stage});
+    ++rig.recipes.model_generation[static_cast<std::size_t>(EngineFamily::Merlin2Stage)];
+    std::vector<EngineAction> out = rig.frame();
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 0) == 1);
+    CHECK(count_kind(out, EngineAction::Kind::Start, 0) == 1);
+    CHECK(start_of(rig, 0).model);
+    // Read again, changed: started again on it.
+    ++rig.recipes.model_generation[static_cast<std::size_t>(EngineFamily::Merlin2Stage)];
+    out = rig.frame();
+    CHECK(count_kind(out, EngineAction::Kind::Start, 0) == 1);
+    CHECK(start_of(rig, 0).model);
+    // A mistake in it: back on its recipe (decided 2).
+    rig.recipes.model[static_cast<std::size_t>(EngineFamily::Merlin2Stage)] = false;
+    ++rig.recipes.model_generation[static_cast<std::size_t>(EngineFamily::Merlin2Stage)];
+    out = rig.frame();
+    CHECK(count_kind(out, EngineAction::Kind::Start, 0) == 1);
+    CHECK_FALSE(start_of(rig, 0).model);
+    CHECK(start_of(rig, 0).recipe == static_cast<int>(EngineFamily::Merlin2Stage));
+}
+
+TEST_CASE("Model: a voice is sent again only when its inputs move enough") {
+    VoiceParams a;
+    a.model[0] = {3000 * kUnity, kUnity, 0, 150, true};
+    VoiceParams b = a;
+    b.model[0].rpm = 3001 * kUnity; // 0.03%
+    CHECK_FALSE(worth_sending(a, b));
+    b.model[0].rpm = 3010 * kUnity; // 0.3%
+    CHECK(worth_sending(a, b));
+    b = a;
+    b.model[0].load = kUnity - kLoadStep;
+    CHECK_FALSE(worth_sending(a, b));
+    b.model[0].load = kUnity - 2 * kLoadStep;
+    CHECK(worth_sending(a, b));
+    b = a;
+    b.model[0].airspeed = 151;
+    CHECK_FALSE(worth_sending(a, b));
+    b.model[0].airspeed = 152;
+    CHECK(worth_sending(a, b));
+    b = a;
+    b.model[0].firing = false; // stopped
+    CHECK(worth_sending(a, b));
+    b = a;
+    b.model[0].rpm = 0; // spun down: always sent
+    CHECK(worth_sending(a, b));
 }

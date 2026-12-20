@@ -141,3 +141,41 @@ TEST_CASE("Revs: what a plane's state gives them") {
     CHECK_FALSE(off.running[0]);
     CHECK_FALSE(off.running[1]);
 }
+
+TEST_CASE("Revs: running is one rule for the tachometer and the sound: flying and switched on") {
+    // design/sound_engine_model.md, step 4, Running: an engine heard only while flying is the
+    // needle's rule too, so after a crash, or home, both read stopped.
+    Body b;
+    b.type = static_cast<std::uint8_t>(PlaneId::Spitfire9);
+    CHECK(engine_running(b));
+    CHECK(revs_input(b).running[0]);
+    for (const Outcome o : {Outcome::Crashed, Outcome::ReturnedHome, Outcome::ShotDown}) {
+        b.outcome = o;
+        CHECK_FALSE(engine_running(b));
+        CHECK_FALSE(revs_input(b).running[0]);
+    }
+    b.outcome = Outcome::Flying;
+    b.engine_on = false;
+    CHECK_FALSE(engine_running(b));
+}
+
+TEST_CASE("Revs: each engine's own idle, its spec's over its rated rpm, else the tuning's") {
+    // design/sound_engine_model.md, step 4, Idle: the needle and the sound idle together.
+    const RevsParams p;
+    CHECK(idle_share_of(600, 3000, p.idle_share) == doctest::Approx(0.2f));
+    CHECK(idle_share_of(550, 2700, p.idle_share) == doctest::Approx(550.0f / 2700.0f));
+    CHECK(idle_share_of(0, 3000, p.idle_share) == doctest::Approx(p.idle_share)); // no spec
+    CHECK(idle_share_of(600, 0, p.idle_share) == doctest::Approx(p.idle_share));  // the jet
+    RevsInput in = at(0.0f);
+    in.idle_share = 0.2f;
+    CHECK(revs_aim(in, true, p) == doctest::Approx(0.2f));
+    in.throttle = 0.5f;
+    CHECK(revs_aim(in, true, p) == doctest::Approx(0.6f));
+    in.throttle = 1.0f;
+    CHECK(revs_aim(in, true, p) == doctest::Approx(1.0f));
+    CHECK(revs_aim(in, false, p) == 0.0f);
+    // Left below 0, the tuning's.
+    in.idle_share = -1.0f;
+    in.throttle = 0.0f;
+    CHECK(revs_aim(in, true, p) == doctest::Approx(p.idle_share));
+}

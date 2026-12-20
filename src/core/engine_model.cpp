@@ -19,10 +19,16 @@ constexpr std::int64_t kBlocksPerSecondX2 = 375;       // 48,000 / 256 = 187.5, 
 
 // How loud each part is before the engine's own level: start values, fitted to the Merlin 66
 // against N1's run-up (design/sound_engine_model.md, Validation) and then tuned by ear.
-constexpr std::int64_t kEngineGain = 15'500;    // the whole engine, Q16
+// The whole engine, Q16: 15,500 until the review of build plan B, 1 dB down since for headroom
+// (each engine's peaks at -7 dBFS or under, so a twin's two together stay under full scale).
+constexpr std::int64_t kEngineGain = 13'815;
 constexpr std::int64_t kPropGain = 2'250;       // the prop's harmonics, sample units at Q16 1
 constexpr std::int64_t kBladeNoiseGain = 1'400; // its blades' noise
 constexpr std::int64_t kWhineGain = 9'000;      // a supercharger stage's whine at its level 1
+// An afterfire pop's size at `afterfire` 1, Q16 of a full-load firing (each pop 0.6 to 1 of it):
+// 3 until the review of build plan B, whose chops peaked at -1 dBFS; half that since, still 4 to 6
+// times a closed throttle's firings at the Merlins' 0.5.
+constexpr std::int64_t kPopGain = 3 * std::int64_t{kUnity} / 2;
 // The flow noise: white noise through a 12 dB-an-octave low-pass here (milli-Hz), four times as
 // loud again to keep its power.
 constexpr std::int32_t kFlowCutMhz = 1'000'000;
@@ -174,7 +180,6 @@ EngineBuild build_engine(const EngineSpec& spec, const EngineRow& row) noexcept 
         b.event_group[i] = static_cast<std::uint8_t>(index[static_cast<std::size_t>(group_of(e))]);
         b.event_gain[i] = gain_of_cdb(spec.trim_cdb[i]);
     }
-    b.rated_rpm = row.rated_rpm > 0 ? row.rated_rpm : 3000;
     b.idle_rpm = spec.idle_rpm > 0 ? spec.idle_rpm : 600;
     b.rise_us = spec.rise_us;
     b.decay_us = spec.decay_us;
@@ -234,11 +239,19 @@ EngineBuild build_engine(const EngineSpec& spec, const EngineRow& row) noexcept 
         b.muffle_mhz = spec.turbo_mhz;
         b.muffle_level = gain_of_cdb(spec.turbo_level_cdb);
     }
+    b.shroud_mhz = spec.shroud_mhz;
+    b.shroud_level = gain_of_cdb(spec.shroud_level_cdb);
+    b.highcut_mhz = spec.highcut_mhz;
+    set_row(b, row);
+    return b;
+}
+
+void set_row(EngineBuild& b, const EngineRow& row) noexcept {
+    b.rated_rpm = row.rated_rpm > 0 ? row.rated_rpm : 3000;
     b.blades = std::max(0, row.blades);
     b.prop_mm = std::max(0, row.prop_mm);
     b.blade_pass_per_turn = std::int64_t{b.blades} * std::max(0, row.reduction) * kUnity / 10'000;
-    b.highcut_mhz = spec.highcut_mhz;
-    return b;
+    b.shrouded = row.shroud;
 }
 
 // ---- The model ----
@@ -274,6 +287,17 @@ std::int32_t EngineModel::normal() noexcept {
 void EngineModel::start(const EngineBuild& build, std::uint32_t seed,
                         const EngineInputs& in) noexcept {
     b_ = build;
+    begin(seed, in);
+}
+
+void EngineModel::start(const EngineBuild& build, const EngineRow& row, std::uint32_t seed,
+                        const EngineInputs& in) noexcept {
+    b_ = build;
+    set_row(b_, row);
+    begin(seed, in);
+}
+
+void EngineModel::begin(std::uint32_t seed, const EngineInputs& in) noexcept {
     target_ = in;
     // Two streams: the events' (sizes, timing, wander, afterfire) and the noises' (flow, blades),
     // so a part that adds noise doesn't change when the cylinders fire.
@@ -320,6 +344,8 @@ void EngineModel::start(const EngineBuild& build, std::uint32_t seed,
     pop_count_ = 0;
     muffle_.set_cutoff(b_.muffle_mhz > 0 ? b_.muffle_mhz : kMaxCutoffMhz);
     muffle_.settle(0);
+    shroud_.set_cutoff(b_.shroud_mhz > 0 ? b_.shroud_mhz : kMaxCutoffMhz);
+    shroud_.settle(0);
     whine_phase_ = {};
     whine_amp_ = 0;
     whine_fade_ = {};
@@ -585,7 +611,13 @@ void EngineModel::control() noexcept {
     const std::int64_t intensity =
         std::max<std::int64_t>(lasting, std::clamp(target_.overrun, 0, kUnity));
     after_left_ = std::max(0, after_left_ - 1);
-    if (b_.afterfire > 0 && intensity > 0 && rpm_whole > b_.idle_rpm && pop_count_ == 0) {
+    // A stopped engine has nothing left to pop: any due are let go.
+    if (!target_.firing) {
+        after_left_ = 0;
+        pop_count_ = 0;
+    }
+    if (b_.afterfire > 0 && target_.firing && intensity > 0 && rpm_whole > b_.idle_rpm &&
+        pop_count_ == 0) {
         const std::int64_t chance =
             (std::int64_t{b_.afterfire_mhz} * kEngineBlock * kUnity / 48'000'000 * intensity) >> 16;
         if (next_random() < chance) {
@@ -595,7 +627,9 @@ void EngineModel::control() noexcept {
             for (int i = 0; i < pops && pop_count_ < static_cast<int>(pops_.size()); ++i) {
                 const std::int64_t size = 39321 + ((26214 * next_random()) >> 16);
                 pops_[static_cast<std::size_t>(pop_count_++)] = {
-                    at, static_cast<std::int32_t>((3 * std::int64_t{b_.afterfire} * size) >> 16),
+                    at,
+                    static_cast<std::int32_t>(
+                        (((kPopGain * std::int64_t{b_.afterfire}) >> 16) * size) >> 16),
                     group};
                 at += 144 + next_random() % 432;
             }
@@ -621,17 +655,20 @@ void EngineModel::fire(int event) noexcept {
     // Its size: the load's (`closed` at none: the closed throttle's manifold pressure, rising in a
     // straight line to full at full load), the cylinder's trim, and a random jitter, half as large
     // again at no load; and at low load a rare misfire (2% at none, none from a quarter load),
-    // barely a pulse.
-    const std::int64_t by_load = b_.closed + (((kUnity - b_.closed) * load_) >> 16);
-    const std::int64_t jitter = (std::int64_t{b_.jitter} * (kUnity + (kUnity - load_) / 2)) >> 16;
-    const std::int64_t spread = (jitter * normal()) >> 16;
-    std::int64_t amp = (((by_load * b_.event_gain[e]) >> 16) * (kUnity + spread)) >> 16;
-    amp = std::max<std::int64_t>(amp, by_load / 20);
-    if (load_ < kUnity / 4 && next_random() < ((kUnity / 4 - load_) * 4 * 1311) >> 16) {
-        amp /= 8;
+    // barely a pulse. A stopped engine's cylinders don't fire at all as it spins down.
+    if (target_.firing) {
+        const std::int64_t by_load = b_.closed + (((kUnity - b_.closed) * load_) >> 16);
+        const std::int64_t jitter =
+            (std::int64_t{b_.jitter} * (kUnity + (kUnity - load_) / 2)) >> 16;
+        const std::int64_t spread = (jitter * normal()) >> 16;
+        std::int64_t amp = (((by_load * b_.event_gain[e]) >> 16) * (kUnity + spread)) >> 16;
+        amp = std::max<std::int64_t>(amp, by_load / 20);
+        if (load_ < kUnity / 4 && next_random() < ((kUnity / 4 - load_) * 4 * 1311) >> 16) {
+            amp /= 8;
+        }
+        add_pulse(static_cast<std::int32_t>(amp), static_cast<std::int32_t>((amp * b_.flow) >> 16),
+                  b_.event_group[e]);
     }
-    add_pulse(static_cast<std::int32_t>(amp), static_cast<std::int32_t>((amp * b_.flow) >> 16),
-              b_.event_group[e]);
     // When the next fires: its angle's gap, and its own random timing shift.
     const int next = (event + 1) % b_.events;
     std::int64_t gap = static_cast<std::uint32_t>(b_.event_phase[static_cast<std::size_t>(next)] -
@@ -721,6 +758,13 @@ std::int32_t EngineModel::sample() noexcept {
             static_cast<std::int32_t>(std::clamp<std::int64_t>(exhaust, -(1 << 24), 1 << 24));
         exhaust = (std::int64_t{muffle_.low(e)} * b_.muffle_level) >> 16;
     }
+    // Flame-damping shrouds (the Mosquito's, decided 44): the exhaust through them, duller and its
+    // bark softer, the same way.
+    if (b_.shrouded && b_.shroud_mhz > 0) {
+        const auto e =
+            static_cast<std::int32_t>(std::clamp<std::int64_t>(exhaust, -(1 << 24), 1 << 24));
+        exhaust = (std::int64_t{shroud_.low(e)} * b_.shroud_level) >> 16;
+    }
     std::int64_t out = exhaust;
     // The cooling fan's hum.
     if (b_.fan_per_turn > 0) {
@@ -778,7 +822,8 @@ std::uint32_t engine_seed(std::string_view variant, int engine, int voice) noexc
 
 std::vector<std::int16_t> render_engine(const EngineBuild& build, std::uint32_t seed,
                                         const EngineInputs& in, int count, int settle,
-                                        int change_at, const EngineInputs& then) {
+                                        int change_at, const EngineInputs& then,
+                                        std::int64_t* dropped) {
     EngineModel m;
     m.start(build, seed, in);
     std::array<std::int16_t, kEngineBlock> skip{};
@@ -797,6 +842,9 @@ std::vector<std::int16_t> render_engine(const EngineBuild& build, std::uint32_t 
         }
         m.render(out.data() + at, n);
         at += n;
+    }
+    if (dropped != nullptr) {
+        *dropped = m.dropped();
     }
     return out;
 }

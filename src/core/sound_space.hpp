@@ -167,16 +167,17 @@ struct SoundPoint {
                               const SoundParams& p) noexcept;
 
 // An engine's pitch from its throttle (0 to 1; design/sound.md, The sound board): a continuous
-// engine recipe sounds as written at full throttle, kRecipeRpm (the rev counter's top), and its
-// pitch follows the rpm (core/dashboard.hpp, engine_rpm): a sixth of it at idle.
+// engine recipe sounds as written at full throttle, kRecipeRpm (the top of the throttle's 500-3000
+// line, engine_rpm), and its pitch follows that line (core/dashboard.hpp, engine_rpm): a sixth of
+// it at idle.
 inline constexpr float kRecipeRpm = 3000.0f;
 [[nodiscard]] float throttle_pitch(float throttle) noexcept;
 
 // An engine recipe's rpm share at a throttle (0 to 1; design/sound.md, Engine lines), as a
-// continuous voice takes it (VoiceParams::rpm): a piston's follows the rev counter (throttle_pitch,
-// a sixth at idle); a jet's, a recipe with an `idle` line (`idle_share` above 0), rises in a
-// straight line from that share at idle to 1 at full throttle (owner, 2026-12-19: a jet idles at a
-// realistic share of its full spool).
+// continuous voice takes it (VoiceParams::rpm): a piston's follows the throttle's 500-3000 line
+// (engine_rpm, throttle_pitch, a sixth at idle); a jet's, a recipe with an `idle` line
+// (`idle_share` above 0), rises in a straight line from that share at idle to 1 at full throttle
+// (owner, 2026-12-19: a jet idles at a realistic share of its full spool).
 [[nodiscard]] float engine_share(float throttle, float idle_share) noexcept;
 
 // The sound board's fly-by: a sound flown past the listener at kFlyBySpeedUS (390 mph), from

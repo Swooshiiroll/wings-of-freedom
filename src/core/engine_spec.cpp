@@ -121,6 +121,7 @@ enum Key : std::uint8_t {
     kFan,
     kTurbo,
     kHighcut,
+    kShroud,
     kKeys
 };
 
@@ -450,9 +451,10 @@ void read_line(Reader& r, int line, const std::vector<std::string_view>& t,
         if (!first_setting) {
             r.fail(line, "like comes first, before any other setting");
         } else if (n != 2) {
-            r.fail(line, "like is written like: like merlin-61");
+            r.fail(line, "like is written like: like merlin-2stage");
         } else if (!variant_name(t[1])) {
-            r.fail(line, "like names a variant: lower-case letters, digits and - (like merlin-61)");
+            r.fail(line, "like names a family: lower-case letters, digits and - (like "
+                         "merlin-2stage)");
         } else {
             apply_like(r, line, t[1], source, depth);
         }
@@ -619,10 +621,16 @@ void read_line(Reader& r, int line, const std::vector<std::string_view>& t,
                             "height 0.3 (stubs or pairs; spacing 0.05-1, from 0-5, height -1 to "
                             "1, metres), or a radial's outlets groups left 1 2 3 right 4 5 6 "
                             "under 7 8 9";
-        if (n >= 2 && (t[1] == "ring" || t[1] == "shroud" || t[1] == "turbo")) {
+        if (n >= 2 && t[1] == "shroud") {
+            r.fail(line, "outlets shroud: shrouds are a plane's, not its engine family's (the "
+                         "Mosquito's, in its engine rows); how they sound is the shroud line "
+                         "(shroud muffle 1200 level -3)");
+            return;
+        }
+        if (n >= 2 && (t[1] == "ring" || t[1] == "turbo")) {
             r.fail(line, "outlets " + std::string(t[1]) +
-                             " isn't built yet: it comes with the engines that have them (the "
-                             "Mosquito's shrouds with build plan C, the others with E)");
+                             " isn't built yet: it comes with the engines that have them (build "
+                             "plan E)");
             return;
         }
         // A radial's groups: their cylinders are read once the layout is known (read_text).
@@ -957,6 +965,25 @@ void read_line(Reader& r, int line, const std::vector<std::string_view>& t,
         }
         s.turbo_mhz = *hz;
         s.turbo_level_cdb = *level;
+    } else if (key == "shroud") {
+        if (!once(kShroud)) {
+            return;
+        }
+        const char* shape = "shroud is written like: shroud muffle 1200 level -3 (Hz 100-4000; "
+                            "level dB -40 to 0, optional)";
+        const auto hz = (n == 3 || n == 5) && t[1] == "muffle"
+                            ? read_in(t[2], 100 * kMicro, 4000 * kMicro, 1000)
+                            : std::nullopt;
+        const auto level =
+            n == 5 && t[3] == "level"
+                ? read_in(t[4], -40 * kMicro, 0, 10'000)
+                : (n == 3 ? std::optional<std::int32_t>(kDefaultShroudCdb) : std::nullopt);
+        if (!hz || !level) {
+            r.fail(line, shape);
+            return;
+        }
+        s.shroud_mhz = *hz;
+        s.shroud_level_cdb = *level;
     } else if (key == "highcut") {
         if (!once(kHighcut)) {
             return;
@@ -1035,6 +1062,13 @@ int read_text(Reader& r, std::string_view text, const EngineSpecSource& source, 
     } else {
         order_good = s.events > 0;
     }
+    // A radial's groups name its cylinders, so a new layout over a `like`'s groups needs its
+    // outlets given again (stubs and pairs carry over: they're checked against the new vee below).
+    if (!r.layout_bad && r.seen[kLayout] != 0 && r.seen[kOutlets] == 0 && r.inherited[kOutlets] &&
+        s.outlets == OutletKind::Groups) {
+        r.fail(r.seen[kLayout], "a new layout needs its outlets given again (its like's groups "
+                                "name the old one's cylinders)");
+    }
     // The angles and trims are read against a good order; with none given they're a mistake of
     // their own, and with the order's (or the layout's) mistake, said at its line.
     if (r.angle_line != 0 && !r.layout_bad) {
@@ -1057,14 +1091,17 @@ int read_text(Reader& r, std::string_view text, const EngineSpecSource& source, 
     }
     // Everything a variant needs, its own or its `like`'s.
     const auto has = [&r](Key k) { return r.seen[k] != 0 || r.inherited[k]; };
-    constexpr std::array<std::pair<Key, const char*>, 6> kNeeded{
+    // A radial's outlets are its groups, so its example is a radial's.
+    const bool radial = has(kLayout) && s.layout == EngineLayout::Radial;
+    const std::array<std::pair<Key, const char*>, 6> needed{
         {{kName, "a name (name MERLIN 66)"},
          {kLayout, "a layout (layout vee 12 60)"},
          {kOrder, "a firing order (order 1A 6B 4A ...)"},
          {kRpm, "an idle rpm (rpm idle 600)"},
-         {kOutlets, "its outlets (outlets stubs 6 side spacing 0.15 from 0.6 height 0.3)"},
+         {kOutlets, radial ? "its outlets (outlets groups left 1 2 3 right 4 5 6 under 7 8 9)"
+                           : "its outlets (outlets stubs 6 side spacing 0.15 from 0.6 height 0.3)"},
          {kPulse, "its pulse (pulse rise 0.3 decay 1.2 dip 0.4)"}}};
-    for (const auto& [k, what] : kNeeded) {
+    for (const auto& [k, what] : needed) {
         if (!has(k) && !(k == kLayout && layout_said)) {
             r.fail(last_line, std::string("an engine needs ") + what);
         }
@@ -1119,9 +1156,15 @@ int read_text(Reader& r, std::string_view text, const EngineSpecSource& source, 
                     exists || s.outlet_group[static_cast<std::size_t>(c)] == static_cast<int>(g);
             }
             if (!exists) {
-                r.fail(r.pipe_line[g] != 0 ? r.pipe_line[g] : last_line,
-                       "pipe " + std::string(kGroupNames[g]) + ": the outlets have no " +
-                           kGroupNames[g] + " group");
+                // A pipe of this file's, at its line; one from its `like`, at the line that took
+                // its group away (this file's outlets, or its layout), else the like's.
+                const int at = r.pipe_line[g] != 0     ? r.pipe_line[g]
+                               : r.seen[kOutlets] != 0 ? r.seen[kOutlets]
+                               : r.seen[kLayout] != 0  ? r.seen[kLayout]
+                                                       : last_line;
+                r.fail(at, "pipe " + std::string(kGroupNames[g]) +
+                               (r.pipe_line[g] != 0 ? "" : " (its like's)") +
+                               ": the outlets have no " + kGroupNames[g] + " group");
             }
         }
     }
