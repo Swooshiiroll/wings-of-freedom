@@ -2,9 +2,9 @@
 
 Research and spec for redoing every engine sound from research: each engine modelled from its real
 specs, per engine variant, tuned against free-licence recordings (#419, stacked on #407's PR #411).
-**The owner answered every open question on 2026-12-20** (Decided, at the end); the spec below
-follows the answers. A few new questions from the second research pass are in New questions, and
-what is still unconfirmed is listed in Still unconfirmed. The research it builds on (every plane's
+**The owner answered every open question on 2026-12-20** (Decided, at the end, in two rounds: 21
+from the first research pass, 8 more from the second); the spec below follows the answers. What is
+still unconfirmed is listed in Still unconfirmed. The research it builds on (every plane's
 engine, the families, the first recordings) is `design/sound_engines.md`; the audio engine is
 `design/sound.md`.
 
@@ -112,13 +112,12 @@ Source numbers: S1-S9 below, [n] in `design/sound_engines.md`'s Sources.
   reductions: **0.420 for the Merlin 61** (and 67, 72, 73, 76, 77, 85, 100, 104, 113, 114, 130),
   0.477 for the 66, 70 and 71. The same firing order is in enginehistory.org's firing-order data
   for the Merlin and V-1650 [S10].
-- **The Spitfire IX's gear (decided 8):** the manual's figure for the engine each step carries. The
-  game's Spitfire IX has the **Merlin 61** at step 0 (the F IX as A&AEE tried BF274, report of
-  22 October 1942, `design/planes/spitfire9.md`), the **Merlin 66** at steps 1 and 3, and the
-  **Merlin 70** at step 2. So step 0 becomes **0.420** (the row has 0.477 now) and steps 1-3 stay
-  **0.477**; the Merlin 61 step's blade-pass at 3,000 rpm drops from 95 to 84 Hz. The plane's
-  own sources record BF274's Merlin 61 with a 0.477 gear and give IX figures with both gears, so
-  the manual's standard and that airframe differ: New questions, 2.
+- **The Spitfire IX's gear (decided 8, then 23):** the game's Spitfire IX has the **Merlin 61** at
+  step 0 (the F IX as A&AEE tried BF274, report of 22 October 1942, `design/planes/spitfire9.md`),
+  the **Merlin 66** at steps 1 and 3, and the **Merlin 70** at step 2. The manual's standard for
+  the Merlin 61 is 0.420, but the plane's own source records BF274's Merlin 61 with a **0.477**
+  gear, and Merlin 61 IXs flew with both. The owner keeps **0.477 on every step** (decided 23):
+  the row stays as it is, its blade-pass at 3,000 rpm 95 Hz.
 - **Early Merlins had paired exhausts:** the Spitfire I and V and the Hurricane had three ejector
   outlets a side, so each served two cylinders; individual stubs came with the two-stage Merlins
   (likely: Exhausts, below). Two cylinders on one outlet don't fire evenly in time, so each
@@ -167,8 +166,11 @@ pass looked for period manuals, drawings, captioned period photographs and histo
 | P-12E, P-26A (`wasp`) | not found. The P-26A's ring round its cylinders is a drag ring, not an exhaust collector: its engine is described as "enclosed in an NACA cowling ring", and the Townend-ring article lists the P-26 | a P-26A description and the Townend ring article [S19] | not found (the earlier "collector ring" is withdrawn) |
 | B-10B, B-6A (`cyclone-f`), P-36A (`twin-wasp`) | not found | | not found |
 
-Per decided 6, a variant is built on its layout only once it is confirmed; what counts as
-confirmed, and whether "likely" is enough to start, are New questions, 1.
+Per decided 6, a variant is built on its layout only once it is confirmed. **Confirmed** (decided
+22) means any one of: a captioned period photograph of the type where the exhausts show, a period
+manual, parts list or factory drawing, or two independent reputable published histories that
+agree. The one exception: step 2 builds the **Merlin III on its "likely" layout** (three triple
+ejectors a side), marked unconfirmed and changed if later evidence differs (decided 22).
 
 ### Superchargers: impeller vanes (decided 17)
 
@@ -188,8 +190,8 @@ sites, German sources (Laderrad, Schaufeln), Commons photographs:
 | every other variant (Kestrel, Mercury, Hercules, Sabre, Jumo 210 and 213, DB 600-605 and 603, BMW 801, Wasp, Twin Wasp, Cyclone, Double Wasp) | | not found | | not found |
 
 So only the Allisons' whines can be computed from a found count now. The rest stay unbuilt while
-the research continues (decided 17); where their pitch comes from if no count turns up is New
-questions, 3. The Allison's at 3,000 rpm: 3,000 x gear (8.8 *nc*) x 15 / 60, about 6.6 kHz.
+the research continues (decided 17), and an engine whose count never turns up has **no whine**
+(decided 24): no pitch borrowed from a recording or a sibling. The Allison's at 3,000 rpm: 3,000 x gear (8.8 *nc*) x 15 / 60, about 6.6 kHz.
 
 ### Props and tip speed
 
@@ -402,14 +404,26 @@ so the sound follows from the data, with a few tuned numbers per variant fitted 
   of it. The rpm (below) is multiplied by a slow **wander**: a smoothed random walk (0.3-2 Hz,
   depth per variant: 0.3-5% measured), plus a governor hunt on constant-speed props.
 - **Rpm and load follow the throttle as on the real planes** (decided 4):
-  - **Constant-speed props** (every other plane; but see New questions, 7): opening the throttle
-    takes the rpm up to
-    near its rating within about a second (the governor) and it stays there; the throttle sets the
-    **load** (boost), which sets loudness and roughness. Closed, it falls to idle. In a steep dive
-    the rpm **overspeeds slightly** (a few per cent at the highest dive speeds). Start values,
-    tuned by ear: governed from 15% throttle, overspeed up to 4%.
-  - **Fixed props** (the P-12, P-26, He 51 and Ar 65): the rpm keeps following the throttle, as
-    now (500 to rated), and the load with it.
+  - **Constant-speed props** (every plane not listed under fixed props): opening the throttle
+    takes the rpm up to near its rating within about a second (the governor) and it stays there;
+    the throttle sets the **load** (boost), which sets loudness and roughness. Closed, it falls to
+    idle. In a steep dive the rpm **overspeeds slightly** (a few per cent at the highest dive
+    speeds). Start values, tuned by ear: governed from 15% throttle, overspeed up to 4%.
+  - **Fixed and two-pitch props** (decided 4, 28): the P-12, P-26, He 51 and Ar 65, and the Bf
+    109B-1, Fury I, Gladiator I, Gauntlet II, the early Hurricane I and Spitfire I, the Heyford, the
+    Do 23G and the B-6A. The rpm follows the throttle (idle to rated), the load with it, and it
+    also **rises with airspeed in a dive and falls in a climb**, as a windmilling fixed prop does
+    (decided 27). Start value, tuned by ear.
+- **One rpm for the sound and the rev counter** (decided 26): the rpm and load come from a shared,
+  pure model in `src/core` (the main session's: flight and dashboard), stepped each tick per
+  engine from what each plane's state already carries (throttle, running, airspeed, climb or
+  dive): no new network data. The engine sound (every plane), the dashboard's tachometer and the
+  needle wag all read it. Its start values are tuning keys (a `kTuningFormat` bump).
+- **The tachometer, scaled per plane** (decided 29): one dial serves every piston plane, so each
+  needle shows its engine's rpm as a share of that engine's own rated rpm, rated at the last tick
+  (the Sabre's 3,700 and a radial's 2,400 both read full there). The printed numbers no longer
+  mean real rpm. At idle the needle sits at the engine's idle share; past rated (dive overspeed)
+  it stops at the last tick, as the dial stops at 3,000 now. Twins keep a needle each.
 - **Load** (0..1) is the second input beside rpm: how hard the engine works. It sets the pulses'
   size and sharpness, the flow noise and the supercharger's level.
 
@@ -475,8 +489,8 @@ so the sound follows from the data, with a few tuned numbers per variant fitted 
 - **Supercharger whine:** a tone at crank rpm x gear x vanes / 60 with a little jitter, one per
   stage, its level growing with load. **By rpm only** (decided 12): no gear change with height,
   no fluid-coupling slip by height (the DB 60x), no turbo spooling with height; a two-speed
-  supercharger whines in one fixed gear (which: New questions, 4). Built only where the vane count
-  is found (decided 17, Superchargers above).
+  supercharger whines always in its **high gear** (decided 25). Built only where the vane count
+  is found (decided 17, Superchargers above); never found, no whine (decided 24).
 - **The BMW 801's fan:** 12 blades at 1.72 x crank speed: 929 Hz at 2,700 rpm [17], heard ahead.
 - **Turbo whine:** the turbine's blade-pass, its speed following rpm and load only (decided 12; up
   to the B series' rated 21,300-24,000 rpm [S16]), heard from the turbo's outlet (the P-47's rear
@@ -587,8 +601,8 @@ The F119 (two-spool afterburning turbofan, bypass 0.30, counter-rotating spools 
 - **The game's table** (`core/engine_sound.cpp`) keeps every row (plane, step, engine name, rated
   rpm, blades, reduction) and gains the variant's id (beside the family, which names the fallback
   recipe), the prop's diameter (sound only, decided 9) and whether the prop is fixed or
-  constant-speed (decided 4). A missing spec for a row's variant fails a test, as a missing row
-  does now. The Spitfire IX's step 0 reduction becomes 0.420 (decided 8).
+  constant-speed (decided 4, 28). A missing spec for a row's variant fails a test, as a missing row
+  does now. The Spitfire IX keeps 0.477 on every step (decided 23).
 
 An example (values for the shape, not tuned):
 
@@ -678,15 +692,15 @@ Each step a test build the owner can listen to.
    the numbers above are reproducible.
 2. **The core model, one engine:** crank clock, rpm and load (decided 4), events, pulses,
    outlets, resonators, flow noise, afterfire, prop, from `merlin-iii` and `merlin-66` spec files,
-   with no supercharger whine until their vane counts are found (decided 17) and the Merlin III's
-   exhaust per New questions, 1; rendered by `--sound-sheet` at idle,
+   with no supercharger whine until their vane counts are found (decided 17) and the Merlin III on
+   its likely triple ejectors (decided 22); rendered by `--sound-sheet` at idle,
    cruise, full and at N1's 2,630 rpm. **Hear:** a Merlin III and a Merlin 66 side by side, and the
    66 against the Spitfire XVI run-up.
 3. **Position:** the patterns and outlet delays; the sheet renders a flyby (ahead, abeam, behind,
    with Doppler) and the own-engine cockpit. **Hear:** a Spitfire flying past; your own engine
    from the cockpit.
 4. **In the game:** the engine pool in the mixer (audio-thread rules), the variant id, prop
-   diameter and prop kind in the game's table (and the Spitfire IX's step 0 gear, decided 8), the
+   diameter and prop kind in the game's table, the
    spec files' parsing, logging and reload, the recipe fallback, Sound Mode, twins; the sound
    board's reference playback (local builds only, decided 20). **Hear:** the Merlins in flight,
    and on the board beside their recordings.
@@ -698,6 +712,12 @@ Each step a test build the owner can listen to.
 7. **The Sabre and the jet.**
 8. **Levels of detail, cost check, golden hashes.** The recipes stay as the fallback (decided 2).
    Whines are added engine by engine as their vane counts are found.
+
+**Beside steps 1-3, the main session** builds the shared rpm model and the tachometer (decided 26-29):
+the prop kind per plane and step, the model in `src/core` with its tests and tuning keys, the
+tachometer and needle wag reading it, and the engine sound fed from it in step 4. **See:** the
+needle settling near rated as you open up, a fixed-prop plane revving in a dive. Its files don't
+overlap `wof-sound`'s, so the two run side by side.
 
 **Branch** (decided 1): `feat/419-engine-model`, issue #419, stacked on `feat/407-engine-sounds`
 (PR #411). #411 may merge first with pre.6's engines, after the owner has listened. Each step is
@@ -714,7 +734,7 @@ a test build; merge only on the owner's word, after listening.
 | 5 | Afterfire | Noticeable: crackle on throttle chops and in dives. | Firing events |
 | 6 | Unconfirmed exhaust layouts | Confirm each first. | Exhausts: the confirmation pass |
 | 7 | The Mosquito FB.VI | Shrouded and muffled, as its model has it. | The table (4, 7) |
-| 8 | The Spitfire IX's gear | The manual's figure for the engine the plane has: 0.420 for a Merlin 61, 0.477 for the Merlin 63, 66, 70. | What the research adds |
+| 8 | The Spitfire IX's gear | The manual's figure for the engine the plane has (the main session's recommendation, asked for by the owner). Superseded by 23. | What the research adds |
 | 9 | Prop diameters | Researched per plane and prop step, a hidden figure in the sound data only, never an in-game stat. | Props and tip speed |
 | 10 | Own engine in ARCADE | From the chase view, behind. | Position, flyby and Sound Mode |
 | 11 | Angle effect (ahead, abeam, behind) | Every heard plane. | Position; Cost |
@@ -729,36 +749,18 @@ a test build; merge only on the owner's word, after listening.
 | 20 | The sound board | Reference-recording playback beside the model, local builds only, never shipped. Spec mistakes are not listed on the board (still logged by line). | The spec files; Validation |
 | 21 | The Sabre | The real note: about 370 Hz at 3,700 rpm (paired firing). | What the research adds |
 
-## New questions
+### The second round (2026-12-20, from the second research pass)
 
-From the second research pass (2026-12-20); the 21 above are settled.
-
-1. **Confirming an exhaust layout:** what counts as confirmed: a captioned period photograph, a
-   period manual or drawing, or two independent histories? And may step 2 build the Merlin III on
-   its "likely" three triple-ejector outlets a side (two histories and the kit trade agree), to be
-   changed if later evidence differs, or must it wait?
-2. **The Spitfire IX's step 0:** decided 8 gives its Merlin 61 the manual's 0.420. But the plane's
-   own source, A&AEE's trial of BF274 (the airframe the game's Spitfire IX is), records that
-   Merlin 61 with a 0.477 gear, and Merlin 61 IXs flew with both. Keep 0.420, or use BF274's 0.477
-   (prop beat 95 Hz at 3,000 rpm, against 84)?
-3. **Whines with no vane count:** only the Allison's count (15) was found. If none turns up for an
-   engine, should its supercharger whine (a) stay off, (b) take its pitch from a whine line
-   measured in its recording where one shows, or (c) use the nearest known engine's count?
-4. **Two-speed superchargers by rpm only:** whine always in the low (take-off) gear, or always in
-   the high gear?
-5. **The rev counter:** the sound's rpm will now act as a constant-speed prop (near rated once
-   opened, overspeeding in dives), while the dashboard's rev counter follows the throttle
-   (500-3,000). Should the rev counter show the same rpm as the sound (a dashboard and flight
-   change, the main session's), or stay as it is?
-6. **Fixed props in a dive:** a fixed-pitch prop's rpm also rises with airspeed. Should the P-12,
-   P-26, He 51 and Ar 65's rpm rise in a dive too, or follow the throttle only?
-7. **Other fixed or two-pitch props:** the game's own plane docs record more than the four named in
-   decided 4: the Bf 109B (the B-1's wooden fixed-pitch Schwarz; the later "B-2" variable pitch),
-   the Fury I and Gladiator I (wooden Watts two-blades), the Gauntlet II (a wooden Watts, then a
-   Fairey metal three-blade), and the Hurricane I's and Spitfire I's first aircraft (wooden Watts,
-   then de Havilland two-pitch, before constant-speed); the Heyford, Do 23G and B-6A also have
-   two-blade rows, not checked. The He 51B's doc says variable pitch. Which of these should follow
-   the throttle as the four do, and which act as constant-speed?
+| # | Question | The owner's answer | In this spec |
+|---|---|---|---|
+| 22 | What confirms an exhaust layout | Any of: a captioned period photograph, a period manual or drawing, two independent histories. Step 2 may build the Merlin III on its "likely" triple ejectors now, marked unconfirmed, fixed if better proof turns up. | Exhausts: the confirmation pass; Build plan |
+| 23 | The Spitfire IX's step 0 gear | Keep 0.477: what BF274, the game's own Spitfire IX, had (the main session corrected its earlier advice once the plane's source turned up). | What the research adds; The game's table |
+| 24 | An engine whose vane count never turns up | No whine. | Superchargers: impeller vanes |
+| 25 | Two-speed superchargers, by rpm only | Always the high gear. | Supercharger, fan and turbo |
+| 26 | The rev counter | Shows the same rpm as the sound: one shared rpm model (the main session's). | Crank clock, rpm and load |
+| 27 | Fixed props in a dive | Rpm rises with airspeed in a dive (and falls in a climb). | Crank clock, rpm and load |
+| 28 | Other fixed or two-pitch props | All follow the throttle as fixed props: the Bf 109B-1, Fury I, Gladiator I, Gauntlet II, the early Hurricane I and Spitfire I (their Watts and two-pitch steps), the Heyford, Do 23G and B-6A. | Crank clock, rpm and load; The game's table |
+| 29 | The Sabre's 3,700 rpm on a dial printed to 3,000 | Scale every dial: each needle shows its engine's share of its own rated rpm, rated at the last tick. | Crank clock, rpm and load |
 
 ## Still unconfirmed
 
@@ -777,7 +779,8 @@ After the second pass (2026-12-20):
 - **Supercharger gears:** the Merlin III's 8.588 and 45's 9.089, the Merlin 70's (not in the
   manual's lists), the V-1650-7's, the Allisons', and the German and radial engines'.
 - **Prop diameters** for every plane and step (decided 9: research to do), and which planes' props
-  were fixed or two-pitch rather than constant-speed (New questions, 7).
+  were fixed or two-pitch beyond the game's plane docs (decided 28 follows those docs; the
+  Heyford's, Do 23G's and B-6A's are to be checked).
 - **Idle and cruise rpm** per variant; the governed rpm and dive overspeed are start values.
 - **The F119's** fan blade counts and spool speeds (not published).
 - **The Kestrel's** marks' differences and the **Hercules XI's and VI's** rpm and superchargers.
