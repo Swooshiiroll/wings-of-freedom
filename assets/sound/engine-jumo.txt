@@ -2,54 +2,55 @@ sound 1
 # The Jumo 210 and 211 (#407; design/sound_engines.md, 8. Jumo): the Bf 109B and the Ju 87D. An
 # inverted V12 through stubs at 2,700 rpm, firing 270 Hz, a touch thinner than the DB 60x, with a
 # faint two-speed supercharger; the Bf 109B's 2-blade prop at 0.645 beats 58 Hz (the Stuka's
-# 3-blade at 0.595, 77 Hz: each plane its own).
+# 3-blade at 0.595, 77 Hz: each plane its own). Warm (owner, 2026-12-20): rounded tones and a
+# dark, soft bark, their filters following the rpm (track), so it's as round at idle and cruise as
+# at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 highcut 8000                # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
 rpm 2700
-voice noise                 # the exhaust bark
-  pitch 13000
-  bark 270 width 0.4 depth 0.85
+voice noise                 # the exhaust bark: a soft, dark thump
+  pitch 5000
+  bark 270 width 0.4 depth 0.85 rise 0.1
   rough 0.35
-  filter lowpass 5500
-  filter highpass 220
-  swell 0.5
+  filter lowpass 1200 track 0.35
+  filter highpass 220 track 0.35
+  swell 0.25
   envelope attack 0.3 release 0.4
-  gain 0.587
-voice square                # the twelve stubs firing
+  gain 0.561
+voice square                # the twelve stubs firing: a pulse rounded off at twice its pitch
   pitch 270
   duty 0.2
-  filter lowpass 1300
-  rough 0.12
+  filter lowpass 540 track 0.5
   envelope attack 0.3 release 0.4
-  gain 0.141
-voice square                # one bank, half the firing
+  gain 0.158
+voice sine                  # one bank, half the firing, uneven
   pitch 135
-  duty 0.3
-  filter lowpass 600
   rough 0.12
   envelope attack 0.3 release 0.4
-  gain 0.081
-voice triangle              # the prop: 2 blades at 0.645, 58 Hz
+  gain 0.095
+voice triangle              # the prop: 2 blades at 0.645, 58 Hz, rounded
   pitch 58.05
   prop 1
+  filter lowpass 145 track
   envelope attack 0.3 release 0.4
-  gain 0.066
+  gain 0.074
 voice sine                  # the crank's turn: the body
   pitch 45
   envelope attack 0.3 release 0.4
-  gain 0.03
-voice noise                 # after-firing
-  pitch 9000
-  bark 135 width 0.12 depth 1
+  gain 0.033
+voice noise                 # after-firing: low pops
+  pitch 3500
+  bark 135 width 0.12 depth 1 rise 0.04
   rough 0.9
-  filter highpass 1300
+  filter lowpass 1500 track 0.5
+  filter highpass 350 track 0.5
   swell 1.5
   envelope attack 0.3 release 0.4
-  gain 0.101
+  gain 0.113
 voice sine                  # the supercharger, faint
   pitch 1750
   swell 2
   envelope attack 0.3 release 0.4
-  gain 0.02
+  gain 0.011

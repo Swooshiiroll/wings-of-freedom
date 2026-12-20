@@ -154,6 +154,39 @@ voice saw
   gain 0.2
 )";
 
+// The warm engines' lines (owner, 2026-12-20): a soft, rough bark on noise and on a saw, and
+// tracked filters, at powers from 0.35 to 2, one on a cutoff that slides and one on a prop voice.
+constexpr const char* kWarmLines = R"(sound 1
+loop
+length 1
+rpm 3000
+highcut 7500
+voice noise
+  pitch 5000
+  bark 300 width 0.45 depth 0.85 rise 0.1
+  rough 0.35
+  filter lowpass 1200 track 0.35
+  filter highpass 180 track 0.35
+  swell 0.25
+  gain 0.5
+voice square
+  pitch 300
+  duty 0.2
+  filter lowpass 600 -> 900 over 0.05 track 0.5
+  gain 0.2
+voice triangle
+  pitch 71.55
+  prop 1
+  filter lowpass 180 track
+  gain 0.2
+voice saw
+  pitch 75
+  bark 75 width 0.5 depth 0.5 rise 0.5
+  rough 0.4
+  filter lowpass 300 track 2
+  gain 0.3
+)";
+
 // How many times it comes back from silence: a bark at full depth is silent between swells.
 int onsets(const std::vector<std::int16_t>& s) {
     int count = 0;
@@ -302,6 +335,43 @@ TEST_CASE("The engine high-cut gives the same samples on every compiler (fourth 
     CHECK(hash_samples(all) == 0x228a1bf87a009b4cull);
 }
 
+TEST_CASE("The soft bark and tracked filters give the same samples on every compiler (fifth "
+          "golden hash)") {
+    // Owner, 2026-12-20 (design/sound_engines.md, The warm rework): the warm lines played as a
+    // twin from idle, its rpm, pitch and tune changing live, then let go (MSVC and clang checked,
+    // GCC in CI). The four hashes above didn't move: none of their recipes has a `rise` or a
+    // `track`, and a voice without them plays exactly as before.
+    EngineTune tune;
+    tune.rpm_factor = kUnity * 28 / 30; // a 2,800 rpm engine on this 3,000 recipe
+    tune.prop_mhz = 95'400;             // 4 blades at 0.477:1
+    tune.engines = 2;
+    tune.detune = 262;
+    ContinuousVoice engine;
+    engine.start(recipe_of(kWarmLines), 17, kUnity, kUnity, tune, kUnity / 6);
+    std::vector<std::int16_t> all;
+    for (int block = 0; block < 20; ++block) {
+        if (block == 4) {
+            engine.set_rpm(kUnity);
+        }
+        if (block == 8) {
+            engine.set_pitch(kUnity * 11 / 10);
+        }
+        if (block == 11) {
+            EngineTune other = tune;
+            other.rpm_factor = kUnity;
+            other.prop_mhz = 71'550;
+            engine.set_tune(other);
+        }
+        if (block == 15) {
+            engine.release();
+        }
+        const std::vector<std::int16_t> b = play(engine, 480);
+        all.insert(all.end(), b.begin(), b.end());
+    }
+    CHECK(engine.finished());
+    CHECK(hash_samples(all) == 0xd5c1474b5473dfc2ull);
+}
+
 TEST_CASE("A highcut cuts the whole sound's top, 24 dB an octave and 6 dB down at it, and leaves "
           "what's under it") {
     const auto level = [](const char* wave_hz, const char* highcut) {
@@ -423,6 +493,53 @@ TEST_CASE("A bark swells once a firing stroke, and its rate follows the engine's
     CHECK(s[0] == 32767); // a square at 1 Hz: high, so this is the bark
     CHECK(s[300] == doctest::Approx(16383).epsilon(0.001));             // after its width
     CHECK(s[120] == doctest::Approx(16383 + 16383 / 4).epsilon(0.002)); // halfway: (1/2)^2
+}
+
+TEST_CASE("A soft bark rises and falls on S-curves, with no edge, its roughness in each swell's "
+          "height only") {
+    // Owner, 2026-12-20 (the warm engines): a square at 1 Hz is high for half a second, so these
+    // samples are the bark. 100 Hz: 480 samples a stroke; rise 0.25 is 120 of them, width 0.5 240.
+    const auto steps = [](const std::vector<std::int16_t>& s) {
+        int most = 0;
+        for (std::size_t i = 1; i < s.size(); ++i) {
+            most = std::max(most, std::abs(s[i] - s[i - 1]));
+        }
+        return most;
+    };
+    ContinuousVoice soft;
+    soft.start(recipe_of("sound 1\nloop\nlength 1\nvoice square\npitch 1\n"
+                         "bark 100 width 0.5 depth 1 rise 0.25\n"));
+    const std::vector<std::int16_t> s = play(soft, 4800);
+    CHECK(s[0] == 0);                                      // it starts from nothing
+    CHECK(s[60] == doctest::Approx(16383).epsilon(0.01));  // halfway up
+    CHECK(s[120] >= 32700);                                // full at the top of its rise
+    CHECK(s[240] == doctest::Approx(16383).epsilon(0.01)); // halfway down its width
+    CHECK(s[400] == 0);                                    // past rise and width: silent
+    CHECK(s[480 + 120] >= 32700);                          // the next stroke, the same
+    CHECK(steps(s) < 450); // the S-curves' steepest: 1.5 times full over its 120 samples, ~410
+
+    // A sharp bark (no rise) leaps to full at each stroke.
+    ContinuousVoice sharp;
+    sharp.start(recipe_of("sound 1\nloop\nlength 1\nvoice square\npitch 1\n"
+                          "bark 100 width 0.5 depth 1\n"));
+    CHECK(steps(play(sharp, 4800)) > 30000);
+
+    // Rough: each swell's own height, the floor between swells steady, and still no edge.
+    ContinuousVoice rough;
+    rough.start(recipe_of("sound 1\nloop\nlength 1\nvoice square\npitch 1\n"
+                          "bark 100 width 0.5 depth 0.5 rise 0.25\nrough 0.8\n"),
+                5);
+    const std::vector<std::int16_t> r = play(rough, 40 * 480);
+    std::set<int> tops;
+    for (std::size_t c = 1; c < 40; ++c) {
+        CHECK(r[c * 480 + 420] == 16383); // between swells: the floor, depth 0.5 below full
+        tops.insert(r[c * 480 + 120]);
+        CHECK(r[c * 480 + 120] >= 16383);
+        CHECK(r[c * 480 + 120] <= 32767);
+    }
+    CHECK(tops.size() > 20);
+    CHECK(*tops.rbegin() - *tops.begin() > 4000);
+    CHECK(steps(r) < 250); // half the depth: half the steepest step
 }
 
 TEST_CASE("A whine follows the rpm on its own curve, and a swell grows with it") {
@@ -653,6 +770,46 @@ TEST_CASE("A low-pass quietens what's above its cutoff, a high-pass what's below
         "sound 1\nlength 0.3\nvoice sine\npitch 4000\nfilter lowpass 16000 -> 200 over 0.2\n"));
     CHECK(rms(swept, 480, 2400) > 0.9 * open);
     CHECK(rms(swept, 10000, 13000) < 0.03 * open);
+}
+
+TEST_CASE("A tracked filter's cutoff follows its voice's pitch to its power; an untracked one "
+          "stays") {
+    // Owner, 2026-12-20 (the warm engines): a sine at 1000 Hz through a high-pass at 1000 is 3 dB
+    // down. A quarter of the rpm plays it at 250 Hz: a fully tracked cutoff is at 250 too (still
+    // 3 dB down), at power 0.5 at 500 (an octave above it), and an untracked one at 1000 (two).
+    const auto level = [](const char* filter, std::int32_t rpm, std::int32_t pitch = kUnity) {
+        ContinuousVoice v;
+        v.start(recipe_of((std::string("sound 1\nloop\nlength 1\nvoice sine\npitch 1000\nfilter ") +
+                           filter + "\n")
+                              .c_str()),
+                1, pitch);
+        v.set_rpm(rpm);
+        const std::vector<std::int16_t> s = settled(v, 9600);
+        return rms(s, 0, s.size());
+    };
+    const double open = 32767.0 / std::sqrt(2.0);
+    // Butterworth high-pass at f over its cutoff c: (f/c)^2 / sqrt(1 + (f/c)^4).
+    const auto passed = [](double over) {
+        return over * over / std::sqrt(1.0 + over * over * over * over);
+    };
+    for (const char* f : {"highpass 1000", "highpass 1000 track", "highpass 1000 track 0.5"}) {
+        CAPTURE(f);
+        CHECK(level(f, kUnity) == doctest::Approx(open * passed(1.0)).epsilon(0.03));
+    }
+    CHECK(level("highpass 1000 track", kUnity / 4) ==
+          doctest::Approx(open * passed(1.0)).epsilon(0.03));
+    CHECK(level("highpass 1000 track 0.5", kUnity / 4) ==
+          doctest::Approx(open * passed(0.5)).epsilon(0.05));
+    CHECK(level("highpass 1000", kUnity / 4) == doctest::Approx(open * passed(0.25)).epsilon(0.08));
+    // The pitch it follows is all of it: Doppler moves a tracked cutoff too.
+    CHECK(level("highpass 1000 track", kUnity, kUnity / 2) ==
+          doctest::Approx(open * passed(1.0)).epsilon(0.03));
+    CHECK(level("highpass 1000", kUnity, kUnity / 2) ==
+          doctest::Approx(open * passed(0.5)).epsilon(0.05));
+    // A low-pass the same way: a tone keeps its colour as the rpm falls.
+    CHECK(level("lowpass 1000 track", kUnity / 4) ==
+          doctest::Approx(open / std::sqrt(2.0)).epsilon(0.03));
+    CHECK(level("lowpass 1000", kUnity / 4) > 0.99 * open);
 }
 
 TEST_CASE("Noise is the same every time, changes at its pitch, and has no lean") {

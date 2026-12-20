@@ -60,6 +60,13 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     doesn't have falls back to the plane's step 0. The family's recipe is
     `assets/sound/engine-<family>.txt` (`family_recipe`: `engine-merlin`, `engine-db60x`, ...).
   - **A family with no recipe** plays `engine-default.txt`, and the game logs it once.
+  - **Warm, not buzzy** (owner, 2026-12-20: "I'd still like to make the engine sounds less harsh";
+    "rounder, warmer"): the engines step away from the chip waveforms' full buzz, more like a real
+    engine's rumble. The firing a pulse rounded off at about twice its pitch, triangles and sines
+    for the rest, and a dark, soft bark that thumps rather than sizzles; their filters follow the
+    rpm (`track`, Engine lines), so they're as round at idle and cruise as at full throttle. Each
+    family keeps its firing pulse, main pitch, rhythm and prop beat
+    (`design/sound_engines.md`, The warm rework). Other effects keep the chip sound.
   - **Each step sounds as its own engine** (owner): the P-40E's step 1 is a Merlin and its step 2
     an Allison again; the Mosquito's step 1 is a two-stage MERLIN 72 and its step 2 a Merlin 25.
     A boost, fuel or prop step repeats its engine's figures (a prop step its own blades).
@@ -303,7 +310,9 @@ clean ones barely touched.
   jet's roar is broadband hiss), and the ones already that clean at 16,000 to 18,000 Hz. At idle
   every engine's top is far lower (its noise clocks follow the rpm), so the cut changes their loudness
   almost nothing there, though the brightest (the BMW 801, the Kestrel, the jet) lose 3 to 5 dB of
-  their top.
+  their top. Since the warm engines (owner, 2026-12-20) the barks themselves are written dark, so
+  the cuts, kept at these values, take only what's left of the top (`design/sound_engines.md`, The
+  warm rework).
 - **The board** shows it under the throttle when an engine is picked: `HIGH CUT 5500 HZ`, or with
   the tuning's scale and what it makes, `HIGH CUT 5500 HZ X0.50: 2750 HZ`.
 
@@ -573,6 +582,7 @@ voice noise
 | `duty SHARE` | Square only: the share of each cycle it's high, 0.01 to 0.99 (0.5). The synth centres it, so it has no offset at any duty (owner, 2026-12-19): it still swings full scale twice from low to high, so off 0.5 its short part reaches past full scale at gain 1 (1.5 times at 0.25), and is held there. |
 | `envelope attack S decay S sustain LEVEL release S` | Rises to full over the attack, falls to the sustain level (0 to 1) over the decay, holds, and falls silent over the release once let go. Any of the four, in any order; the defaults are 0, 0, 1 and 0. |
 | `filter lowpass HZ`, `filter highpass HZ` | 10 to 20000 Hz, 12 dB an octave: a low-pass cuts what's above it, a high-pass what's below. `filter lowpass A -> B over S` sweeps like a slide. One of each a voice. |
+| `filter ... track [POWER]` | Last on a filter line (owner, 2026-12-20, the warm engines): its cutoff follows the voice's own pitch as it plays (the rpm, the engine's factor or prop, Doppler), times the voice's pitch ratio to POWER (0.01 to 2; 1 without it: in step, so a tone keeps its colour at any rpm; 0.5 falls half as far in octaves). The ratio is read on a 1/1024 grid, so a glide sets the filter again only as it moves. At ratio 1 (the sheet, the board as written at full throttle) it's as written. Without it the cutoff is as written, and the voice plays bit for bit as before. Its mistakes: a power out of range, and a filter with no cutoff before it. |
 | `gain SHARE` | The voice's loudness, 0 to 1 (1). |
 | `start S` | Seconds after the sound's start that the voice begins (0). |
 
@@ -624,15 +634,20 @@ kind engines                 # every engine plays at the Engines volume (Recipe 
 length 2.0
 highcut 7500                 # its scratchy top cut (Engine high-cut)
 rpm 3000                     # written at 3,000 rpm: a Merlin at full throttle
-voice noise                  # the exhaust bark
-  pitch 14000
-  bark 300 width 0.45 depth 0.85
+voice noise                  # the exhaust bark: a soft, dark thump
+  pitch 5000
+  bark 300 width 0.45 depth 0.85 rise 0.1
   rough 0.35
-  filter lowpass 6000
-  swell 0.5
+  filter lowpass 1200 track 0.35
+  swell 0.25
+voice square                 # the firing: rounded off at twice its pitch, at any rpm
+  pitch 300
+  duty 0.2
+  filter lowpass 600 track 0.5
 voice triangle               # the prop: its pitch the plane's own blade-pass
   pitch 71.55
   prop 1
+  filter lowpass 180 track
 voice sine                   # a turbo: rises faster than the crank
   pitch 3400
   follow 2.2
@@ -643,14 +658,15 @@ voice sine                   # a turbo: rises faster than the crank
 |---|---|
 | `rpm N` | Top level, once: the rpm the recipe is written at, its full throttle (100 to 10000; without it, 3000). The game plays it at the throttle's rpm share times the engine's rated rpm over N (`rpm_factor`, `core/engine_sound.hpp`), so one recipe serves every engine of its family at its own rpm. |
 | `idle SHARE` | Top level, once: a jet's. At idle it plays at this share of its full pitch, rising in a straight line to full at full throttle (0.01 to 1). Without it, a piston's: the rev counter's 500-3000 rpm, a sixth at idle. |
-| `bark HZ [width SHARE] [depth SHARE]` | The exhaust bark, any voice (made for noise): the voice swells HZ times a second at full throttle (1 to 20000), its rate following the engine's speed as a pitch does. Each swell is a firing stroke's pulse: full at its start, falling away squared over `width` of the cycle (0.05 to 1; 0.5), down by `depth` (0 to 1; 1, silent between). |
-| `rough SHARE` | Pulse roughness: each cycle (the bark's, or a tone's own) plays at a random level from 1 - SHARE to 1, so no two strokes are alike (0 to 1). The levels come from the sound's seed, so a seed always gives the same ones. A noise voice needs a bark for it. |
+| `bark HZ [width SHARE] [depth SHARE] [rise SHARE]` | The exhaust bark, any voice (made for noise): the voice swells HZ times a second at full throttle (1 to 20000), its rate following the engine's speed as a pitch does. Each swell is a firing stroke's pulse: full at its start, falling away squared over `width` of the cycle (0.05 to 1; 0.5), down by `depth` (0 to 1; 1, silent between). With `rise` (owner, 2026-12-20, the warm engines; 0.01 to 1, rise and width a whole cycle at most) it's a **soft bark**: it rises from the floor on an S-curve over `rise` of the cycle, then falls on another over `width`, so it has no edge anywhere and thumps rather than sizzles. Without `rise`, the sharp bark, bit for bit as before. |
+| `rough SHARE` | Pulse roughness: each cycle (the bark's, or a tone's own) plays at a random level from 1 - SHARE to 1, so no two strokes are alike (0 to 1). The levels come from the sound's seed, so a seed always gives the same ones. A noise voice needs a bark for it. On a soft bark it sets only each swell's height: the floor between swells stays steady, so a new stroke's level brings no step either. |
 | `follow POWER` | A whine apart from the crank (a turbo, the DB 60x's fluid coupling): its pitch follows the throttle's rpm share to this power (0 to 4; 1, with the crank). 2 rises two octaves for each octave the engine rises. At full throttle it's as written. |
 | `swell POWER` | Its loudness follows the rpm share to this power (0 to 4; 0, steady): 1 is half as loud at half the rpm, 3 a turbo that's near silent at idle. Never louder than written. |
 | `prop TIMES` | The prop's beat, tone voices only (0.25 to 8): played for a plane, the voice's pitch is that plane's blade-pass (blades x reduction x rated rpm / 60) times this, following the throttle, so a prop-only fit is heard. Its `pitch` line is what plays with no plane (the sound sheet, the board as written): the family's own blade-pass. |
 
-- **The order in a voice:** its wave, the filters, the envelope, then the bark, the rough level,
-  the swell and the gain.
+- **The order in a voice:** its wave, the filters (a tracked one's cutoff from the voice's pitch
+  as it plays), the envelope, then the bark, the rough level (on a soft bark, inside it), the swell
+  and the gain.
 - **The pitch it plays at** (`ContinuousVoice`, `core/synth.hpp`): its pitch line x the live
   pitch (Doppler) x the engine's factor (or, for a prop voice, its blade-pass over its pitch
   line) x the rpm share (or the share to the `follow` power). A step that would change nothing is
@@ -664,8 +680,11 @@ voice sine                   # a turbo: rises faster than the crank
   (8 voices x 2 engines).
 - **Mistakes** (each by line, the good lines still read): a number out of range; any of these
   lines given twice in its place (the recipe's `rpm` or `idle`, a voice's `bark`, `rough`,
-  `follow`, `swell` or `prop`), or `width` or `depth` twice on one bark line; a word after `bark`
-  other than `width` and `depth`; `prop` on noise; and `rough` on noise with no bark.
+  `follow`, `swell` or `prop`), or `width`, `depth` or `rise` twice on one bark line; a word after
+  `bark` other than `width`, `depth` and `rise`; a soft bark's rise and width past a whole cycle;
+  a filter's `track` power out of range; `prop` on noise; and `rough` on noise with no bark.
+- **The warm lines** (`rise`, `track`; owner, 2026-12-20) change nothing in a recipe without
+  them: the four older golden hashes didn't move, and a fifth pins them (Acceptance).
 
 ## Architecture (for the v0.3 build)
 
@@ -768,12 +787,15 @@ voice sine                   # a turbo: rises faster than the crank
 
 - **S1:** the synth's output for a recipe is identical on every run and on every compiler (a
   golden hash, as the ground has, tested on Windows and Linux). `tests/test_synth.cpp` pins
-  four: a one-shot (`0xd404cd2a2e828423`), a loop with live pitch and gain
+  five: a one-shot (`0xd404cd2a2e828423`), a loop with live pitch and gain
   (`0xe34cc85908b8b82e`), since #407 an engine loop with every engine line, as a twin, its
   rpm share and tune changed as it plays (`0x425f7af73a523ecc`: the same on every compiler, MSVC
-  and clang checked, GCC in CI), and since the engine high-cut (owner, 2026-12-19) the same lines
+  and clang checked, GCC in CI), since the engine high-cut (owner, 2026-12-19) the same lines
   with a `highcut`, as a twin, its scale moved twice as it plays (`0x228a1bf87a009b4c`, MSVC and
-  clang checked). The first three didn't move: their recipes have no `highcut`.
+  clang checked), and since the warm engines (owner, 2026-12-20) soft barks and tracked filters
+  at several powers, as a twin from idle, its rpm, pitch and tune changed as it plays
+  (`0xd5c1474b5473dfc2`, MSVC and clang checked). None of the older ones moved: their recipes
+  have no `highcut` (the first three), and none has a `rise` or a `track`.
   - Mistakes are reported by line, and the sound board plays every sound.
   - Position, Doppler and muffling are unit-tested on their numbers.
   - Tool modes open no audio device.

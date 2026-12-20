@@ -55,6 +55,11 @@ them under its version (see CLAUDE.md, "Releasing").
   lightly than the outside (2000 Hz under a canopy, 4500 Hz in an open cockpit). Tuning format 58
   (`sound.engine_highcut`, `sound.sim_own_canopy_hz`, `sound.sim_own_open_cockpit_hz`); a fourth
   golden hash pins the cut.
+  **Warm rework** (owner 2026-12-20, "less harsh": rounder, warmer): every engine recipe's tones
+  low-passed to track their pitch (`filter ... track`), the Sabre's note a triangle, half-rate rows
+  sines, the bark soft (`bark ... rise`) and darker, crackle dark pops, whines 3-6 dB down, the
+  jet's hiss a third; energy above 2 kHz 10-26 dB down at full throttle and more at idle, RMS,
+  pulses and pitches unchanged; a fifth golden hash pins the new synth paths.
 
 ## [0.1.1] - 2026-12-19
 

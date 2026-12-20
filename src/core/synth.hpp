@@ -201,6 +201,10 @@ class ContinuousVoice {
         std::int64_t curve_rpm = -1;      // the rpm share its follow and swell were last worked at
         std::int64_t follow_by = kUnity;  // what they gave (Q16)
         std::int64_t swell_by = kUnity;
+        // Its tracked filters' (low-pass, high-pass): the pitch ratio each was last worked at, on
+        // its grid, and its track power of it (Q16).
+        std::array<std::int64_t, 2> track_at{-1, -1};
+        std::array<std::int64_t, 2> track_by{kUnity, kUnity};
     };
 
     std::int32_t sample(VoiceState& s, std::int64_t ratio, std::int64_t rpm) noexcept;

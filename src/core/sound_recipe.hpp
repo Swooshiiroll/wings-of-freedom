@@ -56,6 +56,14 @@ namespace wof {
 //     filter lowpass 2000      Hz (10-20000): cut what's above it, 12 dB an octave; "highpass"
 //     filter lowpass 2000 -> 400 over 0.3   cuts what's below. A sweep moves like a slide. One
 //                              of each a voice.
+//     filter lowpass 600 track 0.5   "track [POWER]" last (owner, 2026-12-20, the warm engines):
+//                              the cutoff moves with the voice's own pitch ratio (the rpm share,
+//                              an engine's factor or prop, a follow curve, Doppler) to this power
+//                              (0.01-2; 1 without it: as the pitch moves), as written where the
+//                              voice plays as written. So a tone keeps its colour as the rpm
+//                              falls, where a fixed cutoff would let six times the harmonics
+//                              through at idle; 0.5 falls halfway (in octaves), keeping some
+//                              brightness at idle
 //     gain 0.8                 the voice's loudness, 0-1 (1)
 //     start 0.05               seconds after the sound's start the voice begins (0)
 //
@@ -79,6 +87,11 @@ namespace wof {
 //                              swell a firing stroke's pulse: full at its start, falling away
 //                              (squared) over `width` of the cycle (0.05-1; 0.5), down by `depth`
 //                              (0-1; 1: to silence between). Any voice; made for noise
+//     bark 300 width 0.4 depth 0.8 rise 0.1   a soft bark (owner, 2026-12-20): each swell rises
+//                              over `rise` of the cycle (0.01-1; rise and width a whole cycle at
+//                              most), then falls over `width`, both S-curves, with no edge or
+//                              corner anywhere, so it thumps rather than sizzles. Its `rough` sets
+//                              each swell's height, the level between them steady
 //     rough 0.3                each cycle (a bark's, or a tone's own) at a random level from
 //                              1 - 0.3 to 1, drawn from the sound's seed: uneven firing (0-1; not
 //                              on noise without a bark)
@@ -110,6 +123,9 @@ inline constexpr std::int32_t kMinRecipeRpm = 100;
 inline constexpr std::int32_t kMaxRecipeRpm = 10000;
 // The most a `follow` or `swell` power can be (Q16).
 inline constexpr std::int32_t kMaxCurvePower = 4 * kUnity;
+// A tracked filter's power (`filter ... track POWER`, Q16): 0.01 to 2.
+inline constexpr std::int32_t kMinTrackPower = 655;
+inline constexpr std::int32_t kMaxTrackPower = 2 * kUnity;
 
 enum class Wave : std::uint8_t { Square, Triangle, Saw, Sine, Noise };
 inline constexpr int kWaves = 5;
@@ -149,6 +165,9 @@ struct Envelope {
 struct RecipeFilter {
     bool on = false;
     Slide cutoff; // milli-Hz
+    // Its cutoff times the voice's pitch ratio to this power as it plays (`track`, Q16); 0: as
+    // written.
+    std::int32_t track = 0;
 
     friend constexpr bool operator==(const RecipeFilter&, const RecipeFilter&) = default;
 };
@@ -167,10 +186,11 @@ struct RecipeVoice {
     std::int32_t bark = 0;                // the bark's rate, milli-Hz; 0: no bark
     std::int32_t bark_width = kUnity / 2; // the share of each cycle a swell lasts (Q16)
     std::int32_t bark_depth = kUnity;     // how far it falls between swells (Q16)
-    std::int32_t rough = 0;               // each cycle's level from 1 - rough to 1 (Q16)
-    std::int32_t follow = kUnity;         // its pitch follows the rpm share to this power (Q16)
-    std::int32_t swell = 0;               // its loudness follows the rpm share to this (Q16)
-    std::int32_t prop = 0;                // the prop's beat times this (Q16); 0: not the prop
+    std::int32_t bark_rise = 0;   // a soft bark's rise, a share of the cycle (Q16); 0: a sharp one
+    std::int32_t rough = 0;       // each cycle's level from 1 - rough to 1 (Q16)
+    std::int32_t follow = kUnity; // its pitch follows the rpm share to this power (Q16)
+    std::int32_t swell = 0;       // its loudness follows the rpm share to this (Q16)
+    std::int32_t prop = 0;        // the prop's beat times this (Q16); 0: not the prop
 
     friend constexpr bool operator==(const RecipeVoice&, const RecipeVoice&) = default;
 };

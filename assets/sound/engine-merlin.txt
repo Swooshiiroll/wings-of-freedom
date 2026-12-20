@@ -3,55 +3,57 @@ sound 1
 # Spitfire I and Vb, the Mosquito's Merlin 25s, the P-40E's V-1650-1. A 60-degree V12 at full
 # throttle, 3,000 rpm: twelve ejector stubs firing 300 Hz, one bank's six at 150, the crank's
 # 50 Hz under it, a 3-blade prop at 0.477 beating 72 Hz (each plane its own), the gear-driven
-# supercharger's whine high up, and the uneven after-firing crackle (Bennett 2021). The game plays
-# it at the throttle's rpm share, times each engine's rated rpm over 3,000.
+# supercharger's whine high up, and the uneven after-firing (Bennett 2021). The game plays it at
+# the throttle's rpm share, times each engine's rated rpm over 3,000.
+# Warm (owner, 2026-12-20: "rounder, warmer"): the firing a pulse rounded off at twice its pitch,
+# the bank a sine, the bark a dark, soft thump; their filters follow the rpm (track), so it's as
+# round at idle and cruise as at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 highcut 7500                # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
 rpm 3000
-voice noise                 # the exhaust bark: a swell of noise on every firing stroke
-  pitch 14000               # its grain darkens as the rpm falls
-  bark 300 width 0.45 depth 0.85
+voice noise                 # the exhaust bark: a soft, dark thump on every firing stroke
+  pitch 5000                # its grain, darker as the rpm falls
+  bark 300 width 0.45 depth 0.85 rise 0.1
   rough 0.35                # no two strokes alike
-  filter lowpass 6000
-  filter highpass 180
-  swell 0.5
+  filter lowpass 1200 track 0.35
+  filter highpass 180 track 0.35
+  swell 0.25
   envelope attack 0.3 release 0.4
-  gain 0.573
-voice square                # the twelve stubs firing
+  gain 0.543
+voice square                # the twelve stubs firing: a pulse rounded off at twice its pitch
   pitch 300
   duty 0.2
-  filter lowpass 1300
-  rough 0.12
+  filter lowpass 600 track 0.5
   envelope attack 0.3 release 0.4
-  gain 0.134
-voice square                # one bank: six stubs a side, heard as half the firing
+  gain 0.149
+voice sine                  # one bank: six stubs a side, heard as half the firing, uneven
   pitch 150
-  duty 0.3
-  filter lowpass 650
-  rough 0.1
+  rough 0.15
   envelope attack 0.3 release 0.4
-  gain 0.085
+  gain 0.100
 voice sine                  # the crank's turn: the body
   pitch 50
   envelope attack 0.3 release 0.4
-  gain 0.029
-voice triangle              # the prop: 3 blades at 0.477, 72 Hz
+  gain 0.032
+voice triangle              # the prop: 3 blades at 0.477, 72 Hz, rounded
   pitch 71.55
   prop 1
+  filter lowpass 180 track
   envelope attack 0.3 release 0.4
-  gain 0.062
-voice noise                 # after-firing: a crackle on some bank strokes
-  pitch 9000
-  bark 150 width 0.12 depth 1
+  gain 0.069
+voice noise                 # after-firing: a low pop on some bank strokes
+  pitch 3500
+  bark 150 width 0.12 depth 1 rise 0.04
   rough 0.9
-  filter highpass 1200
+  filter lowpass 1500 track 0.5
+  filter highpass 350 track 0.5
   swell 1.5
   envelope attack 0.3 release 0.4
-  gain 0.114
+  gain 0.126
 voice sine                  # the supercharger, geared to the crank: louder with the boost
   pitch 2150
   swell 2
   envelope attack 0.3 release 0.4
-  gain 0.033
+  gain 0.016

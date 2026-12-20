@@ -307,6 +307,69 @@ TEST_CASE("An engine line's mistakes are reported by line") {
     CHECK(p.recipe.voices[1].rough == kUnity / 5);
 }
 
+TEST_CASE("A soft bark's rise and a tracked filter are read; without them a voice is as before") {
+    // The warm engines (owner, 2026-12-20): `rise` on a bark, `track [POWER]` last on a filter.
+    const RecipeParse p = parse_recipe("sound 1\n"
+                                       "loop\n"
+                                       "length 1\n"
+                                       "voice noise\n"
+                                       "  bark 300 width 0.45 depth 0.85 rise 0.1\n"
+                                       "  filter lowpass 1200 track 0.35\n"
+                                       "  filter highpass 180 track\n"
+                                       "voice square\n"
+                                       "  pitch 300\n"
+                                       "  bark 150 rise 0.5 width 0.5\n"
+                                       "  filter lowpass 800 -> 400 over 0.5 track 2\n"
+                                       "  filter highpass 50 track 0.01\n");
+    REQUIRE(p.ok());
+    const RecipeVoice& a = p.recipe.voices[0];
+    CHECK(a.bark_rise == 6554); // 0.1 in Q16
+    CHECK(a.bark_width == 29491);
+    CHECK(a.lowpass.cutoff.from == 1'200'000);
+    CHECK(a.lowpass.track == 22938); // 0.35
+    CHECK(a.highpass.cutoff.from == 180'000);
+    CHECK(a.highpass.track == kUnity); // "track" alone: the pitch itself
+    const RecipeVoice& b = p.recipe.voices[1];
+    CHECK(b.bark_rise == kUnity / 2); // rise and width a whole cycle together: allowed
+    CHECK(b.lowpass.cutoff.from == 800'000);
+    CHECK(b.lowpass.cutoff.to == 400'000);
+    CHECK(b.lowpass.track == kMaxTrackPower);  // 2, the most
+    CHECK(b.highpass.track == kMinTrackPower); // 0.01, the least
+
+    const RecipeParse plain = parse_recipe("sound 1\nloop\nlength 1\nvoice noise\n"
+                                           "bark 300 width 0.4\nfilter lowpass 900\n");
+    REQUIRE(plain.ok());
+    CHECK(plain.recipe.voices[0].bark_rise == 0); // a sharp bark, as before
+    CHECK(plain.recipe.voices[0].lowpass.track == 0);
+}
+
+TEST_CASE("A soft bark's and a tracked filter's mistakes are reported by line") {
+    const RecipeParse p = parse_recipe("sound 1\n"                        // 1
+                                       "loop\n"                           // 2
+                                       "length 1\n"                       // 3
+                                       "voice noise\n"                    // 4
+                                       "  bark 300 rise 0\n"              // 5: from 0.01
+                                       "  bark 300 rise 1.5\n"            // 6: to 1
+                                       "  bark 300 width 0.8 rise 0.3\n"  // 7: past a cycle
+                                       "  bark 300 rise 0.1 rise 0.2\n"   // 8: twice
+                                       "  filter lowpass 600 track 0\n"   // 9: from 0.01
+                                       "  filter lowpass 600 track 2.5\n" // 10: to 2
+                                       "  filter lowpass track\n"         // 11: no cutoff
+                                       "  filter highpass 600 track 0.5 track\n"); // 12: twice
+    CHECK(has_error(p, 5, "rise is a share of its cycle, 0.01 to 1"));
+    CHECK(has_error(p, 6, "rise is a share of its cycle, 0.01 to 1"));
+    CHECK(has_error(p, 7, "a whole cycle at most"));
+    CHECK(has_error(p, 8, "twice"));
+    CHECK(has_error(p, 9, "track is a power of the voice's pitch, 0.01 to 2"));
+    CHECK(has_error(p, 10, "track is a power of the voice's pitch, 0.01 to 2"));
+    CHECK(has_error(p, 11, "cutoff"));
+    CHECK(has_error(p, 12, "slide is written")); // the first "track" is read as the cutoff's
+    CHECK(p.errors.size() == 8);
+    CHECK(p.recipe.voices[0].bark == 0);
+    CHECK_FALSE(p.recipe.voices[0].lowpass.on);
+    CHECK_FALSE(p.recipe.voices[0].highpass.on);
+}
+
 TEST_CASE("A recipe's kind line gives its type; without one it has none, and no sample changes") {
     // Each of the four, anywhere at the top level (#407, Type volumes); still sound format 1.
     const struct {

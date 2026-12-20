@@ -150,6 +150,16 @@ std::int64_t exp2_q16(std::int64_t y) noexcept {
     return shift < -62 ? 0 : static_cast<std::int64_t>(p >> static_cast<unsigned>(-shift));
 }
 
+// The S-curve 3t^2 - 2t^3 of t (Q16, 0 to 1), Q16: flat at both ends, so a swell made of it has no
+// corner where it starts, peaks or ends.
+constexpr std::int64_t smooth_q16(std::int64_t t) noexcept {
+    return (t * t * (3 * std::int64_t{kUnity} - 2 * t)) >> 32;
+}
+
+// The grid a tracked filter reads the voice's pitch ratio on (Q16: 1/1024), so a glide works its
+// power and sets the filter again only once the ratio has moved.
+constexpr std::int64_t kTrackGrid = 64;
+
 // A centred wave's value at `phase` (the square's is the voice's own, with its duty).
 std::int32_t wave_at(Wave w, std::uint32_t phase) noexcept {
     switch (w) {
@@ -467,23 +477,39 @@ std::int32_t ContinuousVoice::sample(VoiceState& s, std::int64_t pitch, std::int
     }
     s.begun = true;
 
+    // A tracked filter's cutoff follows the voice's own pitch ratio to its power, so a tone keeps
+    // its colour as the rpm moves (owner, 2026-12-20); an untracked one is as written.
+    const auto cutoff_at = [&](const RecipeFilter& f, int which) {
+        const std::int64_t written = slide_at(f.cutoff.from, f.cutoff.to, f.cutoff.over, t);
+        if (f.track == 0) {
+            return static_cast<std::int32_t>(written);
+        }
+        const std::int64_t on_grid = ratio - ratio % kTrackGrid;
+        auto& at = s.track_at[static_cast<std::size_t>(which)];
+        auto& by = s.track_by[static_cast<std::size_t>(which)];
+        if (on_grid != at) {
+            at = on_grid;
+            by = pow_q16(on_grid, f.track);
+        }
+        return static_cast<std::int32_t>(
+            std::clamp<std::int64_t>((written * by) >> 16, kMinCutoffMhz, kMaxCutoffMhz));
+    };
     if (v.lowpass.on) {
-        const auto c = static_cast<std::int32_t>(
-            slide_at(v.lowpass.cutoff.from, v.lowpass.cutoff.to, v.lowpass.cutoff.over, t));
+        const std::int32_t c = cutoff_at(v.lowpass, 0);
         if (c != s.lowpass.cutoff()) {
             s.lowpass.set_cutoff(c);
         }
         x = s.lowpass.low(x);
     }
     if (v.highpass.on) {
-        const auto c = static_cast<std::int32_t>(
-            slide_at(v.highpass.cutoff.from, v.highpass.cutoff.to, v.highpass.cutoff.over, t));
+        const std::int32_t c = cutoff_at(v.highpass, 1);
         if (c != s.highpass.cutoff()) {
             s.highpass.set_cutoff(c);
         }
         x = s.highpass.high(x);
     }
     std::int64_t shaped = (std::int64_t{x} * level) >> 16;
+    const bool soft_bark = v.bark != 0 && v.bark_rise != 0;
     if (v.bark != 0) {
         // The exhaust bark: a swell each cycle, full at its start and falling away (squared) over
         // its width, down by its depth. Its rate follows the engine's speed as the crank does.
@@ -496,9 +522,23 @@ std::int32_t ContinuousVoice::sample(VoiceState& s, std::int64_t pitch, std::int
         }
         const std::int64_t into = s.bark_phase >> 16u; // 0..65535
         std::int64_t swell = 0;
-        if (into < v.bark_width) {
-            const std::int64_t left = ((v.bark_width - into) << 16) / v.bark_width; // 1 to 0
-            swell = (left * left) >> 16;
+        if (!soft_bark) {
+            if (into < v.bark_width) {
+                const std::int64_t left = ((v.bark_width - into) << 16) / v.bark_width; // 1 to 0
+                swell = (left * left) >> 16;
+            }
+        } else {
+            // A soft bark (owner, 2026-12-20): an S-curve up over its rise, another down over its
+            // width, so it thumps rather than sizzles. Its roughness sets each swell's height, and
+            // the level between swells stays steady: a new stroke's level brings no edge either.
+            if (into < v.bark_rise) {
+                swell = smooth_q16((into << 16) / v.bark_rise);
+            } else if (into < v.bark_rise + v.bark_width) {
+                swell = smooth_q16(kUnity - (((into - v.bark_rise) << 16) / v.bark_width));
+            }
+            if (v.rough != 0) {
+                swell = (swell * s.rough_level) >> 16;
+            }
         }
         const std::int64_t bark = kUnity - v.bark_depth + ((v.bark_depth * swell) >> 16);
         shaped = (shaped * bark) >> 16;
@@ -512,7 +552,7 @@ std::int32_t ContinuousVoice::sample(VoiceState& s, std::int64_t pitch, std::int
                              (std::int64_t{v.rough} * (next_noise(s.rough_rng) + 32767)) / 65534);
         }
     }
-    if (v.rough != 0) {
+    if (v.rough != 0 && !soft_bark) {
         shaped = (shaped * s.rough_level) >> 16;
     }
     if (v.swell != 0) {

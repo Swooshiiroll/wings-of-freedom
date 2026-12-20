@@ -195,15 +195,15 @@ struct VoiceSeen {
     bool prop = false;
 };
 
-// The bark line's `width` and `depth` after its rate: `width SHARE depth SHARE`, either or both, in
-// either order. On a mistake, `why` says what's wrong.
+// The bark line's `width`, `depth` and `rise` after its rate: `width SHARE depth SHARE rise SHARE`,
+// any of them, in any order. On a mistake, `why` says what's wrong.
 bool read_bark_shape(const std::vector<std::string_view>& t, RecipeVoice& v, std::string& why) {
-    std::array<bool, 2> had{};
+    std::array<bool, 3> had{};
     for (std::size_t i = 2; i < t.size(); i += 2) {
-        constexpr std::array<const char*, 2> kWords{"width", "depth"};
+        constexpr std::array<const char*, 3> kWords{"width", "depth", "rise"};
         const auto which = word_index(kWords, t[i]);
         if (!which || i + 1 >= t.size()) {
-            why = "a bark is written like bark 300 width 0.4 depth 0.9";
+            why = "a bark is written like bark 300 width 0.4 depth 0.9 rise 0.1";
             return false;
         }
         if (had[*which]) {
@@ -211,13 +211,22 @@ bool read_bark_shape(const std::vector<std::string_view>& t, RecipeVoice& v, std
             return false;
         }
         had[*which] = true;
-        const auto s = *which == 0 ? read_share(t[i + 1], 50'000) : read_share(t[i + 1]);
+        const auto s = *which == 0   ? read_share(t[i + 1], 50'000)
+                       : *which == 1 ? read_share(t[i + 1])
+                                     : read_share(t[i + 1], 10'000);
         if (!s) {
-            why = *which == 0 ? "a bark's width is a share of its cycle, 0.05 to 1"
-                              : "a bark's depth is a share, 0 to 1";
+            why = *which == 0   ? "a bark's width is a share of its cycle, 0.05 to 1"
+                  : *which == 1 ? "a bark's depth is a share, 0 to 1"
+                                : "a bark's rise is a share of its cycle, 0.01 to 1";
             return false;
         }
-        (*which == 0 ? v.bark_width : v.bark_depth) = *s;
+        (*which == 0 ? v.bark_width : *which == 1 ? v.bark_depth : v.bark_rise) = *s;
+    }
+    // A soft bark rises, then falls, within its cycle: past it, the next stroke's rise would cut
+    // its fall off with an edge.
+    if (v.bark_rise != 0 && v.bark_rise + v.bark_width > kUnity) {
+        why = "a bark's rise and width together are a whole cycle at most";
+        return false;
     }
     return true;
 }
@@ -484,19 +493,34 @@ RecipeParse parse_recipe(std::string_view text) {
                 continue;
             }
             RecipeFilter& f = low ? v.lowpass : v.highpass;
+            // "track [POWER]" last: the cutoff follows the voice's pitch (owner, 2026-12-20).
+            std::size_t words = t.size();
+            std::optional<std::int32_t> track = 0;
+            if (words >= 4 && t[words - 1] == "track") {
+                track = kUnity;
+                words -= 1;
+            } else if (words >= 5 && t[words - 2] == "track") {
+                track = read_share(t[words - 1], 10'000, 2 * kMicro);
+                words -= 2;
+            }
+            const std::vector<std::string_view> cut(t.begin(),
+                                                    t.begin() + static_cast<std::ptrdiff_t>(words));
             std::string why;
-            const auto s = t.size() >= 3 ? read_slide(t, 2,
-                                                      SlideKind{10 * kMicro, 20'000 * kMicro,
-                                                                "a cutoff is in Hz, 10 to 20000"},
-                                                      why)
-                                         : std::nullopt;
+            const auto s = cut.size() >= 3 ? read_slide(cut, 2,
+                                                        SlideKind{10 * kMicro, 20'000 * kMicro,
+                                                                  "a cutoff is in Hz, 10 to 20000"},
+                                                        why)
+                                           : std::nullopt;
             if (f.on) {
                 fail(line_no, std::string("a voice has one ") + (low ? "lowpass" : "highpass"));
+            } else if (!track) {
+                fail(line_no, "a filter's track is a power of the voice's pitch, 0.01 to 2");
             } else if (!s) {
                 fail(line_no, why.empty() ? "a filter needs its cutoff in Hz" : why);
             } else {
                 f.on = true;
                 f.cutoff = *s;
+                f.track = *track;
             }
             continue;
         }
@@ -526,6 +550,7 @@ RecipeParse parse_recipe(std::string_view text) {
                 v.bark = mhz_of_micros(*hz);
                 v.bark_width = shaped.bark_width;
                 v.bark_depth = shaped.bark_depth;
+                v.bark_rise = shaped.bark_rise;
                 vs.bark = true;
             }
             continue;

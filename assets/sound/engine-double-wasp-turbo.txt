@@ -3,59 +3,59 @@ sound 1
 # P-47D. The R-2800's 405 Hz firing at 2,700 rpm (the -57 2,800) and its strong half-rate voice, but
 # its exhaust goes through the turbo in the fuselage: a softer, lower bark, and the turbo's whine
 # over it, rising faster than the crank as the boost builds. A 4-blade prop at 0.5 beats 90 Hz.
+# Warm (owner, 2026-12-20): rounded tones, a darker bark and a softer turbo, their filters
+# following the rpm (track), so it's as round at idle and cruise as at full throttle.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 highcut 10000               # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
 rpm 2700
 voice noise                 # the exhaust bark, muffled by the turbine
-  pitch 9000
-  bark 405 width 0.55 depth 0.35
+  pitch 3500
+  bark 405 width 0.55 depth 0.35 rise 0.15
   rough 0.2
-  filter lowpass 1600
-  filter highpass 110
-  swell 0.5
+  filter lowpass 700 track 0.35
+  filter highpass 110 track 0.35
+  swell 0.25
   envelope attack 0.3 release 0.4
-  gain 0.45
-voice square                # the eighteen cylinders firing, dulled
+  gain 0.365
+voice square                # the eighteen cylinders firing, dulled: rounded off at its pitch's 1.5
   pitch 405
   duty 0.3
-  filter lowpass 800
-  rough 0.1
+  filter lowpass 600 track 0.5
   envelope attack 0.3 release 0.4
-  gain 0.075
-voice square                # half the firing: one row, strong
+  gain 0.068
+voice sine                  # half the firing: one row, strong, a little uneven
   pitch 202.5
-  duty 0.35
-  filter lowpass 600
   rough 0.2
   envelope attack 0.3 release 0.4
-  gain 0.098
-voice triangle              # the prop: 4 blades at 0.5, 90 Hz, big
+  gain 0.151
+voice triangle              # the prop: 4 blades at 0.5, 90 Hz, big and round
   pitch 90
   prop 1
+  filter lowpass 225 track
   envelope attack 0.3 release 0.4
-  gain 0.045
+  gain 0.049
 voice sine                  # the crank's turn: a deep body
   pitch 45
   envelope attack 0.3 release 0.4
-  gain 0.034
+  gain 0.036
 voice sine                  # the turbo: its turbine spins up faster than the crank
   pitch 3600
   follow 2.2
   swell 3
   envelope attack 0.3 release 0.4
-  gain 0.053
-voice sine                  # its compressor, an interval above
+  gain 0.025
+voice sine                  # its compressor, an interval above, quieter
   pitch 5400
   follow 2.2
   swell 3
   envelope attack 0.3 release 0.4
-  gain 0.023
-voice noise                 # the air rushing through it
-  pitch 20000
-  bark 3600 width 0.5 depth 0.3
-  filter highpass 3200
+  gain 0.009
+voice noise                 # the air rushing through it: a soft, steady rush
+  pitch 7000
+  filter lowpass 2300 track 0.5
+  filter highpass 850 track 0.5
   swell 3
   envelope attack 0.3 release 0.4
-  gain 0.038
+  gain 0.030
