@@ -46,7 +46,7 @@ struct AltimeterAngles {
 // wide at the ends, stopping there (160,000 ft/min or 800 m/s).
 [[nodiscard]] float climb_angle(float vz_u_s, UnitSystem units) noexcept;
 [[nodiscard]] float pitch_gauge_angle(float pitch_deg) noexcept; // level at 3 o'clock
-// The engine recipes' rpm (the fallback sounds, core/sound_space.hpp): 500 at idle, the throttle
+// The engine recipes' rpm (their sound's pitch, core/sound_space.hpp): 500 at idle, the throttle
 // taking it to 3,000, 0 with the engine out. The tachometer no longer reads it (tach_angle).
 inline constexpr float kIdleRpm = 500.0f;
 [[nodiscard]] float engine_rpm(float throttle, bool running) noexcept;

@@ -25,7 +25,9 @@ enum class PropKind : std::uint8_t {
 
 // Each plane's (owner, 2026-12-20, decided 4 and 28): fixed for the P-12E, P-26A, He 51B, Ar 65E,
 // Bf 109B, Fury I, Gladiator I, Gauntlet II, Heyford, Do 23G and B-6A; constant-speed for the rest
-// (the game's Hurricane I and Spitfire I are the 1940 Rotol standard on every step).
+// (the game's Hurricane I and Spitfire I are the 1940 Rotol standard on every step). The F-22A
+// falls in the rest for now: its tachometer is the jet panel's throttle bar, and step 4 gives it
+// a kind of its own, with spool lag, before its sound reads the revs.
 [[nodiscard]] PropKind prop_kind(PlaneId plane) noexcept;
 
 // (Start) values, tuning.txt's revs.*.

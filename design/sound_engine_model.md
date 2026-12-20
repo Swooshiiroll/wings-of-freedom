@@ -413,7 +413,10 @@ so the sound follows from the data, with a few tuned numbers per variant fitted 
     109B-1, Fury I, Gladiator I, Gauntlet II, the early Hurricane I and Spitfire I, the Heyford, the
     Do 23G and the B-6A. The rpm follows the throttle (idle to rated), the load with it, and it
     also **rises with airspeed in a dive and falls in a climb**, as a windmilling fixed prop does
-    (decided 27). Start value, tuned by ear.
+    (decided 27). Start value, tuned by ear. The game's Hurricane I and Spitfire I are the 1940
+    constant-speed standard on every step (`design/planes/hurricane1.md`, `spitfire1.md`), so no
+    early fixed or two-pitch one is in the game and both stay constant-speed (told to the owner
+    2026-12-20).
 - **One rpm for the sound and the rev counter** (decided 26): the rpm and load come from a shared,
   pure model in `src/core` (the main session's: flight and dashboard), stepped each tick per
   engine from what each plane's state already carries (throttle, running, airspeed, climb or
@@ -702,11 +705,20 @@ Each step a test build the owner can listen to.
 3. **Position:** the patterns and outlet delays; the sheet renders a flyby (ahead, abeam, behind,
    with Doppler) and the own-engine cockpit. **Hear:** a Spitfire flying past; your own engine
    from the cockpit.
-4. **In the game:** the engine pool in the mixer (audio-thread rules), the variant id, prop
-   diameter and prop kind in the game's table, the
+4. **In the game:** the engine pool in the mixer (audio-thread rules), the variant id and prop
+   diameter in the game's table (the prop kind is `prop_kind`, `core/engine_revs.hpp`), the
    spec files' parsing, logging and reload, the recipe fallback, Sound Mode, twins; the sound
    board's reference playback (local builds only, decided 20). **Hear:** the Merlins in flight,
-   and on the board beside their recordings.
+   and on the board beside their recordings. The sound is fed from `EngineRevs` (decided 26),
+   which settles here:
+   - **Idle:** each engine's own idle share (its spec file's `rpm idle` over rated) goes into
+     `RevsInput`, with `revs.idle_share` the fallback, so the needle and the sound idle together.
+   - **The jet** gets its own kind in `prop_kind`, with spool lag (decided 13), not a governor.
+   - **Running** means the same for both: whether an engine sounds after a landing or a crash
+     (`engine_listen` hears only flying planes) goes for the tachometer too.
+   - The comments that call the recipes' pitch "the rev counter's 500-3000 rpm"
+     (`sound_recipe.hpp`, `sound_space.hpp`, `design/sound.md`, `sound_engines.md`) become "the
+     throttle's 500-3000 line (`engine_rpm`)".
 5. **The other V12s:** Kestrel, Allison (three), DB 600/601/605/603, Jumo (three), BMW VI; each
    once its exhaust layout is confirmed (decided 6), the Allisons with their whines.
 6. **The radials:** Mercury, Wasp, Cyclone (two), Twin Wasp (two), Double Wasp (two), Hercules
@@ -717,8 +729,9 @@ Each step a test build the owner can listen to.
    Whines are added engine by engine as their vane counts are found.
 
 **Beside steps 1-3, the main session** builds the shared rpm model and the tachometer (decided 26-29):
-the prop kind per plane and step, the model in `src/core` with its tests and tuning keys, the
-tachometer and needle wag reading it, and the engine sound fed from it in step 4. **See:** the
+the prop kind per plane (`prop_kind`; no plane changes kind between steps), the model in
+`src/core/engine_revs` with its tests and tuning keys (`revs.*`), and the tachometer and needle
+wag reading it; the engine sound is fed from it in step 4. **See:** the
 needle settling near rated as you open up, a fixed-prop plane revving in a dive. Its files don't
 overlap `wof-sound`'s, so the two run side by side.
 

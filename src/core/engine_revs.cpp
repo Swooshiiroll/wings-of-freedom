@@ -57,7 +57,10 @@ float revs_aim(const RevsInput& in, bool running, const RevsParams& p) noexcept 
         const float aim = idle + (1.0f - idle) * throttle + wind;
         return std::clamp(aim, idle, std::max(1.0f, p.fixed_most));
     }
-    const float open = p.govern_from > 0.0f ? std::min(1.0f, throttle / p.govern_from) : 1.0f;
+    // Governed from govern_from up; at 0, from any opening. Closed, it idles either way.
+    const float open = p.govern_from > 0.0f ? std::min(1.0f, throttle / p.govern_from)
+                       : throttle > 0.0f    ? 1.0f
+                                            : 0.0f;
     const float span = std::max(1.0f, in.dive_u_s - level);
     const float dive = std::clamp((in.speed_u_s - level) / span, 0.0f, 1.0f);
     return idle + (1.0f - idle) * open + std::max(0.0f, p.overspeed) * dive * open;

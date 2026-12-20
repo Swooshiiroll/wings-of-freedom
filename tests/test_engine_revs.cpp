@@ -64,6 +64,32 @@ TEST_CASE("Revs: a constant-speed prop holds rated once the throttle opens, and 
     CHECK(aim(0.0f, 160.0f) == doctest::Approx(p.idle_share));
 }
 
+TEST_CASE("Revs: odd numbers stay sane") {
+    // govern_from 0: governed from any opening, but still idling when closed.
+    RevsParams at_once;
+    at_once.govern_from = 0.0f;
+    CHECK(revs_aim(flying(PropKind::ConstantSpeed, 0.0f, 80.0f), true, at_once) ==
+          doctest::Approx(at_once.idle_share));
+    CHECK(revs_aim(flying(PropKind::ConstantSpeed, 0.01f, 80.0f), true, at_once) ==
+          doctest::Approx(1.0f));
+    const RevsParams p;
+    // A dive limit at or below the level top speed: no overspeed below it, and no division by 0.
+    RevsInput flat = flying(PropKind::ConstantSpeed, 1.0f, 100.0f);
+    flat.dive_u_s = 90.0f;
+    CHECK(revs_aim(flat, true, p) == doctest::Approx(1.0f));
+    flat.speed_u_s = 100.5f;
+    CHECK(revs_aim(flat, true, p) == doctest::Approx(1.0f + 0.5f * p.overspeed));
+    // No top speed (a plane with no flight numbers): taken as 1 u/s, finite either way.
+    RevsInput none = flying(PropKind::Fixed, 1.0f, 0.0f);
+    none.level_u_s = 0.0f;
+    CHECK(revs_aim(none, true, p) == doctest::Approx(1.0f - p.fixed_wind));
+    none.prop = PropKind::ConstantSpeed;
+    CHECK(revs_aim(none, true, p) == doctest::Approx(1.0f));
+    // Flying backwards (never in flight; a sheet's posed plane might): a fixed prop idles.
+    RevsInput back = flying(PropKind::Fixed, 0.0f, -50.0f);
+    CHECK(revs_aim(back, true, p) == doctest::Approx(p.idle_share));
+}
+
 TEST_CASE("Revs: a fixed prop follows the throttle and the airspeed, revving in a dive") {
     const RevsParams p;
     const auto aim = [&](float throttle, float speed) {
@@ -181,4 +207,12 @@ TEST_CASE("Revs: what a plane's state gives them") {
     CHECK(both.prop == PropKind::ConstantSpeed);
     CHECK(both.running[0]);
     CHECK(both.running[1]);
+    twin.damage.engine2 = 0.0f; // the right engine shot out
+    const RevsInput one = revs_input(twin, plane_of(rules, twin));
+    CHECK(one.running[0]);
+    CHECK_FALSE(one.running[1]);
+    twin.engine_on = false; // both switched off
+    const RevsInput off = revs_input(twin, plane_of(rules, twin));
+    CHECK_FALSE(off.running[0]);
+    CHECK_FALSE(off.running[1]);
 }
