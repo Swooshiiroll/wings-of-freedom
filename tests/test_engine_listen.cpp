@@ -1578,6 +1578,45 @@ TEST_CASE("Overrun: none in level flight at any throttle, none at kOverrunThrott
     }
 }
 
+TEST_CASE("Overrun: a plane's is the whole sum's exactly, though one slow enough is given 0 before "
+          "its level speed is looked for") {
+    // body_overrun's early-out (the review of C's fixes): no faster than the stall's margin plus
+    // kOverrunFrom of its top speed, it can't be past where overrun_of's dive starts.
+    const Rules rules;
+    for (int type = 0; type < kPlaneTypes; ++type) {
+        CAPTURE(type);
+        Body b = flying(static_cast<PlaneId>(type), 0.0f, 0.0f, 100.0f, 0.0f, 0.0f);
+        const PlaneRules& plane = plane_of(rules, b);
+        const FlightParams& f = plane.flight;
+        const Aero a = aero_now(b, plane, handling_of(b, plane.damage));
+        const float early = stall_speed_at(f, 0.0f) + f.stall_margin_u_s +
+                            kOverrunFrom * f.max_level_u_s; // about where it ends
+        for (const float t : {0.0f, 0.1f, 0.2f, 0.29f}) {
+            CAPTURE(t);
+            b.throttle = t;
+            const float level = level_speed_u_s(a, f, t);
+            const auto same = [&](float v) {
+                CAPTURE(v);
+                b.speed_u_s = v;
+                CHECK(body_overrun(b, rules) == overrun_of(t, v, level, f));
+            };
+            for (float v = 0.0f; v <= 1.1f * f.dive_limit_u_s; v += 2.0f) {
+                same(v);
+            }
+            // Each side of the early-out's edge and of the dive's start, a float step apart.
+            for (const float edge : {early, level + kOverrunFrom * f.max_level_u_s}) {
+                float v = edge;
+                for (int k = 0; k < 4; ++k) {
+                    v = std::nextafter(v, 0.0f);
+                }
+                for (int k = 0; k < 8; ++k, v = std::nextafter(v, 1e9f)) {
+                    same(v);
+                }
+            }
+        }
+    }
+}
+
 TEST_CASE("Model: a dive with the throttle back sends each running engine's overrun; none level, "
           "at full throttle, or from a dead engine") {
     Rig rig;
@@ -1638,8 +1677,8 @@ TEST_CASE("Model: each engine plays at sound.engine_highcut's scale (decided 50)
     CHECK(rig.of(0).model[0].highcut == highcut_q16(0.5f));
 }
 
-TEST_CASE("Model: a Start that came to nothing (its bank not handed over yet) is started again "
-          "next frame, never left silent") {
+TEST_CASE("Model: a Start the front end had no voice for (its bank not handed over yet) is "
+          "started again next frame") {
     Rig rig;
     on_model(rig, {EngineFamily::Merlin2Stage});
     rig.bodies = {flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f)};

@@ -10,3 +10,5 @@ name MERLIN
 # than a single stub, so it rings lower.
 outlets pairs 3 side spacing 0.3 from 0.65 height 0.3
 stub 0.22 q 1.5 level -2
+# Its own high-cut (decided 52), the two-stage's for now: sound.engine_highcut scales it.
+highcut 20000

@@ -132,21 +132,42 @@ bool EngineRecipes::on_model(const EngineSound& e) const noexcept {
     return i < model.size() && model[i] && e.rpm > 0 && e.family != EngineFamily::Jet;
 }
 
+namespace {
+
+// Where level_speed_u_s looks: from the dive limit (top) down to the stall's margin (hold), in
+// kLevelSteps.
+constexpr int kLevelSteps = 128;
+struct LevelSearch {
+    float hold;
+    float top;
+    float step;
+};
+LevelSearch level_search(const FlightParams& f) noexcept {
+    const float hold = stall_speed_at(f, 0.0f) + f.stall_margin_u_s;
+    const float top = std::max(hold, f.dive_limit_u_s);
+    return {hold, top, (top - hold) / kLevelSteps};
+}
+
+// The least level_speed_u_s can give for `f` at any throttle: the stall's margin, or its last look
+// should the float steps end a hair under it.
+float least_level_u_s(const LevelSearch& s) noexcept {
+    return std::min(s.hold, s.top - s.step * static_cast<float>(kLevelSteps));
+}
+
+} // namespace
+
 float level_speed_u_s(const Aero& a, const FlightParams& f, float throttle) noexcept {
     const float t = std::clamp(throttle, 0.0f, 1.0f);
     // What's left of the thrust over the drag, level, at a speed: it holds that speed at 0.
     const auto spare = [&](float v) { return thrust(a, v, t) - drag(a, f, v); };
-    const float hold = stall_speed_at(f, 0.0f) + f.stall_margin_u_s;
-    const float top = std::max(hold, f.dive_limit_u_s);
+    const auto [hold, top, step] = level_search(f);
     if (spare(top) >= 0.0f) {
         return top;
     }
     // Slowing from above, it settles where the spare first reaches 0: the fastest speed where
     // the thrust meets the drag. Looked for from the dive limit down, then pinned between.
-    constexpr int kSteps = 128;
-    const float step = (top - hold) / kSteps;
     float hi = top;
-    for (int i = 1; i <= kSteps; ++i) {
+    for (int i = 1; i <= kLevelSteps; ++i) {
         const float v = top - step * static_cast<float>(i);
         if (spare(v) >= 0.0f) {
             float lo = v;
@@ -180,6 +201,13 @@ float body_overrun(const Body& b, const Rules& rules) noexcept {
     // As the flight model flies it now (core/world.cpp, step): its own rules, a damaged engine's
     // lower power.
     const PlaneRules& plane = plane_of(rules, b);
+    // No faster than the least level speed it could have (at any throttle and power) plus
+    // kOverrunFrom of its top speed: overrun_of's dive starts above that, so it's 0 as the whole
+    // sum would give (the same float steps), with its level speed not looked for.
+    if (b.speed_u_s <=
+        least_level_u_s(level_search(plane.flight)) + kOverrunFrom * plane.flight.max_level_u_s) {
+        return 0.0f;
+    }
     const Aero a = aero_now(b, plane, handling_of(b, plane.damage));
     return overrun_of(b.throttle, b.speed_u_s, level_speed_u_s(a, plane.flight, b.throttle),
                       plane.flight);

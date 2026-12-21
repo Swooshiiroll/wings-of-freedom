@@ -145,7 +145,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.sim_own_engine` | 1 | Your own engine in SIMULATION: loud and close (0 dB, 8 dB over `own_engine`; 0 to 2) |
     | `sound.sim_own_canopy_hz` | 2000 | Your own engine in SIMULATION through a closed canopy (format 58, owner 2026-12-19): a low-pass at this cutoff with no loss, lighter than the outside's (100 to 20000 Hz) |
     | `sound.sim_own_open_cockpit_hz` | 4500 | ... through an open cockpit: lighter still, its bark getting through (100 to 20000 Hz) |
-    | `sound.engine_highcut` | 1 | Every engine's high-cut together (format 58, owner 2026-12-19; Engine high-cut): each engine recipe's `highcut` times this. 2 is an octave brighter, 0.5 an octave duller (0.125 to 8; no cut goes past 20,000 Hz, so 8 is about as with none) |
+    | `sound.engine_highcut` | 1 | Every engine's high-cut together (format 58, owner 2026-12-19; Engine high-cut): each engine recipe's `highcut` and each engine spec's `highcut` (#419, decided 50 and 52) times this. 2 is an octave brighter, 0.5 an octave duller (0.125 to 8; no cut goes past 20,000 Hz, so 8 is about as with none) |
     | `sound.engine_voices` | 8 | Other planes' engines heard at once, the nearest first, with your own on top (0 to 32; #407) |
 
     The voice caps are read when the audio device opens: a change to them is heard after a
@@ -314,8 +314,10 @@ clean ones barely touched.
   spec plays through its own `highcut` line (not its recipe's) times `sound.engine_highcut`, held
   to 10 Hz-20,000 Hz, two low-passes in a row, gliding over 480 samples when the key moves (each
   engine's `EngineInputs::highcut`, sent once when it changes); a spec with no `highcut` line cuts
-  nothing whatever the key, as a recipe with none. None of the six shipped specs has one yet, so
-  the key leaves the model's families as they are for now.
+  nothing whatever the key, as a recipe with none. Each of the six shipped specs has
+  `highcut 20000` of its own (decided 52; a test checks, as for the recipes), so the key scales
+  every family on the model too, and at its default of 1 their loudness and brightness are as
+  before (design/sound_engine_model.md, Decided 47-50, as built).
 - **Under the muffles:** the canopy's and the open cockpit's (the outside's, and your engine's own
   in SIMULATION), the board's M and damage's (#410) are the mixer's, after the synth: they stack
   on the high-cut as they are, in both Sound Modes. Only the mixer's muffles stack with each other

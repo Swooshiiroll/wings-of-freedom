@@ -28,3 +28,6 @@ afterfire 0.3
 # Its cooling fan: 12 blades at 1.72 x crank [17] (929 Hz at 2,700 rpm), a soft hum under the
 # exhaust, its level at rated rpm.
 fan 12 1.72 level -20
+# Its high-cut, at the top (decided 52): the tuning's sound.engine_highcut scales it as every engine
+# recipe's; at the key's default of 1 its loudness and brightness stay as they were.
+highcut 20000

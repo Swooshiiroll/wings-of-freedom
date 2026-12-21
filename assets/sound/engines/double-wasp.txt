@@ -22,3 +22,6 @@ jitter 0.12 timing 0.1 wander 0.008 1.2
 # The rows' alternate firings a little apart in size: a half-rate voice under the eighteen's.
 trim 1.5 -1.5 1.5 -1.5 1.5 -1.5 1.5 -1.5 1.5 -1.5 1.5 -1.5 1.5 -1.5 1.5 -1.5 1.5 -1.5
 afterfire 0.5
+# Its high-cut, at the top (decided 52): the tuning's sound.engine_highcut scales it as every engine
+# recipe's; at the key's default of 1 its loudness and brightness stay as they were.
+highcut 20000

@@ -695,3 +695,33 @@ TEST_CASE("Every shipped engine spec is a family's, and reads cleanly; the first
     CHECK(turbo.event_cylinders == wasp.event_cylinders); // the Double Wasp's order
     CHECK(turbo.turbo_mhz > 0);
 }
+
+TEST_CASE("Every shipped engine spec has a highcut line of its own, as every engine recipe has "
+          "(decided 52)") {
+    // So sound.engine_highcut scales each family's top as it does each recipe's (decided 50): a
+    // spec with none would cut nothing whatever the key (the format still takes one without, a
+    // custom/ file's). Its own line, not only its like's, so each family's cut is set in its file.
+    const std::filesystem::path folder =
+        std::filesystem::path(WOF_ASSETS_DIR) / "sound" / "engines";
+    int read = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+        const std::string id = entry.path().stem().string();
+        CAPTURE(id);
+        const std::optional<std::string> text = shipped(id);
+        REQUIRE(text.has_value());
+        bool own = false;
+        std::istringstream lines(*text);
+        for (std::string line; std::getline(lines, line);) {
+            std::istringstream words(line.substr(0, line.find('#')));
+            std::string key;
+            own = own || (words >> key && key == "highcut");
+        }
+        CHECK(own);
+        const EngineSpecParse p = parse_engine_spec(*text, shipped);
+        REQUIRE(p.ok());
+        CHECK(p.spec.highcut_mhz >= 4'000'000); // a cut, never a muffle (as the recipes')
+        CHECK(p.spec.highcut_mhz <= 20'000'000);
+        ++read;
+    }
+    CHECK(read >= 6);
+}

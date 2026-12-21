@@ -738,7 +738,9 @@ TEST_CASE("The high-cut is the spec's times sound.engine_highcut, gliding there,
     EngineInputs most = in;
     most.highcut = kMaxHighcutScale;
     CHECK(render_engine(b, 3, in, kRate / 4) == render_engine(b, 3, most, kRate / 4));
-    // Changed while it plays, it glides: no step where it changes.
+    // Changed while it plays, it gets there: from a quarter of a second after the change, more than
+    // 6 dB down at 5 kHz. Only where it ends is checked here; the way there is the synth's Glide (a
+    // recipe's high-cut's too), whose glide test_synth.cpp checks.
     EngineInputs from = inputs(3000, 1.0, 150);
     EngineInputs to = from;
     to.highcut = kUnity / 2;
@@ -1003,6 +1005,11 @@ TEST_CASE("The model gives the same samples on every compiler (golden hashes)") 
     //   families, each at its plane's row (merlin-iii and merlin-66 went).
     // - the review of build plan B (headroom): the whole engine 1 dB down (kEngineGain 15,500 to
     //   13,815) and the afterfire's pops half the size (kPopGain 3 to 1.5), every hash.
+    // - decided 52: each shipped spec gained `highcut 20000`, so its engine now plays through the
+    //   high-cut's two low-passes at 20 kHz (the key's default): the eighteen family hashes moved
+    //   in their last bits (the cut near 20 kHz and the two filters' rounding, under -90 dBFS).
+    //   The sheet's peaks and RMS are as they were to 0.1 dB. The test spec's (its own `highcut
+    //   6000`) didn't move.
     // The test spec with every line, through a chop at half a second.
     {
         const EngineBuild b = build_engine(spec_of(kEvery), kSpitfireIX);
@@ -1013,12 +1020,12 @@ TEST_CASE("The model gives the same samples on every compiler (golden hashes)") 
     }
     // The shipped families at idle, half throttle and full (the sheet's conditions), a second each.
     const std::uint64_t hashes[][3] = {
-        {2844492316116216184ull, 13948524382298939483ull, 6502909290773112453ull},   // merlin
-        {3481511675659078782ull, 11786775064021392719ull, 12185480822225165978ull},  // 2stage
-        {4128828346887518838ull, 8208894924575237215ull, 13775499438381996219ull},   // db60x
-        {15538695241109696214ull, 10143262722253298749ull, 16480191818231059565ull}, // bmw801
-        {9398425952269818518ull, 4317828807741920181ull, 17128813155933867965ull},   // double-wasp
-        {6441178324829036422ull, 2605813896004146111ull, 5183958971110508653ull},    // its turbo
+        {8422765125893182382ull, 8301176635588382109ull, 16062222870649249249ull},  // merlin
+        {18371262136550998329ull, 4313190573225137335ull, 15986779436085476267ull}, // 2stage
+        {16805139228734787379ull, 9953142637113429553ull, 1902923564899473085ull},  // db60x
+        {5329665171598986678ull, 13821176322641921073ull, 1559854360893834137ull},  // bmw801
+        {9003078821394796781ull, 9407238188681815845ull, 13091165963175272618ull},  // double-wasp
+        {2770697808253965929ull, 7951974641320833602ull, 2510504114394016211ull},   // its turbo
     };
     for (std::size_t f = 0; f < std::size(kFamilies); ++f) {
         const Family& family = kFamilies[f];

@@ -153,8 +153,9 @@ class Audio {
 
     // Once a frame on the main thread: hands the audio thread the library's sounds afresh when
     // they've changed (a new bank), frees the banks it's done with, and sends what's waiting. A
-    // new bank waits while kRetiring old ones are still out (their last voices playing), so the
-    // latest handed over can be an older library's for a while (has_version).
+    // new bank waits while kRetiring (8) banks are out, the latest and 7 old ones (their last
+    // voices playing), so the latest handed over can be an older library's for a while
+    // (has_version).
     void update(const SoundLibrary& library);
     // Whether the latest bank handed over was made from the library at `version`
     // (SoundLibrary::version): what starts from now on plays that library's recipes and engine

@@ -667,6 +667,10 @@ The F119 (two-spool afterburning turbofan, bypass 0.30, counter-rotating spools 
     stretched pulse filling the table in the spec's proportion, the quieter idle (decided 39), and
     new files and rows. clang (Windows, against the MSVC library) gives all nineteen
     alike; CI's GCC `check` is the proof.
+  - **Since decided 52:** the eighteen family hashes moved again in their last bits, each spec's
+    new `highcut 20000` (the key's default) putting its engine through the two low-passes; the
+    test spec's (already `highcut 6000`) didn't. (The headroom change of the review of build plan
+    B had moved all nineteen before.)
 
 ## The spec files
 
@@ -776,7 +780,8 @@ What the build of step 2 settled where the plan above left it open. The code: `c
     of a firing interval, wander 0-0.1 of the rpm at 0.1-5 Hz; each a standard deviation).
   - `trim DB ...` (-12 to 12): one per event **in firing order**, as the comb is fitted.
   - `afterfire SIZE [rate N] [for S]` (0-1; 1-20 pops a second, default 4; 0.2-5 s, default 1.5).
-  - `highcut HZ` (100-20,000; none by default).
+  - `highcut HZ` (100-20,000; none by default, so nothing is cut). Every shipped spec has one of
+    its own (decided 52; a test checks, as for the recipes).
   - `valves`, `gear` and `cockpit` are refused as not built yet, naming the step that brings each
     (`cockpit` build plan D). Step 2 refused `fan`, `turbo` and `pipe` too; build plan B built
     them.
@@ -1183,6 +1188,16 @@ headroom change: each family is about 1 dB quieter now.)
   rpm the engine turns at: the revs follow the throttle (decided 30), so a dive with it shut turns
   at idle, where C's "not near idle" kept every pop out. A chop's pops are as they were (not near
   idle, at their rate for half their time then fading), and a stopped engine pops nothing.
+  `body_overrun` gives 0 before it looks for the level speed when the plane is no faster than the
+  least level speed it can have (the stall's margin, or the search's last step should float
+  rounding end it a hair under) plus `kOverrunFrom` of its top speed: the dive's share is 0 there
+  by the same float steps (the review of C's fixes). The same result at every speed, a test
+  checks, for less work at a slow plane.
+- **Overrun from cruise (decided 51): kept.** No plane holds level flight with the throttle shut,
+  so closing it at speed in level flight pops while the plane slows, more in a dive. The review's
+  figures, flown in the flight model: a Spitfire IX closing the throttle at its top speed in level
+  flight pops for about 19 s, a P-47D for about 30 s; a turn-fighter AI pulling its throttle to 0
+  pops too.
 - **The board at flying speed (decided 49).** The model's airspeed on the board is
   `level_speed_u_s` for that plane at that engine step (`fit_plane`) at the board's throttle, in
   m/s as the game gives it (`airspeed_m_s`): the speed it flies level at, so no overrun. Its rpm
@@ -1195,18 +1210,35 @@ headroom change: each family is about 1 dB quieter now.)
   a spec with a `highcut` line plays at that cutoff times the key's scale (`highcut_q16`, 1/8 to
   8), held to 10 Hz-20 kHz, two low-passes in a row, the scale gliding over 480 samples (10 ms)
   when the key moves; a spec with no `highcut` line cuts nothing, whatever the key, as a recipe
-  with none. At a scale of 1 nothing changes (the golden hashes hold). None of the six shipped
-  specs has a `highcut` line, so the key moves none of them yet (an open question). The board's
-  panel shows it as for a recipe: `HIGH CUT 6000 HZ (ITS SPEC)`, `HIGH CUT 6000 HZ X0.50: 3000 HZ`,
-  or `NO HIGH CUT (ITS SPEC)`.
+  with none. The board's panel shows it as for a recipe: `HIGH CUT 20000 HZ (ITS SPEC)`,
+  `HIGH CUT 20000 HZ X0.50: 10000 HZ`, or (a `custom/` spec with none) `NO HIGH CUT (ITS SPEC)`.
+- **The six specs' `highcut 20000` (decided 52).** Each shipped spec has a `highcut 20000` line of
+  its own (the two `like` children too, so each family's cut is set in its file), so the key
+  scales every family as it does every recipe: 0.5 cuts at 10 kHz, 0.125 at 2.5 kHz; above 1
+  nothing more, as no cut goes past 20 kHz. A shipped spec without the line fails a test, as an
+  engine recipe without one does. At the key's default of 1 the sheet's figures are as they were:
+  every peak and RMS within 0.1 dB, and every above-2 kHz share within 0.1 dB but one, the P-47's
+  idle (-50.7 to -49.7 dB of the whole), whose top already sat at the 16-bit floor (about -95
+  dBFS) and gained the two filters' own rounding. That rounding shows above 4 kHz in the quiet
+  renders too, all near -100 dBFS (the idles up to 0.4 dB, the P-47's half 1.1 dB and idle 2.8
+  dB); at full power the 20 kHz band falls 2-3 dB (16 kHz's up to 1 dB), 70 dB or more under the
+  whole. The headroom and guard tests pass as before; the eighteen family golden hashes moved
+  (their last bits), the test spec's didn't. The two low-passes cost about 0.04% of a core an
+  engine: the model's renders 0.25-0.31% (were 0.21-0.29%), the sheet's busiest 2.8% with single
+  engines and 5.3% with twins (were 2.4% and 4.6%).
 - **A spec or family put on the model while its bank waits** (the review of C, 1). `Audio::update`
-  hands a new bank over only while fewer than 8 old ones wait to be freed, so a library read again
-  could be ahead of the bank the audio plays. `game/engine_sounds` now reads the library's recipes
-  and specs only once the bank made from that version is handed over (`Audio::has_version`), so a
+  makes a new bank only while fewer than 8 banks are out, the one the audio plays counted: it waits
+  while that one and 7 old ones (their last voices playing) are, so a library read again could be
+  ahead of the bank the audio plays. `game/engine_sounds` now reads the library's recipes and
+  specs only once the bank made from that version is handed over (`Audio::has_version`), so a
   family goes onto the model, or a changed spec starts its engines again, only with its build there
-  to start them on. A Start that still comes to nothing (no voice) lets its slot go
-  (`EngineListen::forget`), and the next frame starts it again: no engine is left silent. The board
-  waits the same way before starting a playing loop again on a changed library.
+  to start them on. A Start the front end has no voice for (no handle, or the bank without the
+  family's build) lets its slot go (`EngineListen::forget`), and the next frame starts it again. A
+  Start the audio thread refuses (the mixer's: the effects bus full of louder voices, or every
+  engine-model voice in use with none fading out) has its voice on the main thread, so it isn't
+  started again: that engine stays silent while it's heard, as it always has on a recipe (the
+  review of C's fixes). The board waits the same way before starting a playing loop again on a
+  changed library.
 - **The mixer** (the review of C, 4): `play_engine` checks it can have a voice before taking a
   fading voice's engines, so one that can't start ends nothing.
 - **A stopped engine's pulse** (the review of C, 4): while nothing fires, its pulse table isn't

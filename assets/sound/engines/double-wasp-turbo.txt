@@ -9,3 +9,5 @@ name DOUBLE WASP TURBO
 turbo muffle 700 level -2
 # The turbine takes the fuel's last burn too: fewer pops.
 afterfire 0.25
+# Its own high-cut (decided 52), the Double Wasp's for now: sound.engine_highcut scales it.
+highcut 20000

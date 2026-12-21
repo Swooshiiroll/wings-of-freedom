@@ -279,8 +279,11 @@ class EngineListen {
     void stop_all(std::vector<EngineAction>& out);
     // A Start the front end couldn't carry out (no voice came of it: game/audio's start_engine
     // before its bank has the family's build, or every handle out): `slot` is let go with no Stop,
-    // so the next plan starts it again if its plane is still heard. A heard engine is never left
-    // silent for good.
+    // so the next plan starts it again if its plane is still heard. A Start the audio thread
+    // refuses (the mixer's: the effects bus full of louder voices, or every engine-model voice in
+    // use with none fading out) has a valid voice on the main thread, so nothing calls this and
+    // it isn't started again: that engine stays silent while it's heard, as it always has on a
+    // recipe.
     void forget(int slot) noexcept;
 
     [[nodiscard]] std::span<const Voice> voices() const noexcept { return voices_; }

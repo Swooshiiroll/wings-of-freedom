@@ -24,3 +24,6 @@ jitter 0.15 timing 0.13 wander 0.011 1.5
 # The half-turn lope (three firings, one weaker), as the V12 recordings show.
 trim 2 -5 2 2 -5 2 2 -5 2 2 -5 2
 afterfire 0.5
+# Its high-cut, at the top (decided 52): the tuning's sound.engine_highcut scales it as every engine
+# recipe's; at the key's default of 1 its loudness and brightness stay as they were.
+highcut 20000

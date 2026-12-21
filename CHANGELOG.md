@@ -98,7 +98,7 @@ them under its version (see CLAUDE.md, "Releasing").
   speed over the flight model's level speed); the Mosquito keeps its shrouds; the model obeys
   `sound.engine_highcut`; the sound board plays the model as the chosen plane at its level
   speed. Peaks held to -6 dBFS (the pops halved); the loudness and brightness guards are tests;
-  a busy scene costs about 2.5% of a core (4.6% all twins).
+  a busy scene costs about 2.8% of a core (5.3% all twins).
 
 ## [0.1.1] - 2026-12-19
 
