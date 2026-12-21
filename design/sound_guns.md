@@ -340,17 +340,29 @@ Q16 multiplies, the sine table, xorshift noise and the synth's `Svf`.
     All est., by ear.
   - **Outside** (others' guns): the report only, with a trace of mechanism for close passes.
 - **Before a mix's dB apply, each part (report, mechanism, thump) is brought to its level** in
-  one of two ways (decided 30). The owner picks by ear; the choice is one line, the default of
-  `GunSoundParams::lead` in `core/gun_model.hpp`.
-  - **Crack-led** (`GunLead::Crack`, the default for now): each part by its energy (its RMS over
-    10 ms). The report carries the most energy and the thump sits under it, as loud as the mix's
-    dB say. In the close mix, the report's energy is about 5 dB over the rest's.
-  - **Thump-led** (`GunLead::Thump`): each part by its peak, and the thump 3 dB more. By peak
-    alone the long thump only drew level with the report's energy, since the report's body gives
-    it energy for its peak. With the 3 dB it carries 2-3 dB more energy than the report, and the
-    report's peak still stands about 3 dB over the rest of the close mix: the crack is on top.
+  one of two ways (decided 30). The choice is one line, the default of `GunSoundParams::lead` in
+  `core/gun_model.hpp`. **Thump-led is the default** (decided 37). Crack-led stays selectable,
+  and the sheet still renders it as the reference.
+  - **Thump-led** (`GunLead::Thump`), "thump-led + crack" (decided 37):
+    - **The weight:** the thump and the mechanism are brought to their peaks, and the thump goes
+      3 dB more (`kThumpLeadCdb`). By peak alone the long thump only drew level with the
+      report's energy.
+    - **The crack:** the report is brought by its energy to 2 dB over the thump's, as the close mix
+      hears it (`kThumpCrackCdb`, est., the one line to change after a listen). It also keeps the
+      level spread between the report's muzzle energy and the thump's impulse.
+    - **Every gun gets the same balance.** In the close mix, the report carries 1.7-2.1 dB more
+      energy than the thump and mechanism together, and its peak stands 3.6-7.3 dB over theirs.
+    - **Why by energy:** in A2's first thump-led (everything by peak, decided 34's listen), a big
+      gun's long report carried far more energy for its peak than a .303's. The report sat 2.5 dB
+      under the thump and mechanism on the .303, but 1.75 dB over them on the Hispano. A lift of a
+      set dB would have left the .303 level with its thump and put the Hispano almost back at
+      crack-led.
+  - **Crack-led** (`GunLead::Crack`): each part by its energy (its RMS over 10 ms). The report
+    carries the most energy and the thump sits under it, as loud as the mix's dB say. In the
+    close mix, the report's energy is about 5 dB over the rest's.
   - **Each lead's level is set by the level budget:** four Hispanos peak at −3 dBFS in the close
-    mix (the .303's report level, or its report peak).
+    mix. Thump-led's comes from the .303's mechanism peak (`kThumpLedPeak`), crack-led's from its
+    report level (`kReportLevel`).
 - **The report is rendered at 4 times the rate and filtered down,** so a sub-millisecond pulse
   doesn't alias.
 - **Lengths:**
@@ -937,7 +949,9 @@ what to listen for.
   or at a −1 dBFS peak if that's less (decided 34), with its gain in `numbers.txt`; the model and
   its levels don't change. `numbers.txt` adds each render's power under 200 Hz,
   200-800 Hz and over 1 kHz, and gives the measures and guards for each lead. **Hear:** body, not
-  plinks; crack-led against thump-led, to pick one.
+  plinks; crack-led against thump-led, to pick one. The owner picked thump-led with more crack
+  (decided 37): its report 2 dB over its thump by energy, now the default. Crack-led and the
+  matched copies stay on the sheet for the next listen.
 - **B. Your guns in flight:**
   - the gun voice in the mixer (`StartGuns`, budgets, playheads, the shared body);
   - the keep flag, notices and the drop order;

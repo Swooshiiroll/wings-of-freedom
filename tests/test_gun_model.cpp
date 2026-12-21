@@ -576,16 +576,18 @@ TEST_CASE("Body (decided 26): a shot's power between the thump and the crack, 20
     }
 }
 
-TEST_CASE("Crack-led and thump-led (decided 30): the same report, balanced against the thump by "
-          "energy or by peak") {
-    const GunSoundSpec spec = shipped_spec("browning-303");
-    const GunTables crack = build_gun_tables(spec, "browning-303", 1150);
-    const GunTables thump = build_gun_tables(spec, "browning-303", 1150, led(GunLead::Thump));
-    CHECK(GunSoundParams{}.lead == GunLead::Crack);
-    CHECK(crack.lead == GunLead::Crack);
-    CHECK(thump.lead == GunLead::Thump);
+TEST_CASE("Crack-led and thump-led (decided 30 and 37): the same report; thump-led, the default, "
+          "heavier, its crack still over its thump") {
+    CHECK(GunSoundParams{}.lead == GunLead::Thump);
     CHECK(std::string_view(lead_word(GunLead::Crack)) == "crack");
     CHECK(std::string_view(lead_word(GunLead::Thump)) == "thump");
+    const std::string id = GENERATE(std::string("browning-303"), std::string("hispano-ii"));
+    CAPTURE(id);
+    const GunSoundSpec spec = shipped_spec(id);
+    const GunTables crack = build_gun_tables(spec, id, 900, led(GunLead::Crack));
+    const GunTables thump = build_gun_tables(spec, id, 900);
+    CHECK(crack.lead == GunLead::Crack);
+    CHECK(thump.lead == GunLead::Thump);
     for (int v = 0; v < crack.variants; ++v) {
         CAPTURE(v);
         // Outside, the report alone: the same sound, only its level differs.
@@ -594,8 +596,9 @@ TEST_CASE("Crack-led and thump-led (decided 30): the same report, balanced again
         CHECK(
             shot_centre_hz(a, static_cast<std::size_t>(crack.pre)) ==
             doctest::Approx(shot_centre_hz(b, static_cast<std::size_t>(thump.pre))).epsilon(0.01));
-        // Close, thump-led has more of its power in the thump's band and less in the crack's (each
-        // shot 50 ms into quiet, as the sheet's single is, so the spectrum's frames see it whole).
+        // Close, thump-led has less of its power in the crack's band (each shot 50 ms into quiet,
+        // as the sheet's single is, so the spectrum's frames see it whole); a .303's more in its
+        // thump's, its knock well under its report (a Hispano's report has its own body there).
         const std::vector<std::int16_t> c = table_of(crack, GunMix::Close, v);
         const std::vector<std::int16_t> t = table_of(thump, GunMix::Close, v);
         const auto quiet_around = [](const std::vector<std::int16_t>& s) {
@@ -605,11 +608,14 @@ TEST_CASE("Crack-led and thump-led (decided 30): the same report, balanced again
         };
         const std::vector<std::int16_t> cq = quiet_around(c);
         const std::vector<std::int16_t> tq = quiet_around(t);
-        CHECK(band_share_db(tq, 0.0, 200.0) > band_share_db(cq, 0.0, 200.0) + 2.0);
         CHECK(band_share_db(tq, 1000.0, 24'001.0) < band_share_db(cq, 1000.0, 24'001.0));
+        if (id == "browning-303") {
+            CHECK(band_share_db(tq, 0.0, 200.0) > band_share_db(cq, 0.0, 200.0) + 1.0);
+        }
         // The close mix less its report (the outside table: close has it at 0 dB too) is the
-        // thump and the mechanism. Crack-led, the report has the most energy; thump-led, the
-        // thump does, yet the report's peak is on top.
+        // thump and the mechanism. Crack-led, the report has about 5 dB more energy; thump-led,
+        // about 2 dB more (kThumpCrackCdb), the same for every gun; both with the report's peak
+        // on top.
         const auto rest_of = [](const std::vector<std::int16_t>& close,
                                 const std::vector<std::int16_t>& report) {
             std::vector<std::int16_t> r(close.size());
@@ -620,8 +626,12 @@ TEST_CASE("Crack-led and thump-led (decided 30): the same report, balanced again
         };
         const std::vector<std::int16_t> crack_rest = rest_of(c, a);
         const std::vector<std::int16_t> thump_rest = rest_of(t, b);
-        CHECK(energy_db(a) > energy_db(crack_rest) + 3.0);
-        CHECK(energy_db(thump_rest) > energy_db(b) + 1.0);
+        const double crack_over = energy_db(a) - energy_db(crack_rest);
+        const double thump_over = energy_db(b) - energy_db(thump_rest);
+        CHECK(crack_over > 4.0);
+        CHECK(thump_over > 1.0);
+        CHECK(thump_over < 3.0);
+        CHECK(crack_over > thump_over + 2.0);
         CHECK(peak_db(b) > peak_db(thump_rest) + 2.0);
         CHECK(peak_db(a) > peak_db(crack_rest) + 2.0);
     }
@@ -630,7 +640,7 @@ TEST_CASE("Crack-led and thump-led (decided 30): the same report, balanced again
 TEST_CASE("The sheet's level-matched copy of a thump-led burst (decided 34): its crack-led twin's "
           "RMS, or a -1 dBFS peak") {
     const GunSoundSpec spec = shipped_spec("browning-303");
-    const GunTables crack = build_gun_tables(spec, "browning-303", 1150);
+    const GunTables crack = build_gun_tables(spec, "browning-303", 1150, led(GunLead::Crack));
     const GunTables thump = build_gun_tables(spec, "browning-303", 1150, led(GunLead::Thump));
     const auto burst = [](const GunTables& t) {
         const std::array<GunSlotPlay, kMaxGunSlots> one{{{&t, GunMix::Close, 1150, 1}}};
@@ -656,7 +666,9 @@ TEST_CASE("The model gives the same samples on every compiler (golden hashes)") 
     // Pinned on MSVC and checked with clang (design/sound_guns.md, Build plan A). A deliberate
     // change to the model updates them in the same change and says why. Re-pinned in step A2: the
     // report's body and wider, longer gas, the tamer ring, the lower, broader transients, the new
-    // thump, both leads (decided 26 and 30) and the first barrel at the press (decided 29).
+    // thump, both leads (decided 26 and 30) and the first barrel at the press (decided 29). The
+    // thump-led ones again in A2's round 3 (decided 37): its report by energy, 2 dB over its thump,
+    // and its level re-set for the budget; the crack-led ones didn't move.
     // Each action's test gun: its every table, every mix and variant, built at 900 a minute,
     // crack-led and thump-led.
     const std::uint64_t tables[kGunLeads][kGunActions] = {
@@ -671,21 +683,21 @@ TEST_CASE("The model gives the same samples on every compiler (golden hashes)") 
             11350791303782774716ull, // rotary (every optional line)
         },
         {
-            14527027703213507848ull, // closed-bolt
-            851873541424515282ull,   // open-bolt
-            10880779384562983580ull, // blowback
-            3356395762352656570ull,  // gas (its own events)
-            17058529511489887167ull, // delayed-blowback
-            10647847934658528713ull, // recoil
-            5463699129272196512ull,  // loader
-            6420337413066837426ull,  // rotary (every optional line)
+            15119953540582272895ull, // closed-bolt
+            11497491758360338557ull, // open-bolt
+            2512388580465102989ull,  // blowback
+            6799750468321396769ull,  // gas (its own events)
+            11029835674153539036ull, // delayed-blowback
+            11410036029503893300ull, // recoil
+            16729842441963436392ull, // loader
+            2842875822900535451ull,  // rotary (every optional line)
         },
     };
     // A second of the Hurricane I's eight Brownings (the shipped spec), close and in the wing.
     const std::uint64_t hurricane_close[kGunLeads] = {5127872624229246574ull,
-                                                      11387546080168670463ull};
+                                                      7266054675698775518ull};
     const std::uint64_t hurricane_wing[kGunLeads] = {16595042704332980545ull,
-                                                     6703983303321099557ull};
+                                                     7894476670334785812ull};
     const GunSheetFit& hurricane = kGunSheetFits[0];
     REQUIRE(std::string_view(hurricane.id) == "hurricane1-0");
     for (int l = 0; l < kGunLeads; ++l) {

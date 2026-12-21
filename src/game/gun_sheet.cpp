@@ -545,7 +545,10 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
     for (int li = 0; li < kGunLeads; ++li) {
         const std::string word = lead_word(static_cast<GunLead>(li));
         LeadResult& r = leads[static_cast<std::size_t>(li)];
-        numbers += "\ngun measures, " + word + "-led (#408, build plan A2)\n";
+        const bool is_default = static_cast<GunLead>(li) == GunSoundParams{}.lead;
+        numbers += "\ngun measures, " + word + "-led" +
+                   (is_default ? " (the default, decided 37" : " (the reference") +
+                   "; #408, build plan A2)\n";
         numbers += "  " + pad_to("gun", 14) + pad_to("game rate", 22) + pad_to("pulse", 22) +
                    pad_to("peak", 12) + pad_to("rms", 12) + pad_to("200-800 Hz", 12) +
                    pad_to("report centre", 15) + "voice\n";

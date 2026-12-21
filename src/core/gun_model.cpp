@@ -38,14 +38,19 @@ constexpr std::int64_t kMinKnockMhz = 40'000;
 // peak (The level budget in ARCADE).
 constexpr std::int64_t kReportLevel = 2'131;
 constexpr std::int64_t kLevelSamples = kSampleRate / 100;
-// Thump-led (GunLead::Thump), a part's level is its peak: the .303's report peaks at kReportPeak,
-// set as kReportLevel is. By peak alone the thump only draws level with the report's energy (the
-// report's body gives it energy for its peak), so thump-led lifts the thump kThumpLeadCdb more: it
-// then carries about 3 dB more energy than the report, and the report's peak is still about 3 dB
-// over the thump's in the close mix (est., set by ear). kReportPeak puts four Hispanos at about
-// -3 dBFS peak too.
-constexpr std::int64_t kReportPeak = 3'641;
+// Thump-led (GunLead::Thump, the default since decided 37), the thump and the mechanism are brought
+// to their peaks: the .303's mechanism peaks at kThumpLedPeak (sample units) and its thump
+// kThumpLeadCdb over that (decided 30: by peak alone the long thump only drew level with the
+// report's energy). kThumpLedPeak puts four Hispanos at about -3 dBFS peak, as kReportLevel does.
+constexpr std::int64_t kThumpLedPeak = 3'683;
 constexpr std::int32_t kThumpLeadCdb = 300;
+// Thump-led's crack (decided 37: "add more crack", keeping the thump's weight): the report (its
+// crack, gas and body) is brought to an energy kThumpCrackCdb over the thump's as the close mix
+// hears it (and the level spread's: the report's muzzle energy against the thump's impulse). By
+// energy, not peak, so it's the same balance for every gun: by peak, a big gun's long report
+// carried far more energy for its peak than a .303's, and a lift of a set dB left the .303 level
+// with its thump and the Hispano almost back at crack-led. The one line to change after a listen.
+constexpr std::int32_t kThumpCrackCdb = 200;
 // The crack: the Friedlander pulse and the blast's turbulent gas, noise moving at 4 x the centre,
 // band-passed there (Q 0.8, A2: was 1.2), dying over 5 ms x s (A2: was 3), at this share of the
 // pulse before the two are normalised together; the whole through a low-pass at 3 x its centre.
@@ -555,13 +560,19 @@ GunTables build_gun_tables(const GunSoundSpec& spec, std::string_view id, int rp
         static_cast<std::size_t>(kGunMixes) * static_cast<std::size_t>(t.variants) * length, 0);
 
     t.lead = p.lead;
-    const std::int64_t base = t.lead == GunLead::Thump ? kReportPeak : kReportLevel;
+    const std::int64_t base = t.lead == GunLead::Thump ? kThumpLedPeak : kReportLevel;
     const std::int64_t thump_lead = t.lead == GunLead::Thump ? gain_of_cdb(kThumpLeadCdb) : kUnity;
     const std::int64_t s = gun_scale_q16(spec);
     const std::int32_t spread = std::clamp(p.level_spread, 0, 2 * kUnity) / 2;
     const std::int64_t report_level = ratio_pow(std::max(1, spec.energy_j), kRefEnergyJ, spread);
     const std::int64_t thump_level =
         ratio_pow(std::max(1, spec.impulse_mns), kRefImpulseMns, spread);
+    // Thump-led's report against its thump (decided 37): the close mix's thump, the crack over it,
+    // and the level spread's report over the thump (Q16 each).
+    const std::int64_t close_thump = gain_of_cdb(kGunMixLevels[0].thump_cdb);
+    const std::int64_t crack_over = gain_of_cdb(kThumpCrackCdb);
+    const std::int64_t spread_ratio = ((report_level * gain_of_cdb(spec.blast_cdb)) >> 16) *
+                                      kUnity / std::max<std::int64_t>(1, thump_level);
     const std::uint64_t idh = id_hash(id);
     std::array<std::int32_t, kGunMixes> g_report{};
     std::array<std::int32_t, kGunMixes> g_mech{};
@@ -588,10 +599,6 @@ GunTables build_gun_tables(const GunSoundSpec& spec, std::string_view id, int rp
         std::fill(report.begin(), report.end(), 0);
         std::fill(mech.begin(), mech.end(), 0);
         std::fill(thump.begin(), thump.end(), 0);
-        // The report's noise is every gun's same stream (time-scaled by its centre), so their
-        // centres keep the energies' order whatever the noise.
-        render_report(report, pre, t.report_mhz, s, seed_of(0x7265706f7274ull ^ (vv + 1)));
-        bring_to(report, r_level, t.lead);
         // The mechanism at the report's level (the mix's dB set it against the report), the thump
         // at the impulse's.
         render_mechanism(mech, t.pre, events, count, cycle_q16, t.ring_mhz, spec.ring_ms,
@@ -599,6 +606,20 @@ GunTables build_gun_tables(const GunSoundSpec& spec, std::string_view id, int rp
         bring_to(mech, r_level, t.lead);
         render_thump(thump, pre, t.knock_mhz, seed_of(idh ^ 0x7468756d70ull ^ (vv << 40u)));
         bring_to(thump, t_level, t.lead);
+        // The report's noise is every gun's same stream (time-scaled by its centre), so their
+        // centres keep the energies' order whatever the noise.
+        render_report(report, pre, t.report_mhz, s, seed_of(0x7265706f7274ull ^ (vv + 1)));
+        if (t.lead == GunLead::Thump) {
+            // By energy, kThumpCrackCdb over the thump's in the close mix (decided 37).
+            const auto thump16 =
+                static_cast<std::int64_t>(isqrt(energy_of(thump, 0) * 256u / kLevelSamples));
+            std::int64_t level16 = (thump16 * close_thump) >> 16;
+            level16 = (level16 * crack_over) >> 16;
+            level16 = (level16 * spread_ratio) >> 16;
+            normalise(report, (level16 + 8) / 16);
+        } else {
+            bring_to(report, r_level, t.lead);
+        }
         if (v == 0) {
             t.report_peak = static_cast<std::int32_t>(peak_of(report));
         }

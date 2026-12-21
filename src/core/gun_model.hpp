@@ -68,15 +68,14 @@ inline constexpr std::array<GunMixLevels, kGunMixes> kGunMixLevels{{
     {0, kGunMixOff, kGunMixOff}, // outside
 }};
 
-// How a shot's parts are balanced (decided 30; design/sound_guns.md, The shot tables): each part
-// (the report, the mechanism, the thump) is brought to its level before the mix's dB are applied,
-// its level read either as its energy or as its peak.
-//   Crack: by energy (a short sound is heard by its energy). The report's crack leads; the thump
-//     sits under it, as loud as the mix's dB say.
-//   Thump: by peak, the thump lifted 3 dB more (by peak alone it only drew level). The long thump
-//     then carries more energy than the report and leads; the report's peak still stands about
-//     3 dB over the thump's in the close mix.
-// The owner picks one by ear: the default here is the one line that changes.
+// How a shot's parts are balanced (decided 30 and 37; design/sound_guns.md, The shot tables): each
+// part (the report, the mechanism, the thump) is brought to its level before the mix's dB apply.
+//   Crack: each by its energy (a short sound is heard by its energy). The report leads, about
+//     5 dB over the thump and mechanism in the close mix; the reference.
+//   Thump (the owner's pick, decided 37: "thump-led + crack"): the thump and the mechanism by
+//     their peaks, the thump lifted 3 dB more, for the thump's weight; the report by its energy,
+//     2 dB over the thump's as the close mix hears it, for its crack. Every gun's report then has
+//     about 2 dB more energy than its thump and mechanism together, its peak well over theirs.
 enum class GunLead : std::uint8_t { Crack, Thump };
 inline constexpr int kGunLeads = 2;
 [[nodiscard]] const char* lead_word(GunLead lead) noexcept; // "crack", "thump"
@@ -84,8 +83,8 @@ inline constexpr int kGunLeads = 2;
 // The gun sound's numbers (design/sound_guns.md: sound.gun_level_spread, gun_detune and
 // gun_start_ms; their tuning keys come with build plan B, where the game plays guns).
 struct GunSoundParams {
-    // Crack-led or thump-led (decided 30).
-    GunLead lead = GunLead::Crack;
+    // Thump-led (decided 37), or crack-led (decided 30).
+    GunLead lead = GunLead::Thump;
     // The share of the real level spread, 10 log10 of the energy (or impulse) ratio, the reports
     // (and thumps) keep (Q16): half, so a 57 mm is 13 dB over a .303, not 26.
     std::int32_t level_spread = kUnity / 2;
