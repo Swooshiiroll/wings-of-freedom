@@ -1,0 +1,53 @@
+sound 1
+# The Pratt & Whitney Wasp, R-1340 (#407; design/sound_engines.md, 14. Wasp): the P-12E and the
+# P-26A. A nine-cylinder radial at 2,250 rpm, firing 169 Hz, wide and rough (a nine's half
+# orders: no two strokes alike), and a direct-drive 2-blade prop turning at engine speed, 75 Hz,
+# its tips loudest at full power (the Harvard's note, the same R-1340). Warm (owner, 2026-12-20):
+# rounded tones, a dark, soft bark, and the tips' rasp rounded into a growl, their filters following
+# the rpm (track), so it's rounder at idle and cruise too, though less than at full throttle.
+loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+highcut 11000               # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
+rpm 2250
+voice noise                 # the exhaust bark: rough, soft thumps
+  pitch 4000
+  bark 168.75 width 0.5 depth 0.75 rise 0.12
+  rough 0.5
+  filter lowpass 1000 track 0.35
+  filter highpass 120 track 0.35
+  swell 0.25
+  envelope attack 0.3 release 0.4
+  gain 0.444
+voice square                # the nine cylinders firing, wide: rounded off at twice its pitch
+  pitch 168.75
+  duty 0.35
+  filter lowpass 340 track 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.121
+voice square                # the crank's turn, uneven: a nine's half orders, rounded, each turn its own swell
+  pitch 37.5
+  duty 0.4
+  filter lowpass 150 track 0.5
+  bark 37.5 width 0.5 depth 0.45 rise 0.5
+  rough 1
+  envelope attack 0.3 release 0.4
+  gain 0.088
+voice triangle              # the prop: 2 blades, direct drive, 75 Hz, rounded
+  pitch 75
+  prop 1
+  filter lowpass 190 track
+  envelope attack 0.3 release 0.4
+  gain 0.064
+voice saw                   # the prop's tips at full power: a growl, rounded off
+  pitch 75
+  prop 1
+  filter lowpass 300 track
+  swell 3
+  envelope attack 0.3 release 0.4
+  gain 0.058
+voice sine                  # the supercharger, faint
+  pitch 1500
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.008

@@ -133,6 +133,13 @@ void clear_pad(PadSettings& pad, Action a) noexcept;
 inline constexpr int kVolumeStep = 10;
 inline constexpr int kVolumeMax = 100;
 
+// Options, Audio, Sound Mode (owner, 2026-12-19, #407; design/sound.md, Sound Mode). Arcade: open
+// air and clear, your engine a steady bed under the fight. Simulation: heard from the cockpit
+// (only while you fly; from the camera it's open air): the outside muffled through the canopy (less
+// in an open cockpit), your engine loud and close.
+enum class SoundMode : std::uint8_t { Arcade, Simulation };
+inline constexpr int kSoundModes = 2;
+
 struct Settings {
     AutoLevel auto_level = AutoLevel::On; // the keyboard's choice, the one saved
     // With your pad connected, the auto-leveling in use (#325): Joystick Relative from each
@@ -158,9 +165,16 @@ struct Settings {
     // 2026-12-19).
     int master_volume = 100;
     int effects_volume = 100;
+    // Each type of effect's share of Effects (owner, 2026-12-19, #407; design/sound.md, Type
+    // volumes): a sound plays at Master x Effects x its type's.
+    int engines_volume = 100;
+    int guns_volume = 100;
+    int explosions_volume = 100;
+    int wind_cues_volume = 100; // wind, bracing wires, cockpit noise and the cues
     int music_volume = 70;
     bool mute = false;
     bool quiet_in_background = true; // silent while the game's window isn't focused
+    SoundMode sound_mode = SoundMode::Arcade;
     KeyBindings keys = default_keys();
     PadSettings pad;
 

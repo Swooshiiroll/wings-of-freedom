@@ -102,12 +102,21 @@
 //     --sound-board   developer tool: start on the sound board (design/sound.md, The sound
 //                     board): every recipe in assets/sound/ and tune in assets/music/, played
 //                     with Enter, flown past with F, muffled with M, a loop's throttle on
-//                     Left/Right; Esc quits. With --shot it draws the board (no audio device) to
-//                     the PNG and exits. Options, Audio opens it in the game too.
+//                     Left/Right, an engine's plane on Q/E, as a plane its Sound Mode on C; Esc
+//                     quits. With --shot it draws the board (no audio device) to the PNG and
+//                     exits. Options, Audio opens it in the game too. --board-sound NAME picks a
+//                     sound on it, --board-as ID[:STEP] plays an engine's as that plane and engine
+//                     step, and --board-mode arcade|simulation hears it in that Sound Mode (#407);
+//                     with --shot, one it can't pick saves no shot (exit code 1)
 //     --sound-sheet DIR  developer tool: render every recipe in assets/sound/ (custom/sound/
 //                     overrides) into DIR as NAME.wav (48 kHz mono 16-bit; a loop its length's
 //                     preview) and NAME.png (waveform and spectrum), with numbers.txt (length,
 //                     peak, RMS, pitch for each) and exit; needs no window and plays nothing
+//     --ref-sheet DIR developer tool: picture every *.wav in DIR (48 kHz mono 16-bit, a real
+//                     recording to match a recipe against) as NAME.png like the sound sheet's,
+//                     with numbers.txt, and exit; --ref-from S and --ref-len S picture a stretch
+//                     of each, --ref-mark HZ marks a frequency and its multiples (design/sound.md,
+//                     The sound board, --ref-sheet); needs no window and plays nothing
 //     --nation us|de|uk  skip the nation screen
 //     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a, p40b,
 //                     p40e, f4f4, p38f (US), ar65, he51b, bf109b, bf109e3, bf110c, bf109f4,
@@ -213,6 +222,7 @@
 #include "game/bomb_sprites.hpp"
 #include "game/dashboard_view.hpp"
 #include "game/effects.hpp"
+#include "game/engine_sounds.hpp"
 #include "game/front_view.hpp"
 #include "game/game_dir.hpp"
 #include "game/gamepad.hpp"
@@ -356,7 +366,15 @@ struct Options {
     const char* bomb_sheet = nullptr;     // --bomb-sheet
     const char* crash_sheet = nullptr;    // --crash-sheet
     const char* sound_sheet = nullptr;    // --sound-sheet DIR
+    const char* ref_sheet = nullptr;      // --ref-sheet DIR
+    float ref_from = 0.0f;                // --ref-from S
+    float ref_len = 0.0f;                 // --ref-len S (0: to the end)
+    float ref_mark = 0.0f;                // --ref-mark HZ (0: none)
+    bool has_ref_options = false;         // any of the three
     bool sound_board = false;             // --sound-board: start on the sound board
+    const char* board_sound = nullptr;    // --board-sound NAME: the board's sound, picked
+    const char* board_as = nullptr;       // --board-as ID[:STEP]: its engine as that plane
+    const char* board_mode = nullptr;     // --board-mode arcade|simulation: heard as it (#407)
     const char* layout_preview = nullptr; // --layout-preview
     const char* layout = nullptr;         // --layout: a layout file
     int preview_scale = 32;               // --preview-scale: u per pixel
@@ -475,8 +493,40 @@ int parse_options(int argc, char** argv, Options& out) {
             out.crash_sheet = argv[++i];
         } else if (std::strcmp(argv[i], "--sound-sheet") == 0 && has_value) {
             out.sound_sheet = argv[++i];
+        } else if (std::strcmp(argv[i], "--ref-sheet") == 0 && has_value) {
+            out.ref_sheet = argv[++i];
+        } else if (std::strcmp(argv[i], "--ref-from") == 0 && has_value) {
+            if (!parse_number(argv[++i], out.ref_from) || out.ref_from < 0.0f) {
+                std::fprintf(stderr, "--ref-from takes seconds, 0 or more\n");
+                return 2;
+            }
+            out.has_ref_options = true;
+        } else if (std::strcmp(argv[i], "--ref-len") == 0 && has_value) {
+            if (!parse_number(argv[++i], out.ref_len) || out.ref_len <= 0.0f) {
+                std::fprintf(stderr, "--ref-len takes seconds, above 0\n");
+                return 2;
+            }
+            out.has_ref_options = true;
+        } else if (std::strcmp(argv[i], "--ref-mark") == 0 && has_value) {
+            if (!parse_number(argv[++i], out.ref_mark) || out.ref_mark < 1.0f ||
+                out.ref_mark > 20000.0f) {
+                std::fprintf(stderr, "--ref-mark takes Hz, 1-20000\n");
+                return 2;
+            }
+            out.has_ref_options = true;
         } else if (std::strcmp(argv[i], "--sound-board") == 0) {
             out.sound_board = true;
+        } else if (std::strcmp(argv[i], "--board-sound") == 0 && has_value) {
+            out.board_sound = argv[++i];
+        } else if (std::strcmp(argv[i], "--board-as") == 0 && has_value) {
+            out.board_as = argv[++i];
+        } else if (std::strcmp(argv[i], "--board-mode") == 0 && has_value) {
+            out.board_mode = argv[++i];
+            if (std::strcmp(out.board_mode, "arcade") != 0 &&
+                std::strcmp(out.board_mode, "simulation") != 0) {
+                std::fprintf(stderr, "--board-mode takes arcade or simulation\n");
+                return 2;
+            }
         } else if (std::strcmp(argv[i], "--layout-preview") == 0 && has_value) {
             out.layout_preview = argv[++i];
         } else if (std::strcmp(argv[i], "--layout") == 0 && has_value) {
@@ -863,11 +913,31 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--model-views FILE.png] [--views-scale N] [--views-half U] "
                          "[--bomb-sheet FILE.png] [--crash-sheet FILE.png] "
                          "[--layout-preview FILE.png --layout PATH] [--preview-scale U] "
-                         "[--sound-board] [--sound-sheet DIR] "
+                         "[--sound-board [--board-sound NAME [--board-as ID[:STEP] "
+                         "[--board-mode arcade|simulation]]]] "
+                         "[--sound-sheet DIR] "
+                         "[--ref-sheet DIR [--ref-from S] [--ref-len S] [--ref-mark HZ]] "
                          "[--game-dir DIR] "
                          "[--version]\n");
             return 2;
         }
+    }
+    if (out.has_ref_options && out.ref_sheet == nullptr) {
+        std::fprintf(stderr, "--ref-from, --ref-len and --ref-mark go with --ref-sheet DIR\n");
+        return 2;
+    }
+    // The board's sound and plane (#407) only open the sound board: never quietly ignored.
+    if ((out.board_sound != nullptr || out.board_as != nullptr) && !out.sound_board) {
+        std::fprintf(stderr, "--board-sound and --board-as go with --sound-board\n");
+        return 2;
+    }
+    if (out.board_as != nullptr && out.board_sound == nullptr) {
+        std::fprintf(stderr, "--board-as goes with --board-sound NAME\n");
+        return 2;
+    }
+    if (out.board_mode != nullptr && out.board_as == nullptr) {
+        std::fprintf(stderr, "--board-mode goes with --board-as ID[:STEP]\n");
+        return 2;
     }
     if (out.show_mp && out.shot == nullptr) {
         // The multiplayer screens are mock-ups from samples, only for a shot (#338).
@@ -2429,6 +2499,10 @@ int main(int argc, char** argv) {
     if (opts.sound_sheet != nullptr) {
         return save_sound_sheet(opts.sound_sheet);
     }
+    // Nor the reference recordings' pictures (design/sound.md, The sound board, --ref-sheet).
+    if (opts.ref_sheet != nullptr) {
+        return game::save_ref_sheet(opts.ref_sheet, opts.ref_from, opts.ref_len, opts.ref_mark);
+    }
     // The annotated map needs no window: draw it and stop.
     if (opts.layout_preview != nullptr) {
         return save_layout_preview(opts.layout_preview, opts.layout, opts.preview_scale);
@@ -2794,6 +2868,11 @@ int main(int argc, char** argv) {
             int master = -1;
             int effects = -1;
             int music = -1;
+            // The type volumes (#407, design/sound.md, Type volumes)
+            int engines = -1;
+            int guns = -1;
+            int explosions = -1;
+            int wind_cues = -1;
             bool mute = false;
             bool quiet = false;
             bool operator==(const AudioSent&) const = default;
@@ -2805,7 +2884,40 @@ int main(int argc, char** argv) {
         bool board_open = opts.sound_board;
         if (board_open) {
             sound_board.open(sound_out);
+            // --board-sound and --board-as (#407): a sound picked, an engine as a plane. One it
+            // can't pick is said; in a shot that's a failure, and no shot is saved, so a shot of
+            // the wrong sound can't pass unnoticed (opened to play, the board opens as it can).
+            if (opts.board_sound != nullptr &&
+                !sound_board.preselect(sound_library, opts.board_sound,
+                                       opts.board_as != nullptr ? opts.board_as : "")) {
+                std::fprintf(stderr,
+                             "--board-sound %s%s%s: no such sound, or that plane and step don't "
+                             "play it%s\n",
+                             opts.board_sound, opts.board_as != nullptr ? " --board-as " : "",
+                             opts.board_as != nullptr ? opts.board_as : "",
+                             shot_mode ? "; no shot saved" : "");
+                if (shot_mode) {
+                    exit_code = 1;
+                }
+            }
+            // --board-mode (#407): the preview's Sound Mode, as a plane.
+            if (opts.board_mode != nullptr && std::strcmp(opts.board_mode, "simulation") == 0) {
+                sound_board.preview_mode(HearMode::Simulation);
+            }
         }
+        // The engines in flight (#407, design/sound.md, Engines in flight): every plane's, heard
+        // from the plane the view follows; none with no flight under the screen.
+        game::EngineSounds engine_sounds;
+        // The world's sounds pause while the game does (a menu holding the battle, or a
+        // singleplayer world waiting under the base panel or the end screens), and resume after
+        // (Audio::pause_effects, sent only as it changes).
+        bool effects_held = false;
+        const auto hold_effects = [&](bool held) {
+            if (sound_out != nullptr && held != effects_held) {
+                sound_out->pause_effects(held);
+                effects_held = held;
+            }
+        };
         Menu menu;
         menu.home = nation;
         menu.test_build = test_build;
@@ -6482,11 +6594,16 @@ int main(int argc, char** argv) {
                     const SDL_Scancode key = key_of(k);
                     if (board_open) {
                         // The sound board (#210): the d-pad, A and B as ever, X the fly-by (and
-                        // Y the muffle, below); the shoulders and triggers do nothing there.
+                        // Y the muffle, below); LB and RB an engine's plane, as Q and E (#407);
+                        // RT its Sound Mode as a plane, as C; LT does nothing there.
                         if (k == NavKey::Clear) {
                             on_event(game_key(SDL_SCANCODE_F));
-                        } else if (k != NavKey::PrevNation && k != NavKey::NextNation &&
-                                   k != NavKey::PrevPage && k != NavKey::NextPage) {
+                        } else if (k == NavKey::PrevPage || k == NavKey::NextPage) {
+                            on_event(
+                                game_key(k == NavKey::PrevPage ? SDL_SCANCODE_Q : SDL_SCANCODE_E));
+                        } else if (k == NavKey::NextNation) {
+                            on_event(game_key(SDL_SCANCODE_C));
+                        } else if (k != NavKey::PrevNation) {
                             on_event(game_key(key));
                         }
                     } else if (k == NavKey::PrevNation || k == NavKey::NextNation) {
@@ -6708,12 +6825,15 @@ int main(int argc, char** argv) {
                         break;
                     } else if (n.kind == net::JoinNews::Kind::Welcomed) {
                         // Everyone flies by the host's numbers. The fits stay until the battle's
-                        // own come (the waiting world's plane flies one).
+                        // own come (the waiting world's plane flies one). The sound's numbers
+                        // stay your own: sound is front-end only (owner, 2026-12-19, #407).
                         const std::vector<Fit> fits = tuning.rules.fits;
+                        const SoundParams own_sound = tuning.sound;
                         std::string errors;
                         if (!from_tuning(n.tuning, tuning, errors)) {
                             SDL_Log("multiplayer: the host's tuning: %s", errors.c_str());
                         }
+                        tuning.sound = own_sound;
                         tuning.rules.fits = fits;
                         tuning.rules.rederive();
                         SDL_Log("multiplayer: in, seat %d", n.seat);
@@ -6861,14 +6981,23 @@ int main(int argc, char** argv) {
                 (void)sound_library.watch();
             }
             if (sound_out != nullptr) {
-                // Options > Audio (#210), sent as it changes: the volumes, the mute, and Quiet in
-                // Background while the window isn't the one in use.
+                // Options > Audio (#210), sent as it changes: the volumes, the type volumes
+                // (#407), the mute, and Quiet in Background while the window isn't the one in use.
+                // The sound board plays through the same audio, so it follows them too.
                 const bool focused = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
-                const AudioSent now{settings.master_volume, settings.effects_volume,
-                                    settings.music_volume, settings.mute,
+                const AudioSent now{settings.master_volume,
+                                    settings.effects_volume,
+                                    settings.music_volume,
+                                    settings.engines_volume,
+                                    settings.guns_volume,
+                                    settings.explosions_volume,
+                                    settings.wind_cues_volume,
+                                    settings.mute,
                                     settings.quiet_in_background && !focused};
                 if (now != audio_sent) {
                     sound_out->set_volumes(now.master, now.effects, now.music);
+                    sound_out->set_type_volumes(now.engines, now.guns, now.explosions,
+                                                now.wind_cues);
                     sound_out->set_muted(now.mute);
                     sound_out->set_background(now.quiet);
                     audio_sent = now;
@@ -6981,6 +7110,9 @@ int main(int argc, char** argv) {
 
             if (at_front || in_hangar) {
                 playing = false;
+                // No flight under these screens: no engines (#407), and nothing held.
+                engine_sounds.stop(sound_out);
+                hold_effects(false);
                 SDL_SetRenderTarget(renderer, screen.target);
                 if (at_front && opts.show_mp) {
                     // Multiplayer's screens, from samples: the mock-ups (#338).
@@ -7480,6 +7612,16 @@ int main(int argc, char** argv) {
                 drawn.push_back(i < previous.size() ? between(previous[i], world.bodies[i], alpha)
                                                     : world.bodies[i]);
             }
+            // The engines (#407): heard from your cockpit while the view follows your plane flying
+            // with its engine running; else from the camera, riding with the plane the view
+            // follows (the teammate you watch, your plane where it fell or landed), with no bed.
+            // As the view draws them; held while a menu holds the battle or a singleplayer world
+            // waits (the base panel, the death and end screens).
+            hold_effects(held_still || waiting);
+            const Listener listener{static_cast<int>(you), static_cast<int>(eye_body), xf,
+                                    static_cast<float>(area.w)};
+            engine_sounds.update(sound_out, sound_library, drawn, tuning.rules, listener,
+                                 tuning.sound, settings.sound_mode);
             draw_scene(renderer, xf, world, shown, drawn, you, sprites, bomb_sprites, effects,
                        tuning, marker && !opening, scene_alpha);
             if (overlay) {

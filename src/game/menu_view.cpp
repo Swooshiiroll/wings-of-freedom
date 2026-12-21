@@ -289,6 +289,16 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     }
     if (m.page == MenuPage::Audio) {
         const int item = audio_item(m, m.row);
+        switch (item) { // a type whose sounds haven't landed says when they come, muted or not
+        case kAudioGuns:
+            return "Gunfire and hits: coming with the guns";
+        case kAudioExplosions:
+            return "Bombs, blasts and flak: coming with the explosions";
+        case kAudioWindCues:
+            return "Wind, SOS, low fuel, stall buffet: coming with the wind";
+        default:
+            break;
+        }
         if (volume_held(s, item)) {
             return "Muted: turn Mute off to change it";
         }
@@ -296,9 +306,15 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         case kAudioMaster:
             return "All of the game's sound";
         case kAudioEffects:
-            return "Guns, engines, explosions: coming next";
+            return "Every sound effect: each type below is a share of it";
+        case kAudioEngines:
+            return "Every engine: yours and the other planes'";
         case kAudioMusic:
             return "The music: coming after the effects";
+        case kAudioMode:
+            return s.sound_mode == SoundMode::Arcade
+                       ? "Open air: every sound clear, your engine under the fight"
+                       : "From the cockpit: the outside muffled, your engine loud";
         case kAudioMute:
             return s.mute ? "Every sound off; the volumes are kept" : "Sound is on";
         case kAudioBackground:
@@ -518,13 +534,22 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
             "Display...", "Audio...", "Controls...", "Gameplay...", "Back"};
         label = kLabels[static_cast<std::size_t>(i)];
     } else if (m.page == MenuPage::Audio) {
+        // The types of effect are indented under Effects (owner, 2026-12-19).
         constexpr std::array<const char*, kAudioRows> kLabels = {
-            "Master", "Effects", "Music", "Mute", "Quiet in Background", "Sound Board...", "Back"};
+            "Master",         "Effects", "  Engines",  "  Guns", "  Explosions",
+            "  Wind & Cues",  "Music",   "Sound Mode", "Mute",   "Quiet in Background",
+            "Sound Board...", "Back"};
         const int item = audio_item(m, i);
         label = kLabels[static_cast<std::size_t>(item)];
         value = item == kAudioMaster       ? volume_bar(s.master_volume)
                 : item == kAudioEffects    ? volume_bar(s.effects_volume)
+                : item == kAudioEngines    ? volume_bar(s.engines_volume)
+                : item == kAudioGuns       ? volume_bar(s.guns_volume)
+                : item == kAudioExplosions ? volume_bar(s.explosions_volume)
+                : item == kAudioWindCues   ? volume_bar(s.wind_cues_volume)
                 : item == kAudioMusic      ? volume_bar(s.music_volume)
+                : item == kAudioMode
+                    ? std::string(s.sound_mode == SoundMode::Arcade ? "Arcade" : "Simulation")
                 : item == kAudioMute       ? on_off(s.mute)
                 : item == kAudioBackground ? on_off(s.quiet_in_background)
                                            : "";
@@ -710,9 +735,11 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
             colour(r, SDL_Color{70, 82, 104, 255});
             SDL_RenderFillRect(r, &bar);
         }
-        // A row that can't be chosen is dimmed: the base's shop after an SOS or in the F-22.
-        const bool shut = m.page == MenuPage::Base && (m.sos_landing || m.secret_plane) &&
-                          !m.training && i == kBaseShop;
+        // A row that can't be chosen is dimmed: the base's shop after an SOS or in the F-22, and a
+        // type volume whose sounds haven't landed yet (#407).
+        const bool shut = (m.page == MenuPage::Base && (m.sos_landing || m.secret_plane) &&
+                           !m.training && i == kBaseShop) ||
+                          (m.page == MenuPage::Audio && audio_coming(audio_item(m, i)));
         const SDL_Color c = shut ? dim : lit ? title : plain;
         const float ty = y + (l.row_h < 10.0f   ? 1.0f
                               : l.row_h < 12.0f ? 2.0f
@@ -727,14 +754,17 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
             const bool audio = m.page == MenuPage::Audio;
             const bool fixed =
                 (m.page == MenuPage::Gameplay && i == kGameplayAssistance && !s.targeting) ||
-                (audio && volume_held(s, audio_item(m, i)));
+                (audio && (volume_held(s, audio_item(m, i)) || audio_coming(audio_item(m, i))));
             const std::string shown = fixed ? value : "< " + value + " >";
             const float vx = l.x + l.w - static_cast<float>(shown.size()) * kGlyph - 6.0f;
             if (audio && audio_volume(audio_item(m, i))) {
-                // A volume's bar is drawn as blocks between its arrows (#210).
-                const float bar_x = fixed ? vx : vx + 2.0f * kGlyph;
+                // A volume's bar is drawn as blocks between its arrows (#210). Without them (muted,
+                // or greyed until its sounds land) it stays where it was, in line with the others.
+                const float ax =
+                    l.x + l.w - (static_cast<float>(value.size()) + 4.0f) * kGlyph - 6.0f;
+                const float bar_x = ax + 2.0f * kGlyph;
                 if (!fixed) {
-                    text(r, vx, ty, "<", c);
+                    text(r, ax, ty, "<", c);
                     text(r, bar_x + (static_cast<float>(value.size()) + 1.0f) * kGlyph, ty, ">", c);
                 }
                 draw_volume(r, bar_x, ty, value, fixed ? dim : c);

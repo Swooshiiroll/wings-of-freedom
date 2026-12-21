@@ -1,6 +1,7 @@
 sound 1
 # Draft: an explosion a little way off. A sharp crack, a deep thump, and a boom that
 # darkens and rumbles away over about two seconds.
+kind explosions             # its type: Options > Audio's Explosions volume (#407)
 length 2.5
 voice noise                 # the crack
   filter highpass 800

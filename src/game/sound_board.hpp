@@ -5,7 +5,10 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
+#include "core/engine_sound.hpp"
 #include "core/menu.hpp"
 #include "core/mixer.hpp"
 #include "core/settings.hpp"
@@ -18,10 +21,22 @@ namespace wof::game {
 // menu page, over whatever shows. It lists every recipe in assets/sound/ and every tune in
 // assets/music/, shows the picked one's waveform (or a bad recipe's mistakes by line), and plays
 // it: Enter plays (a loop: Enter again stops it), F flies it past the listener (core/sound_space,
-// fly_by_heard), M muffles what plays, Left and Right set a loop's throttle (its pitch from the
-// engine's rpm), Esc goes back. It follows the Master, Effects and Music volumes and Quiet in
-// Background (main.cpp sends them to the audio every frame they change, board open or not), and
-// plays even with Mute on ("MUTED IN GAME" shows).
+// fly_by_heard), M muffles what plays, Left and Right set a loop's throttle (its rpm share,
+// core/sound_space.hpp engine_share), Esc goes back. An engine family's recipe
+// (core/engine_sound.hpp) plays as written or as one of the planes and engine steps that use it,
+// Q and E (the pad's LB and RB) going through them (#407): with that engine's rated rpm, its
+// prop's beat and, on a twin, two engines beating. As a plane, C (the pad's RT) switches the
+// preview between ARCADE and SIMULATION (Sound Mode, design/sound.md; it starts in ARCADE): Enter
+// plays it as your engine at that mode's in-flight level (own_engine_gain: ARCADE's bed,
+// own_engine, or SIMULATION's loud engine from that plane's cockpit, sim_own_engine, duller
+// through it, own_engine_muffle), so C compares the two; as written it plays at full loudness. F
+// flies it past in open air in ARCADE, and in SIMULATION heard through that plane's cockpit
+// (core/sound_space.hpp, outside_muffle). M's muffle stacks on either. An engine plays through its
+// recipe's high-cut times sound.engine_highcut (the panel says where), as in flight.
+// It follows the Master, Effects and Music volumes, the type volumes (#407: a sound plays at its
+// recipe's type's, as in the game; the panel says which) and Quiet in Background (main.cpp sends
+// them to the audio every frame they change, board open or not), and plays even with Mute on
+// ("MUTED IN GAME" shows).
 //
 // `audio` is null in a shot (--sound-board --shot): it only draws.
 class SoundBoard {
@@ -30,8 +45,16 @@ class SoundBoard {
     void open(Audio* audio);
     void close(Audio* audio);
 
+    // --board-sound NAME [--board-as ID[:STEP]] (#407): picks the sound by name and, for an
+    // engine's, plays it as that plane (its step 0 without one). False if there's no such sound,
+    // or the plane and step don't use it.
+    bool preselect(const SoundLibrary& library, std::string_view name, std::string_view as);
+    // --board-mode arcade|simulation (#407): the preview's Sound Mode, heard as a plane.
+    void preview_mode(HearMode mode) noexcept { mode_ = mode; }
+
     // A key: `nav` what the menus make of it (main.cpp's menu_input_of: the arrows or W/A/S/D,
-    // Enter or Space, Esc), else the key itself (F, M). True for Back (Esc): close the board.
+    // Enter or Space, Esc), else the key itself (F, M, Q, E, C). True for Back (Esc): close the
+    // board.
     bool key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audio,
              const SoundLibrary& library, const SoundParams& p);
     // Each frame: the fly-by and the play clock, and a recipe that has just changed (a loop
@@ -43,7 +66,11 @@ class SoundBoard {
   private:
     [[nodiscard]] int rows(const SoundLibrary& library) const noexcept;
     [[nodiscard]] const SoundEntry* picked(const SoundLibrary& library) const noexcept;
-    [[nodiscard]] VoiceParams heard(const SoundParams& p) const noexcept;
+    // The planes and steps the picked sound's engine family plays as (empty for any other).
+    [[nodiscard]] std::vector<const EngineEntry*> users(const SoundLibrary& library) const;
+    // The engine it plays as: nullptr as written.
+    [[nodiscard]] const EngineEntry* as_plane(const SoundLibrary& library) const;
+    [[nodiscard]] VoiceParams heard(const SoundLibrary& library, const SoundParams& p) const;
     void start(Audio* audio, const SoundLibrary& library, const SoundParams& p, bool fly);
     void stop(Audio* audio);
 
@@ -59,6 +86,23 @@ class SoundBoard {
     float fly_s_ = 0.0f;
     bool muffle_ = false;
     int throttle_ = 100; // percent: a loop sounds as written at full throttle
+    int as_ = 0;         // an engine's: 0 as written, else its users' as_ - 1
+    // As a plane, the preview's Sound Mode (C): it starts in ARCADE, never the game's Sound Mode
+    // (owner, 2026-12-19; --board-mode may say SIMULATION), and is kept as the sound or plane
+    // changes, heard only as a plane.
+    HearMode mode_ = HearMode::Arcade;
+    // The tuning's sound numbers what plays was last set by: a reload sets it anew (the engines'
+    // high-cut, sound.engine_highcut, among them).
+    SoundParams tuned_;
 };
+
+// --ref-sheet DIR (design/sound.md, The sound board, its --ref-sheet item): every *.wav in `dir`
+// (48 kHz mono 16-bit, as ffmpeg makes them) pictured as NAME.png beside it, as the sound sheet
+// pictures a sound (core/sound_sheet.hpp), with numbers.txt in the sound sheet's layout. `from_s`
+// and `len_s` (0: to its end) pick the stretch of each to picture, a steady run at full power;
+// `mark_hz` (0: none) marks a frequency and its multiples, the firing frequency worked out from
+// the engine's rpm. Needs no SDL_Init, so no window and no audio device. 0 if every file was read
+// and pictured, else 1 (each bad file's reason on stderr and in numbers.txt): the exit code.
+[[nodiscard]] int save_ref_sheet(const char* dir, double from_s, double len_s, double mark_hz);
 
 } // namespace wof::game

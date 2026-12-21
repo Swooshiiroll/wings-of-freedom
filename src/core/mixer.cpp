@@ -16,11 +16,19 @@ std::size_t index_of(Volume v) noexcept {
     return static_cast<std::size_t>(v);
 }
 
-// The accumulators' thirds (kMixChunk frames x 2 sides each).
-constexpr std::size_t kHeldAcc = 0;              // the effects that pause
-constexpr std::size_t kFreeAcc = 2 * kMixChunk;  // the effects that don't
-constexpr std::size_t kMusicAcc = 4 * kMixChunk; // the music
-constexpr std::size_t kAccSize = 6 * kMixChunk;
+// The accumulators (kMixChunk frames x 2 sides each): for each SoundKind, the effects that pause
+// then those that don't, so each type is scaled by its volume once a frame (not once a voice);
+// then the music.
+constexpr std::size_t kSide = 2 * kMixChunk;
+constexpr std::size_t kFreeAcc = kSide; // past a kind's effects that pause, those that don't
+constexpr std::size_t kKindAcc = 2 * kSide;
+constexpr std::size_t kMusicAcc = kSoundKinds * kKindAcc;
+constexpr std::size_t kAccSize = kMusicAcc + kSide;
+
+// Where an effect of kind `k` adds itself: its kind's pair, the first (pausing) or the second.
+constexpr std::size_t effects_acc(SoundKind k, bool pausing) noexcept {
+    return static_cast<std::size_t>(k) * kKindAcc + (pausing ? 0 : kFreeAcc);
+}
 
 } // namespace
 
@@ -90,6 +98,7 @@ Mixer::Mixer(int voice_cap, int music_voices)
                                       std::clamp(music_voices, 1, kMaxVoiceCap))),
       effects_cap_(std::clamp(voice_cap, 1, kMaxVoiceCap)),
       synth_buf_(static_cast<std::size_t>(kMixChunk)), acc_(kAccSize) {
+    percent_.fill(100);
     for (Ramp& r : volume_) {
         r.jump(kUnity);
     }
@@ -142,6 +151,8 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
     if (s.continuous) {
         if (glide) {
             s.synth.set_pitch(pitch);
+            s.synth.set_rpm(to_q16(p.rpm, 0.125f, 8.0f));
+            s.synth.set_tune(p.engine);
         }
     } else {
         s.pitch = static_cast<std::uint32_t>(pitch);
@@ -211,6 +222,10 @@ VoiceId Mixer::start_slot(bool continuous, const VoiceParams& params,
     pick->continuous = continuous;
     pick->bus = how.bus;
     pick->pauses = how.pauses;
+    // The music has no types; a kind past SoundKind's is none.
+    pick->kind = how.bus == Bus::Effects && static_cast<int>(how.kind) < kSoundKinds
+                     ? how.kind
+                     : SoundKind::None;
     if (++next_serial_ == 0) {
         ++next_serial_; // 0 is no voice
     }
@@ -237,7 +252,8 @@ VoiceId Mixer::play_continuous(const Recipe& recipe, const VoiceParams& params,
                                const PlayOptions& how) noexcept {
     const VoiceId id = start_slot(true, params, how);
     if (Slot* s = find(id)) {
-        s->synth.start(recipe, how.seed, to_q16(params.pitch, 0.125f, 8.0f));
+        s->synth.start(recipe, how.seed, to_q16(params.pitch, 0.125f, 8.0f), kUnity, params.engine,
+                       to_q16(params.rpm, 0.125f, 8.0f));
     }
     return id;
 }
@@ -365,8 +381,7 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
 }
 
 void Mixer::mix(std::int16_t* out, int frames) noexcept {
-    const std::int32_t* held = acc_.data() + kHeldAcc;
-    const std::int32_t* unheld = acc_.data() + kFreeAcc;
+    const std::int32_t* acc = acc_.data();
     const std::int32_t* music = acc_.data() + kMusicAcc;
     int done = 0;
     while (done < frames) {
@@ -386,13 +401,19 @@ void Mixer::mix(std::int16_t* out, int frames) noexcept {
                 }
                 continue;
             }
-            const std::size_t at = s.bus == Bus::Music ? kMusicAcc : pausing ? kHeldAcc : kFreeAcc;
+            const std::size_t at = s.bus == Bus::Music ? kMusicAcc : effects_acc(s.kind, pausing);
             mix_voice(s, acc_.data() + at, n);
         }
         for (int i = 0; i < n; ++i) {
             const std::int64_t master = volume_[index_of(Volume::Master)].next();
             const std::int64_t ve = volume_[index_of(Volume::Effects)].next();
             const std::int64_t vm = volume_[index_of(Volume::Music)].next();
+            // Each type's volume, on top of the effects' (#407); none of a type, Effects alone.
+            std::array<std::int64_t, kSoundKinds> type{};
+            type[0] = kUnity;
+            for (std::size_t k = 1; k < type.size(); ++k) {
+                type[k] = volume_[index_of(type_volume(static_cast<SoundKind>(k)))].next();
+            }
             const std::int64_t share = pause_.next();
             if (background_ && fade_ > 0) {
                 --fade_;
@@ -402,7 +423,12 @@ void Mixer::mix(std::int16_t* out, int frames) noexcept {
             const std::int64_t all = (master * (std::int64_t{fade_} * kUnity / kFadeFrames)) >> 16;
             for (int side = 0; side < 2; ++side) {
                 const auto k = static_cast<std::size_t>(2 * i + side);
-                const std::int64_t fx = ((held[k] * share) >> 16) + unheld[k];
+                std::int64_t fx = 0;
+                for (std::size_t kind = 0; kind < type.size(); ++kind) {
+                    const std::size_t at = kind * kKindAcc + k;
+                    const std::int64_t part = ((acc[at] * share) >> 16) + acc[at + kFreeAcc];
+                    fx += kind == 0 ? part : (part * type[kind]) >> 16;
+                }
                 const std::int64_t mixed = (fx * ve + music[k] * vm) >> 16;
                 out[2 * (done + i) + side] = saturate16((mixed * all) >> 16);
             }
@@ -413,11 +439,12 @@ void Mixer::mix(std::int16_t* out, int frames) noexcept {
 
 void thin_commands(std::vector<MixerCommand>& waiting) {
     using Kind = MixerCommand::Kind;
-    static_assert(static_cast<int>(Kind::Pause) - static_cast<int>(Kind::Volumes) == 3,
-                  "the four settings kinds come together, Volumes first");
+    static_assert(static_cast<int>(Kind::Pause) - static_cast<int>(Kind::Volumes) == 4,
+                  "the five settings kinds come together, Volumes first");
     // From the back, so each command knows what comes after it.
     std::vector<bool> handle_later(std::size_t{1} << 16u, false); // a later Set or Stop
-    std::array<bool, 4> kind_later{}; // a later Volumes, Mute, Background, Pause
+    // A later Volumes, TypeVolumes, Mute, Background, Pause
+    std::array<bool, 5> kind_later{};
     std::vector<bool> drop(waiting.size(), false);
     for (std::size_t i = waiting.size(); i-- > 0;) {
         const MixerCommand& c = waiting[i];
@@ -433,6 +460,7 @@ void thin_commands(std::vector<MixerCommand>& waiting) {
             handle_later[c.handle] = true;
             break;
         case Kind::Volumes:
+        case Kind::TypeVolumes:
         case Kind::Mute:
         case Kind::Background:
         case Kind::Pause: {

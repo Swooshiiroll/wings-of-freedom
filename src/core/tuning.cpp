@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 302> kFloats = {{
+constexpr std::array<FloatKey, 312> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -446,6 +446,33 @@ constexpr std::array<FloatKey, 302> kFloats = {{
     {nullptr, "sound.muffle_depth", [](Tuning& t) -> float& { return t.sound.muffle_depth; }, 0.0f,
      10.0f},
     {nullptr, "sound.pan_edge", [](Tuning& t) -> float& { return t.sound.pan_edge; }, 0.0f, 1.0f},
+    {"A twin's second engine runs this share faster than its first, so the two beat (#407)",
+     "sound.twin_detune", [](Tuning& t) -> float& { return t.sound.twin_detune; }, 0.0f, 0.05f},
+    {"Your own engine in flight: the steady bed under the fight, heard from the cockpit at this "
+     "gain (#407)",
+     "sound.own_engine", [](Tuning& t) -> float& { return t.sound.own_engine; }, 0.0f, 2.0f},
+    {"Sound Mode's SIMULATION, from your cockpit (#407): the outside through a closed canopy, a "
+     "low-pass at this cutoff (Hz) and at this share of its loudness; through an open cockpit, the "
+     "same; your own engine's gain",
+     "sound.canopy_hz", [](Tuning& t) -> float& { return t.sound.canopy_hz; }, 100.0f, 20000.0f},
+    {nullptr, "sound.canopy_gain", [](Tuning& t) -> float& { return t.sound.canopy_gain; }, 0.0f,
+     1.0f},
+    {nullptr, "sound.open_cockpit_hz", [](Tuning& t) -> float& { return t.sound.open_cockpit_hz; },
+     100.0f, 20000.0f},
+    {nullptr, "sound.open_cockpit_gain",
+     [](Tuning& t) -> float& { return t.sound.open_cockpit_gain; }, 0.0f, 1.0f},
+    {nullptr, "sound.sim_own_engine", [](Tuning& t) -> float& { return t.sound.sim_own_engine; },
+     0.0f, 2.0f},
+    {"And your own engine through your cockpit in SIMULATION, as loud: a low-pass at this cutoff "
+     "(Hz) under a closed canopy, and at this one in an open cockpit",
+     "sound.sim_own_canopy_hz", [](Tuning& t) -> float& { return t.sound.sim_own_canopy_hz; },
+     100.0f, 20000.0f},
+    {nullptr, "sound.sim_own_open_cockpit_hz",
+     [](Tuning& t) -> float& { return t.sound.sim_own_open_cockpit_hz; }, 100.0f, 20000.0f},
+    {"Every engine's high-cut, all together: each engine recipe's `highcut` times this (1 as "
+     "written, 2 an octave brighter, 0.5 an octave duller; none past 20000 Hz)",
+     "sound.engine_highcut", [](Tuning& t) -> float& { return t.sound.engine_highcut; }, 0.125f,
+     8.0f},
     {"Damage (each plane's HP is its own, design/planes.md): the pilot's wound size, what's left "
      "at 1 HP (shares), the leak (s for a tank), collisions (u), going down (degrees/s, degrees)",
      "damage.wound_damage", [](Tuning& t) -> float& { return t.rules.damage.wound_damage; }, 0.1f,
@@ -730,7 +757,7 @@ constexpr std::array<FloatKey, 302> kFloats = {{
      5.0f},
 }};
 
-constexpr std::array<IntKey, 75> kInts = {{
+constexpr std::array<IntKey, 76> kInts = {{
     {"The SOS escort's fighters", "base.escorts",
      [](Tuning& t) -> int& { return t.rules.base.escorts; }, 0, 8},
     {"Network: the host sends the world this many times a second", "net.snapshot_hz",
@@ -864,6 +891,8 @@ constexpr std::array<IntKey, 75> kInts = {{
      "own voices on top, which effects never take",
      "sound.voice_cap", [](Tuning& t) -> int& { return t.sound.voice_cap; }, 4, 256},
     {nullptr, "sound.music_voices", [](Tuning& t) -> int& { return t.sound.music_voices; }, 1, 64},
+    {"Sound: other planes' engines heard at once, the nearest first (#407)", "sound.engine_voices",
+     [](Tuning& t) -> int& { return t.sound.engine_voices; }, 0, 32},
 }};
 
 void section(std::string& out, const char* name) {

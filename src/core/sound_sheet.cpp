@@ -23,6 +23,31 @@ constexpr std::size_t kBlock = kSampleRate / 200; // 5 ms, for when it's loudest
 constexpr double kBlockS = 0.005;
 constexpr double kLowHz = 20.0;
 constexpr double kHighHz = 24000.0;
+constexpr std::size_t kPulseN = 65536; // the pulse spectrum: 0.73 Hz a bin, 1.37 s a frame
+constexpr double kPulseShowHz = 1600.0;
+constexpr double kPulseCapDb = 30.0;   // a line's clearness counts up to this
+constexpr double kPulseTieDb = 3.0;    // lines this near the clearest are ranked by strength
+constexpr std::size_t kPulseNear = 16; // a line's neighbourhood: at least this many bins each way
+
+std::uint32_t get_u16(std::span<const std::uint8_t> b, std::size_t at) {
+    return static_cast<std::uint32_t>(b[at]) | (static_cast<std::uint32_t>(b[at + 1]) << 8u);
+}
+
+std::uint32_t get_u32(std::span<const std::uint8_t> b, std::size_t at) {
+    return get_u16(b, at) | (get_u16(b, at + 2) << 16u);
+}
+
+bool tag_at(std::span<const std::uint8_t> b, std::size_t at, std::string_view tag) {
+    if (at + tag.size() > b.size()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < tag.size(); ++i) {
+        if (b[at + i] != static_cast<std::uint8_t>(tag[i])) {
+            return false;
+        }
+    }
+    return true;
+}
 
 void put_u16(std::vector<std::uint8_t>& out, std::uint32_t v) {
     out.push_back(static_cast<std::uint8_t>(v & 0xffu));
@@ -140,6 +165,23 @@ double band_power(const std::vector<double>& p, std::size_t n, double lo_hz, dou
     return most;
 }
 
+// A Hann window's weight at sample i of n.
+double hann(std::size_t i, std::size_t n) {
+    return n < 2 ? 1.0
+                 : 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) /
+                                        static_cast<double>(n - 1));
+}
+
+// The median of p's bins from `from` to `to` (both in), `scratch` reused between calls.
+double median_of(const std::vector<double>& p, std::size_t from, std::size_t to,
+                 std::vector<double>& scratch) {
+    scratch.assign(p.begin() + static_cast<std::ptrdiff_t>(from),
+                   p.begin() + static_cast<std::ptrdiff_t>(to) + 1);
+    const auto middle = scratch.begin() + static_cast<std::ptrdiff_t>(scratch.size() / 2);
+    std::nth_element(scratch.begin(), middle, scratch.end());
+    return *middle;
+}
+
 // ---- Drawing ----
 
 constexpr Colour kBack = rgb(18, 24, 32);
@@ -151,6 +193,7 @@ constexpr Colour kTitle = rgb(255, 236, 170);
 constexpr Colour kWave = rgb(140, 210, 120);
 constexpr Colour kMark = rgb(255, 220, 120);
 constexpr Colour kWarn = rgb(240, 180, 90);
+constexpr Colour kRef = rgb(110, 200, 255); // mark_hz and its multiples
 
 // Text in the pixel font, each of its pixels k x k.
 void text(Canvas& c, int x, int y, std::string_view s, Colour colour, int k = 2) {
@@ -239,6 +282,206 @@ std::vector<std::uint8_t> wav_bytes(const std::vector<std::int16_t>& samples) {
     return out;
 }
 
+WavRead read_wav(std::span<const std::uint8_t> b) {
+    WavRead out;
+    const auto refuse = [&out](const std::string& why) {
+        out.samples.clear();
+        out.error = why;
+        return out;
+    };
+    if (tag_at(b, 0, "RF64")) {
+        return refuse("an RF64 WAV (over 4 GB): cut it shorter");
+    }
+    if (b.size() < 12 || !tag_at(b, 0, "RIFF") || !tag_at(b, 8, "WAVE")) {
+        return refuse("not a WAV file (no RIFF/WAVE header)");
+    }
+    bool have_fmt = false;
+    bool have_data = false;
+    std::uint32_t format = 0;
+    std::uint32_t channels = 0;
+    std::uint32_t rate = 0;
+    std::uint32_t align = 0;
+    std::uint32_t bits = 0;
+    std::size_t data_at = 0;
+    std::size_t data_size = 0;
+    std::size_t at = 12;
+    while (at + 8 <= b.size()) {
+        std::size_t size = get_u32(b, at + 4);
+        const std::size_t body = at + 8;
+        const std::size_t left = b.size() - body;
+        if (tag_at(b, at, "data")) {
+            // A streamed WAV (ffmpeg writing to a pipe) says 0xffffffff: the data runs to the end.
+            if (size == 0xffffffffu) {
+                size = left;
+            }
+            if (size > left) {
+                return refuse("its data runs past the file's end (cut short?)");
+            }
+            data_at = body;
+            data_size = size;
+            have_data = true;
+        } else if (size > left) {
+            return refuse("a chunk runs past the file's end (cut short?)");
+        } else if (tag_at(b, at, "fmt ")) {
+            if (size < 16) {
+                return refuse("its fmt chunk is too short");
+            }
+            format = get_u16(b, body);
+            channels = get_u16(b, body + 2);
+            rate = get_u32(b, body + 4);
+            align = get_u16(b, body + 12);
+            bits = get_u16(b, body + 14);
+            if (format == 0xfffeu) {
+                // WAVE_FORMAT_EXTENSIBLE: the real format is its sub-format GUID's first two bytes.
+                if (size < 40) {
+                    return refuse("its extensible fmt chunk is too short");
+                }
+                format = get_u16(b, body + 24);
+            }
+            have_fmt = true;
+        }
+        at = body + size + (size & 1u); // chunks are padded to an even size
+    }
+    if (!have_fmt) {
+        return refuse("no fmt chunk");
+    }
+    if (!have_data) {
+        return refuse("no data chunk");
+    }
+    // Every way it isn't 16-bit PCM mono at 48 kHz, in one message.
+    std::string wrong;
+    const auto add = [&wrong](const std::string& what) {
+        wrong += (wrong.empty() ? "" : ", ") + what;
+    };
+    if (format == 3) {
+        add("floating-point samples");
+    } else if (format != 1) {
+        add("not PCM (format " + std::to_string(format) + ")");
+    } else if (bits != 16) {
+        add(std::to_string(bits) + "-bit samples");
+    }
+    if (channels != 1) {
+        add(std::to_string(channels) + " channels");
+    }
+    if (rate != 48000) {
+        add(std::to_string(rate) + " samples a second");
+    }
+    if (wrong.empty() && align != 2) {
+        add(std::to_string(align) + " bytes a frame");
+    }
+    if (!wrong.empty()) {
+        return refuse("it has " + wrong +
+                      "; needs 16-bit PCM, mono, 48000 samples a second (ffmpeg -i IN -ac 1 "
+                      "-ar 48000 -sample_fmt s16 OUT.wav)");
+    }
+    if (data_size % 2 != 0) {
+        return refuse("its data has an odd number of bytes (cut short?)");
+    }
+    out.samples.resize(data_size / 2);
+    for (std::size_t i = 0; i < out.samples.size(); ++i) {
+        out.samples[i] = static_cast<std::int16_t>(get_u16(b, data_at + 2 * i));
+    }
+    return out;
+}
+
+double pulse_bin_hz() noexcept {
+    return kRate / static_cast<double>(kPulseN);
+}
+
+std::vector<double> pulse_spectrum(const std::vector<std::int16_t>& s) {
+    std::vector<double> sum(kPulseN / 2 + 1, 0.0);
+    if (s.empty()) {
+        return sum;
+    }
+    std::vector<std::complex<double>> a(kPulseN);
+    int frames = 0;
+    for (std::size_t start = 0;; start += kPulseN / 2) {
+        const std::size_t len = std::min(kPulseN, s.size() - start);
+        double mean = 0.0;
+        for (std::size_t i = 0; i < len; ++i) {
+            mean += std::max(0, static_cast<int>(s[start + i]));
+        }
+        mean /= static_cast<double>(len);
+        for (std::size_t i = 0; i < kPulseN; ++i) {
+            a[i] =
+                i < len ? (std::max(0, static_cast<int>(s[start + i])) - mean) * hann(i, len) : 0.0;
+        }
+        fft(a);
+        for (std::size_t k = 0; k < sum.size(); ++k) {
+            sum[k] += std::norm(a[k]);
+        }
+        ++frames;
+        if (start + kPulseN >= s.size()) {
+            break;
+        }
+    }
+    for (double& v : sum) {
+        v /= frames;
+    }
+    return sum;
+}
+
+PulseLine pulse_line(const std::vector<double>& p) {
+    PulseLine line;
+    if (p.size() < 3) {
+        return line;
+    }
+    const double per = pulse_bin_hz();
+    const auto lo =
+        std::max<std::size_t>(1, static_cast<std::size_t>(std::ceil(kPulseLowHz / per)));
+    const std::size_t hi =
+        std::min(p.size() - 2, static_cast<std::size_t>(std::floor(kPulseHighHz / per)));
+    double most = 0.0;
+    for (std::size_t k = lo; k <= hi; ++k) {
+        most = std::max(most, p[k]);
+    }
+    if (most <= 0.0) {
+        return line;
+    }
+    // Each local peak's clearness: how far it stands above its neighbourhood's median.
+    struct Peak {
+        std::size_t k;
+        double db;
+    };
+    std::vector<Peak> peaks;
+    std::vector<double> scratch;
+    for (std::size_t k = lo; k <= hi; ++k) {
+        if (!(p[k] > p[k - 1] && p[k] >= p[k + 1])) {
+            continue;
+        }
+        const std::size_t near = std::max(kPulseNear, k / 8);
+        const double floor =
+            median_of(p, k > near ? k - near : 0, std::min(p.size() - 1, k + near), scratch);
+        const double db = 10.0 * std::log10(p[k] / std::max(floor, most * 1e-15));
+        if (db >= kPulseLineDb) {
+            peaks.push_back({k, db});
+        }
+    }
+    if (peaks.empty()) {
+        return line;
+    }
+    double clearest = 0.0;
+    for (const Peak& pk : peaks) {
+        clearest = std::max(clearest, std::min(pk.db, kPulseCapDb));
+    }
+    const Peak* best = nullptr;
+    for (const Peak& pk : peaks) {
+        if (std::min(pk.db, kPulseCapDb) >= clearest - kPulseTieDb &&
+            (best == nullptr || p[pk.k] > p[best->k])) {
+            best = &pk;
+        }
+    }
+    // Between its bins, from the curve through the three at the top.
+    const double a = std::log(std::max(p[best->k - 1], most * 1e-30));
+    const double b = std::log(p[best->k]);
+    const double c = std::log(std::max(p[best->k + 1], most * 1e-30));
+    const double den = a - 2.0 * b + c;
+    const double shift = den < 0.0 ? std::clamp(0.5 * (a - c) / den, -0.5, 0.5) : 0.0;
+    line.hz = (static_cast<double>(best->k) + shift) * per;
+    line.db = best->db;
+    return line;
+}
+
 SoundNumbers sound_numbers(const std::vector<std::int16_t>& samples) {
     SoundNumbers n;
     n.seconds = static_cast<double>(samples.size()) / kRate;
@@ -303,12 +546,22 @@ SoundNumbers sound_numbers(const std::vector<std::int16_t>& samples) {
             break;
         }
     }
+
+    const PulseLine pulse = pulse_line(pulse_spectrum(samples));
+    n.pulse_hz = pulse.hz;
+    n.pulse_db = pulse.db;
     return n;
 }
 
 std::string numbers_line(std::string_view name, const SoundNumbers& n, bool loop) {
+    // A string_view, so it isn't taken for a bool.
+    return numbers_line(name, n, std::string_view(loop ? "loop (preview)" : "one-shot"));
+}
+
+std::string numbers_line(std::string_view name, const SoundNumbers& n, std::string_view kind) {
     std::string line(name);
-    line += loop ? "  loop (preview)" : "  one-shot";
+    line += "  ";
+    line += kind;
     line += "  length " + fixed(n.seconds, 3) + " s";
     line += "  peak " + fixed(n.peak_db, 1) + " dBFS";
     if (n.at_full > 0) {
@@ -320,6 +573,9 @@ std::string numbers_line(std::string_view name, const SoundNumbers& n, bool loop
     line += "  loudest at " + fixed(n.loudest_s, 3) + " s";
     line += n.fallen_s >= 0.0 ? "  down 40 dB by " + fixed(n.fallen_s, 3) + " s"
                               : std::string("  never down 40 dB");
+    line += n.pulse_hz > 0.0
+                ? "  pulse " + fixed(n.pulse_hz, 1) + " Hz (+" + fixed(n.pulse_db, 0) + " dB)"
+                : std::string("  pulse none");
     return line;
 }
 
@@ -343,7 +599,7 @@ std::vector<WaveColumn> wave_columns(const std::vector<std::int16_t>& samples, i
 }
 
 Canvas sound_picture(std::string_view title, const std::vector<std::int16_t>& samples,
-                     const SoundNumbers& n) {
+                     const SoundNumbers& n, double mark_hz) {
     Canvas c(kSheetW, kSheetH);
     c.clear(kBack);
     constexpr int kLeft = 64;
@@ -358,6 +614,16 @@ Canvas sound_picture(std::string_view title, const std::vector<std::int16_t>& sa
     if (n.at_full > 0) {
         text(c, kLeft, 50, std::to_string(n.at_full) + " SAMPLES AT FULL SCALE", kWarn);
     }
+    const std::string pulse_sum = n.pulse_hz > 0.0 ? "PULSE " + fixed(n.pulse_hz, 1) + " HZ (+" +
+                                                         fixed(n.pulse_db, 0) + " DB)"
+                                                   : std::string("PULSE NONE");
+    text(c, kLeft + kWidth - text_w(pulse_sum), 50, pulse_sum, kMark);
+    // A dashed upright line at x from top to bottom (both in).
+    const auto dashed = [&c](int x, int top, int bottom, Colour colour) {
+        for (int y = top; y <= bottom; y += 4) {
+            c.fill({x, y, 1, std::min(2, bottom - y + 1)}, colour);
+        }
+    };
 
     // The waveform: full scale at the panel's top and bottom, its middle the zero line.
     constexpr int kWaveTop = 66;
@@ -456,12 +722,86 @@ Canvas sound_picture(std::string_view title, const std::vector<std::int16_t>& sa
         const std::string label = hz_label(hz);
         text(c, x - text_w(label) / 2, kSpecTop + kSpecH + 8, label, kDim);
     }
+    if (mark_hz >= kLowHz && mark_hz <= kHighHz) {
+        const int x = kLeft + static_cast<int>(std::lround(log_place(mark_hz, kWidth)));
+        dashed(x, kSpecTop, kSpecTop + kSpecH - 1, kRef);
+    }
     if (n.pitch_hz >= kLowHz) {
         const int x = kLeft + static_cast<int>(std::lround(log_place(n.pitch_hz, kWidth)));
         c.fill({x, kSpecTop, 1, kSpecH}, kMark);
         text(c, std::min(x + 4, kLeft + kWidth - 60), kSpecTop + 4, hz_label(n.pitch_hz), kMark);
     }
     text(c, kLeft + kWidth - text_w("SPECTRUM (DB)"), kSpecTop - 14, "SPECTRUM (DB)", kDim);
+
+    // The pulse spectrum: 0 to kPulseShowHz evenly across, so a firing note's harmonics stand
+    // evenly spaced; 0 dB its strongest line above kPulseLowHz, -60 at the bottom.
+    constexpr int kPulseTop = 806;
+    constexpr int kPulseH = 160;
+    constexpr double kPulseRangeDb = 60.0;
+    c.fill({kLeft, kPulseTop, kWidth, kPulseH}, kPanel);
+    for (int db = 0; db >= -60; db -= 20) {
+        const int y = kPulseTop + static_cast<int>(-db / kPulseRangeDb * (kPulseH - 1));
+        for (int x = kLeft; x < kLeft + kWidth; x += 4) {
+            c.put(x, y, kGrid);
+        }
+        const std::string label = std::to_string(db);
+        text(c, kLeft - 6 - text_w(label), y - 4, label, kDim);
+    }
+    const auto pulse_x = [](double hz) {
+        return kLeft + static_cast<int>(std::lround(hz / kPulseShowHz * kWidth));
+    };
+    if (!samples.empty()) {
+        const std::vector<double> p = pulse_spectrum(samples);
+        const double per = pulse_bin_hz();
+        double most = 0.0;
+        for (std::size_t k = static_cast<std::size_t>(std::ceil(kPulseLowHz / per));
+             k < p.size() && static_cast<double>(k) * per <= kPulseShowHz; ++k) {
+            most = std::max(most, p[k]);
+        }
+        if (most > 0.0) {
+            for (int x = 0; x < kWidth; ++x) {
+                const double lo = x * kPulseShowHz / kWidth;
+                const double hi = (x + 1) * kPulseShowHz / kWidth;
+                const auto from = static_cast<std::size_t>(std::floor(lo / per));
+                const auto to = std::max(from, static_cast<std::size_t>(std::ceil(hi / per)) - 1);
+                double band = 0.0;
+                for (std::size_t k = from; k <= to && k < p.size(); ++k) {
+                    band = std::max(band, p[k]);
+                }
+                const double db = 10.0 * std::log10(std::max(band / most, 1e-12));
+                const int h = static_cast<int>(std::lround(
+                    std::clamp((db + kPulseRangeDb) / kPulseRangeDb, 0.0, 1.0) * (kPulseH - 1)));
+                if (h > 0) {
+                    // Below kPulseLowHz (a fly-by's swell, not a pulse) greyed.
+                    c.fill({kLeft + x, kPulseTop + kPulseH - h, 1, h},
+                           hi <= kPulseLowHz ? kGrid : kWave);
+                }
+            }
+        }
+    }
+    if (mark_hz > 0.0) {
+        for (double hz = mark_hz; hz <= kPulseShowHz; hz += mark_hz) {
+            dashed(pulse_x(hz), kPulseTop, kPulseTop + kPulseH - 1, kRef);
+        }
+        text(c, kLeft, kPulseTop - 14, "MARKED: " + fixed(mark_hz, 1) + " HZ AND ITS MULTIPLES",
+             kRef);
+    }
+    if (n.pulse_hz > 0.0) {
+        const int x = pulse_x(n.pulse_hz);
+        c.fill({x, kPulseTop, 1, kPulseH}, kMark);
+        text(c, std::min(x + 4, kLeft + kWidth - 60), kPulseTop + 20, fixed(n.pulse_hz, 1), kMark);
+    }
+    for (int hz = 0; hz <= static_cast<int>(kPulseShowHz); hz += 100) {
+        const int x = std::min(pulse_x(hz), kLeft + kWidth - 1);
+        c.fill({x, kPulseTop + kPulseH, 1, hz % 200 == 0 ? 4 : 2}, kDim);
+        if (hz % 200 == 0) {
+            const std::string label = std::to_string(hz);
+            text(c, std::clamp(x - text_w(label) / 2, kLeft, kLeft + kWidth - text_w(label)),
+                 kPulseTop + kPulseH + 8, label, kDim);
+        }
+    }
+    const std::string pulse_title = "PULSE SPECTRUM: THE ENVELOPE'S PERIODICITIES (DB, HZ)";
+    text(c, kLeft + kWidth - text_w(pulse_title), kPulseTop - 14, pulse_title, kDim);
     return c;
 }
 

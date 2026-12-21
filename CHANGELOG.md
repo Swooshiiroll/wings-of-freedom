@@ -20,6 +20,49 @@ them under its version (see CLAUDE.md, "Releasing").
   `--sound-sheet DIR` renders each recipe to a WAV, a waveform and spectrum picture and its
   numbers. The sounds so far are synth tests and drafts of a gun burst, an explosion and an
   engine, on the sound board only; nothing plays in flight until S2 (#211).
+- **Sound S2.1: engines** (#407, design/sound_engines.md). Every plane's engine is heard in
+  flight, matched to the real one in 8-bit fashion. 19 engine families (Kestrel, Merlin and
+  two-stage Merlin, Mercury, Hercules, Sabre, BMW VI, Jumo 210/211, Jumo 213, DB 60x, BMW 801,
+  Allison and turbo Allison, Wasp, Twin Wasp, Double Wasp and turbo Double Wasp, Cyclone, jet),
+  researched with sources and checked against free-licence recordings kept outside the repo.
+  `core/engine_sound` gives every plane and engine fit step its real engine, family, rated rpm
+  and prop (a coverage test fails on a missing row), so an engine or prop fit changes the sound.
+  New recipe lines `rpm`, `idle`, `bark`, `rough`, `follow`, `swell` and `prop` (the S1 golden
+  hashes unchanged, a third pins them); twins play two engines slightly apart so they beat.
+  `core/engine_listen` and `game/engine_sounds`: your engine is a steady bed under the fight;
+  every other plane (the nearest 8) pans, falls off and Doppler-shifts by distance; down or
+  watching a teammate you hear from the camera; the effects hold while a singleplayer world is
+  paused or frozen. A joiner keeps its own `sound.*` numbers. Tuning format 58 (the high-cut's keys
+  below, with `sound.twin_detune`, `sound.own_engine`, `sound.engine_voices`; Sound Mode's
+  `sound.canopy_hz`, `sound.canopy_gain`, `sound.open_cockpit_hz`, `sound.open_cockpit_gain`,
+  `sound.sim_own_engine`). Tools: `--ref-sheet DIR`
+  pictures reference WAVs (with the new pulse panel, an engine's firing note) and the sound
+  board plays an engine as each plane that uses it (Q/E; `--board-sound`, `--board-as`).
+  **Sound Mode** (Options > Audio, owner 2026-12-19): ARCADE (the default, open air as above) or
+  SIMULATION, heard from the cockpit while you fly: the outside muffled through the canopy (less
+  in an open cockpit, by each plane's real one) and your engine loud and close; from the camera
+  it's open air, and a stopped engine still leaves you in the cockpit. Saved as `sound_mode`;
+  the board's C key (pad RT) and `--board-mode arcade|simulation` hear a plane in either mode
+  (it opens in ARCADE; Enter plays the engine at that mode's in-flight level).
+  **Type volumes** (Options > Audio, owner 2026-12-19): Engines, Guns, Explosions and Wind & Cues,
+  indented under Effects, each a share of it (Master x Effects x the type's), default 100, held by
+  Mute; Guns, Explosions and Wind & Cues greyed out until their sounds land (#408-#410); the sound
+  board follows them. Saved as `engines_volume`, `guns_volume`, `explosions_volume`,
+  `wind_cues_volume`.
+  **Engine high-cut** (owner 2026-12-19): every engine recipe has a `highcut HZ` line (two 12 dB
+  low-passes, integer, after the twin mix), the BMW 801 cut hardest (5500 Hz) for its scratchy top;
+  `sound.engine_highcut` moves them all live. In SIMULATION your own engine is muffled too, more
+  lightly than the outside (2000 Hz under a canopy, 4500 Hz in an open cockpit). Tuning format 58
+  (`sound.engine_highcut`, `sound.sim_own_canopy_hz`, `sound.sim_own_open_cockpit_hz`); a fourth
+  golden hash pins the cut.
+  **Warm rework** (owner 2026-12-20, "less harsh": rounder, warmer): every engine recipe's tones
+  low-passed to track their pitch (`filter ... track`), the Sabre's note a triangle, half-rate rows
+  sines, the bark soft (`bark ... rise`) and darker, crackle dark pops, the whines 3-8.5 dB down
+  (the turbos and the loudest superchargers most; the BMW 801's fan kept), the jet's hiss a
+  third; at full throttle, energy above 2 kHz 8-17 dB down (above 4 kHz 23-32), and more at idle,
+  with RMS, pulses and main pitches unchanged (the Sabre's and the Cyclone's main pitch read
+  higher at idle and cruise, design/sound_engines.md); a fifth golden hash pins the new synth
+  paths.
 
 ## [0.1.1-2] - 2026-12-20
 

@@ -31,7 +31,12 @@ These arrived with #210 (S1). If `src/core/synth.*` isn't on your branch, stop a
   buses, the volumes (squared), the mute, the background fade and pausing the effects. Pure, and
   called from SDL's audio thread: no allocation and no lock in `mix()`.
 - `src/core/spsc_ring.hpp`: the lock-free ring the audio thread reads its commands from.
-- `src/core/sound_sheet.*`: the sheet's WAV bytes, pictures and numbers.
+- `src/core/sound_sheet.*`: the sheet's WAV bytes (and reading reference WAVs), pictures and
+  numbers.
+- `src/core/engine_sound.*`: every plane's and engine fit's real engine, family, rated rpm and
+  prop (design/sound_engines.md), and the resolver from a fit.
+- `src/core/engine_listen.*`: which planes' engines are heard and how (the bed, pan, falloff,
+  Doppler), pure; `src/game/engine_sounds.*` carries it out on `game::Audio` each frame.
 - `src/game/audio.*`: the SDL3 device stream, with the mixer in its callback, and the sound
   library.
   - **The music bus:** the bus `wof-music`'s player plays into.
@@ -43,14 +48,21 @@ These arrived with #210 (S1). If `src/core/synth.*` isn't on your branch, stop a
   - **It lists everything** in `assets/sound/` and `assets/music/`, so tunes need no edit here.
   - **Wiring:** the flag's parse in `main.cpp`.
 - `assets/sound/*.txt`: the recipes.
-  - **Engines:** every plane has its own engine recipe, `engine-<plane id>.txt`, and a plane with
-    none plays `engine-default.txt`. When `wof-plane` adds a plane, the main session sends you
-    for its recipe.
+  - **Engines** (owner, 2026-12-19, design/sound_engines.md): one recipe per real engine family,
+    `engine-<family>.txt` (19 of them); an engine with no recipe plays `engine-default.txt`.
+    `src/core/engine_sound.*` gives every plane and engine fit step its real engine, family,
+    rated rpm and prop; its coverage test fails on a plane or step without a row. When
+    `wof-plane` adds a plane or a ladder gains an engine step, the main session sends you for its
+    rows (and a recipe only for a new family).
 - The numbers: `SoundParams` with its `sound.*` keys in `src/core/tuning.cpp` (falloff, height
   factor, Doppler strength, muffling depth, the voice caps). A changed default or key bumps
   `kTuningFormat`.
 - Their tests: `tests/test_synth.cpp`, `test_sound_recipe.cpp`, `test_sound_space.cpp`,
-  `test_mixer.cpp`, `test_spsc_ring.cpp`, `test_sound_sheet.cpp` and any you add.
+  `test_mixer.cpp`, `test_spsc_ring.cpp`, `test_sound_sheet.cpp`, `test_engine_sound.cpp`,
+  `test_engine_listen.cpp` and any you add.
+- `design/sound_engines.md`: the engine research. Reference recordings stay outside the repo, in
+  `../WingsOfFreedom-references/sound/`, free licences only (owner, 2026-12-19); never shipped,
+  sampled or committed.
 
 **Not yours:**
 - **The music:** `core/music.*`, `game/music_player.*` and `assets/music/` are `wof-music`'s. It

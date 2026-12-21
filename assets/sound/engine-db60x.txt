@@ -1,0 +1,58 @@
+sound 1
+# The DB 60x (#407; design/sound_engines.md, 10. DB 60x): the Bf 109E, F and G, the Bf 110C, the
+# He 111B, the Fw 190A-3's DB 603A step. An inverted V12 through stubs, written at 2,600 rpm (the
+# family runs 2,400 to 2,800, each engine its own): firing 260 Hz, a rough half-rate bank (the
+# half orders heard at Hahnweide), and the fluid-coupled supercharger's whine, which rises faster
+# than the crank. A 3-blade VDM prop at 0.645 beats 84 Hz (each plane its own). Warm (owner,
+# 2026-12-20): rounded tones and a dark, soft bark, their filters following the rpm (track), so it's
+# rounder at idle and cruise too, though less than at full throttle.
+loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+highcut 8000                # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
+rpm 2600
+voice noise                 # the exhaust bark: a soft, dark thump
+  pitch 5000
+  bark 260 width 0.4 depth 0.85 rise 0.1
+  rough 0.35
+  filter lowpass 1200 track 0.35
+  filter highpass 200 track 0.35
+  swell 0.25
+  envelope attack 0.3 release 0.4
+  gain 0.539
+voice square                # the twelve stubs firing: a pulse rounded off at twice its pitch
+  pitch 260
+  duty 0.2
+  filter lowpass 520 track 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.151
+voice sine                  # one bank, half the firing, uneven
+  pitch 130
+  rough 0.3
+  envelope attack 0.3 release 0.4
+  gain 0.101
+voice triangle              # the prop: 3 blades at 0.645, 84 Hz, rounded
+  pitch 83.85
+  prop 1
+  filter lowpass 210 track
+  envelope attack 0.3 release 0.4
+  gain 0.071
+voice sine                  # the crank's turn: the body
+  pitch 43.33
+  envelope attack 0.3 release 0.4
+  gain 0.033
+voice noise                 # after-firing: low pops
+  pitch 3500
+  bark 130 width 0.12 depth 1 rise 0.04
+  rough 0.9
+  filter lowpass 1500 track 0.5
+  filter highpass 350 track 0.5
+  swell 1.5
+  envelope attack 0.3 release 0.4
+  gain 0.098
+voice sine                  # the fluid coupling's whine: up faster than the crank
+  pitch 1500
+  follow 1.6
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.034

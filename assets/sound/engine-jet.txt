@@ -1,0 +1,53 @@
+sound 1
+# The jet (#407; design/sound_engines.md, 19. Jet): the F-22's two F119s. No firing note: a
+# broadband roar from the exhaust in layers (a low rumble, a roar band, a high hiss), the fan's
+# whine on top (its pitch by ear: the spool speeds and blade counts aren't published), and the
+# exhaust's uneven crackle under it. Written at full spool; a jet idles at a large share of it
+# (owner, 2026-12-19), so the game plays it from `idle` at idle throttle to 1 at full, not on the
+# pistons' rev counter. No `rpm` line: every F119 plays it as written. Warm (owner, 2026-12-20):
+# rounder too, its roar and fan kept, with much less hiss, a darker roar band following the
+# spool (track) and a softer crackle.
+loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+highcut 10000               # its top cut, lightly: a jet roars with hiss (24 dB an octave)
+idle 0.6                    # a turbofan's idle spool share (not confirmed for the F119)
+voice noise                 # the low rumble
+  pitch 4000
+  filter lowpass 220
+  swell 1
+  envelope attack 0.5 release 0.6
+  gain 0.531
+voice noise                 # the roar
+  pitch 9000
+  filter lowpass 900 track
+  filter highpass 300 track
+  swell 1.5
+  envelope attack 0.5 release 0.6
+  gain 0.449
+voice noise                 # the hiss, faint
+  pitch 16000
+  filter lowpass 7000
+  filter highpass 3000
+  swell 2
+  envelope attack 0.5 release 0.6
+  gain 0.015
+voice noise                 # the exhaust's uneven crackle, soft
+  pitch 6000
+  bark 22 width 0.35 depth 0.6 rise 0.1
+  rough 0.9
+  filter lowpass 1000 track
+  filter highpass 150 track
+  swell 3
+  envelope attack 0.5 release 0.6
+  gain 0.177
+voice sine                  # the fan's whine
+  pitch 2900
+  swell 1.5
+  envelope attack 0.5 release 0.6
+  gain 0.027
+voice sine                  # the compressor's, higher, quieter
+  pitch 4700
+  swell 2
+  envelope attack 0.5 release 0.6
+  gain 0.009

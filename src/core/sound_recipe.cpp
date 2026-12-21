@@ -10,6 +10,9 @@ namespace wof {
 namespace {
 
 constexpr std::array<const char*, kWaves> kWaveWords{"square", "triangle", "saw", "sine", "noise"};
+// SoundKind's words, None's first (never written: a recipe of no type leaves the line out).
+constexpr std::array<const char*, kSoundKinds> kKindWords{"none", "engines", "guns", "explosions",
+                                                          "wind-cues"};
 
 constexpr std::int64_t kMicro = 1'000'000;
 constexpr std::int64_t kMaxWhole = 1'000'000; // far past any number a recipe needs
@@ -185,12 +188,57 @@ struct VoiceSeen {
     bool envelope = false;
     bool gain = false;
     bool start = false;
+    bool bark = false;
+    int rough = 0; // the rough line's: noise needs a bark for it, which may come after
+    bool follow = false;
+    bool swell = false;
+    bool prop = false;
 };
+
+// The bark line's `width`, `depth` and `rise` after its rate: `width SHARE depth SHARE rise SHARE`,
+// any of them, in any order. On a mistake, `why` says what's wrong.
+bool read_bark_shape(const std::vector<std::string_view>& t, RecipeVoice& v, std::string& why) {
+    std::array<bool, 3> had{};
+    for (std::size_t i = 2; i < t.size(); i += 2) {
+        constexpr std::array<const char*, 3> kWords{"width", "depth", "rise"};
+        const auto which = word_index(kWords, t[i]);
+        if (!which || i + 1 >= t.size()) {
+            why = "a bark is written like bark 300 width 0.4 depth 0.9 rise 0.1";
+            return false;
+        }
+        if (had[*which]) {
+            why = "the bark has " + quoted(t[i]) + " twice";
+            return false;
+        }
+        had[*which] = true;
+        const auto s = *which == 0   ? read_share(t[i + 1], 50'000)
+                       : *which == 1 ? read_share(t[i + 1])
+                                     : read_share(t[i + 1], 10'000);
+        if (!s) {
+            why = *which == 0   ? "a bark's width is a share of its cycle, 0.05 to 1"
+                  : *which == 1 ? "a bark's depth is a share, 0 to 1"
+                                : "a bark's rise is a share of its cycle, 0.01 to 1";
+            return false;
+        }
+        (*which == 0 ? v.bark_width : *which == 1 ? v.bark_depth : v.bark_rise) = *s;
+    }
+    // A soft bark rises, then falls, within its cycle: past it, the next stroke's rise would cut
+    // its fall off with an edge.
+    if (v.bark_rise != 0 && v.bark_rise + v.bark_width > kUnity) {
+        why = "a bark's rise and width together are a whole cycle at most";
+        return false;
+    }
+    return true;
+}
 
 } // namespace
 
 const char* wave_word(Wave w) noexcept {
     return kWaveWords[static_cast<std::size_t>(w)];
+}
+
+const char* kind_word(SoundKind k) noexcept {
+    return kKindWords[static_cast<std::size_t>(k)];
 }
 
 RecipeParse parse_recipe(std::string_view text) {
@@ -203,6 +251,10 @@ RecipeParse parse_recipe(std::string_view text) {
     int header_line = 0;
     int length_line = 0;
     int loop_line = 0;
+    int rpm_line = 0;
+    int idle_line = 0;
+    int kind_line = 0;
+    int highcut_line = 0;
     std::vector<VoiceSeen> seen;
     seen.reserve(kMaxRecipeVoices);
     // The voice the lines are setting: the recipe's last, or, past the most voices, a spare whose
@@ -268,6 +320,58 @@ RecipeParse parse_recipe(std::string_view text) {
             }
             continue;
         }
+        if (word == "rpm") {
+            const auto v = t.size() == 2 ? parse_micros(t[1]) : std::nullopt;
+            if (rpm_line != 0) {
+                fail(line_no, "a sound has one rpm");
+            } else if (!v || *v < std::int64_t{kMinRecipeRpm} * kMicro ||
+                       *v > std::int64_t{kMaxRecipeRpm} * kMicro) {
+                fail(line_no, "rpm is the engine's speed it's written at, 100 to 10000");
+            } else {
+                r.rpm = static_cast<std::int32_t>((*v + kMicro / 2) / kMicro);
+                rpm_line = line_no;
+            }
+            continue;
+        }
+        if (word == "idle") {
+            const auto v = t.size() == 2 ? read_share(t[1], 10'000) : std::nullopt;
+            if (idle_line != 0) {
+                fail(line_no, "a sound has one idle");
+            } else if (!v) {
+                fail(line_no, "idle is a share of the full pitch, 0.01 to 1");
+            } else {
+                r.idle = *v;
+                idle_line = line_no;
+            }
+            continue;
+        }
+        if (word == "kind") {
+            // Its type (#407): "none" isn't written, so it isn't read either.
+            const auto k = t.size() == 2 ? word_index(kKindWords, t[1]) : std::nullopt;
+            if (kind_line != 0) {
+                fail(line_no, "a sound has one kind");
+            } else if (!k || *k == 0) {
+                fail(line_no, "a kind is engines, guns, explosions or wind-cues");
+            } else {
+                r.kind = static_cast<SoundKind>(*k);
+                kind_line = line_no;
+            }
+            continue;
+        }
+        if (word == "highcut") {
+            // The whole sound's high-cut (owner, 2026-12-19): an engine's scratchy top.
+            const auto v = t.size() == 2 ? parse_micros(t[1]) : std::nullopt;
+            if (highcut_line != 0) {
+                fail(line_no, "a sound has one highcut");
+            } else if (!v || *v < std::int64_t{kMinCutoffMhz} * 1000 ||
+                       *v > std::int64_t{kMaxCutoffMhz} * 1000) {
+                fail(line_no, "a highcut is in Hz, 10 to 20000");
+            } else {
+                r.highcut = mhz_of_micros(*v);
+                highcut_line = line_no;
+            }
+            continue;
+        }
         if (word == "voice") {
             const auto w = t.size() == 2 ? word_index(kWaveWords, t[1]) : std::nullopt;
             if (!w) {
@@ -290,7 +394,9 @@ RecipeParse parse_recipe(std::string_view text) {
             continue;
         }
         const bool voice_word = word == "pitch" || word == "duty" || word == "envelope" ||
-                                word == "filter" || word == "gain" || word == "start";
+                                word == "filter" || word == "gain" || word == "start" ||
+                                word == "bark" || word == "rough" || word == "follow" ||
+                                word == "swell" || word == "prop";
         if (!voice_word) {
             fail(line_no, quoted(word) + " isn't something a sound has");
             continue;
@@ -387,19 +493,34 @@ RecipeParse parse_recipe(std::string_view text) {
                 continue;
             }
             RecipeFilter& f = low ? v.lowpass : v.highpass;
+            // "track [POWER]" last: the cutoff follows the voice's pitch (owner, 2026-12-20).
+            std::size_t words = t.size();
+            std::optional<std::int32_t> track = 0;
+            if (words >= 4 && t[words - 1] == "track") {
+                track = kUnity;
+                words -= 1;
+            } else if (words >= 5 && t[words - 2] == "track") {
+                track = read_share(t[words - 1], 10'000, 2 * kMicro);
+                words -= 2;
+            }
+            const std::vector<std::string_view> cut(t.begin(),
+                                                    t.begin() + static_cast<std::ptrdiff_t>(words));
             std::string why;
-            const auto s = t.size() >= 3 ? read_slide(t, 2,
-                                                      SlideKind{10 * kMicro, 20'000 * kMicro,
-                                                                "a cutoff is in Hz, 10 to 20000"},
-                                                      why)
-                                         : std::nullopt;
+            const auto s = cut.size() >= 3 ? read_slide(cut, 2,
+                                                        SlideKind{10 * kMicro, 20'000 * kMicro,
+                                                                  "a cutoff is in Hz, 10 to 20000"},
+                                                        why)
+                                           : std::nullopt;
             if (f.on) {
                 fail(line_no, std::string("a voice has one ") + (low ? "lowpass" : "highpass"));
+            } else if (!track) {
+                fail(line_no, "a filter's track is a power of the voice's pitch, 0.01 to 2");
             } else if (!s) {
                 fail(line_no, why.empty() ? "a filter needs its cutoff in Hz" : why);
             } else {
                 f.on = true;
                 f.cutoff = *s;
+                f.track = *track;
             }
             continue;
         }
@@ -412,6 +533,65 @@ RecipeParse parse_recipe(std::string_view text) {
             } else {
                 v.gain = *g;
                 vs.gain = true;
+            }
+            continue;
+        }
+        if (word == "bark") {
+            const auto hz = t.size() >= 2 ? parse_micros(t[1]) : std::nullopt;
+            std::string why;
+            RecipeVoice shaped = v;
+            if (vs.bark) {
+                fail(line_no, "a voice has one bark");
+            } else if (!hz || *hz < kMicro || *hz > 20'000 * kMicro) {
+                fail(line_no, "a bark's rate is in Hz, 1 to 20000 (bark 300 width 0.4 depth 0.9)");
+            } else if (!read_bark_shape(t, shaped, why)) {
+                fail(line_no, why);
+            } else {
+                v.bark = mhz_of_micros(*hz);
+                v.bark_width = shaped.bark_width;
+                v.bark_depth = shaped.bark_depth;
+                v.bark_rise = shaped.bark_rise;
+                vs.bark = true;
+            }
+            continue;
+        }
+        if (word == "rough") {
+            const auto s = t.size() == 2 ? read_share(t[1]) : std::nullopt;
+            if (vs.rough != 0) {
+                fail(line_no, "a voice has one rough");
+            } else if (!s) {
+                fail(line_no, "rough is a share, 0 to 1");
+            } else {
+                v.rough = *s;
+                vs.rough = line_no;
+            }
+            continue;
+        }
+        if (word == "follow" || word == "swell") {
+            const bool follow = word == "follow";
+            const auto s = t.size() == 2 ? read_share(t[1], 0, 4 * kMicro) : std::nullopt;
+            if (follow ? vs.follow : vs.swell) {
+                fail(line_no, std::string("a voice has one ") + (follow ? "follow" : "swell"));
+            } else if (!s) {
+                fail(line_no, std::string(follow ? "follow" : "swell") +
+                                  " is a power of the rpm share, 0 to 4");
+            } else {
+                (follow ? v.follow : v.swell) = *s;
+                (follow ? vs.follow : vs.swell) = true;
+            }
+            continue;
+        }
+        if (word == "prop") {
+            const auto s = t.size() == 2 ? read_share(t[1], 250'000, 8 * kMicro) : std::nullopt;
+            if (noise) {
+                fail(line_no, "prop is for square, triangle, saw and sine voices");
+            } else if (vs.prop) {
+                fail(line_no, "a voice has one prop");
+            } else if (!s) {
+                fail(line_no, "prop is a multiple of the blade-pass, 0.25 to 8");
+            } else {
+                v.prop = *s;
+                vs.prop = true;
             }
             continue;
         }
@@ -445,6 +625,10 @@ RecipeParse parse_recipe(std::string_view text) {
         }
         if (v.wave != Wave::Noise && !vs.pitch) {
             fail(vs.line, std::string("a ") + wave_word(v.wave) + " voice needs its pitch");
+        }
+        if (v.wave == Wave::Noise && vs.rough != 0 && !vs.bark) {
+            // Plain noise has no cycles to vary: it's random already.
+            fail(vs.rough, "rough on a noise voice needs a bark, whose swells it varies");
         }
         if (length_line != 0 && v.start >= r.length) {
             fail(vs.line, "this voice starts at or after the sound's end");

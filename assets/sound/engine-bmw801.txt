@@ -1,0 +1,53 @@
+sound 1
+# The BMW 801 (#407; design/sound_engines.md, 11. BMW 801): the Fw 190A-3, A-8 and F-8. A
+# 14-cylinder two-row radial at 2,700 rpm (the de-rated A-3 2,450: each engine its own), firing
+# 315 Hz; a radial's roughness from a half-rate voice; a breathier bark than the V12s' (the
+# broadband roar of the Paine Field run); and the 12-blade cooling fan geared 1.72 to the crank,
+# whining 929 Hz, as no other engine here does. A 3-blade VDM prop at 0.543 beats 73 Hz. Warm
+# (owner, 2026-12-20): rounded tones, a dark, soft bark and a pure fan, their filters following the
+# rpm (track), so it's rounder at idle and cruise too, though less than at full throttle.
+loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+highcut 5500                # its top cut hardest (24 dB an octave), as before the warm rework
+rpm 2700
+voice noise                 # the exhaust bark, smoother than a V12's: a soft, breathy thump
+  pitch 5500
+  bark 315 width 0.5 depth 0.6 rise 0.12
+  rough 0.3
+  filter lowpass 1300 track 0.35
+  filter highpass 400 track 0.35
+  swell 0.25
+  envelope attack 0.3 release 0.4
+  gain 0.455
+voice square                # the fourteen cylinders firing: rounded off at twice its pitch
+  pitch 315
+  duty 0.3
+  filter lowpass 630 track 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.106
+voice sine                  # half the firing: one row, uneven
+  pitch 157.5
+  rough 0.3
+  envelope attack 0.3 release 0.4
+  gain 0.075
+voice triangle              # the prop: 3 blades at 0.543, 73 Hz, rounded
+  pitch 73.31
+  prop 1
+  filter lowpass 185 track
+  envelope attack 0.3 release 0.4
+  gain 0.057
+voice sine                  # the crank's turn: the body
+  pitch 45
+  envelope attack 0.3 release 0.4
+  gain 0.028
+voice sine                  # the cooling fan: 12 blades at 1.72 times the crank, 929 Hz
+  pitch 928.8
+  swell 1
+  envelope attack 0.3 release 0.4
+  gain 0.041
+voice sine                  # the supercharger, faint
+  pitch 2100
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.008

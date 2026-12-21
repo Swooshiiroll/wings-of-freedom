@@ -152,21 +152,66 @@ TEST_CASE("Audio: volumes step by 10 and stop at the ends; mute and quiet flip (
     REQUIRE(audio_item(m, m.row) == kAudioEffects);
     press(m, s, MenuInput::Left, 3);
     CHECK(s.effects_volume == 70);
+    // The types of effect under it (owner, 2026-12-19, #407): Engines steps like the others; the
+    // ones whose sounds haven't landed are greyed and stay put, Left, Right or Select.
+    press(m, s, MenuInput::Down);
+    REQUIRE(audio_item(m, m.row) == kAudioEngines);
+    CHECK(s.engines_volume == 100);
+    CHECK_FALSE(audio_coming(kAudioEngines));
+    CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
+    CHECK(s.engines_volume == 90);
+    CHECK(s.effects_volume == 70); // its own setting, not Effects'
+    for (const int coming : {kAudioGuns, kAudioExplosions, kAudioWindCues}) {
+        press(m, s, MenuInput::Down);
+        REQUIRE(audio_item(m, m.row) == coming); // the cursor still lands on it
+        CHECK(audio_volume(coming));
+        CHECK(audio_coming(coming));
+        CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::None);
+        CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::None);
+        CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
+    }
+    CHECK(s.guns_volume == 100);
+    CHECK(s.explosions_volume == 100);
+    CHECK(s.wind_cues_volume == 100);
     press(m, s, MenuInput::Down);
     REQUIRE(audio_item(m, m.row) == kAudioMusic);
     CHECK(s.music_volume == 70); // the owner's default
     press(m, s, MenuInput::Right);
     CHECK(s.music_volume == 80);
     press(m, s, MenuInput::Down);
+    // Sound Mode (owner, 2026-12-19, #407): Arcade by default; either way flips it.
+    REQUIRE(audio_item(m, m.row) == kAudioMode);
+    CHECK(s.sound_mode == SoundMode::Arcade);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(s.sound_mode == SoundMode::Simulation);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(s.sound_mode == SoundMode::Arcade);
+    CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
+    CHECK(s.sound_mode == SoundMode::Simulation);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
+    CHECK(s.sound_mode == SoundMode::Arcade);
+    press(m, s, MenuInput::Down);
     REQUIRE(audio_item(m, m.row) == kAudioMute);
     CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
     CHECK(s.mute);
-    // Muted, the volumes are held where they are.
+    CHECK(volume_held(s, kAudioEngines)); // the type volumes are held too
+    {
+        Menu at_engines = m;
+        at_engines.row = audio_line(m, kAudioEngines);
+        CHECK(menu_input(at_engines, MenuInput::Right, s) == MenuAction::None);
+        CHECK(s.engines_volume == 90);
+    }
+    // Muted, the volumes are held where they are; the mode isn't a volume, so it still changes.
+    press(m, s, MenuInput::Up);
+    REQUIRE(audio_item(m, m.row) == kAudioMode);
+    CHECK_FALSE(volume_held(s, kAudioMode));
+    CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
+    CHECK(s.sound_mode == SoundMode::Simulation);
     press(m, s, MenuInput::Up);
     CHECK(volume_held(s, kAudioMusic));
     CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::None);
     CHECK(s.music_volume == 80);
-    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Down, 2);
     press(m, s, MenuInput::Select); // unmuted
     CHECK_FALSE(s.mute);
     CHECK_FALSE(volume_held(s, kAudioMusic));

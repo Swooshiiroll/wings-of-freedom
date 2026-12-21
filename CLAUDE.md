@@ -175,12 +175,19 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   shot is saved, with its fire, charring and smoke at that age; `--wreck-plane ID` lays any
   plane's instead, bombers too (`b10b`, `he111b`, `b6a`, `do23g`). `--sound-sheet DIR` renders
   every recipe in `assets/sound/` (a `custom/sound/` file of the same name first) into DIR as
-  `NAME.wav` (48 kHz mono 16-bit; a loop its `length` preview, let go at its end) and `NAME.png` (waveform, spectrum
-  over time, spectrum), with `numbers.txt` (length, peak, RMS, main pitch, centre, when it's
-  loudest and 40 dB down), with no window and no audio device; a recipe with mistakes is listed by
-  line and left out (exit code 1). `--sound-board` starts the game on the sound board
+  `NAME.wav` (48 kHz mono 16-bit; a loop its `length` preview, let go at its end) and `NAME.png`
+  (waveform, spectrum over time, spectrum, pulse spectrum), with `numbers.txt` (length, peak, RMS,
+  main pitch, centre, pulse: the envelope's strongest periodicity, an engine's firing note; when
+  it's loudest and 40 dB down), with no window and no audio device; a recipe with mistakes is
+  listed by line and left out (exit code 1). `--ref-sheet DIR` pictures every 48 kHz mono 16-bit
+  `*.wav` in DIR (real recordings, kept outside the repo; design/sound_engines.md) as `NAME.png`
+  beside it, with a `numbers.txt` in DIR, in the same panels and numbers; `--ref-from S --ref-len
+  S` pictures a window of each, and `--ref-mark HZ` marks a frequency and its multiples dashed; no
+  window, no audio device, exit code 1 if any file can't be pictured. `--sound-board` starts the game on the sound board
   (design/sound.md, The sound board; Esc quits), and with `--shot` saves it at 1080p and exits
-  without opening an audio device. Shots and sheets skip the title
+  without opening an audio device; `--board-sound NAME --board-as ID[:STEP]` opens it on a sound
+  played as a plane at an engine step (`--board-as spitfire9:1`), and `--board-mode
+  arcade|simulation` hears it in that Sound Mode (with `--board-as`). Shots and sheets skip the title
   and the hangar, and never save progress. `--menu pause|options|display|audio|gameplay|controls|controller|base|shop|end` shows a menu page over the shot (controls and controller are the Controls page's Keyboard and Controller tabs; base and shop
   land you first, shop with the fitting screen open; end ends the run), `--runway S` closes the runway (`--runway once`: shut until the wave is cleared, #361's mock-up), `--sos` calls the SOS, `--tips off` turns Navigation Tips off and `--targeting off` the Targeting Aid (its bracket, gauge needles and height chevrons, #394), and `--stick-layout classic|twin` sets the pad's stick layout (#399); `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the secret plane
@@ -256,8 +263,11 @@ talk to the owner.
   `wof-reviewer`, and nothing merges before it.
 - **Menus and settings:** the Options > Audio page, its settings, the menu hooks for menu sounds,
   and any new simulation event a sound needs (weapons) stay the main session's.
-- **A new plane** (from v0.3): after `wof-plane`'s second dispatch, dispatch `wof-sound` for
-  its engine recipe (`assets/sound/engine-<id>.txt`), and the owner listens to it.
+- **A new plane or engine fit** (from v0.3): after `wof-plane`'s second dispatch (or a new
+  engine step in a ladder), dispatch `wof-sound` for its engine's rows in `core/engine_sound.cpp`
+  (its real engine, family, rated rpm, prop; design/sound_engines.md), and a new
+  `assets/sound/engine-<family>.txt` only if its engine is a new family. A missing row fails a
+  test. The owner listens to it.
 
 **Every area agent:**
 

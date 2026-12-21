@@ -192,16 +192,56 @@ TEST_CASE("Audio: the owner's defaults, saved, and kept for a file from before i
     chosen.music_volume = 100;
     chosen.mute = true;
     chosen.quiet_in_background = false;
+    chosen.sound_mode = SoundMode::Simulation;
+    chosen.engines_volume = 60; // the type volumes (#407)
+    chosen.guns_volume = 0;
+    chosen.explosions_volume = 30;
+    chosen.wind_cues_volume = 90;
     Settings back;
     std::string errors;
     CHECK(from_settings(to_settings(chosen), back, errors));
     CHECK(errors.empty());
     CHECK(back == chosen);
+    CHECK(to_settings(chosen).find("sound_mode = simulation\n") != std::string::npos);
     Settings old; // no audio keys: the defaults
     CHECK(from_settings("vsync = off\n", old, errors));
     CHECK(old.master_volume == 100);
     CHECK(old.music_volume == 70);
     CHECK(old.quiet_in_background);
+    CHECK(old.sound_mode == SoundMode::Arcade); // the owner's default (#407)
+    CHECK(old.engines_volume == 100);           // and the type volumes' (#407)
+    CHECK(old.guns_volume == 100);
+    CHECK(old.explosions_volume == 100);
+    CHECK(old.wind_cues_volume == 100);
+}
+
+TEST_CASE("The type volumes read onto the bar's steps; a bad one is reported (#407)") {
+    Settings s;
+    std::string errors;
+    CHECK(from_settings("engines_volume = 44\nguns_volume = 0\nexplosions_volume = 100\n"
+                        "wind_cues_volume = 55\n",
+                        s, errors));
+    CHECK(s.engines_volume == 40);
+    CHECK(s.guns_volume == 0);
+    CHECK(s.explosions_volume == 100);
+    CHECK(s.wind_cues_volume == 60);
+    Settings bad;
+    CHECK_FALSE(from_settings("guns_volume = 120\n", bad, errors));
+    CHECK(bad.guns_volume == 100);
+    CHECK(errors.find("guns_volume: bad value 120") != std::string::npos);
+}
+
+TEST_CASE("Sound Mode reads arcade and simulation; anything else is reported (#407)") {
+    Settings s;
+    std::string errors;
+    CHECK(from_settings("sound_mode = simulation\n", s, errors));
+    CHECK(s.sound_mode == SoundMode::Simulation);
+    CHECK(from_settings("sound_mode = arcade\n", s, errors));
+    CHECK(s.sound_mode == SoundMode::Arcade);
+    Settings bad;
+    CHECK_FALSE(from_settings("sound_mode = cockpit\n", bad, errors));
+    CHECK(bad.sound_mode == SoundMode::Arcade);
+    CHECK(errors.find("sound_mode") != std::string::npos);
 }
 
 TEST_CASE("Audio: a volume off the bar's steps goes to the nearest; a bad one is reported") {

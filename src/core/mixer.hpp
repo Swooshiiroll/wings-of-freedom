@@ -35,11 +35,36 @@ namespace wof {
 // Two buses, effects and music, each with its own voices (the music's are kept for it: effects
 // never take them, owner 2026-12-19) and its volume; then the master volume, the mute, and the
 // background fade (the game in the background: all sound fades out over kFadeFrames, and back).
-// The effects can be paused, holding their place. Past full scale the output is held there, never
-// wrapped.
+// An effect of a type (PlayOptions::kind, its recipe's `kind`: #407, design/sound.md, Type
+// volumes) plays at its type's volume too, on top of the effects': Master x Effects x its type,
+// each squared (volume_gain) and gliding as the others do; one of no type, at Effects alone. The
+// music has no types. The effects can be paused, holding their place. Past full scale the output is
+// held there, never wrapped.
 
 enum class Bus : std::uint8_t { Effects, Music };
-enum class Volume : std::uint8_t { Master, Effects, Music };
+// The volumes: the master, the two buses, then the effects' four types in SoundKind's order.
+enum class Volume : std::uint8_t {
+    Master,
+    Effects,
+    Music,
+    Engines,
+    Guns,
+    Explosions,
+    WindCues,
+};
+inline constexpr int kVolumes = 7;
+
+// The type volume an effect of kind `k` follows on top of Effects; SoundKind::None has none (it
+// follows Effects alone), and gives Volume::Effects.
+[[nodiscard]] constexpr Volume type_volume(SoundKind k) noexcept {
+    return k == SoundKind::None
+               ? Volume::Effects
+               : static_cast<Volume>(static_cast<int>(Volume::Engines) + static_cast<int>(k) -
+                                     static_cast<int>(SoundKind::Engines));
+}
+static_assert(type_volume(SoundKind::WindCues) == Volume::WindCues &&
+                  static_cast<int>(Volume::WindCues) + 1 == kVolumes,
+              "the type volumes come last, in SoundKind's order");
 
 // A voice's gain, pan and muffle changes, a one-shot's stop, the volumes, the mute and the
 // effects' pause glide over this many frames (5.3 ms).
@@ -65,6 +90,12 @@ struct VoiceParams {
     float pan = 0.0f;          // -1 left to 1 right
     float pitch = 1.0f;        // the pitch ratio (Doppler, the throttle): an eighth to 8
     float muffle_hz = kOpenHz; // the muffling low-pass's cutoff: kOpenHz and above, none
+    // A continuous voice's engine (design/sound.md, Engine lines; ignored by a one-shot): its rpm
+    // share (an eighth to 8; core/sound_space.hpp, engine_share), which moves its whines and
+    // swells on their own curves and multiplies with `pitch` for the rest; and how it plays for a
+    // plane's engine (core/engine_sound.hpp, engine_tune; its number of engines read at the start).
+    float rpm = 1.0f;
+    EngineTune engine;
 
     friend constexpr bool operator==(const VoiceParams&, const VoiceParams&) = default;
 };
@@ -75,6 +106,9 @@ struct PlayOptions {
     // Whether pausing the effects holds it (a sound of the world) or it plays on (the sound
     // board's). The music never pauses with the effects.
     bool pauses = true;
+    // Its type: an effect plays at its type volume too (None: Effects alone). Ignored on the
+    // music bus. The front end gives every sound its recipe's (game/audio).
+    SoundKind kind = SoundKind::None;
     std::uint32_t seed = 0; // a continuous voice's noise (two planes with one engine differ)
     // The bank a one-shot's samples belong to, so the front end can tell when nothing plays from
     // a bank any more (Mixer::uses) and free it.
@@ -125,7 +159,7 @@ class Mixer {
     [[nodiscard]] bool uses(const void* owner) const noexcept;
 
     // A volume, 0 to 100 (Settings keep them in steps of 10), played as volume_gain. A change
-    // glides over kRampFrames.
+    // glides over kRampFrames. A type volume scales only the effects of its type (type_volume).
     void set_volume(Volume which, int percent) noexcept;
     [[nodiscard]] int volume(Volume which) const noexcept;
     // Mute silences everything (gliding), and keeps the volumes.
@@ -186,6 +220,7 @@ class Mixer {
         bool settle = false;  // the muffle was just switched on: start it from the next sample
         bool pauses = true;
         Bus bus = Bus::Effects;
+        SoundKind kind = SoundKind::None; // None on the music bus
         std::uint32_t serial = 0;
         const std::int16_t* samples = nullptr;
         const void* owner = nullptr;
@@ -210,11 +245,12 @@ class Mixer {
     std::vector<Slot> slots_; // the effects' voices, then the music's
     int effects_cap_ = 0;
     std::vector<std::int16_t> synth_buf_; // kMixChunk
-    // kMixChunk frames x 2 sides, three times: the effects that pause, those that don't, the music
+    // kMixChunk frames x 2 sides: for each SoundKind (None first), the effects that pause, then
+    // those that don't; then the music
     std::vector<std::int32_t> acc_;
     std::uint32_t next_serial_ = 0;
-    std::array<int, 3> percent_{100, 100, 100}; // master, effects, music
-    std::array<Ramp, 3> volume_{};
+    std::array<int, kVolumes> percent_{}; // Volume's order; all 100 to start
+    std::array<Ramp, kVolumes> volume_{};
     bool muted_ = false;
     bool background_ = false;
     int fade_ = kFadeFrames; // kFadeFrames: fully heard; 0: silent in the background
@@ -229,23 +265,24 @@ class Mixer {
 // (core/spsc_ring.hpp). While the ring is full they wait on the main thread, in order.
 struct MixerCommand {
     enum class Kind : std::uint8_t {
-        Play,       // a sound from the bank, forgotten (one-shots)
-        Start,      // a sound from the bank, its voice kept in `handle`'s place
-        Set,        // `handle`'s voice: `params`
-        Stop,       // `handle`'s voice
-        StopAll,    // every voice
-        Volumes,    // `values`: master, effects, music
-        Mute,       // `flag`
-        Background, // `flag`
-        Pause,      // `flag`: the effects
-        Bank,       // `bank`: the new bank
+        Play,        // a sound from the bank, forgotten (one-shots)
+        Start,       // a sound from the bank, its voice kept in `handle`'s place
+        Set,         // `handle`'s voice: `params`
+        Stop,        // `handle`'s voice
+        StopAll,     // every voice
+        Volumes,     // `values`: master, effects, music
+        TypeVolumes, // `values`: engines, guns, explosions, wind and cues (#407)
+        Mute,        // `flag`
+        Background,  // `flag`
+        Pause,       // `flag`: the effects
+        Bank,        // `bank`: the new bank
     };
     Kind kind = Kind::Play;
     std::uint16_t handle = 0;
     std::int32_t sound = -1; // Play and Start: its number in the bank
     VoiceParams params;
     PlayOptions how;
-    std::array<int, 3> values{};
+    std::array<int, 4> values{};
     bool flag = false;
     const void* bank = nullptr; // the front end's own bank
 };
@@ -254,7 +291,8 @@ struct MixerCommand {
 // keeping their order (design/sound.md, How the engine runs):
 // - every Play: a one-shot that late would sound at the wrong moment anyway;
 // - a Set followed by a later Set or Stop of the same handle;
-// - Volumes, Mute, Background or Pause followed by a later one of its kind.
+// - Volumes, TypeVolumes, Mute, Background or Pause followed by a later one of its kind (the
+//   latest of each always stays).
 // A Start, a Stop, StopAll and a Bank are never dropped: a lost stop would leave a loop playing
 // for good, and a lost bank would never be freed. Main thread only (it allocates).
 void thin_commands(std::vector<MixerCommand>& waiting);

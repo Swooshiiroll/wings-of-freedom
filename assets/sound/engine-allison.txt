@@ -1,0 +1,56 @@
+sound 1
+# The Allison V-1710 (#407; design/sound_engines.md, 12. Allison V-1710): the P-40B and E. A
+# 60-degree V12 at 3,000 rpm like the Merlin, firing 300 Hz, its own balance: long exhaust stacks
+# round the bark off, less after-firing, and its single-stage supercharger hardly heard. A 3-blade
+# Curtiss Electric prop at 2:1 beats 75 Hz (each plane its own). Warm (owner, 2026-12-20): rounded
+# tones and a dark, soft bark, their filters following the rpm (track), so it's rounder at idle and
+# cruise too, though less than at full throttle.
+loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+highcut 10000               # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
+rpm 3000
+voice noise                 # the exhaust bark, rounded by the long stacks: a soft thump
+  pitch 4500
+  bark 300 width 0.6 depth 0.7 rise 0.12
+  rough 0.3
+  filter lowpass 1000 track 0.35
+  filter highpass 150 track 0.35
+  swell 0.25
+  envelope attack 0.3 release 0.4
+  gain 0.471
+voice square                # the twelve cylinders firing: a pulse rounded off at twice its pitch
+  pitch 300
+  duty 0.25
+  filter lowpass 600 track 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.129
+voice sine                  # one bank, half the firing
+  pitch 150
+  rough 0.1
+  envelope attack 0.3 release 0.4
+  gain 0.095
+voice triangle              # the prop: 3 blades at 0.5, 75 Hz, rounded
+  pitch 75
+  prop 1
+  filter lowpass 190 track
+  envelope attack 0.3 release 0.4
+  gain 0.064
+voice sine                  # the crank's turn: the body
+  pitch 50
+  envelope attack 0.3 release 0.4
+  gain 0.033
+voice noise                 # a little after-firing: low pops
+  pitch 3200
+  bark 150 width 0.12 depth 1 rise 0.04
+  rough 0.9
+  filter lowpass 1300 track 0.5
+  filter highpass 320 track 0.5
+  swell 1.5
+  envelope attack 0.3 release 0.4
+  gain 0.064
+voice sine                  # the supercharger, faint
+  pitch 1950
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.009

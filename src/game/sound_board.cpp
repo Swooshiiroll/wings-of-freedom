@@ -2,12 +2,18 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "core/fit_data.hpp"
 #include "core/pad_icons.hpp"
+#include "core/planes.hpp"
 #include "core/sound_sheet.hpp"
+#include "core/upgrades.hpp"
 #include "game/ui_draw.hpp"
 
 namespace wof::game {
@@ -30,19 +36,61 @@ std::string cut(const std::string& s, std::size_t chars) {
     return s.size() <= chars ? s : s.substr(0, chars > 0 ? chars - 1 : 0) + "~";
 }
 
-// The key-hint lines, with the pad's X and Y for F and M while a pad is prompting (main.cpp maps
-// X to the fly-by and Y to the muffle on the board); ui::prompt swaps the rest.
+// The key-hint lines, with the pad's X, Y and RT for F, M and C while a pad is prompting (main.cpp
+// maps X to the fly-by, Y to the muffle and RT to the mode on the board); ui::prompt swaps the
+// rest.
 std::vector<std::string> hints() {
     const bool pad = ui::prompting().has_value();
     const std::string fly = pad ? std::string(1, pad_token(PadButton::X)) : "F";
     const std::string muffle = pad ? std::string(1, pad_token(PadButton::Y)) : "M";
+    const std::string mode = pad ? std::string(1, pad_token(PadButton::RightTrigger)) : "C";
     return {ui::prompt("UP/DOWN PICK   ENTER PLAY   " + fly + " FLY-BY   " + muffle + " MUFFLE"),
-            ui::prompt("Left/Right THROTTLE   ESC BACK")};
+            ui::prompt("Left/Right THROTTLE   Q/E AS PLANE   " + mode + " MODE   ESC BACK")};
+}
+
+// A gain as decibels, signed: "-6.0 DB".
+std::string decibels(float gain) {
+    const double db = gain > 0.0f ? 20.0 * std::log10(static_cast<double>(gain)) : -99.0;
+    return (db >= 0.05 ? "+" : "") + fixed(db, 1) + " DB";
+}
+
+std::string upper(std::string_view s) {
+    std::string out(s);
+    std::transform(out.begin(), out.end(), out.begin(), [](char c) {
+        return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+    });
+    return out;
+}
+
+// A sound's type as the board says it (#407), with its volume, which it plays at on top of
+// Effects as in the game: "TYPE: ENGINES, VOLUME 80"; none, "TYPE: NONE, EFFECTS ALONE".
+std::string type_line(SoundKind kind, const Settings& s) {
+    switch (kind) {
+    case SoundKind::Engines:
+        return "TYPE: ENGINES, VOLUME " + std::to_string(s.engines_volume);
+    case SoundKind::Guns:
+        return "TYPE: GUNS, VOLUME " + std::to_string(s.guns_volume);
+    case SoundKind::Explosions:
+        return "TYPE: EXPLOSIONS, VOLUME " + std::to_string(s.explosions_volume);
+    case SoundKind::WindCues:
+        return "TYPE: WIND & CUES, VOLUME " + std::to_string(s.wind_cues_volume);
+    case SoundKind::None:
+        break;
+    }
+    return "TYPE: NONE, EFFECTS ALONE";
+}
+
+// The engine a board entry plays as: its plane with that engine step fitted.
+EngineSound sound_of(const EngineEntry& x) {
+    return engine_sound(x.plane, outfit_with(FitPart::Engine, x.step));
 }
 
 } // namespace
 
 void SoundBoard::open(Audio* audio) {
+    // Every opening starts in ARCADE, whatever it was left in (owner, 2026-12-19); --board-mode is
+    // applied after this.
+    mode_ = HearMode::Arcade;
     // It plays even with Mute on ("MUTED IN GAME" shows); the volumes and Quiet in Background are
     // main.cpp's to send, board open or not.
     if (audio != nullptr) {
@@ -66,16 +114,108 @@ const SoundEntry* SoundBoard::picked(const SoundLibrary& library) const noexcept
     return row_ >= 0 && at < library.sounds().size() ? &library.sounds()[at] : nullptr;
 }
 
-VoiceParams SoundBoard::heard(const SoundParams& p) const noexcept {
+std::vector<const EngineEntry*> SoundBoard::users(const SoundLibrary& library) const {
+    std::vector<const EngineEntry*> out;
+    const SoundEntry* e = picked(library);
+    EngineFamily family = EngineFamily::Merlin;
+    if (e == nullptr || !family_of_recipe(e->name, family)) {
+        return out;
+    }
+    for (const EngineEntry& x : engine_entries()) {
+        if (x.sound.family == family) {
+            out.push_back(&x);
+        }
+    }
+    return out;
+}
+
+const EngineEntry* SoundBoard::as_plane(const SoundLibrary& library) const {
+    const std::vector<const EngineEntry*> u = users(library);
+    return as_ > 0 && as_ <= static_cast<int>(u.size()) ? u[static_cast<std::size_t>(as_ - 1)]
+                                                        : nullptr;
+}
+
+bool SoundBoard::preselect(const SoundLibrary& library, std::string_view name,
+                           std::string_view as) {
+    const std::vector<SoundEntry>& sounds = library.sounds();
+    const auto it = std::find_if(sounds.begin(), sounds.end(),
+                                 [&](const SoundEntry& e) { return e.name == name; });
+    if (it == sounds.end()) {
+        return false;
+    }
+    row_ = static_cast<int>(it - sounds.begin());
+    row_name_ = it->name;
+    as_ = 0;
+    if (as.empty()) {
+        return true;
+    }
+    // ID or ID:STEP.
+    const std::size_t colon = as.find(':');
+    PlaneId plane = PlaneId::P26A;
+    if (!find_plane(as.substr(0, colon), plane)) {
+        return false;
+    }
+    int step = 0;
+    if (colon != std::string_view::npos) {
+        const std::string digits(as.substr(colon + 1));
+        if (digits.empty() || digits.size() > 2 ||
+            !std::all_of(digits.begin(), digits.end(),
+                         [](char c) { return c >= '0' && c <= '9'; })) {
+            return false;
+        }
+        step = std::stoi(digits);
+    }
+    const std::vector<const EngineEntry*> u = users(library);
+    for (std::size_t i = 0; i < u.size(); ++i) {
+        if (u[i]->plane == plane && u[i]->step == step) {
+            as_ = static_cast<int>(i) + 1;
+            return true;
+        }
+    }
+    return false;
+}
+
+VoiceParams SoundBoard::heard(const SoundLibrary& library, const SoundParams& p) const {
     VoiceParams v;
-    v.pitch = loop_ ? throttle_pitch(static_cast<float>(throttle_) / 100.0f) : 1.0f;
-    v.muffle_hz = muffle_ ? muffle_hz(1.0f, 0.0f, p) : kOpenHz;
+    const SoundEntry* e = picked(library);
+    const EngineEntry* x = nullptr;
+    if (loop_ && e != nullptr && e->ok()) {
+        // A loop at the throttle's rpm share; an engine's as its plane's engine (#407). The live
+        // pitch is left for the fly-by's Doppler.
+        const Recipe& rec = e->parse.recipe;
+        v.rpm = engine_share(static_cast<float>(throttle_) / 100.0f,
+                             static_cast<float>(rec.idle) / static_cast<float>(kUnity));
+        x = as_plane(library);
+        // Its high-cut (a recipe's `highcut` line) times the tuning's, as written too.
+        if (x != nullptr) {
+            v.engine = engine_tune(sound_of(*x), rec, p.twin_detune, p.engine_highcut);
+        } else {
+            v.engine.highcut = highcut_q16(p.engine_highcut);
+        }
+    }
+    // M: damage's muffle at its worst; as a plane in SIMULATION the fly-by also comes through
+    // that plane's cockpit, and Enter's engine (yours) through its lighter muffle, each stacked
+    // with M's as they will be in flight (#410).
+    Muffle through{muffle_ ? muffle_hz(1.0f, 0.0f, p) : kOpenHz, 1.0f};
+    const HearMode mode = x != nullptr ? mode_ : HearMode::Arcade;
     if (fly_) {
         const Heard h = fly_by_heard(fly_s_, p);
         v.gain = h.gain;
         v.pan = h.pan;
         v.pitch *= h.pitch;
+        if (x != nullptr) {
+            through = stack_muffles(outside_muffle(mode, true, cockpit_of(x->plane), p), through);
+        }
+    } else if (x != nullptr) {
+        // Your engine at the mode's in-flight level (owner, 2026-12-19): ARCADE's bed
+        // (own_engine) or SIMULATION's loud engine from that plane's cockpit (sim_own_engine),
+        // duller through it (own_engine_muffle), so C compares the two. As written it plays at
+        // full loudness.
+        v.gain = own_engine_gain(mode, p);
+        through = stack_muffles(own_engine_muffle(mode, cockpit_of(x->plane), p), through);
     }
+    v.gain *= through.gain;
+    v.muffle_hz = through.hz;
     return v;
 }
 
@@ -101,7 +241,8 @@ void SoundBoard::start(Audio* audio, const SoundLibrary& library, const SoundPar
     length_s_ = static_cast<float>(e->samples.size()) / static_cast<float>(kSampleRate);
     PlayOptions how;
     how.pauses = false; // the board plays on over a paused game
-    voice_ = audio->start(audio->sound(e->name), heard(p), how);
+    voice_ = audio->start(audio->sound(e->name), heard(library, p), how);
+    tuned_ = p;
     playing_ = voice_.valid();
     fly_ = fly_ && playing_;
 }
@@ -114,6 +255,7 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
         if (to != row_) {
             stop(audio);
             row_ = to;
+            as_ = 0; // another sound: as written
             const auto at = static_cast<std::size_t>(row_);
             row_name_ = at < library.sounds().size()
                             ? library.sounds()[at].name
@@ -123,7 +265,7 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
     const auto set_throttle = [&](int by) {
         throttle_ = std::clamp(throttle_ + by, 0, 100);
         if (playing_ && loop_ && audio != nullptr) {
-            audio->set(voice_, heard(p));
+            audio->set(voice_, heard(library, p));
         }
     };
     if (nav) {
@@ -159,7 +301,27 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
     } else if (key == SDL_SCANCODE_M) {
         muffle_ = !muffle_;
         if (playing_ && audio != nullptr) {
-            audio->set(voice_, heard(p));
+            audio->set(voice_, heard(library, p));
+        }
+    } else if (key == SDL_SCANCODE_C) {
+        // As a plane, Sound Mode for the preview (#407): ARCADE or SIMULATION, gliding as in
+        // flight.
+        if (as_plane(library) != nullptr) {
+            mode_ = mode_ == HearMode::Arcade ? HearMode::Simulation : HearMode::Arcade;
+            if (playing_ && audio != nullptr) {
+                audio->set(voice_, heard(library, p));
+            }
+        }
+    } else if (key == SDL_SCANCODE_Q || key == SDL_SCANCODE_E) {
+        // An engine's planes (#407): as written, then each plane and step that uses it, round.
+        const int planes = static_cast<int>(users(library).size());
+        if (planes > 0) {
+            as_ = (as_ + (key == SDL_SCANCODE_E ? 1 : planes)) % (planes + 1);
+            if (playing_ && loop_ && !fly_) {
+                start(audio, library, p, false); // a twin's second engine comes in at its start
+            } else if (playing_ && audio != nullptr) {
+                audio->set(voice_, heard(library, p));
+            }
         }
     }
     return false;
@@ -184,6 +346,8 @@ void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, con
         row_name_ = at < sounds.size()                  ? sounds[at].name
                     : at - sounds.size() < music.size() ? music[at - sounds.size()]
                                                         : std::string();
+        // The same engine's plane kept (#407), if it's still the same sound.
+        as_ = found >= 0 ? std::min(as_, static_cast<int>(users(library).size())) : 0;
         if (playing_ && loop_ && !fly_) {
             start(audio, library, p, false);
         }
@@ -191,8 +355,12 @@ void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, con
     if (!playing_ || audio == nullptr) {
         return;
     }
-    const float pitch = heard(p).pitch;
+    const float pitch = heard(library, p).pitch;
     played_s_ += dt * (loop_ ? 1.0f : pitch); // a one-shot's place in its samples
+    // The tuning reloaded while it plays (its sound.* keys; sound.engine_highcut moves an
+    // engine's high-cut, which the synth glides to): heard anew.
+    const bool retuned = p != tuned_;
+    tuned_ = p;
     if (fly_) {
         fly_s_ += dt;
         if (fly_s_ >= kFlyBySeconds) {
@@ -205,15 +373,18 @@ void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, con
             PlayOptions how;
             how.pauses = false;
             const SoundEntry* e = picked(library);
-            voice_ = e != nullptr ? audio->start(audio->sound(e->name), heard(p), how) : Voice{};
+            voice_ = e != nullptr ? audio->start(audio->sound(e->name), heard(library, p), how)
+                                  : Voice{};
             played_s_ = 0.0f;
             playing_ = voice_.valid();
             fly_ = playing_;
         } else {
-            audio->set(voice_, heard(p));
+            audio->set(voice_, heard(library, p));
         }
     } else if (!loop_ && played_s_ >= length_s_) {
         stop(audio); // it has ended: its handle back
+    } else if (retuned) {
+        audio->set(voice_, heard(library, p));
     }
 }
 
@@ -308,11 +479,114 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     } else {
         say("NOTHING TO PICK", ui::kDim);
     }
-    // The waveform, or why there's none.
+    // How it plays, under the waveform: its lines first, so the waveform leaves them room.
+    std::vector<std::pair<std::string, SDL_Color>> info;
+    const auto note = [&](std::string text, SDL_Color c) { info.emplace_back(std::move(text), c); };
+    const float cut_hz = muffle_hz(1.0f, 0.0f, p);
+    note(muffle_ ? "MUFFLE: ON, " + fixed(cut_hz, 0) + " HZ" : "MUFFLE: OFF",
+         muffle_ ? ui::kWarn : ui::kText);
+    if (e != nullptr && e->parse.recipe.loop) {
+        // The throttle's rpm (#407): the engine's own as a plane, else the recipe's; a jet's
+        // spool share from its idle.
+        const Recipe& rec = e->parse.recipe;
+        const float share = engine_share(static_cast<float>(throttle_) / 100.0f,
+                                         static_cast<float>(rec.idle) / static_cast<float>(kUnity));
+        const EngineEntry* x = as_plane(library);
+        const EngineSound engine = x != nullptr ? sound_of(*x) : EngineSound{};
+        const std::string throttle = "THROTTLE " + std::to_string(throttle_) + "%: ";
+        if (rec.idle > 0) {
+            note(throttle + "SPOOL " + fixed(share * 100.0f, 0) + "%", ui::kText);
+        } else {
+            const int rated = engine.rpm > 0 ? engine.rpm : recipe_rpm(rec);
+            note(throttle + fixed(share * static_cast<float>(rated), 0) + " RPM", ui::kText);
+        }
+        if (rec.highcut > 0) {
+            // The engine's high-cut (owner, 2026-12-19): its recipe's, times sound.engine_highcut.
+            const std::int32_t q = highcut_q16(p.engine_highcut);
+            const double written = rec.highcut / 1000.0;
+            const double scale = static_cast<double>(q) / kUnity;
+            const double heard_hz = std::min(written * scale, kMaxCutoffMhz / 1000.0);
+            note(q == kUnity ? "HIGH CUT " + fixed(written, 0) + " HZ"
+                             : "HIGH CUT " + fixed(written, 0) + " HZ X" + fixed(scale, 2) + ": " +
+                                   fixed(heard_hz, 0) + " HZ",
+                 ui::kText);
+        }
+        // An engine family's: as written, or as which plane, its engine, and its prop.
+        const std::vector<const EngineEntry*> planes = users(library);
+        if (!planes.empty() && x == nullptr) {
+            note("AS WRITTEN" + (rec.rpm > 0 ? ", AT " + std::to_string(rec.rpm) + " RPM" : ""),
+                 ui::kText);
+            note(planes.size() == 1 ? std::string("1 PLANE PLAYS IT")
+                                    : std::to_string(planes.size()) + " PLANES AND STEPS PLAY IT",
+                 ui::kDim);
+        } else if (x != nullptr) {
+            const bool ladder = find_step(x->plane, FitPart::Engine, x->step) != nullptr;
+            note("AS " + std::to_string(as_) + "/" + std::to_string(planes.size()) + ": " +
+                     upper(model_name(x->plane)) +
+                     (ladder ? " STEP " + std::to_string(x->step) : ""),
+                 ui::kTitle);
+            const std::string twin = engine.engines > 1 ? ", TWIN" : "";
+            if (engine.rpm > 0) {
+                const double factor =
+                    static_cast<double>(rpm_factor(engine, rec)) / static_cast<double>(kUnity);
+                note(std::string(engine.engine) + ": " + std::to_string(engine.rpm) + " RPM X" +
+                         fixed(factor, 2),
+                     ui::kText);
+                note(std::to_string(engine.blades) + " BLADES X " +
+                         (engine.reduction == 10000 ? std::string("1 (DIRECT)")
+                                                    : fixed(engine.reduction / 10000.0, 3)) +
+                         ": " + fixed(blade_pass_mhz(engine) / 1000.0, 1) + " HZ" + twin,
+                     ui::kText);
+            } else {
+                note(std::string(engine.engine) + ": AS WRITTEN", ui::kText);
+                note("NO PROP" + twin, ui::kText);
+            }
+            // Sound Mode for the preview (C), and that plane's cockpit: your engine at the mode's
+            // in-flight level (Enter), and the outside through the cockpit in SIMULATION, else
+            // open air (F).
+            const Cockpit cockpit = cockpit_of(x->plane);
+            const bool sim = mode_ == HearMode::Simulation;
+            note(std::string(sim ? "SIMULATION, " : "ARCADE, ") + cockpit_name(cockpit),
+                 sim ? ui::kWarn : ui::kText);
+            const std::string you = "YOU " + decibels(own_engine_gain(mode_, p));
+            if (sim) {
+                // Yours through the cockpit's lighter muffle, as loud (owner, 2026-12-19); the
+                // outside through it. Two lines: one wouldn't fit the panel's 37 characters.
+                const Muffle own = own_engine_muffle(mode_, cockpit, p);
+                const Muffle outside = cockpit_muffle(cockpit, p);
+                note(you + " " + fixed(own.hz, 0) + " HZ", ui::kText);
+                note("OUTSIDE " + fixed(outside.hz, 0) + " HZ " + decibels(outside.gain),
+                     ui::kText);
+            } else {
+                note(you + ", OUTSIDE OPEN AIR", ui::kText);
+            }
+        }
+    }
+    if (fly_) {
+        note("FLY-BY: " + fixed(fly_s_, 1) + " OF " + fixed(kFlyBySeconds, 1) + " S", ui::kGood);
+    } else if (playing_) {
+        note(loop_ ? "PLAYING (ENTER STOPS IT)" : "PLAYING", ui::kGood);
+    } else {
+        note("NOT PLAYING", ui::kDim);
+    }
+    note("MASTER " + std::to_string(s.master_volume) + "  EFFECTS " +
+             std::to_string(s.effects_volume) + "  MUSIC " + std::to_string(s.music_volume),
+         ui::kDim);
+    if (e != nullptr && e->ok()) {
+        note(type_line(e->parse.recipe.kind, s), ui::kDim); // the type volume it plays at too
+    }
+    note(std::string("QUIET IN BACKGROUND: ") + (s.quiet_in_background ? "ON" : "OFF"), ui::kDim);
+    if (!has_audio) {
+        note("NO AUDIO DEVICE OPEN: NOTHING PLAYS", ui::kWarn);
+    }
+
+    // The waveform, or why there's none: 42% of the panel, less if the lines need the room.
     const float bx = px + 6.0f;
     const float by = y + 4.0f;
     const float bw = pw - 12.0f;
-    const float bh = std::max(40.0f, std::floor((bottom - top) * 0.42f));
+    const float room = bottom - by - 6.0f - static_cast<float>(info.size()) * kLine;
+    const float bh =
+        std::max(40.0f, std::min(std::floor((bottom - top) * 0.42f), std::floor(room)));
     ui::fill(r, {bx, by, bw, bh}, kBox);
     if (e != nullptr && e->ok()) {
         ui::fill(r, {bx, by + std::floor(bh * 0.5f), bw, 1.0f}, kMid);
@@ -364,28 +638,8 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     }
     // How it plays.
     y = by + bh + 6.0f;
-    const float cut_hz = muffle_hz(1.0f, 0.0f, p);
-    say(muffle_ ? "MUFFLE: ON, " + fixed(cut_hz, 0) + " HZ" : "MUFFLE: OFF",
-        muffle_ ? ui::kWarn : ui::kText);
-    if (e != nullptr && e->parse.recipe.loop) {
-        const float rpm = throttle_pitch(static_cast<float>(throttle_) / 100.0f) * kRecipeRpm;
-        say("THROTTLE " + std::to_string(throttle_) + "%: " + fixed(rpm, 0) + " RPM, PITCH X" +
-                fixed(rpm / kRecipeRpm, 2),
-            ui::kText);
-    }
-    if (fly_) {
-        say("FLY-BY: " + fixed(fly_s_, 1) + " OF " + fixed(kFlyBySeconds, 1) + " S", ui::kGood);
-    } else if (playing_) {
-        say(loop_ ? "PLAYING (ENTER STOPS IT)" : "PLAYING", ui::kGood);
-    } else {
-        say("NOT PLAYING", ui::kDim);
-    }
-    say("MASTER " + std::to_string(s.master_volume) + "  EFFECTS " +
-            std::to_string(s.effects_volume) + "  MUSIC " + std::to_string(s.music_volume),
-        ui::kDim);
-    say(std::string("QUIET IN BACKGROUND: ") + (s.quiet_in_background ? "ON" : "OFF"), ui::kDim);
-    if (!has_audio) {
-        say("NO AUDIO DEVICE OPEN: NOTHING PLAYS", ui::kWarn);
+    for (const auto& [text, colour] : info) {
+        say(text, colour);
     }
 
     // The keys, as the menus show theirs (Navigation Tips).
@@ -394,6 +648,97 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
         ui::centred(r, 0.0f, w, h - 22.0f, keys[0], ui::kDim);
         ui::centred(r, 0.0f, w, h - 12.0f, keys[1], ui::kDim);
     }
+}
+
+int save_ref_sheet(const char* dir, double from_s, double len_s, double mark_hz) {
+    int count = 0;
+    char** found = SDL_GlobDirectory(dir, "*.wav", SDL_GLOB_CASEINSENSITIVE, &count);
+    if (found == nullptr) {
+        std::fprintf(stderr, "can't read %s: %s\n", dir, SDL_GetError());
+        return 1;
+    }
+    std::vector<std::string> files(found, found + count);
+    SDL_free(found);
+    std::sort(files.begin(), files.end());
+    if (files.empty()) {
+        std::fprintf(stderr, "no .wav files in %s\n", dir);
+        return 1;
+    }
+    std::string folder = dir;
+    if (!folder.ends_with('/') && !folder.ends_with('\\')) {
+        folder += '/';
+    }
+    constexpr double kRate = 48000.0;
+    int result = 0;
+    std::string numbers;
+    for (const std::string& file : files) {
+        const std::string path = folder + file;
+        const std::string name = file.substr(0, file.size() - 4);
+        const auto refuse = [&](const std::string& why) {
+            std::fprintf(stderr, "%s: %s\n", path.c_str(), why.c_str());
+            numbers += name + "  NOT PICTURED: " + why + "\n";
+            result = 1;
+        };
+        std::size_t size = 0;
+        void* data = SDL_LoadFile(path.c_str(), &size);
+        if (data == nullptr) {
+            refuse(std::string("can't read it: ") + SDL_GetError());
+            continue;
+        }
+        const WavRead wav = read_wav({static_cast<const std::uint8_t*>(data), size});
+        SDL_free(data);
+        if (!wav.ok()) {
+            refuse(wav.error);
+            continue;
+        }
+        const std::size_t total = wav.samples.size();
+        const auto first = static_cast<std::size_t>(std::llround(from_s * kRate));
+        if (first >= total) {
+            refuse("--ref-from " + fixed(from_s, 3) + " s is past its end (" +
+                   fixed(static_cast<double>(total) / kRate, 3) + " s long)");
+            continue;
+        }
+        const std::size_t last =
+            len_s > 0.0
+                ? std::min(total, first + static_cast<std::size_t>(std::llround(len_s * kRate)))
+                : total;
+        const std::vector<std::int16_t> stretch(
+            wav.samples.begin() + static_cast<std::ptrdiff_t>(first),
+            wav.samples.begin() + static_cast<std::ptrdiff_t>(last));
+        const std::string span = fixed(static_cast<double>(first) / kRate, 3) + "-" +
+                                 fixed(static_cast<double>(last) / kRate, 3) + " s";
+        const SoundNumbers n = sound_numbers(stretch);
+        numbers += numbers_line(name, n,
+                                "recording " + span + " of " +
+                                    fixed(static_cast<double>(total) / kRate, 3) + " s") +
+                   "\n";
+        std::string title = name;
+        std::transform(title.begin(), title.end(), title.begin(), [](char c) {
+            return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+        });
+        std::string upper_span = span;
+        std::transform(upper_span.begin(), upper_span.end(), upper_span.begin(),
+                       [](char c) { return c == 's' ? 'S' : c; });
+        title = cut(title, 50) + "  (RECORDING, " + upper_span + ")";
+        const Canvas picture = sound_picture(title, stretch, n, mark_hz);
+        std::vector<Colour> pixels = picture.pixels();
+        SDL_Surface* s =
+            SDL_CreateSurfaceFrom(picture.width(), picture.height(), SDL_PIXELFORMAT_ARGB8888,
+                                  pixels.data(), picture.width() * 4);
+        const std::string png_path = folder + name + ".png";
+        if (s == nullptr || !SDL_SavePNG(s, png_path.c_str())) {
+            SDL_Log("saving %s failed: %s", png_path.c_str(), SDL_GetError());
+            result = 1;
+        }
+        SDL_DestroySurface(s);
+    }
+    const std::string numbers_path = folder + "numbers.txt";
+    if (!SDL_SaveFile(numbers_path.c_str(), numbers.data(), numbers.size())) {
+        SDL_Log("saving %s failed: %s", numbers_path.c_str(), SDL_GetError());
+        result = 1;
+    }
+    SDL_Log("ref sheet: %zu recordings in %s", files.size(), folder.c_str());
+    return result;
 }
 
 } // namespace wof::game

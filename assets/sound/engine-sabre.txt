@@ -1,0 +1,51 @@
+sound 1
+# The Napier Sabre (#407; design/sound_engines.md, 6. Sabre): the Typhoon Ib and the Tempest V.
+# An H-24 with sleeve valves at 3,700 rpm (each engine its own, up to the IV's 4,000): 24
+# cylinders firing 740 Hz, two and a half times a Merlin's, a high hard note; each crankshaft's
+# twelve at 370; a quarter of the firing (185) under it to carry the weight; little valve noise;
+# and the big, slow prop geared down to 0.274, its 4 blades beating 68 Hz (3 blades 51: each plane
+# its own). The most different engine in the game. Warm (owner, 2026-12-20): its high note a
+# triangle rounded off, not a buzzing saw, the rest rounded and a dark, soft bark, their filters
+# following the rpm (track), so it's rounder at idle and cruise too, though less than at full
+# throttle.
+loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+highcut 7000                # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
+rpm 3700
+voice noise                 # the exhaust: a fast, soft thump, one crankshaft's strokes
+  pitch 6000
+  bark 370 width 0.4 depth 1 rise 0.1
+  rough 0.25
+  filter lowpass 1400 track 0.35
+  filter highpass 300 track 0.35
+  swell 0.25
+  envelope attack 0.3 release 0.4
+  gain 0.366
+voice triangle              # the 24 cylinders firing: the high note, rounded
+  pitch 740
+  filter lowpass 1500 track 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.115
+voice square                # one crankshaft, half the firing: rounded off at twice its pitch
+  pitch 370
+  duty 0.25
+  filter lowpass 740 track 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.120
+voice sine                  # a quarter of the firing: the weight under it, uneven
+  pitch 185
+  rough 0.15
+  envelope attack 0.3 release 0.4
+  gain 0.083
+voice triangle              # the prop: 4 blades at 0.274, 68 Hz, loud and round
+  pitch 67.59
+  prop 1
+  filter lowpass 170 track
+  envelope attack 0.3 release 0.4
+  gain 0.053
+voice sine                  # the supercharger
+  pitch 2600
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.012

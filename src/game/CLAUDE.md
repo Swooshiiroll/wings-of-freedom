@@ -18,4 +18,4 @@ Rules for this directory, on top of the root CLAUDE.md.
   memory allocation, no locks and no freeing in it, only pure core functions (`core/mixer`,
   `core/synth`). Commands reach it through `core/spsc_ring`; sample banks never change once
   handed over, and the main thread frees the ones it hands back. Tool modes (`--shot`, sheets,
-  previews, `--sound-sheet`, `--sound-board --shot`) never open an audio device.
+  previews, `--sound-sheet`, `--ref-sheet`, `--sound-board --shot`) never open an audio device.

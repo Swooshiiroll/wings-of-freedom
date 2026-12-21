@@ -109,6 +109,10 @@ class Audio {
     // loudness-shaped, core/mixer.hpp volume_gain), the mute, the game in the background (Quiet
     // in Background with the window unfocused: everything fades out), and pausing the effects.
     void set_volumes(int master, int effects, int music);
+    // The type volumes (#407, design/sound.md, Type volumes), 0 to 100 as set_volumes': each
+    // scales the effects of its type on top of Effects (an effect's type is its recipe's `kind`;
+    // one with none follows Effects alone). They glide, and the mute holds them like the rest.
+    void set_type_volumes(int engines, int guns, int explosions, int wind_cues);
     void set_muted(bool muted);
     void set_background(bool background);
     void pause_effects(bool paused);
@@ -123,10 +127,12 @@ class Audio {
     // A sound's number in the latest bank (as update last handed it over), or -1.
     [[nodiscard]] int sound(std::string_view name) const noexcept;
     // Plays a sound and forgets it (a one-shot); a loop played this way never stops, so start
-    // those. Its bank is set here (PlayOptions::owner is ignored).
+    // those. Its bank and its type are set here: its type is its recipe's `kind` line, so a sound
+    // plays at the same type volume wherever it plays, the sound board too (PlayOptions::owner
+    // and ::kind are ignored).
     void play(int sound, const VoiceParams& params, const PlayOptions& how = {});
-    // Starts a sound the caller controls. No voice (not valid) if it isn't open, the sound isn't
-    // there, or every handle is out.
+    // Starts a sound the caller controls, its bank and type set as play's. No voice (not valid)
+    // if it isn't open, the sound isn't there, or every handle is out.
     [[nodiscard]] Voice start(int sound, const VoiceParams& params, const PlayOptions& how = {});
     void set(Voice voice, const VoiceParams& params);
     // Stops it (a one-shot fades out, a loop is let go) and gives its handle back; `voice` is

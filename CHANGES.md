@@ -7,6 +7,10 @@ changes the game adds a line under Unreleased.
 ## [Unreleased]
 
 - Sound is on its way: Options > Audio now opens, with Master, Effects and Music volumes, Mute, and Quiet in Background (silent while you're in another window). Test builds also have a Sound Board there to try the first test sounds; the game's own sounds come next.
+- Engines: every plane now sounds like its real engine, synthesized (19 engine types, from the Kestrel to the jet). Yours hums steadily under the fight and follows your throttle; other planes sweep past by distance with Doppler, and twins and bombers throb. An engine upgrade that swaps the engine changes the sound.
+- Options > Audio has a Sound Mode: Arcade (open air, every sound clear) or Simulation (heard from the cockpit: the outside muffled through the canopy, less in an open cockpit, and your engine loud).
+- Options > Audio has a volume for each type of sound under Effects: Engines now, with Guns, Explosions and Wind & Cues greyed out until those sounds arrive.
+- Engines sound rounder and warmer, without their buzz, rasp and scratchy hiss (each keeps its own rhythm and note), and in Simulation your own engine is heard through the cockpit: still the loudest thing, but duller, and less so in an open cockpit.
 
 ## [0.1.1-2] - 2026-12-20
 

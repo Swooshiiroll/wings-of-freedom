@@ -1,0 +1,61 @@
+sound 1
+# The turbo-supercharged Allison (#407; design/sound_engines.md, 13. V-1710 turbo): the P-38 and
+# the P-36's V-1710-11 TURBO step. The Allison's 300 Hz firing at 3,000 rpm, but its exhaust goes
+# through the turbo's turbine, which muffles it ("the P-38 was a very quiet plane"): a soft, low
+# bark, and the turbo's whine over it, rising faster than the crank as the boost builds. A 3-blade
+# prop at 2:1 beats 75 Hz (each plane its own). Warm (owner, 2026-12-20): rounded tones, a darker
+# bark and a softer turbo, their filters following the rpm (track), so it's rounder at idle and
+# cruise too, though less than at full throttle.
+loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+highcut 9500                # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
+rpm 3000
+voice noise                 # the exhaust bark, muffled by the turbine
+  pitch 3500
+  bark 300 width 0.6 depth 0.4 rise 0.15
+  rough 0.25
+  filter lowpass 700 track 0.35
+  filter highpass 120 track 0.35
+  swell 0.25
+  envelope attack 0.3 release 0.4
+  gain 0.382
+voice square                # the twelve cylinders firing, dulled: rounded off at its pitch's 1.8
+  pitch 300
+  duty 0.25
+  filter lowpass 540 track 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.117
+voice sine                  # one bank, half the firing
+  pitch 150
+  envelope attack 0.3 release 0.4
+  gain 0.097
+voice triangle              # the prop: 3 blades at 0.5, 75 Hz, rounded
+  pitch 75
+  prop 1
+  filter lowpass 190 track
+  envelope attack 0.3 release 0.4
+  gain 0.061
+voice sine                  # the crank's turn: the body
+  pitch 50
+  envelope attack 0.3 release 0.4
+  gain 0.028
+voice sine                  # the turbo: its turbine spins up faster than the crank
+  pitch 3400
+  follow 2.2
+  swell 3
+  envelope attack 0.3 release 0.4
+  gain 0.025
+voice sine                  # its compressor, an interval above, quieter
+  pitch 5100
+  follow 2.2
+  swell 3
+  envelope attack 0.3 release 0.4
+  gain 0.009
+voice noise                 # the air rushing through it: a soft, steady rush
+  pitch 7000
+  filter lowpass 2200 track 0.5
+  filter highpass 800 track 0.5
+  swell 3
+  envelope attack 0.3 release 0.4
+  gain 0.031

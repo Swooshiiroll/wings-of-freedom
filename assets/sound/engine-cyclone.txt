@@ -1,0 +1,53 @@
+sound 1
+# The Wright Cyclone, R-1820 (#407; design/sound_engines.md, 18. Cyclone): the B-10B and B6A
+# bombers, the F4F-4's and P-36A's Cyclone steps. A big, slow nine-cylinder radial, 30 L, written
+# at 2,200 rpm (each engine its own, 1,900 to 2,700): firing 165 Hz, rough half orders from the
+# crank's uneven turn, and a heavy 3-blade prop at 16:9 beating 62 Hz, which carries the beat at
+# take-off power (the B-17's run at Paine Field). Warm (owner, 2026-12-20): rounded tones and a
+# dark, soft bark, their filters following the rpm (track), so it's rounder at idle and cruise too,
+# though less than at full throttle.
+loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+highcut 16000               # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
+rpm 2200
+voice noise                 # the exhaust bark: rough, soft thumps
+  pitch 3800
+  bark 165 width 0.5 depth 0.75 rise 0.12
+  rough 0.5
+  filter lowpass 950 track 0.35
+  filter highpass 100 track 0.35
+  swell 0.25
+  envelope attack 0.3 release 0.4
+  gain 0.435
+voice square                # the nine cylinders firing, wide: rounded off at twice its pitch
+  pitch 165
+  duty 0.35
+  filter lowpass 330 track 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.109
+voice square                # the crank's turn, uneven: a nine's half orders, rounded, each turn its own swell
+  pitch 36.67
+  duty 0.4
+  filter lowpass 150 track 0.5
+  bark 36.67 width 0.5 depth 0.5 rise 0.5
+  rough 1
+  envelope attack 0.3 release 0.4
+  gain 0.096
+voice triangle              # the prop: 3 blades at 0.5625, 62 Hz, heavy and round
+  pitch 61.88
+  prop 1
+  filter lowpass 155 track
+  envelope attack 0.3 release 0.4
+  gain 0.118
+voice triangle              # its first overtone, the beat's double (124 Hz at Paine Field)
+  pitch 123.75
+  prop 2
+  filter lowpass 310 track
+  envelope attack 0.3 release 0.4
+  gain 0.050
+voice sine                  # the supercharger, faint
+  pitch 1600
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.007

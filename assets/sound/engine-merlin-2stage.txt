@@ -1,0 +1,61 @@
+sound 1
+# The two-stage Merlin (#407; design/sound_engines.md, 3. Merlin two-stage): the Spitfire IX, the
+# P-51B and D, the Mosquito's MERLIN 72. The single-stage Merlin's 300 Hz firing at 3,000 rpm, but
+# through individual stubs (a harder bark and more after-firing), with a second supercharger stage
+# and its intercooler whining over the first, and a 4-blade prop: 95 Hz at 0.477 (each plane its
+# own). Warm (owner, 2026-12-20): rounded tones and a dark, soft bark, their filters following the
+# rpm (track), so it's rounder at idle and cruise too, though less than at full throttle.
+loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+highcut 7500                # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
+rpm 3000
+voice noise                 # the exhaust bark: six stubs a side, each its own thump
+  pitch 5500
+  bark 300 width 0.35 depth 0.9 rise 0.1
+  rough 0.4
+  filter lowpass 1300 track 0.35
+  filter highpass 200 track 0.35
+  swell 0.25
+  envelope attack 0.3 release 0.4
+  gain 0.613
+voice square                # the twelve stubs firing: a pulse rounded off at twice its pitch
+  pitch 300
+  duty 0.18
+  filter lowpass 600 track 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.167
+voice sine                  # one bank, half the firing, uneven
+  pitch 150
+  rough 0.15
+  envelope attack 0.3 release 0.4
+  gain 0.101
+voice triangle              # the prop: 4 blades at 0.477, 95 Hz, rounded
+  pitch 95.4
+  prop 1
+  filter lowpass 240 track
+  envelope attack 0.3 release 0.4
+  gain 0.076
+voice noise                 # after-firing: more low pops than the single-stage's
+  pitch 3800
+  bark 150 width 0.1 depth 1 rise 0.04
+  rough 0.9
+  filter lowpass 1600 track 0.5
+  filter highpass 350 track 0.5
+  swell 1.5
+  envelope attack 0.3 release 0.4
+  gain 0.190
+voice sine                  # the first stage's whine
+  pitch 2150
+  swell 2
+  envelope attack 0.3 release 0.4
+  gain 0.020
+voice sine                  # the second stage's, higher, and only at full boost
+  pitch 3350
+  swell 3
+  envelope attack 0.3 release 0.4
+  gain 0.014
+voice sine                  # the crank's turn: the body
+  pitch 50
+  envelope attack 0.3 release 0.4
+  gain 0.031

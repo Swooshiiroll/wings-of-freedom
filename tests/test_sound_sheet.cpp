@@ -39,6 +39,86 @@ std::uint32_t u32_at(const std::vector<std::uint8_t>& b, std::size_t at) {
     return v;
 }
 
+void put16(std::vector<std::uint8_t>& b, std::uint32_t v) {
+    b.push_back(static_cast<std::uint8_t>(v & 0xffu));
+    b.push_back(static_cast<std::uint8_t>((v >> 8u) & 0xffu));
+}
+
+void put32(std::vector<std::uint8_t>& b, std::uint32_t v) {
+    put16(b, v & 0xffffu);
+    put16(b, v >> 16u);
+}
+
+void put_tag(std::vector<std::uint8_t>& b, const char* tag) {
+    for (int i = 0; i < 4; ++i) {
+        b.push_back(static_cast<std::uint8_t>(tag[i]));
+    }
+}
+
+// A chunk: its tag, its size (`size`, or the body's), its body, and a pad byte if it's odd.
+std::vector<std::uint8_t> chunk(const char* tag, const std::vector<std::uint8_t>& body,
+                                std::uint32_t size = 0) {
+    std::vector<std::uint8_t> b;
+    put_tag(b, tag);
+    put32(b, size != 0 ? size : static_cast<std::uint32_t>(body.size()));
+    b.insert(b.end(), body.begin(), body.end());
+    if (body.size() % 2 != 0) {
+        b.push_back(0);
+    }
+    return b;
+}
+
+std::vector<std::uint8_t> fmt_body(std::uint32_t format, std::uint32_t channels, std::uint32_t rate,
+                                   std::uint32_t bits) {
+    std::vector<std::uint8_t> b;
+    put16(b, format);
+    put16(b, channels);
+    put32(b, rate);
+    put32(b, rate * channels * bits / 8);
+    put16(b, channels * bits / 8);
+    put16(b, bits);
+    return b;
+}
+
+std::vector<std::uint8_t> samples_body(const std::vector<std::int16_t>& s) {
+    std::vector<std::uint8_t> b;
+    for (const std::int16_t v : s) {
+        put16(b, static_cast<std::uint16_t>(v));
+    }
+    return b;
+}
+
+// A RIFF/WAVE file of these chunks.
+std::vector<std::uint8_t> riff(const std::vector<std::vector<std::uint8_t>>& chunks) {
+    std::vector<std::uint8_t> inner;
+    put_tag(inner, "WAVE");
+    for (const auto& c : chunks) {
+        inner.insert(inner.end(), c.begin(), c.end());
+    }
+    std::vector<std::uint8_t> b;
+    put_tag(b, "RIFF");
+    put32(b, static_cast<std::uint32_t>(inner.size()));
+    b.insert(b.end(), inner.begin(), inner.end());
+    return b;
+}
+
+WavRead read_bytes(const std::vector<std::uint8_t>& b) {
+    return read_wav(b);
+}
+
+bool says(const WavRead& r, const char* what) {
+    return !r.ok() && r.samples.empty() && r.error.find(what) != std::string::npos;
+}
+
+// Noise from a fixed generator, from -1 to 1.
+struct Lcg {
+    std::uint32_t state = 12345;
+    double next() {
+        state = state * 1664525u + 1013904223u;
+        return static_cast<double>(state >> 8u) / static_cast<double>(1u << 23u) - 1.0;
+    }
+};
+
 } // namespace
 
 TEST_CASE("A WAV is the 44-byte header for 48 kHz mono 16-bit, then the samples low byte first") {
@@ -141,4 +221,166 @@ TEST_CASE("The picture is the sheet's size, with the waveform drawn where the so
         lit += c.at(564, y) == wave ? 1 : 0;
     }
     CHECK(lit > 150);
+}
+
+TEST_CASE(
+    "A WAV's bytes read back: the sound sheet's own, ffmpeg's with a LIST chunk, extensible") {
+    const std::vector<std::int16_t> s{0, 1, -1, 32767, -32768, 1234};
+    const WavRead own = read_bytes(wav_bytes(s));
+    REQUIRE(own.ok());
+    CHECK(own.samples == s);
+    CHECK(read_bytes(wav_bytes({})).ok());
+    CHECK(read_bytes(wav_bytes({})).samples.empty());
+
+    // ffmpeg's: a LIST chunk (odd-sized here, so padded) before fmt and data is skipped.
+    const std::vector<std::uint8_t> list{'I', 'N', 'F', 'O', 'I', 'S', 'F', 'T', 1, 0, 0, 0, 'x'};
+    const WavRead listed =
+        read_bytes(riff({chunk("LIST", list), chunk("fmt ", fmt_body(1, 1, 48000, 16)),
+                         chunk("data", samples_body(s))}));
+    REQUIRE(listed.ok());
+    CHECK(listed.samples == s);
+
+    // WAVE_FORMAT_EXTENSIBLE with the PCM sub-format is PCM; with the float one it isn't.
+    const auto extensible = [](std::uint32_t sub) {
+        std::vector<std::uint8_t> f = fmt_body(0xfffe, 1, 48000, 16);
+        put16(f, 22);  // the extension's size
+        put16(f, 16);  // valid bits
+        put32(f, 4);   // the channel mask: front centre
+        put16(f, sub); // the sub-format GUID: its first two bytes, then the standard rest
+        const std::vector<std::uint8_t> rest{0, 0, 0,    0, 0x10, 0,    0x80,
+                                             0, 0, 0xaa, 0, 0x38, 0x9b, 0x71};
+        f.insert(f.end(), rest.begin(), rest.end());
+        return f;
+    };
+    const WavRead ext =
+        read_bytes(riff({chunk("fmt ", extensible(1)), chunk("data", samples_body(s))}));
+    REQUIRE(ext.ok());
+    CHECK(ext.samples == s);
+    CHECK(says(read_bytes(riff({chunk("fmt ", extensible(3)), chunk("data", samples_body(s))})),
+               "floating-point"));
+
+    // A streamed WAV's data size (0xffffffff): to the file's end.
+    const WavRead streamed = read_bytes(riff(
+        {chunk("fmt ", fmt_body(1, 1, 48000, 16)), chunk("data", samples_body(s), 0xffffffffu)}));
+    REQUIRE(streamed.ok());
+    CHECK(streamed.samples == s);
+}
+
+TEST_CASE("A WAV that isn't 16-bit PCM mono at 48 kHz is refused, saying what it is") {
+    const std::vector<std::uint8_t> data = chunk("data", samples_body({1, 2, 3, 4}));
+    const auto with_fmt = [&data](std::uint32_t format, std::uint32_t channels, std::uint32_t rate,
+                                  std::uint32_t bits) {
+        return read_bytes(riff({chunk("fmt ", fmt_body(format, channels, rate, bits)), data}));
+    };
+    CHECK(says(read_bytes({}), "not a WAV file"));
+    CHECK(says(read_bytes({'R', 'I', 'F', 'F', 4, 0, 0, 0, 'A', 'V', 'I', ' '}), "not a WAV file"));
+    CHECK(
+        says(read_bytes({'R', 'F', '6', '4', 0xff, 0xff, 0xff, 0xff, 'W', 'A', 'V', 'E'}), "RF64"));
+    // A CD's stereo at 44.1 kHz: both said at once, with how to convert it.
+    const WavRead cd = with_fmt(1, 2, 44100, 16);
+    CHECK(says(cd, "2 channels, 44100 samples a second"));
+    CHECK(says(cd, "ffmpeg -i IN -ac 1 -ar 48000 -sample_fmt s16 OUT.wav"));
+    CHECK(says(with_fmt(1, 1, 48000, 24), "24-bit samples"));
+    CHECK(says(with_fmt(3, 1, 48000, 32), "floating-point samples"));
+    CHECK(says(with_fmt(85, 1, 48000, 16), "not PCM (format 85)"));
+    CHECK(with_fmt(1, 1, 48000, 16).ok());
+
+    CHECK(says(read_bytes(riff({data})), "no fmt chunk"));
+    CHECK(says(read_bytes(riff({chunk("fmt ", fmt_body(1, 1, 48000, 16))})), "no data chunk"));
+    CHECK(says(read_bytes(riff({chunk("fmt ", {1, 0, 1, 0})})), "fmt chunk is too short"));
+    // Cut short: the data says more than there is, or an odd number of bytes.
+    CHECK(says(read_bytes(riff({chunk("fmt ", fmt_body(1, 1, 48000, 16)),
+                                chunk("data", samples_body({1, 2}), 40)})),
+               "past the file's end"));
+    CHECK(
+        says(read_bytes(riff({chunk("fmt ", fmt_body(1, 1, 48000, 16)), chunk("data", {1, 2, 3})})),
+             "odd number of bytes"));
+    CHECK(says(read_bytes(riff({chunk("LIST", {1, 2}, 100), data})), "past the file's end"));
+}
+
+TEST_CASE("The pulse rate: a tone's pitch, a noise's swell, and none for steady noise or silence") {
+    // A square at 300 Hz (a firing note) pulses at 300 Hz, not twice that.
+    const SoundNumbers square =
+        sound_numbers(steady_text("sound 1\nloop\nlength 2\nvoice square\npitch 300\ngain 0.5\n"));
+    CHECK(square.pulse_hz == doctest::Approx(300.0).epsilon(0.002));
+    CHECK(square.pulse_db >= kPulseLineDb);
+    // A sine at 1 kHz: its own pitch.
+    CHECK(
+        sound_numbers(steady_text("sound 1\nloop\nlength 1\nvoice sine\npitch 1000\n")).pulse_hz ==
+        doctest::Approx(1000.0).epsilon(0.002));
+
+    // A hiss swelling and falling 170 times a second (a radial's exhaust): 170 Hz, though its
+    // spectrum's own pitch is anywhere.
+    Lcg lcg;
+    std::vector<std::int16_t> swell(4 * 48000);
+    for (std::size_t i = 0; i < swell.size(); ++i) {
+        const double env =
+            0.5 + 0.5 * std::cos(2.0 * 3.14159265358979 * 170.0 * static_cast<double>(i) / 48000.0);
+        swell[i] = static_cast<std::int16_t>(std::lround(lcg.next() * env * 12000.0));
+    }
+    const SoundNumbers sw = sound_numbers(swell);
+    CHECK(sw.pulse_hz == doctest::Approx(170.0).epsilon(0.003));
+
+    // Steady hiss and silence have none.
+    std::vector<std::int16_t> hiss(8 * 48000);
+    for (std::int16_t& v : hiss) {
+        v = static_cast<std::int16_t>(std::lround(lcg.next() * 12000.0));
+    }
+    CHECK(sound_numbers(hiss).pulse_hz == doctest::Approx(0.0));
+    CHECK(sound_numbers(std::vector<std::int16_t>(48000, 0)).pulse_hz == doctest::Approx(0.0));
+    CHECK(sound_numbers({}).pulse_hz == doctest::Approx(0.0));
+
+    // A hiss swelling 5 times a second, below the pulse's 20 Hz (as a fly-by swells): none.
+    std::vector<std::int16_t> slow(8 * 48000);
+    for (std::size_t i = 0; i < slow.size(); ++i) {
+        const double env =
+            0.5 + 0.5 * std::cos(2.0 * 3.14159265358979 * 5.0 * static_cast<double>(i) / 48000.0);
+        slow[i] = static_cast<std::int16_t>(std::lround(lcg.next() * env * 12000.0));
+    }
+    CHECK(sound_numbers(slow).pulse_hz == doctest::Approx(0.0));
+
+    // The spectrum's bins and its size.
+    CHECK(pulse_bin_hz() == doctest::Approx(48000.0 / 65536.0));
+    CHECK(pulse_spectrum(swell).size() == 65536 / 2 + 1);
+    CHECK(pulse_line({}).hz == doctest::Approx(0.0));
+}
+
+TEST_CASE("numbers.txt names what each is, a recording's stretch too, and its pulse") {
+    const SoundNumbers square =
+        sound_numbers(steady_text("sound 1\nloop\nlength 1\nvoice square\npitch 300\ngain 0.5\n"));
+    const std::string loop = numbers_line("engine", square, true);
+    CHECK(loop.find("engine  loop (preview)  length 1.000 s") == 0);
+    CHECK(loop.find("  pulse 300.0 Hz (+") != std::string::npos);
+    const std::string rec = numbers_line("merlin", square, "recording 2.000-3.000 s of 9.000 s");
+    CHECK(rec.find("merlin  recording 2.000-3.000 s of 9.000 s  length 1.000 s  peak ") == 0);
+    CHECK(numbers_line("quiet", sound_numbers(std::vector<std::int16_t>(4800, 0)), false)
+              .find("one-shot  length 0.100 s") != std::string::npos);
+    CHECK(numbers_line("quiet", sound_numbers(std::vector<std::int16_t>(4800, 0)), false)
+              .ends_with("  pulse none"));
+}
+
+TEST_CASE(
+    "The pulse spectrum is pictured, with the pulse and a given frequency's multiples marked") {
+    // A square at 320 Hz: its half-wave pulses have only odd harmonics (320, 960, 1,600 Hz).
+    const std::vector<std::int16_t> square =
+        steady_text("sound 1\nloop\nlength 2\nvoice square\npitch 320\ngain 0.5\n");
+    const SoundNumbers n = sound_numbers(square);
+    const Canvas plain = sound_picture("SQUARE", square, n);
+    const Canvas marked = sound_picture("SQUARE", square, n, 400.0);
+    REQUIRE(marked.height() == kSheetH);
+    // The panel runs 0 to 1,600 Hz across 1,000 pixels from x 64 (1.6 Hz a pixel), and from y 806
+    // down 160 pixels, 0 dB to -60.
+    const Colour pulse_mark = rgb(255, 220, 120);
+    const Colour ref = rgb(110, 200, 255);
+    const Colour wave = rgb(140, 210, 120);
+    const int x320 = 64 + 200;
+    const int x480 = 64 + 300;
+    const int x800 = 64 + 500;
+    CHECK(plain.at(x320, 900) == pulse_mark);
+    // 400's second multiple, dashed (2 pixels of every 4 from the top: 898 is on a dash).
+    CHECK(marked.at(x800, 898) == ref);
+    CHECK(plain.at(x800, 898) != ref);
+    // The bar beside the line stands well above the middle (-30 dB); none where nothing pulses.
+    CHECK(plain.at(x320 - 1, 886) == wave);
+    CHECK(plain.at(x480, 886) != wave);
 }
