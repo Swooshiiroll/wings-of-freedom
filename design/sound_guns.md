@@ -1109,6 +1109,14 @@ step 0.
 | 32 | The Fw 190A-3's MG FF on the sheet | The MG 151/20's sound stands in until the MG FF's own spec in B. | Step B. |
 | 33 | The spec format's `calibre` line and `delayed-blowback` action | Keep both. | The spec format. |
 
+### After step A2 (2026-12-21): crack-led and thump-led, with body
+
+| # | Question | The owner's answer | In this spec |
+|---|---|---|---|
+| 34 | Crack-led or thump-led | Not picked yet: level-match them first. Thump-led came out about 2.5 dB quieter by RMS, which biases a side-by-side, so the sheet adds listening copies of the thump-led renders at the crack-led ones' loudness. The model, its levels and its guards are unchanged. | Step A2. |
+| 35 | The level budget (decided 27): eight Brownings 5.9 dB over the bed crack-led, 3.4 thump-led | A limiter on the gun voice in step B, so the roar sits 12-18 dB over the bed without clipping. | Levels; step B. |
+| 36 | The first barrel on the trigger (decided 29) | As built: the plane's first gun's first barrel fires at the press; an open-bolt gun's bolt is heard from the press and its shot about 3 ms later. | The gun voice. |
+
 ## Still unconfirmed
 
 - **Muzzle energy as the blast's measure,** and the .303's 1,600 Hz report centre. Both are
