@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -80,6 +81,20 @@ struct PulseLine {
     double db = 0.0; // above its neighbourhood
 };
 [[nodiscard]] PulseLine pulse_line(const std::vector<double>& pulse);
+
+// One shot's centre (#408; design/sound_guns.md, Validation: the report centres in the energies'
+// order): its spectrum's power-weighted middle above 20 Hz, as sound_numbers' centre, over one
+// 4,096-sample frame placed so the shot, starting at sample `at`, sits where the window is near 1.
+[[nodiscard]] double shot_centre_hz(const std::vector<std::int16_t>& samples, std::size_t at);
+
+// A burst's shot rate (#408; design/sound_guns.md, Validation): the shots a second its loudness
+// comes at, a gun's rate of fire, which the pulse spectrum can't give (a gun's 10-20 shots a second
+// are below its 20 Hz, and a train of shots has every harmonic). The envelope (the RMS of each
+// half millisecond, its mean taken off) is correlated with itself; the first lag, from 1 / hi_hz
+// to 1 / lo_hz, whose peak is within 85% of the strongest is its period, refined between its steps
+// and along its multiples. 0 when none stands out (no peak at 0.3 of the envelope's own power).
+[[nodiscard]] double shot_rate_hz(const std::vector<std::int16_t>& samples, double lo_hz = 1.0,
+                                  double hi_hz = 60.0);
 
 // Its line in numbers.txt: the name, what it is ("loop (preview)", "one-shot", or a recording's
 // window), then each number with its unit.

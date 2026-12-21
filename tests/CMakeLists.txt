@@ -81,6 +81,8 @@ add_executable(wof_tests
   test_engine_spec.cpp
   test_engine_model.cpp
   test_engine_revs.cpp
+  test_gun_spec.cpp
+  test_gun_model.cpp
   test_version.cpp
   test_fitting.cpp
   test_flak.cpp
