@@ -9,11 +9,14 @@ Claude, who implements.
 
 ## Models
 
-- **Planning** (plan mode: design rounds, bug triage, the plan itself): Opus 5.6, xhigh effort.
+- **Planning** (plan mode: design rounds, bug triage, the plan itself): the latest Opus, xhigh effort.
 - **Carrying out an approved plan:** Sonnet 5.5, high effort.
-- **Specialist subagents** (below): Opus 5.6, xhigh effort, pinned in each agent's file (owner's
+- **Specialist subagents** (below): the latest Opus, xhigh effort, set in each agent's file (owner's
   choice, #177). `opusplan` isn't a valid subagent model, and agents only carry out approved
   specs, so they don't switch.
+
+The `opus` alias always means the newest Opus (the owner's choice): never pin a version, in an agent's
+file or in `ANTHROPIC_DEFAULT_OPUS_MODEL`.
 
 This is automatic: the owner's Claude Code user settings use `opusplan`, which switches from Opus to
 Sonnet when a plan is approved, with the effort set per model. So plan in plan mode. If a session
