@@ -627,6 +627,31 @@ TEST_CASE("Crack-led and thump-led (decided 30): the same report, balanced again
     }
 }
 
+TEST_CASE("The sheet's level-matched copy of a thump-led burst (decided 34): its crack-led twin's "
+          "RMS, or a -1 dBFS peak") {
+    const GunSoundSpec spec = shipped_spec("browning-303");
+    const GunTables crack = build_gun_tables(spec, "browning-303", 1150);
+    const GunTables thump = build_gun_tables(spec, "browning-303", 1150, led(GunLead::Thump));
+    const auto burst = [](const GunTables& t) {
+        const std::array<GunSlotPlay, kMaxGunSlots> one{{{&t, GunMix::Close, 1150, 1}}};
+        return render_guns(one, 1, "browning-303", kGunBurstSamples,
+                           kGunBurstSamples + kMaxGunTableSamples, false);
+    };
+    const std::vector<std::int16_t> c = burst(crack);
+    const std::vector<std::int16_t> t = burst(thump);
+    const SoundNumbers cn = sound_numbers(c);
+    const LevelMatch m = level_matched(t, cn.rms_db, -1.0);
+    const SoundNumbers mn = sound_numbers(m.samples);
+    CAPTURE(m.gain_db);
+    CAPTURE(m.short_db);
+    if (m.short_db > 0.0) {
+        CHECK(mn.peak_db == doctest::Approx(-1.0).epsilon(0.001));
+    } else {
+        CHECK(std::abs(mn.rms_db - cn.rms_db) < 0.1);
+        CHECK(mn.peak_db <= -1.0);
+    }
+}
+
 TEST_CASE("The model gives the same samples on every compiler (golden hashes)") {
     // Pinned on MSVC and checked with clang (design/sound_guns.md, Build plan A). A deliberate
     // change to the model updates them in the same change and says why. Re-pinned in step A2: the

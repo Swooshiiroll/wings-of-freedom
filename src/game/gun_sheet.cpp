@@ -46,6 +46,8 @@ constexpr double kBedDb = -27.5;
 constexpr double kBodyLowHz = 200.0;
 constexpr double kBodyHighHz = 800.0;
 constexpr double kCrackLowHz = 1000.0;
+// A level-matched listening copy's highest peak (decided 34), dBFS.
+constexpr double kMatchCeilingDb = -1.0;
 // The chip-style burst (decided 10): the draft's crack (assets/sound/draft-gun-burst.txt) at the
 // Browning's rate, its rumble under it.
 constexpr std::string_view kChipCrack = "sound 1\n"
@@ -212,6 +214,23 @@ struct FitRow {
     std::int64_t dropped = 0;
 };
 
+// A thump-led render's level-matched listening copy (decided 34): its crack-led twin's RMS, the
+// thump-led RMS before and after, the gain, the copy's peak and how far the -1 dBFS ceiling left it
+// short (0: matched).
+struct MatchRow {
+    std::string name;
+    double crack_rms = 0.0;
+    double before = 0.0;
+    double gain_db = 0.0;
+    double after = 0.0;
+    double peak = 0.0;
+    double short_db = 0.0;
+};
+
+std::string signed_db(double v) {
+    return (v >= 0.0 ? "+" : "") + fixed(v, 2);
+}
+
 // One lead's renders and measures (decided 30), and whether its guards held.
 struct LeadResult {
     std::vector<GunRow> guns;
@@ -274,6 +293,42 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
     const std::int64_t outside_gain =
         std::lround(sound_gain(SoundPoint{}, SoundPoint{400.0f, 0.0f, 0.0f}, params) * kUnity);
     const auto saved = [&result](bool ok) { result |= ok ? 0 : 1; };
+    // Decided 34: each thump-led render gets a listening copy, NAME-thump-matched, at its
+    // crack-led twin's whole-file RMS (its peak at most kMatchCeilingDb), so a side-by-side isn't
+    // won by the louder. The crack-led renders come first, kept here by their name less the lead.
+    std::map<std::string, std::vector<std::int16_t>> crack_twins;
+    std::vector<MatchRow> matches;
+    const auto twin = [&](GunLead lead, const std::string& name, const std::string& title,
+                          const std::vector<std::int16_t>& samples) {
+        if (lead == GunLead::Crack) {
+            crack_twins[name] = samples;
+            return;
+        }
+        const auto it = crack_twins.find(name);
+        if (it == crack_twins.end()) {
+            return;
+        }
+        const double crack_rms = rms_db(it->second, 0, it->second.size());
+        const double before = rms_db(samples, 0, samples.size());
+        const LevelMatch m = level_matched(samples, crack_rms, kMatchCeilingDb);
+        const SoundNumbers mn = sound_numbers(m.samples);
+        const std::string copy = name + "-thump-matched";
+        numbers += numbers_line(copy, mn,
+                                "thump-led, a listening copy at its crack-led twin's loudness "
+                                "(decided 34)") +
+                   "  gain " + signed_db(m.gain_db) + " dB: rms " + fixed(before, 2) + " -> " +
+                   fixed(mn.rms_db, 2) + " dBFS (crack-led " + fixed(crack_rms, 2) + " dBFS)" +
+                   (m.short_db > 0.0 ? "  LIMITED by the " + fixed(kMatchCeilingDb, 0) +
+                                           " dBFS peak: " + fixed(m.short_db, 2) + " dB short"
+                                     : std::string()) +
+                   "\n";
+        std::string says = title;
+        if (!says.empty() && says.back() == ')') {
+            says.insert(says.size() - 1, ", MATCHED");
+        }
+        saved(save_sound(folder, copy, says, m.samples, mn));
+        matches.push_back({copy, crack_rms, before, m.gain_db, mn.rms_db, mn.peak_db, m.short_db});
+    };
 
     std::array<LeadResult, kGunLeads> leads;
     for (int li = 0; li < kGunLeads; ++li) {
@@ -304,8 +359,9 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
                        "  report " + fixed(t->report_mhz / 1000.0, 0) + " Hz, ring " +
                        fixed(t->ring_mhz / 1000.0, 0) + " Hz, knock " +
                        fixed(t->knock_mhz / 1000.0, 0) + " Hz  " + bands_of(single) + "\n";
-            saved(save_sound(folder, "gun-" + id + "-single" + sfx,
-                             says + "  (ONE SHOT, CLOSE, " + says_lead + ")", single, sn));
+            const std::string single_says = says + "  (ONE SHOT, CLOSE, " + says_lead + ")";
+            saved(save_sound(folder, "gun-" + id + "-single" + sfx, single_says, single, sn));
+            twin(lead, "gun-" + id + "-single", single_says, single);
             // One gun firing 1.5 s, close.
             const std::array<GunSlotPlay, kMaxGunSlots> yours{{{t, GunMix::Close, g.rpm, 1}}};
             const Timed burst = render_timed(yours, 1, id, kGunBurstSamples);
@@ -320,10 +376,10 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
                        " a second (game " + fixed(rate, 2) + ", " +
                        fixed(100.0 * (pulse / rate - 1.0), 2) + "%)  " + bands_of(burst.samples) +
                        "  voice " + fixed(burst.percent, 4) + "% of a core\n";
-            saved(save_sound(folder, "gun-" + id + "-burst" + sfx,
-                             says + "  (" + std::to_string(g.rpm) + " A MINUTE, 1.5 S, CLOSE, " +
-                                 says_lead + ")",
-                             burst.samples, bn));
+            const std::string burst_says = says + "  (" + std::to_string(g.rpm) +
+                                           " A MINUTE, 1.5 S, CLOSE, " + says_lead + ")";
+            saved(save_sound(folder, "gun-" + id + "-burst" + sfx, burst_says, burst.samples, bn));
+            twin(lead, "gun-" + id + "-burst", burst_says, burst.samples);
             // The same burst from 400 u away: the outside mix at its distance's gain (no air
             // low-pass yet at 400 u: it opens at falloff_u, Q8).
             const std::array<GunSlotPlay, kMaxGunSlots> theirs{{{t, GunMix::Outside, g.rpm, 1}}};
@@ -337,8 +393,9 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
                              word + "-led, the burst at 400 u, outside (gain " +
                                  fixed(static_cast<double>(outside_gain) / kUnity, 2) + ")") +
                 "  report centre " + fixed(centre, 0) + " Hz  " + bands_of(outside) + "\n";
-            saved(save_sound(folder, "gun-" + id + "-outside" + sfx,
-                             says + "  (THE BURST AT 400 U, " + says_lead + ")", outside, on));
+            const std::string outside_says = says + "  (THE BURST AT 400 U, " + says_lead + ")";
+            saved(save_sound(folder, "gun-" + id + "-outside" + sfx, outside_says, outside, on));
+            twin(lead, "gun-" + id + "-outside", outside_says, outside);
             out.guns.push_back({id, spec.energy_j, g.rpm, pulse, bn.peak_db, bn.rms_db, body,
                                 centre, burst.percent});
         }
@@ -378,9 +435,10 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
                 " a second), dropped " + std::to_string(fit.dropped) + "  rms while firing " +
                 fixed(firing, 1) + " dBFS  " + bands_of(fit.samples) + "  voice " +
                 fixed(fit.percent, 4) + "% of a core\n";
-            saved(save_sound(folder, name + sfx,
-                             std::string(f.says) + "  (ARCADE: CLOSE, " + says_lead + ")",
-                             fit.samples, fn));
+            const std::string fit_says =
+                std::string(f.says) + "  (ARCADE: CLOSE, " + says_lead + ")";
+            saved(save_sound(folder, name + sfx, fit_says, fit.samples, fn));
+            twin(lead, name, fit_says, fit.samples);
             // SIMULATION: each slot's cockpit mix, through your own engine's canopy muffle (a
             // low-pass, as the mixer's), at sim_own_guns 1.0 (decided 24).
             std::vector<std::int16_t> sim =
@@ -399,10 +457,10 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
                                     word + "-led, SIMULATION, the cockpit mix through a " +
                                         fixed(muffle.hz, 0) + " Hz low-pass" + note) +
                        "  " + bands_of(sim) + "\n";
-            saved(save_sound(folder, name + "-sim" + sfx,
-                             std::string(f.says) + "  (SIMULATION: COCKPIT, " +
-                                 fixed(muffle.hz, 0) + " HZ, " + says_lead + ")",
-                             sim, sim_n));
+            const std::string sim_says = std::string(f.says) + "  (SIMULATION: COCKPIT, " +
+                                         fixed(muffle.hz, 0) + " HZ, " + says_lead + ")";
+            saved(save_sound(folder, name + "-sim" + sfx, sim_says, sim, sim_n));
+            twin(lead, name + "-sim", sim_says, sim);
             out.fits.push_back({f.id, shots_a_minute / 60.0, fn.peak_db, fn.rms_db, firing, body,
                                 sim_n.peak_db, sim_n.rms_db, sim_body, fit.percent, fit.dropped});
         }
@@ -576,6 +634,21 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
     if (!all_ok) {
         result = 1;
     }
+    // ---- The level-matched listening copies (decided 34) ----
+    numbers += "\nlevel-matched listening copies (decided 34): each thump-led render at its "
+               "crack-led twin's whole-file RMS, its peak at most " +
+               fixed(kMatchCeilingDb, 0) +
+               " dBFS (a listening aid: the model, its levels and the guards are unchanged)\n";
+    numbers += "  " + pad_to("copy", 40) + pad_to("crack rms", 12) + pad_to("thump rms", 12) +
+               pad_to("gain", 10) + pad_to("matched", 12) + pad_to("peak", 12) + "limited\n";
+    int limited = 0;
+    for (const MatchRow& m : matches) {
+        limited += m.short_db > 0.0 ? 1 : 0;
+        numbers += "  " + pad_to(m.name, 40) + pad_to(fixed(m.crack_rms, 2), 12) +
+                   pad_to(fixed(m.before, 2), 12) + pad_to(signed_db(m.gain_db), 10) +
+                   pad_to(fixed(m.after, 2), 12) + pad_to(fixed(m.peak, 2), 12) +
+                   (m.short_db > 0.0 ? fixed(m.short_db, 2) + " dB short" : "no") + "\n";
+    }
     for (int li = 0; li < kGunLeads; ++li) {
         const LeadResult& r = leads[static_cast<std::size_t>(li)];
         SDL_Log("gun sheet, %s-led: %zu guns, %zu fits; pulse %s, order %s, peak %s, cost %s",
@@ -583,6 +656,8 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
                 r.pulse_ok ? "pass" : "FAIL", r.order_ok ? "pass" : "FAIL",
                 r.peak_ok ? "pass" : "FAIL", r.cost_ok ? "pass" : "OVER");
     }
+    SDL_Log("gun sheet: %zu level-matched thump-led copies, %d held to the %.0f dBFS peak",
+            matches.size(), limited, kMatchCeilingDb);
     return result;
 }
 

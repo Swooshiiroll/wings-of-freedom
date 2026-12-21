@@ -742,6 +742,33 @@ double band_share_db(const std::vector<std::int16_t>& s, double lo_hz, double hi
     return total > 0.0 && band > 0.0 ? 10.0 * std::log10(band / total) : kSilentDb;
 }
 
+LevelMatch level_matched(const std::vector<std::int16_t>& s, double rms_db, double ceiling_db) {
+    LevelMatch m;
+    m.samples = s;
+    double sum = 0.0;
+    int peak = 0;
+    for (const std::int16_t v : s) {
+        sum += static_cast<double>(v) * v;
+        peak = std::max(peak, std::abs(static_cast<int>(v)));
+    }
+    if (s.empty() || peak == 0) {
+        return m;
+    }
+    const double rms = std::sqrt(sum / static_cast<double>(s.size()));
+    double gain = kFullScale * std::pow(10.0, rms_db / 20.0) / rms;
+    const double most = std::floor(kFullScale * std::pow(10.0, ceiling_db / 20.0)) / peak;
+    if (gain > most) {
+        m.short_db = 20.0 * std::log10(gain / most);
+        gain = most;
+    }
+    m.gain_db = 20.0 * std::log10(gain);
+    for (std::int16_t& v : m.samples) {
+        v = static_cast<std::int16_t>(
+            std::clamp<long>(std::lround(static_cast<double>(v) * gain), -32768L, 32767L));
+    }
+    return m;
+}
+
 double shot_centre_hz(const std::vector<std::int16_t>& s, std::size_t at) {
     // The shot's start 5 ms before the frame's middle, where the window is near 1 for its first
     // 10 ms (a frame starting at the sound's start would weigh its front at nearly nothing).

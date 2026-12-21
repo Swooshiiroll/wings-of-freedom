@@ -932,7 +932,10 @@ what to listen for.
   The shot tables), and the first barrel at the press (decided 29). Every `gun-*` render of A
   comes twice, `-crack` and `-thump` (decided 30): `gun-<id>-{single,burst,outside}-{crack,thump}`,
   `gun-<fit>-{crack,thump}` and `gun-<fit>-sim-{crack,thump}`. `gun-browning-303-chip` stays,
-  once, at the crack-led burst's RMS. `numbers.txt` adds each render's power under 200 Hz,
+  once, at the crack-led burst's RMS. Each thump-led render also has a listening copy,
+  `<name>-matched` (`gun-hurricane1-0-thump-matched.wav`), at its crack-led twin's whole-file RMS,
+  or at a −1 dBFS peak if that's less (decided 34), with its gain in `numbers.txt`; the model and
+  its levels don't change. `numbers.txt` adds each render's power under 200 Hz,
   200-800 Hz and over 1 kHz, and gives the measures and guards for each lead. **Hear:** body, not
   plinks; crack-led against thump-led, to pick one.
 - **B. Your guns in flight:**

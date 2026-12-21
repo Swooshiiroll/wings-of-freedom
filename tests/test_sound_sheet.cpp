@@ -638,3 +638,47 @@ TEST_CASE("Engine measures: the comb's strongest line, and its lines in the soun
     CHECK(toned.comb_signal[5] > toned.comb_signal[4] + 20.0);
     CHECK(toned.comb_signal[5] > toned.comb_signal[6] + 20.0);
 }
+
+TEST_CASE("A level-matched copy (#408 decided 34): at the RMS asked for, or at the ceiling's peak, "
+          "never over it") {
+    const auto rms_of = [](const std::vector<std::int16_t>& s) {
+        double sum = 0.0;
+        for (const std::int16_t v : s) {
+            sum += static_cast<double>(v) * v;
+        }
+        return 20.0 * std::log10(std::sqrt(sum / static_cast<double>(s.size())) / 32768.0);
+    };
+    const auto peak_of = [](const std::vector<std::int16_t>& s) {
+        int top = 0;
+        for (const std::int16_t v : s) {
+            top = std::max(top, std::abs(static_cast<int>(v)));
+        }
+        return 20.0 * std::log10(top / 32768.0);
+    };
+    // A quiet tone brought up 6 dB: matched, with room under the ceiling.
+    std::vector<std::int16_t> tone(4800);
+    for (std::size_t i = 0; i < tone.size(); ++i) {
+        tone[i] = static_cast<std::int16_t>(
+            std::lround(2000.0 * std::sin(2.0 * 3.14159265358979323846 * 440.0 * i / 48000.0)));
+    }
+    const double tone_rms = rms_of(tone);
+    const LevelMatch up = level_matched(tone, tone_rms + 6.0, -1.0);
+    CHECK(rms_of(up.samples) == doctest::Approx(tone_rms + 6.0).epsilon(0.002));
+    CHECK(up.gain_db == doctest::Approx(6.0).epsilon(0.001));
+    CHECK(up.short_db == 0.0);
+    // Clicks with a high peak for their RMS: brought up only to a -1 dBFS peak, the shortfall
+    // told.
+    std::vector<std::int16_t> clicks(4800, 0);
+    clicks[100] = 4000;
+    clicks[2000] = -3000;
+    const LevelMatch capped = level_matched(clicks, -10.0, -1.0);
+    CHECK(peak_of(capped.samples) <= -1.0);
+    CHECK(peak_of(capped.samples) > -1.001);
+    CHECK(capped.short_db > 0.0);
+    CHECK(rms_of(capped.samples) + capped.short_db == doctest::Approx(-10.0).epsilon(0.002));
+    // Silence stays silence.
+    const LevelMatch quiet = level_matched(std::vector<std::int16_t>(100, 0), -20.0, -1.0);
+    CHECK(quiet.gain_db == 0.0);
+    CHECK(std::all_of(quiet.samples.begin(), quiet.samples.end(),
+                      [](std::int16_t v) { return v == 0; }));
+}
