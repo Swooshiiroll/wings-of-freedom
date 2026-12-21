@@ -1134,6 +1134,7 @@ step 0.
 | 35 | The level budget (decided 27): eight Brownings 5.9 dB over the bed crack-led, 3.4 thump-led | A limiter on the gun voice in step B, so the roar sits 12-18 dB over the bed without clipping. | Levels; step B. |
 | 36 | The first barrel on the trigger (decided 29) | As built: the plane's first gun's first barrel fires at the press; an open-bolt gun's bolt is heard from the press and its shot about 3 ms later. | The gun voice. |
 | 37 | Crack-led or thump-led, heard at equal loudness | "Add more crack", on thump-led: keep thump-led's weight and raise its crack over it, a balance between the two. | Step A2. |
+| 38 | The five guns and five fits, thump-led with more crack (report 2 dB over the thump by energy, `kThumpCrackCdb` 200) | Approved: "Good, go on to B". | Step B. |
 
 ## Still unconfirmed
 
