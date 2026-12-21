@@ -1043,6 +1043,19 @@ game has.
 The owner confirmed the design by answering every question (2026-12-20). Building starts from
 step 0.
 
+### After step A (2026-12-21): the owner listened to the five guns and five fits
+
+| # | Question | The owner's answer | In this spec |
+|---|---|---|---|
+| 26 | How the guns sound | Needs changes: "They're too hollow sounding. They need a little bit more body to them. They sound like plinks rather than machine gun fire." | Step A is redone (A2) for body before B. |
+| 27 | The level budget (eight Brownings 3.4 dB over the bed, not 12-18) | Not chosen yet: body raises the average level, so it is measured again after A2 and asked then. | Levels. |
+| 28 | Which barrels are exact | One per gun entry, as built: each entry's first barrel on the game's rate, its others detuned (the steady beat between entries stays). | The gun voice. |
+| 29 | A burst's start | The first barrel fires the instant the trigger is pressed; every other barrel keeps its 0-25 ms start. | The gun voice. |
+| 30 | Crack against thump (a shot's parts mixed by energy or by peak) | Render both, crack-led and thump-led, each with more body; the owner picks by ear. | Step A2. |
+| 31 | Tables per gun type and rate | Per rate, as built (a few MB in all). | The gun model. |
+| 32 | The Fw 190A-3's MG FF on the sheet | The MG 151/20's sound stands in until the MG FF's own spec in B. | Step B. |
+| 33 | The spec format's `calibre` line and `delayed-blowback` action | Keep both. | The spec format. |
+
 ## Still unconfirmed
 
 - **Muzzle energy as the blast's measure,** and the .303's 1,600 Hz report centre. Both are

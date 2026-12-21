@@ -184,7 +184,11 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   a plane for (#419, one generic spec per engine family: six so far, from `assets/sound/engines/`,
   a `custom/sound/engines/` file of the same name first) as
   `model-FAMILY-{idle,half,full,chop}.wav` and `.png`, each with its measures and its
-  cost as a share of a core; a spec with mistakes is listed by line and left out (exit code 1). `--ref-sheet DIR` pictures every 48 kHz mono 16-bit
+  cost as a share of a core; a spec with mistakes is listed by line and left out (exit code 1). It
+  also renders the gun model (#408, design/sound_guns.md; specs in `assets/sound/guns/`, a
+  `custom/sound/guns/` file of the same name first): `gun-ID-{single,burst,outside}` for each
+  named gun and `gun-PLANE-STEP` and `-sim` for each sheet fit (ARCADE and SIMULATION), `.wav` and
+  `.png`, with their measures and guards in `numbers.txt`. `--ref-sheet DIR` pictures every 48 kHz mono 16-bit
   `*.wav` in DIR (real recordings, kept outside the repo; design/sound_engines.md) as `NAME.png`
   beside it, with a `numbers.txt` in DIR, in the same panels and numbers; `--ref-from S --ref-len
   S` pictures a window of each, `--ref-mark HZ` marks a frequency and its multiples dashed (and

@@ -13,6 +13,15 @@ them under its version (see CLAUDE.md, "Releasing").
   (`Round::gun`, 0 for flak) and a round's hit on a plane names it (`Event::gun`), so a hit and a
   near miss know their calibre on a client too. Nothing in the simulation reads them. Network
   protocol 14 (both are in the snapshot and the events). Options > Audio's Guns row is live.
+  **Step A, the gun model:** each gun is built from its real figures (muzzle energy, weight,
+  action), as integer-only tables per gun type and rate (`core/gun_model`, pinned by golden
+  hashes on MSVC and clang): a muzzle report whose pitch falls and length grows with the cube
+  root of its energy, its action's cycle (bolt, feed, slam) with a receiver ring, and the thump
+  into the airframe, in five mixes (close, cowl, wing, gunner, outside). `GunPlayer` plays a
+  plane's guns at exactly the game's rate, its barrels slightly apart. Specs in
+  `assets/sound/guns/` (`core/gun_spec`, mistakes by line) for the Browning .303, MG 17,
+  .50 Browning, MG 151/20 and Hispano II; `--sound-sheet` renders them and five planes' fits.
+  Not in flight yet.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),
