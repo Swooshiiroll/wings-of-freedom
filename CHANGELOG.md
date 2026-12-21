@@ -63,6 +63,42 @@ them under its version (see CLAUDE.md, "Releasing").
   with RMS, pulses and main pitches unchanged (the Sabre's and the Cyclone's main pitch read
   higher at idle and cruise, design/sound_engines.md); a fifth golden hash pins the new synth
   paths.
+- **Sound S2.1b: the engine model** (#419, design/sound_engine_model.md; owner 2026-12-20: "Redo
+  all of the engine sounds from research", as real as possible, each engine modelled from its
+  real specs, per variant). The spec: 32 variants from the game's 79 engine names, free-licence
+  recordings analysed, why pre.6 isn't real, the integer model, the spec-file format, the CPU
+  budget, validation and the build plan, with the owner's 30 answers. **The engines' rpm, the
+  tachometer's now and the sound's from step 4** (`core/engine_revs`, `revs.idle_share` and
+  `revs.settle_s`, tuning format 59; until then the sound keeps the recipes' throttle pitch): on
+  every plane the revs scale with the throttle, from idle to rated at full throttle and never
+  past it (owner, decided 30: "keep the max throttle the highest rpm for engines and scale it
+  that way"; no governor, dive overspeed or windmilling), settling on a new throttle over about
+  a second. The tachometer reads each engine's revs as a share of its own rated rpm, rated at
+  the last tick on every plane (`tach_angle` replaces `rpm_angle`), and the needle wag and
+  cockpit damage's stuck tach follow them. **Steps 1-2:** the spec's Validation measures in
+  `--sound-sheet` and `--ref-sheet` (`--ref-cylinders N` for the comb); the spec-file format
+  (`core/engine_spec`, mistakes by line, `like` and `custom/`) and the integer engine model
+  (`core/engine_model`: crank clock with wander, the real firing order with per-cylinder trim and
+  jitter, exhaust pulses and the stubs' ring, flow noise, afterfire, the prop's blade-pass, a
+  whine only with vanes; no allocation, 0.2-0.4% of a core per engine with the throttle moving).
+  **Generic engines** (owner, decided 31-46: "Let's just make some generic engines"): one
+  generic spec per engine family, set by ear rather than matched to recordings, no whine, a
+  quieter idle (`closed`); the first six in `assets/sound/engines/`: `merlin`, `merlin-2stage`,
+  `db60x`, `bmw801` (with a soft fan hum), `double-wasp` and `double-wasp-turbo` (muffled through
+  its turbo), each no louder than its pre.6 recipe and no brighter above 2 kHz than the
+  two-stage Merlin, rendered by the sheet as a plane of the family at idle, half throttle, full
+  and a throttle chop; 19 golden hashes. **In the game** (build plan C, decided 47-52): every
+  plane of those six families plays the model on its own row (rated rpm, blades, reduction and a
+  new prop-diameter column); a missing spec or one with mistakes falls back to its recipe, logged
+  by line; the other families and the jet keep their recipes. Each heard plane has its own revs
+  (`core/engine_listen`), and one running rule (`engine_running`) serves the sound and the
+  tachometer, which idles at the spec's idle. The mixer keeps a pool of 40 model voices set
+  aside at start (Doppler by resampling, fades, nothing allocated on the audio thread). A
+  throttle shut at speed brings afterfire as a chop does (`overrun` from the throttle and the
+  speed over the flight model's level speed); the Mosquito keeps its shrouds; the model obeys
+  `sound.engine_highcut`; the sound board plays the model as the chosen plane at its level
+  speed. Peaks held to -6 dBFS (the pops halved); the loudness and brightness guards are tests;
+  a busy scene costs about 2.8% of a core (5.3% all twins).
 
 ## [0.1.1-2] - 2026-12-20
 

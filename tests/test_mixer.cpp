@@ -7,6 +7,8 @@
 #include <cstdlib>
 #include <vector>
 
+#include "core/engine_model.hpp"
+#include "core/engine_spec.hpp"
 #include "core/sound_recipe.hpp"
 #include "core/synth.hpp"
 
@@ -904,12 +906,14 @@ TEST_CASE("Thinning waiting commands drops plays and stale settings, never a sta
     CHECK(types[1].values[0] == 0);
     CHECK(types[2].kind == Kind::Mute);
 
-    // However many wait, a start, a stop, stop all and a bank all stay, in order.
+    // However many wait, a start (an engine model's too, #419), a stop, stop all and a bank all
+    // stay, in order.
     std::vector<MixerCommand> keepers;
     for (int i = 0; i < 10000; ++i) {
-        keepers.push_back(cmd(i % 4 == 0   ? Kind::Start
-                              : i % 4 == 1 ? Kind::Stop
-                              : i % 4 == 2 ? Kind::StopAll
+        keepers.push_back(cmd(i % 5 == 0   ? Kind::Start
+                              : i % 5 == 1 ? Kind::Stop
+                              : i % 5 == 2 ? Kind::StopAll
+                              : i % 5 == 3 ? Kind::StartEngine
                                            : Kind::Bank,
                               static_cast<std::uint16_t>(i % 256), i));
     }
@@ -919,4 +923,176 @@ TEST_CASE("Thinning waiting commands drops plays and stale settings, never a sta
     std::vector<MixerCommand> none;
     thin_commands(none);
     CHECK(none.empty());
+}
+
+// ---- Engine-model voices (#419, build plan C) ----
+
+namespace {
+
+// A small V12, on a Spitfire's row.
+EngineBuild engine_build() {
+    const EngineSpecParse p =
+        parse_engine_spec("name V12\n"
+                          "layout vee 12 60\n"
+                          "order 1A 6B 4A 3B 2A 5B 6A 1B 3A 4B 5A 2B\n"
+                          "rpm idle 600\n"
+                          "outlets stubs 6 side spacing 0.15 from 0.6 height 0.3\n"
+                          "pulse rise 0.3 decay 1.0 dip 0.5\n"
+                          "stub 0.1\n"
+                          "jitter 0.25 timing 0.1 wander 0.03 1.0\n"
+                          "flow 0.4\n");
+    REQUIRE(p.ok());
+    return build_engine(p.spec, EngineRow{});
+}
+
+constexpr EngineRow kRow{3000, 3, 4770, 3280, false};
+
+VoiceParams engine_at(int rpm, double load, float pitch = 1.0f) {
+    VoiceParams v;
+    v.pitch = pitch;
+    v.model[0] = {rpm * kUnity, static_cast<std::int32_t>(std::lround(load * kUnity)), 0, 150,
+                  true};
+    return v;
+}
+
+} // namespace
+
+TEST_CASE("An engine-model voice plays its engine on its plane's row, fading in over 0.3 s") {
+    Mixer m(8, 2);
+    const EngineBuild build = engine_build();
+    const VoiceId id = m.play_engine(build, kRow, 1, {11u, 22u}, engine_at(3000, 1.0));
+    REQUIRE(id.valid());
+    CHECK(m.engines_playing() == 1);
+    const std::vector<std::int16_t> out = mix(m, kSampleRate);
+    // The model as rendered on its own (set to the row), at 0.707 a side, once faded in.
+    EngineBuild on_row = build;
+    set_row(on_row, kRow);
+    const std::vector<std::int16_t> model =
+        render_engine(on_row, 11u, engine_at(3000, 1.0).model[0], kSampleRate);
+    for (int i = kModelAttack + kRampFrames; i < kSampleRate; i += 97) {
+        CAPTURE(i);
+        CHECK(std::abs(left(out, i) - model[static_cast<std::size_t>(i)] * 46341 / 65536) <= 2);
+        CHECK(left(out, i) == right(out, i));
+    }
+    // Quieter while it fades in.
+    CHECK(rms_left(out, 0, kSampleRate / 20) < 0.5 * rms_left(out, kSampleRate / 2, kSampleRate));
+    CHECK(m.playing(id));
+}
+
+TEST_CASE("An engine-model voice's pitch is a time scale: at 2, every other sample of it at 1") {
+    const EngineBuild build = engine_build();
+    Mixer one(8, 2);
+    Mixer two(8, 2);
+    (void)one.play_engine(build, kRow, 1, {5u, 6u}, engine_at(2400, 0.8, 1.0f));
+    (void)two.play_engine(build, kRow, 1, {5u, 6u}, engine_at(2400, 0.8, 2.0f));
+    const std::vector<std::int16_t> a = mix(one, 2 * kSampleRate);
+    const std::vector<std::int16_t> b = mix(two, kSampleRate);
+    for (int i = kModelAttack + kRampFrames; i < kSampleRate; i += 31) {
+        CAPTURE(i);
+        CHECK(left(b, i) == left(a, 2 * i));
+    }
+    // Past 2 it's held there: Doppler never takes it further.
+    Mixer three(8, 2);
+    (void)three.play_engine(build, kRow, 1, {5u, 6u}, engine_at(2400, 0.8, 3.0f));
+    const std::vector<std::int16_t> c = mix(three, kSampleRate);
+    for (int i = kModelAttack + kRampFrames; i < kSampleRate; i += 31) {
+        CHECK(left(c, i) == left(b, i));
+    }
+}
+
+TEST_CASE("A stopped engine-model voice fades out over 0.4 s and gives its engines back; one whose "
+          "engines have stopped turning goes sooner") {
+    const EngineBuild build = engine_build();
+    Mixer m(8, 2);
+    const VoiceId id = m.play_engine(build, kRow, 2, {1u, 2u}, engine_at(3000, 1.0));
+    (void)mix(m, kSampleRate / 2);
+    m.stop(id);
+    CHECK(m.playing(id));
+    const std::vector<std::int16_t> out = mix(m, kModelRelease + 2 * kMixChunk);
+    CHECK_FALSE(m.playing(id));
+    CHECK(m.engines_playing() == 0);
+    CHECK(m.active() == 0);
+    // It faded: the last tenth of a second before the end far quieter than the first.
+    CHECK(rms_left(out, kModelRelease - kSampleRate / 10, kModelRelease) <
+          0.3 * rms_left(out, 0, kSampleRate / 10));
+    // Spun down first (the revs at 0, firing nothing): once its engines are still, it goes
+    // before the fade would end.
+    const VoiceId still = m.play_engine(build, kRow, 1, {3u, 4u}, engine_at(3000, 1.0));
+    (void)mix(m, kSampleRate / 2);
+    VoiceParams stopped = engine_at(0, 0.0);
+    stopped.model[0].firing = false;
+    m.set(still, stopped);
+    (void)mix(m, kSampleRate / 10); // its last pulses ring out
+    m.stop(still);
+    (void)mix(m, kMixChunk);
+    CHECK_FALSE(m.playing(still));
+    CHECK(m.engines_playing() == 0);
+}
+
+TEST_CASE(
+    "Engine-model voices come from a fixed pool: one fading out gives way, none playing does") {
+    const EngineBuild build = engine_build();
+    Mixer m(kEngineModelVoices + 8, 2);
+    std::vector<VoiceId> ids;
+    for (int i = 0; i < kEngineModelVoices; ++i) {
+        ids.push_back(m.play_engine(build, kRow, 1, {static_cast<std::uint32_t>(i), 0u},
+                                    engine_at(3000, 1.0)));
+        REQUIRE(ids.back().valid());
+    }
+    CHECK(m.engines_playing() == kEngineModelVoices);
+    // All playing: no more.
+    CHECK_FALSE(m.play_engine(build, kRow, 1, {99u, 0u}, engine_at(3000, 1.0)).valid());
+    // One let go: the next takes its engines at once.
+    m.stop(ids[3]);
+    const VoiceId next = m.play_engine(build, kRow, 1, {99u, 0u}, engine_at(3000, 1.0));
+    CHECK(next.valid());
+    CHECK_FALSE(m.playing(ids[3]));
+    CHECK(m.engines_playing() == kEngineModelVoices);
+    // A voice taken by the voice cap gives its engines back too.
+    Mixer tight(2, 2);
+    (void)tight.play_engine(build, kRow, 1, {1u, 0u}, engine_at(3000, 1.0));
+    (void)tight.play_engine(build, kRow, 1, {2u, 0u}, engine_at(3000, 1.0));
+    CHECK(tight.engines_playing() == 2);
+    const Recipe loop = recipe_of("sound 1\nloop\nlength 1\nvoice sine\npitch 500\n");
+    (void)tight.play_continuous(loop, at(2.0f));
+    CHECK(tight.engines_playing() == 1);
+    // Paused and held, one stopped is gone at once, its engines back.
+    Mixer held(8, 2);
+    const VoiceId h = held.play_engine(build, kRow, 1, {1u, 0u}, engine_at(3000, 1.0));
+    held.pause_effects(true);
+    (void)mix(held, kRampFrames * 2);
+    held.stop(h);
+    (void)mix(held, kMixChunk);
+    CHECK(held.engines_playing() == 0);
+}
+
+TEST_CASE("An engine-model voice that can't have a voice ends nothing: one fading out plays on") {
+    const EngineBuild build = engine_build();
+    // Every engine on the music's voices, the effects' one voice taken by something louder.
+    Mixer m(1, kEngineModelVoices);
+    PlayOptions music;
+    music.bus = Bus::Music;
+    std::vector<VoiceId> ids;
+    for (int i = 0; i < kEngineModelVoices; ++i) {
+        ids.push_back(m.play_engine(build, kRow, 1, {static_cast<std::uint32_t>(i), 0u},
+                                    engine_at(3000, 1.0), music));
+        REQUIRE(ids.back().valid());
+    }
+    const Recipe loop = recipe_of("sound 1\nloop\nlength 1\nvoice sine\npitch 500\n");
+    REQUIRE(m.play_continuous(loop, at(2.0f)).valid());
+    (void)mix(m, kModelAttack); // faded in
+    m.stop(ids[5]);             // fading out: its engines could be given up
+    (void)mix(m, kMixChunk);
+    REQUIRE(m.playing(ids[5]));
+    // A quieter engine on the effects: no voice for it, so no engines are taken either.
+    VoiceParams quiet = engine_at(3000, 1.0);
+    quiet.gain = 0.5f;
+    CHECK_FALSE(m.play_engine(build, kRow, 1, {99u, 0u}, quiet).valid());
+    CHECK(m.playing(ids[5]));
+    CHECK(m.engines_playing() == kEngineModelVoices);
+    // On the music's, where the fading one is the quietest, it takes that one's voice and engines.
+    const VoiceId next = m.play_engine(build, kRow, 1, {99u, 0u}, quiet, music);
+    CHECK(next.valid());
+    CHECK_FALSE(m.playing(ids[5]));
+    CHECK(m.engines_playing() == kEngineModelVoices);
 }

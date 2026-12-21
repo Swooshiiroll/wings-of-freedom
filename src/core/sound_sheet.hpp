@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -90,6 +91,76 @@ struct PulseLine {
                                               const char* kind) {
     return numbers_line(name, n, std::string_view(kind));
 }
+
+// The engine measures (#419; design/sound_engine_model.md, What the recordings show, and
+// Validation): what tells a real engine from a machine-perfect drone, worked out the same way for
+// a recording (--ref-sheet) and a render (--sound-sheet), so the two are compared by one piece of
+// code. The firing line is looked for within 15% of a guess (an rpm's firing frequency, rpm x
+// cylinders / 120 on a four-stroke, or the pulse line); the comb and r(half cycle) and r(cycle)
+// need the number of firing events in a cycle (a V12's 12). Not a number: not measured (shown as
+// "-").
+inline constexpr int kThirdOctaves = 31; // 20 Hz to 20 kHz: 1 kHz x 2^(i/3), i = -17..13
+struct EngineMeasures {
+    double guess_hz = 0.0;  // the firing frequency looked near (0: none, no envelope measures)
+    int cylinders = 0;      // firing events a cycle (0: no comb, no r(half) or r(cycle))
+    double firing_hz = 0.0; // the strongest envelope line within 15% of the guess
+    // Pulse: how far the firing line stands above its neighbours (dB) in the envelope's spectrum,
+    // the envelope being the 100-4,000 Hz band's loudness (its analytic signal's size).
+    double pulse_db = 0.0;
+    // How alike the envelope is one firing (r(T)), two, half a cycle and a cycle later (1 alike).
+    double r_firing = 0.0;
+    double r_two = 0.0;
+    double r_half = 0.0;
+    double r_cycle = 0.0;
+    double wander = 0.0; // the firing line's spread over half-second frames, a share of it
+    // Each firing's height (the smoothed envelope's peak in each period): its spread over its mean
+    // (pulse_cv), split into the part fixed per cylinder and the random rest; and how much each
+    // interval between peaks differs, a share of one firing interval (interval_sd).
+    double pulse_cv = 0.0;
+    double cv_fixed = 0.0;
+    double cv_random = 0.0;
+    double interval_sd = 0.0;
+    // The comb: the envelope's lines at k x firing / cylinders, k = 1 to 2 x cylinders (index
+    // k - 1), each in dB above its neighbours; the same in the sound's own spectrum; each line
+    // against the firing line (dB). comb_mean and comb_max: over the orders that aren't the
+    // firing's multiples.
+    std::vector<double> comb;
+    std::vector<double> comb_signal;
+    std::vector<double> comb_re_firing;
+    double comb_mean = 0.0;
+    double comb_max = 0.0;
+    // The spectrum (8,192-point frames): its centre, the shares above 2 and 4 kHz, from 2 to 5 kHz
+    // and below 150 Hz (dB of the whole above 20 Hz); its fall per octave from max(2 x firing,
+    // 250 Hz) to 4 kHz (a fit to the third octaves); how noise-like it is from 100 Hz to 1 kHz and
+    // 1 to 4 kHz (flatness, 0 dB is noise).
+    double rms_db = 0.0;
+    double centre_hz = 0.0;
+    double above_2k_db = 0.0;
+    double above_4k_db = 0.0;
+    double from_2k_to_5k_db = 0.0;
+    double below_150_db = 0.0;
+    double slope_db = 0.0;
+    double flat_low_db = 0.0;
+    double flat_high_db = 0.0;
+    // How spiky it is, the 100-5,000 Hz band's: its crest (dB) and kurtosis (3 is noise-like).
+    double crest_db = 0.0;
+    double kurtosis = 0.0;
+    // Roughness: how deeply the third octaves at 500 Hz, 1, 2 and 4 kHz are chopped at 20-300 Hz
+    // (weighted towards 70 Hz), a rasp or buzz.
+    std::array<double, 4> roughness{};
+    // Each third octave's share of the whole (dB), 1 kHz x 2^(i/3) for i = -17..13.
+    std::array<double, kThirdOctaves> bands_db{};
+};
+[[nodiscard]] double third_octave_hz(int band) noexcept; // band 0..30: 20 Hz to 20 kHz
+
+// The measures of `samples` (at least a tenth of a second for any; half-second steps for wander).
+// `guess_hz` 0: no envelope measures; `cylinders` 0: no comb.
+[[nodiscard]] EngineMeasures engine_measures(const std::vector<std::int16_t>& samples,
+                                             double guess_hz, int cylinders);
+
+// Their lines in numbers.txt, each indented under the sound's own line and ending in a newline:
+// "  measures: ...", "  spectrum: ...", "  comb ...: ..." (with cylinders) and "  bands: ...".
+[[nodiscard]] std::string measures_lines(const EngineMeasures& m);
 
 // The waveform squeezed into `columns`: each column's lowest and highest sample.
 struct WaveColumn {

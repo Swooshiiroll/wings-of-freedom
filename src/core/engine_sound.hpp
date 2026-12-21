@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 
+#include "core/engine_model.hpp"
 #include "core/fit_data.hpp"
 #include "core/planes.hpp"
 #include "core/sound_recipe.hpp"
@@ -71,13 +72,30 @@ struct EngineSound {
     // 10000.
     int reduction = 0;
     int engines = 1; // the plane's (PlaneType::engines), set by the resolver
+    // The prop's diameter, mm (#419, decided 9: a hidden figure, never an in-game stat): its plane
+    // doc's where it gives one for this prop, else a typical one for its blades (typical_prop_mm);
+    // 0 with no prop. The engine model's prop tips (core/engine_model.hpp).
+    int prop_mm = 0;
+    // Flame-damping shrouds over its exhausts (the Mosquito's, decided 44): the engine model plays
+    // its family's `shroud` muffle on them. A plane's, not its family's.
+    bool shroud = false;
 
     friend constexpr bool operator==(const EngineSound& a, const EngineSound& b) noexcept {
         return std::string_view(a.engine) == std::string_view(b.engine) && a.family == b.family &&
                a.rpm == b.rpm && a.blades == b.blades && a.reduction == b.reduction &&
-               a.engines == b.engines;
+               a.engines == b.engines && a.prop_mm == b.prop_mm && a.shroud == b.shroud;
     }
 };
+
+// A typical prop's diameter for its blades, mm, for a plane whose doc gives none (decided 9; start
+// values, set by ear): two blades 3.0 m, three 3.28 m, four 3.4 m. 0 for none.
+[[nodiscard]] constexpr int typical_prop_mm(int blades) noexcept {
+    return blades <= 0 ? 0 : blades == 2 ? 3000 : blades == 3 ? 3280 : 3400;
+}
+
+// The engine model's row for an engine (core/engine_model.hpp, EngineRow): its rated rpm, prop and
+// shrouds.
+[[nodiscard]] EngineRow engine_row(const EngineSound& e) noexcept;
 
 // The table: each plane's engine as built (step 0, its engine ladder's first step where it has
 // one) and each step of its engine ladder (core/fit_data.hpp, FitPart::Engine).

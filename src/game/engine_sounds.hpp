@@ -8,6 +8,8 @@
 
 #include "core/body.hpp"
 #include "core/engine_listen.hpp"
+#include "core/engine_revs.hpp"
+#include "core/engine_spec.hpp"
 #include "core/settings.hpp"
 #include "core/sound_recipe.hpp"
 #include "core/sound_space.hpp"
@@ -34,9 +36,12 @@ class EngineSounds {
     // flying, not going down, your engine the bed while it runs; else the camera, with no bed),
     // and `mode` Options > Audio's
     // Sound Mode (design/sound.md, Sound Mode: SIMULATION hears the others through your cockpit
-    // and your engine loud; a change glides).
+    // and your engine loud; a change glides). A family with a good engine spec plays the engine
+    // model (#419, build plan C), each plane's engines following their own revs at the world's
+    // `tick` with the tuning's `revs` (core/engine_revs.hpp); the rest their recipes.
     void update(Audio* audio, const SoundLibrary& library, std::span<const Body> bodies,
-                const Rules& rules, const Listener& listener, const SoundParams& p, SoundMode mode);
+                const Rules& rules, const Listener& listener, const SoundParams& p, SoundMode mode,
+                std::uint32_t tick, const RevsParams& revs);
     // No flight under the screen (the title, the hangar, the save slots): every engine stops.
     void stop(Audio* audio);
 
@@ -52,6 +57,8 @@ class EngineSounds {
     std::array<Recipe, kEngineFamilies + 1> kept_{};
     EngineRecipes recipes_;
     std::array<std::string, kEngineFamilies + 1> names_;
+    // Each family's engine spec as last read (a good one's; a change starts its engines again).
+    std::array<EngineSpec, kEngineFamilies> specs_{};
     std::uint64_t library_seen_ = 0;
     bool read_ = false;
     std::array<bool, kEngineFamilies> said_{}; // a family playing engine-default, logged once

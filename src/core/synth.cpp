@@ -254,26 +254,26 @@ void Svf::settle(std::int32_t x) noexcept {
 
 // ---- The continuous voice ----
 
-std::int32_t ContinuousVoice::Glide::value() const noexcept {
+std::int32_t Glide::value() const noexcept {
     if (t >= kGlideSamples) {
         return to;
     }
     return static_cast<std::int32_t>(from + (std::int64_t{to} - from) * t / kGlideSamples);
 }
 
-void ContinuousVoice::Glide::set(std::int32_t target) noexcept {
+void Glide::set(std::int32_t target) noexcept {
     from = value();
     to = target;
     t = 0;
 }
 
-void ContinuousVoice::Glide::jump(std::int32_t target) noexcept {
+void Glide::jump(std::int32_t target) noexcept {
     from = target;
     to = target;
     t = kGlideSamples;
 }
 
-std::int32_t ContinuousVoice::Glide::next() noexcept {
+std::int32_t Glide::next() noexcept {
     const std::int32_t v = value();
     if (t < kGlideSamples) {
         ++t;

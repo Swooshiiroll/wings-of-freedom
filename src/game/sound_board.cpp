@@ -9,11 +9,16 @@
 #include <utility>
 #include <vector>
 
+#include "core/engine_listen.hpp"
+#include "core/engine_model.hpp"
+#include "core/engine_revs.hpp"
+#include "core/engine_spec.hpp"
 #include "core/fit_data.hpp"
 #include "core/pad_icons.hpp"
 #include "core/planes.hpp"
 #include "core/sound_sheet.hpp"
 #include "core/upgrades.hpp"
+#include "core/world.hpp"
 #include "game/ui_draw.hpp"
 
 namespace wof::game {
@@ -83,6 +88,38 @@ std::string type_line(SoundKind kind, const Settings& s) {
 // The engine a board entry plays as: its plane with that engine step fitted.
 EngineSound sound_of(const EngineEntry& x) {
     return engine_sound(x.plane, outfit_with(FitPart::Engine, x.step));
+}
+
+// The family's spec, when it plays the engine model (#419): good, and the engine has a rated rpm
+// (not the jet). nullptr for its recipe.
+const EngineSpec* model_spec(const SoundLibrary& library, const EngineSound& e) {
+    const auto f = static_cast<std::size_t>(e.family);
+    if (f >= library.engine_specs().size() || e.rpm <= 0 || e.family == EngineFamily::Jet) {
+        return nullptr;
+    }
+    const EngineSpecEntry& s = library.engine_specs()[f];
+    return s.ok() ? &s.parse.spec : nullptr;
+}
+
+// The speed a board plane flies at a throttle (decided 49): level, as the game's flight model flies
+// that plane with that engine step (core/engine_listen.hpp, level_speed_u_s), u/s.
+float flying_u_s(const EngineEntry& x, const Rules& rules, float throttle) {
+    const PlaneRules plane = fit_plane(x.plane, outfit_with(FitPart::Engine, x.step), rules.flight,
+                                       rules.damage, rules.scale, rules.upgrade);
+    return level_speed_u_s(plane.aero, plane.flight, throttle);
+}
+
+// An engine's high-cut line (Engine high-cut): `written` (milli-Hz) times sound.engine_highcut, as
+// a recipe's and the model's are heard (decided 50): `HIGH CUT 5500 HZ`, or with the key moved
+// `HIGH CUT 5500 HZ X0.50: 2750 HZ`. `own` follows the plain one (the model's "(ITS SPEC)").
+std::string highcut_line(std::int32_t written, const SoundParams& p, const std::string& own) {
+    const std::int32_t q = highcut_q16(p.engine_highcut);
+    const double hz = written / 1000.0;
+    const double scale = static_cast<double>(q) / kUnity;
+    const double heard_hz = std::clamp(hz * scale, kMinCutoffMhz / 1000.0, kMaxCutoffMhz / 1000.0);
+    return q == kUnity ? "HIGH CUT " + fixed(hz, 0) + " HZ" + own
+                       : "HIGH CUT " + fixed(hz, 0) + " HZ X" + fixed(scale, 2) + ": " +
+                             fixed(heard_hz, 0) + " HZ";
 }
 
 } // namespace
@@ -175,7 +212,24 @@ bool SoundBoard::preselect(const SoundLibrary& library, std::string_view name,
     return false;
 }
 
-VoiceParams SoundBoard::heard(const SoundLibrary& library, const SoundParams& p) const {
+RevsInput SoundBoard::revs_in(const SoundLibrary& library) const {
+    RevsInput in;
+    in.throttle = static_cast<float>(throttle_) / 100.0f;
+    const EngineEntry* x = as_plane(library);
+    if (x == nullptr) {
+        return in;
+    }
+    // Idling at its spec's idle over its rated rpm, as in flight (build plan C).
+    const EngineSound engine = sound_of(*x);
+    const EngineSpec* spec = model_spec(library, engine);
+    in.running = {true, engine.engines > 1};
+    in.idle_share =
+        idle_share_of(spec != nullptr ? spec->idle_rpm : 0, engine.rpm, revs_params_.idle_share);
+    return in;
+}
+
+VoiceParams SoundBoard::heard(const SoundLibrary& library, const SoundParams& p,
+                              const Rules& rules) const {
     VoiceParams v;
     const SoundEntry* e = picked(library);
     const EngineEntry* x = nullptr;
@@ -188,7 +242,29 @@ VoiceParams SoundBoard::heard(const SoundLibrary& library, const SoundParams& p)
         x = as_plane(library);
         // Its high-cut (a recipe's `highcut` line) times the tuning's, as written too.
         if (x != nullptr) {
-            v.engine = engine_tune(sound_of(*x), rec, p.twin_detune, p.engine_highcut);
+            const EngineSound engine = sound_of(*x);
+            v.engine = engine_tune(engine, rec, p.twin_detune, p.engine_highcut);
+            // On the engine model (#419), as heard in flight (decided 49): its revs (following
+            // the throttle while it plays, else where they aim) times its rated rpm, a twin's
+            // right engine twin_detune higher; its load the throttle, firing; at the speed it
+            // flies level at that throttle (so no overrun), through its spec's high-cut times
+            // the tuning's (decided 50).
+            if (model_spec(library, engine) != nullptr) {
+                const float t = static_cast<float>(throttle_) / 100.0f;
+                const RevsInput aim = revs_in(library);
+                const std::int32_t air = airspeed_m_s(flying_u_s(*x, rules, t), rules.scale);
+                for (int k = 0; k < std::clamp(engine.engines, 1, 2); ++k) {
+                    EngineInputs& in = v.model[static_cast<std::size_t>(k)];
+                    const float share = model_ ? revs_.revs(k) : revs_aim(aim, true, revs_params_);
+                    const float detune = k == 1 ? 1.0f + p.twin_detune : 1.0f;
+                    in.rpm = static_cast<std::int32_t>(
+                        std::lround(share * static_cast<float>(engine.rpm) * detune * kUnity));
+                    in.load = static_cast<std::int32_t>(std::lround(t * kUnity));
+                    in.firing = true;
+                    in.airspeed = air;
+                    in.highcut = highcut_q16(p.engine_highcut);
+                }
+            }
         } else {
             v.engine.highcut = highcut_q16(p.engine_highcut);
         }
@@ -226,9 +302,11 @@ void SoundBoard::stop(Audio* audio) {
     voice_ = Voice{};
     playing_ = false;
     fly_ = false;
+    model_ = false;
 }
 
-void SoundBoard::start(Audio* audio, const SoundLibrary& library, const SoundParams& p, bool fly) {
+void SoundBoard::start(Audio* audio, const SoundLibrary& library, const SoundParams& p,
+                       const Rules& rules, bool fly) {
     stop(audio);
     const SoundEntry* e = picked(library);
     if (e == nullptr || !e->ok() || audio == nullptr) {
@@ -241,14 +319,37 @@ void SoundBoard::start(Audio* audio, const SoundLibrary& library, const SoundPar
     length_s_ = static_cast<float>(e->samples.size()) / static_cast<float>(kSampleRate);
     PlayOptions how;
     how.pauses = false; // the board plays on over a paused game
-    voice_ = audio->start(audio->sound(e->name), heard(library, p), how);
+    // As a plane whose family has a good spec, the engine model on that plane's row (#419), its
+    // revs starting on their aim; else the recipe.
+    const EngineEntry* x = loop_ ? as_plane(library) : nullptr;
+    const EngineSound engine = x != nullptr ? sound_of(*x) : EngineSound{};
+    model_ =
+        x != nullptr && model_spec(library, engine) != nullptr && audio->has_engine(engine.family);
+    if (model_) {
+        revs_ = EngineRevs{};
+        revs_.update(revs_in(library), ticks(), revs_params_);
+        const char* id = family_id(engine.family);
+        voice_ = audio->start_engine(
+            engine.family, engine_row(engine), std::clamp(engine.engines, 1, 2),
+            {engine_seed(id, 0, 0), engine_seed(id, 1, 0)}, heard(library, p, rules), how);
+    } else {
+        voice_ = audio->start(audio->sound(e->name), heard(library, p, rules), how);
+    }
     tuned_ = p;
     playing_ = voice_.valid();
+    model_ = model_ && playing_;
     fly_ = fly_ && playing_;
+    // Started on a bank before the library's (a new one still waiting, Audio::update): a loop
+    // starts again once it's there (update).
+    restart_ = playing_ && loop_ && !fly_ && !audio->has_version(library.version());
+}
+
+std::uint32_t SoundBoard::ticks() const noexcept {
+    return static_cast<std::uint32_t>(clock_s_ * kTicksPerSecond);
 }
 
 bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audio,
-                     const SoundLibrary& library, const SoundParams& p) {
+                     const SoundLibrary& library, const SoundParams& p, const Rules& rules) {
     const int n = rows(library);
     const auto pick = [&](int dir) {
         const int to = std::clamp(row_ + dir, 0, std::max(0, n - 1));
@@ -262,10 +363,11 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
                             : library.music()[at - library.sounds().size()];
         }
     };
+    // On the model the load moves at once and the revs follow over the next frames (update).
     const auto set_throttle = [&](int by) {
         throttle_ = std::clamp(throttle_ + by, 0, 100);
         if (playing_ && loop_ && audio != nullptr) {
-            audio->set(voice_, heard(library, p));
+            audio->set(voice_, heard(library, p, rules));
         }
     };
     if (nav) {
@@ -286,7 +388,7 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
             if (playing_ && loop_ && !fly_) {
                 stop(audio); // a loop: Enter again stops it
             } else {
-                start(audio, library, p, false);
+                start(audio, library, p, rules, false);
             }
             break;
         case MenuInput::Back:
@@ -297,11 +399,11 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
         return false;
     }
     if (key == SDL_SCANCODE_F) {
-        start(audio, library, p, true);
+        start(audio, library, p, rules, true);
     } else if (key == SDL_SCANCODE_M) {
         muffle_ = !muffle_;
         if (playing_ && audio != nullptr) {
-            audio->set(voice_, heard(library, p));
+            audio->set(voice_, heard(library, p, rules));
         }
     } else if (key == SDL_SCANCODE_C) {
         // As a plane, Sound Mode for the preview (#407): ARCADE or SIMULATION, gliding as in
@@ -309,7 +411,7 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
         if (as_plane(library) != nullptr) {
             mode_ = mode_ == HearMode::Arcade ? HearMode::Simulation : HearMode::Arcade;
             if (playing_ && audio != nullptr) {
-                audio->set(voice_, heard(library, p));
+                audio->set(voice_, heard(library, p, rules));
             }
         }
     } else if (key == SDL_SCANCODE_Q || key == SDL_SCANCODE_E) {
@@ -318,18 +420,25 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
         if (planes > 0) {
             as_ = (as_ + (key == SDL_SCANCODE_E ? 1 : planes)) % (planes + 1);
             if (playing_ && loop_ && !fly_) {
-                start(audio, library, p, false); // a twin's second engine comes in at its start
+                // A twin's second engine comes in at its start.
+                start(audio, library, p, rules, false);
+            } else if (playing_ && loop_ && fly_) {
+                // Flying past: as another plane on the model, or between the model and the
+                // recipe, it flies past again.
+                start(audio, library, p, rules, true);
             } else if (playing_ && audio != nullptr) {
-                audio->set(voice_, heard(library, p));
+                audio->set(voice_, heard(library, p, rules));
             }
         }
     }
     return false;
 }
 
-void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p) {
-    // The lists changed (a recipe read again, one added): the same row by name, and a loop
-    // playing starts again with its new recipe.
+void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p,
+                        const Rules& rules, const RevsParams& revs) {
+    clock_s_ += static_cast<double>(dt);
+    revs_params_ = revs;
+    // The lists changed (a recipe read again, one added): the same row by name.
     if (library.version() != seen_) {
         seen_ = library.version();
         const std::vector<SoundEntry>& sounds = library.sounds();
@@ -348,17 +457,29 @@ void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, con
                                                         : std::string();
         // The same engine's plane kept (#407), if it's still the same sound.
         as_ = found >= 0 ? std::min(as_, static_cast<int>(users(library).size())) : 0;
+        restart_ = restart_ || (playing_ && loop_ && !fly_);
+    }
+    // A loop playing starts again with its new recipe or spec once the audio has them (a new bank
+    // can wait a while: Audio::update), so it never starts on the old.
+    if (restart_ && audio != nullptr && audio->has_version(library.version())) {
+        restart_ = false;
         if (playing_ && loop_ && !fly_) {
-            start(audio, library, p, false);
+            start(audio, library, p, rules, false);
         }
     }
     if (!playing_ || audio == nullptr) {
         return;
     }
-    const float pitch = heard(library, p).pitch;
-    played_s_ += dt * (loop_ ? 1.0f : pitch); // a one-shot's place in its samples
+    // On the model, its revs follow the throttle (the world's ticks, by the board's clock).
+    const std::array<float, 2> was = revs_.all();
+    if (model_) {
+        revs_.update(revs_in(library), ticks(), revs_params_);
+    }
+    const bool revving = model_ && revs_.all() != was;
+    const VoiceParams now = heard(library, p, rules);
+    played_s_ += dt * (loop_ ? 1.0f : now.pitch); // a one-shot's place in its samples
     // The tuning reloaded while it plays (its sound.* keys; sound.engine_highcut moves an
-    // engine's high-cut, which the synth glides to): heard anew.
+    // engine's high-cut, which the synth and the model glide to): heard anew.
     const bool retuned = p != tuned_;
     tuned_ = p;
     if (fly_) {
@@ -373,23 +494,23 @@ void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, con
             PlayOptions how;
             how.pauses = false;
             const SoundEntry* e = picked(library);
-            voice_ = e != nullptr ? audio->start(audio->sound(e->name), heard(library, p), how)
-                                  : Voice{};
+            voice_ = e != nullptr ? audio->start(audio->sound(e->name), now, how) : Voice{};
             played_s_ = 0.0f;
             playing_ = voice_.valid();
             fly_ = playing_;
         } else {
-            audio->set(voice_, heard(library, p));
+            audio->set(voice_, now);
         }
     } else if (!loop_ && played_s_ >= length_s_) {
         stop(audio); // it has ended: its handle back
-    } else if (retuned) {
-        audio->set(voice_, heard(library, p));
+    } else if (retuned || revving) {
+        audio->set(voice_, now);
     }
 }
 
 void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settings& s,
-                      bool has_audio, const SoundParams& p, int view_w, int view_h) const {
+                      bool has_audio, const SoundParams& p, const Rules& rules, int view_w,
+                      int view_h) const {
     const auto w = static_cast<float>(view_w);
     const auto h = static_cast<float>(view_h);
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
@@ -493,23 +614,31 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
                                          static_cast<float>(rec.idle) / static_cast<float>(kUnity));
         const EngineEntry* x = as_plane(library);
         const EngineSound engine = x != nullptr ? sound_of(*x) : EngineSound{};
+        const EngineSpec* spec = x != nullptr ? model_spec(library, engine) : nullptr;
         const std::string throttle = "THROTTLE " + std::to_string(throttle_) + "%: ";
-        if (rec.idle > 0) {
+        if (spec != nullptr) {
+            // On the engine model: where its revs head, from its spec's idle to rated, and the
+            // speed it flies level at (decided 49).
+            const float t = static_cast<float>(throttle_) / 100.0f;
+            const float aim = revs_aim(revs_in(library), true, revs_params_);
+            note(throttle + fixed(aim * static_cast<float>(engine.rpm), 0) + " RPM AT " +
+                     fixed(mph_of(flying_u_s(*x, rules, t), rules.scale), 0) + " MPH",
+                 ui::kText);
+        } else if (rec.idle > 0) {
             note(throttle + "SPOOL " + fixed(share * 100.0f, 0) + "%", ui::kText);
         } else {
             const int rated = engine.rpm > 0 ? engine.rpm : recipe_rpm(rec);
             note(throttle + fixed(share * static_cast<float>(rated), 0) + " RPM", ui::kText);
         }
-        if (rec.highcut > 0) {
-            // The engine's high-cut (owner, 2026-12-19): its recipe's, times sound.engine_highcut.
-            const std::int32_t q = highcut_q16(p.engine_highcut);
-            const double written = rec.highcut / 1000.0;
-            const double scale = static_cast<double>(q) / kUnity;
-            const double heard_hz = std::min(written * scale, kMaxCutoffMhz / 1000.0);
-            note(q == kUnity ? "HIGH CUT " + fixed(written, 0) + " HZ"
-                             : "HIGH CUT " + fixed(written, 0) + " HZ X" + fixed(scale, 2) + ": " +
-                                   fixed(heard_hz, 0) + " HZ",
+        if (spec != nullptr) {
+            // The model's own (its spec's `highcut` line), not the recipe's, times
+            // sound.engine_highcut as a recipe's (decided 50); none, nothing cut, as a recipe.
+            note(spec->highcut_mhz > 0 ? highcut_line(spec->highcut_mhz, p, " (ITS SPEC)")
+                                       : std::string("NO HIGH CUT (ITS SPEC)"),
                  ui::kText);
+        } else if (rec.highcut > 0) {
+            // The engine's high-cut (owner, 2026-12-19): its recipe's, times sound.engine_highcut.
+            note(highcut_line(rec.highcut, p, ""), ui::kText);
         }
         // An engine family's: as written, or as which plane, its engine, and its prop.
         const std::vector<const EngineEntry*> planes = users(library);
@@ -525,12 +654,26 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
                      upper(model_name(x->plane)) +
                      (ladder ? " STEP " + std::to_string(x->step) : ""),
                  ui::kTitle);
+            // What it plays (#419): its family's engine model, else its recipe and why.
+            const auto f = static_cast<std::size_t>(engine.family);
+            const EngineSpecEntry* entry =
+                f < library.engine_specs().size() ? &library.engine_specs()[f] : nullptr;
+            if (spec != nullptr) {
+                note("ENGINE MODEL: " + upper(family_id(engine.family)) +
+                         (entry->custom ? " (CUSTOM)" : "") + (engine.shroud ? ", SHROUDS" : ""),
+                     ui::kGood);
+            } else if (entry != nullptr && entry->read) {
+                note("RECIPE: ITS SPEC HAS MISTAKES", ui::kWarn);
+            } else {
+                note("RECIPE: NO ENGINE SPEC YET", ui::kText);
+            }
             const std::string twin = engine.engines > 1 ? ", TWIN" : "";
             if (engine.rpm > 0) {
                 const double factor =
                     static_cast<double>(rpm_factor(engine, rec)) / static_cast<double>(kUnity);
-                note(std::string(engine.engine) + ": " + std::to_string(engine.rpm) + " RPM X" +
-                         fixed(factor, 2),
+                // (the recipe's pitch factor; the model plays the rpm itself)
+                note(std::string(engine.engine) + ": " + std::to_string(engine.rpm) + " RPM" +
+                         (spec != nullptr ? std::string() : " X" + fixed(factor, 2)),
                      ui::kText);
                 note(std::to_string(engine.blades) + " BLADES X " +
                          (engine.reduction == 10000 ? std::string("1 (DIRECT)")
@@ -650,7 +793,7 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     }
 }
 
-int save_ref_sheet(const char* dir, double from_s, double len_s, double mark_hz) {
+int save_ref_sheet(const char* dir, double from_s, double len_s, double mark_hz, int cylinders) {
     int count = 0;
     char** found = SDL_GlobDirectory(dir, "*.wav", SDL_GLOB_CASEINSENSITIVE, &count);
     if (found == nullptr) {
@@ -712,6 +855,10 @@ int save_ref_sheet(const char* dir, double from_s, double len_s, double mark_hz)
                                 "recording " + span + " of " +
                                     fixed(static_cast<double>(total) / kRate, 3) + " s") +
                    "\n";
+        // The engine measures, the firing line looked for near the marked frequency (else the
+        // pulse): the same code measures a render on the sound sheet.
+        numbers += measures_lines(
+            engine_measures(stretch, mark_hz > 0.0 ? mark_hz : n.pulse_hz, cylinders));
         std::string title = name;
         std::transform(title.begin(), title.end(), title.begin(), [](char c) {
             return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;

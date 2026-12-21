@@ -11,6 +11,8 @@ changes the game adds a line under Unreleased.
 - Options > Audio has a Sound Mode: Arcade (open air, every sound clear) or Simulation (heard from the cockpit: the outside muffled through the canopy, less in an open cockpit, and your engine loud).
 - Options > Audio has a volume for each type of sound under Effects: Engines now, with Guns, Explosions and Wind & Cues greyed out until those sounds arrive.
 - Engines sound rounder and warmer, without their buzz, rasp and scratchy hiss (each keeps its own rhythm and note), and in Simulation your own engine is heard through the cockpit: still the loudest thing, but duller, and less so in an open cockpit.
+- The rev counter now reads each engine's own revs: the needle follows the throttle, idling at the first notch up and reaching the last tick at full throttle on every plane, the Sabre's Typhoon and Tempest and the radials included.
+- A new engine sound for the Merlin, Daimler-Benz, BMW 801 and Double Wasp planes (Spitfires, Hurricanes, Mosquitoes, Mustangs, the Bf 109E, F and G, the Bf 110 and He 111, the radial Fw 190s, Hellcats, Corsairs and the P-47). It's built from each engine's own firing, exhaust and propeller, so every plane has its own voice, and its revs move with the rev counter. Chopping the throttle pops and crackles, and so does throttling back at speed or in a dive. The other planes keep their engine sounds for now.
 
 ## [0.1.1-2] - 2026-12-20
 

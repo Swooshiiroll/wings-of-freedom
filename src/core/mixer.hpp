@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/engine_model.hpp"
 #include "core/sound_recipe.hpp"
 #include "core/sound_space.hpp"
 #include "core/synth.hpp"
@@ -31,6 +32,18 @@ namespace wof {
 //   or slower;
 // - stopping fades a one-shot out over kRampFrames, and lets a continuous voice go over its
 //   recipe's releases (2 ms at least).
+//
+// A third kind of voice plays a plane's engines on the engine model (#419, build plan C;
+// core/engine_model.hpp): one model per engine (a twin's two), from a pool of kEngineModelVoices
+// set aside when the mixer is made (an engine's model is about 7.9 KB, so a voice's two and the
+// samples it keeps ahead about 18 KB, the pool about 0.7 MB). Its inputs (each engine's rpm, load,
+// overrun, firing, airspeed and high-cut scale: VoiceParams::model) are the models', which glide
+// to them; its pitch
+// is a time scale on all it plays (Doppler: it's resampled, a straight line between samples, the
+// pitch gliding over kRampFrames), kept within a half and 2. It fades in over kModelAttack as it
+// starts, and stopping it fades it out over kModelRelease (a dead engine stops firing by its
+// inputs, not by stopping); it's gone at the end of that, or sooner once every engine has stopped
+// turning (EngineModel::silent).
 //
 // Two buses, effects and music, each with its own voices (the music's are kept for it: effects
 // never take them, owner 2026-12-19) and its volume; then the master volume, the mute, and the
@@ -75,6 +88,15 @@ inline constexpr int kFadeFrames = kSampleRate / 10;
 inline constexpr int kMixChunk = 256;
 // The most voices a bus can have.
 inline constexpr int kMaxVoiceCap = 256;
+// Engine-model voices at once (#419): core/engine_listen's kEngineSlots (33, every plane heard and
+// your own) and room for a few fading out as others start.
+inline constexpr int kEngineModelVoices = 40;
+// An engine-model voice fades in over this many frames as it starts (0.3 s), and out over
+// kModelRelease once it's stopped (0.4 s): the engine recipes' attack and release (start values).
+inline constexpr int kModelAttack = kSampleRate * 3 / 10;
+inline constexpr int kModelRelease = kSampleRate * 4 / 10;
+// The resampled models' samples an engine-model voice keeps ahead: a chunk's at pitch 2, and two.
+inline constexpr int kModelAhead = 2 * kMixChunk + 8;
 
 // A volume (0 to 100, the Options bar's percent) as the mixer plays it, Q16: loudness-shaped, the
 // share squared, so each step of the bar sounds an even step (owner, 2026-12-19): 50 is a quarter
@@ -96,6 +118,10 @@ struct VoiceParams {
     // plane's engine (core/engine_sound.hpp, engine_tune; its number of engines read at the start).
     float rpm = 1.0f;
     EngineTune engine;
+    // An engine-model voice's engines (#419, Mixer::play_engine; ignored by every other voice):
+    // each one's inputs (core/engine_model.hpp: its rpm and load from its revs, a dive's overrun,
+    // whether it fires, its airspeed, the high-cut's scale), the left or only one first.
+    std::array<EngineInputs, 2> model{};
 
     friend constexpr bool operator==(const VoiceParams&, const VoiceParams&) = default;
 };
@@ -144,6 +170,15 @@ class Mixer {
     // recipe is copied.
     VoiceId play_continuous(const Recipe& recipe, const VoiceParams& params,
                             const PlayOptions& how = {}) noexcept;
+    // Starts a plane's engines on the engine model (#419): `engines` (1 or 2) models of `build`,
+    // each set to the plane's `row` (set_row) and seeded by its `seeds`, at `params.model`'s
+    // inputs; the build is copied. With every engine-model voice busy, one fading out goes; if
+    // none is, it isn't started (its id isn't valid).
+    VoiceId play_engine(const EngineBuild& build, const EngineRow& row, int engines,
+                        const std::array<std::uint32_t, 2>& seeds, const VoiceParams& params,
+                        const PlayOptions& how = {}) noexcept;
+    // Engine-model voices in use (fading out counts).
+    [[nodiscard]] int engines_playing() const noexcept;
 
     // Changes how a voice is heard: it glides there, but for a one-shot's pitch (the top of this
     // file says how).
@@ -234,17 +269,41 @@ class Mixer {
         Ramp plain; // going off: the plain sound's share against the filtered (Q16)
         Svf muffle;
         ContinuousVoice synth;
+        int run = -1; // an engine-model voice's engines (runs_); -1 for any other
     };
 
+    // An engine-model voice's engines (play_engine), from the pool.
+    struct EngineRun {
+        bool used = false;
+        int engines = 1;
+        std::array<EngineModel, 2> model{};
+        Ramp pitch;                                    // the time scale (Q16)
+        std::int64_t fade = 0;                         // in and out, Q24
+        bool releasing = false;                        // stopped: fading out
+        std::array<std::int32_t, kModelAhead> ahead{}; // the models' sum from the read point
+        int have = 0;                                  // samples in `ahead`
+        std::uint32_t frac = 0;                        // the read point past ahead[0] (Q16)
+    };
+
+    // The voice a new one of `params` and `how` would take (start_slot), changing nothing: a free
+    // one of its bus, else that bus's quietest; nullptr if it would be the quietest itself.
+    [[nodiscard]] Slot* pick_slot(const VoiceParams& params, const PlayOptions& how) noexcept;
     VoiceId start_slot(bool continuous, const VoiceParams& params, const PlayOptions& how) noexcept;
     void apply(Slot& s, const VoiceParams& params, bool glide) noexcept;
     [[nodiscard]] Slot* find(VoiceId id) noexcept;
     [[nodiscard]] const Slot* find(VoiceId id) const noexcept;
     void mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept;
+    // `frames` of an engine-model voice's engines, resampled and faded, into run_out_.
+    void render_run(EngineRun& r, int frames) noexcept;
+    // A voice gone: its engines back to the pool.
+    void end(Slot& s) noexcept;
 
     std::vector<Slot> slots_; // the effects' voices, then the music's
     int effects_cap_ = 0;
     std::vector<std::int16_t> synth_buf_; // kMixChunk
+    std::vector<EngineRun> runs_;         // kEngineModelVoices
+    std::vector<std::int32_t> run_out_;   // kMixChunk
+    std::vector<std::int16_t> run_tmp_;   // kModelAhead: one model's samples
     // kMixChunk frames x 2 sides: for each SoundKind (None first), the effects that pause, then
     // those that don't; then the music
     std::vector<std::int32_t> acc_;
@@ -276,15 +335,23 @@ struct MixerCommand {
         Background,  // `flag`
         Pause,       // `flag`: the effects
         Bank,        // `bank`: the new bank
+        // A plane's engines on the engine model (#419), their voice kept in `handle`'s place: the
+        // bank's build of family `sound` on `row`, `engines` of them seeded by `seeds`
+        // (Mixer::play_engine)
+        StartEngine,
     };
     Kind kind = Kind::Play;
     std::uint16_t handle = 0;
-    std::int32_t sound = -1; // Play and Start: its number in the bank
+    std::int32_t sound = -1; // Play and Start: its number in the bank; StartEngine: the family
     VoiceParams params;
     PlayOptions how;
     std::array<int, 4> values{};
     bool flag = false;
     const void* bank = nullptr; // the front end's own bank
+    // StartEngine's.
+    EngineRow row;
+    int engines = 1;
+    std::array<std::uint32_t, 2> seeds{};
 };
 
 // When too many commands wait (the audio thread isn't keeping up), the stale ones go, the rest
@@ -293,8 +360,8 @@ struct MixerCommand {
 // - a Set followed by a later Set or Stop of the same handle;
 // - Volumes, TypeVolumes, Mute, Background or Pause followed by a later one of its kind (the
 //   latest of each always stays).
-// A Start, a Stop, StopAll and a Bank are never dropped: a lost stop would leave a loop playing
-// for good, and a lost bank would never be freed. Main thread only (it allocates).
+// A Start, a StartEngine, a Stop, StopAll and a Bank are never dropped: a lost stop would leave a
+// loop playing for good, and a lost bank would never be freed. Main thread only (it allocates).
 void thin_commands(std::vector<MixerCommand>& waiting);
 
 } // namespace wof

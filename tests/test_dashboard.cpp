@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/camera.hpp"
+#include "core/engine_revs.hpp"
 #include "core/pixel_font.hpp"
 #include "core/view_xf.hpp"
 #include "core/wireframe.hpp"
@@ -141,14 +142,17 @@ TEST_CASE("Needles: the readings sit where the dial faces mark them, and stop at
     CHECK(climb_angle(-1000.0f, de) == doctest::Approx(-260.0f));
     CHECK(pitch_gauge_angle(0.0f) == doctest::Approx(90.0f));
     CHECK(pitch_gauge_angle(40.0f) == doctest::Approx(40.0f));
+    // The engine recipes' rpm (the fallback sounds) still follows the throttle.
     CHECK(engine_rpm(1.0f, true) == doctest::Approx(3000.0f));
     CHECK(engine_rpm(0.0f, true) == doctest::Approx(500.0f)); // idle
-    // Closed and wide open throttle sit on the dial's first and last ticks.
-    CHECK(rpm_angle(engine_rpm(0.0f, true)) == doctest::Approx(-90.0f)); // the first notch up
-    CHECK(rpm_angle(engine_rpm(0.0f, false)) == doctest::Approx(-135.0f));
-    CHECK(rpm_angle(engine_rpm(1.0f, true)) == doctest::Approx(135.0f));
     CHECK(engine_rpm(1.0f, false) == doctest::Approx(0.0f));
-    CHECK(rpm_angle(1500.0f) == doctest::Approx(0.0f));
+    // The tachometer reads revs as a share of the engine's rating (#419): stopped at the bottom,
+    // the default idle at the first notch up, rated at the last tick, and held there past it.
+    CHECK(tach_angle(0.0f) == doctest::Approx(-135.0f));
+    CHECK(tach_angle(RevsParams{}.idle_share) == doctest::Approx(-90.0f));
+    CHECK(tach_angle(0.5f) == doctest::Approx(0.0f));
+    CHECK(tach_angle(1.0f) == doctest::Approx(135.0f));
+    CHECK(tach_angle(1.04f) == doctest::Approx(135.0f));
     CHECK(gauge_angle(0.0f) == doctest::Approx(-60.0f));
     CHECK(gauge_angle(1.0f) == doctest::Approx(60.0f));
 }

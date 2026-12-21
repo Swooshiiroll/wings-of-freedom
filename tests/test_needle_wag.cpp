@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/engine_revs.hpp"
+
 #include <doctest/doctest.h>
 
 using namespace wof;
@@ -29,6 +31,7 @@ PanelState cruise() {
     PanelState s;
     s.speed_mph = 120.0f;
     s.throttle = 1.0f;
+    s.revs = {1.0f, 1.0f}; // rated (core/engine_revs.hpp)
     s.heading_deg = 90.0f;
     return s;
 }
@@ -116,13 +119,19 @@ TEST_CASE("Needle wag: the quiver grows with the revs and the airspeed, and repe
     const float glide = quiver_reach(s, p);
     CHECK(glide == doctest::Approx(0.5f * p.quiver_px * (1.0f - p.rpm_share)));
     s.engine_running = {true, true};
-    s.throttle = 1.0f;
+    s.revs = {1.0f, 1.0f}; // rated (#419: the revs, as the tachometer reads them)
     CHECK(quiver_reach(s, p) == doctest::Approx(0.5f * p.quiver_px));
     s.speed_mph = 0.0f;
     const float revving = quiver_reach(s, p);
-    s.throttle = 0.0f;
+    s.revs = {RevsParams{}.idle_share, RevsParams{}.idle_share}; // idling
     CHECK(quiver_reach(s, p) < revving);
     CHECK(quiver_reach(s, p) > 0.0f);
+    s.revs = {1.04f, 1.04f}; // past rated (the revs never are) shakes no more than rated
+    CHECK(quiver_reach(s, p) == doctest::Approx(revving));
+    s.revs = {0.0f, 1.0f};
+    CHECK(quiver_reach(s, p) == doctest::Approx(0.0f)); // one engine fitted: only the first's
+    s.engines = 2; // a twin with its first engine stopped: the running one's
+    CHECK(quiver_reach(s, p) == doctest::Approx(revving));
 
     NeedleWag wag;
     PanelState flat = cruise();
@@ -159,9 +168,9 @@ TEST_CASE("Needle wag: the sway is slow and smooth, never a shiver, and fades in
     NeedleWag slow;
     PanelState idle = cruise();
     idle.speed_mph = 0.0f;
-    idle.throttle = 0.0f;
+    idle.revs = {RevsParams{}.idle_share, RevsParams{}.idle_share};
     fly(slow, idle, 0u, p);
-    idle.throttle = 1.0f;
+    idle.revs = {1.0f, 1.0f};
     float peak = 0.0f;
     for (std::uint32_t tick = 1; tick <= 6; ++tick) {
         peak = std::max(peak, std::abs(fly(slow, idle, tick, p).quiver_px[kSpeedo]));

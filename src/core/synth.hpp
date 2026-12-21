@@ -44,6 +44,23 @@ inline constexpr int kSineSize = 1024;
 // A continuous voice's pitch and gain glide to a new value over this long (10 ms), so a change
 // never clicks.
 inline constexpr std::int32_t kGlideSamples = 480;
+
+// A glide from one value (Q16) to another over kGlideSamples, sample by sample, in a straight line:
+// a continuous voice's pitch, gain, rpm and high-cut scale, and the engine model's high-cut scale
+// (core/engine_model.hpp).
+struct Glide {
+    std::int32_t from = kUnity;
+    std::int32_t to = kUnity;
+    std::int32_t t = kGlideSamples;
+
+    [[nodiscard]] std::int32_t value() const noexcept;
+    // From where it is now to `target`.
+    void set(std::int32_t target) noexcept;
+    // At `target` at once.
+    void jump(std::int32_t target) noexcept;
+    // Its value, then a sample on.
+    std::int32_t next() noexcept;
+};
 // The live pitch ratio's range (Q16): an eighth to eight times.
 inline constexpr std::int32_t kMinPitchRatio = kUnity / 8;
 inline constexpr std::int32_t kMaxPitchRatio = kUnity * 8;
@@ -160,18 +177,6 @@ class ContinuousVoice {
 
   private:
     static constexpr std::int64_t kNever = std::numeric_limits<std::int64_t>::max();
-
-    // A glide from one value to another over kGlideSamples, sample by sample.
-    struct Glide {
-        std::int32_t from = kUnity;
-        std::int32_t to = kUnity;
-        std::int32_t t = kGlideSamples;
-
-        [[nodiscard]] std::int32_t value() const noexcept;
-        void set(std::int32_t target) noexcept;
-        void jump(std::int32_t target) noexcept;
-        std::int32_t next() noexcept;
-    };
 
     struct VoiceState {
         RecipeVoice v;

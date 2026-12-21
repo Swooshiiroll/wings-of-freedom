@@ -39,6 +39,24 @@ void EngineSounds::read_recipes(const SoundLibrary& library) {
         }
         recipes_.recipe[k] = &kept_[k];
     }
+    // The engine specs (#419): a family with a good one plays the engine model, its recipe the
+    // fallback (decided 2; a spec's mistakes are logged by line as it's read). A changed spec (or
+    // one that comes or goes) starts its engines again.
+    for (std::size_t f = 0; f < library.engine_specs().size(); ++f) {
+        const EngineSpecEntry& e = library.engine_specs()[f];
+        const bool model = e.ok();
+        const int idle = model ? e.parse.spec.idle_rpm : 0;
+        if (model != recipes_.model[f] || (model && !(specs_[f] == e.parse.spec))) {
+            ++recipes_.model_generation[f];
+            if (!model && e.read) {
+                SDL_Log("sound: %s plays its recipe: its spec has mistakes",
+                        family_id(static_cast<EngineFamily>(f)));
+            }
+        }
+        recipes_.model[f] = model;
+        recipes_.idle_rpm[f] = idle;
+        specs_[f] = model ? e.parse.spec : EngineSpec{};
+    }
 }
 
 void EngineSounds::run(Audio& audio) {
@@ -54,7 +72,16 @@ void EngineSounds::run(Audio& audio) {
             }
             PlayOptions how;
             how.seed = a.seed; // a world's sound: it pauses with the game
-            v = audio.start(audio.sound(names_[static_cast<std::size_t>(a.recipe)]), a.params, how);
+            if (a.model) {
+                // On the engine model (#419): its family's spec on its own row.
+                v = audio.start_engine(a.family, a.row, a.engines, a.seeds, a.params, how);
+            } else {
+                v = audio.start(audio.sound(names_[static_cast<std::size_t>(a.recipe)]), a.params,
+                                how);
+            }
+            if (!v.valid()) {
+                listen_.forget(a.slot); // nothing came of it: started again next frame
+            }
             break;
         }
         case EngineAction::Kind::Set:
@@ -70,11 +97,15 @@ void EngineSounds::run(Audio& audio) {
 
 void EngineSounds::update(Audio* audio, const SoundLibrary& library, std::span<const Body> bodies,
                           const Rules& rules, const Listener& listener, const SoundParams& p,
-                          SoundMode mode) {
+                          SoundMode mode, std::uint32_t tick, const RevsParams& revs) {
     if (audio == nullptr || !audio->live()) {
         return;
     }
-    if (!read_ || library.version() != library_seen_) {
+    // The recipes and specs as the audio plays them: a library read again only once its bank is
+    // handed over (Audio::update holds a new bank back while old ones still wait to be freed), so
+    // a family goes onto the model, or a changed spec starts its engines again, only with its
+    // build there to start them on, never on the bank before.
+    if ((!read_ || library.version() != library_seen_) && audio->has_version(library.version())) {
         read_recipes(library);
         library_seen_ = library.version();
         read_ = true;
@@ -82,7 +113,7 @@ void EngineSounds::update(Audio* audio, const SoundLibrary& library, std::span<c
     // Sound Mode, as the core's sound maths takes it (core/sound_space.hpp, HearMode).
     Listener heard_by = listener;
     heard_by.mode = mode == SoundMode::Simulation ? HearMode::Simulation : HearMode::Arcade;
-    listen_.plan(bodies, rules, heard_by, recipes_, p, actions_);
+    listen_.plan(bodies, rules, heard_by, recipes_, p, actions_, tick, revs);
     run(*audio);
 }
 

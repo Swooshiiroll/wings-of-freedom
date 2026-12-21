@@ -75,12 +75,13 @@ namespace wof {
 // them.
 //
 //   rpm 3000                   the rpm the recipe is written at, its full throttle: the game plays
-//                              it at (rev counter rpm / 3000) x (the engine's rated rpm / this), so
-//                              one recipe serves a family's engines at their own rpm (100-10000;
-//                              without it, 3000)
+//                              it at (the throttle's 500-3000 line, engine_rpm, / 3000) x (the
+//                              engine's rated rpm / this), so one recipe serves a family's
+//                              engines at their own rpm (100-10000; without it, 3000)
 //   idle 0.6                   a jet: at idle it plays at this share of its full pitch, rising in
 //                              a straight line to full at full throttle (0.01-1); without it (a
-//                              piston engine) the rev counter's 500-3000 rpm, a sixth at idle
+//                              piston engine) the throttle's 500-3000 line (engine_rpm), a sixth
+//                              at idle
 //   voice noise
 //     bark 300 width 0.4 depth 0.9   the exhaust bark: the voice swells 300 times a second (at the
 //                              reference rpm, following the engine's speed like a pitch), each
@@ -117,7 +118,8 @@ inline constexpr std::int32_t kMinCutoffMhz = 10'000;    // 10 Hz
 inline constexpr std::int32_t kMaxCutoffMhz = 20'000'000;
 // Every voice's release lasts at least this long (2 ms), so nothing ends with a click.
 inline constexpr std::int32_t kMinReleaseSamples = 96;
-// A recipe's rpm without an `rpm` line: the rev counter's top (core/sound_space.hpp, kRecipeRpm).
+// A recipe's rpm without an `rpm` line: the top of the throttle's 500-3000 line (engine_rpm;
+// core/sound_space.hpp, kRecipeRpm).
 inline constexpr std::int32_t kDefaultRecipeRpm = 3000;
 inline constexpr std::int32_t kMinRecipeRpm = 100;
 inline constexpr std::int32_t kMaxRecipeRpm = 10000;

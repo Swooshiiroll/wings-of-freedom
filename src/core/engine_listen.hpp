@@ -6,8 +6,11 @@
 #include <vector>
 
 #include "core/body.hpp"
+#include "core/engine_revs.hpp"
 #include "core/engine_sound.hpp"
+#include "core/flight.hpp"
 #include "core/mixer.hpp"
+#include "core/planes.hpp"
 #include "core/sound_recipe.hpp"
 #include "core/sound_space.hpp"
 #include "core/view_xf.hpp"
@@ -33,7 +36,11 @@ struct Rules; // core/world.hpp
 // - Every other plane flying with its engine running is heard by its own engine's recipe, by its
 //   own fit: panned by where it is on the view, quieter with distance and height apart, its pitch
 //   moved by Doppler. Only the nearest (so the loudest) engine_voices are heard.
-// - A stopped engine, a crashed or landed plane and a body that's gone are let go.
+// - A family with a good engine spec plays the engine model instead (#419, build plan C;
+//   EngineRecipes::on_model), each plane's engines on their own row and following their own revs
+//   (model_inputs).
+// - A stopped engine, a crashed or landed plane and a body that's gone are let go; on the model a
+//   stopped engine is first heard spinning down (plan).
 // - Sound Mode (design/sound.md, Sound Mode): ARCADE is all of the above. SIMULATION, only while
 //   you hear from your cockpit, plays your engine loud and close (sim_own_engine) and every other
 //   plane through your plane's own cockpit (Ear::outside: a closed canopy muffles more than an open
@@ -74,9 +81,6 @@ struct Listener {
 // (design/planes.md, Height). A plane that isn't flying is still.
 [[nodiscard]] SoundPoint body_point(const Body& b, const SoundParams& p) noexcept;
 
-// Whether a plane's engine is heard: flying (not crashed, landed or gone) with its engine running.
-[[nodiscard]] bool engine_running(const Body& b) noexcept;
-
 // Where the listener hears from (design/sound.md, Engines in flight):
 // - Cockpit: the view follows your own plane, and it flies, not going down (in_the_fight). Its
 //   engine is the bed while it runs (engine_running); stopped (out of fuel, shot out or burnt out,
@@ -115,11 +119,65 @@ inline constexpr int kFallbackRecipe = kEngineFamilies;
 struct EngineRecipes {
     std::array<const Recipe*, kEngineFamilies + 1> recipe{};
     std::array<std::uint32_t, kEngineFamilies + 1> generation{};
+    // The families on the engine model (#419, build plan C): one whose spec file is good
+    // (assets/sound/engines/<family>.txt, read with its likes) plays it, its recipe only the
+    // fallback (decided 2); its spec's idle rpm (its engines' revs idle there, idle_share_of); a
+    // generation as the recipes', changed whenever its spec does.
+    std::array<bool, kEngineFamilies> model{};
+    std::array<int, kEngineFamilies> idle_rpm{};
+    std::array<std::uint32_t, kEngineFamilies> model_generation{};
 
     // Which recipe a family plays: its own, else engine-default's (design/sound.md, Engines); -1
     // for none at all.
     [[nodiscard]] int key_of(EngineFamily f) const noexcept;
+    // Whether an engine plays the engine model: its family's spec is good, and it has a rated rpm
+    // (the jet keeps its recipe).
+    [[nodiscard]] bool on_model(const EngineSound& e) const noexcept;
 };
+
+// A stopped engine's revs (core/engine_revs.hpp) below this share of its rated rpm have spun down:
+// its voice is let go.
+inline constexpr float kSpunDown = 0.01f;
+
+// The speed a plane settles at with a throttle (0..1), u/s, by the flight model's own thrust and
+// drag (core/flight.hpp: `a` and `f` as it flies, core/world.hpp aero_now): level, at the faster
+// speed where the two balance, where the throttle can hold it above the stall's margin
+// (stall_u_s + stall_margin_u_s, wings level); else that margin's speed, which the nose eases
+// down to hold (sink_pitch_deg). Full throttle levels off at the plane's top speed
+// (max_level_u_s). "Faster than level flight" (decided 47) is faster than this.
+[[nodiscard]] float level_speed_u_s(const Aero& a, const FlightParams& f, float throttle) noexcept;
+
+// A dive's afterfire (decided 47): pops keep coming while the throttle is back and the plane flies
+// faster than level flight at that throttle, more of each bringing more. Start values, set by ear
+// (decided 32; design/sound_engine_model.md, Generic families as built):
+// - the throttle is back below kOverrunThrottle, all the way at a closed throttle;
+// - the dive counts from kOverrunFrom of the plane's top speed (max_level_u_s) over its level
+//   speed at that throttle, all the way at its dive limit (dive_limit_u_s).
+inline constexpr float kOverrunThrottle = 0.3f;
+inline constexpr float kOverrunFrom = 0.05f;
+// The overrun (EngineInputs::overrun, 0..1) at `throttle` and `speed_u_s`, for a plane whose level
+// speed at that throttle is `level_u_s` (level_speed_u_s): the throttle's share times the dive's,
+// so 0 in level flight at any throttle and at any speed from kOverrunThrottle up.
+[[nodiscard]] float overrun_of(float throttle, float speed_u_s, float level_u_s,
+                               const FlightParams& f) noexcept;
+// A plane's overrun as it flies now: its own rules (plane_of), its engine's power as damaged
+// (aero_now), its throttle and airspeed. 0 for a plane not flying.
+[[nodiscard]] float body_overrun(const Body& b, const Rules& rules) noexcept;
+
+// An airspeed (u/s) as the engine model takes it (EngineInputs::airspeed): m/s at the game's scale.
+[[nodiscard]] std::int32_t airspeed_m_s(float speed_u_s, const PlaneScale& s) noexcept;
+
+// A plane's engines as the engine model takes them (build plan C; core/engine_model.hpp,
+// EngineInputs), the left or only one first: each one's rpm its revs (`revs`, followed from `in`)
+// times its row's rated rpm (a twin's right engine twin_detune higher, decided 19; 0 once a
+// stopped one has spun down, kSpunDown), its load the throttle while it runs (engine_load), firing
+// while it runs (a dead engine fires nothing, note 7), the plane's airspeed (m/s, its prop tips';
+// 0 once it has stopped flying), a running engine's overrun (body_overrun: a dive's afterfire,
+// decided 47) and the tuning's high-cut scale (sound.engine_highcut, decided 50).
+[[nodiscard]] std::array<EngineInputs, 2> model_inputs(const Body& b, const EngineSound& e,
+                                                       const EngineRevs& revs, const RevsInput& in,
+                                                       const Rules& rules,
+                                                       const SoundParams& p) noexcept;
 
 // The rpm share a recipe plays at for a throttle (engine_share, with its `idle` line).
 [[nodiscard]] float recipe_rpm_share(float throttle, const Recipe& recipe) noexcept;
@@ -142,7 +200,11 @@ struct EngineRecipes {
                                        const Muffle& outside = Muffle{}) noexcept;
 
 // Whether a voice's settings have moved enough from those last sent to send them again (the gain,
-// pan, pitch, rpm and muffle by the steps above; the engine's tune at any change).
+// pan, pitch, rpm and muffle by the steps above; the engine's tune at any change; an engine-model
+// voice's inputs: each engine's rpm by kPitchStep, its load and overrun by kLoadStep (an overrun
+// coming or ending at any change, so a dive's pops stop when it does), its airspeed by 2 m/s, its
+// firing and high-cut scale at any change).
+inline constexpr std::int32_t kLoadStep = 655; // Q16: 1%
 [[nodiscard]] bool worth_sending(const VoiceParams& sent, const VoiceParams& now) noexcept;
 
 // The other planes heard (not the bed, `bed`; -1 for none): of those flying with their engines
@@ -170,9 +232,15 @@ struct EngineAction {
     int slot = 0;
     int body = -1;
     EngineFamily family = EngineFamily::Merlin; // Start: the engine's own family
-    int recipe = -1;                            // Start: what it plays
+    int recipe = -1;                            // Start: what it plays (-1 on the model)
     std::uint32_t seed = 0;
     VoiceParams params;
+    // Start on the engine model (EngineRecipes::on_model; `family`'s spec): its row (engine_row),
+    // its engines, and each one's seed (engine_seed: its family, which engine, the plane's seed).
+    bool model = false;
+    EngineRow row;
+    int engines = 1;
+    std::array<std::uint32_t, 2> seeds{};
 };
 
 // The engines' voices from frame to frame: one for each body heard, in a fixed set of slots.
@@ -182,24 +250,41 @@ class EngineListen {
         bool on = false;
         int body = -1;
         EngineSound engine; // as it started
-        int recipe = -1;
+        int recipe = -1;    // -1 on the model
         std::uint32_t generation = 0;
-        VoiceParams sent; // the settings last sent
+        VoiceParams sent;   // the settings last sent
+        bool model = false; // on the engine model (EngineRecipes::on_model)
+        EngineRevs revs;    // its plane's revs, followed while it's heard (cosmetic, decided 26)
     };
 
     EngineListen();
 
     // This frame's changes, appended to `out`: voices stopped for bodies no longer heard (gone,
-    // crashed, landed, engine stopped, out of range or out-ranked) or whose engine or recipe
+    // crashed, landed, engine stopped, out of range or out-ranked) or whose engine, recipe or spec
     // changed (started again), started for those newly heard, and set where they've moved enough.
     // A plane heard before and after the listener moves (cockpit to camera, or one watched
     // teammate to the next) keeps its voice, set to how it's heard now; so does every voice when
     // Sound Mode changes (one set each, which the mixer glides). `bodies` are the world's, as the
     // view draws them.
+    // On the engine model (build plan C), each plane heard follows its own revs (EngineRevs, at the
+    // world's `tick` with the tuning's `revs`, each engine idling at its spec's idle) and plays
+    // them (model_inputs). An engine that stops while it's heard (crashed, landed, out of fuel,
+    // shot out) stops firing and is heard spinning down, from where it's heard, until its revs
+    // have (kSpunDown); then it's let go. A twin's engine shot out spins down the same way, the
+    // other playing on.
     void plan(std::span<const Body> bodies, const Rules& rules, const Listener& listener,
-              const EngineRecipes& recipes, const SoundParams& p, std::vector<EngineAction>& out);
+              const EngineRecipes& recipes, const SoundParams& p, std::vector<EngineAction>& out,
+              std::uint32_t tick = 0, const RevsParams& revs = {});
     // No flight (the title, the hangar): every voice stops.
     void stop_all(std::vector<EngineAction>& out);
+    // A Start the front end couldn't carry out (no voice came of it: game/audio's start_engine
+    // before its bank has the family's build, or every handle out): `slot` is let go with no Stop,
+    // so the next plan starts it again if its plane is still heard. A Start the audio thread
+    // refuses (the mixer's: the effects bus full of louder voices, or every engine-model voice in
+    // use with none fading out) has a valid voice on the main thread, so nothing calls this and
+    // it isn't started again: that engine stays silent while it's heard, as it always has on a
+    // recipe.
+    void forget(int slot) noexcept;
 
     [[nodiscard]] std::span<const Voice> voices() const noexcept { return voices_; }
 
@@ -209,5 +294,7 @@ class EngineListen {
     std::vector<int> heard_;
     std::vector<HeardRank> ranked_;
 };
+static_assert(kEngineSlots <= kEngineModelVoices,
+              "the mixer has an engine-model voice for every engine slot");
 
 } // namespace wof

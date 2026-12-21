@@ -58,7 +58,7 @@ are separate parts.
 | Turn-and-bank | needle: turn rate (full at 120°/s); ball: centred, thrown off in a stall or a spin |
 | Climb | what the altimeter is doing (owner). Zero at 9 o'clock; tight near zero, wide at the ends, where it stops (160,000 ft/min or 800 m/s), as dives are very fast |
 | Pitch | -40° to +40°, level at 3 o'clock, the Assisted auto-leveling zone marked |
-| Tachometer | idles at the first notch up (500 rpm) and the throttle takes it to the last (3,000); 0, at the bottom, with the engine out; a second needle on twins |
+| Tachometer | the engine's revs, the same rpm its sound turns at (#419, owner 2026-12-20; `sound_engine_model.md`, Crank clock, rpm and load; `core/engine_revs.hpp`), as a share of that engine's own rated rpm: rated at the last tick (3,000) on every plane, so the printed numbers aren't real rpm; idling at the first notch up (`revs.idle_share`); 0, at the bottom, with the engine out, spinning down over a second. The needle follows the throttle on every plane, in a straight line from idle to the last tick at full throttle, and never goes past it (decided 30), settling on a new throttle over about a second. A second needle on twins |
 | Fuel | empty to full |
 | Oil pressure | falls with engine damage, flutters when critical; a needle per engine |
 | Runway timer | the dial opposite the tachometer, the same size: how long the runway stays closed (`base.md`), with a lamp between the two, a 15x6 bar like the six status lamps (owner, 2026-12-02; it began as a round 8 px bulb, then 12 px): green open, yellow closed with an SOS to call, red closed with it used, and the word SOS under it, the lamp three pixels higher than first drawn (owner, 2026-12-02) |
