@@ -1432,6 +1432,8 @@ samples."
 | 48 | A prop diameter for a plane whose doc gives none | Keep the typical size by blades (3.0 m two, 3.28 m three, 3.4 m four). | Build plan C |
 | 49 | The sound board's airspeed (a ground run, 0, in C) | Flying speed: the board plays the model as heard in flight, at a speed that goes with the throttle. | Build plan C |
 | 50 | `sound.engine_highcut` on the model (C used only each spec's own) | The model obeys it too: one setting tames every engine's top end. | Build plan C |
+| 51 | Overrun from cruise: with the throttle shut no plane can hold level flight, so closing it while cruising level pops as the plane slows (about half a dive's rate at top speed) | Keep it: throttle back at speed pops while the plane slows, more in a dive. | Decided 47-50, as built |
+| 52 | How 50 reaches the six family specs, none of which has a `highcut` line (so the key changed nothing on them) | Add a `highcut 20000` line to each: nothing changes at the key's default, and the key then scales them as it does every recipe. | Decided 47-50, as built |
 
 The owner confirmed the plan: "Yes, build it" (2026-12-20).
 
