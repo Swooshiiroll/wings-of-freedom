@@ -35,8 +35,10 @@ namespace wof {
 //
 // A third kind of voice plays a plane's engines on the engine model (#419, build plan C;
 // core/engine_model.hpp): one model per engine (a twin's two), from a pool of kEngineModelVoices
-// set aside when the mixer is made (about 9 KB a voice's engine). Its inputs (each engine's rpm,
-// load, firing and airspeed: VoiceParams::model) are the models', which glide to them; its pitch
+// set aside when the mixer is made (an engine's model is about 7.9 KB, so a voice's two and the
+// samples it keeps ahead about 18 KB, the pool about 0.7 MB). Its inputs (each engine's rpm, load,
+// overrun, firing, airspeed and high-cut scale: VoiceParams::model) are the models', which glide
+// to them; its pitch
 // is a time scale on all it plays (Doppler: it's resampled, a straight line between samples, the
 // pitch gliding over kRampFrames), kept within a half and 2. It fades in over kModelAttack as it
 // starts, and stopping it fades it out over kModelRelease (a dead engine stops firing by its
@@ -117,8 +119,8 @@ struct VoiceParams {
     float rpm = 1.0f;
     EngineTune engine;
     // An engine-model voice's engines (#419, Mixer::play_engine; ignored by every other voice):
-    // each one's inputs (core/engine_model.hpp: its rpm and load from its revs, whether it fires,
-    // its airspeed), the left or only one first.
+    // each one's inputs (core/engine_model.hpp: its rpm and load from its revs, a dive's overrun,
+    // whether it fires, its airspeed, the high-cut's scale), the left or only one first.
     std::array<EngineInputs, 2> model{};
 
     friend constexpr bool operator==(const VoiceParams&, const VoiceParams&) = default;
@@ -283,6 +285,9 @@ class Mixer {
         std::uint32_t frac = 0;                        // the read point past ahead[0] (Q16)
     };
 
+    // The voice a new one of `params` and `how` would take (start_slot), changing nothing: a free
+    // one of its bus, else that bus's quietest; nullptr if it would be the quietest itself.
+    [[nodiscard]] Slot* pick_slot(const VoiceParams& params, const PlayOptions& how) noexcept;
     VoiceId start_slot(bool continuous, const VoiceParams& params, const PlayOptions& how) noexcept;
     void apply(Slot& s, const VoiceParams& params, bool glide) noexcept;
     [[nodiscard]] Slot* find(VoiceId id) noexcept;

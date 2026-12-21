@@ -152,8 +152,17 @@ class Audio {
     void ignore_mute(bool ignore);
 
     // Once a frame on the main thread: hands the audio thread the library's sounds afresh when
-    // they've changed (a new bank), frees the banks it's done with, and sends what's waiting.
+    // they've changed (a new bank), frees the banks it's done with, and sends what's waiting. A
+    // new bank waits while kRetiring old ones are still out (their last voices playing), so the
+    // latest handed over can be an older library's for a while (has_version).
     void update(const SoundLibrary& library);
+    // Whether the latest bank handed over was made from the library at `version`
+    // (SoundLibrary::version): what starts from now on plays that library's recipes and engine
+    // builds. A user of the library's specs (game/engine_sounds, the sound board) waits for it
+    // before acting on a change, so nothing starts on the bank before.
+    [[nodiscard]] bool has_version(std::uint64_t version) const noexcept {
+        return have_published_ && published_version_ == version;
+    }
 
     // A sound's number in the latest bank (as update last handed it over), or -1.
     [[nodiscard]] int sound(std::string_view name) const noexcept;

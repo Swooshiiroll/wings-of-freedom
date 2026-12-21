@@ -612,8 +612,9 @@ The F119 (two-spool afterburning turbofan, bypass 0.30, counter-rotating spools 
   table) uses integer approximations as the synth's `pow_q16` does. No float, `sin`, `exp` or
   `pow`.
 - **The audio thread:** the engine models are preallocated in the mixer (one pool: two per engine
-  voice slot, `kEngineSlots` x 2), each with fixed-size delay lines and pulse queues (about 8 KB an
-  engine, about 0.5 MB for the pool). A variant's compiled spec is immutable; the game thread
+  voice slot, `kEngineSlots` x 2), each with fixed-size delay lines and pulse queues (7.9 KB an
+  engine; as built in C, about 18 KB a voice with the samples it keeps ahead, and 0.7 MB for the
+  pool). A variant's compiled spec is immutable; the game thread
   builds a new one on a reload and hands it over through the command ring, and frees the old one
   only after the mixer has let go of it. No allocation, locks or freeing in `Mixer::mix`.
 
@@ -800,13 +801,15 @@ What the build of step 2 settled where the plan above left it open. The code: `c
   prop's diameter (mm), from the game's table (the diameter joins it in step 4, decided 9).
 - **`EngineInputs`**, set any time: `rpm` (Q16; 0 stopped, silent), `load` (Q16 0..1: closed
   throttle 0, full boost 1), `overrun` (Q16 0..1: the prop driving the engine, throttle back in a
-  dive; it brings afterfire as a chop does) and `airspeed` (m/s, for the helical tip Mach). The
+  dive; it brings afterfire as a chop does, at idle too since decided 47), `airspeed` (m/s, for the
+  helical tip Mach), `firing`, and `highcut` (Q16, the tuning's `sound.engine_highcut` on the
+  spec's `highcut`, decided 50; added after C, last, so the inputs' order is kept). The
   rpm is the shared rpm model's (decided 26): the model has **no throttle-to-rpm logic** and no
   governor of its own. The rpm moves to a new value over one control block (5.3 ms), the load
   over about 40 ms.
 - **`EngineBuild`** = `build_engine(spec, row)`: plain fixed-size numbers, built on the game
   thread and handed over. **`EngineModel`**: `start(build, seed, inputs)`, `set(inputs)`,
-  `render(out, count)`; fixed size (7.7 KB since build plan A), trivially copyable, allocating
+  `render(out, count)`; fixed size (7.7 KB in build plan A, 7.9 KB since C), trivially copyable, allocating
   nothing; `dropped()` counts firings dropped for want of room (none for any spec the parser
   takes, up to 4,000 rpm) and `load()` is the load as it glides. **`engine_seed(variant, engine,
   voice)`** gives its seed (a family's id since build plan B).
@@ -1070,8 +1073,24 @@ Merlins by its values, not its layout.
 lower at the model's output, each engine of four voices (a test). Met by the whole engine 1 dB
 down (`kEngineGain` 15,500 to 13,815) and the afterfire's pops half the size (`kPopGain` 3 to
 1.5); the mixer has no limiter or soft clip. A twin's two engines add as in air, no twin gain:
-their peaks meeting at once would reach about -1.2 dBFS at worst, under full scale. The sheet's
-peaks (dBFS), before and after:
+at the model's output their peaks meeting at once would reach about -1.2 dBFS at worst on the
+sheet's rows, under full scale. That holds at the model's output only (corrected in the review of
+C): the mixer then plays your own engine at `sound.own_engine` (ARCADE, 0.4) or
+`sound.sim_own_engine` (SIMULATION, 1.0), each allowed up to 2, centred at 0.707 a side. Measured
+on every twin on the model (the Bf 110C's five steps and the He 111B-2 on `db60x`, the Mosquito
+FB.VI's three on `merlin` with its shrouds), eight seeds each, full power and through a chop:
+
+- **The bound** (each engine's own peak landing on the same sample): -0.8 dBFS at the model's
+  output at worst (the Bf 110C's step 2), -3.8 dBFS through the mixer at a gain of 1. Your own
+  twin stays under full scale up to a gain of about **1.5** (the Mosquito's, shrouded, up to 2.7),
+  so at the defaults (0.4 and 1.0) always; at the keys' most, **2.0**, its peaks could reach
+  **+2.3 dBFS** and be held at full scale (the mixer's clip).
+- **As they fell:** the two never summed that high; the most was -2.9 dBFS at the model's output,
+  -5.9 dBFS through the mixer at 1 (clipping only above 1.98; +0.1 dBFS at 2.0). The cockpit's
+  muffle in SIMULATION (2 kHz under a canopy) takes a little more off.
+
+Whether a twin gets a gain, the keys a cap or the mixer a limiter is the owner's (an open question
+from the review of C); nothing changed here. The sheet's peaks (dBFS), before and after:
 
 | Family | Full | Chop |
 |---|---|---|
@@ -1107,8 +1126,8 @@ headroom change: each family is about 1 dB quieter now.)
   plane heard, stepped at the world's tick (cosmetic, nothing on the network). Each engine's rpm is
   its revs times its row's rated rpm (a twin's right engine `twin_detune` higher, decided 19), its
   load `engine_load` (the throttle while it runs), it fires while it runs, and the plane's
-  airspeed (m/s) goes to its prop's tips. No overrun yet: decided 47 answers what makes a dive's
-  afterfire (throttle back and diving), to build.
+  airspeed (m/s) goes to its prop's tips. A running engine's overrun (a dive's afterfire,
+  decided 47) and the tuning's high-cut scale (decided 50) go with them: below.
 - **Idle:** each engine idles at its spec's `rpm idle` over its row's rated rpm
   (`RevsInput::idle_share`, `idle_share_of`; `revs.idle_share` for a family on its recipe), the
   tachometer's too, so the needle and the sound idle together (a Spitfire IX at 600 / 3,000).
@@ -1129,13 +1148,71 @@ headroom change: each family is about 1 dB quieter now.)
 - **Sound Mode, muffles and twins** as before: your own engine centred (ARCADE's bed, SIMULATION's
   loud engine through your cockpit), the others panned, Doppler'd and muffled.
 - **The sound board** (TEST builds): as a plane (Q/E, `--board-as`) whose family has a good spec,
-  Enter and F play the model on that plane's row (the spec's idle to rated with the throttle,
-  firing, a ground run: airspeed 0), and the panel says ENGINE MODEL (and SHROUDS) or RECIPE and
-  why, with the spec's high-cut. Its waveform is still the recipe's preview. The specs aren't
-  listed. The reference playback beside the model (decided 20) is left for later.
+  Enter and F play the model on that plane's row, as heard in flight since decided 49 (below),
+  and the panel says ENGINE MODEL (and SHROUDS) or RECIPE and why, with the spec's high-cut. Its
+  waveform is still the recipe's preview. The specs aren't listed. The reference playback beside
+  the model (decided 20) is left for later.
 - **Cost** (the sheet's `model-busy` lines, your own and 8 heard on the model through the mixer):
   2.5% of a core with single engines, 4.7% with every plane a twin (18 engines); pre.6's busiest
   was about 11%.
+
+### Decided 47-50, and the review of C (as built)
+
+- **A dive's afterfire (decided 47).** `core/engine_listen`, pure and cosmetic (nothing on the
+  network): `level_speed_u_s(aero, flight, throttle)` is the speed the flight model settles at
+  hands-off with that throttle, from its own thrust and drag (`core/flight.hpp`): slowing from
+  above, the fastest speed where they balance; where the throttle can't hold the plane level
+  anywhere (below about a third on the shipped planes, `flight.level_power`), the stall's margin
+  it sinks at (`stall_u_s` + `stall_margin_u_s`). Full throttle gives its top speed
+  (`max_level_u_s`). A Spitfire IX: 52 u/s up to 30% throttle, then 139 at 35%, 207 at 60%, 258
+  at full; flown for two minutes in the flight model it settles there (a test). The overrun is
+  `overrun_of(throttle, speed, level, flight)` = **back x dive**:
+  - back = (`kOverrunThrottle` - throttle) / `kOverrunThrottle`, held to 0..1: all of it at a
+    closed throttle, none from `kOverrunThrottle` (**0.3**) up;
+  - dive = (speed - from) / (`dive_limit_u_s` - from), held to 0..1, where from = the level speed
+    at that throttle + `kOverrunFrom` (**0.05**) of its top speed: none in level flight or just
+    over it, all of it at the dive limit.
+
+  Start values (constants beside the formula in `core/engine_listen.hpp`, set by ear, decided 32;
+  not tuning keys). On the shipped planes a shut throttle at the plane's top speed gives about
+  0.5-0.55 (half the spec's afterfire rate, about 2 pops a second at the default 4), 0.6 at 1.1
+  times it and 1 at the dive limit; 15% throttle at 1.3 times top speed about 0.38. `body_overrun`
+  takes a plane's own rules (`plane_of`) and its engine's power as damaged (`aero_now`), and gives 0
+  to a plane not flying; every running engine of the plane gets it, a dead one nothing. It's sent
+  by `kLoadStep`, and at once when it comes or ends. In the model a dive's overrun now pops at any
+  rpm the engine turns at: the revs follow the throttle (decided 30), so a dive with it shut turns
+  at idle, where C's "not near idle" kept every pop out. A chop's pops are as they were (not near
+  idle, at their rate for half their time then fading), and a stopped engine pops nothing.
+- **The board at flying speed (decided 49).** The model's airspeed on the board is
+  `level_speed_u_s` for that plane at that engine step (`fit_plane`) at the board's throttle, in
+  m/s as the game gives it (`airspeed_m_s`): the speed it flies level at, so no overrun. Its rpm
+  follows the throttle as the game's revs do (an `EngineRevs` stepped by the board's clock in the
+  world's ticks, `revs.*`: about a second to settle), starting on its aim; the throttle line shows
+  where the revs head and the speed ("THROTTLE 100%: 3000 RPM AT 407 MPH", a Spitfire IX at step
+  1). Below about a third of the throttle a plane can't fly level, so the board plays it at the
+  stall's margin it would sink at.
+- **`sound.engine_highcut` on the model (decided 50).** The recipes' rule exactly (`core/synth`):
+  a spec with a `highcut` line plays at that cutoff times the key's scale (`highcut_q16`, 1/8 to
+  8), held to 10 Hz-20 kHz, two low-passes in a row, the scale gliding over 480 samples (10 ms)
+  when the key moves; a spec with no `highcut` line cuts nothing, whatever the key, as a recipe
+  with none. At a scale of 1 nothing changes (the golden hashes hold). None of the six shipped
+  specs has a `highcut` line, so the key moves none of them yet (an open question). The board's
+  panel shows it as for a recipe: `HIGH CUT 6000 HZ (ITS SPEC)`, `HIGH CUT 6000 HZ X0.50: 3000 HZ`,
+  or `NO HIGH CUT (ITS SPEC)`.
+- **A spec or family put on the model while its bank waits** (the review of C, 1). `Audio::update`
+  hands a new bank over only while fewer than 8 old ones wait to be freed, so a library read again
+  could be ahead of the bank the audio plays. `game/engine_sounds` now reads the library's recipes
+  and specs only once the bank made from that version is handed over (`Audio::has_version`), so a
+  family goes onto the model, or a changed spec starts its engines again, only with its build there
+  to start them on. A Start that still comes to nothing (no voice) lets its slot go
+  (`EngineListen::forget`), and the next frame starts it again: no engine is left silent. The board
+  waits the same way before starting a playing loop again on a changed library.
+- **The mixer** (the review of C, 4): `play_engine` checks it can have a voice before taking a
+  fading voice's engines, so one that can't start ends nothing.
+- **A stopped engine's pulse** (the review of C, 4): while nothing fires, its pulse table isn't
+  built again as the revs fall (no new pulse needs it; the last ones ring out on the table they
+  began on). The prop's table still follows the revs: the prop is what's heard spinning down. The
+  golden hashes don't stop an engine, so they hold.
 
 ## Validation
 

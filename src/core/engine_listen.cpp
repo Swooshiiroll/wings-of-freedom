@@ -132,13 +132,74 @@ bool EngineRecipes::on_model(const EngineSound& e) const noexcept {
     return i < model.size() && model[i] && e.rpm > 0 && e.family != EngineFamily::Jet;
 }
 
+float level_speed_u_s(const Aero& a, const FlightParams& f, float throttle) noexcept {
+    const float t = std::clamp(throttle, 0.0f, 1.0f);
+    // What's left of the thrust over the drag, level, at a speed: it holds that speed at 0.
+    const auto spare = [&](float v) { return thrust(a, v, t) - drag(a, f, v); };
+    const float hold = stall_speed_at(f, 0.0f) + f.stall_margin_u_s;
+    const float top = std::max(hold, f.dive_limit_u_s);
+    if (spare(top) >= 0.0f) {
+        return top;
+    }
+    // Slowing from above, it settles where the spare first reaches 0: the fastest speed where
+    // the thrust meets the drag. Looked for from the dive limit down, then pinned between.
+    constexpr int kSteps = 128;
+    const float step = (top - hold) / kSteps;
+    float hi = top;
+    for (int i = 1; i <= kSteps; ++i) {
+        const float v = top - step * static_cast<float>(i);
+        if (spare(v) >= 0.0f) {
+            float lo = v;
+            for (int k = 0; k < 24; ++k) {
+                const float mid = 0.5f * (lo + hi);
+                (spare(mid) >= 0.0f ? lo : hi) = mid;
+            }
+            return 0.5f * (lo + hi);
+        }
+        hi = v;
+    }
+    return hold; // too little throttle to fly level anywhere: it sinks, holding the stall's margin
+}
+
+float overrun_of(float throttle, float speed_u_s, float level_u_s, const FlightParams& f) noexcept {
+    const float back = std::clamp((kOverrunThrottle - throttle) / kOverrunThrottle, 0.0f, 1.0f);
+    if (back <= 0.0f) {
+        return 0.0f;
+    }
+    const float from = level_u_s + kOverrunFrom * f.max_level_u_s;
+    const float span = f.dive_limit_u_s - from;
+    const float dive = span > 0.0f ? std::clamp((speed_u_s - from) / span, 0.0f, 1.0f)
+                                   : (speed_u_s > from ? 1.0f : 0.0f);
+    return back * dive;
+}
+
+float body_overrun(const Body& b, const Rules& rules) noexcept {
+    if (b.outcome != Outcome::Flying || b.throttle >= kOverrunThrottle) {
+        return 0.0f; // (its level speed not looked for: no overrun at that throttle at any speed)
+    }
+    // As the flight model flies it now (core/world.cpp, step): its own rules, a damaged engine's
+    // lower power.
+    const PlaneRules& plane = plane_of(rules, b);
+    const Aero a = aero_now(b, plane, handling_of(b, plane.damage));
+    return overrun_of(b.throttle, b.speed_u_s, level_speed_u_s(a, plane.flight, b.throttle),
+                      plane.flight);
+}
+
+std::int32_t airspeed_m_s(float speed_u_s, const PlaneScale& s) noexcept {
+    return static_cast<std::int32_t>(std::lround(mph_of(speed_u_s, s) * 0.44704f));
+}
+
 std::array<EngineInputs, 2> model_inputs(const Body& b, const EngineSound& e,
                                          const EngineRevs& revs, const RevsInput& in,
                                          const Rules& rules, const SoundParams& p) noexcept {
     std::array<EngineInputs, 2> out{};
     const int engines = std::clamp(e.engines, 1, 2);
-    const float speed = b.outcome == Outcome::Flying ? mph_of(b.speed_u_s, rules.scale) : 0.0f;
-    const auto airspeed = static_cast<std::int32_t>(std::lround(speed * 0.44704f)); // m/s
+    const std::int32_t airspeed =
+        b.outcome == Outcome::Flying ? airspeed_m_s(b.speed_u_s, rules.scale) : 0;
+    const bool any = in.running[0] || (engines > 1 && in.running[1]);
+    const auto overrun =
+        static_cast<std::int32_t>(std::lround((any ? body_overrun(b, rules) : 0.0f) * kUnity));
+    const std::int32_t highcut = highcut_q16(p.engine_highcut);
     for (int k = 0; k < engines; ++k) {
         const auto i = static_cast<std::size_t>(k);
         const bool running = in.running[i];
@@ -150,8 +211,10 @@ std::array<EngineInputs, 2> model_inputs(const Body& b, const EngineSound& e,
             m.rpm = static_cast<std::int32_t>(std::lround(std::clamp(rpm, 0.0, 30'000.0) * kUnity));
         }
         m.load = static_cast<std::int32_t>(std::lround(engine_load(in.throttle, running) * kUnity));
+        m.overrun = running ? overrun : 0;
         m.firing = running;
         m.airspeed = airspeed;
+        m.highcut = highcut;
     }
     for (int k = engines; k < 2; ++k) {
         out[static_cast<std::size_t>(k)].firing = false; // no such engine
@@ -185,11 +248,11 @@ bool worth_sending(const VoiceParams& sent, const VoiceParams& now) noexcept {
     for (std::size_t e = 0; e < sent.model.size(); ++e) {
         const EngineInputs& a = sent.model[e];
         const EngineInputs& b = now.model[e];
-        model = model || a.firing != b.firing ||
+        model = model || a.firing != b.firing || a.highcut != b.highcut ||
                 moved(static_cast<float>(a.rpm), static_cast<float>(b.rpm), kPitchStep, 0.0f) ||
                 std::abs(a.load - b.load) > kLoadStep ||
                 std::abs(a.overrun - b.overrun) > kLoadStep ||
-                std::abs(a.airspeed - b.airspeed) >= 2;
+                (a.overrun == 0) != (b.overrun == 0) || std::abs(a.airspeed - b.airspeed) >= 2;
     }
     return model || sent.engine != now.engine || moved(sent.gain, now.gain, kGainStep, 0.001f) ||
            std::abs(sent.pan - now.pan) > kPanStep ||
@@ -233,6 +296,12 @@ void choose_heard(std::span<const Body> bodies, int bed, const SoundPoint& at,
 EngineListen::EngineListen() {
     before_.reserve(kEngineSlots);
     heard_.reserve(kEngineSlots);
+}
+
+void EngineListen::forget(int slot) noexcept {
+    if (slot >= 0 && slot < kEngineSlots) {
+        voices_[static_cast<std::size_t>(slot)] = Voice{};
+    }
 }
 
 void EngineListen::stop_all(std::vector<EngineAction>& out) {

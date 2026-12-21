@@ -691,12 +691,78 @@ TEST_CASE("A throttle chop pops: afterfire for a while after it, none with no af
     CHECK(peak(overrun, 0, overrun.size()) > 2 * peak(steady, 0, steady.size()));
 }
 
+TEST_CASE("A dive's overrun pops at a closed throttle's idle too (decided 47); a chop's don't, and "
+          "a stopped engine's never") {
+    const std::string with = std::string(kPlain) + "afterfire 1 rate 10 for 2\n";
+    const EngineBuild b = build_engine(spec_of(with), kSpitfireIX);
+    // At its 600 rpm idle, the throttle shut: the revs follow the throttle (decided 30), so a dive
+    // with it shut turns at idle.
+    EngineInputs idle = inputs(600, 0.0, 200);
+    const std::vector<std::int16_t> steady = render_engine(b, 9, idle, 2 * kRate);
+    idle.overrun = kUnity;
+    const std::vector<std::int16_t> overrun = render_engine(b, 9, idle, 2 * kRate);
+    CHECK(peak(overrun, 0, overrun.size()) > 2 * peak(steady, 0, steady.size()));
+    // Half of it: fewer pops, as a pop's place differs, but some.
+    idle.overrun = kUnity / 2;
+    const std::vector<std::int16_t> half = render_engine(b, 9, idle, 2 * kRate);
+    CHECK(peak(half, 0, half.size()) > 2 * peak(steady, 0, steady.size()));
+    // A chop down to idle doesn't pop there (not near idle, as before).
+    const std::vector<std::int16_t> chop =
+        render_engine(b, 9, inputs(600, 1.0, 200), 2 * kRate, 0, kRate / 2, inputs(600, 0.0, 200));
+    CHECK(peak(chop, kRate, chop.size()) < 2 * peak(steady, kRate, steady.size()));
+    // Stopped (spinning down, nothing firing): no overrun pops.
+    EngineInputs dead = idle;
+    dead.overrun = kUnity;
+    dead.firing = false;
+    const std::vector<std::int16_t> spun = render_engine(b, 9, dead, 2 * kRate);
+    EngineInputs dead_quiet = dead;
+    dead_quiet.overrun = 0;
+    CHECK(spun == render_engine(b, 9, dead_quiet, 2 * kRate));
+}
+
+TEST_CASE("The high-cut is the spec's times sound.engine_highcut, gliding there, as a recipe's "
+          "(decided 50); a spec with none cuts nothing at any scale") {
+    const std::string cut = std::string(kPlain) + "highcut 6000\n";
+    const EngineBuild b = build_engine(spec_of(cut), kSpitfireIX);
+    EngineInputs in = inputs(3000, 1.0, 150);
+    const std::vector<std::int16_t> written = render_engine(b, 3, in, kRate);
+    in.highcut = kUnity / 2; // 3 kHz
+    const std::vector<std::int16_t> lower = render_engine(b, 3, in, kRate);
+    in.highcut = 2 * kUnity; // 12 kHz
+    const std::vector<std::int16_t> higher = render_engine(b, 3, in, kRate);
+    // Around 5 kHz: well down under the 3 kHz cut, up past the 12 kHz one.
+    CHECK(level_at(lower, 5000.0) < level_at(written, 5000.0) - 6.0);
+    CHECK(level_at(higher, 5000.0) > level_at(written, 5000.0) + 3.0);
+    // Its scale held from kMinHighcutScale to kMaxHighcutScale, as a recipe's.
+    in.highcut = 1000 * kUnity;
+    EngineInputs most = in;
+    most.highcut = kMaxHighcutScale;
+    CHECK(render_engine(b, 3, in, kRate / 4) == render_engine(b, 3, most, kRate / 4));
+    // Changed while it plays, it glides: no step where it changes.
+    EngineInputs from = inputs(3000, 1.0, 150);
+    EngineInputs to = from;
+    to.highcut = kUnity / 2;
+    const std::vector<std::int16_t> moved = render_engine(b, 3, from, kRate, 0, kRate / 2, to);
+    CHECK(level_at(std::vector<std::int16_t>(moved.begin() + kRate * 3 / 4, moved.end()), 5000.0) <
+          level_at(std::vector<std::int16_t>(written.begin() + kRate * 3 / 4, written.end()),
+                   5000.0) -
+              6.0);
+    // No `highcut` line: nothing cut, the same samples at any scale (a recipe without one).
+    const EngineBuild plain = build_engine(spec_of(kPlain), kSpitfireIX);
+    EngineInputs open = inputs(3000, 1.0, 150);
+    const std::vector<std::int16_t> as_built = render_engine(plain, 3, open, kRate / 2);
+    open.highcut = kUnity / 4;
+    CHECK(render_engine(plain, 3, open, kRate / 2) == as_built);
+}
+
 TEST_CASE("Headroom: every shipped family peaks at -6 dBFS or under, full and through a chop; a "
           "twin's two engines together stay under full scale") {
     // The review of build plan B: the mixer only clips after summing every voice, and a twin's
     // engines add with no gain (the spec dropped pre.6's 1/sqrt 2), so each engine keeps 6 dB of
     // headroom at the model's output, and a twin's two peaks, even landing on the same sample, add
-    // to under full scale. Four seeds each (the pops are random), as the sheet renders them.
+    // to under full scale there (the mixer's own-engine gain, up to 2, isn't in this: the spec's
+    // Headroom gives the gain they stay under at). Four seeds each (the pops are random), as the
+    // sheet renders them.
     for (const Family& f : kFamilies) {
         for (int voice = 0; voice < 4; ++voice) {
             for (const bool chop : {false, true}) {

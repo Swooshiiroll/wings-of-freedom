@@ -6118,7 +6118,7 @@ int main(int argc, char** argv) {
                 SDL_SetRenderTarget(renderer, screen.target);
                 sound_board.draw(renderer, sound_library, settings,
                                  sound_out != nullptr && sound_out->live(), tuning.sound,
-                                 screen.fit.w, screen.fit.h);
+                                 tuning.rules, screen.fit.w, screen.fit.h);
             }
         };
         Uint64 presented = 0;
@@ -6309,7 +6309,8 @@ int main(int argc, char** argv) {
                         if (e.key.key == SDLK_F11 && e.key.which != kGameKeys) {
                             toggle_fullscreen();
                         } else if (sound_board.key(menu_input_of(e.key.scancode), e.key.scancode,
-                                                   sound_out, sound_library, tuning.sound)) {
+                                                   sound_out, sound_library, tuning.sound,
+                                                   tuning.rules)) {
                             close_board();
                         }
                     }
@@ -7028,7 +7029,8 @@ int main(int argc, char** argv) {
                 sound_out->update(sound_library);
             }
             if (board_open) {
-                sound_board.update(nav_dt, sound_out, sound_library, tuning.sound);
+                sound_board.update(nav_dt, sound_out, sound_library, tuning.sound, tuning.rules,
+                                   tuning.revs);
             }
 
             // Join's saved servers (#388): each asked every kServerAskS at its IP and port (a host

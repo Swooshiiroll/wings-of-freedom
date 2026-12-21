@@ -79,6 +79,9 @@ void EngineSounds::run(Audio& audio) {
                 v = audio.start(audio.sound(names_[static_cast<std::size_t>(a.recipe)]), a.params,
                                 how);
             }
+            if (!v.valid()) {
+                listen_.forget(a.slot); // nothing came of it: started again next frame
+            }
             break;
         }
         case EngineAction::Kind::Set:
@@ -98,7 +101,11 @@ void EngineSounds::update(Audio* audio, const SoundLibrary& library, std::span<c
     if (audio == nullptr || !audio->live()) {
         return;
     }
-    if (!read_ || library.version() != library_seen_) {
+    // The recipes and specs as the audio plays them: a library read again only once its bank is
+    // handed over (Audio::update holds a new bank back while old ones still wait to be freed), so
+    // a family goes onto the model, or a changed spec starts its engines again, only with its
+    // build there to start them on, never on the bank before.
+    if ((!read_ || library.version() != library_seen_) && audio->has_version(library.version())) {
         read_recipes(library);
         library_seen_ = library.version();
         read_ = true;

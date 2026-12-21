@@ -8,12 +8,17 @@
 #include <string_view>
 #include <vector>
 
+#include "core/engine_revs.hpp"
 #include "core/engine_sound.hpp"
 #include "core/menu.hpp"
 #include "core/mixer.hpp"
 #include "core/settings.hpp"
 #include "core/sound_space.hpp"
 #include "game/audio.hpp"
+
+namespace wof {
+struct Rules;
+}
 
 namespace wof::game {
 
@@ -34,12 +39,16 @@ namespace wof::game {
 // (core/sound_space.hpp, outside_muffle). M's muffle stacks on either. An engine plays through its
 // recipe's high-cut times sound.engine_highcut (the panel says where), as in flight. As a plane
 // whose family has a good engine spec (#419, build plan C), Enter and F play the engine model on
-// that plane's row instead (its spec's idle to rated with the throttle, a ground run), and the
-// panel says so (ENGINE MODEL) or why it plays the recipe; the waveform stays the recipe's.
+// that plane's row instead, and the panel says so (ENGINE MODEL) or why it plays the recipe; the
+// waveform stays the recipe's. The model plays as heard in flight (decided 49): its rpm from its
+// spec's idle to rated with the throttle, following it as the game's revs do (core/engine_revs.hpp,
+// about a second to settle), at the speed that plane flies level at that throttle with that
+// engine step (core/engine_listen.hpp level_speed_u_s: the game's rule, so no dive's overrun), and
+// through its spec's high-cut times sound.engine_highcut (decided 50).
 // It follows the Master, Effects and Music volumes, the type volumes (#407: a sound plays at its
 // recipe's type's, as in the game; the panel says which) and Quiet in Background (main.cpp sends
 // them to the audio every frame they change, board open or not), and plays even with Mute on
-// ("MUTED IN GAME" shows).
+// ("MUTED IN GAME" shows). `rules` are the game's (the tuning's), for a plane's flight.
 //
 // `audio` is null in a shot (--sound-board --shot): it only draws.
 class SoundBoard {
@@ -59,12 +68,14 @@ class SoundBoard {
     // Enter or Space, Esc), else the key itself (F, M, Q, E, C). True for Back (Esc): close the
     // board.
     bool key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audio,
-             const SoundLibrary& library, const SoundParams& p);
-    // Each frame: the fly-by and the play clock, and a recipe that has just changed (a loop
-    // playing starts again with it).
-    void update(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p);
+             const SoundLibrary& library, const SoundParams& p, const Rules& rules);
+    // Each frame: the fly-by and the play clock, the model's revs following the throttle (`revs`,
+    // the tuning's), and a recipe or spec that has just changed (a loop playing starts again with
+    // it, once the audio has it: Audio::has_version).
+    void update(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p,
+                const Rules& rules, const RevsParams& revs);
     void draw(SDL_Renderer* r, const SoundLibrary& library, const Settings& s, bool has_audio,
-              const SoundParams& p, int view_w, int view_h) const;
+              const SoundParams& p, const Rules& rules, int view_w, int view_h) const;
 
   private:
     [[nodiscard]] int rows(const SoundLibrary& library) const noexcept;
@@ -73,17 +84,30 @@ class SoundBoard {
     [[nodiscard]] std::vector<const EngineEntry*> users(const SoundLibrary& library) const;
     // The engine it plays as: nullptr as written.
     [[nodiscard]] const EngineEntry* as_plane(const SoundLibrary& library) const;
-    [[nodiscard]] VoiceParams heard(const SoundLibrary& library, const SoundParams& p) const;
-    void start(Audio* audio, const SoundLibrary& library, const SoundParams& p, bool fly);
+    [[nodiscard]] VoiceParams heard(const SoundLibrary& library, const SoundParams& p,
+                                    const Rules& rules) const;
+    // As a plane on the model: what its revs follow at the throttle.
+    [[nodiscard]] RevsInput revs_in(const SoundLibrary& library) const;
+    void start(Audio* audio, const SoundLibrary& library, const SoundParams& p, const Rules& rules,
+               bool fly);
     void stop(Audio* audio);
+    // The board's clock in the world's ticks (kTicksPerSecond), for the revs.
+    [[nodiscard]] std::uint32_t ticks() const noexcept;
 
     int row_ = 0;            // the picked row: the sounds, then the tunes
     std::string row_name_;   // its name, kept as the list changes
     std::uint64_t seen_ = 0; // the library's version last looked at
-    Voice voice_;            // what plays
+    // A loop playing when the library changed: started again once the audio has that library.
+    bool restart_ = false;
+    Voice voice_; // what plays
     bool playing_ = false;
     bool loop_ = false;
-    bool model_ = false;    // what plays is the engine model (#419), not the recipe
+    // What plays is the engine model (#419): its revs (core/engine_revs.hpp) follow the throttle
+    // by the board's own clock in the world's ticks, as the game's do, started on their aim.
+    bool model_ = false;
+    EngineRevs revs_;
+    double clock_s_ = 0.0;
+    RevsParams revs_params_;
     float played_s_ = 0.0f; // since it started
     float length_s_ = 0.0f; // a one-shot's, at its pitch
     bool fly_ = false;      // flying past

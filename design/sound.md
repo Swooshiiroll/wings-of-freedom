@@ -54,7 +54,10 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   that share an engine sound alike and an engine fit that changes the engine changes the sound.
   The families, which plane and step uses each, and the research behind them are in
   `design/sound_engines.md`.
-  - **Being redone** (owner, 2026-12-20): an engine model per engine family, `design/sound_engine_model.md`.
+  - **Being redone** (owner, 2026-12-20): an engine model per engine family,
+    `design/sound_engine_model.md`. A family with a good engine spec plays the model in flight and
+    on the board (#419, build plan C: six so far, `assets/sound/engines/`); the others, and the
+    jet, play their recipes as below.
   - **Finding an engine's recipe** (`core/engine_sound.hpp`): a plane and its engine step (its
     `Outfit`'s ENGINE level) give an `EngineSound`: the step's real engine, its family, its rated
     rpm, its prop's blades and reduction, and how many engines the plane has. A step the table
@@ -86,9 +89,12 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   - **The prop:** a recipe's prop voice (`prop`) plays the plane's own blade-pass (blades x
     reduction x rated rpm / 60), so a prop-only fit is heard (owner).
   - **Twins** (every plane with 2 engines: the Heyford, Blenheim, Bf 110, Beaufighter, P-38,
-    Mosquito, B-10, B-6, He 111, Do 23 and F-22) play their recipe twice, the second engine
-    `sound.twin_detune` faster (0.4%), so the two beat as real twins do (owner), mixed at 0.707
-    each so the pair is as loud as one.
+    Mosquito, B-10, B-6, He 111, Do 23 and F-22) play two engines, the second
+    `sound.twin_detune` faster (0.4%), so the two beat as real twins do (owner). On a recipe the
+    recipe plays twice, mixed at 0.707 each so the pair is as loud as one; on the engine model each
+    engine is its own model and the two add as in air, with no twin gain
+    (`design/sound_engine_model.md`, Headroom: your own twin under full scale up to a gain of about
+    1.5, so not at the own-engine keys' most).
   - **Damage:** it coughs when damaged and goes silent when it stops.
 - **Explosions and bombs, flak bursts, and hits** on planes.
 - **Cockpit and menus:** which warnings and lamps get sounds is an open question, since period
@@ -304,6 +310,12 @@ clean ones barely touched.
   once (`worth_sending`) and its synth glides the cutoff there over 10 ms (480 samples), with no
   restart. The board sets what it plays again when the tuning reloads. Each engine's own cutoff
   lives in its recipe, live-reloaded and overridable from `custom/sound/`.
+- **On the engine model** (#419, decided 50): the same key, by the same rule. A family's engine
+  spec plays through its own `highcut` line (not its recipe's) times `sound.engine_highcut`, held
+  to 10 Hz-20,000 Hz, two low-passes in a row, gliding over 480 samples when the key moves (each
+  engine's `EngineInputs::highcut`, sent once when it changes); a spec with no `highcut` line cuts
+  nothing whatever the key, as a recipe with none. None of the six shipped specs has one yet, so
+  the key leaves the model's families as they are for now.
 - **Under the muffles:** the canopy's and the open cockpit's (the outside's, and your engine's own
   in SIMULATION), the board's M and damage's (#410) are the mixer's, after the synth: they stack
   on the high-cut as they are, in both Sound Modes. Only the mixer's muffles stack with each other
@@ -458,8 +470,20 @@ every build has it.
     the recipe at (`MERLIN 66: 3000 RPM X1.00`), and its prop (`4 BLADES X 0.477: 95.4 HZ`; a
     direct drive `1 (DIRECT)`; `, TWIN` for a twin; the jet `NO PROP`), and plays with that
     plane's factor, prop and twin. The throttle line reads the rpm it's at (`THROTTLE 50%:
-    1750 RPM`), the jet's its spool (`SPOOL 80%`). A loop playing restarts as the new plane; a
-    fly-by changes as it goes. Picking another sound goes back to as written.
+    1750 RPM`), the jet's its spool (`SPOOL 80%`). A loop playing restarts as the new plane, and so
+    does a fly-by (it flies past again from the start: the plane may change between the model and
+    the recipe). Picking another sound goes back to as written.
+  - **On the engine model** (#419, build plan C): as a plane whose family has a good engine spec,
+    Enter and F play the model on that plane's row instead of the recipe, and the line under the
+    plane says so: `ENGINE MODEL: MERLIN-2STAGE` (`(CUSTOM)` for a `custom/sound/engines/` spec,
+    `, SHROUDS` for the Mosquito's); else `RECIPE: ITS SPEC HAS MISTAKES` or `RECIPE: NO ENGINE
+    SPEC YET`, and the recipe plays. On the model the engine line has no factor (`MERLIN 66: 3000
+    RPM`: the model plays the rpm itself) and it plays as heard in flight (decided 49): its rpm from
+    its spec's idle to rated with the throttle, following it over about a second as the game's revs
+    do (`revs.*`), at the speed that plane and step fly level at that throttle (the game's flight
+    model, `level_speed_u_s`: no dive, so no dive's afterfire). The throttle line reads where the
+    revs head and that speed (`THROTTLE 100%: 3000 RPM AT 407 MPH`, a Spitfire IX at step 1).
+    The waveform is still the recipe's preview.
   - **Sound Mode as a plane** (#407, Sound Mode): C (the pad's RT) switches the preview between
     ARCADE and SIMULATION. It starts in ARCADE, always, never in the game's Sound Mode (owner,
     2026-12-19; `--board-mode` below opens it in SIMULATION for a shot), and keeps its mode as the
@@ -484,8 +508,13 @@ every build has it.
   - **An engine's high-cut** (Engine high-cut): every engine plays through its recipe's, times
     `sound.engine_highcut`, as written and as a plane, Enter and F alike, under every muffle. The
     panel says where it is, under the throttle (`HIGH CUT 5500 HZ`; with the key moved,
-    `HIGH CUT 5500 HZ X0.50: 2750 HZ`). A tuning reload sets what plays anew, so a changed key is
-    heard on a loop already playing.
+    `HIGH CUT 5500 HZ X0.50: 2750 HZ`). On the engine model it's its spec's, by the same rule
+    (decided 50): `HIGH CUT 6000 HZ (ITS SPEC)`, `HIGH CUT 6000 HZ X0.50: 3000 HZ`, or `NO HIGH
+    CUT (ITS SPEC)` for a spec without one (nothing cut, whatever the key). A tuning reload sets
+    what plays anew, so a changed key is heard on a loop already playing.
+  - **A changed recipe or spec** (read again as it's saved) starts a loop playing again with it,
+    once the audio has the new sounds (a new bank can wait while old ones are still out), so it
+    never starts on the old.
   - **`--board-mode arcade|simulation`** (with `--board-as`) opens it in that mode, for a shot:
     `--sound-board --board-sound engine-merlin-2stage --board-as spitfire9:1 --board-mode
     simulation --shot out/board.png`. Without `--board-as` it's a usage error (exit code 2).
@@ -693,7 +722,8 @@ voice sine                   # a turbo: rises faster than the crank
   skipped, so the older sounds play bit for bit as before.
 - **A twin** (`EngineTune::engines` 2) plays each voice twice, the second at the rpm share x
   (1 + `sound.twin_detune`), the pair mixed at 0.707 each. The second engine's bark and rough
-  levels run on their own.
+  levels run on their own. (A recipe's twin; on the engine model a twin's two models add with no
+  twin gain, `design/sound_engine_model.md`.)
 - **Integer-only, as the rest:** the powers are `pow_q16` (a log2 and exp2 in fixed point, to
   1/65536), the roughness is the synth's own noise, seeded per voice. The rpm share glides over
   10 ms, like the pitch. The audio thread still allocates nothing: a voice holds room for 16

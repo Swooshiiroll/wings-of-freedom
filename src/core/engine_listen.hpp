@@ -8,7 +8,9 @@
 #include "core/body.hpp"
 #include "core/engine_revs.hpp"
 #include "core/engine_sound.hpp"
+#include "core/flight.hpp"
 #include "core/mixer.hpp"
+#include "core/planes.hpp"
 #include "core/sound_recipe.hpp"
 #include "core/sound_space.hpp"
 #include "core/view_xf.hpp"
@@ -79,9 +81,6 @@ struct Listener {
 // (design/planes.md, Height). A plane that isn't flying is still.
 [[nodiscard]] SoundPoint body_point(const Body& b, const SoundParams& p) noexcept;
 
-// Whether a plane's engine is heard: engine_running (core/engine_revs.hpp), flying (not crashed,
-// landed or gone) with its engine running, the tachometer's rule too.
-
 // Where the listener hears from (design/sound.md, Engines in flight):
 // - Cockpit: the view follows your own plane, and it flies, not going down (in_the_fight). Its
 //   engine is the bed while it runs (engine_running); stopped (out of fuel, shot out or burnt out,
@@ -140,12 +139,41 @@ struct EngineRecipes {
 // its voice is let go.
 inline constexpr float kSpunDown = 0.01f;
 
+// The speed a plane settles at with a throttle (0..1), u/s, by the flight model's own thrust and
+// drag (core/flight.hpp: `a` and `f` as it flies, core/world.hpp aero_now): level, at the faster
+// speed where the two balance, where the throttle can hold it above the stall's margin
+// (stall_u_s + stall_margin_u_s, wings level); else that margin's speed, which the nose eases
+// down to hold (sink_pitch_deg). Full throttle levels off at the plane's top speed
+// (max_level_u_s). "Faster than level flight" (decided 47) is faster than this.
+[[nodiscard]] float level_speed_u_s(const Aero& a, const FlightParams& f, float throttle) noexcept;
+
+// A dive's afterfire (decided 47): pops keep coming while the throttle is back and the plane flies
+// faster than level flight at that throttle, more of each bringing more. Start values, set by ear
+// (decided 32; design/sound_engine_model.md, Generic families as built):
+// - the throttle is back below kOverrunThrottle, all the way at a closed throttle;
+// - the dive counts from kOverrunFrom of the plane's top speed (max_level_u_s) over its level
+//   speed at that throttle, all the way at its dive limit (dive_limit_u_s).
+inline constexpr float kOverrunThrottle = 0.3f;
+inline constexpr float kOverrunFrom = 0.05f;
+// The overrun (EngineInputs::overrun, 0..1) at `throttle` and `speed_u_s`, for a plane whose level
+// speed at that throttle is `level_u_s` (level_speed_u_s): the throttle's share times the dive's,
+// so 0 in level flight at any throttle and at any speed from kOverrunThrottle up.
+[[nodiscard]] float overrun_of(float throttle, float speed_u_s, float level_u_s,
+                               const FlightParams& f) noexcept;
+// A plane's overrun as it flies now: its own rules (plane_of), its engine's power as damaged
+// (aero_now), its throttle and airspeed. 0 for a plane not flying.
+[[nodiscard]] float body_overrun(const Body& b, const Rules& rules) noexcept;
+
+// An airspeed (u/s) as the engine model takes it (EngineInputs::airspeed): m/s at the game's scale.
+[[nodiscard]] std::int32_t airspeed_m_s(float speed_u_s, const PlaneScale& s) noexcept;
+
 // A plane's engines as the engine model takes them (build plan C; core/engine_model.hpp,
 // EngineInputs), the left or only one first: each one's rpm its revs (`revs`, followed from `in`)
 // times its row's rated rpm (a twin's right engine twin_detune higher, decided 19; 0 once a
 // stopped one has spun down, kSpunDown), its load the throttle while it runs (engine_load), firing
-// while it runs (a dead engine fires nothing, note 7), and the plane's airspeed (m/s, its prop
-// tips'; 0 once it has stopped flying). No overrun yet: a dive's afterfire waits for its rule.
+// while it runs (a dead engine fires nothing, note 7), the plane's airspeed (m/s, its prop tips';
+// 0 once it has stopped flying), a running engine's overrun (body_overrun: a dive's afterfire,
+// decided 47) and the tuning's high-cut scale (sound.engine_highcut, decided 50).
 [[nodiscard]] std::array<EngineInputs, 2> model_inputs(const Body& b, const EngineSound& e,
                                                        const EngineRevs& revs, const RevsInput& in,
                                                        const Rules& rules,
@@ -173,8 +201,9 @@ inline constexpr float kSpunDown = 0.01f;
 
 // Whether a voice's settings have moved enough from those last sent to send them again (the gain,
 // pan, pitch, rpm and muffle by the steps above; the engine's tune at any change; an engine-model
-// voice's inputs: each engine's rpm by kPitchStep, its load by kLoadStep, its airspeed by 2 m/s,
-// its firing at any change).
+// voice's inputs: each engine's rpm by kPitchStep, its load and overrun by kLoadStep (an overrun
+// coming or ending at any change, so a dive's pops stop when it does), its airspeed by 2 m/s, its
+// firing and high-cut scale at any change).
 inline constexpr std::int32_t kLoadStep = 655; // Q16: 1%
 [[nodiscard]] bool worth_sending(const VoiceParams& sent, const VoiceParams& now) noexcept;
 
@@ -248,6 +277,11 @@ class EngineListen {
               std::uint32_t tick = 0, const RevsParams& revs = {});
     // No flight (the title, the hangar): every voice stops.
     void stop_all(std::vector<EngineAction>& out);
+    // A Start the front end couldn't carry out (no voice came of it: game/audio's start_engine
+    // before its bank has the family's build, or every handle out): `slot` is let go with no Stop,
+    // so the next plan starts it again if its plane is still heard. A heard engine is never left
+    // silent for good.
+    void forget(int slot) noexcept;
 
     [[nodiscard]] std::span<const Voice> voices() const noexcept { return voices_; }
 

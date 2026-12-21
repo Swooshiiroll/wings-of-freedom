@@ -1065,3 +1065,34 @@ TEST_CASE(
     (void)mix(held, kMixChunk);
     CHECK(held.engines_playing() == 0);
 }
+
+TEST_CASE("An engine-model voice that can't have a voice ends nothing: one fading out plays on") {
+    const EngineBuild build = engine_build();
+    // Every engine on the music's voices, the effects' one voice taken by something louder.
+    Mixer m(1, kEngineModelVoices);
+    PlayOptions music;
+    music.bus = Bus::Music;
+    std::vector<VoiceId> ids;
+    for (int i = 0; i < kEngineModelVoices; ++i) {
+        ids.push_back(m.play_engine(build, kRow, 1, {static_cast<std::uint32_t>(i), 0u},
+                                    engine_at(3000, 1.0), music));
+        REQUIRE(ids.back().valid());
+    }
+    const Recipe loop = recipe_of("sound 1\nloop\nlength 1\nvoice sine\npitch 500\n");
+    REQUIRE(m.play_continuous(loop, at(2.0f)).valid());
+    (void)mix(m, kModelAttack); // faded in
+    m.stop(ids[5]);             // fading out: its engines could be given up
+    (void)mix(m, kMixChunk);
+    REQUIRE(m.playing(ids[5]));
+    // A quieter engine on the effects: no voice for it, so no engines are taken either.
+    VoiceParams quiet = engine_at(3000, 1.0);
+    quiet.gain = 0.5f;
+    CHECK_FALSE(m.play_engine(build, kRow, 1, {99u, 0u}, quiet).valid());
+    CHECK(m.playing(ids[5]));
+    CHECK(m.engines_playing() == kEngineModelVoices);
+    // On the music's, where the fading one is the quietest, it takes that one's voice and engines.
+    const VoiceId next = m.play_engine(build, kRow, 1, {99u, 0u}, quiet, music);
+    CHECK(next.valid());
+    CHECK_FALSE(m.playing(ids[5]));
+    CHECK(m.engines_playing() == kEngineModelVoices);
+}

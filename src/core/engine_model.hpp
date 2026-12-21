@@ -24,7 +24,8 @@ namespace wof {
 //   Mosquito's flame-damping shrouds, decided 44) -> + the supercharger's whine
 //   (only with a vane count, which no spec gives: decided 38) and a cooling fan's hum (each silent
 //   as the crank stops, and faded out between 16 and 20 kHz) -> + the prop (blade-pass harmonics
-//   from its helical tip Mach, and its blades' noise) -> one sample
+//   from its helical tip Mach, and its blades' noise) -> (the spec's high-cut, times the tuning's
+//   sound.engine_highcut as a recipe's: decided 50) -> one sample
 //
 // Integer maths only (Q16, the synth's sine table, xorshift noise, two-pole filters), so a spec and
 // its inputs give the same samples on every compiler; tests/test_engine_model.cpp pins them with
@@ -62,14 +63,22 @@ struct EngineRow {
 // shared rpm model's rpm and load (core/engine_revs.hpp, build plan C), and what the afterfire and
 // the prop's tips need. Set any time; the model glides to them over a control block or so.
 struct EngineInputs {
-    std::int32_t rpm = 0;      // the crank's rpm, Q16 (0: stopped, no firing)
-    std::int32_t load = 0;     // how hard it works, Q16 0..1: closed throttle 0, full boost 1
-    std::int32_t overrun = 0;  // Q16 0..1: the prop turning the engine, throttle back in a dive
+    std::int32_t rpm = 0;  // the crank's rpm, Q16 (0: stopped, no firing)
+    std::int32_t load = 0; // how hard it works, Q16 0..1: closed throttle 0, full boost 1
+    // Q16 0..1: the prop turning the engine, throttle back in a dive (decided 47,
+    // core/engine_listen.hpp overrun_of): afterfire pops at its share of the spec's rate, at any
+    // rpm it turns at (a closed throttle's idle too), as long as it lasts.
+    std::int32_t overrun = 0;
     std::int32_t airspeed = 0; // m/s: the prop tips' forward speed (helical tip Mach)
     // Whether its cylinders fire: an engine that has stopped (out of fuel, shot out, switched off)
     // still turns while its revs spin down, its prop and fan heard, but nothing fires and nothing
     // pops (the review of build plan B, note 7).
     bool firing = true;
+    // The spec's `highcut` times this (Q16, kMinHighcutScale..kMaxHighcutScale): the tuning's
+    // sound.engine_highcut (decided 50), as a recipe's high-cut (core/synth.hpp,
+    // EngineTune::highcut), gliding there over kGlideSamples. A spec with no `highcut` line cuts
+    // nothing, as a recipe without one.
+    std::int32_t highcut = kUnity;
 
     friend constexpr bool operator==(const EngineInputs&, const EngineInputs&) = default;
 };
@@ -233,6 +242,8 @@ class EngineModel {
     };
 
     void begin(std::uint32_t seed, const EngineInputs& in) noexcept;
+    // The high-cut's cutoff (milli-Hz) at a scale (Q16): the spec's times it.
+    [[nodiscard]] std::int32_t highcut_at(std::int64_t scale) const noexcept;
     void control() noexcept;
     void build_pulse() noexcept;
     void build_prop() noexcept;
@@ -298,6 +309,9 @@ class EngineModel {
     std::int64_t prop_air_ = -1;
     std::int64_t blade_noise_amp_ = 0;
     Resonator blade_noise_;
+    // The high-cut (the spec's `highcut`; none: nothing cut): two low-passes in a row at it times
+    // the input's scale, which glides.
+    Glide highcut_scale_;
     std::array<Svf, 2> cut_{};
 };
 

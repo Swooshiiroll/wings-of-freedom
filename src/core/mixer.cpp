@@ -209,36 +209,38 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
     }
 }
 
-VoiceId Mixer::start_slot(bool continuous, const VoiceParams& params,
-                          const PlayOptions& how) noexcept {
+Mixer::Slot* Mixer::pick_slot(const VoiceParams& params, const PlayOptions& how) noexcept {
     // Each bus picks from its own voices: the effects' first, then the music's.
     const auto from = static_cast<std::size_t>(how.bus == Bus::Effects ? 0 : effects_cap_);
     const auto to =
         how.bus == Bus::Effects ? static_cast<std::size_t>(effects_cap_) : slots_.size();
     const std::int64_t mine = to_q16(params.gain, 0.0f, 2.0f);
-    Slot* pick = nullptr;
     for (std::size_t i = from; i < to; ++i) {
         if (!slots_[i].active) {
-            pick = &slots_[i];
-            break;
+            return &slots_[i];
         }
     }
+    // Every voice is busy: the quietest goes (one fading out first), the oldest of equals; unless
+    // the new one would be the quietest.
+    Slot* pick = nullptr;
+    std::int64_t quietest = 0;
+    for (std::size_t i = from; i < to; ++i) {
+        Slot& s = slots_[i];
+        const std::int64_t a = s.stopping ? 0 : s.gain;
+        if (pick == nullptr || a < quietest ||
+            (a == quietest && static_cast<std::int32_t>(s.serial - pick->serial) < 0)) {
+            pick = &s;
+            quietest = a;
+        }
+    }
+    return mine < quietest ? nullptr : pick;
+}
+
+VoiceId Mixer::start_slot(bool continuous, const VoiceParams& params,
+                          const PlayOptions& how) noexcept {
+    Slot* pick = pick_slot(params, how);
     if (pick == nullptr) {
-        // Every voice is busy: the quietest goes (one fading out first), the oldest of equals;
-        // unless the new one would be the quietest.
-        std::int64_t quietest = 0;
-        for (std::size_t i = from; i < to; ++i) {
-            Slot& s = slots_[i];
-            const std::int64_t a = s.stopping ? 0 : s.gain;
-            if (pick == nullptr || a < quietest ||
-                (a == quietest && static_cast<std::int32_t>(s.serial - pick->serial) < 0)) {
-                pick = &s;
-                quietest = a;
-            }
-        }
-        if (mine < quietest) {
-            return {};
-        }
+        return {};
     }
     end(*pick); // its engines back, if it had any
     *pick = Slot{};
@@ -285,6 +287,10 @@ VoiceId Mixer::play_continuous(const Recipe& recipe, const VoiceParams& params,
 VoiceId Mixer::play_engine(const EngineBuild& build, const EngineRow& row, int engines,
                            const std::array<std::uint32_t, 2>& seeds, const VoiceParams& params,
                            const PlayOptions& how) noexcept {
+    // A voice for it first: none (its bus full of louder voices), and nothing is ended for it.
+    if (pick_slot(params, how) == nullptr) {
+        return {};
+    }
     // Its engines from the pool; all in use, one fading out gives its own up.
     auto spare =
         std::find_if(runs_.begin(), runs_.end(), [](const EngineRun& r) { return !r.used; });

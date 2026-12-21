@@ -20,7 +20,9 @@ constexpr std::int64_t kBlocksPerSecondX2 = 375;       // 48,000 / 256 = 187.5, 
 // How loud each part is before the engine's own level: start values, fitted to the Merlin 66
 // against N1's run-up (design/sound_engine_model.md, Validation) and then tuned by ear.
 // The whole engine, Q16: 15,500 until the review of build plan B, 1 dB down since for headroom
-// (each engine's peaks at -7 dBFS or under, so a twin's two together stay under full scale).
+// (each engine's peaks at -7 dBFS or under, so a twin's two together stay under full scale here,
+// at the model's output; the mixer's own-engine gain above about 1.5 can take them past it:
+// design/sound_engine_model.md, Headroom).
 constexpr std::int64_t kEngineGain = 13'815;
 constexpr std::int64_t kPropGain = 2'250;       // the prop's harmonics, sample units at Q16 1
 constexpr std::int64_t kBladeNoiseGain = 1'400; // its blades' noise
@@ -358,10 +360,18 @@ void EngineModel::begin(std::uint32_t seed, const EngineInputs& in) noexcept {
     prop_air_ = -1;
     blade_noise_amp_ = 0;
     blade_noise_.clear();
+    highcut_scale_.jump(std::clamp(in.highcut, kMinHighcutScale, kMaxHighcutScale));
     for (Svf& c : cut_) {
-        c.set_cutoff(b_.highcut_mhz > 0 ? b_.highcut_mhz : kMaxCutoffMhz);
+        c.set_cutoff(b_.highcut_mhz > 0 ? highcut_at(highcut_scale_.value()) : kMaxCutoffMhz);
         c.settle(0);
     }
+}
+
+std::int32_t EngineModel::highcut_at(std::int64_t scale) const noexcept {
+    // A recipe's rule (core/synth.cpp, ContinuousVoice): its cutoff times the scale, from 10 Hz to
+    // 20 kHz.
+    return static_cast<std::int32_t>(std::clamp<std::int64_t>(
+        (std::int64_t{b_.highcut_mhz} * scale) >> 16, kMinCutoffMhz, kMaxCutoffMhz));
 }
 
 void engine_pulse(const EngineBuild& build, std::int64_t rpm_q16, std::int64_t load,
@@ -556,10 +566,17 @@ void EngineModel::control() noexcept {
     const std::int64_t rpm_now = (rpm_ * (kUnity + wander_now_)) >> 16;
     inc_to_ = (rpm_now * kUnity) / 5'760'000;
     // The pulse's shape, again once the rpm has moved 3% or the load a sixteenth (kept as it is if
-    // that comes to the same shape: below the table's fill point, every time).
-    if (pulse_rpm_ < 0 || std::abs(rpm_ - pulse_rpm_) * 100 > 3 * pulse_rpm_ ||
-        std::abs(load_ - pulse_load_) > kUnity / 16) {
+    // that comes to the same shape: below the table's fill point, every time). Not while nothing
+    // fires (an engine spinning down): no new pulse needs it, and the last ones ring out on the
+    // table they began on.
+    if (target_.firing && (pulse_rpm_ < 0 || std::abs(rpm_ - pulse_rpm_) * 100 > 3 * pulse_rpm_ ||
+                           std::abs(load_ - pulse_load_) > kUnity / 16)) {
         build_pulse();
+    }
+    // The high-cut's scale: a new one glides there.
+    if (const std::int32_t scale = std::clamp(target_.highcut, kMinHighcutScale, kMaxHighcutScale);
+        scale != highcut_scale_.to) {
+        highcut_scale_.set(scale);
     }
     // The prop's harmonics, again when what they come from has moved.
     if (rpm_ != prop_rpm_ || load_ != prop_load_ || target_.airspeed != prop_air_) {
@@ -598,26 +615,28 @@ void EngineModel::control() noexcept {
     }
     // Afterfire: a chop starts its time (the load falling 0.35 below where it was, that memory
     // sinking 0.7 a second, so a quick chop counts and a slow throttling back doesn't); a dive
-    // with the throttle back (overrun) keeps it going. Not near idle.
+    // with the throttle back (overrun) keeps it going.
     const std::int64_t rpm_whole = rpm_ >> 16;
     load_hold_ = std::max(load_, load_hold_ - kUnity * 7 / 1875);
     if (load_hold_ - load_ >= kUnity * 35 / 100 && rpm_whole * 10 >= b_.idle_rpm * 13) {
         after_left_ = b_.afterfire_ms * 3 / 16;
         load_hold_ = load_;
     }
-    // At its rate for the first half of its time after a chop, fading to nothing over the rest.
+    // At its rate for the first half of its time after a chop, fading to nothing over the rest,
+    // not near idle; a dive's (overrun, decided 47) at its share of the rate at any rpm, a closed
+    // throttle's idle too (the revs follow the throttle, decided 30, so a dive with it shut turns
+    // at idle).
     const std::int64_t lasting = std::min<std::int64_t>(
         kUnity, 2 * std::int64_t{after_left_} * kUnity / std::max(1, b_.afterfire_ms * 3 / 16));
-    const std::int64_t intensity =
-        std::max<std::int64_t>(lasting, std::clamp(target_.overrun, 0, kUnity));
+    const std::int64_t intensity = std::max<std::int64_t>(rpm_whole > b_.idle_rpm ? lasting : 0,
+                                                          std::clamp(target_.overrun, 0, kUnity));
     after_left_ = std::max(0, after_left_ - 1);
     // A stopped engine has nothing left to pop: any due are let go.
     if (!target_.firing) {
         after_left_ = 0;
         pop_count_ = 0;
     }
-    if (b_.afterfire > 0 && target_.firing && intensity > 0 && rpm_whole > b_.idle_rpm &&
-        pop_count_ == 0) {
+    if (b_.afterfire > 0 && target_.firing && intensity > 0 && rpm_ > 0 && pop_count_ == 0) {
         const std::int64_t chance =
             (std::int64_t{b_.afterfire_mhz} * kEngineBlock * kUnity / 48'000'000 * intensity) >> 16;
         if (next_random() < chance) {
@@ -792,6 +811,11 @@ std::int32_t EngineModel::sample() noexcept {
     }
     out = (out * kEngineGain) >> 16;
     if (b_.highcut_mhz > 0) {
+        // The high-cut, at the spec's cutoff times the tuning's scale as it glides (decided 50).
+        if (const std::int32_t c = highcut_at(highcut_scale_.next()); c != cut_[0].cutoff()) {
+            cut_[0].set_cutoff(c);
+            cut_[1].set_cutoff(c);
+        }
         const auto o =
             static_cast<std::int32_t>(std::clamp<std::int64_t>(out, -(1 << 24), 1 << 24));
         out = cut_[1].low(cut_[0].low(o));
