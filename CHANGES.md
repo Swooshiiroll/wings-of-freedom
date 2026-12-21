@@ -8,6 +8,16 @@ changes the game adds a line under Unreleased.
 
 - Sound is on its way: Options > Audio now opens, with Master, Effects and Music volumes, Mute, and Quiet in Background (silent while you're in another window). Test builds also have a Sound Board there to try the first test sounds; the game's own sounds come next.
 
+## [0.1.1-2] - 2026-12-20
+
+- An upgrade you buy in the Hangar or the base's shop is fitted to your plane at once, with no extra press to put it on.
+- The bars that show you're level with an enemy are now red instead of gold, and thicker and a little wider, so they stand out against the land.
+- The height markers beside other planes now show on every plane in view, not just those in range of your guns.
+
+## [0.1.1-1] - 2026-12-19
+
+- With a pad, the RUNWAY CLOSED warning that pops up as you head back to base now shows your pad's SOS button, in place of a broken box.
+
 ## [0.1.1] - 2026-12-19
 
 - Controllers have a Stick layout option (Options > Controls > Controller): Twin stick turns and throttles on the left stick and dives and climbs on the right, so you can turn hard and dive at the same time. Classic, the old layout, stays the default.

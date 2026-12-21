@@ -68,8 +68,8 @@ The details for v0.1 are in `flight.md`.
   - **Strict:** you must match its height closely.
   - **Auto-aim in height:** shots angle up or down toward a target ahead of you.
 - **You judge other planes' heights by their shadows,** and by the Targeting Aid's **height
-  chevrons** (#394, owner 2026-12-18): they slide up and down each nearby plane's sides to mark
-  where you are against it, and turn into gold bars when you're level enough to hit it.
+  chevrons** (#394, owner 2026-12-18): they slide up and down every plane's sides (#418) to mark
+  where you are against it, and turn into red bars when you're level with it, at any range.
 - **Bombs fall** from your height and speed. The **impact marker** (a white ring where the bomb
   would land) is an **upgrade**; without it, you aim by your shadow.
 
