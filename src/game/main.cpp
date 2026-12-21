@@ -111,7 +111,9 @@
 //     --sound-sheet DIR  developer tool: render every recipe in assets/sound/ (custom/sound/
 //                     overrides) into DIR as NAME.wav (48 kHz mono 16-bit; a loop its length's
 //                     preview) and NAME.png (waveform and spectrum), with numbers.txt (length,
-//                     peak, RMS, pitch for each) and exit; needs no window and plays nothing
+//                     peak, RMS, pitch for each) and exit; needs no window and plays nothing. It
+//                     also renders the engine model's specs (model-*.wav) and the gun model's
+//                     five guns and five fits (gun-*.wav, #408), with their measures and guards
 //     --ref-sheet DIR developer tool: picture every *.wav in DIR (48 kHz mono 16-bit, a real
 //                     recording to match a recipe against) as NAME.png like the sound sheet's,
 //                     with numbers.txt, and exit; --ref-from S and --ref-len S picture a stretch
@@ -232,6 +234,7 @@
 #include "game/game_dir.hpp"
 #include "game/gamepad.hpp"
 #include "game/ground_view.hpp"
+#include "game/gun_sheet.hpp"
 #include "game/hangar_view.hpp"
 #include "game/menu_view.hpp"
 #include "game/mp_view.hpp"
@@ -1249,9 +1252,10 @@ int save_crash_sheet(const char* out_path) {
 
 // --sound-sheet: renders every recipe beside the game (assets/sound/, custom/sound/ taking a
 // name's place) into `dir`: NAME.wav, NAME.png (its waveform and spectrum) and numbers.txt, a line
-// for each (core/sound_sheet.hpp), then the engine model's renders (game/engine_sheet.hpp, #419).
-// Plays nothing. A recipe or engine spec with mistakes is listed by line and left out. 0 if every
-// recipe and spec was good and every file saved, as the process's exit code.
+// for each (core/sound_sheet.hpp), then the engine model's renders (game/engine_sheet.hpp, #419)
+// and the gun model's (game/gun_sheet.hpp, #408). Plays nothing. A recipe, engine spec or gun spec
+// with mistakes is listed by line and left out. 0 if every recipe and spec was good, the gun
+// guards held and every file saved, as the process's exit code.
 int save_sound_sheet(const char* dir) {
     const char* base = SDL_GetBasePath();
     game::SoundLibrary library(base != nullptr ? base : "");
@@ -1309,6 +1313,10 @@ int save_sound_sheet(const char* dir) {
     // The engine model's renders (#419, step 2): the Merlins' specs at idle, cruise, full, N1's
     // run-up and a chop.
     if (game::save_engine_models(base != nullptr ? base : "", folder, numbers) != 0) {
+        result = 1;
+    }
+    // The gun model's renders (#408, build plan A): the five named guns and five fits.
+    if (game::save_gun_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
     const std::string numbers_path = folder + "numbers.txt";

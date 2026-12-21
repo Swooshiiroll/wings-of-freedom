@@ -32,6 +32,8 @@ add_library(wof_core STATIC
   fit_text.cpp
   fitting.cpp
   fixed_step.cpp
+  gun_model.cpp
+  gun_spec.cpp
   flak.cpp
   flight.cpp
   game_rules.cpp
