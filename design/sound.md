@@ -450,7 +450,9 @@ every build has it.
     Options > Audio's SOUND BOARD opens it over whatever shows, and Esc goes back to the Audio
     page as it was. A network game carries on under it.
   - **The list:** the sounds (a custom one marked `*`, one with mistakes in red), then the
-    tunes. Until M1 the music list says there are none yet.
+    tunes. Until M1 the music list says there are none yet. Then the GUNS rows (#408): every gun
+    type by its id, amber where it plays its calibre's generic spec, red with none
+    (design/sound_guns.md, Build plan: B as built).
   - **The picked sound:** its waveform (a one-shot's whole, a loop's preview), or a bad recipe's
     mistakes by line in its place, silent until it's fixed.
   - **Keys** (the menus' own: the arrows or W/A/S/D, Enter or Space, Esc; a pad's d-pad, A and B):
@@ -462,8 +464,9 @@ every build has it.
     | F | X | Fly it past: from the left to the right over 6 s, 750 u each way, 40 u from you at its closest, at 250 u/s, with its pan, distance falloff and Doppler (`core/sound_space`, `fly_by_heard`) |
     | M | Y | Muffle what plays (the low-pass at its worst, 625 Hz by default), gliding on and off (How the engine runs, What glides) |
     | Left / Right | d-pad | A loop's throttle, in tens of percent: its rpm share (`engine_share`): a recipe sounds as written at full throttle, a piston at a sixth of its pitch at idle, the jet at its `idle` share |
-    | Q / E | LB / RB | An engine recipe: play it as the previous or next plane and step that uses it, then back to as written (#407) |
-    | C | RT | As a plane: its Sound Mode for the preview, ARCADE (where it starts) or SIMULATION, gliding as in flight: Enter's level and F's cockpit (#407; nothing as written; LT does nothing) |
+    | Q / E | LB / RB | An engine recipe: play it as the previous or next plane and step that uses it, then back to as written (#407). A GUNS row: the planes and steps that fire it, then alone (#408) |
+    | C | RT | As a plane: its Sound Mode for the preview, ARCADE (where it starts) or SIMULATION, gliding as in flight: Enter's level and F's cockpit (#407; nothing as written). On a GUNS row, the gun's preview (#408) |
+    | G (held) | LT (held) | A GUNS row (#408): fire that gun while it's held, alone or as the plane picked with Q and E, as yours in flight; let go, its last shots ring out |
     | Esc | B | Back |
 
   - **As plane** (#407): an engine family's recipe plays as written (`AS WRITTEN, AT 3000 RPM`,
@@ -537,9 +540,9 @@ every build has it.
       of Effects, as the game plays it (the board and the game share one audio, so it's the same
       mixer doing it). The panel says which, under the volumes: `TYPE: ENGINES, VOLUME 80`, or
       `TYPE: NONE, EFFECTS ALONE` for a sound with no `kind` line (the `test-*` sounds).
-    - **The drafts are typed already:** `draft-gun-burst` is `kind guns` and `draft-explosion`
-      `kind explosions`, ready for when #408 and #409 take their rows out of grey. Until then
-      they play at 100.
+    - **The draft is typed already:** `draft-explosion` is `kind explosions`, ready for when #409
+      takes its row out of grey; until then it plays at 100. (`draft-gun-burst` went at #408's
+      build step B: the guns play from their own model, design/sound_guns.md.)
   - **The agents** only ever save it with `--sound-board --shot FILE.png`, which opens no audio
     device.
 - **`--sound-sheet DIR`:** renders every sound and tune, each as a WAV, a waveform and spectrum

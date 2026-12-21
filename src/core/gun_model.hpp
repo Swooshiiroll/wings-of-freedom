@@ -11,9 +11,9 @@
 
 namespace wof {
 
-// The gun model (#408; design/sound_guns.md, The gun model and Many guns at once): a gun type's
-// shot tables, built at load from its real figures (core/gun_spec.hpp), and the player that sounds
-// a plane's guns from them, each real gun a barrel on its own clock.
+// The gun model (#408; design/sound_guns.md, The gun model): a gun type's shot tables, built at
+// load from its real figures (core/gun_spec.hpp), which the gun voice (core/gun_voice.hpp) sounds a
+// plane's guns from, each real gun a barrel on its own clock.
 //
 // The tables (build_gun_tables), each `variants` times (its own noise, +-1 dB):
 //   the report: its crack, the muzzle blast's Friedlander pulse, (1 - t/T) e^(-t/T) with T = 1 /
@@ -36,16 +36,6 @@ namespace wof {
 // Integer maths only (Q16
 // decays, the synth's sine table and Svf, xorshift noise), so a spec gives the same tables on
 // every compiler; tests/test_gun_model.cpp pins them with golden hashes.
-//
-// The player (GunPlayer) is the part of the gun voice that plays (design/sound_guns.md, The gun
-// voice: build plan B puts it in the mixer, with its budgets, Doppler and the shared body): up to
-// kMaxGunSlots slots, each a gun type's tables and its real guns, each gun a barrel firing on its
-// own clock while the trigger is held. Barrel 0 of each slot fires at exactly the game's rate; the
-// others are detuned (GunSoundParams::detune). The first barrel (slot 0's barrel 0) fires the
-// instant the trigger is pressed (decided 29); every other barrel starts up to start_ms late. Every
-// shot is jittered by the spec's `jitter` of its cycle. Each shot starts a playhead on one of the
-// type's variants, read to its end; past kMaxGunPlayheads the oldest is dropped. It allocates
-// nothing and takes no lock, so the audio thread can run it (src/game/CLAUDE.md).
 
 // The table mixes (design/sound_guns.md, The shot tables): close, the cockpit by installation
 // (cowl, hub or nose; wing; gunner), outside.
@@ -80,8 +70,8 @@ enum class GunLead : std::uint8_t { Crack, Thump };
 inline constexpr int kGunLeads = 2;
 [[nodiscard]] const char* lead_word(GunLead lead) noexcept; // "crack", "thump"
 
-// The gun sound's numbers (design/sound_guns.md: sound.gun_level_spread, gun_detune and
-// gun_start_ms; their tuning keys come with build plan B, where the game plays guns).
+// The gun sound's numbers (design/sound_guns.md; the tuning's sound.gun_* keys, core/gun_listen.hpp
+// gun_params_of): the tables' (lead, level_spread) and the gun voice's (the rest).
 struct GunSoundParams {
     // Thump-led (decided 37), or crack-led (decided 30).
     GunLead lead = GunLead::Thump;
@@ -89,10 +79,23 @@ struct GunSoundParams {
     // (and thumps) keep (Q16): half, so a 57 mm is 13 dB over a .303, not 26.
     std::int32_t level_spread = kUnity / 2;
     // A slot's other barrels run up to this share faster or slower than barrel 0 (Q16).
-    std::int32_t detune = kUnity / 50;
+    std::int32_t detune = 1311; // 0.02 (sound.gun_detune), to the nearest
     // Each barrel's first shot comes up to this late (ms), as real guns' solenoids and bolts don't
     // move as one.
     std::int32_t start_ms = 25;
+    // The voice's limiter (decided 35; design/sound_guns.md, The gun voice's limiter), all est.:
+    // the voice is driven drive_cdb (hundredths of a dB) into a look-ahead peak limiter that holds
+    // it under ceiling_cdb (dBFS), its gain coming down over attack_us (its look-ahead) and back up
+    // over release_ms (to 1/e).
+    std::int32_t drive_cdb = 900;
+    std::int32_t ceiling_cdb = -300;
+    std::int32_t attack_us = 1000;
+    std::int32_t release_ms = 40;
+    // The shared body (design/sound_guns.md, One voice per firing plane): the airframe's two
+    // resonances under your own guns' shots.
+    bool body = true;
+
+    friend constexpr bool operator==(const GunSoundParams&, const GunSoundParams&) = default;
 };
 
 // The longest a table may be, its lead included (a second): a lead is cut to fit.
@@ -145,180 +148,15 @@ inline constexpr int kMaxGunsPerSlot = 12;  // real guns a slot (GunSpec::barrel
 inline constexpr int kMaxGunPlayheads = 24; // shots sounding at once, a voice
 inline constexpr int kGunBlock = 256;
 
-// One slot as the player plays it: a gun type's tables (null: an empty slot), which mix, one real
-// gun's rate (GunSpec::rpm / barrels) and how many real guns.
+// One slot as the gun voice plays it (core/gun_voice.hpp): a gun type's tables (null: an empty
+// slot), which mix, one real gun's rate (GunSpec::rpm / barrels), how many real guns, and its gain
+// in the voice (Q16; your gunner's under your own guns, core/gun_listen.hpp).
 struct GunSlotPlay {
     const GunTables* tables = nullptr;
     GunMix mix = GunMix::Close;
     std::int32_t rpm = 0;
     int guns = 1;
+    std::int32_t gain = kUnity;
 };
-
-// A slot's random seed (design/sound_guns.md, Barrels out of step): from what fires (the plane's
-// body index in the game; a name on the sheet) and the slot, never the clock.
-[[nodiscard]] std::uint32_t gun_seed(std::string_view who, int slot) noexcept;
-
-class GunPlayer {
-  public:
-    // Starts `slot_count` slots firing at sample 0 (the trigger pressed), each slot seeded by
-    // `seeds[slot]`. Allocates nothing: the tables are read where they are, and must stay put and
-    // unchanged while it plays.
-    void start(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int slot_count,
-               const std::array<std::uint32_t, kMaxGunSlots>& seeds,
-               const GunSoundParams& p = {}) noexcept;
-    // The trigger let go at `sample` (from the start): no barrel starts a shot there or later; the
-    // shots playing ring out.
-    void release_at(std::int64_t sample) noexcept { release_ = sample; }
-    // The next `count` samples into `out`.
-    void render(std::int16_t* out, int count) noexcept;
-
-    [[nodiscard]] std::int64_t position() const noexcept { return now_; }
-    [[nodiscard]] std::int64_t shots() const noexcept { return shots_; }
-    [[nodiscard]] std::int64_t dropped() const noexcept { return dropped_; }
-    [[nodiscard]] int playing() const noexcept { return head_count_; }
-    // Let go, and every shot rung out.
-    [[nodiscard]] bool done() const noexcept { return now_ >= release_ && head_count_ == 0; }
-    // A slot's gun `gun` (0 to its guns - 1): its rate's detune (Q16; gun 0's is 0) and when its
-    // first shot comes (samples from the start: its table's lead after its delay); 0 for a gun
-    // the slot hasn't.
-    [[nodiscard]] std::int32_t detune(int slot, int gun) const noexcept;
-    [[nodiscard]] std::int64_t first_shot(int slot, int gun) const noexcept;
-
-  private:
-    struct Barrel {
-        std::int64_t period_q16 = 0;  // samples between its shots, Q16
-        std::int64_t nominal_q16 = 0; // its clock: the next shot's time before jitter
-        std::int64_t due = 0;         // the next shot's table start (jittered; its lead before)
-        std::int64_t first = 0;
-        std::int32_t detune = 0;
-        std::int32_t jitter = 0; // Q16 of its cycle
-        std::uint8_t slot = 0;
-        std::uint8_t gun = 0;
-    };
-    struct Playhead {
-        const std::int16_t* table = nullptr;
-        std::int32_t pos = 0; // into the table at the block's start (below 0: starts in it)
-        std::int32_t length = 0;
-    };
-
-    void fire(Barrel& b, std::int64_t block_start) noexcept;
-    std::int32_t next_random(int slot) noexcept; // 0..65535, a slot's own stream
-
-    std::array<GunSlotPlay, kMaxGunSlots> slots_{};
-    int slot_count_ = 0;
-    std::array<std::uint32_t, kMaxGunSlots> rng_{};
-    std::array<Barrel, kMaxGunSlots * kMaxGunsPerSlot> barrels_{};
-    int barrel_count_ = 0;
-    std::array<Playhead, kMaxGunPlayheads> heads_{}; // oldest first
-    int head_count_ = 0;
-    std::array<std::int32_t, kGunBlock> acc_{};
-    std::int64_t now_ = 0;
-    std::int64_t release_ = 0;
-    std::int64_t shots_ = 0;
-    std::int64_t dropped_ = 0;
-};
-
-// `held` samples of the slots firing, then on until every shot has rung out (at most `total`
-// samples in all; at least `total` when `pad`), seeded per slot by gun_seed(who, slot). For the
-// sound sheet and the tests, not the audio thread (it allocates the samples). `shots` and
-// `dropped`, when given, are set to the player's.
-[[nodiscard]] std::vector<std::int16_t>
-render_guns(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int slot_count,
-            std::string_view who, int held, int total, bool pad, const GunSoundParams& p = {},
-            std::int64_t* shots = nullptr, std::int64_t* dropped = nullptr);
-
-// ---- Build plan A's sheet: the five named guns and five fits ----
-//
-// Until the game's gun data names each gun's type (build plan 0, E1), the sheet describes its fits
-// here (design/sound_guns.md, Who carries which, and the planes' data in core/planes.cpp): each
-// slot's gun type, real guns and one gun's rate, and the cockpit installation its place gives
-// (|side_u| up to 1.5 u on a single-engined plane: cowl or hub; else wing). Build plan B reads them
-// from the game's data instead.
-
-// The five named guns, each at its game rate a wing gun fires at (design/sound_guns.md, What tells
-// the five named guns apart).
-struct GunSheetGun {
-    const char* id;
-    std::int32_t rpm;
-};
-inline constexpr std::array<GunSheetGun, 5> kGunSheetGuns{{
-    {"browning-303", 1150},
-    {"mg17", 1200},
-    {"browning-50", 800},
-    {"mg151-20", 700},
-    {"hispano-ii", 650},
-}};
-
-struct GunSheetSlot {
-    const char* gun; // its spec's id
-    int guns;
-    std::int32_t rpm;
-    GunMix cockpit; // its installation's cockpit mix (Cowl or Wing)
-    // The gun type the game names, when the slot plays another's spec until its own is built
-    // (nullptr: its own).
-    const char* stands_for;
-};
-struct GunSheetFit {
-    const char* id; // gun-<id>.wav: the plane and its GUNS step
-    PlaneId plane;  // its cockpit (the SIMULATION render's muffle)
-    const char* says;
-    int slots;
-    std::array<GunSheetSlot, kMaxGunSlots> slot;
-};
-inline constexpr std::array<GunSheetFit, 5> kGunSheetFits{{
-    {"hurricane1-0",
-     PlaneId::Hurricane1,
-     "HURRICANE I, 8 X .303",
-     4,
-     {{{"browning-303", 2, 1150, GunMix::Wing, nullptr},
-       {"browning-303", 2, 1150, GunMix::Wing, nullptr},
-       {"browning-303", 2, 1150, GunMix::Wing, nullptr},
-       {"browning-303", 2, 1150, GunMix::Wing, nullptr}}}},
-    {"bf109f4-0",
-     PlaneId::Bf109F4,
-     "BF 109F-4, MG 151/20 + 2 X MG 17",
-     3,
-     {{{"mg151-20", 1, 700, GunMix::Cowl, nullptr},
-       {"mg17", 1, 1000, GunMix::Cowl, nullptr},
-       {"mg17", 1, 1000, GunMix::Cowl, nullptr},
-       {}}}},
-    {"p47d-0",
-     PlaneId::P47D,
-     "P-47D, 8 X .50",
-     4,
-     {{{"browning-50", 2, 800, GunMix::Wing, nullptr},
-       {"browning-50", 2, 800, GunMix::Wing, nullptr},
-       {"browning-50", 2, 800, GunMix::Wing, nullptr},
-       {"browning-50", 2, 800, GunMix::Wing, nullptr}}}},
-    // Its MG FFs have no spec until build plan B: the only 20 mm spec of step A plays them, at
-    // their own rate, as a calibre's generic spec would (design/sound_guns.md, The gun spec files).
-    {"fw190a3-0",
-     PlaneId::Fw190A3,
-     "FW 190A-3, 2 X MG 17 + 2 X MG 151/20 + 2 X MG FF",
-     4,
-     {{{"mg17", 2, 1000, GunMix::Cowl, nullptr},
-       {"mg151-20", 2, 700, GunMix::Cowl, nullptr},
-       {"mg151-20", 1, 520, GunMix::Wing, "mg-ff"},
-       {"mg151-20", 1, 520, GunMix::Wing, "mg-ff"}}}},
-    {"spitfire5b-0",
-     PlaneId::Spitfire5b,
-     "SPITFIRE VB, 2 X HISPANO + 4 X .303",
-     4,
-     {{{"hispano-ii", 1, 650, GunMix::Wing, nullptr},
-       {"hispano-ii", 1, 650, GunMix::Wing, nullptr},
-       {"browning-303", 2, 1150, GunMix::Wing, nullptr},
-       {"browning-303", 2, 1150, GunMix::Wing, nullptr}}}},
-}};
-
-// How long the sheet fires: a gun's burst 1.5 s, a fit's 3 s (so its barrels drift through each
-// other: two 2% apart meet every 2.6 s).
-inline constexpr int kGunBurstSamples = kSampleRate * 3 / 2;
-inline constexpr int kGunFitSamples = kSampleRate * 3;
-
-// A sheet fit's slots, each on its gun's tables built at its rate (`tables[slot]`), in the close
-// mix (ARCADE) or, `sim`, each slot's cockpit mix (SIMULATION).
-[[nodiscard]] std::array<GunSlotPlay, kMaxGunSlots>
-sheet_slots(const GunSheetFit& fit, const std::array<const GunTables*, kMaxGunSlots>& tables,
-            bool sim) noexcept;
 
 } // namespace wof

@@ -253,7 +253,7 @@ TEST_CASE("The sound.* tuning keys set SoundParams, kept within their ranges") {
     std::string errors;
     CHECK(from_tuning("sound.falloff_u = 800\nsound.range_u = 9000\nsound.height_factor = 8\n"
                       "sound.doppler = 1\nsound.speed_u_s = 400\nsound.muffle_from = 0.5\n"
-                      "sound.muffle_depth = 3\nsound.pan_edge = 0.6\nsound.voice_cap = 48\n"
+                      "sound.muffle_depth = 3\nsound.pan_edge = 0.6\nsound.voice_cap = 40\n"
                       "sound.music_voices = 12\n",
                       t, errors));
     CHECK(t.sound.falloff_u == doctest::Approx(800.0f));
@@ -264,7 +264,7 @@ TEST_CASE("The sound.* tuning keys set SoundParams, kept within their ranges") {
     CHECK(t.sound.muffle_from == doctest::Approx(0.5f));
     CHECK(t.sound.muffle_depth == doctest::Approx(3.0f));
     CHECK(t.sound.pan_edge == doctest::Approx(0.6f));
-    CHECK(t.sound.voice_cap == 48);
+    CHECK(t.sound.voice_cap == 40);
     CHECK(t.sound.music_voices == 12);
     Tuning back;
     errors.clear();
@@ -282,6 +282,44 @@ TEST_CASE("The sound.* tuning keys set SoundParams, kept within their ranges") {
     CHECK(t.sound.music_voices == 1);
     CHECK_FALSE(from_tuning("sound.music_voices = 99\n", t, errors));
     CHECK(t.sound.music_voices == 64);
+    // 48 effects voices to start (#408 decided 20).
+    CHECK(SoundParams{}.voice_cap == 48);
+}
+
+TEST_CASE("The guns' tuning keys (#408) set SoundParams, kept within their ranges") {
+    const SoundParams d;
+    CHECK(d.own_guns == doctest::Approx(1.0f));
+    CHECK(d.sim_own_guns == doctest::Approx(1.0f));
+    CHECK(d.own_gunner == doctest::Approx(0.7f));
+    CHECK(d.gun_level_spread == doctest::Approx(0.5f));
+    CHECK(d.gun_detune == doctest::Approx(0.02f));
+    CHECK(d.gun_start_ms == doctest::Approx(25.0f));
+    Tuning t;
+    std::string errors;
+    CHECK(from_tuning("sound.own_guns = 0.8\nsound.sim_own_guns = 0.9\nsound.own_gunner = 0.5\n"
+                      "sound.gun_level_spread = 0.6\nsound.gun_detune = 0.03\n"
+                      "sound.gun_start_ms = 20\nsound.gun_drive_db = 6\n"
+                      "sound.gun_ceiling_db = -2\nsound.gun_attack_ms = 2\n"
+                      "sound.gun_release_ms = 80\n",
+                      t, errors));
+    CHECK(t.sound.own_guns == doctest::Approx(0.8f));
+    CHECK(t.sound.sim_own_guns == doctest::Approx(0.9f));
+    CHECK(t.sound.own_gunner == doctest::Approx(0.5f));
+    CHECK(t.sound.gun_level_spread == doctest::Approx(0.6f));
+    CHECK(t.sound.gun_detune == doctest::Approx(0.03f));
+    CHECK(t.sound.gun_start_ms == doctest::Approx(20.0f));
+    CHECK(t.sound.gun_drive_db == doctest::Approx(6.0f));
+    CHECK(t.sound.gun_ceiling_db == doctest::Approx(-2.0f));
+    CHECK(t.sound.gun_attack_ms == doctest::Approx(2.0f));
+    CHECK(t.sound.gun_release_ms == doctest::Approx(80.0f));
+    Tuning back;
+    errors.clear();
+    CHECK(from_tuning(to_tuning(t), back, errors));
+    CHECK(back.sound == t.sound);
+    errors.clear();
+    CHECK_FALSE(from_tuning("sound.gun_ceiling_db = 3\nsound.gun_attack_ms = 9\n", t, errors));
+    CHECK(t.sound.gun_ceiling_db == doctest::Approx(0.0f)); // never over full scale
+    CHECK(t.sound.gun_attack_ms == doctest::Approx(5.0f));  // the limiter's longest look-ahead
 }
 
 TEST_CASE("An engine's pitch follows its rpm: as written at full throttle, a sixth at idle") {

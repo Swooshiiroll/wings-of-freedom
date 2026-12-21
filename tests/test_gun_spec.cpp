@@ -273,7 +273,7 @@ TEST_CASE("like starts from another gun's file; each key given here replaces its
           "2: like is written like: like browning-303");
 }
 
-TEST_CASE("The five named guns' shipped specs read cleanly, with the figures the spec gives") {
+TEST_CASE("Every gun type's shipped spec reads cleanly, with the figures the spec gives") {
     struct Shipped {
         const char* id;
         const char* name;
@@ -284,22 +284,47 @@ TEST_CASE("The five named guns' shipped specs read cleanly, with the figures the
         std::int32_t impulse_mns;
     };
     // design/sound_guns.md, The guns in the game (S14: the rounds' masses and speeds, the guns'
-    // weights; the impulse 1.3 x the momentum).
+    // weights; the impulse 1.3 x the momentum), in GunType's order: the five named guns of build
+    // plan A, the other 17 of build plan B (decided 32: the MG FF its own).
     constexpr Shipped kShipped[] = {
         {"browning-303", "BROWNING .303 MK II", Calibre::Rifle, 3000, GunAction::OpenBolt, 10'000,
          10'000},
-        {"mg17", "MG 17", Calibre::Rifle, 3200, GunAction::ClosedBolt, 12'600, 10'900},
+        {"vickers-303", "VICKERS .303", Calibre::Rifle, 3100, GunAction::ClosedBolt, 13'600,
+         10'900},
+        {"lewis-303", "LEWIS .303", Calibre::Rifle, 3100, GunAction::Gas, 13'000, 10'900},
+        {"vickers-k", "VICKERS K", Calibre::Rifle, 3300, GunAction::Gas, 13'400, 11'200},
+        {"browning-30", ".30 BROWNING M2", Calibre::Rifle, 4000, GunAction::ClosedBolt, 9'500,
+         11'900},
         {"browning-50", ".50 BROWNING AN/M2", Calibre::Heavy, 16'800, GunAction::ClosedBolt, 29'000,
          50'000},
+        {"mg17", "MG 17", Calibre::Rifle, 3200, GunAction::ClosedBolt, 12'600, 10'900},
+        {"mg15", "MG 15", Calibre::Rifle, 3100, GunAction::OpenBolt, 8'100, 10'600},
+        {"mg81", "MG 81", Calibre::Rifle, 3000, GunAction::OpenBolt, 6'300, 10'500},
+        {"mg131", "MG 131", Calibre::Heavy, 9'600, GunAction::OpenBolt, 17'000, 34'400},
+        {"mg-ff", "MG FF", Calibre::Cannon20, 24'100, GunAction::Blowback, 26'300, 105'000},
         {"mg151-20", "MG 151/20", Calibre::Cannon20, 27'600, GunAction::OpenBolt, 42'000, 99'000},
         {"hispano-ii", "HISPANO MK II", Calibre::Cannon20, 50'300, GunAction::DelayedBlowback,
          50'000, 149'000},
+        {"hispano-v", "HISPANO MK V", Calibre::Cannon20, 45'900, GunAction::DelayedBlowback, 42'000,
+         142'000},
+        {"an-m2-20", "AN/M2 20 MM", Calibre::Cannon20, 49'200, GunAction::DelayedBlowback, 51'000,
+         147'000},
+        {"madsen-23", "MADSEN 23 MM", Calibre::Cannon23, 46'600, GunAction::Recoil, 55'000,
+         166'000},
+        {"mk108", "MK 108", Calibre::Cannon30, 42'100, GunAction::Blowback, 60'000, 217'000},
+        {"mk101", "MK 101", Calibre::Cannon30L, 139'700, GunAction::Recoil, 180'000, 395'000},
+        {"bk37", "BK 3,7", Calibre::Cannon37, 216'500, GunAction::Recoil, 295'000, 695'000},
+        {"vickers-s", "VICKERS S 40 MM", Calibre::Cannon40, 221'100, GunAction::Recoil, 150'000,
+         1'010'000},
+        {"molins-57", "MOLINS 57 MM", Calibre::Cannon57, 1'138'000, GunAction::Loader, 350'000,
+         3'300'000},
+        {"m61a2", "M61A2", Calibre::Cannon20, 55'100, GunAction::Rotary, 92'000, 137'000},
     };
-    REQUIRE(std::size(kShipped) == kGunSheetGuns.size());
+    REQUIRE(std::size(kShipped) == static_cast<std::size_t>(kGunTypes));
     for (std::size_t i = 0; i < std::size(kShipped); ++i) {
         const Shipped& s = kShipped[i];
         CAPTURE(s.id);
-        CHECK(std::string_view(kGunSheetGuns[i].id) == s.id);
+        CHECK(std::string_view(gun_type_id(static_cast<GunType>(i))) == s.id);
         const std::optional<std::string> text = shipped_text(s.id);
         REQUIRE(text.has_value());
         const GunSpecParse p = parse(*text, shipped_text);
@@ -311,11 +336,11 @@ TEST_CASE("The five named guns' shipped specs read cleanly, with the figures the
         CHECK(p.spec.action == s.action);
         CHECK(p.spec.weight_g == s.weight_g);
         CHECK(p.spec.impulse_mns == s.impulse_mns);
-        // Nothing set by hand yet: the model's own figures (design/sound_guns.md, The gun spec
-        // files: the optional lines are for tuning by ear).
+        // Nothing set by hand but the M61A2's feed and its electric drive: the model's own figures
+        // (design/sound_guns.md, The gun spec files: the optional lines are for tuning by ear).
         CHECK(p.spec.report_mhz == 0);
         CHECK(p.spec.ring_mhz == 0);
-        CHECK_FALSE(p.spec.custom_events);
+        CHECK(p.spec.custom_events == (std::string_view(s.id) == "m61a2"));
     }
 }
 

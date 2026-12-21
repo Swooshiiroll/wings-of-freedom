@@ -468,6 +468,7 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
             a.family = engine.family;
             a.recipe = key;
             a.seed = seed_of(body, b.type);
+            a.keep = own;
             slot->on = true;
             slot->body = body;
             slot->engine = engine;

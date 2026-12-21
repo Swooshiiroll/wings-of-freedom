@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 314> kFloats = {{
+constexpr std::array<FloatKey, 324> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -473,6 +473,32 @@ constexpr std::array<FloatKey, 314> kFloats = {{
      "written, 2 an octave brighter, 0.5 an octave duller; none past 20000 Hz)",
      "sound.engine_highcut", [](Tuning& t) -> float& { return t.sound.engine_highcut; }, 0.125f,
      8.0f},
+    {"Your own guns (#408): their loudness in ARCADE, unmuffled, and in SIMULATION, through your "
+     "cockpit; your own gunner's",
+     "sound.own_guns", [](Tuning& t) -> float& { return t.sound.own_guns; }, 0.0f, 2.0f},
+    {nullptr, "sound.sim_own_guns", [](Tuning& t) -> float& { return t.sound.sim_own_guns; }, 0.0f,
+     2.0f},
+    {nullptr, "sound.own_gunner", [](Tuning& t) -> float& { return t.sound.own_gunner; }, 0.0f,
+     2.0f},
+    {"The guns' sound (#408, design/sound_guns.md): the share of the real level spread between "
+     "guns kept (0.5: a 57 mm 13 dB over a .303); a gun's barrels up to this share faster or "
+     "slower than its rate; each barrel's first shot up to this late (ms); the gun voice's "
+     "limiter: driven this many dB, held under this ceiling (dBFS), its gain down over this "
+     "look-ahead (ms) and back up over this release (ms)",
+     "sound.gun_level_spread", [](Tuning& t) -> float& { return t.sound.gun_level_spread; }, 0.0f,
+     2.0f},
+    {nullptr, "sound.gun_detune", [](Tuning& t) -> float& { return t.sound.gun_detune; }, 0.0f,
+     0.25f},
+    {nullptr, "sound.gun_start_ms", [](Tuning& t) -> float& { return t.sound.gun_start_ms; }, 0.0f,
+     500.0f},
+    {nullptr, "sound.gun_drive_db", [](Tuning& t) -> float& { return t.sound.gun_drive_db; },
+     -24.0f, 24.0f},
+    {nullptr, "sound.gun_ceiling_db", [](Tuning& t) -> float& { return t.sound.gun_ceiling_db; },
+     -24.0f, 0.0f},
+    {nullptr, "sound.gun_attack_ms", [](Tuning& t) -> float& { return t.sound.gun_attack_ms; },
+     0.02f, 5.0f},
+    {nullptr, "sound.gun_release_ms", [](Tuning& t) -> float& { return t.sound.gun_release_ms; },
+     1.0f, 2000.0f},
     {"How fast engines turn (the tachometer and the engines' sound), as a share of each engine's "
      "rated rpm, full throttle 1: at a closed throttle; the revs reach a new aim in about this "
      "long (s)",

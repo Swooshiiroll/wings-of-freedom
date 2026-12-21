@@ -1,0 +1,14 @@
+gun 1
+# The MG 15 (#408; design/sound_guns.md, The guns in the game): the Luftwaffe's gunners' gun, the
+# Bf 110C's rear gunner and the He 111B-2's and Do 23G's three, 1,000 rounds a minute, fed from a
+# 75-round saddle drum.
+name MG 15
+calibre rifle
+# 10.8 g (nc) at 755 m/s (S11): 3.08 kJ.
+energy 3.1
+# Recoil, an open bolt (S11).
+action open-bolt
+# 8.1 kg unloaded (S11).
+weight 8.1
+# 1.3 x its bullet's momentum (10.8 g x 755 m/s).
+impulse 10.6

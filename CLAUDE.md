@@ -189,10 +189,11 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   `model-FAMILY-{idle,half,full,chop}.wav` and `.png`, each with its measures and its
   cost as a share of a core; a spec with mistakes is listed by line and left out (exit code 1). It
   also renders the gun model (#408, design/sound_guns.md; specs in `assets/sound/guns/`, a
-  `custom/sound/guns/` file of the same name first): `gun-ID-{single,burst,outside}` for each
-  named gun and `gun-PLANE-STEP` and `-sim` for each sheet fit (ARCADE and SIMULATION), each as
-  `-crack` and `-thump` (crack-led and thump-led, #408 decided 30), `.wav` and
-  `.png`, with their measures and guards in `numbers.txt`. `--ref-sheet DIR` pictures every 48 kHz mono 16-bit
+  `custom/sound/guns/` file of the same name first): `gun-ID-{single,burst}` for each of
+  the 22 gun types (five also `-burst-crack`, the crack-led reference, #408 decided 37),
+  `gun-PLANE-STEP` and `-sim` for every fighter's fit at each GUNS step (ARCADE and SIMULATION),
+  and a rear gunner's `gun-PLANE-gunner` and `-gunner-sim`, `.wav` and `.png`, with their
+  measures and guards in `numbers.txt`. `--ref-sheet DIR` pictures every 48 kHz mono 16-bit
   `*.wav` in DIR (real recordings, kept outside the repo; design/sound_engines.md) as `NAME.png`
   beside it, with a `numbers.txt` in DIR, in the same panels and numbers; `--ref-from S --ref-len
   S` pictures a window of each, `--ref-mark HZ` marks a frequency and its multiples dashed (and
@@ -201,7 +202,8 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   window, no audio device, exit code 1 if any file can't be pictured. `--sound-board` starts the game on the sound board
   (design/sound.md, The sound board; Esc quits), and with `--shot` saves it at 1080p and exits
   without opening an audio device; `--board-sound NAME --board-as ID[:STEP]` opens it on a sound
-  played as a plane at an engine step (`--board-as spitfire9:1`), and `--board-mode
+  played as a plane at an engine step (`--board-as spitfire9:1`), or on a gun (its id, #408) as a
+  plane's fit at a GUNS step or its rear gunner (`--board-sound mg15 --board-as bf110c:gunner`), and `--board-mode
   arcade|simulation` hears it in that Sound Mode (with `--board-as`). Shots and sheets skip the title
   and the hangar, and never save progress. `--menu pause|options|display|audio|gameplay|controls|controller|base|shop|end` shows a menu page over the shot (controls and controller are the Controls page's Keyboard and Controller tabs; base and shop
   land you first, shop with the fitting screen open; end ends the run), `--runway S` closes the runway (`--runway once`: shut until the wave is cleared, #361's mock-up), `--sos` calls the SOS, `--tips off` turns Navigation Tips off and `--targeting off` the Targeting Aid (its bracket, gauge needles and height chevrons, #394), and `--stick-layout classic|twin` sets the pad's stick layout (#399); `--menu hangar`

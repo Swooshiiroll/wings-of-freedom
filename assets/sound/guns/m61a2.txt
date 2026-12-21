@@ -1,0 +1,18 @@
+gun 1
+# The M61A2 (#408; design/sound_guns.md, The guns in the game): the F-22A's six-barrelled rotary
+# 20 mm, 6,000 rounds a minute, 100 a second: the shots fuse into a tearing tone.
+name M61A2
+calibre cannon20
+# About 100 g at 1,050 m/s (S13, nc): 55.1 kJ.
+energy 55.1
+# Electric rotary: no bolt; its feed's chatter instead (below). Its motor's whine and spin-up are
+# not modelled: the game fires it at full rate from the press.
+action rotary
+# The feed's chatter: a light tick half a cycle after each shot (est.).
+event 0.5 3800 -12 0.8
+# 92 kg, its light barrels (S13).
+weight 92
+# 1.3 x its shell's momentum (100 g x 1,050 m/s).
+impulse 137
+# An electric drive: no shot-to-shot spread.
+jitter 0

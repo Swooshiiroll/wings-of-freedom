@@ -1,0 +1,14 @@
+gun 1
+# The Vickers .303 (aircraft) (#408; design/sound_guns.md, The guns in the game): the synchronised
+# pair on the cowls of the Fury, Gauntlet and Gladiator, 850 rounds a minute. A slower, older
+# rattle than the Browning's, its toggle lock heavier, right in front of you.
+name VICKERS .303
+calibre rifle
+# 11.3 g at 744 m/s (S8, Mk VII ball): 3.13 kJ.
+energy 3.1
+# Recoil with a gas boost, a toggle lock and a closed bolt (S8).
+action closed-bolt
+# The gun without its water, 13.6 kg (S8, the Mk I; the aircraft gun's own not found, nc).
+weight 13.6
+# 1.3 x its bullet's momentum (11.3 g x 744 m/s).
+impulse 10.9

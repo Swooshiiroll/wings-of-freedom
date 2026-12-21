@@ -21,7 +21,21 @@ them under its version (see CLAUDE.md, "Releasing").
   plane's guns at exactly the game's rate, its barrels slightly apart. Specs in
   `assets/sound/guns/` (`core/gun_spec`, mistakes by line) for the Browning .303, MG 17,
   .50 Browning, MG 151/20 and Hispano II; `--sound-sheet` renders them and five planes' fits.
-  Not in flight yet.
+  Each shot is thump-led: a heavy thud with its crack 2 dB over it (the owner's pick by ear).
+  **Step B, your guns in flight:** `game/gun_sounds` plays your plane's shots as the simulation
+  fires them (each `GunState::fired` difference, by `core/gun_listen`), in ARCADE unmuffled and in
+  SIMULATION through your cockpit, your own gunner from behind; no guns at a Guns volume of 0. One
+  voice a firing plane (`core/gun_voice`: 24 playheads, the shared body) goes through its own
+  look-ahead limiter, integer-only, so eight Brownings sit 13.8 dB over the engine and never pass
+  -3 dBFS. The mixer keeps your engine and your guns when it's full, drops the quietest as heard
+  (a type at volume 0 first) and tells what it dropped; its cap is 48. The pause fade applies one
+  share to the types' sum. Specs for the other 17 guns, and a generic one for each calibre
+  (`assets/sound/guns/`), with a test that every gun a plane or fit carries has its own. The sound
+  board's GUNS rows fire any gun, or any plane's fit, while G (a pad's LT) is held;
+  `--sound-sheet` renders all 22 guns and every fighter's fits. `draft-gun-burst` is gone. Tuning
+  format 60 (`sound.own_guns`, `sim_own_guns`, `own_gunner`, `gun_level_spread`, `gun_detune`,
+  `gun_start_ms`, `gun_drive_db`, `gun_ceiling_db`, `gun_attack_ms`, `gun_release_ms`). Other
+  planes' guns, hits and near misses come next.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

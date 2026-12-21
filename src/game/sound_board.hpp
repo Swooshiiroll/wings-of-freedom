@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -10,6 +11,7 @@
 
 #include "core/engine_revs.hpp"
 #include "core/engine_sound.hpp"
+#include "core/gun_listen.hpp"
 #include "core/menu.hpp"
 #include "core/mixer.hpp"
 #include "core/settings.hpp"
@@ -45,6 +47,13 @@ namespace wof::game {
 // about a second to settle), at the speed that plane flies level at that throttle with that
 // engine step (core/engine_listen.hpp level_speed_u_s: the game's rule, so no dive's overrun), and
 // through its spec's high-cut times sound.engine_highcut (decided 50).
+// Its GUNS rows (#408, design/sound_guns.md, Build plan: B as built) list every gun type,
+// after the tunes: holding G (the pad's LT) fires it, alone at its sheet rate in its close mix at
+// full loudness, or (Q and E) as each plane and GUNS step whose trigger fires it, and each plane's
+// own gunner: that fit's guns as yours in flight, at the mode's level (C: ARCADE's close mix at
+// own_guns, SIMULATION's cockpit mixes at sim_own_guns through that cockpit), on the gun voice with
+// the tuning's numbers (sound.gun_*). Let go, its last shots ring out. The waveform is one shot's
+// (the close mix, variant 0, at the sheet rate).
 // It follows the Master, Effects and Music volumes, the type volumes (#407: a sound plays at its
 // recipe's type's, as in the game; the panel says which) and Quiet in Background (main.cpp sends
 // them to the audio every frame they change, board open or not), and plays even with Mute on
@@ -60,6 +69,8 @@ class SoundBoard {
     // --board-sound NAME [--board-as ID[:STEP]] (#407): picks the sound by name and, for an
     // engine's, plays it as that plane (its step 0 without one). False if there's no such sound,
     // or the plane and step don't use it.
+    // A gun type's id (browning-303) picks its GUNS row, and ID[:STEP] (or ID:gunner) plays it as
+    // that plane's fit.
     bool preselect(const SoundLibrary& library, std::string_view name, std::string_view as);
     // --board-mode arcade|simulation (#407): the preview's Sound Mode, heard as a plane.
     void preview_mode(HearMode mode) noexcept { mode_ = mode; }
@@ -72,8 +83,9 @@ class SoundBoard {
     // Each frame: the fly-by and the play clock, the model's revs following the throttle (`revs`,
     // the tuning's), and a recipe or spec that has just changed (a loop playing starts again with
     // it, once the audio has it: Audio::has_version).
+    // `trigger`: G or the pad's LT held, firing a GUNS row's gun.
     void update(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p,
-                const Rules& rules, const RevsParams& revs);
+                const Rules& rules, const RevsParams& revs, bool trigger);
     void draw(SDL_Renderer* r, const SoundLibrary& library, const Settings& s, bool has_audio,
               const SoundParams& p, const Rules& rules, int view_w, int view_h) const;
 
@@ -94,7 +106,33 @@ class SoundBoard {
     // The board's clock in the world's ticks (kTicksPerSecond), for the revs.
     [[nodiscard]] std::uint32_t ticks() const noexcept;
 
-    int row_ = 0;            // the picked row: the sounds, then the tunes
+    // The GUNS rows (#408): the gun type picked, if a GUNS row is.
+    [[nodiscard]] std::optional<GunType> picked_gun(const SoundLibrary& library) const noexcept;
+    // preselect's for a GUNS row.
+    bool preselect_gun(const SoundLibrary& library, std::string_view name, std::string_view as);
+    // A plane that fires a gun type: at a GUNS step, its trigger's guns; or its own gunner alone.
+    struct GunUser {
+        PlaneId plane = PlaneId::P26A;
+        int step = 0;
+        bool gunner = false;
+    };
+    [[nodiscard]] static std::vector<GunUser> gun_users(GunType type);
+    // The plane the picked gun plays as: none, alone.
+    [[nodiscard]] std::optional<GunUser> gun_as(const SoundLibrary& library) const;
+    // What G fires: the fit (alone, one gun at its sheet rate), and which of its slots fire.
+    struct GunPlay {
+        GunFit fit;
+        std::array<bool, kMaxGunSlots> fires{};
+    };
+    [[nodiscard]] GunPlay gun_play(const SoundLibrary& library) const;
+    [[nodiscard]] VoiceParams gun_heard(const SoundLibrary& library, const SoundParams& p) const;
+    // Holding G: started on the press, fed rounds by the board's clock as the game's ticks would
+    // fire them, stopped (ringing out) once let go.
+    void fire(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p,
+              bool trigger);
+    void stop_guns(Audio* audio);
+
+    int row_ = 0;            // the picked row: the sounds, the tunes, then the guns
     std::string row_name_;   // its name, kept as the list changes
     std::uint64_t seen_ = 0; // the library's version last looked at
     // A loop playing when the library changed: started again once the audio has that library.
@@ -122,6 +160,19 @@ class SoundBoard {
     // The tuning's sound numbers what plays was last set by: a reload sets it anew (the engines'
     // high-cut, sound.engine_highcut, among them).
     SoundParams tuned_;
+
+    // The gun voice G fires (#408): its fit, the rounds sent each slot, how long the trigger's
+    // been held this burst and how long the voice has played (it's let go no sooner than
+    // kGunHoldS, so a tap's first shot is heard), and a refused voice not asked for again until G
+    // is let go.
+    Voice guns_;
+    bool firing_ = false;
+    GunPlay fired_play_;
+    std::array<std::int64_t, kMaxGunSlots> sent_{};
+    std::int64_t rounds_ = 0;
+    double held_s_ = 0.0;
+    double age_s_ = 0.0;
+    bool refused_ = false;
 };
 
 // --ref-sheet DIR (design/sound.md, The sound board, its --ref-sheet item): every *.wav in `dir`

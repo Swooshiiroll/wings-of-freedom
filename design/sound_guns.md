@@ -469,7 +469,61 @@ Playheads are the shots in flight at once, on average: shots a second × table l
 | F-22A, M61A2 | 100 | 6 |
 | Mosquito XVIII, 57 mm + 4 × .303 | 0.9 + 77 | 5 |
 
-The cap of 24 leaves room above the busiest fit's average.
+The cap of 24 leaves room above the busiest fit's average. As built, only the Ju 87D's two MG 17s
+and WB 81 pods reach it (step B's sheet): in 3 s, 43 of 1,020 shots lose the end of their tail.
+
+### Early shots (as built, step B)
+
+- **Only a real surplus fires early:** the rounds left at a block's end (256 samples, 5.3 ms)
+  beyond those the slot's barrels will fire within `late`.
+- **A surplus fires at once, one round a block for each slot,** however far ahead of the barrel's
+  clock: after a stall, or a late burst of client snapshots, the caught-up rounds come as a quick
+  rattle. The count stays right and the rhythm doesn't. How that sounds is unheard yet: it
+  matters most for others' guns in multiplayer (step C).
+- **A single 57 mm round** fires at the press, and nothing follows it.
+
+### The gun voice's limiter (decided 35)
+
+Thump-led, eight Brownings sat only 3.4 dB over your engine bed, where the level budget is
+12-18 dB. Raising the voice would clip its peaks, so the voice has a limiter of its own: it
+raises the roar and holds the peaks.
+
+- **The drive:** the voice's sum (its shots and its body) is multiplied by `sound.gun_drive_db`
+  (start 9 dB, est.).
+- **A look-ahead peak limiter, integer, on the audio thread:**
+  - for each driven sample, the gain it needs to stay under the ceiling,
+    `sound.gun_ceiling_db` (start −3 dBFS, est.);
+  - the gain applied is the least of those needs over the look-ahead window (a running minimum),
+    `sound.gun_attack_ms` long (start 1 ms, 48 samples; the key goes up to 5 ms);
+  - it climbs back towards unity over `sound.gun_release_ms` (start 40 ms, a one-pole release to
+    1/e), never above what the window needs;
+  - then it is averaged over the look-ahead, so it glides down rather than stepping;
+  - the sound is delayed by the look-ahead, so the gain is down before each peak arrives. No
+    sample ever passes the ceiling (a test drives a voice hard and checks every sample).
+- **Each gun voice has its own,** for one plane's guns: never across the mix. The mixer's own
+  hard limit stays as it was.
+- **Its cost** is part of the voice's fixed cost (with the body): about 0.17% of a core for a voice
+  with one gun, measured on the sheet.
+- **It adds 1 ms** (the look-ahead) to the 17-25 ms the first shot already takes.
+
+**The drive, measured on the sheet** (thump-led; your engine bed −27.5 dBFS RMS; the limiter's
+deepest cut in brackets):
+
+| Drive | Hurricane I, 8 × .303 | Ju 87D, 2 × MG 17 + WB 81 pods (12 × MG 81) | Typhoon IB, 4 × Hispano | Mosquito VI at GUNS 2, 57 mm + 4 × .303 |
+|---|---|---|---|---|
+| 0 dB | +6.5 dB (0) | +11.5 dB (0.4) | +8.3 dB (1.8) | +4.1 dB (0) |
+| 3 dB | +9.4 dB (1.2) | +13.8 dB (3.4) | +10.1 dB (4.8) | +7.1 dB (0.5) |
+| 6 dB | +12.1 dB (4.2) | +15.1 dB (6.4) | +11.2 dB (7.8) | +9.8 dB (3.5) |
+| **9 dB (start)** | **+13.8 dB (7.2)** | **+15.8 dB (9.4)** | **+12.2 dB (10.8)** | **+12.3 dB (6.5)** |
+| 12 dB | +14.8 dB (10.2) | +16.4 dB (12.4) | +13.3 dB (13.8) | +14.0 dB (9.5) |
+| 15 dB | +15.5 dB (13.2) | +16.8 dB (15.4) | +14.4 dB (16.8) | +14.8 dB (12.5) |
+
+- **Why 9 dB:** it puts eight Brownings inside the 12-18 dB band with about 7 dB of limiting at the
+  peaks. Past it, 3 dB more drive buys the Hurricane 1 dB or less and costs 3 dB more limiting,
+  which flattens each shot's attack against the roar. The middle of the band (15 dB) would take
+  12-13 dB of drive. The keys reload live: the owner's ear decides.
+- **The eight-Brownings guard** (Validation) is now a real one: the sheet fails if they sit
+  outside 12-18 dB.
 
 ## Hits
 
@@ -854,6 +908,11 @@ The spec:
   - the far level of detail (merged barrels) cuts the far voices by their barrel count.
 - **Budget: 3% of a core** in that case. With the engines' measured 2.8% (singles) to 5.3%
   (twins), the audio stays under 9%.
+- **Measured on the sheet (step B), with the limiter and body:**
+  - a voice with one gun: about 0.17% of a core, nearly all of it fixed (the limiter and body);
+  - a plane's whole fit: 0.17-0.24% on a quiet machine, the busiest (the Ju 87D's two MG 17s and
+    WB 81 pods, 340 shots a second) 0.20%. The timing is rough: a run beside other work gave up
+    to 0.31%.
 - **The listener's front-end work** (fired differences, near-miss tests over a few hundred rounds
   a tick) is a few microseconds a tick.
 
@@ -881,15 +940,21 @@ come back when there's room. Q11 asks for 48.
   recipes.
 - **Gun voices** come from a pool set aside when the mixer is made (`kGunVoices`, start 24), as
   engine models do: playhead state and the body's resonators, about 1 KB each.
+- **As built (step B):**
+  - the tables come to **7.1 MB**: 30 gun types and rates (each gun type at its sheet rate, and
+    every rate a plane flies one at), built in 85-110 ms at load;
+  - a gun voice is **9,432 bytes** (its limiter over half of it), so the pool of 24 is
+    about 0.23 MB.
 
 ## Determinism and tests
 
 - **Deterministic:** integer-only, seeded by the plane's body index, slot, part and variant,
   never the clock. The same commands give the same samples on MSVC and GCC.
-- **New golden hashes** (`tests/test_gun_model.cpp`): one shot table for each action (closed
-  bolt, open bolt, blowback, gas, delayed blowback, big recoil, loader, rotary), and one second of
-  an eight-Browning gun voice from a fixed command list, close and in the wing; each crack-led
-  and thump-led since A2. The synth's five hashes don't move.
+- **New golden hashes:** one shot table for each action (closed bolt, open bolt, blowback, gas,
+  delayed blowback, big recoil, loader, rotary; `tests/test_gun_model.cpp`), and one second of an
+  eight-Browning gun voice fed as the game feeds it, close (ARCADE) and in the wing (SIMULATION),
+  with its body and limiter (`tests/test_gun_voice.cpp`, since step B); each crack-led and
+  thump-led. The synth's five hashes don't move.
 - **Tests:**
   - the budget: exact counts, including a single 57 mm shot;
   - barrel 0 lands on the game's shot times, and the detunes sum to zero;
@@ -963,6 +1028,22 @@ what to listen for.
 
   The sheet gets every gun's burst and every fit (`gun-<plane>-<step>.wav`). **Hear:** every
   plane's guns from your cockpit, in both modes.
+
+  **As built:**
+  - **The sheet** renders, thump-led: `gun-<id>-single` and `gun-<id>-burst` for all 22 gun types
+    (a burst at the gun's sheet rate, at least 1.5 s and six shots, fed as the game feeds it);
+    `gun-<id>-burst-crack` for the five named guns only, so crack-led stays renderable; and
+    `gun-<plane>-<step>` and `-sim` for every fighter at every GUNS step (the trigger's guns), with
+    `gun-<plane>-gunner` and `-gunner-sim` for a plane that takes a rear gunner. The `-outside`
+    renders, the matched copies and the chip burst are gone: the outside comes back with C's
+    fly-by. Each line gives its rounds, shots, limiter depth and cost, and a table sweeps the drive.
+  - **The sound board's GUNS rows:** every gun type, after the tunes. Holding G (the pad's LT)
+    fires it: alone, one gun at its sheet rate in the close mix at full loudness; or, with Q and
+    E, as each plane and GUNS step whose trigger fires it (and each plane's own gunner), as yours
+    in flight in the preview's Sound Mode (C). Let go, its last shots ring out. The panel shows the
+    gun's figures, the guns that fire and their mixes, the drive and ceiling, and one shot's
+    waveform (scaled to its peak). `--board-sound browning-303 --board-as hurricane1:0` opens it
+    on a fit (`:gunner` for a gunner).
 - **C. Others' guns and gunners:** F1 for every plane; Doppler, distance and muffles; the
   nearest N; the voice limit's way back. Sheet: `gun-<id>-flyby.wav` (a plane firing as it passes
   40 u off, with Doppler, as the engines' fly-by). **Hear:** a dogfight's guns around you; a
@@ -982,7 +1063,9 @@ what to listen for.
 
 **Validation on the sheet (automatic guards, not targets):**
 
-- each gun's pulse is within 2% of its game rate;
+- each gun's pulse is within 2% of its game rate (measured dry, with no body or limiter, while it
+  fires; past 50 shots a second, the M61A2's 100, the shots are a tone, so its rate is read from
+  the pulse spectrum's peak near it instead);
 - the report centres fall in the energy order above;
 - the loudest ARCADE fit peaks under −1 dBFS;
 - an eight-Browning burst is 12-18 dB over your engine bed's RMS;
@@ -1142,7 +1225,10 @@ step 0.
   starting points, set by ear.
 - **The mechanism events' phases and levels;** the receiver ring's weight rule.
 - **The British .303 Browning's open bolt** (widely given, not read in this pass).
-- **The M61A2's projectile and velocity,** and its motor's whine.
+- **The M61A2's projectile and velocity,** and its motor's whine (not modelled in step B: its
+  spec has a feed chatter event, est., and no jitter).
+- **The step B guns' weights marked *nc*** (the Vickers .303's, Lewis's, .30 Browning's, AN/M2
+  20 mm's, Madsen's and 6-pounder's), and the Vickers S's long recoil.
 - **The projectiles' lengths** used in the crack. The HE charges of the 20 mm (game average),
   23 mm, MK 101 and 37 mm.
 - **The plate-mode ratios** for metal; the wood surface's resonances.

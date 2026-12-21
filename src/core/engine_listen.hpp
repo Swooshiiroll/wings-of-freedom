@@ -241,6 +241,9 @@ struct EngineAction {
     EngineRow row;
     int engines = 1;
     std::array<std::uint32_t, 2> seeds{};
+    // Start: your own engine from your cockpit (the bed), kept (#408, design/sound_guns.md, The
+    // voice limit: PlayOptions::keep, your own engine never cut).
+    bool keep = false;
 };
 
 // The engines' voices from frame to frame: one for each body heard, in a fixed set of slots.

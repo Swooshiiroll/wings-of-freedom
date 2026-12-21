@@ -72,6 +72,7 @@ void EngineSounds::run(Audio& audio) {
             }
             PlayOptions how;
             how.seed = a.seed; // a world's sound: it pauses with the game
+            how.keep = a.keep; // your own engine, never dropped for another voice (#408)
             if (a.model) {
                 // On the engine model (#419): its family's spec on its own row.
                 v = audio.start_engine(a.family, a.row, a.engines, a.seeds, a.params, how);

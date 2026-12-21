@@ -164,7 +164,11 @@ struct Tuning {
 // together (sound.engine_highcut).
 // 59 (#419): how fast engines turn, for the tachometer and the engines' sound, scaling with the
 // throttle from idle to rated (revs.idle_share, settle_s).
-inline constexpr int kTuningFormat = 59;
+// 60 (#408): your own guns in flight, their loudness (sound.own_guns, sim_own_guns, own_gunner),
+// the gun model's and voice's numbers (sound.gun_level_spread, gun_detune, gun_start_ms) and the
+// gun voice's limiter (gun_drive_db, gun_ceiling_db, gun_attack_ms, gun_release_ms); and the
+// effects' voice cap raised from 32 to 48 (sound.voice_cap, decided 20).
+inline constexpr int kTuningFormat = 60;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.
