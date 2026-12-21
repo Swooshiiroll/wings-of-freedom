@@ -91,6 +91,60 @@ TEST_CASE("Play follows the lit version when it's installed, else stays on the l
     CHECK(s.last_played == "v0.1.0-pre.81");
 }
 
+TEST_CASE("With an uninstalled version lit, the big button reads INSTALL and installs it (#412)") {
+    LauncherScreen s = screen();
+    CHECK_FALSE(launcher_play_installs(s)); // pre.80, installed: LAUNCH
+    launcher_light(s, 0);                   // pre.82, not installed
+    CHECK(launcher_play_installs(s));
+    CHECK(launcher_button_enabled(s, kLauncherPlay));
+
+    s.focus = LauncherFocus::Buttons;
+    s.button = kLauncherPlay;
+    const LauncherAction a = launcher_key(s, LauncherKey::Enter);
+    CHECK(a.what == LauncherDo::Install);
+    CHECK(a.tag == "v0.1.0-pre.82");
+    CHECK_FALSE(a.banner);
+    CHECK(s.last_played == "v0.1.0-pre.80"); // installing isn't playing
+
+    // The mouse too.
+    const Point p = button_at(s, kLauncherPlay);
+    const LauncherAction clicked = launcher_click(s, p.x, p.y, false);
+    CHECK(clicked.what == LauncherDo::Install);
+    CHECK(clicked.tag == "v0.1.0-pre.82");
+
+    // Enter on an uninstalled version goes to the big button, as on an installed one.
+    s.focus = LauncherFocus::List;
+    launcher_key(s, LauncherKey::Enter);
+    CHECK(s.focus == LauncherFocus::Buttons);
+    CHECK(s.button == kLauncherPlay);
+
+    // Can't install (offline, or no download for this computer): greyed, never the last played.
+    s.online = false;
+    CHECK(launcher_play_installs(s));
+    CHECK_FALSE(launcher_button_enabled(s, kLauncherPlay));
+    CHECK(launcher_click(s, p.x, p.y, false).what == LauncherDo::None);
+    s.online = true;
+    std::vector<LauncherRow> rows = s.rows;
+    rows[0].installable = false;
+    launcher_set_rows(s, rows, "v0.1.0-pre.82");
+    CHECK(launcher_play_installs(s));
+    CHECK_FALSE(launcher_button_enabled(s, kLauncherPlay));
+
+    // Installed now: LAUNCH again, and it plays it.
+    rows[0].installable = true;
+    rows[0].installed = true;
+    launcher_set_rows(s, rows, "v0.1.0-pre.82");
+    CHECK_FALSE(launcher_play_installs(s));
+    CHECK(s.play == "v0.1.0-pre.82");
+    s.focus = LauncherFocus::Buttons;
+    s.button = kLauncherPlay;
+    CHECK(launcher_key(s, LauncherKey::Enter).what == LauncherDo::Play);
+
+    LauncherScreen empty; // no versions at all: LAUNCH, greyed
+    CHECK_FALSE(launcher_play_installs(empty));
+    CHECK_FALSE(launcher_button_enabled(empty, kLauncherPlay));
+}
+
 TEST_CASE("Arrows walk the list, the type boxes, then the buttons; Enter on a version goes to its "
           "button") {
     LauncherScreen s = screen();

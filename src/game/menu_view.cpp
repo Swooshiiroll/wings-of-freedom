@@ -341,7 +341,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
             return aim_hint(s.your_aim, w);
         case kGameplayTargeting: {
             const std::optional<PadButton> next = pad_button_of(s.pad, Action::NextTarget);
-            // The dial, and the height chevrons on the planes near you (#394).
+            // The dial, and the height chevrons on every plane in view (#394, #418).
             if (!ui::prompting()) {
                 return "A dial and height chevrons (T: next)";
             }

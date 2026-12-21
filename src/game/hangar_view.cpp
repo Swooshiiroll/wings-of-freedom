@@ -588,8 +588,15 @@ namespace {
         c = kText;
         return f.training ? "" : "OWNED";
     case FitState::Open:
+        if (f.training) {
+            return "";
+        }
+        if (f.confirm && f.in_fits && step == fitting_step(f)) {
+            c = kWarn; // lit for buying: the next Enter buys and fits it (owner, 2026-12-20, #414)
+            return "BUY?";
+        }
         c = kTitle;
-        return f.training ? "" : grouped(static_cast<float>(price), 1);
+        return grouped(static_cast<float>(price), 1);
     case FitState::TooDear:
     case FitState::Locked:
         c = kDim;
@@ -618,9 +625,8 @@ namespace {
         if (f.training) {
             return "ENTER: FIT, FREE";
         }
-        return f.confirm ? "PRESS ENTER AGAIN TO BUY"
-                         : "ENTER TWICE: BUY " + grouped(static_cast<float>(price), 1) +
-                               ", THEN ENTER: FIT";
+        // One line each; the price is on the fit's row, BUY? there once lit (owner, 2026-12-20).
+        return f.confirm ? "ENTER AGAIN: BUY AND FIT" : "ENTER TWICE: BUY AND FIT";
     case FitState::TooDear:
         return f.training ? "ENTER: FIT, FREE"
                           : "COSTS " + grouped(static_cast<float>(price), 1) + ": NEED " +

@@ -147,6 +147,9 @@ LauncherAction press(LauncherScreen& s, int button) {
     case kLauncherSaves:
         return {LauncherDo::OpenSaves, {}, false};
     case kLauncherPlay: {
+        if (launcher_play_installs(s)) {
+            return {LauncherDo::Install, lit->tag, false}; // reads INSTALL (#412)
+        }
         s.last_played = s.play;
         LauncherAction a{LauncherDo::Play, s.play, false};
         launcher_refresh(s);
@@ -293,10 +296,9 @@ LauncherAction main_key(LauncherScreen& s, LauncherKey k, const LauncherLayout& 
         } else if (k == LauncherKey::Right) {
             s.focus = LauncherFocus::Notes;
         } else if (k == LauncherKey::Enter && n > 0) {
-            // Choosing a version goes to what's to be done with it: Play an installed one,
-            // Install one that isn't.
-            const LauncherRow* lit = launcher_lit(s);
-            focus_buttons(s, lit->installed ? kLauncherPlay : kLauncherInstall);
+            // Choosing a version goes to what's to be done with it: the big button, which
+            // launches an installed one and installs one that isn't (#412).
+            focus_buttons(s, kLauncherPlay);
         }
         return {};
     case LauncherFocus::Types:
@@ -564,10 +566,16 @@ bool launcher_button_enabled(const LauncherScreen& s, int button) noexcept {
     case kLauncherSaves:
         return true;
     case kLauncherPlay:
-        return !s.play.empty();
+        return launcher_play_installs(s) ? launcher_button_enabled(s, kLauncherInstall)
+                                         : !s.play.empty();
     default:
         return false;
     }
+}
+
+bool launcher_play_installs(const LauncherScreen& s) noexcept {
+    const LauncherRow* lit = launcher_lit(s);
+    return lit != nullptr && !lit->installed;
 }
 
 bool launcher_banner_shown(const LauncherScreen& s) noexcept {
