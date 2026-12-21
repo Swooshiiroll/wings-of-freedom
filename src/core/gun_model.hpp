@@ -16,22 +16,24 @@ namespace wof {
 // a plane's guns from them, each real gun a barrel on its own clock.
 //
 // The tables (build_gun_tables), each `variants` times (its own noise, +-1 dB):
-//   the report: the muzzle blast's Friedlander pulse, (1 - t/T) e^(-t/T) with T = 1 / (2 pi
-//   centre), and the blast's turbulent gas, noise band-passed at the centre and dying over 3 ms x s
-//   (est.), the whole time-scaled by s = (E / 3.0 kJ)^(1/3) (the centre 1,600 Hz / s unless the
-//   spec's `report` says), rendered at 4 times the rate and filtered down so its sharp front
-//   doesn't alias, at its level over the .303's: spread x 10 log10(E / 3.0 kJ) dB (spread 0.5)
-//   plus the spec's `blast`;
+//   the report: its crack, the muzzle blast's Friedlander pulse, (1 - t/T) e^(-t/T) with T = 1 /
+//   (2 pi centre), and the blast's turbulent gas, noise band-passed at the centre and dying over
+//   5 ms x s (est.), rendered at 4 times the rate and filtered down so its sharp front doesn't
+//   alias; and its body (#408 step A2), the gas's lower roar, noise from a tenth of the centre to
+//   half of it dying over 10 ms x s, 2 dB under the crack by energy (est.); the whole time-scaled
+//   by s = (E / 3.0 kJ)^(1/3) (the centre 1,600 Hz / s unless the spec's `report` says), at its
+//   level over the .303's: spread x 10 log10(E / 3.0 kJ) dB (spread 0.5) plus the spec's `blast`;
 //   the mechanism: each event of the action's cycle (or the spec's own), placed at its phase of
 //   the cycle at the rate it's built for, a metal transient (noise band-passed at its pitch, its
-//   length) and the receiver's ring (three inharmonic modes at 2,400 Hz x (10 kg / weight)^(1/3),
-//   decaying over its `ring` ms);
+//   length) and the receiver's ring, quiet and short (three inharmonic modes at 2,400 Hz x (10 kg /
+//   weight)^(1/3), decaying over its `ring` ms);
 //   the thump (yours only, through the airframe): a low knock at 120 Hz x (10 N s / impulse)^(1/4)
-//   (40-120 Hz) and a panel rattle, at spread x 10 log10(impulse / 10 N s) dB over the .303's;
-// each part's level its energy (a short sound is heard by its energy, not its peak), the
-// mechanism's at its report's; mixed five ways (GunMix, those levels' dB): close (ARCADE, your
-// guns), the cockpit's three installations (SIMULATION, your guns) and outside (others' guns: the
-// report only). Integer maths only (Q16
+//   (40-120 Hz) gliding down onto its pitch, the airframe's body (noise round the knock) and a
+//   broad panel rattle, at spread x 10 log10(impulse / 10 N s) dB over the .303's;
+// each part brought to its level by its energy or its peak (GunLead), the mechanism's at its
+// report's; mixed five ways (GunMix, those levels' dB): close (ARCADE, your guns), the cockpit's
+// three installations (SIMULATION, your guns) and outside (others' guns: the report only).
+// Integer maths only (Q16
 // decays, the synth's sine table and Svf, xorshift noise), so a spec gives the same tables on
 // every compiler; tests/test_gun_model.cpp pins them with golden hashes.
 //
@@ -39,10 +41,11 @@ namespace wof {
 // voice: build plan B puts it in the mixer, with its budgets, Doppler and the shared body): up to
 // kMaxGunSlots slots, each a gun type's tables and its real guns, each gun a barrel firing on its
 // own clock while the trigger is held. Barrel 0 of each slot fires at exactly the game's rate; the
-// others are detuned (GunSoundParams::detune), each starts up to start_ms late, and every shot is
-// jittered by the spec's `jitter` of its cycle. Each shot starts a playhead on one of the type's
-// variants, read to its end; past kMaxGunPlayheads the oldest is dropped. It allocates nothing and
-// takes no lock, so the audio thread can run it (src/game/CLAUDE.md).
+// others are detuned (GunSoundParams::detune). The first barrel (slot 0's barrel 0) fires the
+// instant the trigger is pressed (decided 29); every other barrel starts up to start_ms late. Every
+// shot is jittered by the spec's `jitter` of its cycle. Each shot starts a playhead on one of the
+// type's variants, read to its end; past kMaxGunPlayheads the oldest is dropped. It allocates
+// nothing and takes no lock, so the audio thread can run it (src/game/CLAUDE.md).
 
 // The table mixes (design/sound_guns.md, The shot tables): close, the cockpit by installation
 // (cowl, hub or nose; wing; gunner), outside.
@@ -65,9 +68,24 @@ inline constexpr std::array<GunMixLevels, kGunMixes> kGunMixLevels{{
     {0, kGunMixOff, kGunMixOff}, // outside
 }};
 
+// How a shot's parts are balanced (decided 30; design/sound_guns.md, The shot tables): each part
+// (the report, the mechanism, the thump) is brought to its level before the mix's dB are applied,
+// its level read either as its energy or as its peak.
+//   Crack: by energy (a short sound is heard by its energy). The report's crack leads; the thump
+//     sits under it, as loud as the mix's dB say.
+//   Thump: by peak, the thump lifted 3 dB more (by peak alone it only drew level). The long thump
+//     then carries more energy than the report and leads; the report's peak still stands about
+//     3 dB over the thump's in the close mix.
+// The owner picks one by ear: the default here is the one line that changes.
+enum class GunLead : std::uint8_t { Crack, Thump };
+inline constexpr int kGunLeads = 2;
+[[nodiscard]] const char* lead_word(GunLead lead) noexcept; // "crack", "thump"
+
 // The gun sound's numbers (design/sound_guns.md: sound.gun_level_spread, gun_detune and
 // gun_start_ms; their tuning keys come with build plan B, where the game plays guns).
 struct GunSoundParams {
+    // Crack-led or thump-led (decided 30).
+    GunLead lead = GunLead::Crack;
     // The share of the real level spread, 10 log10 of the energy (or impulse) ratio, the reports
     // (and thumps) keep (Q16): half, so a 57 mm is 13 dB over a .303, not 26.
     std::int32_t level_spread = kUnity / 2;
@@ -83,9 +101,10 @@ inline constexpr int kMaxGunTableSamples = kSampleRate;
 
 // A gun type's tables at one rate (the rate its mechanism's events are placed at).
 struct GunTables {
-    std::int32_t rpm = 0;    // one gun's rate the events are placed at
-    std::int32_t pre = 0;    // samples of each table before the shot (an open bolt's lead)
-    std::int32_t length = 0; // samples a table, `pre` included
+    std::int32_t rpm = 0;          // one gun's rate the events are placed at
+    GunLead lead = GunLead::Crack; // how its parts were balanced
+    std::int32_t pre = 0;          // samples of each table before the shot (an open bolt's lead)
+    std::int32_t length = 0;       // samples a table, `pre` included
     int variants = 0;
     std::int32_t jitter = 0;           // the spec's: each shot's timing spread (Q16 of the cycle)
     std::int32_t report_mhz = 0;       // what it was built with: the report's centre,

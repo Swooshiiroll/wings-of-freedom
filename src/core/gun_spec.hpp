@@ -52,7 +52,7 @@ namespace wof {
 //                              (10 kg / weight)^(1/3), and its action's events' pitch with it
 //   impulse 10                 the recoil's impulse a shot, N s (1-10000): the cockpit thump's
 //                              level over the .303's (10 N s) and its knock's pitch
-//   ring 2400 12               optional: the receiver ring's pitch (Hz, 200-8000) and decay (ms,
+//   ring 2400 6                optional: the receiver ring's pitch (Hz, 200-8000) and decay (ms,
 //                              2-200: the time it falls to 1/e), in place of the weight's and
 //                              kDefaultRingMs
 //   variants 4                 optional: shot variants, each its own noise and +-1 dB (1-8; 4)
@@ -68,10 +68,10 @@ inline constexpr int kMaxGunLikeDepth = 4;
 inline constexpr int kMaxGunVariants = 8;
 inline constexpr std::size_t kMaxGunName = 24;
 // Without a `variants`, `jitter` or `ring` line (design/sound_guns.md, The gun spec files; the
-// ring's decay est., set by ear).
+// ring's decay est., set by ear: #408 step A2 halved it from 12 ms, its ringing heard as a plink).
 inline constexpr int kDefaultGunVariants = 4;
 inline constexpr std::int32_t kDefaultGunJitter = kUnity / 100;
-inline constexpr std::int32_t kDefaultRingMs = 12;
+inline constexpr std::int32_t kDefaultRingMs = 6;
 
 // The actions (design/sound_guns.md, The mechanism's cycle): short recoil with a closed bolt or an
 // open one, API blowback, gas with an open bolt (pan-fed), the Hispano's gas-unlocked delayed

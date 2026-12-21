@@ -153,6 +153,20 @@ and the sound plays the game's rate either way.
   keeps the 57 mm 13 dB over a .303 rather than 26 dB, so the light guns stay heard.
 - **A short barrel blasts harder** (more pressure left at the muzzle). Each spec has a `blast`
   trim in dB, start 0, set by ear.
+- **The report is a crack and a body** (step A2, decided 26; all est., set by ear):
+  - **The crack:** the Friedlander pulse, with the gas's turbulent noise round the centre
+    (band-passed at it, Q 0.8, dying over 5 ms × s).
+  - **The body:** the gas's lower roar. Noise from a tenth of the centre to half of it, rising
+    over 0.5 ms × s and dying over 10 ms × s, 2 dB under the crack by energy. Like the gas, it is
+    one noise stream for every gun, time-scaled by its centre, so the centres keep the energies'
+    order.
+  - **Why:** step A had the crack alone (its gas Q 1.2, over 3 ms × s). The owner heard plinks,
+    not machine-gun fire: "too hollow sounding". Its spectrum had a deep scoop between the thump
+    (about 120 Hz) and the crack (1-2 kHz). The body fills it: the Browning's 200-800 Hz share
+    went from −12.7 dB to −4.7 dB.
+  - **The centre in the table below is the crack's.** The body pulls the measured report centre
+    under it. The .303's measures about 1,150 Hz (step A: 1,730), the Hispano's about 470 Hz
+    (step A: 680).
 
 | Gun | E (kJ) | s | Report centre (Hz, est.) | Level over the .303 (dB) |
 |---|---|---|---|---|
@@ -194,9 +208,14 @@ where any exist (Recordings).
 | Autoloader | `molins-57` | 0: shot; 0.20: recoil run-out; 0.50: the loader's heavy clank |
 | Electric rotary | `m61a2` | no bolt events: the drive motor's whine (est. 400-800 Hz), the feed's chatter, and the shots at 100 a second fusing into a tone |
 
-- **Each event is a short metal transient** (band-passed noise, 1-4 ms), followed by the
-  receiver's ring. The ring's pitch falls with the gun's weight: 2,400 Hz × (10 kg / m)^(1/3)
-  (est.). So:
+- **Each event is a short metal transient** (band-passed noise, 1-4 ms, Q 1.4), followed by the
+  receiver's ring. Step A2 lowered each event kind's band by about a quarter (the bolt home from
+  3,000 Hz to 2,200 Hz for a 10 kg gun) and broadened it (Q 2.5 to 1.4): bright ticks over a
+  hollow middle had been part of the plink.
+- **The ring is quiet and short** (A2): three inharmonic modes at 0.05 of a full tone's size at
+  the event's level (step A: 0.15), dying over 6 ms (step A: 12 ms; a spec's `ring` line still
+  sets its own). Pitched ringing was the plink.
+- **The ring's pitch falls with the gun's weight:** 2,400 Hz × (10 kg / m)^(1/3) (est.). So:
 
   | Gun | Weight | Ring |
   |---|---|---|
@@ -225,6 +244,15 @@ where any exist (Recordings).
 - **Inside your plane, that is the thump.** It's a low knock (40-120 Hz) and a panel rattle,
   heard through the airframe. Its level is 5 log10(I / I_.303) dB, the same half spread as the
   report. A Hispano thumps 5.8 dB over a .303, and the 57 mm 12.5 dB.
+- **The thump is a thud, not a tone** (step A2; all est., set by ear). It has three parts, set
+  against each other by energy:
+  - **The knock:** a sine falling from 1.6 × its pitch onto it (a glide dying over 3 ms), rising
+    over 1 ms and dying over 25 ms (step A: a plain sine, rising over 1.5 ms and dying over
+    20 ms).
+  - **The airframe's body,** 2 dB under it: noise from half the knock to 2.5 × it, rising over
+    1 ms and dying over 20 ms (new in A2).
+  - **The panels' rattle,** 4 dB under it: noise band-passed at 380 Hz, broad (Q 1), dying over
+    25 ms. Step A's was 420 Hz, Q 2.5, over 12 ms: a ringing tone.
 - **Where the gun sits changes the cockpit mix** (`GunSpec`: mount and `side_u`):
   - **Cowl and hub guns** (|side_u| up to 1.5 u on a single-engined plane) are right ahead of
     you: loud mechanism, full thump.
@@ -311,6 +339,18 @@ Q16 multiplies, the sine table, xorshift noise and the synth's `Svf`.
 
     All est., by ear.
   - **Outside** (others' guns): the report only, with a trace of mechanism for close passes.
+- **Before a mix's dB apply, each part (report, mechanism, thump) is brought to its level** in
+  one of two ways (decided 30). The owner picks by ear; the choice is one line, the default of
+  `GunSoundParams::lead` in `core/gun_model.hpp`.
+  - **Crack-led** (`GunLead::Crack`, the default for now): each part by its energy (its RMS over
+    10 ms). The report carries the most energy and the thump sits under it, as loud as the mix's
+    dB say. In the close mix, the report's energy is about 5 dB over the rest's.
+  - **Thump-led** (`GunLead::Thump`): each part by its peak, and the thump 3 dB more. By peak
+    alone the long thump only drew level with the report's energy, since the report's body gives
+    it energy for its peak. With the 3 dB it carries 2-3 dB more energy than the report, and the
+    report's peak still stands about 3 dB over the rest of the close mix: the crack is on top.
+  - **Each lead's level is set by the level budget:** four Hispanos peak at −3 dBFS in the close
+    mix (the .303's report level, or its report peak).
 - **The report is rendered at 4 times the rate and filtered down,** so a sub-millisecond pulse
   doesn't alias.
 - **Lengths:**
@@ -353,8 +393,12 @@ Q16 multiplies, the sine table, xorshift noise and the synth's `Svf`.
   - Two Brownings 2% apart (19.17 and 19.55 shots a second) drift through each other about every
     2.6 s.
   - Eight make a churning roar that never locks into one beat.
-- **Each barrel starts up to `sound.gun_start_ms` late** (start 25 ms; real guns' solenoids and
-  bolts don't move as one). It also jitters ±`jitter` of its cycle from shot to shot.
+- **The burst's first barrel fires the instant the trigger is pressed** (decided 29): the first
+  slot's barrel 0. An open bolt's lead (its bolt going home) plays from the press, its shot just
+  after.
+- **Every other barrel starts up to `sound.gun_start_ms` late** (start 25 ms; real guns'
+  solenoids and bolts don't move as one). Every barrel also jitters ±`jitter` of its cycle from
+  shot to shot.
 - **The seed is the plane's body index and the slot.** The same plane always sounds the same,
   and nothing reads the clock.
 
@@ -832,7 +876,8 @@ come back when there's room. Q11 asks for 48.
   never the clock. The same commands give the same samples on MSVC and GCC.
 - **New golden hashes** (`tests/test_gun_model.cpp`): one shot table for each action (closed
   bolt, open bolt, blowback, gas, delayed blowback, big recoil, loader, rotary), and one second of
-  an eight-Browning gun voice from a fixed command list. The synth's five hashes don't move.
+  an eight-Browning gun voice from a fixed command list, close and in the wing; each crack-led
+  and thump-led since A2. The synth's five hashes don't move.
 - **Tests:**
   - the budget: exact counts, including a single 57 mm shot;
   - barrel 0 lands on the game's shot times, and the detunes sum to zero;
@@ -882,6 +927,14 @@ what to listen for.
   - and one chip-style Browning burst for Q1.
 
   **Hear:** the five guns side by side: rate, weight, the eight-gun roar, close against cockpit.
+- **A2. Body** (decided 26-33, `wof-sound`): the report's body, the wider and longer gas, the
+  quiet short ring, the lower and broader transients, the thud of a thump (How a gun sounds and
+  The shot tables), and the first barrel at the press (decided 29). Every `gun-*` render of A
+  comes twice, `-crack` and `-thump` (decided 30): `gun-<id>-{single,burst,outside}-{crack,thump}`,
+  `gun-<fit>-{crack,thump}` and `gun-<fit>-sim-{crack,thump}`. `gun-browning-303-chip` stays,
+  once, at the crack-led burst's RMS. `numbers.txt` adds each render's power under 200 Hz,
+  200-800 Hz and over 1 kHz, and gives the measures and guards for each lead. **Hear:** body, not
+  plinks; crack-led against thump-led, to pick one.
 - **B. Your guns in flight:**
   - the gun voice in the mixer (`StartGuns`, budgets, playheads, the shared body);
   - the keep flag, notices and the drop order;

@@ -82,6 +82,12 @@ struct PulseLine {
 };
 [[nodiscard]] PulseLine pulse_line(const std::vector<double>& pulse);
 
+// A band's share of a sound's power (#408 step A2: how hollow a gun is between its thump and its
+// crack): the power from lo_hz up to hi_hz over the whole above 20 Hz, in dB (0: all of it), from
+// the whole sound's spectrum (as sound_numbers' centre).
+[[nodiscard]] double band_share_db(const std::vector<std::int16_t>& samples, double lo_hz,
+                                   double hi_hz);
+
 // One shot's centre (#408; design/sound_guns.md, Validation: the report centres in the energies'
 // order): its spectrum's power-weighted middle above 20 Hz, as sound_numbers' centre, over one
 // 4,096-sample frame placed so the shot, starting at sample `at`, sits where the window is near 1.

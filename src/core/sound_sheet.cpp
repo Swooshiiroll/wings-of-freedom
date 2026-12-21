@@ -728,6 +728,20 @@ SoundNumbers sound_numbers(const std::vector<std::int16_t>& samples) {
     return n;
 }
 
+double band_share_db(const std::vector<std::int16_t>& s, double lo_hz, double hi_hz) {
+    const std::vector<double> p = average_power(s);
+    double total = 0.0;
+    double band = 0.0;
+    for (std::size_t k = 0; k < p.size(); ++k) {
+        const double f = bin_hz(static_cast<double>(k), kSpectrumN);
+        if (f >= kLowHz) {
+            total += p[k];
+            band += f >= lo_hz && f < hi_hz ? p[k] : 0.0;
+        }
+    }
+    return total > 0.0 && band > 0.0 ? 10.0 * std::log10(band / total) : kSilentDb;
+}
+
 double shot_centre_hz(const std::vector<std::int16_t>& s, std::size_t at) {
     // The shot's start 5 ms before the frame's middle, where the window is near 1 for its first
     // 10 ms (a frame starting at the sound's start would weigh its front at nearly nothing).

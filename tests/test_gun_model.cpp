@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "core/engine_model.hpp"
@@ -69,6 +70,15 @@ double peak_db(const std::vector<std::int16_t>& s) {
         top = std::max(top, std::abs(static_cast<int>(v)));
     }
     return top > 0 ? 20.0 * std::log10(top / 32768.0) : -120.0;
+}
+
+// The sum of the squares, dB.
+double energy_db(const std::vector<std::int16_t>& s) {
+    double e = 0.0;
+    for (const std::int16_t v : s) {
+        e += static_cast<double>(v) * v;
+    }
+    return e > 0.0 ? 10.0 * std::log10(e) : -120.0;
 }
 
 // One table's samples.
@@ -138,16 +148,26 @@ constexpr const char* kActionSpecs[kGunActions] = {
     "report 700\nblast 1.5\nring 1800 20\nvariants 2\njitter 0\nspin 0.4\n",
 };
 
+GunSoundParams led(GunLead lead) {
+    GunSoundParams p;
+    p.lead = lead;
+    return p;
+}
+
 // The sheet's fit, its tables built from the shipped specs (held in `store`).
-std::array<GunSlotPlay, kMaxGunSlots>
-fit_slots(const GunSheetFit& f, std::map<std::string, GunTables>& store, bool sim = false) {
+std::array<GunSlotPlay, kMaxGunSlots> fit_slots(const GunSheetFit& f,
+                                                std::map<std::string, GunTables>& store,
+                                                bool sim = false, GunLead lead = GunLead::Crack) {
     std::array<const GunTables*, kMaxGunSlots> tabs{};
     for (int s = 0; s < f.slots; ++s) {
         const GunSheetSlot& slot = f.slot[static_cast<std::size_t>(s)];
-        const std::string key = std::string(slot.gun) + "@" + std::to_string(slot.rpm);
+        const std::string key =
+            std::string(slot.gun) + "@" + std::to_string(slot.rpm) + "-" + lead_word(lead);
         auto it = store.find(key);
         if (it == store.end()) {
-            it = store.emplace(key, build_gun_tables(shipped_spec(slot.gun), slot.gun, slot.rpm))
+            it = store
+                     .emplace(key, build_gun_tables(shipped_spec(slot.gun), slot.gun, slot.rpm,
+                                                    led(lead)))
                      .first;
         }
         tabs[static_cast<std::size_t>(s)] = &it->second;
@@ -186,13 +206,14 @@ TEST_CASE("Each action sounds its cycle's events; a spec's own events replace th
         CAPTURE(a);
         CHECK(gun_events(spec_of(kActionSpecs[a]), e) == counts[a]);
     }
-    // The open bolt's: the bolt going home just before the shot, at 3,000 Hz for a 10 kg gun.
+    // The open bolt's: the bolt going home just before the shot, at 2,200 Hz for a 10 kg gun (step
+    // A2 lowered it from 3,000).
     REQUIRE(gun_events(spec_of(kActionSpecs[1]), e) == 4);
     CHECK(e[0].phase == -3932);
-    CHECK(std::abs(e[0].mhz - 3'000'000) <= 3'000);
+    CHECK(std::abs(e[0].mhz - 2'200'000) <= 3'000);
     // A heavier gun's are lower, as its ring is.
     REQUIRE(gun_events(spec_of(kActionSpecs[0]), e) == 4);
-    CHECK(e[3].mhz < 3'000'000);
+    CHECK(e[3].mhz < 2'200'000);
     CHECK(e[3].phase > kUnity / 2); // the closed bolt's slam, late in the cycle
     // The gas test gun's own three.
     REQUIRE(gun_events(spec_of(kActionSpecs[3]), e) == 3);
@@ -279,22 +300,62 @@ TEST_CASE("Barrel 0 fires at exactly the game's rate, from its start delay") {
             CHECK(std::abs(at[k] - static_cast<double>(k) * 60.0 * kRate / 700.0) <= 1.01);
         }
     }
-    // Its start delay: up to 25 ms, from the seed, then the same rate.
+    // A second slot's barrel 0: its start delay up to 25 ms, from the seed, then the same rate.
     {
         GunPlayer player;
-        const std::array<GunSlotPlay, kMaxGunSlots> one{{{&t, GunMix::Close, 1200, 1}}};
-        player.start(one, 1, {7}, {});
-        const std::int64_t first = player.first_shot(0, 0);
-        CHECK(first >= 0);
+        const std::array<GunSlotPlay, kMaxGunSlots> two{
+            {{&t, GunMix::Close, 1200, 1}, {&t, GunMix::Close, 1200, 1}}};
+        player.start(two, 2, {7, 7}, {});
+        const std::int64_t first = player.first_shot(1, 0);
+        CHECK(first > 0);
         CHECK(first < 25 * 48);
         std::vector<std::int16_t> out(static_cast<std::size_t>(kRate));
         player.render(out.data(), kRate);
-        const std::vector<int> at = clicks_in(out);
+        std::vector<int> at;
+        for (const int c : clicks_in(out)) {
+            if (c % 2400 != 0) {
+                at.push_back(c); // slot 0's are on the 2,400s
+            }
+        }
         REQUIRE(at.size() >= 19);
         for (std::size_t k = 0; k < at.size(); ++k) {
             CHECK(at[k] == first + static_cast<int>(k) * 2400);
         }
     }
+}
+
+TEST_CASE(
+    "The burst's first barrel fires the instant the trigger is pressed; every other barrel up "
+    "to 25 ms late (decided 29)") {
+    const GunTables t = click();
+    const std::array<GunSlotPlay, kMaxGunSlots> slots{
+        {{&t, GunMix::Close, 1200, 4}, {&t, GunMix::Close, 1200, 2}}};
+    bool some_late = false;
+    for (std::uint32_t seed = 1; seed < 20; ++seed) {
+        CAPTURE(seed);
+        GunPlayer player;
+        player.start(slots, 2, {seed, seed + 100}, {});
+        CHECK(player.first_shot(0, 0) == 0);
+        for (const auto& [s, guns] : {std::pair{0, 4}, std::pair{1, 2}}) {
+            for (int g = s == 0 ? 1 : 0; g < guns; ++g) {
+                const std::int64_t first = player.first_shot(s, g);
+                CHECK(first >= 0);
+                CHECK(first < 25 * 48);
+                some_late = some_late || first > 0;
+            }
+        }
+        // The first sample is the first barrel's shot.
+        std::vector<std::int16_t> out(16);
+        player.render(out.data(), 16);
+        CHECK(out[0] != 0);
+    }
+    CHECK(some_late);
+    // An open bolt's first shot: its lead plays from the press, the shot after it.
+    const GunTables open = build_gun_tables(spec_of(kActionSpecs[1]), "open", 1150);
+    const std::array<GunSlotPlay, kMaxGunSlots> one{{{&open, GunMix::Close, 1150, 1}}};
+    GunPlayer player;
+    player.start(one, 1, {3}, {});
+    CHECK(player.first_shot(0, 0) == open.pre);
 }
 
 TEST_CASE("A table's lead plays before the shot: the shot lands at the start delay plus the lead") {
@@ -398,7 +459,7 @@ TEST_CASE("Let go, no shot starts; the ones playing ring out, then it's done") {
     std::int64_t dropped = 0;
     const std::vector<std::int16_t> s =
         render_guns(one, 1, "let-go", kRate / 2, kRate * 2, false, {}, &shots, &dropped);
-    // Half a second at 650 a minute: 5 or 6 shots (from its start delay), then the last rings out.
+    // Half a second at 650 a minute: 6 shots (the first at the press), then the last rings out.
     CHECK(shots >= 5);
     CHECK(shots <= 6);
     CHECK(dropped == 0);
@@ -454,7 +515,11 @@ TEST_CASE("The sheet's fits: every gun shot, none dropped, the right count of sh
 }
 
 TEST_CASE("The guards (design/sound_guns.md, Validation): each gun's pulse within 2% of its game "
-          "rate; the report centres in the energies' order; the loudest ARCADE fit under -1 dBFS") {
+          "rate; the report centres in the energies' order; the loudest ARCADE fit under -1 dBFS; "
+          "crack-led and thump-led") {
+    const GunLead lead = GENERATE(GunLead::Crack, GunLead::Thump);
+    const std::string word = lead_word(lead);
+    CAPTURE(word);
     struct Measured {
         std::int32_t energy_j;
         double centre;
@@ -463,7 +528,7 @@ TEST_CASE("The guards (design/sound_guns.md, Validation): each gun's pulse withi
     for (const GunSheetGun& g : kGunSheetGuns) {
         CAPTURE(g.id);
         const GunSoundSpec spec = shipped_spec(g.id);
-        const GunTables t = build_gun_tables(spec, g.id, g.rpm);
+        const GunTables t = build_gun_tables(spec, g.id, g.rpm, led(lead));
         const std::array<GunSlotPlay, kMaxGunSlots> one{{{&t, GunMix::Close, g.rpm, 1}}};
         const std::vector<std::int16_t> burst = render_guns(
             one, 1, g.id, kGunBurstSamples, kGunBurstSamples + kMaxGunTableSamples, false);
@@ -485,7 +550,7 @@ TEST_CASE("The guards (design/sound_guns.md, Validation): each gun's pulse withi
     double loudest = -120.0;
     for (const GunSheetFit& f : kGunSheetFits) {
         const std::vector<std::int16_t> s =
-            render_guns(fit_slots(f, store), f.slots, f.id, kGunFitSamples,
+            render_guns(fit_slots(f, store, false, lead), f.slots, f.id, kGunFitSamples,
                         kGunFitSamples + kMaxGunTableSamples, false);
         CAPTURE(f.id);
         CAPTURE(peak_db(s));
@@ -494,31 +559,124 @@ TEST_CASE("The guards (design/sound_guns.md, Validation): each gun's pulse withi
     CHECK(loudest < -1.0);
 }
 
+TEST_CASE("Body (decided 26): a shot's power between the thump and the crack, 200-800 Hz, isn't "
+          "scooped out") {
+    // Step A's Browning burst had 13 dB of its power there less than a flat share would; the
+    // Hurricane's 8 the same. Now within 8 dB, in both leads.
+    const GunLead lead = GENERATE(GunLead::Crack, GunLead::Thump);
+    const std::string word = lead_word(lead);
+    CAPTURE(word);
+    for (const char* id : {"browning-303", "hispano-ii"}) {
+        CAPTURE(id);
+        const GunTables t = build_gun_tables(shipped_spec(id), id, 1000, led(lead));
+        const std::array<GunSlotPlay, kMaxGunSlots> one{{{&t, GunMix::Close, 1000, 1}}};
+        const std::vector<std::int16_t> burst = render_guns(
+            one, 1, id, kGunBurstSamples, kGunBurstSamples + kMaxGunTableSamples, false);
+        CHECK(band_share_db(burst, 200.0, 800.0) > -8.0);
+    }
+}
+
+TEST_CASE("Crack-led and thump-led (decided 30): the same report, balanced against the thump by "
+          "energy or by peak") {
+    const GunSoundSpec spec = shipped_spec("browning-303");
+    const GunTables crack = build_gun_tables(spec, "browning-303", 1150);
+    const GunTables thump = build_gun_tables(spec, "browning-303", 1150, led(GunLead::Thump));
+    CHECK(GunSoundParams{}.lead == GunLead::Crack);
+    CHECK(crack.lead == GunLead::Crack);
+    CHECK(thump.lead == GunLead::Thump);
+    CHECK(std::string_view(lead_word(GunLead::Crack)) == "crack");
+    CHECK(std::string_view(lead_word(GunLead::Thump)) == "thump");
+    for (int v = 0; v < crack.variants; ++v) {
+        CAPTURE(v);
+        // Outside, the report alone: the same sound, only its level differs.
+        const std::vector<std::int16_t> a = table_of(crack, GunMix::Outside, v);
+        const std::vector<std::int16_t> b = table_of(thump, GunMix::Outside, v);
+        CHECK(
+            shot_centre_hz(a, static_cast<std::size_t>(crack.pre)) ==
+            doctest::Approx(shot_centre_hz(b, static_cast<std::size_t>(thump.pre))).epsilon(0.01));
+        // Close, thump-led has more of its power in the thump's band and less in the crack's (each
+        // shot 50 ms into quiet, as the sheet's single is, so the spectrum's frames see it whole).
+        const std::vector<std::int16_t> c = table_of(crack, GunMix::Close, v);
+        const std::vector<std::int16_t> t = table_of(thump, GunMix::Close, v);
+        const auto quiet_around = [](const std::vector<std::int16_t>& s) {
+            std::vector<std::int16_t> q(static_cast<std::size_t>(kRate / 10) + s.size(), 0);
+            std::copy(s.begin(), s.end(), q.begin() + kRate / 20);
+            return q;
+        };
+        const std::vector<std::int16_t> cq = quiet_around(c);
+        const std::vector<std::int16_t> tq = quiet_around(t);
+        CHECK(band_share_db(tq, 0.0, 200.0) > band_share_db(cq, 0.0, 200.0) + 2.0);
+        CHECK(band_share_db(tq, 1000.0, 24'001.0) < band_share_db(cq, 1000.0, 24'001.0));
+        // The close mix less its report (the outside table: close has it at 0 dB too) is the
+        // thump and the mechanism. Crack-led, the report has the most energy; thump-led, the
+        // thump does, yet the report's peak is on top.
+        const auto rest_of = [](const std::vector<std::int16_t>& close,
+                                const std::vector<std::int16_t>& report) {
+            std::vector<std::int16_t> r(close.size());
+            for (std::size_t i = 0; i < close.size(); ++i) {
+                r[i] = static_cast<std::int16_t>(close[i] - report[i]);
+            }
+            return r;
+        };
+        const std::vector<std::int16_t> crack_rest = rest_of(c, a);
+        const std::vector<std::int16_t> thump_rest = rest_of(t, b);
+        CHECK(energy_db(a) > energy_db(crack_rest) + 3.0);
+        CHECK(energy_db(thump_rest) > energy_db(b) + 1.0);
+        CHECK(peak_db(b) > peak_db(thump_rest) + 2.0);
+        CHECK(peak_db(a) > peak_db(crack_rest) + 2.0);
+    }
+}
+
 TEST_CASE("The model gives the same samples on every compiler (golden hashes)") {
     // Pinned on MSVC and checked with clang (design/sound_guns.md, Build plan A). A deliberate
-    // change to the model updates them in the same change and says why.
-    // Each action's test gun: its every table, every mix and variant, built at 900 a minute.
-    const std::uint64_t tables[kGunActions] = {
-        6615664639660505211ull,  // closed-bolt
-        6427897421446998961ull,  // open-bolt
-        14576306893336861562ull, // blowback
-        8771039748853339346ull,  // gas (its own events)
-        15662270249447658457ull, // delayed-blowback
-        14748726826084898931ull, // recoil
-        1630034032823141063ull,  // loader
-        13294168402905810762ull, // rotary (every optional line)
+    // change to the model updates them in the same change and says why. Re-pinned in step A2: the
+    // report's body and wider, longer gas, the tamer ring, the lower, broader transients, the new
+    // thump, both leads (decided 26 and 30) and the first barrel at the press (decided 29).
+    // Each action's test gun: its every table, every mix and variant, built at 900 a minute,
+    // crack-led and thump-led.
+    const std::uint64_t tables[kGunLeads][kGunActions] = {
+        {
+            15427242711850645770ull, // closed-bolt
+            2032198745787994216ull,  // open-bolt
+            15144996848437879689ull, // blowback
+            11844307371711042807ull, // gas (its own events)
+            204089888755248574ull,   // delayed-blowback
+            137916785424301908ull,   // recoil
+            7244333602791326647ull,  // loader
+            11350791303782774716ull, // rotary (every optional line)
+        },
+        {
+            14527027703213507848ull, // closed-bolt
+            851873541424515282ull,   // open-bolt
+            10880779384562983580ull, // blowback
+            3356395762352656570ull,  // gas (its own events)
+            17058529511489887167ull, // delayed-blowback
+            10647847934658528713ull, // recoil
+            5463699129272196512ull,  // loader
+            6420337413066837426ull,  // rotary (every optional line)
+        },
     };
-    for (int a = 0; a < kGunActions; ++a) {
-        CAPTURE(a);
-        const GunTables t = build_gun_tables(spec_of(kActionSpecs[a]), "golden", 900);
-        CHECK(hash_samples(t.samples) == tables[a]);
-    }
     // A second of the Hurricane I's eight Brownings (the shipped spec), close and in the wing.
-    std::map<std::string, GunTables> store;
+    const std::uint64_t hurricane_close[kGunLeads] = {5127872624229246574ull,
+                                                      11387546080168670463ull};
+    const std::uint64_t hurricane_wing[kGunLeads] = {16595042704332980545ull,
+                                                     6703983303321099557ull};
     const GunSheetFit& hurricane = kGunSheetFits[0];
     REQUIRE(std::string_view(hurricane.id) == "hurricane1-0");
-    CHECK(hash_samples(render_guns(fit_slots(hurricane, store), hurricane.slots, hurricane.id,
-                                   kRate, kRate, true)) == 17546777098031492449ull);
-    CHECK(hash_samples(render_guns(fit_slots(hurricane, store, true), hurricane.slots, hurricane.id,
-                                   kRate, kRate, true)) == 12590910449197980281ull);
+    for (int l = 0; l < kGunLeads; ++l) {
+        const auto lead = static_cast<GunLead>(l);
+        const std::string word = lead_word(lead);
+        CAPTURE(word);
+        for (int a = 0; a < kGunActions; ++a) {
+            CAPTURE(a);
+            const GunTables t =
+                build_gun_tables(spec_of(kActionSpecs[a]), "golden", 900, led(lead));
+            CHECK(hash_samples(t.samples) == tables[l][a]);
+        }
+        std::map<std::string, GunTables> store;
+        CHECK(hash_samples(render_guns(fit_slots(hurricane, store, false, lead), hurricane.slots,
+                                       hurricane.id, kRate, kRate, true)) == hurricane_close[l]);
+        CHECK(hash_samples(render_guns(fit_slots(hurricane, store, true, lead), hurricane.slots,
+                                       hurricane.id, kRate, kRate, true)) == hurricane_wing[l]);
+    }
 }

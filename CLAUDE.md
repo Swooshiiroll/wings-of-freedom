@@ -187,7 +187,8 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   cost as a share of a core; a spec with mistakes is listed by line and left out (exit code 1). It
   also renders the gun model (#408, design/sound_guns.md; specs in `assets/sound/guns/`, a
   `custom/sound/guns/` file of the same name first): `gun-ID-{single,burst,outside}` for each
-  named gun and `gun-PLANE-STEP` and `-sim` for each sheet fit (ARCADE and SIMULATION), `.wav` and
+  named gun and `gun-PLANE-STEP` and `-sim` for each sheet fit (ARCADE and SIMULATION), each as
+  `-crack` and `-thump` (crack-led and thump-led, #408 decided 30), `.wav` and
   `.png`, with their measures and guards in `numbers.txt`. `--ref-sheet DIR` pictures every 48 kHz mono 16-bit
   `*.wav` in DIR (real recordings, kept outside the repo; design/sound_engines.md) as `NAME.png`
   beside it, with a `numbers.txt` in DIR, in the same panels and numbers; `--ref-from S --ref-len

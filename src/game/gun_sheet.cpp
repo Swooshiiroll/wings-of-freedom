@@ -39,8 +39,13 @@ constexpr double kMaxPulseError = 0.02;
 constexpr double kMaxFitPeakDb = -1.0;
 constexpr double kMaxCostPercent = 0.4;
 // Your engine's bed in ARCADE, as the spec reckons it (-19.5 dBFS RMS at own_engine 0.4), and how
-// far over it an eight-Browning burst should sit (12-18 dB): shown, not a guard of this step.
+// far over it an eight-Browning burst should sit (12-18 dB): shown, not a guard (decided 27: not
+// chosen yet).
 constexpr double kBedDb = -27.5;
+// Where a gun sounded hollow (decided 26): the band between the thump and the crack.
+constexpr double kBodyLowHz = 200.0;
+constexpr double kBodyHighHz = 800.0;
+constexpr double kCrackLowHz = 1000.0;
 // The chip-style burst (decided 10): the draft's crack (assets/sound/draft-gun-burst.txt) at the
 // Browning's rate, its rumble under it.
 constexpr std::string_view kChipCrack = "sound 1\n"
@@ -166,6 +171,14 @@ double report_centre_hz(const GunTables& t) {
     return t.variants > 0 ? sum / t.variants : 0.0;
 }
 
+// Where a sound's power is (decided 26 and 30): its thump's band, the hollow band between the thump
+// and the crack, and the crack's, each as a share of the whole (dB).
+std::string bands_of(const std::vector<std::int16_t>& s) {
+    return "under 200 Hz " + fixed(band_share_db(s, 0.0, kBodyLowHz), 1) + " dB, 200-800 Hz " +
+           fixed(band_share_db(s, kBodyLowHz, kBodyHighHz), 1) + " dB, over 1 kHz " +
+           fixed(band_share_db(s, kCrackLowHz, kRate / 2.0 + 1.0), 1) + " dB";
+}
+
 // Samples times a Q16 gain.
 void scale(std::vector<std::int16_t>& s, std::int64_t gain) {
     for (std::int16_t& v : s) {
@@ -181,6 +194,7 @@ struct GunRow {
     double pulse = 0.0;
     double peak = 0.0;
     double rms = 0.0;
+    double body = 0.0; // the 200-800 Hz share, dB
     double centre = 0.0;
     double cost = 0.0;
 };
@@ -190,10 +204,24 @@ struct FitRow {
     double peak = 0.0;
     double rms = 0.0;
     double firing_rms = 0.0;
+    double body = 0.0;
     double sim_peak = 0.0;
     double sim_rms = 0.0;
+    double sim_body = 0.0;
     double cost = 0.0;
     std::int64_t dropped = 0;
+};
+
+// One lead's renders and measures (decided 30), and whether its guards held.
+struct LeadResult {
+    std::vector<GunRow> guns;
+    std::vector<FitRow> fits;
+    double four_peak = kSilentDb;
+    double four_rms = kSilentDb;
+    bool pulse_ok = false;
+    bool order_ok = false;
+    bool peak_ok = false;
+    bool cost_ok = false;
 };
 
 } // namespace
@@ -225,156 +253,184 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
         }
         specs.emplace(g.id, parse.spec);
     }
-    // Each gun's tables at each rate a render plays it at (std::map: they stay put).
+    // Each gun's tables at each rate a render plays it at, for each lead (std::map: they stay put).
     std::map<std::string, GunTables> tables;
-    const auto tables_of = [&specs, &tables](const std::string& id,
-                                             std::int32_t rpm) -> const GunTables* {
+    const auto tables_of = [&specs, &tables](const std::string& id, std::int32_t rpm,
+                                             GunLead lead) -> const GunTables* {
         const auto spec = specs.find(id);
         if (spec == specs.end()) {
             return nullptr;
         }
-        const std::string key = id + "@" + std::to_string(rpm);
+        const std::string key = id + "@" + std::to_string(rpm) + "-" + lead_word(lead);
         auto it = tables.find(key);
         if (it == tables.end()) {
-            it = tables.emplace(key, build_gun_tables(spec->second, id, rpm)).first;
+            GunSoundParams p;
+            p.lead = lead;
+            it = tables.emplace(key, build_gun_tables(spec->second, id, rpm, p)).first;
         }
         return &it->second;
     };
     const SoundParams params;
     const std::int64_t outside_gain =
         std::lround(sound_gain(SoundPoint{}, SoundPoint{400.0f, 0.0f, 0.0f}, params) * kUnity);
+    const auto saved = [&result](bool ok) { result |= ok ? 0 : 1; };
 
-    // ---- The five guns ----
-    std::vector<GunRow> gun_rows;
-    for (const GunSheetGun& g : kGunSheetGuns) {
-        const GunTables* t = tables_of(g.id, g.rpm);
-        if (t == nullptr) {
-            continue;
-        }
-        const GunSoundSpec& spec = specs.at(g.id);
-        const std::string id = g.id;
-        const std::string says = upper(spec.name);
-        // One shot, close.
-        std::vector<std::int16_t> single(static_cast<std::size_t>(kSingleSamples), 0);
-        const std::int16_t* shot = t->table(GunMix::Close, 0);
-        for (int i = 0; i < t->length && kSingleLead + i < kSingleSamples; ++i) {
-            single[static_cast<std::size_t>(kSingleLead + i)] = shot[i];
-        }
-        const SoundNumbers sn = sound_numbers(single);
-        numbers +=
-            numbers_line("gun-" + id + "-single", sn, "one shot, close (variant 0, from 50 ms)") +
-            "  report " + fixed(t->report_mhz / 1000.0, 0) + " Hz, ring " +
-            fixed(t->ring_mhz / 1000.0, 0) + " Hz, knock " + fixed(t->knock_mhz / 1000.0, 0) +
-            " Hz\n";
-        result |=
-            save_sound(folder, "gun-" + id + "-single", says + "  (ONE SHOT, CLOSE)", single, sn)
-                ? 0
-                : 1;
-        // One gun firing 1.5 s, close.
-        const std::array<GunSlotPlay, kMaxGunSlots> yours{{{t, GunMix::Close, g.rpm, 1}}};
-        const Timed burst = render_timed(yours, 1, id, kGunBurstSamples);
-        const SoundNumbers bn = sound_numbers(burst.samples);
-        const double pulse = shot_rate_hz(burst.samples);
-        const double rate = g.rpm / 60.0;
-        numbers += numbers_line("gun-" + id + "-burst", bn,
-                                "one gun, " + std::to_string(g.rpm) + " a minute, 1.5 s, close") +
-                   "  shots " + std::to_string(burst.shots) + "  pulse " + fixed(pulse, 2) +
-                   " a second (game " + fixed(rate, 2) + ", " +
-                   fixed(100.0 * (pulse / rate - 1.0), 2) + "%)  voice " + fixed(burst.percent, 4) +
-                   "% of a core\n";
-        result |= save_sound(folder, "gun-" + id + "-burst",
-                             says + "  (" + std::to_string(g.rpm) + " A MINUTE, 1.5 S, CLOSE)",
-                             burst.samples, bn)
-                      ? 0
-                      : 1;
-        // The same burst from 400 u away: the outside mix at its distance's gain (no air
-        // low-pass yet at 400 u: it opens at falloff_u, Q8).
-        const std::array<GunSlotPlay, kMaxGunSlots> theirs{{{t, GunMix::Outside, g.rpm, 1}}};
-        std::vector<std::int16_t> outside =
-            render_guns(theirs, 1, id, kGunBurstSamples, kGunBurstSamples + kTail, false);
-        scale(outside, outside_gain);
-        const SoundNumbers on = sound_numbers(outside);
-        const double centre = report_centre_hz(*t);
-        numbers += numbers_line("gun-" + id + "-outside", on,
-                                "the burst at 400 u, outside (gain " +
-                                    fixed(static_cast<double>(outside_gain) / kUnity, 2) + ")") +
-                   "  report centre " + fixed(centre, 0) + " Hz\n";
-        result |= save_sound(folder, "gun-" + id + "-outside", says + "  (THE BURST AT 400 U)",
-                             outside, on)
-                      ? 0
-                      : 1;
-        gun_rows.push_back(
-            {id, spec.energy_j, g.rpm, pulse, bn.peak_db, bn.rms_db, centre, burst.percent});
-    }
+    std::array<LeadResult, kGunLeads> leads;
+    for (int li = 0; li < kGunLeads; ++li) {
+        const auto lead = static_cast<GunLead>(li);
+        const std::string word = lead_word(lead);
+        const std::string sfx = "-" + word;
+        const std::string says_lead = upper(word) + "-LED";
+        LeadResult& out = leads[static_cast<std::size_t>(li)];
 
-    // ---- The five fits ----
-    std::vector<FitRow> fit_rows;
-    for (const GunSheetFit& f : kGunSheetFits) {
-        std::array<const GunTables*, kMaxGunSlots> tabs{};
-        bool all = true;
-        double shots_a_minute = 0.0;
-        std::string stand_ins;
-        for (int s = 0; s < f.slots; ++s) {
-            const GunSheetSlot& slot = f.slot[static_cast<std::size_t>(s)];
-            tabs[static_cast<std::size_t>(s)] = tables_of(slot.gun, slot.rpm);
-            all = all && tabs[static_cast<std::size_t>(s)] != nullptr;
-            shots_a_minute += static_cast<double>(slot.rpm) * slot.guns;
-            if (slot.stands_for != nullptr &&
-                stand_ins.find(slot.stands_for) == std::string::npos) {
-                stand_ins += std::string(stand_ins.empty() ? "" : ", ") + slot.stands_for +
-                             " played as " + slot.gun;
+        // ---- The five guns ----
+        for (const GunSheetGun& g : kGunSheetGuns) {
+            const GunTables* t = tables_of(g.id, g.rpm, lead);
+            if (t == nullptr) {
+                continue;
             }
+            const GunSoundSpec& spec = specs.at(g.id);
+            const std::string id = g.id;
+            const std::string says = upper(spec.name);
+            // One shot, close.
+            std::vector<std::int16_t> single(static_cast<std::size_t>(kSingleSamples), 0);
+            const std::int16_t* shot = t->table(GunMix::Close, 0);
+            for (int i = 0; i < t->length && kSingleLead + i < kSingleSamples; ++i) {
+                single[static_cast<std::size_t>(kSingleLead + i)] = shot[i];
+            }
+            const SoundNumbers sn = sound_numbers(single);
+            numbers += numbers_line("gun-" + id + "-single" + sfx, sn,
+                                    word + "-led, one shot, close (variant 0, from 50 ms)") +
+                       "  report " + fixed(t->report_mhz / 1000.0, 0) + " Hz, ring " +
+                       fixed(t->ring_mhz / 1000.0, 0) + " Hz, knock " +
+                       fixed(t->knock_mhz / 1000.0, 0) + " Hz  " + bands_of(single) + "\n";
+            saved(save_sound(folder, "gun-" + id + "-single" + sfx,
+                             says + "  (ONE SHOT, CLOSE, " + says_lead + ")", single, sn));
+            // One gun firing 1.5 s, close.
+            const std::array<GunSlotPlay, kMaxGunSlots> yours{{{t, GunMix::Close, g.rpm, 1}}};
+            const Timed burst = render_timed(yours, 1, id, kGunBurstSamples);
+            const SoundNumbers bn = sound_numbers(burst.samples);
+            const double pulse = shot_rate_hz(burst.samples);
+            const double rate = g.rpm / 60.0;
+            const double body = band_share_db(burst.samples, kBodyLowHz, kBodyHighHz);
+            numbers += numbers_line("gun-" + id + "-burst" + sfx, bn,
+                                    word + "-led, one gun, " + std::to_string(g.rpm) +
+                                        " a minute, 1.5 s, close") +
+                       "  shots " + std::to_string(burst.shots) + "  pulse " + fixed(pulse, 2) +
+                       " a second (game " + fixed(rate, 2) + ", " +
+                       fixed(100.0 * (pulse / rate - 1.0), 2) + "%)  " + bands_of(burst.samples) +
+                       "  voice " + fixed(burst.percent, 4) + "% of a core\n";
+            saved(save_sound(folder, "gun-" + id + "-burst" + sfx,
+                             says + "  (" + std::to_string(g.rpm) + " A MINUTE, 1.5 S, CLOSE, " +
+                                 says_lead + ")",
+                             burst.samples, bn));
+            // The same burst from 400 u away: the outside mix at its distance's gain (no air
+            // low-pass yet at 400 u: it opens at falloff_u, Q8).
+            const std::array<GunSlotPlay, kMaxGunSlots> theirs{{{t, GunMix::Outside, g.rpm, 1}}};
+            std::vector<std::int16_t> outside =
+                render_guns(theirs, 1, id, kGunBurstSamples, kGunBurstSamples + kTail, false);
+            scale(outside, outside_gain);
+            const SoundNumbers on = sound_numbers(outside);
+            const double centre = report_centre_hz(*t);
+            numbers +=
+                numbers_line("gun-" + id + "-outside" + sfx, on,
+                             word + "-led, the burst at 400 u, outside (gain " +
+                                 fixed(static_cast<double>(outside_gain) / kUnity, 2) + ")") +
+                "  report centre " + fixed(centre, 0) + " Hz  " + bands_of(outside) + "\n";
+            saved(save_sound(folder, "gun-" + id + "-outside" + sfx,
+                             says + "  (THE BURST AT 400 U, " + says_lead + ")", outside, on));
+            out.guns.push_back({id, spec.energy_j, g.rpm, pulse, bn.peak_db, bn.rms_db, body,
+                                centre, burst.percent});
         }
-        const std::string name = std::string("gun-") + f.id;
-        if (!all) {
-            numbers += name + "  NOT RENDERED: a gun's spec has mistakes or is missing\n";
-            result = 1;
-            continue;
-        }
-        const std::string note = stand_ins.empty() ? "" : " (" + stand_ins + " until its spec)";
-        const Timed fit = render_timed(sheet_slots(f, tabs, false), f.slots, f.id, kGunFitSamples);
-        const SoundNumbers fn = sound_numbers(fit.samples);
-        const double firing = rms_db(fit.samples, kRate / 10, kGunFitSamples);
-        numbers += numbers_line(name, fn, "ARCADE, close, firing 3 s" + note) + "  shots " +
-                   std::to_string(fit.shots) + " (" + fixed(shots_a_minute / 60.0, 1) +
-                   " a second), dropped " + std::to_string(fit.dropped) + "  rms while firing " +
-                   fixed(firing, 1) + " dBFS  voice " + fixed(fit.percent, 4) + "% of a core\n";
-        result |=
-            save_sound(folder, name, std::string(f.says) + "  (ARCADE: CLOSE)", fit.samples, fn)
-                ? 0
-                : 1;
-        // SIMULATION: each slot's cockpit mix, through your own engine's canopy muffle (a
-        // low-pass, as the mixer's), at sim_own_guns 1.0 (decided 24).
-        std::vector<std::int16_t> sim = render_guns(sheet_slots(f, tabs, true), f.slots, f.id,
-                                                    kGunFitSamples, kGunFitSamples + kTail, false);
-        const Muffle muffle = own_engine_muffle(HearMode::Simulation, cockpit_of(f.plane), params);
-        Svf cut;
-        cut.set_cutoff(static_cast<std::int32_t>(std::lround(muffle.hz * 1000.0f)));
-        for (std::int16_t& v : sim) {
-            v = saturate16(cut.low(v));
-        }
-        const SoundNumbers sim_n = sound_numbers(sim);
-        numbers += numbers_line(name + "-sim", sim_n,
-                                "SIMULATION, the cockpit mix through a " + fixed(muffle.hz, 0) +
-                                    " Hz low-pass" + note) +
-                   "\n";
-        result |= save_sound(folder, name + "-sim",
+
+        // ---- The five fits ----
+        for (const GunSheetFit& f : kGunSheetFits) {
+            std::array<const GunTables*, kMaxGunSlots> tabs{};
+            bool all = true;
+            double shots_a_minute = 0.0;
+            std::string stand_ins;
+            for (int s = 0; s < f.slots; ++s) {
+                const GunSheetSlot& slot = f.slot[static_cast<std::size_t>(s)];
+                tabs[static_cast<std::size_t>(s)] = tables_of(slot.gun, slot.rpm, lead);
+                all = all && tabs[static_cast<std::size_t>(s)] != nullptr;
+                shots_a_minute += static_cast<double>(slot.rpm) * slot.guns;
+                if (slot.stands_for != nullptr &&
+                    stand_ins.find(slot.stands_for) == std::string::npos) {
+                    stand_ins += std::string(stand_ins.empty() ? "" : ", ") + slot.stands_for +
+                                 " played as " + slot.gun;
+                }
+            }
+            const std::string name = std::string("gun-") + f.id;
+            if (!all) {
+                numbers += name + sfx + "  NOT RENDERED: a gun's spec has mistakes or is missing\n";
+                result = 1;
+                continue;
+            }
+            const std::string note = stand_ins.empty() ? "" : " (" + stand_ins + " until its spec)";
+            const Timed fit =
+                render_timed(sheet_slots(f, tabs, false), f.slots, f.id, kGunFitSamples);
+            const SoundNumbers fn = sound_numbers(fit.samples);
+            const double firing = rms_db(fit.samples, kRate / 10, kGunFitSamples);
+            const double body = band_share_db(fit.samples, kBodyLowHz, kBodyHighHz);
+            numbers +=
+                numbers_line(name + sfx, fn, word + "-led, ARCADE, close, firing 3 s" + note) +
+                "  shots " + std::to_string(fit.shots) + " (" + fixed(shots_a_minute / 60.0, 1) +
+                " a second), dropped " + std::to_string(fit.dropped) + "  rms while firing " +
+                fixed(firing, 1) + " dBFS  " + bands_of(fit.samples) + "  voice " +
+                fixed(fit.percent, 4) + "% of a core\n";
+            saved(save_sound(folder, name + sfx,
+                             std::string(f.says) + "  (ARCADE: CLOSE, " + says_lead + ")",
+                             fit.samples, fn));
+            // SIMULATION: each slot's cockpit mix, through your own engine's canopy muffle (a
+            // low-pass, as the mixer's), at sim_own_guns 1.0 (decided 24).
+            std::vector<std::int16_t> sim =
+                render_guns(sheet_slots(f, tabs, true), f.slots, f.id, kGunFitSamples,
+                            kGunFitSamples + kTail, false);
+            const Muffle muffle =
+                own_engine_muffle(HearMode::Simulation, cockpit_of(f.plane), params);
+            Svf cut;
+            cut.set_cutoff(static_cast<std::int32_t>(std::lround(muffle.hz * 1000.0f)));
+            for (std::int16_t& v : sim) {
+                v = saturate16(cut.low(v));
+            }
+            const SoundNumbers sim_n = sound_numbers(sim);
+            const double sim_body = band_share_db(sim, kBodyLowHz, kBodyHighHz);
+            numbers += numbers_line(name + "-sim" + sfx, sim_n,
+                                    word + "-led, SIMULATION, the cockpit mix through a " +
+                                        fixed(muffle.hz, 0) + " Hz low-pass" + note) +
+                       "  " + bands_of(sim) + "\n";
+            saved(save_sound(folder, name + "-sim" + sfx,
                              std::string(f.says) + "  (SIMULATION: COCKPIT, " +
-                                 fixed(muffle.hz, 0) + " HZ)",
-                             sim, sim_n)
-                      ? 0
-                      : 1;
-        fit_rows.push_back({f.id, shots_a_minute / 60.0, fn.peak_db, fn.rms_db, firing,
-                            sim_n.peak_db, sim_n.rms_db, fit.percent, fit.dropped});
+                                 fixed(muffle.hz, 0) + " HZ, " + says_lead + ")",
+                             sim, sim_n));
+            out.fits.push_back({f.id, shots_a_minute / 60.0, fn.peak_db, fn.rms_db, firing, body,
+                                sim_n.peak_db, sim_n.rms_db, sim_body, fit.percent, fit.dropped});
+        }
+
+        // ---- The level budget's loudest: four Hispanos (a Typhoon's, a Spitfire Vc's) ----
+        if (const GunTables* hispano = tables_of("hispano-ii", 650, lead); hispano != nullptr) {
+            const GunSlotPlay one{hispano, GunMix::Close, 650, 1};
+            const std::array<GunSlotPlay, kMaxGunSlots> four{{one, one, one, one}};
+            const std::vector<std::int16_t> s = render_guns(
+                four, 4, "four-hispanos", kGunFitSamples, kGunFitSamples + kTail, false);
+            const SoundNumbers fn = sound_numbers(s);
+            out.four_peak = fn.peak_db;
+            out.four_rms = fn.rms_db;
+            numbers += "gun-four-hispanos" + sfx + "  " + word +
+                       "-led, four Hispanos, 650 a minute each, close, 3 s: peak " +
+                       fixed(fn.peak_db, 1) + " dBFS, rms " + fixed(fn.rms_db, 1) +
+                       " dBFS (the level budget: about -3 dBFS peak; not a WAV)\n";
+        }
     }
 
-    // ---- A chip-style Browning burst, to compare (decided 10) ----
+    // ---- A chip-style Browning burst, to compare (decided 10), at the crack-led burst's RMS ----
     {
         const RecipeParse crack = parse_recipe(kChipCrack);
         const RecipeParse rumble = parse_recipe(kChipRumble);
-        const auto browning = std::find_if(gun_rows.begin(), gun_rows.end(),
+        const std::vector<GunRow>& rows = leads[static_cast<std::size_t>(GunLead::Crack)].guns;
+        const auto browning = std::find_if(rows.begin(), rows.end(),
                                            [](const GunRow& r) { return r.id == "browning-303"; });
-        if (crack.ok() && rumble.ok() && browning != gun_rows.end()) {
+        if (crack.ok() && rumble.ok() && browning != rows.end()) {
             const std::vector<std::int16_t> one = render(crack.recipe);
             std::vector<std::int32_t> mix(static_cast<std::size_t>(kGunBurstSamples + kTail / 2),
                                           0);
@@ -404,18 +460,16 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
             const SoundNumbers cn = sound_numbers(chip);
             numbers += numbers_line("gun-browning-303-chip", cn,
                                     "chip style: the draft's crack at 1,150 a minute, 1.5 s, at "
-                                    "the model burst's RMS") +
+                                    "the crack-led model burst's RMS") +
                        "\n";
-            result |= save_sound(folder, "gun-browning-303-chip",
-                                 "BROWNING .303, CHIP STYLE  (TO COMPARE: DECIDED 10)", chip, cn)
-                          ? 0
-                          : 1;
+            saved(save_sound(folder, "gun-browning-303-chip",
+                             "BROWNING .303, CHIP STYLE  (TO COMPARE: DECIDED 10)", chip, cn));
         }
     }
 
     // ---- The busiest fit there is: the WB 81 pods' 12 guns at 1,500 (MG 17s stand in) ----
     double busy_cost = 0.0;
-    if (const GunTables* mg17 = tables_of("mg17", 1500); mg17 != nullptr) {
+    if (const GunTables* mg17 = tables_of("mg17", 1500, GunLead::Crack); mg17 != nullptr) {
         const std::array<GunSlotPlay, kMaxGunSlots> busy{
             {{mg17, GunMix::Close, 1500, 6}, {mg17, GunMix::Close, 1500, 6}}};
         const Timed b = render_timed(busy, 2, "busy", kGunFitSamples);
@@ -423,102 +477,112 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
         numbers += "gun-busy  the WB 81 pods' 12 guns at 1,500 a minute (300 shots a second, MG 17 "
                    "tables for the MG 81's), 3 s: " +
                    std::to_string(b.shots) + " shots, dropped " + std::to_string(b.dropped) +
-                   ", voice " + fixed(b.percent, 4) + "% of a core (not a WAV)\n";
-    }
-    // ---- The level budget's loudest: four Hispanos (a Typhoon's, a Spitfire Vc's) ----
-    double four_peak = kSilentDb;
-    if (const GunTables* hispano = tables_of("hispano-ii", 650); hispano != nullptr) {
-        const GunSlotPlay one{hispano, GunMix::Close, 650, 1};
-        const std::array<GunSlotPlay, kMaxGunSlots> four{{one, one, one, one}};
-        const std::vector<std::int16_t> s =
-            render_guns(four, 4, "four-hispanos", kGunFitSamples, kGunFitSamples + kTail, false);
-        const SoundNumbers fn = sound_numbers(s);
-        four_peak = fn.peak_db;
-        numbers += "gun-four-hispanos  four Hispanos, 650 a minute each, close, 3 s: peak " +
-                   fixed(fn.peak_db, 1) + " dBFS, rms " + fixed(fn.rms_db, 1) +
-                   " dBFS (the level budget: about -3 dBFS peak; not a WAV)\n";
+                   ", voice " + fixed(b.percent, 4) +
+                   "% of a core (not a WAV; either lead costs "
+                   "the same)\n";
     }
 
-    // ---- The measures and the guards (design/sound_guns.md, Validation) ----
-    numbers += "\ngun measures (#408, build plan A)\n";
-    numbers += "  " + pad_to("gun", 14) + pad_to("game rate", 22) + pad_to("pulse", 22) +
-               pad_to("peak", 12) + pad_to("rms", 12) + pad_to("report centre", 15) + "voice\n";
-    double worst_pulse = 0.0;
-    std::string worst_pulse_id;
-    for (const GunRow& r : gun_rows) {
-        const double rate = r.rpm / 60.0;
-        const double off = r.pulse / rate - 1.0;
-        if (std::abs(off) >= std::abs(worst_pulse) || worst_pulse_id.empty()) {
-            worst_pulse = off;
-            worst_pulse_id = r.id;
+    // ---- The measures and the guards (design/sound_guns.md, Validation), each lead ----
+    bool all_ok = true;
+    for (int li = 0; li < kGunLeads; ++li) {
+        const std::string word = lead_word(static_cast<GunLead>(li));
+        LeadResult& r = leads[static_cast<std::size_t>(li)];
+        numbers += "\ngun measures, " + word + "-led (#408, build plan A2)\n";
+        numbers += "  " + pad_to("gun", 14) + pad_to("game rate", 22) + pad_to("pulse", 22) +
+                   pad_to("peak", 12) + pad_to("rms", 12) + pad_to("200-800 Hz", 12) +
+                   pad_to("report centre", 15) + "voice\n";
+        double worst_pulse = 0.0;
+        std::string worst_pulse_id;
+        for (const GunRow& g : r.guns) {
+            const double rate = g.rpm / 60.0;
+            const double off = g.pulse / rate - 1.0;
+            if (std::abs(off) >= std::abs(worst_pulse) || worst_pulse_id.empty()) {
+                worst_pulse = off;
+                worst_pulse_id = g.id;
+            }
+            numbers += "  " + pad_to(g.id, 14) +
+                       pad_to(std::to_string(g.rpm) + " (" + fixed(rate, 2) + "/s)", 22) +
+                       pad_to(fixed(g.pulse, 2) + "/s (" + fixed(100.0 * off, 2) + "%)", 22) +
+                       pad_to(fixed(g.peak, 1) + " dBFS", 12) +
+                       pad_to(fixed(g.rms, 1) + " dBFS", 12) +
+                       pad_to(fixed(g.body, 1) + " dB", 12) +
+                       pad_to(fixed(g.centre, 0) + " Hz", 15) + fixed(g.cost, 4) + "% of a core\n";
         }
-        numbers += "  " + pad_to(r.id, 14) +
-                   pad_to(std::to_string(r.rpm) + " (" + fixed(rate, 2) + "/s)", 22) +
-                   pad_to(fixed(r.pulse, 2) + "/s (" + fixed(100.0 * off, 2) + "%)", 22) +
-                   pad_to(fixed(r.peak, 1) + " dBFS", 12) + pad_to(fixed(r.rms, 1) + " dBFS", 12) +
-                   pad_to(fixed(r.centre, 0) + " Hz", 15) + fixed(r.cost, 4) + "% of a core\n";
-    }
-    numbers += "  " + pad_to("fit", 14) + pad_to("shots a second", 16) + pad_to("peak", 12) +
-               pad_to("rms", 12) + pad_to("firing rms", 12) + pad_to("sim peak", 12) +
-               pad_to("sim rms", 12) + "voice\n";
-    const FitRow* loudest = nullptr;
-    const FitRow* busiest = nullptr;
-    for (const FitRow& r : fit_rows) {
-        numbers += "  " + pad_to(r.id, 14) + pad_to(fixed(r.shots_a_second, 1), 16) +
-                   pad_to(fixed(r.peak, 1) + " dBFS", 12) + pad_to(fixed(r.rms, 1) + " dBFS", 12) +
-                   pad_to(fixed(r.firing_rms, 1) + " dBFS", 12) +
-                   pad_to(fixed(r.sim_peak, 1) + " dBFS", 12) +
-                   pad_to(fixed(r.sim_rms, 1) + " dBFS", 12) + fixed(r.cost, 4) + "% of a core\n";
-        loudest = loudest == nullptr || r.peak > loudest->peak ? &r : loudest;
-        busiest = busiest == nullptr || r.shots_a_second > busiest->shots_a_second ? &r : busiest;
-    }
-    // The guards.
-    const bool pulse_ok = !gun_rows.empty() && std::abs(worst_pulse) < kMaxPulseError;
-    std::vector<GunRow> by_energy = gun_rows;
-    std::sort(by_energy.begin(), by_energy.end(),
-              [](const GunRow& a, const GunRow& b) { return a.energy_j < b.energy_j; });
-    bool order_ok = !by_energy.empty();
-    std::string order;
-    for (std::size_t i = 0; i < by_energy.size(); ++i) {
-        order += (i > 0 ? " > " : "") + by_energy[i].id + " " + fixed(by_energy[i].centre, 0);
-        if (i > 0 && !(by_energy[i].centre < by_energy[i - 1].centre)) {
-            order_ok = false;
+        numbers += "  " + pad_to("fit", 14) + pad_to("shots/s", 9) + pad_to("peak", 12) +
+                   pad_to("rms", 12) + pad_to("firing rms", 12) + pad_to("200-800", 10) +
+                   pad_to("sim peak", 12) + pad_to("sim rms", 12) + pad_to("sim 200-800", 13) +
+                   "voice\n";
+        const FitRow* loudest = nullptr;
+        const FitRow* busiest = nullptr;
+        for (const FitRow& f : r.fits) {
+            numbers +=
+                "  " + pad_to(f.id, 14) + pad_to(fixed(f.shots_a_second, 1), 9) +
+                pad_to(fixed(f.peak, 1) + " dBFS", 12) + pad_to(fixed(f.rms, 1) + " dBFS", 12) +
+                pad_to(fixed(f.firing_rms, 1) + " dBFS", 12) +
+                pad_to(fixed(f.body, 1) + " dB", 10) + pad_to(fixed(f.sim_peak, 1) + " dBFS", 12) +
+                pad_to(fixed(f.sim_rms, 1) + " dBFS", 12) +
+                pad_to(fixed(f.sim_body, 1) + " dB", 13) + fixed(f.cost, 4) + "% of a core\n";
+            loudest = loudest == nullptr || f.peak > loudest->peak ? &f : loudest;
+            busiest =
+                busiest == nullptr || f.shots_a_second > busiest->shots_a_second ? &f : busiest;
         }
+        // The guards.
+        r.pulse_ok = !r.guns.empty() && std::abs(worst_pulse) < kMaxPulseError;
+        std::vector<GunRow> by_energy = r.guns;
+        std::sort(by_energy.begin(), by_energy.end(),
+                  [](const GunRow& a, const GunRow& b) { return a.energy_j < b.energy_j; });
+        r.order_ok = !by_energy.empty();
+        std::string order;
+        for (std::size_t i = 0; i < by_energy.size(); ++i) {
+            order += (i > 0 ? " > " : "") + by_energy[i].id + " " + fixed(by_energy[i].centre, 0);
+            if (i > 0 && !(by_energy[i].centre < by_energy[i - 1].centre)) {
+                r.order_ok = false;
+            }
+        }
+        r.peak_ok = loudest != nullptr && loudest->peak < kMaxFitPeakDb;
+        r.cost_ok = busiest != nullptr && busiest->cost < kMaxCostPercent;
+        numbers += "guards, " + word + "-led\n";
+        numbers += std::string("  each gun's pulse within 2% of its game rate: ") +
+                   (r.pulse_ok ? "pass" : "FAIL") + " (furthest " + worst_pulse_id + ", " +
+                   fixed(100.0 * worst_pulse, 2) + "%)\n";
+        numbers += std::string("  the report centres in the energies' order: ") +
+                   (r.order_ok ? "pass" : "FAIL") + " (" + order + " Hz)\n";
+        numbers +=
+            std::string("  the loudest ARCADE fit under -1 dBFS: ") +
+            (r.peak_ok ? "pass" : "FAIL") +
+            (loudest != nullptr ? " (" + loudest->id + ", " + fixed(loudest->peak, 1) + " dBFS)"
+                                : std::string()) +
+            "\n";
+        numbers += std::string("  the busiest fit's voice under 0.4% of a core (timed, this "
+                               "machine): ") +
+                   (r.cost_ok ? "pass" : "OVER") +
+                   (busiest != nullptr ? " (" + busiest->id + ", " + fixed(busiest->cost, 4) + "%)"
+                                       : std::string()) +
+                   "; the WB 81 pods' 300 a second: " + fixed(busy_cost, 4) + "%\n";
+        if (const auto hurricane =
+                std::find_if(r.fits.begin(), r.fits.end(),
+                             [](const FitRow& f) { return f.id == "hurricane1-0"; });
+            hurricane != r.fits.end()) {
+            numbers += "  (not a guard: decided 27) eight Brownings over your engine's bed (the "
+                       "spec's " +
+                       fixed(kBedDb, 1) +
+                       " dBFS RMS): " + fixed(hurricane->firing_rms - kBedDb, 1) +
+                       " dB while firing (the spec's est. 12-18 dB)\n";
+        }
+        numbers += "  (the level budget, est.) four Hispanos peak " + fixed(r.four_peak, 1) +
+                   " dBFS, rms " + fixed(r.four_rms, 1) + " dBFS (the spec's about -3 dBFS peak)\n";
+        all_ok = all_ok && r.pulse_ok && r.order_ok && r.peak_ok;
     }
-    const bool peak_ok = loudest != nullptr && loudest->peak < kMaxFitPeakDb;
-    const bool cost_ok = busiest != nullptr && busiest->cost < kMaxCostPercent;
-    numbers += "guards\n";
-    numbers += std::string("  each gun's pulse within 2% of its game rate: ") +
-               (pulse_ok ? "pass" : "FAIL") + " (furthest " + worst_pulse_id + ", " +
-               fixed(100.0 * worst_pulse, 2) + "%)\n";
-    numbers += std::string("  the report centres in the energies' order: ") +
-               (order_ok ? "pass" : "FAIL") + " (" + order + " Hz)\n";
-    numbers += std::string("  the loudest ARCADE fit under -1 dBFS: ") +
-               (peak_ok ? "pass" : "FAIL") +
-               (loudest != nullptr ? " (" + loudest->id + ", " + fixed(loudest->peak, 1) + " dBFS)"
-                                   : std::string()) +
-               "\n";
-    numbers += std::string("  the busiest fit's voice under 0.4% of a core (timed, this "
-                           "machine): ") +
-               (cost_ok ? "pass" : "OVER") +
-               (busiest != nullptr ? " (" + busiest->id + ", " + fixed(busiest->cost, 4) + "%)"
-                                   : std::string()) +
-               "; the WB 81 pods' 300 a second: " + fixed(busy_cost, 4) + "%\n";
-    if (const auto hurricane = std::find_if(fit_rows.begin(), fit_rows.end(),
-                                            [](const FitRow& r) { return r.id == "hurricane1-0"; });
-        hurricane != fit_rows.end()) {
-        numbers += "  (not this step's guard) eight Brownings over your engine's bed (the spec's " +
-                   fixed(kBedDb, 1) + " dBFS RMS): " + fixed(hurricane->firing_rms - kBedDb, 1) +
-                   " dB while firing (the spec's 12-18 dB)\n";
-    }
-    numbers += "  (the level budget, est.) four Hispanos peak " + fixed(four_peak, 1) +
-               " dBFS (the spec's about -3 dBFS)\n";
-    if (!pulse_ok || !order_ok || !peak_ok) {
+    if (!all_ok) {
         result = 1;
     }
-    SDL_Log("gun sheet: %zu guns, %zu fits; pulse %s, order %s, peak %s, cost %s", gun_rows.size(),
-            fit_rows.size(), pulse_ok ? "pass" : "FAIL", order_ok ? "pass" : "FAIL",
-            peak_ok ? "pass" : "FAIL", cost_ok ? "pass" : "OVER");
+    for (int li = 0; li < kGunLeads; ++li) {
+        const LeadResult& r = leads[static_cast<std::size_t>(li)];
+        SDL_Log("gun sheet, %s-led: %zu guns, %zu fits; pulse %s, order %s, peak %s, cost %s",
+                lead_word(static_cast<GunLead>(li)), r.guns.size(), r.fits.size(),
+                r.pulse_ok ? "pass" : "FAIL", r.order_ok ? "pass" : "FAIL",
+                r.peak_ok ? "pass" : "FAIL", r.cost_ok ? "pass" : "OVER");
+    }
     return result;
 }
 

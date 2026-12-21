@@ -31,29 +31,47 @@ constexpr std::int64_t kRefKnockMhz = 120'000;
 constexpr std::int64_t kMinKnockMhz = 40'000;
 
 // How loud and how shaped each part is: start values, set by ear (design/sound_guns.md, Still
-// unconfirmed). A part's level is its energy (a short sound is heard by its energy, not its peak):
-// the RMS it would have over kLevelSamples (10 ms). The .303's report is at kReportLevel (sample
-// units); the mix's dB set the mechanism and thump against it. kReportLevel puts a four-Hispano
-// fit, the loudest of the step's guns together, at about -3 dBFS peak (The level budget in
-// ARCADE).
-constexpr std::int64_t kReportLevel = 1'580;
+// unconfirmed). Crack-led (GunLead::Crack), a part's level is its energy (a short sound is heard
+// by its energy, not its peak): the RMS it would have over kLevelSamples (10 ms). The .303's
+// report is at kReportLevel (sample units); the mix's dB set the mechanism and thump against it.
+// kReportLevel puts a four-Hispano fit, the loudest of the step's guns together, at about -3 dBFS
+// peak (The level budget in ARCADE).
+constexpr std::int64_t kReportLevel = 2'131;
 constexpr std::int64_t kLevelSamples = kSampleRate / 100;
-// The blast's turbulent gas: noise moving at 4 x the centre, band-passed there (Q 1.2), dying over
-// 3 ms x s, at this share of the pulse before the two are normalised together; and the whole report
-// through a low-pass at 3 x its centre.
-constexpr std::int64_t kNoiseTauUs = 3'000;
+// Thump-led (GunLead::Thump), a part's level is its peak: the .303's report peaks at kReportPeak,
+// set as kReportLevel is. By peak alone the thump only draws level with the report's energy (the
+// report's body gives it energy for its peak), so thump-led lifts the thump kThumpLeadCdb more: it
+// then carries about 3 dB more energy than the report, and the report's peak is still about 3 dB
+// over the thump's in the close mix (est., set by ear). kReportPeak puts four Hispanos at about
+// -3 dBFS peak too.
+constexpr std::int64_t kReportPeak = 3'641;
+constexpr std::int32_t kThumpLeadCdb = 300;
+// The crack: the Friedlander pulse and the blast's turbulent gas, noise moving at 4 x the centre,
+// band-passed there (Q 0.8, A2: was 1.2), dying over 5 ms x s (A2: was 3), at this share of the
+// pulse before the two are normalised together; the whole through a low-pass at 3 x its centre.
+constexpr std::int64_t kNoiseTauUs = 5'000;
 constexpr std::int64_t kNoiseMix = kUnity * 3 / 4;
-constexpr std::int32_t kNoiseQ = kUnity * 6 / 5;
+constexpr std::int32_t kNoiseQ = kUnity * 4 / 5;
 constexpr std::int64_t kNoiseRate = 4;
 constexpr std::int64_t kToneTimes = 3;
 // 20 kHz at the report's 192 kHz, in the 48 kHz terms the Svf is set in.
 constexpr std::int32_t kAliasCutMhz = 20'000'000 / kOver;
-// A mechanism event's transient: noise band-passed at its pitch (Q 2.5), rising over 0.1 ms and
-// dying over its length / 2.5; the receiver's ring under it, three inharmonic modes (est.) at
-// kRingShare of a full-scale tone's size at the event's level.
-constexpr std::int32_t kTransientQ = kUnity * 5 / 2;
+// The blast's body (A2: the owner heard step A's guns as hollow plinks, with a deep scoop between
+// the thump and the crack): the gas's lower roar, noise moving at the centre, low-passed at half of
+// it and high-passed at a tenth, rising over 0.5 ms x s and dying over 10 ms x s, kBoomCdb under
+// the crack by energy. Every gun's is the same stream time-scaled by its centre, as the gas is.
+constexpr std::int64_t kBoomRiseUs = 500;
+constexpr std::int64_t kBoomTauUs = 10'000;
+constexpr std::int64_t kBoomLowDiv = 2;
+constexpr std::int64_t kBoomHighDiv = 10;
+constexpr std::int32_t kBoomCdb = -200;
+// A mechanism event's transient: noise band-passed at its pitch (Q 1.4, A2: was 2.5, so it's a
+// knock rather than a tick), rising over 0.1 ms and dying over its length / 2.5; the receiver's
+// ring under it, three inharmonic modes (est.) at kRingShare of a full-scale tone's size at the
+// event's level (A2: 0.05, was 0.15; pitched ringing was the plink).
+constexpr std::int32_t kTransientQ = kUnity * 7 / 5;
 constexpr int kAttackSamples = 5;
-constexpr std::int64_t kRingShare = kUnity * 3 / 20;
+constexpr std::int64_t kRingShare = kUnity / 20;
 constexpr int kRingRamp = 15; // 0.3 ms
 struct RingMode {
     std::int64_t ratio_permille;
@@ -62,14 +80,25 @@ struct RingMode {
 };
 constexpr std::array<RingMode, 3> kRingModes{
     {{1000, kUnity, 1000}, {1520, kUnity * 3 / 5, 750}, {2270, kUnity * 7 / 20, 500}}};
-// The thump: the knock rising over 1.5 ms and dying over 20 ms; a panel rattle, noise band-passed
-// at 420 Hz (Q 2.5) dying over 12 ms, 6 dB over the band's own level.
-constexpr int kKnockRise = 72;
-constexpr std::int64_t kKnockTau = 960;
-constexpr std::int32_t kRattleMhz = 420'000;
-constexpr std::int32_t kRattleQ = kUnity * 5 / 2;
-constexpr std::int64_t kRattleTau = 576;
-constexpr std::int32_t kRattleCdb = 600;
+// The thump (A2: a thud, not a tone): the knock, a sine falling from 1.6 x its pitch to it (a
+// glide dying over 3 ms), rising over 1 ms and dying over 25 ms; under it the airframe's body,
+// noise from half the knock to 2.5 x it, rising over 1 ms and dying over 20 ms; and a broad panel
+// rattle, noise band-passed at 380 Hz (Q 1) dying over 25 ms. Each at its share by energy: the
+// body 2 dB and the rattle 4 dB under the knock.
+constexpr int kKnockRise = 48;
+constexpr std::int64_t kKnockTau = 1'200;
+constexpr std::int64_t kGlideTau = 144;
+constexpr std::int64_t kGlideStart = kUnity * 3 / 5; // over the knock's pitch, Q16
+constexpr std::int64_t kThumpBodyTau = 960;
+constexpr std::int64_t kThumpBodyLow = 5; // x the knock / 2: 2.5 x
+constexpr std::int32_t kThumpBodyCdb = -200;
+constexpr std::int32_t kRattleMhz = 380'000;
+constexpr std::int32_t kRattleQ = kUnity;
+constexpr std::int64_t kRattleTau = 1'200;
+constexpr std::int32_t kRattleCdb = -400;
+// The level each of the thump's parts is brought to before they're summed (any will do: the whole
+// is brought to its level after).
+constexpr std::int64_t kPartLevel = 4'096;
 // Each table fades out over its last 3 ms, so a ring it cuts short doesn't click.
 constexpr int kFadeSamples = 144;
 // Each variant is within this of the gun's level (hundredths of a dB).
@@ -82,15 +111,16 @@ struct EventKind {
     std::int32_t cdb;
     std::int32_t us;
 };
-constexpr EventKind kSlam{3'000'000, -200, 2000};    // a bolt home, forward and locking
-constexpr EventKind kBolt{2'400'000, -100, 2500};    // a blowback's heavy bolt home
-constexpr EventKind kUnlock{4'200'000, -1000, 1000}; // unlocking
-constexpr EventKind kBack{2'600'000, -800, 1500};    // the bolt or breech going back
-constexpr EventKind kBuffer{1'100'000, -500, 3000};  // the buffer, a thud
-constexpr EventKind kFeed{5'200'000, -1200, 1200};   // the feed, the link's drop, a pan's step
-constexpr EventKind kStep{2'000'000, -600, 2000};    // a big gun's run-out and clip step
-constexpr EventKind kHeavy{700'000, -300, 4000};     // the MK 108's deep buffer
-constexpr EventKind kClank{1'500'000, -200, 4000};   // the autoloader's heavy clank
+// A2 lowered each about a quarter (they were bright ticks over a hollow middle).
+constexpr EventKind kSlam{2'200'000, -200, 2000};    // a bolt home, forward and locking
+constexpr EventKind kBolt{1'800'000, -100, 2500};    // a blowback's heavy bolt home
+constexpr EventKind kUnlock{3'200'000, -1000, 1000}; // unlocking
+constexpr EventKind kBack{1'900'000, -800, 1500};    // the bolt or breech going back
+constexpr EventKind kBuffer{700'000, -500, 3000};    // the buffer, a thud
+constexpr EventKind kFeed{3'800'000, -1200, 1200};   // the feed, the link's drop, a pan's step
+constexpr EventKind kStep{1'500'000, -600, 2000};    // a big gun's run-out and clip step
+constexpr EventKind kHeavy{500'000, -300, 4000};     // the MK 108's deep buffer
+constexpr EventKind kClank{1'100'000, -200, 4000};   // the autoloader's heavy clank
 
 struct CycleEvent {
     std::int32_t permille; // the phase, thousandths of the cycle
@@ -191,12 +221,44 @@ void normalise(std::vector<std::int64_t>& x, std::int64_t level) noexcept {
     }
 }
 
+// The sum of the squares of x from `from` on (each clamped to 2^22, as normalise's).
+std::uint64_t energy_of(const std::vector<std::int64_t>& x, std::size_t from) noexcept {
+    std::uint64_t sum = 0;
+    for (std::size_t i = from; i < x.size(); ++i) {
+        const auto a =
+            static_cast<std::uint64_t>(std::min<std::int64_t>(x[i] < 0 ? -x[i] : x[i], 1 << 22));
+        sum += a * a;
+    }
+    return sum;
+}
+
 std::int64_t peak_of(const std::vector<std::int64_t>& x) noexcept {
     std::int64_t top = 0;
     for (const std::int64_t v : x) {
         top = std::max(top, v < 0 ? -v : v);
     }
     return top;
+}
+
+// x scaled so its peak is `peak` (unless it's silent).
+void normalise_peak(std::vector<std::int64_t>& x, std::int64_t peak) noexcept {
+    const std::int64_t top = peak_of(x);
+    if (top == 0) {
+        return;
+    }
+    const std::int64_t scale = peak * kUnity / top;
+    for (std::int64_t& v : x) {
+        v = (v * scale) / kUnity;
+    }
+}
+
+// x brought to `level` as `lead` reads a level: its energy, or its peak.
+void bring_to(std::vector<std::int64_t>& x, std::int64_t level, GunLead lead) noexcept {
+    if (lead == GunLead::Thump) {
+        normalise_peak(x, level);
+    } else {
+        normalise(x, level);
+    }
 }
 
 // The report from the shot on: `count` samples at 48 kHz into `out`.
@@ -255,6 +317,48 @@ void render_report(std::vector<std::int64_t>& out, std::size_t from, std::int32_
             out[from + static_cast<std::size_t>(i / kOver)] = sum / kOver;
             sum = 0;
         }
+    }
+
+    // The body (at 48 kHz: it's all well under 20 kHz), set against the crack by energy.
+    std::vector<std::int64_t> boom(count, 0);
+    const std::int64_t rise =
+        std::max<std::int64_t>(1, kBoomRiseUs * s_q16 * kSampleRate / (kUnity * 1'000'000LL));
+    const std::int64_t db =
+        decay_of(kBoomTauUs * s_q16 * kSampleRate * 256 / (kUnity * 1'000'000LL));
+    const std::int64_t binc = (std::int64_t{mhz} << 32) / (std::int64_t{kSampleRate} * 1000);
+    Svf low;
+    low.set_cutoff(static_cast<std::int32_t>(mhz / kBoomLowDiv));
+    Svf high;
+    high.set_cutoff(static_cast<std::int32_t>(mhz / kBoomHighDiv));
+    std::uint32_t brng = seed_of(std::uint64_t{seed} ^ 0x626f6f6dull);
+    std::int32_t bprev = 0;
+    std::int32_t bnext = noise(brng);
+    std::int64_t bphase = 0;
+    std::int64_t benv = kQ30;
+    for (std::size_t i = 0; i < count; ++i) {
+        bphase += binc;
+        if (bphase >= (std::int64_t{1} << 32)) {
+            bphase -= std::int64_t{1} << 32;
+            bprev = bnext;
+            bnext = noise(brng);
+        }
+        const std::int64_t nz = bprev + (((std::int64_t{bnext} - bprev) * (bphase >> 16)) >> 16);
+        const auto ii = static_cast<std::int64_t>(i);
+        const std::int64_t shape = ii < rise ? benv * ii / rise : benv;
+        if (ii >= rise) {
+            benv = (benv * db) >> 30;
+        }
+        boom[i] = high.high(low.low(static_cast<std::int32_t>((nz * shape) >> 30)));
+    }
+    const std::uint64_t crack_rms = isqrt(energy_of(out, from));
+    const std::uint64_t boom_rms = isqrt(energy_of(boom, 0));
+    if (boom_rms == 0) {
+        return;
+    }
+    const auto scale = static_cast<std::int64_t>(static_cast<std::uint64_t>(gain_of_cdb(kBoomCdb)) *
+                                                 crack_rms / boom_rms);
+    for (std::size_t i = 0; i < count; ++i) {
+        out[from + i] += (boom[i] * scale) >> 16;
     }
 }
 
@@ -318,40 +422,63 @@ void render_mechanism(std::vector<std::int64_t>& mech, std::int64_t pre,
 // The thump from the shot (at `from`) on.
 void render_thump(std::vector<std::int64_t>& out, std::size_t from, std::int32_t knock_mhz,
                   std::uint32_t seed) {
-    const auto count = static_cast<std::int64_t>(out.size() - from);
-    const auto step = static_cast<std::uint32_t>(phase_step(knock_mhz));
+    const std::size_t count = out.size() - from;
+    std::vector<std::int64_t> knock(count, 0);
+    std::vector<std::int64_t> body(count, 0);
+    std::vector<std::int64_t> rattle(count, 0);
+    const std::int64_t step = phase_step(knock_mhz);
     const std::int64_t dk = decay_of(kKnockTau * 256);
+    const std::int64_t dg = decay_of(kGlideTau * 256);
+    const std::int64_t db = decay_of(kThumpBodyTau * 256);
     const std::int64_t dr = decay_of(kRattleTau * 256);
-    const std::int64_t rattle_gain = gain_of_cdb(kRattleCdb);
+    Svf body_low;
+    body_low.set_cutoff(static_cast<std::int32_t>(std::int64_t{knock_mhz} * kThumpBodyLow / 2));
+    Svf body_high;
+    body_high.set_cutoff(knock_mhz / 2);
     Resonator panel;
     panel.set(kRattleMhz, kRattleQ);
     std::uint32_t rng = seed;
     std::uint32_t phase = 0;
     std::int64_t env = kQ30;
+    std::int64_t glide = kQ30;
+    std::int64_t benv = kQ30;
     std::int64_t renv = kQ30;
-    for (std::int64_t i = 0; i < count; ++i) {
-        std::int64_t knock = 0;
-        if (i < 8 * kKnockTau) {
-            const std::int64_t shape = i < kKnockRise ? env * i / kKnockRise : env;
-            knock = ((sine_q31(phase) >> 16) * shape) >> 30;
-            phase += step;
-            if (i >= kKnockRise) {
-                env = (env * dk) >> 30;
-            }
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto ii = static_cast<std::int64_t>(i);
+        // The knock, gliding down onto its pitch.
+        const std::int64_t shape = ii < kKnockRise ? env * ii / kKnockRise : env;
+        knock[i] = ((sine_q31(phase) >> 16) * shape) >> 30;
+        phase += static_cast<std::uint32_t>(step + ((((step * kGlideStart) >> 16) * glide) >> 30));
+        glide = (glide * dg) >> 30;
+        if (ii >= kKnockRise) {
+            env = (env * dk) >> 30;
         }
-        std::int64_t rattle = 0;
-        if (i < 8 * kRattleTau) {
-            rattle = panel.band(static_cast<std::int32_t>((noise(rng) * renv) >> 30));
-            rattle = (rattle * rattle_gain) >> 16;
-            renv = (renv * dr) >> 30;
+        // The airframe's body.
+        const std::int64_t bshape = ii < kKnockRise ? benv * ii / kKnockRise : benv;
+        body[i] =
+            body_high.high(body_low.low(static_cast<std::int32_t>((noise(rng) * bshape) >> 30)));
+        if (ii >= kKnockRise) {
+            benv = (benv * db) >> 30;
         }
-        out[from + static_cast<std::size_t>(i)] = knock + rattle;
+        // The panels' rattle.
+        rattle[i] = panel.band(static_cast<std::int32_t>((noise(rng) * renv) >> 30));
+        renv = (renv * dr) >> 30;
+    }
+    normalise(knock, kPartLevel);
+    normalise(body, (kPartLevel * gain_of_cdb(kThumpBodyCdb)) >> 16);
+    normalise(rattle, (kPartLevel * gain_of_cdb(kRattleCdb)) >> 16);
+    for (std::size_t i = 0; i < count; ++i) {
+        out[from + i] = knock[i] + body[i] + rattle[i];
     }
 }
 
 } // namespace
 
 // ---- What the figures give ----
+
+const char* lead_word(GunLead lead) noexcept {
+    return lead == GunLead::Thump ? "thump" : "crack";
+}
 
 std::int64_t gun_scale_q16(const GunSoundSpec& spec) noexcept {
     return ratio_pow(std::max(1, spec.energy_j), kRefEnergyJ, kUnity / 3);
@@ -427,6 +554,9 @@ GunTables build_gun_tables(const GunSoundSpec& spec, std::string_view id, int rp
     t.samples.assign(
         static_cast<std::size_t>(kGunMixes) * static_cast<std::size_t>(t.variants) * length, 0);
 
+    t.lead = p.lead;
+    const std::int64_t base = t.lead == GunLead::Thump ? kReportPeak : kReportLevel;
+    const std::int64_t thump_lead = t.lead == GunLead::Thump ? gain_of_cdb(kThumpLeadCdb) : kUnity;
     const std::int64_t s = gun_scale_q16(spec);
     const std::int32_t spread = std::clamp(p.level_spread, 0, 2 * kUnity) / 2;
     const std::int64_t report_level = ratio_pow(std::max(1, spec.energy_j), kRefEnergyJ, spread);
@@ -452,22 +582,23 @@ GunTables build_gun_tables(const GunSoundSpec& spec, std::string_view id, int rp
         const std::int32_t var_cdb = xorshift(level_rng) % (2 * kVariantCdb + 1) - kVariantCdb;
         const std::int64_t var = gain_of_cdb(var_cdb);
         const std::int64_t r_level =
-            (((kReportLevel * report_level) >> 16) * gain_of_cdb(spec.blast_cdb) >> 16) * var >> 16;
-        const std::int64_t t_level = ((kReportLevel * thump_level) >> 16) * var >> 16;
+            (((base * report_level) >> 16) * gain_of_cdb(spec.blast_cdb) >> 16) * var >> 16;
+        const std::int64_t t_level =
+            ((((base * thump_level) >> 16) * var >> 16) * thump_lead) >> 16;
         std::fill(report.begin(), report.end(), 0);
         std::fill(mech.begin(), mech.end(), 0);
         std::fill(thump.begin(), thump.end(), 0);
         // The report's noise is every gun's same stream (time-scaled by its centre), so their
         // centres keep the energies' order whatever the noise.
         render_report(report, pre, t.report_mhz, s, seed_of(0x7265706f7274ull ^ (vv + 1)));
-        normalise(report, r_level);
+        bring_to(report, r_level, t.lead);
         // The mechanism at the report's level (the mix's dB set it against the report), the thump
         // at the impulse's.
         render_mechanism(mech, t.pre, events, count, cycle_q16, t.ring_mhz, spec.ring_ms,
                          seed_of(idh ^ 0x6d656368ull ^ (vv << 40u)));
-        normalise(mech, r_level);
+        bring_to(mech, r_level, t.lead);
         render_thump(thump, pre, t.knock_mhz, seed_of(idh ^ 0x7468756d70ull ^ (vv << 40u)));
-        normalise(thump, t_level);
+        bring_to(thump, t_level, t.lead);
         if (v == 0) {
             t.report_peak = static_cast<std::int32_t>(peak_of(report));
         }
@@ -544,6 +675,8 @@ void GunPlayer::start(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int sl
             }
         }
         for (int g = 0; g < guns; ++g) {
+            // The burst's first barrel fires the instant the trigger is pressed (decided 29).
+            const bool first = barrel_count_ == 0;
             Barrel& b = barrels_[static_cast<std::size_t>(barrel_count_++)];
             b = Barrel{};
             b.slot = static_cast<std::uint8_t>(s);
@@ -551,7 +684,7 @@ void GunPlayer::start(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int sl
             b.detune = g == 0 ? 0 : static_cast<std::int32_t>(off[static_cast<std::size_t>(g - 1)]);
             b.period_q16 = period_q16 * kUnity / (kUnity + b.detune);
             b.jitter = sp.tables->jitter;
-            const std::int64_t delay = (next_random(s) * delay_most) >> 16;
+            const std::int64_t delay = first ? 0 : (next_random(s) * delay_most) >> 16;
             b.nominal_q16 = delay << 16;
             b.due = delay;
             b.first = delay + sp.tables->pre;
