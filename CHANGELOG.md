@@ -64,6 +64,38 @@ them under its version (see CLAUDE.md, "Releasing").
   higher at idle and cruise, design/sound_engines.md); a fifth golden hash pins the new synth
   paths.
 
+## [0.1.1-2] - 2026-12-20
+
+- **A bought upgrade is fitted at once** (#414; owner, 2026-12-20, "upgrades should be immediately
+  equipped on purchase"). Buying still takes two presses on the fitting screen, and the second now
+  fits it too, in place of the fit on that part, which stays owned; an armour kit goes into every
+  zone it covers. It took a third press before. The hint reads `ENTER TWICE: BUY AND FIT` on one
+  line; the price stays on the fit's row, and once the first press lights it the row says `BUY?`
+  and the hint `ENTER AGAIN: BUY AND FIT` (owner). `buy_fit` and the save format are unchanged, so
+  a host's check of a co-op save is too (`core/fitting`, `fitting_select`; `game/hangar_view`).
+- **The level height bars are red** (#415; owner, 2026-12-20, "it blends in too much with the
+  landscape"). The height chevrons' flat bars, on an enemy or a drone when you're level with it,
+  are bright red, rgb(255, 48, 48) (`kTargetingLevel`), not the bracket's amber, and 5 x 3 pixels,
+  centred on the middle row, not 4 x 1 (owner: "Make the bar a little thicker", then "3px,
+  centered, slightly wider"; every level bar, friendlies' too). Off-level
+  chevrons stay white, friendlies' stay in their own colours, and the bracket keeps its amber
+  while auto-targeting holds (`core/height_aid`, `game/main.cpp` `draw_height_aid`).
+- **Height chevrons on every plane in view** (#418; owner, 2026-12-20, "make the altitude always
+  visible"). They were only on planes, and drones, within your guns' reach. Now every enemy,
+  escort, flying teammate and practice drone gets them, near or far, and the bars turn red when
+  you're level at any range (owner). They're still part of the Targeting Aid, hidden with it off.
+  `height_aid_sides` drops its reach check (and its `Rules`), and `drone_in_reach` becomes
+  `drone_aided` (any drone).
+
+## [0.1.1-1] - 2026-12-19
+
+- **The runway pop-up's pad button** (#403; owner, 2026-12-19, "The SOS banner has a texture
+  error"). With the pad used last, the RUNWAY CLOSED pop-up's `HOLD <button>: SOS` drew the pad
+  button's token, a byte from 0x80, through SDL's debug font, which showed it as a checkered box.
+  `draw_text_block` and `draw_text_centred` now draw through `game::ui::text`, as the menus do, so
+  the token is drawn as the button's picture, and they measure lines with `ui::width_of`.
+  Keyboard text draws as before: the pop-up's shot is byte-identical.
+
 ## [0.1.1] - 2026-12-19
 
 - **Stick layout: Classic or Twin stick** (#399): a Controller page row, just below the pad

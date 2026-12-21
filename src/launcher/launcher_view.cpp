@@ -210,15 +210,19 @@ void draw_buttons(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout
                focused && s.button == b, launcher_button_enabled(s, b));
     }
     // Play, labelled LAUNCH (#278): bigger, on the right, gold so it reads as the main thing to do.
+    // With an uninstalled version lit it reads INSTALL and installs that one (#412).
     const SDL_FRect play{w - l.margin - l.play_w, l.buttons_y, l.play_w, l.button_h};
+    const bool installs = launcher_play_installs(s);
+    const char* verb = installs ? "INSTALL" : "LAUNCH";
     if (!launcher_button_enabled(s, kLauncherPlay)) {
-        button(r, play, "LAUNCH", false, false);
+        button(r, play, verb, false, false);
         return;
     }
     const bool play_lit = focused && s.button == kLauncherPlay;
     fill(r, play, play_lit ? SDL_Color{255, 220, 120, 110} : SDL_Color{255, 220, 120, 50});
     frame(r, play, kTitle);
-    centred(r, play.x, play.w, play.y + 5.0f, "LAUNCH " + s.play, kTitle);
+    const std::string& tag = installs ? launcher_lit(s)->tag : s.play;
+    centred(r, play.x, play.w, play.y + 5.0f, std::string(verb) + " " + tag, kTitle);
 }
 
 // The Saves page: the slots' backups, full width, with Restore and Back.

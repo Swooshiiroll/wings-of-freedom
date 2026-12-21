@@ -88,8 +88,7 @@ TEST_CASE("The height chevrons mark where you are, up its sides to the ends at f
     CHECK(chevron_place(205.0f, 200.0f, 10.0f, 100.0f).level);
 }
 
-TEST_CASE("Every plane in your guns' reach gets chevrons by its side; none out of it, going down "
-          "or on you") {
+TEST_CASE("Every plane gets chevrons by its side, near or far (#418); none going down or on you") {
     const Rules r;
     World w = you(r);
     const int near = flier(w, r, 150.0f, 30.0f);
@@ -100,15 +99,18 @@ TEST_CASE("Every plane in your guns' reach gets chevrons by its side; none out o
     const int home = flier(w, r, 100.0f, 0.0f, true);
     w.pilots.back().leaving = true;
 
-    const std::vector<int> side = height_aid_sides(w, r, 0);
+    const int far_escort = flier(w, r, -2500.0f, 80.0f, true);
+
+    const std::vector<int> side = height_aid_sides(w, 0);
     REQUIRE(side.size() == w.bodies.size());
     CHECK(side[0] == kNoArrow); // you
     CHECK(side[static_cast<std::size_t>(near)] == kEnemyArrows);
-    CHECK(side[static_cast<std::size_t>(far)] == kNoArrow);
+    CHECK(side[static_cast<std::size_t>(far)] == kEnemyArrows); // out of reach, still marked
     CHECK(side[static_cast<std::size_t>(falling)] == kNoArrow);
     CHECK(side[static_cast<std::size_t>(escort)] == kEscortArrows);
+    CHECK(side[static_cast<std::size_t>(far_escort)] == kEscortArrows);
     CHECK(side[static_cast<std::size_t>(home)] == kNoArrow);
-    // In reach exactly as the targeting gauge's lead says.
+    // The far one is out of the gauge's reach: range no longer matters (#418).
     CHECK(lead_on(r, w.bodies[0], w.bodies[static_cast<std::size_t>(near)]).reach);
     CHECK_FALSE(lead_on(r, w.bodies[0], w.bodies[static_cast<std::size_t>(far)]).reach);
 }
@@ -129,34 +131,45 @@ TEST_CASE("Teammates get their seat's chevrons while flying; an empty or grounde
     w.seats[3].state = SeatState::AtBase;
     const int enemy = flier(w, r, 200.0f, 60.0f);
 
-    const std::vector<int> side = height_aid_sides(w, r, 0);
+    const std::vector<int> side = height_aid_sides(w, 0);
     CHECK(side[0] == kNoArrow);
     CHECK(side[1] == kPlayerArrows + 1);
     CHECK(side[2] == kNoArrow);
     CHECK(side[3] == kNoArrow);
     CHECK(side[static_cast<std::size_t>(enemy)] == kEnemyArrows);
     // From the teammate's seat, you're theirs to see.
-    CHECK(height_aid_sides(w, r, 1)[0] == kPlayerArrows);
+    CHECK(height_aid_sides(w, 1)[0] == kPlayerArrows);
+    // A flying teammate far off keeps theirs (#418).
+    w.bodies[1].y += 4000.0f;
+    CHECK(height_aid_sides(w, 0)[1] == kPlayerArrows + 1);
 }
 
-TEST_CASE("Practice drones in your guns' reach get an enemy's chevrons") {
+TEST_CASE(
+    "Every practice drone gets an enemy's chevrons, near or far (#418); a ground target none") {
     const Rules r;
     const World w = you(r);
-    CHECK(drone_in_reach(r, w.bodies[0], drone(w, 150.0f, 140.0f)));
-    CHECK_FALSE(drone_in_reach(r, w.bodies[0], drone(w, 3000.0f, 140.0f)));
+    CHECK(drone_aided(drone(w, 150.0f, 140.0f)));
+    CHECK(drone_aided(drone(w, 3000.0f, 140.0f)));
     Target ground = drone(w, 150.0f, 0.0f);
     ground.kind = TargetKind::Ground;
-    CHECK_FALSE(drone_in_reach(r, w.bodies[0], ground));
+    CHECK_FALSE(drone_aided(ground));
 }
 
-TEST_CASE("The chevrons are white for a target, gold when level; a friend's never gold") {
+TEST_CASE("The chevrons are white for a target, red when level (#415); a friend's never red") {
     CHECK(height_aid_colour(kEnemyArrows, false) == kTargetingWhite);
-    CHECK(height_aid_colour(kEnemyArrows, true) == kTargetingGold);
+    CHECK(height_aid_colour(kEnemyArrows, true) == kTargetingLevel);
+    CHECK(kTargetingLevel == rgb(255, 48, 48));
+    CHECK_FALSE(kTargetingLevel == kTargetingGold); // the bracket keeps its amber
+    // It stands apart from what's drawn near it (as test_mp_screens checks the player colours).
+    CHECK(colour_distance(kTargetingLevel, kTargetingWhite) > 80.0f);
+    CHECK(colour_distance(kTargetingLevel, kEscortArrow) > 80.0f);
     CHECK(height_aid_colour(kEscortArrows, false) == kEscortArrow);
     CHECK(height_aid_colour(kEscortArrows, true) == kEscortArrow);
     for (int seat = 0; seat < 8; ++seat) {
+        CAPTURE(seat);
         CHECK(height_aid_colour(kPlayerArrows + seat, false) == player_colour(seat));
         CHECK(height_aid_colour(kPlayerArrows + seat, true) == player_colour(seat));
+        CHECK(colour_distance(player_colour(seat), kTargetingLevel) > 80.0f);
     }
 }
 

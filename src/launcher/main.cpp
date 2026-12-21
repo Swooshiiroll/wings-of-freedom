@@ -23,6 +23,7 @@
 //                      --releases is given (then those, and that launcher.txt's text size,
 //                      without reading GitHub).
 //     --page PAGE      with --shot and the samples: main, types (the keys on the type boxes),
+//                      install (an uninstalled version lit: INSTALL on the big button),
 //                      delete, busy, message, saves, restore; splash-check, splash-download,
 //                      splash-install: the update check's splash
 //     --list           print the version list (and the update on offer) and exit, no window
@@ -75,8 +76,8 @@ constexpr Uint32 kGamePollMs = 100;    // while the game runs
 constexpr Uint32 kHeadlessPollMs = 50; // --list, --install, --play
 
 constexpr std::string_view kPages[] = {
-    "main",    "types",        "delete",          "busy",          "message", "saves",
-    "restore", "splash-check", "splash-download", "splash-install"};
+    "main",  "types",   "install",      "delete",          "busy",          "message",
+    "saves", "restore", "splash-check", "splash-download", "splash-install"};
 
 struct Options {
     const char* shot = nullptr;
@@ -677,6 +678,11 @@ void sample_screen(LauncherScreen& s, std::string_view page) {
     if (page == "types") {
         s.focus = LauncherFocus::Types;
         s.type_box = kTypeFix;
+    } else if (page == "install") {
+        // The newer fix lit, not installed: the big button reads INSTALL (#412).
+        launcher_light(s, 2);
+        s.focus = LauncherFocus::Buttons;
+        s.button = kLauncherPlay;
     } else if (page == "delete") {
         s.focus = LauncherFocus::Buttons;
         s.button = kLauncherDelete;

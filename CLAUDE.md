@@ -201,8 +201,8 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   sets the dashboard's units; `--zoom close|medium|far` the play area (a shot is composed as at
   1080p); the cockpit clock reads 10:10 in a shot.
 - **The launcher** (`src/launcher`, design/launcher.md): `WingsOfFreedomLauncher --shot out/l.png`
-  draws its screen as a 1080p window shows it, from samples (`--page main|types|delete|busy|message|saves|restore`,
-  `types` with the keys on the FIX box,
+  draws its screen as a 1080p window shows it, from samples (`--page main|types|install|delete|busy|message|saves|restore`,
+  `types` with the keys on the FIX box, `install` with a version that isn't installed lit (#412),
   or `splash-check|splash-download|splash-install` for the update splash an installed launcher opens
   with; with `--game-dir`, that `launcher.txt`'s `text_size`). With
   `--game-dir DIR` (never the real game directory in tests) it uses DIR; `--releases FILE` reads

@@ -609,3 +609,27 @@ TEST_CASE("Fitting a kit from the screen fills its zones, and the preview shows 
           kit_step_in(t, FitPart::ArmourPilot, kit, FitPart::ArmourEngine));
     CHECK(armour_summary(armour_zones(t, range)) == "2 ZONES");
 }
+
+TEST_CASE("Buying a kit in the campaign fits it in every zone it covers at once (#414)") {
+    const Rules r;
+    const PlaneId t = PlaneId::Typhoon1b;
+    NationProgress n{Nation::UK};
+    n.points = 100000;
+    const int at = line_step(t);
+    const auto i = static_cast<std::size_t>(at);
+    n.planes[i].owned = true;
+    Fitting f = open_fitting(t, at, n.planes[i].fitted, false);
+    fitting_point(f, false, part_index(FitPart::Armour), n.planes[i].fitted);
+    fitting_side(f, 1, n.planes[i].fitted); // the zones, on PILOT
+    fitting_side(f, 1, n.planes[i].fitted); // PILOT's fits
+    const int kit = step_named(t, FitPart::ArmourPilot, "780 LB EXTRA ARMOUR");
+    fitting_point(f, true, fit_row_of(t, FitPart::ArmourPilot, kit), n.planes[i].fitted);
+    CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::None); // asks
+    CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::Changed);
+    CHECK(n.points == 100000 - fit_price(t, FitPart::ArmourPilot, kit, r.price, r.weapon));
+    CHECK(owns_fit(n.planes[i], FitPart::ArmourPilot, kit));
+    CHECK(n.planes[i].fitted.at(FitPart::ArmourPilot) == kit);
+    CHECK(n.planes[i].fitted.at(FitPart::ArmourEngine) ==
+          kit_step_in(t, FitPart::ArmourPilot, kit, FitPart::ArmourEngine));
+    CHECK(armour_summary(armour_zones(t, n.planes[i].fitted)) == "2 ZONES");
+}
