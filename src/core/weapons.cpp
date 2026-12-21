@@ -398,6 +398,7 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
                 auto_aim(w, body, p, r);
             }
             r.born = static_cast<std::uint32_t>(w.tick);
+            r.gun = static_cast<std::uint8_t>(g);
             w.rounds.push_back(r);
             --gun.rounds;
             ++gun.fired;
@@ -488,6 +489,7 @@ void move_projectiles(World& w, const Rules& rules) {
             Event e{EventKind::RoundHitPlane,       hit_body, r.owner, hx, hy, hz,
                     damage * armour_share(part, dp)};
             e.part = static_cast<std::int8_t>(part);
+            e.gun = static_cast<std::int8_t>(r.gun);
             w.events.push_back(e);
             continue;
         }

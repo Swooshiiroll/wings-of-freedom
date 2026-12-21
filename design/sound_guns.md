@@ -105,7 +105,7 @@ one gun's, in the game's data.
 | `mg15` | **Bf 110C:** the rear gunner. **He 111B-2, Do 23G:** 3 gunners each. |
 | `mg81` | **Ju 87D:** the rear gunner's MG 81Z (3,000 the pair); 1, the WB 81 pods (12 guns, 1,500 each). |
 | `mg131` | **Bf 109G-6:** 0, 1 (2 cowl). **Fw 190A-8, F-8, D-9:** 0 (2 cowl). |
-| `mg-ff` | **Bf 109E-3:** 0 (2 wing); 1 (and one in the hub). **Fw 190A-3:** 0 (2 outer). **Bf 110C:** 0, 1 (2 in the nose, 530). |
+| `mg-ff` | **Bf 109E-3:** 0 (2 wing); 1 (and one in the hub). **Fw 190A-3:** 0 (2 outer). **Bf 110C:** 0, 1, 3, 5 (2 in the nose, 530; kept "as built" at 3 and 5). |
 | `mg151-20` | **Bf 109F-4:** 0 (hub); 1 (and 2 gondolas). **Fw 190A-3:** 0 (2 roots); 1 (4); 2 (6). **Bf 110C:** 2-3. **Ju 87D:** 2. **Bf 109G-6:** 0 (hub); 1 (3). **Fw 190A-8:** 0 (4); 1 (6). **Fw 190F-8:** 0 (2); 1 (6). **Fw 190D-9:** 0 (2); 2 (3). |
 | `hispano-ii` | **Hurricane I:** 1 (4). **Spitfire I:** 1-2 (2, drum-fed). **Beaufighter I:** 0-1 (4). **Hurricane IIc:** 0 (4). **Spitfire Vb:** 0-1 (2); 2 (4). **Typhoon Ib:** 0 (4). **Spitfire IX:** 0-1 (2). **Mosquito VI:** 0-1 (4 under the floor). **Tempest V:** 0 (4). |
 | `hispano-v` | **Tempest V:** 1 (4, 750). |
@@ -388,6 +388,15 @@ An example:
 If the owner agrees, the voice snaps `synced` slots' shots to the plane's blade-pass clock. The
 listener sends the period from the engine's rpm, blades and reduction. It is cheap. The count is
 unchanged, and the budget still holds it.
+
+**Which guns are `synced`** (E1, as built): cowl and fuselage guns firing through the propeller
+arc, on the P-26A, P-12E, P-36A and P-40B; the Bf 109s' and Fw 190s' cowl MG 17s and MG 131s; the
+Fw 190s' wing-root MG 151/20s; the Fury's, Gauntlet's and Gladiator's Vickers (and the Gladiator's
+fuselage Brownings at GUNS 2-3); the He 51B's and Ar 65E's MG 17s, their middle-line third gun
+too. **Not synced:** wing, nose and gondola guns, gunners' guns, and hub guns, which fire through
+the propeller's shaft (the Bf 109s' hub MG FF, MG 151/20, MK 108 and the Bf 109B's hub MG 17,
+the Fw 190D-9's at GUNS 2). The Bf 109B's GUNS 3 entry is the cowl pair and the hub gun as one (3
+barrels): it is marked synced, as two of its three are.
 
 ### Numbers
 

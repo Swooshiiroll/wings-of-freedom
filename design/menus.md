@@ -147,7 +147,7 @@ Settled with the owner on 2026-12-19 (#210, `sound.md`).
 | Master | A 10-block bar, `< ■■■■■■■■■■ >`: 0 to 100% in steps of 10. Default 100 |
 | Effects | The same. Default 100 |
 | &nbsp;&nbsp;Engines | The same, indented: a share of Effects (owner, 2026-12-19, #407; `sound.md`, Type volumes). Default 100 |
-| &nbsp;&nbsp;Guns | The same. Greyed out until the guns' sounds land (#408) |
+| &nbsp;&nbsp;Guns | The same: gunfire, hits and near misses (#408) |
 | &nbsp;&nbsp;Explosions | The same. Greyed out until the explosions land (#409) |
 | &nbsp;&nbsp;Wind & Cues | The same. Greyed out until wind and the cues land (#410) |
 | Music | The same. Default 70 |

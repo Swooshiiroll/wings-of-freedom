@@ -395,7 +395,8 @@ others, 0 to 100 in steps of 10, default 100. Mute holds them like the other vol
     stall buffet (#410).
 - **A type with no sounds yet is greyed out.** Its row shows, dimmed with no arrows, and can't be
   changed until its phase lands; the hint says when it comes. Guns, Explosions and Wind & Cues
-  start greyed. Their values are still saved, at 100 by default.
+  started greyed; Guns came alive with #408's first step. Their values are still saved, at 100 by
+  default.
 - **The sound board follows them too,** so a sound there plays at the level the game will play
   it. Sounds with no type (the `test-*` sounds) follow Effects alone.
 - **Saved** as `engines_volume`, `guns_volume`, `explosions_volume` and `wind_cues_volume`.

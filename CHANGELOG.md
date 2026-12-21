@@ -5,6 +5,14 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Sound S2.2, guns, step 0: the guns' data for their sound** (#408, design/sound_guns.md, The
+  events). Every stock and fitted gun names its real gun (`GunType`, 22 of them, from the
+  Browning .303 to the M61A2; `gun_type_id` gives each sound's id) and whether it fires through
+  the propeller (`synced`); `design/fit_figures.md`'s gun entries name both and
+  `tools/fit-data/gen.pl` writes them. Each round carries the gun slot it came from
+  (`Round::gun`, 0 for flak) and a round's hit on a plane names it (`Event::gun`), so a hit and a
+  near miss know their calibre on a client too. Nothing in the simulation reads them. Network
+  protocol 14 (both are in the snapshot and the events). Options > Audio's Guns row is live.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

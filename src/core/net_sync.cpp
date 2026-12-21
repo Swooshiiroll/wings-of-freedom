@@ -347,7 +347,8 @@ void write_round(ByteWriter& w, const Round& o) {
     // Its life to the millisecond, rounded down: it never outlives the host's round.
     w.u16(static_cast<std::uint16_t>(std::clamp(std::floor(o.life_s * 1000.0f), 0.0f, 65535.0f)));
     put_i16(w, static_cast<std::int16_t>(std::clamp(o.owner, -32768, 32767)));
-    w.u8(pack({o.tracer, o.gunner}));
+    // Bits 0-1 its tracer and gunner marks, 2-3 its gun slot (#408).
+    w.u8(static_cast<std::uint8_t>(pack({o.tracer, o.gunner}) | ((o.gun & 3u) << 2)));
     put_i16(w, to_i16(o.lift_u, kAngle));
     put_i16(w, to_i16(o.drawn_dx_u, kAngle));
     put_i16(w, to_i16(o.drawn_dy_u, kAngle));
@@ -364,6 +365,7 @@ Round read_round(ByteReader& r) {
     const std::uint8_t f = r.u8();
     o.tracer = bit(f, 0);
     o.gunner = bit(f, 1);
+    o.gun = static_cast<std::uint8_t>((f >> 2) & 3u);
     o.lift_u = from_i16(get_i16(r), kAngle);
     o.drawn_dx_u = from_i16(get_i16(r), kAngle);
     o.drawn_dy_u = from_i16(get_i16(r), kAngle);
@@ -399,6 +401,7 @@ void write_event(ByteWriter& w, const Event& e) {
         w.f32(f);
     }
     w.i8(e.part);
+    w.i8(e.gun);
 }
 
 Event read_event(ByteReader& r) {
@@ -410,6 +413,11 @@ Event read_event(ByteReader& r) {
         *f = r.f32();
     }
     e.part = r.i8();
+    e.gun = r.i8();
+    if (e.gun < -1 || e.gun >= kGunSlots) {
+        r.fail();
+        e.gun = -1;
+    }
     return e;
 }
 
