@@ -83,7 +83,8 @@ struct LauncherScreen {
     bool online = false;     // the list is GitHub's own, just read: installing is possible
     std::string last_played; // launcher.txt's
     std::string play;        // the version Play starts: the lit one if installed, else the last
-                             // played (launcher_refresh)
+                             // played (launcher_refresh). With an uninstalled version lit, Play
+                             // installs that one instead (launcher_play_installs, #412).
 
     // The update banner: the version offered ("v0.1.0-pre.82"); empty: no banner.
     std::string update;
@@ -195,7 +196,7 @@ struct LauncherLayout {
     float button_h = 18.0f;
     float button_w = 64.0f;
     float button_gap = 6.0f;
-    float play_w = 184.0f; // "LAUNCH v0.1.0-pre.100" with room each side
+    float play_w = 184.0f; // "INSTALL v0.1.0-pre.100" (176 px, #412) with room each side
     int backup_rows = 0;   // Saves page rows that fit (the panel is full width, a note under them)
     float box_x = 0.0f;    // a dialog's box
     float box_y = 0.0f;
@@ -241,6 +242,9 @@ void launcher_refresh(LauncherScreen& s);
 
 [[nodiscard]] const LauncherRow* launcher_lit(const LauncherScreen& s) noexcept;
 [[nodiscard]] bool launcher_button_enabled(const LauncherScreen& s, int button) noexcept;
+// The big button reads INSTALL, not LAUNCH (#412): the lit version isn't installed, so pressing
+// it installs that version (greyed when Install is), rather than starting the last played.
+[[nodiscard]] bool launcher_play_installs(const LauncherScreen& s) noexcept;
 [[nodiscard]] bool launcher_banner_shown(const LauncherScreen& s) noexcept;
 
 // An install has started (Busy, with the version's tag), moved on, or finished. `title` is

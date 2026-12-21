@@ -14,6 +14,16 @@ changes the game adds a line under Unreleased.
 - The rev counter now reads each engine's own revs: the needle follows the throttle, idling at the first notch up and reaching the last tick at full throttle on every plane, the Sabre's Typhoon and Tempest and the radials included.
 - A new engine sound for the Merlin, Daimler-Benz, BMW 801 and Double Wasp planes (Spitfires, Hurricanes, Mosquitoes, Mustangs, the Bf 109E, F and G, the Bf 110 and He 111, the radial Fw 190s, Hellcats, Corsairs and the P-47). It's built from each engine's own firing, exhaust and propeller, so every plane has its own voice, and its revs move with the rev counter. Chopping the throttle pops and crackles, and so does throttling back at speed or in a dive. The other planes keep their engine sounds for now.
 
+## [0.1.1-2] - 2026-12-20
+
+- An upgrade you buy in the Hangar or the base's shop is fitted to your plane at once, with no extra press to put it on.
+- The bars that show you're level with an enemy are now red instead of gold, and thicker and a little wider, so they stand out against the land.
+- The height markers beside other planes now show on every plane in view, not just those in range of your guns.
+
+## [0.1.1-1] - 2026-12-19
+
+- With a pad, the RUNWAY CLOSED warning that pops up as you head back to base now shows your pad's SOS button, in place of a broken box.
+
 ## [0.1.1] - 2026-12-19
 
 - Controllers have a Stick layout option (Options > Controls > Controller): Twin stick turns and throttles on the left stick and dives and climbs on the right, so you can turn hard and dive at the same time. Classic, the old layout, stays the default.
