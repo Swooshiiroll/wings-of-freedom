@@ -1,6 +1,6 @@
 # Sound S2.2: guns and hits (#408)
 
-> **Status: design, for the owner's confirmation.** Phase 2 of S2 (#211). Each real gun type gets
+> **Status: confirmed by the owner (2026-12-20, rounds 1-3).** Phase 2 of S2 (#211). Each real gun type gets
 > its own sound at its real rate of fire, and hits sound by calibre and by what they strike,
 > loudest on your own plane. The owner's answers of 2026-12-19 and 2026-12-20 are in Decided at
 > the end (rows 1-9). Anything they don't settle is in Open questions, each with a
@@ -911,7 +911,8 @@ what to listen for.
 
 ## Open questions
 
-Each has a recommendation. None is decided here.
+All 16 were answered on 2026-12-20 (Decided, round 3); the owner took every recommendation.
+They stay below for their reasoning.
 
 1. **Style.** As real as possible (the engines' rule since 2026-12-20), or the chip sound
    `design/sound.md` keeps for other effects? **Recommended: real,** so guns sit with the
@@ -1004,6 +1005,34 @@ Each has a recommendation. None is decided here.
 | 7 | Extras, yes? | An empty-gun click, and near misses (rounds cracking or whizzing past your plane). | The click (F3); near misses (F2) by Whitham's N-wave with a close whizz (Q9, Q10). |
 | 8 | Extras, no? | Rounds hitting the ground. | None. Ground targets: Q14. |
 | 9 | Your own guns? | In ARCADE: full and punchy, the loudest thing when you fire, over your engine. In SIMULATION: heard through the cockpit, as the engine is. | ARCADE: 1.0, the close mix, 8 dB over the bed. SIMULATION: your engine's muffle and the cockpit mix by installation. Level: Q15. |
+
+### Round 3 (2026-12-20): the spec's open questions
+
+All 16 answered; the owner took every recommendation. The rates of fire that look wrong (Q13)
+are fixed in the game in a separate gameplay issue, not here; the sound plays whatever rate the
+game has.
+
+| # | Question | The owner's answer | In this spec |
+|---|---|---|---|
+| 10 | Q1 Style | Real, like the engines. | The gun model; step A's sheet carries one chip-style burst to compare. |
+| 11 | Q2 The Hurricane I's wings | As the game flies it (told: the 1940 standard's metal wings): its fuselage and tail rip, its wings clang. The IIc the same. | The construction table. |
+| 12 | Q3 Wood | Add wood, a fourth surface. | The Mosquito's wood. |
+| 13 | Q4 Mixed parts | One surface per part; the Heyford's gunners by position; the F4U's wings with a fabric share; tails by their fixed surfaces. | The construction table. |
+| 14 | Q5 Where armour pings | Wherever the game's armour covers the part, field plates included. | `armour_share`. |
+| 15 | Q6 Two-seaters' gunners | Heard like bombers' gunners; your own gunner one of your guns, at 0.7. | F1. |
+| 16 | Q7 Synchronised guns | Yes, the stutter with the propeller. | Step F. |
+| 17 | Q8 Distance dulls guns | Yes, an air low-pass by distance for guns and hits. | Distance, Doppler and pan. |
+| 18 | Q9 Near misses | A crack within 40 u by calibre and distance, and a whizz too within 16 u. | Near misses. |
+| 19 | Q10 The click | On each press of an empty trigger, and once when a held trigger runs dry. | The empty-gun click. |
+| 20 | Q11 The voice cap | `sound.voice_cap` 48, with `sound.gun_voices` 8 and `sound.hit_voices` 6. | The voice limit. |
+| 21 | Q12 The shot event | Derive shots from `fired`: E1-E3 only. | The events. |
+| 22 | Q13 Game data | Fix the rates in their own gameplay issue (a: P-36A wing .30s 1,200; b: Bf 109B wing MG 17s 1,200; c: one Lewis rate, 700 if both are Mk IIIs; d: the MG 131 kept at 750, noted as synchronised; e: the Yugoslav Fury's wing guns as Browning .303s). | Guns in the game. |
+| 23 | Q14 Hits on ground targets | Left for #409. | Out of scope. |
+| 24 | Q15 Your guns in SIMULATION | As loud as your engine (`sim_own_guns` 1.0). | ARCADE and SIMULATION. |
+| 25 | Q16 Late hits in multiplayer | Accepted; no prediction. | Multiplayer. |
+
+The owner confirmed the design by answering every question (2026-12-20). Building starts from
+step 0.
 
 ## Still unconfirmed
 
