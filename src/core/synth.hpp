@@ -1,0 +1,165 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <limits>
+#include <vector>
+
+#include "core/sound_recipe.hpp"
+
+namespace wof {
+
+// The synth (design/sound.md, Everything is synthesized): turns a recipe (core/sound_recipe.hpp)
+// into 48 kHz mono 16-bit samples. Integer maths only: phase accumulators, a sine table worked out
+// with integers, shift-register noise, envelopes, slides and filters in fixed point. No sin, exp,
+// pow or float anywhere in it, so a recipe gives exactly the same samples on every run and every
+// compiler, and tests/test_synth.cpp pins them with a golden hash. If you change the synth on
+// purpose, update the hash in the same change and say why.
+//
+// One-shots are rendered whole as they load (render). Continuous sounds (a loop: engines, wind)
+// are synthesized as they play, block by block, by a ContinuousVoice, whose pitch and gain follow
+// the game live (the throttle, Doppler). It allocates nothing as it plays, so the audio thread can
+// run it (src/game/CLAUDE.md).
+
+// The sine table: a whole cycle in kSineSize steps plus the first again (so a lookup can always
+// read the next entry), round(32767 sin(2 pi i / kSineSize)).
+inline constexpr int kSineSize = 1024;
+[[nodiscard]] const std::array<std::int16_t, kSineSize + 1>& sine_table() noexcept;
+
+// sin of a phase (a whole cycle is 2^32), read from the table between its entries: 32767 << 16 at
+// the top (Q31, nearly).
+[[nodiscard]] std::int64_t sine_q31(std::uint32_t phase) noexcept;
+
+// How far a phase accumulator moves each sample (a whole cycle is 2^32) for a frequency in
+// milli-Hz: 2^32 at 48 kHz.
+[[nodiscard]] constexpr std::int64_t phase_step(std::int64_t mhz) noexcept {
+    return mhz <= 0 ? 0 : (mhz << 32) / (std::int64_t{kSampleRate} * 1000);
+}
+
+// Past full scale, a sample is held at full scale: never wrapped round to the other side.
+[[nodiscard]] constexpr std::int16_t saturate16(std::int64_t v) noexcept {
+    return static_cast<std::int16_t>(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+}
+
+// A continuous voice's pitch and gain glide to a new value over this long (10 ms), so a change
+// never clicks.
+inline constexpr std::int32_t kGlideSamples = 480;
+// The live pitch ratio's range (Q16): an eighth to eight times.
+inline constexpr std::int32_t kMinPitchRatio = kUnity / 8;
+inline constexpr std::int32_t kMaxPitchRatio = kUnity * 8;
+// The live gain's top (Q16).
+inline constexpr std::int32_t kMaxLiveGain = kUnity * 2;
+
+// A two-pole state-variable filter (the trapezoidal kind), Butterworth (Q 0.707, 12 dB an octave),
+// in fixed point. It's stable at every cutoff from kMinCutoffMhz to kMaxCutoffMhz, and can sweep
+// sample by sample. Each one is used as a low-pass or as a high-pass.
+class Svf {
+  public:
+    // The cutoff in milli-Hz, clamped to kMinCutoffMhz..kMaxCutoffMhz.
+    void set_cutoff(std::int32_t mhz) noexcept;
+    [[nodiscard]] std::int32_t cutoff() const noexcept { return mhz_; }
+
+    // One sample in (16-bit scale) and out (not clamped).
+    [[nodiscard]] std::int32_t low(std::int32_t x) noexcept;
+    [[nodiscard]] std::int32_t high(std::int32_t x) noexcept;
+
+    // As if `x` had been coming in for ever, so a low-pass switched on mid-sound starts without a
+    // jump.
+    void settle(std::int32_t x) noexcept;
+
+  private:
+    void tick(std::int64_t x, std::int64_t& v1, std::int64_t& v2) noexcept;
+
+    std::int64_t a1_ = 0; // the coefficients, Q28
+    std::int64_t a2_ = 0;
+    std::int64_t a3_ = 0;
+    std::int64_t ic1_ = 0; // the two integrators' states, 16-bit scale << 8
+    std::int64_t ic2_ = 0;
+    std::int32_t mhz_ = 0;
+};
+
+// Plays a recipe block by block: a continuous sound as the game plays it, or a one-shot as render
+// makes it. It copies the recipe's voices (the first kMaxRecipeVoices), so the recipe needn't
+// outlive it, and nothing it does allocates or locks.
+class ContinuousVoice {
+  public:
+    // Starts `recipe` from its beginning. `seed` varies its noise (two planes with the same engine
+    // shouldn't hiss in step); `pitch` and `gain` (Q16) are where it starts, with no glide.
+    void start(const Recipe& recipe, std::uint32_t seed = 0, std::int32_t pitch = kUnity,
+               std::int32_t gain = kUnity) noexcept;
+
+    // The live pitch ratio (Q16, kMinPitchRatio..kMaxPitchRatio: every voice's pitch times it)
+    // and gain (Q16, 0..kMaxLiveGain). Each glides there over kGlideSamples.
+    void set_pitch(std::int32_t ratio) noexcept;
+    void set_gain(std::int32_t gain) noexcept;
+
+    // Lets every voice go now: each falls silent over its release.
+    void release() noexcept;
+    // Lets each voice go its own release before sample `end` (from the start), so the sound ends
+    // there: how a one-shot ends, and a loop's preview. A voice whose release doesn't fit between
+    // its start and `end` fades over its second half instead (a loop's preview shorter than its
+    // release; in a one-shot that's a recipe mistake, core/sound_recipe.hpp).
+    void finish_by(std::int64_t end) noexcept;
+
+    // Whether it has been let go, and whether every voice has gone silent since.
+    [[nodiscard]] bool releasing() const noexcept { return released_; }
+    [[nodiscard]] bool finished() const noexcept;
+    // Samples played since the start.
+    [[nodiscard]] std::int64_t position() const noexcept { return now_; }
+
+    // The next `count` samples into `out`.
+    void render(std::int16_t* out, int count) noexcept;
+
+  private:
+    static constexpr std::int64_t kNever = std::numeric_limits<std::int64_t>::max();
+
+    // A glide from one value to another over kGlideSamples, sample by sample.
+    struct Glide {
+        std::int32_t from = kUnity;
+        std::int32_t to = kUnity;
+        std::int32_t t = kGlideSamples;
+
+        [[nodiscard]] std::int32_t value() const noexcept;
+        void set(std::int32_t target) noexcept;
+        void jump(std::int32_t target) noexcept;
+        std::int32_t next() noexcept;
+    };
+
+    struct VoiceState {
+        RecipeVoice v;
+        std::int64_t step_from = 0; // phase steps a sample at the pitch slide's ends
+        std::int64_t step_to = 0;
+        std::uint32_t edge = 0; // square: where in the cycle it goes low
+        std::int32_t high = 0;  // square: its two levels, centred (no offset at any duty)
+        std::int32_t low = 0;
+        std::uint32_t phase = 0;
+        std::uint64_t noise_clock = 0;
+        std::uint32_t noise = 1;      // the shift register
+        std::int32_t held = 0;        // the noise's value until it next changes
+        std::int64_t off_at = kNever; // the sample it's let go at
+        std::int32_t release = kMinReleaseSamples;
+        std::int32_t off_level = 0; // its envelope's level when let go (Q16)
+        bool letting_go = false;
+        bool begun = false;
+        bool done = false;
+        Svf lowpass;
+        Svf highpass;
+    };
+
+    std::int32_t sample(VoiceState& s, std::int64_t ratio) noexcept;
+
+    std::array<VoiceState, kMaxRecipeVoices> voices_{};
+    int count_ = 0;
+    std::int64_t now_ = 0;
+    Glide pitch_;
+    Glide gain_;
+    bool released_ = false;
+};
+
+// A recipe's samples: `length` of them, each voice let go its release before the end (finish_by),
+// so it ends there without a click. For a one-shot that's the sound; for a loop it's its preview
+// (--sound-sheet's WAV and picture, the sound board's picture): its first `length` samples as it
+// starts playing, fading out at the end as if the game stopped it.
+[[nodiscard]] std::vector<std::int16_t> render(const Recipe& recipe);
+
+} // namespace wof

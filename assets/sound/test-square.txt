@@ -1,0 +1,9 @@
+sound 1
+# Test sound: the square wave. A 440 Hz pulse high a quarter of each cycle, so its
+# spectrum has every harmonic but each fourth (1760, 3520 Hz ... missing).
+length 1.0
+voice square
+  pitch 440
+  duty 0.25
+  envelope attack 0.01 release 0.05
+  gain 0.5

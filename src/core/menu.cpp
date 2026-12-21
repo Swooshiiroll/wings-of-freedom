@@ -258,6 +258,34 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     }
 }
 
+// Changes the value on an Audio row (AudioRow), if it has one (#210). A volume steps along its bar
+// and stops at either end; while muted it stays put.
+[[nodiscard]] bool change_audio(int item, int dir, Settings& s) noexcept {
+    if (audio_volume(item)) {
+        if (s.mute) {
+            return false;
+        }
+        int& v = item == kAudioMaster    ? s.master_volume
+                 : item == kAudioEffects ? s.effects_volume
+                                         : s.music_volume;
+        const int next = std::clamp(v + dir * kVolumeStep, 0, kVolumeMax);
+        if (next == v) {
+            return false;
+        }
+        v = next;
+        return true;
+    }
+    if (item == kAudioMute) {
+        s.mute = !s.mute;
+        return true;
+    }
+    if (item == kAudioBackground) {
+        s.quiet_in_background = !s.quiet_in_background;
+        return true;
+    }
+    return false;
+}
+
 [[nodiscard]] MenuAction close(Menu& m, MenuAction action) noexcept {
     show(m, MenuPage::Closed, 0);
     return action;
@@ -326,6 +354,8 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     case MenuPage::Options:
         if (m.row == kOptionsDisplay) {
             show(m, MenuPage::Display, 0);
+        } else if (m.row == kOptionsAudio) {
+            show(m, MenuPage::Audio, 0);
         } else if (m.row == kOptionsControls) {
             // On the tab of the device used last (owner, 2026-12-13, #358).
             show(m, m.pad_last ? MenuPage::Controller : MenuPage::Controls, 0);
@@ -334,7 +364,19 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         } else if (m.row == kOptionsBack) {
             return leave_options(m);
         }
-        return MenuAction::None; // Audio: greyed until #210
+        return MenuAction::None;
+    case MenuPage::Audio: {
+        const int item = audio_item(m, m.row);
+        if (item == kAudioBoard) {
+            return MenuAction::SoundBoard;
+        }
+        if (item == kAudioBack) {
+            show(m, MenuPage::Options, kOptionsAudio);
+        } else if (change_audio(item, 1, s)) {
+            return MenuAction::SettingsChanged;
+        }
+        return MenuAction::None;
+    }
     case MenuPage::Gameplay:
         if (m.row == kGameplayBack) {
             show(m, MenuPage::Options, kOptionsGameplay);
@@ -420,6 +462,9 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     case MenuPage::Display:
         show(m, MenuPage::Options, kOptionsDisplay);
         break;
+    case MenuPage::Audio:
+        show(m, MenuPage::Options, kOptionsAudio);
+        break;
     case MenuPage::Gameplay:
         show(m, MenuPage::Options, kOptionsGameplay);
         break;
@@ -475,9 +520,12 @@ int pause_row(bool training, PauseItem item, int network) noexcept {
 
 namespace {
 
+// `board`: a test build's Audio page, with the Sound Board row.
 [[nodiscard]] int rows_of(MenuPage page, bool training, bool preflight, bool foe_choice,
-                          bool end_hangar, int network = 0) noexcept {
+                          bool end_hangar, int network = 0, bool board = false) noexcept {
     switch (page) {
+    case MenuPage::Audio:
+        return static_cast<int>(kAudioRows) - (board ? 0 : 1);
     case MenuPage::Pause:
         // A network game: no Restart (#338 PR 7); the host's has Players in its place.
         return training ? 7 : network == 1 ? 4 : static_cast<int>(kPauseRows);
@@ -592,7 +640,8 @@ int menu_rows(MenuPage page, bool training, bool preflight, bool foe_choice) noe
 }
 
 int menu_rows(const Menu& m) noexcept {
-    return rows_of(m.page, m.training, m.preflight, m.foe_choice, m.end_hangar, m.network);
+    return rows_of(m.page, m.training, m.preflight, m.foe_choice, m.end_hangar, m.network,
+                   m.test_build);
 }
 
 void open_menu(Menu& m) noexcept {
@@ -630,8 +679,20 @@ void open_options(Menu& m) noexcept {
     show(m, MenuPage::Options, kOptionsDisplay);
 }
 
-bool menu_row_open(const Menu& m, int row) noexcept {
-    return !(m.page == MenuPage::Options && row == kOptionsAudio); // greyed until #210
+int audio_item(const Menu& m, int row) noexcept {
+    return !m.test_build && row >= kAudioBoard ? row + 1 : row; // no Sound Board: Back moves up
+}
+
+int audio_line(const Menu& m, int item) noexcept {
+    return !m.test_build && item > kAudioBoard ? item - 1 : item;
+}
+
+bool audio_volume(int item) noexcept {
+    return item == kAudioMaster || item == kAudioEffects || item == kAudioMusic;
+}
+
+bool volume_held(const Settings& s, int item) noexcept {
+    return s.mute && audio_volume(item);
 }
 
 std::optional<ControlsTab> controls_tab(const Menu& m) noexcept {
@@ -736,18 +797,10 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
     }
     switch (in) {
     case MenuInput::Up:
-    case MenuInput::Down: {
-        const int step = in == MenuInput::Up ? rows - 1 : 1;
-        // Past a greyed row (Options' Audio, until #210).
-        for (int tries = 0; tries < rows; ++tries) {
-            m.row = (m.row + step) % rows;
-            if (menu_row_open(m, m.row)) {
-                break;
-            }
-        }
+    case MenuInput::Down:
+        m.row = (m.row + (in == MenuInput::Up ? rows - 1 : 1)) % rows;
         m.confirm_main = false;
         break;
-    }
     case MenuInput::Left:
     case MenuInput::Right: {
         if (m.page == MenuPage::Controls) {
@@ -760,6 +813,9 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
             return MenuAction::SettingsChanged;
         } else if (m.page == MenuPage::Display &&
                    change_display(m.row, in == MenuInput::Left ? -1 : 1, s)) {
+            return MenuAction::SettingsChanged;
+        } else if (m.page == MenuPage::Audio &&
+                   change_audio(audio_item(m, m.row), in == MenuInput::Left ? -1 : 1, s)) {
             return MenuAction::SettingsChanged;
         } else if (m.page == MenuPage::Training &&
                    change_training(m, training_item(m, m.row), in == MenuInput::Left ? -1 : 1, s)) {
@@ -821,7 +877,7 @@ MenuAction menu_key(Menu& m, int scancode, Settings& s) {
 }
 
 void menu_hover(Menu& m, int row, int slot) noexcept {
-    if (m.capturing || row < 0 || row >= menu_rows(m) || !menu_row_open(m, row)) {
+    if (m.capturing || row < 0 || row >= menu_rows(m)) {
         return;
     }
     if (row != m.row) {
@@ -834,13 +890,14 @@ void menu_hover(Menu& m, int row, int slot) noexcept {
 
 MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir) {
     refresh_foes(m, s);
-    if (row < 0 || row >= menu_rows(m) || !menu_row_open(m, row)) {
+    if (row < 0 || row >= menu_rows(m)) {
         return MenuAction::None;
     }
     m.capturing = false;
     menu_hover(m, row, slot);
-    if (dir < 0 && (m.page == MenuPage::Gameplay || m.page == MenuPage::Display ||
-                    m.page == MenuPage::Controller || m.page == MenuPage::Training)) {
+    if (dir < 0 &&
+        (m.page == MenuPage::Gameplay || m.page == MenuPage::Display || m.page == MenuPage::Audio ||
+         m.page == MenuPage::Controller || m.page == MenuPage::Training)) {
         return menu_input(m, MenuInput::Left, s); // the "<": the value before
     }
     return select(m, s);

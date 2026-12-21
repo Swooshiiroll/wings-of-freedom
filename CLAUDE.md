@@ -140,7 +140,8 @@ Logs go to `out/`.
 ## Project-specific rules
 
 The rules for one directory are in its own CLAUDE.md: `src/core/CLAUDE.md` (no SDL or I/O,
-coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, threads),
+coordinates, integer-only ground and synth, the audio thread's mixer), `src/game/CLAUDE.md`
+(pixel-perfect drawing, threads, the audio callback),
 `src/net/CLAUDE.md` (multiplayer's network: no SDL, ENet the only socket code, keys) and
 `tools/CLAUDE.md` (the art converters). Read them before working there.
 
@@ -172,8 +173,15 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   look (design/crash_sites.md), and `--wrecks AGE` lays a crash site of your plane in each look
   (steep, middle, shallow) side by side ahead of where the shot ends, AGE seconds old when the
   shot is saved, with its fire, charring and smoke at that age; `--wreck-plane ID` lays any
-  plane's instead, bombers too (`b10b`, `he111b`, `b6a`, `do23g`). Shots and sheets skip the title
-  and the hangar, and never save progress. `--menu pause|options|display|gameplay|controls|controller|base|shop|end` shows a menu page over the shot (controls and controller are the Controls page's Keyboard and Controller tabs; base and shop
+  plane's instead, bombers too (`b10b`, `he111b`, `b6a`, `do23g`). `--sound-sheet DIR` renders
+  every recipe in `assets/sound/` (a `custom/sound/` file of the same name first) into DIR as
+  `NAME.wav` (48 kHz mono 16-bit; a loop its `length` preview, let go at its end) and `NAME.png` (waveform, spectrum
+  over time, spectrum), with `numbers.txt` (length, peak, RMS, main pitch, centre, when it's
+  loudest and 40 dB down), with no window and no audio device; a recipe with mistakes is listed by
+  line and left out (exit code 1). `--sound-board` starts the game on the sound board
+  (design/sound.md, The sound board; Esc quits), and with `--shot` saves it at 1080p and exits
+  without opening an audio device. Shots and sheets skip the title
+  and the hangar, and never save progress. `--menu pause|options|display|audio|gameplay|controls|controller|base|shop|end` shows a menu page over the shot (controls and controller are the Controls page's Keyboard and Controller tabs; base and shop
   land you first, shop with the fitting screen open; end ends the run), `--runway S` closes the runway (`--runway once`: shut until the wave is cleared, #361's mock-up), `--sos` calls the SOS, `--tips off` turns Navigation Tips off and `--targeting off` the Targeting Aid (its bracket, gauge needles and height chevrons, #394), and `--stick-layout classic|twin` sets the pad's stick layout (#399); `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the secret plane
   unlocked), `--menu fitting` its fitting screen (`--menu armour` with ARMOUR's zones open,

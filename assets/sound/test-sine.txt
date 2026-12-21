@@ -1,0 +1,8 @@
+sound 1
+# Test sound: the sine wave. A pure 1000 Hz tone at half scale: one line in the spectrum,
+# peak -6 dBFS, RMS -9 dBFS.
+length 1.0
+voice sine
+  pitch 1000
+  envelope attack 0.01 release 0.05
+  gain 0.5

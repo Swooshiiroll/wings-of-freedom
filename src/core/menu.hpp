@@ -29,7 +29,8 @@ enum class MenuPage : std::uint8_t {
     Display,
     Gameplay, // Gameplay settings (#358): the flying and menu options
     Base,     // landed: take off, shop (the fitting screen, #262) or stand down (design/base.md)
-    End       // the run's end screen: fly again, the hangar, options, main menu, quit (#234)
+    End,      // the run's end screen: fly again, the hangar, options, main menu, quit (#234)
+    Audio     // Options, Audio (#210): the volumes, mute, quiet in background, the sound board
 };
 
 enum class MenuInput : std::uint8_t {
@@ -60,6 +61,9 @@ enum class MenuAction : std::uint8_t {
     Fit,
     Players, // a network game's host: the PLAYERS page over the battle and the pause menu,
              // which stays open under it (kick, ban; #338 PR 7)
+    // Open the sound board (#210, a test build's Audio page). The menu stays on its page, to come
+    // back to.
+    SoundBoard,
 };
 
 // The rows of each page. The pause page's are for a mission; in training it has more (PauseItem).
@@ -122,7 +126,7 @@ enum DisplayRow : int {
     kDisplayBack,
     kDisplayRows
 };
-// Options: its groups (owner, 2026-12-13, #358). Audio is greyed until #210 fills it.
+// Options: its groups (owner, 2026-12-13, #358).
 enum OptionsRow : int {
     kOptionsDisplay,
     kOptionsAudio,
@@ -142,6 +146,18 @@ enum GameplayRow : int {
     kGameplayTips,       // Navigation Tips
     kGameplayBack,
     kGameplayRows
+};
+// Options, Audio (#210, owner 2026-12-19). The Sound Board row is only in a test build
+// (Menu::test_build); without it, Back takes its line (audio_item).
+enum AudioRow : int {
+    kAudioMaster,
+    kAudioEffects,
+    kAudioMusic,
+    kAudioMute,
+    kAudioBackground, // Quiet in Background
+    kAudioBoard,      // Sound Board..., test builds only
+    kAudioBack,
+    kAudioRows
 };
 // The Controls page's tabs (#358).
 enum class ControlsTab : std::uint8_t { Keyboard, Controller };
@@ -207,10 +223,18 @@ struct Menu {
     // which the page opens on (set by the front end, as the prompts follow it).
     bool on_tabs = false;
     bool pad_last = false;
+    // A test build (pre, alpha or dev; never a stable or a fix): Audio has the Sound Board row
+    // (#210). Set by the front end from its version.
+    bool test_build = false;
 };
 
-// Whether a row can be chosen: Options' Audio is greyed until #210.
-[[nodiscard]] bool menu_row_open(const Menu& m, int row) noexcept;
+// The Audio row (AudioRow) shown on line `row`, and the line a row is shown on.
+[[nodiscard]] int audio_item(const Menu& m, int row) noexcept;
+[[nodiscard]] int audio_line(const Menu& m, int item) noexcept;
+// Whether an Audio row is a volume, and one that can't be changed just now (muted: the volumes
+// keep their places for when sound comes back).
+[[nodiscard]] bool audio_volume(int item) noexcept;
+[[nodiscard]] bool volume_held(const Settings& s, int item) noexcept;
 // The Controls page's tab now shown, or none on another page.
 [[nodiscard]] std::optional<ControlsTab> controls_tab(const Menu& m) noexcept;
 // Switches the Controls page to a tab (Q/E, the pad's bumpers, a click on it, or Left/Right on the

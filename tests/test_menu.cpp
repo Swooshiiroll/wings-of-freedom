@@ -42,7 +42,7 @@ TEST_CASE("Gameplay settings: values change with left, right and select, and Bac
     press(m, s, MenuInput::Down, 2);
     press(m, s, MenuInput::Select);
     REQUIRE(m.page == MenuPage::Options);
-    press(m, s, MenuInput::Down, 2); // past the greyed Audio and Controls, to Gameplay
+    press(m, s, MenuInput::Down, 3); // past Audio and Controls, to Gameplay
     REQUIRE(m.row == kOptionsGameplay);
     press(m, s, MenuInput::Select);
     REQUIRE(m.page == MenuPage::Gameplay);
@@ -109,29 +109,112 @@ TEST_CASE("Gameplay settings: values change with left, right and select, and Bac
     CHECK(m.row == kPauseOptions);
 }
 
-TEST_CASE("Options: Display, a greyed Audio, Controls, Gameplay and Back (#358)") {
+TEST_CASE("Options: Display, Audio, Controls, Gameplay and Back (#358, #210)") {
     Menu m;
     Settings s;
     open_options(m);
     CHECK(menu_rows(m.page) == kOptionsRows);
     CHECK(m.row == kOptionsDisplay);
-    CHECK_FALSE(menu_row_open(m, kOptionsAudio)); // until #210
-    CHECK(menu_row_open(m, kOptionsControls));
-    press(m, s, MenuInput::Down); // Audio is passed over
-    CHECK(m.row == kOptionsControls);
-    press(m, s, MenuInput::Up);
-    CHECK(m.row == kOptionsDisplay);
-    press(m, s, MenuInput::Up); // round to Back
-    CHECK(m.row == kOptionsBack);
-    // Nor can the mouse light it or choose it.
-    menu_hover(m, kOptionsAudio, 0);
-    CHECK(m.row == kOptionsBack);
-    CHECK(menu_click(m, kOptionsAudio, 0, s) == MenuAction::None);
+    press(m, s, MenuInput::Down); // Audio can be chosen now (#210)
+    CHECK(m.row == kOptionsAudio);
+    press(m, s, MenuInput::Select);
+    CHECK(m.page == MenuPage::Audio);
+    CHECK(m.row == kAudioMaster);
+    press(m, s, MenuInput::Back); // back on its own row
     CHECK(m.page == MenuPage::Options);
+    CHECK(m.row == kOptionsAudio);
+    press(m, s, MenuInput::Up, 2); // round to Back
     CHECK(m.row == kOptionsBack);
-    m.row = kOptionsAudio; // and if it were lit, choosing it does nothing
+    menu_hover(m, kOptionsAudio, 0); // and the mouse lights it and opens it
+    CHECK(m.row == kOptionsAudio);
+    CHECK(menu_click(m, kOptionsAudio, 0, s) == MenuAction::None);
+    CHECK(m.page == MenuPage::Audio);
+}
+
+TEST_CASE("Audio: volumes step by 10 and stop at the ends; mute and quiet flip (#210)") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    m.row = kOptionsAudio;
+    press(m, s, MenuInput::Select);
+    REQUIRE(m.page == MenuPage::Audio);
+    CHECK(menu_rows(m) == kAudioRows - 1); // a stable build: no Sound Board row
+    // Master starts full: Right can't go past it, Left steps down.
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::None);
+    CHECK(s.master_volume == 100);
+    CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
+    CHECK(s.master_volume == 90);
+    press(m, s, MenuInput::Left, 12); // down to nothing, and no further
+    CHECK(s.master_volume == 0);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged); // Select steps up
+    CHECK(s.master_volume == 10);
+    press(m, s, MenuInput::Down);
+    REQUIRE(audio_item(m, m.row) == kAudioEffects);
+    press(m, s, MenuInput::Left, 3);
+    CHECK(s.effects_volume == 70);
+    press(m, s, MenuInput::Down);
+    REQUIRE(audio_item(m, m.row) == kAudioMusic);
+    CHECK(s.music_volume == 70); // the owner's default
+    press(m, s, MenuInput::Right);
+    CHECK(s.music_volume == 80);
+    press(m, s, MenuInput::Down);
+    REQUIRE(audio_item(m, m.row) == kAudioMute);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(s.mute);
+    // Muted, the volumes are held where they are.
+    press(m, s, MenuInput::Up);
+    CHECK(volume_held(s, kAudioMusic));
+    CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::None);
+    CHECK(s.music_volume == 80);
+    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Select); // unmuted
+    CHECK_FALSE(s.mute);
+    CHECK_FALSE(volume_held(s, kAudioMusic));
+    press(m, s, MenuInput::Down);
+    REQUIRE(audio_item(m, m.row) == kAudioBackground);
+    CHECK(s.quiet_in_background);
+    CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
+    CHECK_FALSE(s.quiet_in_background);
+    press(m, s, MenuInput::Down); // Back, straight after it in a stable build
+    REQUIRE(audio_item(m, m.row) == kAudioBack);
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
     CHECK(m.page == MenuPage::Options);
+    CHECK(m.row == kOptionsAudio);
+}
+
+TEST_CASE("Audio: a test build has the Sound Board row; a stable build doesn't (#210)") {
+    Menu m;
+    Settings s;
+    m.page = MenuPage::Audio;
+    CHECK(menu_rows(m) == kAudioRows - 1);
+    CHECK(audio_item(m, kAudioBoard) == kAudioBack); // Back takes its line
+    CHECK(audio_line(m, kAudioBack) == kAudioBoard);
+    m.test_build = true;
+    CHECK(menu_rows(m) == kAudioRows);
+    CHECK(audio_item(m, kAudioBoard) == kAudioBoard);
+    CHECK(audio_line(m, kAudioBack) == kAudioBack);
+    m.row = audio_line(m, kAudioBoard);
+    // It opens the board, and the menu stays where it is, to come back to.
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SoundBoard);
+    CHECK(m.page == MenuPage::Audio);
+    CHECK(m.row == kAudioBoard);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::None); // it has no value
+    press(m, s, MenuInput::Down);
+    CHECK(audio_item(m, m.row) == kAudioBack);
+    press(m, s, MenuInput::Down); // round to Master
+    CHECK(m.row == kAudioMaster);
+}
+
+TEST_CASE("Audio: clicking a volume's \"<\" steps it down (#210)") {
+    Menu m;
+    Settings s;
+    m.page = MenuPage::Audio;
+    CHECK(menu_click(m, kAudioEffects, 0, s, -1) == MenuAction::SettingsChanged);
+    CHECK(s.effects_volume == 90);
+    CHECK(menu_click(m, kAudioEffects, 0, s) == MenuAction::SettingsChanged); // ">": back up
+    CHECK(s.effects_volume == 100);
+    CHECK(menu_click(m, kAudioEffects, 0, s) == MenuAction::None); // at the top: nothing
+    CHECK(s.effects_volume == 100);
 }
 
 TEST_CASE("Controls opens on the tab of the device used last (#358)") {
@@ -785,7 +868,7 @@ TEST_CASE("The Controller tab: pick your pad, bind a button, clear one, reset an
     Menu m;
     Settings s;
     open_options(m);
-    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Down, 2); // past Audio
     CHECK(m.row == kOptionsControls);
     m.pad_last = true; // a pad touched last: Controls opens on its Controller tab (#358)
     press(m, s, MenuInput::Select);

@@ -1,0 +1,64 @@
+#pragma once
+
+#include <SDL3/SDL.h>
+
+#include <cstdint>
+#include <optional>
+#include <string>
+
+#include "core/menu.hpp"
+#include "core/mixer.hpp"
+#include "core/settings.hpp"
+#include "core/sound_space.hpp"
+#include "game/audio.hpp"
+
+namespace wof::game {
+
+// The sound board (#210, design/sound.md, The sound board): a developer screen of its own, not a
+// menu page, over whatever shows. It lists every recipe in assets/sound/ and every tune in
+// assets/music/, shows the picked one's waveform (or a bad recipe's mistakes by line), and plays
+// it: Enter plays (a loop: Enter again stops it), F flies it past the listener (core/sound_space,
+// fly_by_heard), M muffles what plays, Left and Right set a loop's throttle (its pitch from the
+// engine's rpm), Esc goes back. It follows the Master, Effects and Music volumes and Quiet in
+// Background (main.cpp sends them to the audio every frame they change, board open or not), and
+// plays even with Mute on ("MUTED IN GAME" shows).
+//
+// `audio` is null in a shot (--sound-board --shot): it only draws.
+class SoundBoard {
+  public:
+    // Opening and closing: the mute ignored while it's open; what it plays stopped on closing.
+    void open(Audio* audio);
+    void close(Audio* audio);
+
+    // A key: `nav` what the menus make of it (main.cpp's menu_input_of: the arrows or W/A/S/D,
+    // Enter or Space, Esc), else the key itself (F, M). True for Back (Esc): close the board.
+    bool key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audio,
+             const SoundLibrary& library, const SoundParams& p);
+    // Each frame: the fly-by and the play clock, and a recipe that has just changed (a loop
+    // playing starts again with it).
+    void update(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p);
+    void draw(SDL_Renderer* r, const SoundLibrary& library, const Settings& s, bool has_audio,
+              const SoundParams& p, int view_w, int view_h) const;
+
+  private:
+    [[nodiscard]] int rows(const SoundLibrary& library) const noexcept;
+    [[nodiscard]] const SoundEntry* picked(const SoundLibrary& library) const noexcept;
+    [[nodiscard]] VoiceParams heard(const SoundParams& p) const noexcept;
+    void start(Audio* audio, const SoundLibrary& library, const SoundParams& p, bool fly);
+    void stop(Audio* audio);
+
+    int row_ = 0;            // the picked row: the sounds, then the tunes
+    std::string row_name_;   // its name, kept as the list changes
+    std::uint64_t seen_ = 0; // the library's version last looked at
+    Voice voice_;            // what plays
+    bool playing_ = false;
+    bool loop_ = false;
+    float played_s_ = 0.0f; // since it started
+    float length_s_ = 0.0f; // a one-shot's, at its pitch
+    bool fly_ = false;      // flying past
+    float fly_s_ = 0.0f;
+    bool muffle_ = false;
+    int throttle_ = 100; // percent: a loop sounds as written at full throttle
+};
+
+} // namespace wof::game

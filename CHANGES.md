@@ -6,6 +6,8 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- Sound is on its way: Options > Audio now opens, with Master, Effects and Music volumes, Mute, and Quiet in Background (silent while you're in another window). Test builds also have a Sound Board there to try the first test sounds; the game's own sounds come next.
+
 ## [0.1.1-2] - 2026-12-20
 
 - An upgrade you buy in the Hangar or the base's shop is fitted to your plane at once, with no extra press to put it on.

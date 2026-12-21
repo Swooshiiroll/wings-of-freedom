@@ -18,20 +18,25 @@ meant it to be, and whether its picture and numbers match that. The owner listen
 
 ## You own
 
-These arrive with #210 (S1). If `src/core/synth.*` isn't on your branch, stop and report, unless
-your spec is #210, which builds them.
+These arrived with #210 (S1). If `src/core/synth.*` isn't on your branch, stop and report.
 
 - `src/core/synth.*`: voices (square, triangle, saw, sine), noise, envelopes, pitch slides and
   filters. It renders a recipe to 48 kHz mono 16-bit samples, integer-only (fixed point, a sine
-  table, shift-register noise), so it's pure and identical on every compiler.
+  table, shift-register noise), so it's pure and identical on every compiler. `ContinuousVoice`
+  plays a loop with live pitch and gain.
 - `src/core/sound_recipe.*`: the recipe text format, with mistakes reported by line number.
-- `src/game/audio.*`: SDL3 audio streams and the mixer.
-  - **Position and distance:** pan by screen place, quieter with distance and with height
-    difference.
-  - **The rest of the mixing:** Doppler, damage muffling, a cap on voices, and the master,
-    effects and music volumes.
+- `src/core/sound_space.*`: where a sound is heard, as pure maths: pan by screen place, quieter
+  with distance and with height difference, Doppler, damage muffling; `SoundParams`.
+- `src/core/mixer.*`: the voice pools (effects capped, music's own reserve), the effects and music
+  buses, the volumes (squared), the mute, the background fade and pausing the effects. Pure, and
+  called from SDL's audio thread: no allocation and no lock in `mix()`.
+- `src/core/spsc_ring.hpp`: the lock-free ring the audio thread reads its commands from.
+- `src/core/sound_sheet.*`: the sheet's WAV bytes, pictures and numbers.
+- `src/game/audio.*`: the SDL3 device stream, with the mixer in its callback, and the sound
+  library.
   - **The music bus:** the bus `wof-music`'s player plays into.
-  - **Recipes:** reading and live-reloading them, with `custom/sound/` taking a recipe's place.
+  - **Recipes:** reading and live-reloading them, with `custom/sound/` taking a recipe's place
+    (`src/game/asset_path.*`, which the dashboard's art uses too).
 - `src/game/sound_board.*`: the sound board.
   - **`--sound-board`:** its own screen, not a menu page.
   - **`--sound-sheet DIR`:** renders every sound and tune.
@@ -42,9 +47,10 @@ your spec is #210, which builds them.
     none plays `engine-default.txt`. When `wof-plane` adds a plane, the main session sends you
     for its recipe.
 - The numbers: `SoundParams` with its `sound.*` keys in `src/core/tuning.cpp` (falloff, height
-  factor, Doppler strength, muffling depth, voice cap). A changed default or key bumps
+  factor, Doppler strength, muffling depth, the voice caps). A changed default or key bumps
   `kTuningFormat`.
-- Their tests: `tests/test_synth.cpp`, `tests/test_sound_recipe.cpp` and any you add.
+- Their tests: `tests/test_synth.cpp`, `test_sound_recipe.cpp`, `test_sound_space.cpp`,
+  `test_mixer.cpp`, `test_spsc_ring.cpp`, `test_sound_sheet.cpp` and any you add.
 
 **Not yours:**
 - **The music:** `core/music.*`, `game/music_player.*` and `assets/music/` are `wof-music`'s. It

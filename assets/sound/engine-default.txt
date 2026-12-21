@@ -1,0 +1,28 @@
+sound 1
+# Draft (S1), redone in S2 #211: the default piston engine, as heard at full throttle (3000 rpm):
+# a deep 75 Hz throb (the uneven beat of the firing order, with a low body under it), the
+# cylinders' 150 Hz firing buzz on top, and a grainy exhaust roar. The game plays it lower as the
+# throttle falls: at idle (500 rpm) at a sixth of this pitch.
+loop
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+voice saw                   # the cylinders firing
+  pitch 150
+  filter lowpass 1200
+  envelope attack 0.3 release 0.4
+  gain 0.3
+voice square                # the uneven beat of the firing order (the synth centres the pulse)
+  pitch 75
+  duty 0.3
+  filter lowpass 500
+  envelope attack 0.3 release 0.4
+  gain 0.2
+voice sine                  # the body
+  pitch 75
+  envelope attack 0.3 release 0.4
+  gain 0.15
+voice noise                 # the exhaust roar
+  pitch 3000
+  filter lowpass 1500
+  filter highpass 100
+  envelope attack 0.3 release 0.4
+  gain 0.15

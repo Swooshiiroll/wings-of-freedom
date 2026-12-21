@@ -1,0 +1,8 @@
+sound 1
+# Test sound: the saw wave. A 220 Hz saw: every harmonic (440, 660, 880 Hz ...), falling
+# slowly, the brightest of the waves.
+length 1.0
+voice saw
+  pitch 220
+  envelope attack 0.01 release 0.05
+  gain 0.5

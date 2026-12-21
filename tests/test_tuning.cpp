@@ -90,7 +90,18 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 53\n") != std::string::npos);
+    CHECK(text.find("format = 54\n") != std::string::npos);
+    // Where sounds are heard (#210).
+    CHECK(text.find("sound.falloff_u = 400\n") != std::string::npos);
+    CHECK(text.find("sound.range_u = 6000\n") != std::string::npos);
+    CHECK(text.find("sound.height_factor = 20\n") != std::string::npos);
+    CHECK(text.find("sound.doppler = 0.5\n") != std::string::npos);
+    CHECK(text.find("sound.speed_u_s = 488\n") != std::string::npos);
+    CHECK(text.find("sound.muffle_from = 0.3\n") != std::string::npos);
+    CHECK(text.find("sound.muffle_depth = 5\n") != std::string::npos);
+    CHECK(text.find("sound.pan_edge = 0.8\n") != std::string::npos);
+    CHECK(text.find("sound.voice_cap = 32\n") != std::string::npos);
+    CHECK(text.find("sound.music_voices = 8\n") != std::string::npos);
     CHECK(text.find("bots.sos_retry_s = 60\n") != std::string::npos);        // (#361 step 3B)
     CHECK(text.find("look.height_aid_full_u = 100\n") != std::string::npos); // (#394)
     // The bots' fighting (#375): by skill, and their targets.

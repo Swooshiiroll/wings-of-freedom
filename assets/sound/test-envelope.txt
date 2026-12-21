@@ -1,0 +1,8 @@
+sound 1
+# Test sound: the envelope's shape. A 330 Hz square that rises over 0.1 s, falls to 0.4
+# by 0.3 s, holds there, and fades out over its last 0.3 s.
+length 1.2
+voice square
+  pitch 330
+  envelope attack 0.1 decay 0.2 sustain 0.4 release 0.3
+  gain 0.6

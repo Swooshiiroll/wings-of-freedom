@@ -174,6 +174,53 @@ TEST_CASE("Navigation Tips: on by default, saved, and on for a file from before 
     CHECK(bad.nav_tips);
 }
 
+TEST_CASE("Audio: the owner's defaults, saved, and kept for a file from before it (#210)") {
+    const Settings s;
+    CHECK(s.master_volume == 100);
+    CHECK(s.effects_volume == 100);
+    CHECK(s.music_volume == 70);
+    CHECK_FALSE(s.mute);
+    CHECK(s.quiet_in_background);
+    const std::string text = to_settings(s);
+    CHECK(text.find("master_volume = 100\n") != std::string::npos);
+    CHECK(text.find("music_volume = 70\n") != std::string::npos);
+    CHECK(text.find("mute = off\n") != std::string::npos);
+    CHECK(text.find("quiet_in_background = on\n") != std::string::npos);
+    Settings chosen;
+    chosen.master_volume = 40;
+    chosen.effects_volume = 0;
+    chosen.music_volume = 100;
+    chosen.mute = true;
+    chosen.quiet_in_background = false;
+    Settings back;
+    std::string errors;
+    CHECK(from_settings(to_settings(chosen), back, errors));
+    CHECK(errors.empty());
+    CHECK(back == chosen);
+    Settings old; // no audio keys: the defaults
+    CHECK(from_settings("vsync = off\n", old, errors));
+    CHECK(old.master_volume == 100);
+    CHECK(old.music_volume == 70);
+    CHECK(old.quiet_in_background);
+}
+
+TEST_CASE("Audio: a volume off the bar's steps goes to the nearest; a bad one is reported") {
+    Settings s;
+    std::string errors;
+    CHECK(from_settings("master_volume = 44\neffects_volume = 45\nmusic_volume = 5\n", s, errors));
+    CHECK(s.master_volume == 40);
+    CHECK(s.effects_volume == 50);
+    CHECK(s.music_volume == 10);
+    Settings bad;
+    CHECK_FALSE(
+        from_settings("master_volume = 101\nmusic_volume = loud\nmute = maybe\n", bad, errors));
+    CHECK(bad.master_volume == 100);
+    CHECK(bad.music_volume == 70);
+    CHECK_FALSE(bad.mute);
+    CHECK(errors.find("master_volume: bad value 101") != std::string::npos);
+    CHECK(errors.find("music_volume: bad value loud") != std::string::npos);
+}
+
 TEST_CASE("The aiming actions carry the owner's names (#358)") {
     CHECK(std::string(action_name(Action::AimForgiveness)) == "Aiming tolerance");
     CHECK(std::string(action_name(Action::AutoTargeting)) == "Target assistance / aid");

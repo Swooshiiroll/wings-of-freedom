@@ -1,5 +1,6 @@
 #include "game/menu_view.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -107,6 +108,30 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
 
 [[nodiscard]] const char* on_off(bool v) noexcept {
     return v ? "On" : "Off";
+}
+
+// A volume's bar as text, one character a block: '#' full, '.' empty (Options, Audio, #210). It's
+// drawn as blocks (draw_volume); as text it keeps the value's width for the mouse's arrows.
+[[nodiscard]] std::string volume_bar(int volume) {
+    const int blocks = kVolumeMax / kVolumeStep;
+    const int full = std::clamp(volume / kVolumeStep, 0, blocks);
+    return std::string(static_cast<std::size_t>(full), '#') +
+           std::string(static_cast<std::size_t>(blocks - full), '.');
+}
+
+// Draws a volume's bar (volume_bar) at `x`, `y` (the text's top): a block in each character's
+// cell, filled for '#' and an outline for '.'.
+void draw_volume(SDL_Renderer* r, float x, float y, const std::string& bar, SDL_Color c) {
+    colour(r, c);
+    for (std::size_t i = 0; i < bar.size(); ++i) {
+        const SDL_FRect block{x + static_cast<float>(i) * kGlyph + 1.0f, y, kGlyph - 2.0f,
+                              kGlyph - 1.0f};
+        if (bar[i] == '#') {
+            SDL_RenderFillRect(r, &block);
+        } else {
+            SDL_RenderRect(r, &block);
+        }
+    }
 }
 
 // A training row's label and value.
@@ -261,6 +286,30 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     }
     if (m.page == MenuPage::Options) {
         return nav("Enter: open   Esc: back");
+    }
+    if (m.page == MenuPage::Audio) {
+        const int item = audio_item(m, m.row);
+        if (volume_held(s, item)) {
+            return "Muted: turn Mute off to change it";
+        }
+        switch (item) {
+        case kAudioMaster:
+            return "All of the game's sound";
+        case kAudioEffects:
+            return "Guns, engines, explosions: coming next";
+        case kAudioMusic:
+            return "The music: coming after the effects";
+        case kAudioMute:
+            return s.mute ? "Every sound off; the volumes are kept" : "Sound is on";
+        case kAudioBackground:
+            return s.quiet_in_background ? "Silent while you're in another window"
+                                         : "Keeps playing behind other windows";
+        case kAudioBoard:
+            return "Hear every sound (test builds only)";
+        default:
+            break;
+        }
+        return nav("Left/Right: change   Esc: back");
     }
     if (m.page == MenuPage::Gameplay) {
         switch (m.row) {
@@ -464,10 +513,21 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
                 : i == kDisplayWag        ? on_off(s.needle_wag)
                                           : "";
     } else if (m.page == MenuPage::Options) {
-        // Its groups (owner, 2026-12-13, #358); Audio is greyed until #210.
+        // Its groups (owner, 2026-12-13, #358).
         constexpr std::array<const char*, kOptionsRows> kLabels = {
             "Display...", "Audio...", "Controls...", "Gameplay...", "Back"};
         label = kLabels[static_cast<std::size_t>(i)];
+    } else if (m.page == MenuPage::Audio) {
+        constexpr std::array<const char*, kAudioRows> kLabels = {
+            "Master", "Effects", "Music", "Mute", "Quiet in Background", "Sound Board...", "Back"};
+        const int item = audio_item(m, i);
+        label = kLabels[static_cast<std::size_t>(item)];
+        value = item == kAudioMaster       ? volume_bar(s.master_volume)
+                : item == kAudioEffects    ? volume_bar(s.effects_volume)
+                : item == kAudioMusic      ? volume_bar(s.music_volume)
+                : item == kAudioMute       ? on_off(s.mute)
+                : item == kAudioBackground ? on_off(s.quiet_in_background)
+                                           : "";
     } else if (m.page == MenuPage::Gameplay) {
         // The owner's names (#358).
         constexpr std::array<const char*, kGameplayRows> kLabels = {
@@ -632,6 +692,7 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
                     m.page == MenuPage::Pause      ? (m.training ? "TRAINING - PAUSED" : "PAUSED")
                     : m.page == MenuPage::Options  ? "OPTIONS"
                     : m.page == MenuPage::Display  ? "DISPLAY"
+                    : m.page == MenuPage::Audio    ? "AUDIO"
                     : m.page == MenuPage::Gameplay ? "GAMEPLAY SETTINGS"
                     : m.page == MenuPage::Training
                         ? "TRAINING OPTIONS"
@@ -649,11 +710,9 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
             colour(r, SDL_Color{70, 82, 104, 255});
             SDL_RenderFillRect(r, &bar);
         }
-        // A row that can't be chosen is dimmed: the base's shop after an SOS or in the F-22, and
-        // Options' Audio until #210.
-        const bool shut = (m.page == MenuPage::Base && (m.sos_landing || m.secret_plane) &&
-                           !m.training && i == kBaseShop) ||
-                          !menu_row_open(m, i);
+        // A row that can't be chosen is dimmed: the base's shop after an SOS or in the F-22.
+        const bool shut = m.page == MenuPage::Base && (m.sos_landing || m.secret_plane) &&
+                          !m.training && i == kBaseShop;
         const SDL_Color c = shut ? dim : lit ? title : plain;
         const float ty = y + (l.row_h < 10.0f   ? 1.0f
                               : l.row_h < 12.0f ? 2.0f
@@ -663,12 +722,25 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
         row_text(m, s, i, label, value);
         text(r, l.x + 6.0f, ty, label, c);
         if (!value.empty()) {
-            // A row that can't be changed just now has no arrows and is dimmed.
+            // A row that can't be changed just now has no arrows and is dimmed: Target
+            // Assistance with the targeting aid off, a volume while muted.
+            const bool audio = m.page == MenuPage::Audio;
             const bool fixed =
-                m.page == MenuPage::Gameplay && i == kGameplayAssistance && !s.targeting;
+                (m.page == MenuPage::Gameplay && i == kGameplayAssistance && !s.targeting) ||
+                (audio && volume_held(s, audio_item(m, i)));
             const std::string shown = fixed ? value : "< " + value + " >";
-            text(r, l.x + l.w - static_cast<float>(shown.size()) * kGlyph - 6.0f, ty, shown,
-                 fixed ? dim : c);
+            const float vx = l.x + l.w - static_cast<float>(shown.size()) * kGlyph - 6.0f;
+            if (audio && audio_volume(audio_item(m, i))) {
+                // A volume's bar is drawn as blocks between its arrows (#210).
+                const float bar_x = fixed ? vx : vx + 2.0f * kGlyph;
+                if (!fixed) {
+                    text(r, vx, ty, "<", c);
+                    text(r, bar_x + (static_cast<float>(value.size()) + 1.0f) * kGlyph, ty, ">", c);
+                }
+                draw_volume(r, bar_x, ty, value, fixed ? dim : c);
+            } else {
+                text(r, vx, ty, shown, fixed ? dim : c);
+            }
         }
         if (action) {
             const KeyPair& keys = s.keys[static_cast<std::size_t>(i)];

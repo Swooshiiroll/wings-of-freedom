@@ -40,6 +40,7 @@ add_library(wof_core STATIC
   insignia.cpp
   layout.cpp
   menu.cpp
+  mixer.cpp
   ip_list.cpp
   lobby.cpp
   mp_files.cpp
@@ -69,6 +70,10 @@ add_library(wof_core STATIC
   settings.cpp
   slot_list.cpp
   slots.cpp
+  sound_recipe.cpp
+  sound_sheet.cpp
+  sound_space.cpp
+  synth.cpp
   hitbox.cpp
   json.cpp
   launcher_splash.cpp

@@ -5,6 +5,22 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
+  text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
+  re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),
+  the recipe format with mistakes listed by line (`core/sound_recipe`), pan, distance and height
+  falloff, Doppler and damage muffling (`core/sound_space`), and a mixer with an effects bus, a
+  music bus with its own reserved voices, loudness-shaped volumes, a mute, a background fade and
+  a pause for the effects (`core/mixer`). `game/audio` runs it on SDL's audio thread, fed through
+  a lock-free ring (`core/spsc_ring`); with no audio device the game runs silent. Tuning format
+  54 (`sound.*`). **Options > Audio** opens (it was greyed): Master, Effects and Music as 10-block
+  bars (defaults 100, 100, 70), Mute, Quiet in Background (On), saved in `settings.txt`; `--menu
+  audio`. **The sound board**: `--sound-board`, or Options > Audio's Sound Board row in test
+  builds only, plays every recipe, with a fly-by, muffling and a throttle for loops.
+  `--sound-sheet DIR` renders each recipe to a WAV, a waveform and spectrum picture and its
+  numbers. The sounds so far are synth tests and drafts of a gun burst, an explosion and an
+  engine, on the sound board only; nothing plays in flight until S2 (#211).
+
 ## [0.1.1-2] - 2026-12-20
 
 - **A bought upgrade is fitted at once** (#414; owner, 2026-12-20, "upgrades should be immediately

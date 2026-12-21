@@ -1,0 +1,8 @@
+sound 1
+# Test sound: a filter sweep. Noise through a low-pass that closes from 8000 Hz down to
+# 200 Hz over 1.5 s: a hiss that darkens to a rumble.
+length 1.6
+voice noise
+  filter lowpass 8000 -> 200 over 1.5
+  envelope attack 0.01 release 0.05
+  gain 0.6
