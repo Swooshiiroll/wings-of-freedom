@@ -1310,9 +1310,12 @@ Steps 1 and 2 are built (PR #420).
   P-47 on the board and in flight. **Built** (The review of B, and C), but the board's reference
   playback.
 - **D. Direction** (`wof-sound`, step 3 below; decided 43): outlet patterns and delays, a flyby on
-  the sheet, the angle effect on every heard plane; the second test build.
-- **E. The other 13 piston families,** a third test build; then levels of detail and the cost
-  check (step 8).
+  the sheet, the angle effect on every heard plane; the second test build. **Waits** (decided
+  53: the engines are good for now).
+- **E. The other 12 piston families** (Kestrel, Mercury, Hercules, Sabre, BMW VI, Jumo 210/211,
+  Jumo 213, Allison, Allison Turbo, Wasp, Twin Wasp, Cyclone; the jet keeps its recipe, decided
+  36), a third test build; then levels of detail and the cost check (step 8). **Waits** (decided
+  53).
 
 Each step a test build the owner can listen to.
 
@@ -1466,6 +1469,12 @@ samples."
 | 50 | `sound.engine_highcut` on the model (C used only each spec's own) | The model obeys it too: one setting tames every engine's top end. | Build plan C |
 | 51 | Overrun from cruise: with the throttle shut no plane can hold level flight, so closing it while cruising level pops as the plane slows (about half a dive's rate at top speed) | Keep it: throttle back at speed pops while the plane slows, more in a dive. | Decided 47-50, as built |
 | 52 | How 50 reaches the six family specs, none of which has a `highcut` line (so the key changed nothing on them) | Add a `highcut 20000` line to each: nothing changes at the key's default, and the key then scales them as it does every recipe. | Decided 47-50, as built |
+
+### After pre.7 (2026-12-20)
+
+| # | Question | Owner's answer | Where |
+|---|---|---|---|
+| 53 | What next after the first test build (v0.1.2-pre.7) | "Engines are good for now, lets move on": the six families stand as built; D (direction) and E (the other 12 piston families) wait for a later round, and the sound work moves on to guns (#408). | Build plan D, E |
 
 The owner confirmed the plan: "Yes, build it" (2026-12-20).
 
