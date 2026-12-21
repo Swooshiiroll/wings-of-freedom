@@ -87,7 +87,18 @@ them under its version (see CLAUDE.md, "Releasing").
   `db60x`, `bmw801` (with a soft fan hum), `double-wasp` and `double-wasp-turbo` (muffled through
   its turbo), each no louder than its pre.6 recipe and no brighter above 2 kHz than the
   two-stage Merlin, rendered by the sheet as a plane of the family at idle, half throttle, full
-  and a throttle chop; 19 golden hashes. Not yet heard in the game (build plan C).
+  and a throttle chop; 19 golden hashes. **In the game** (build plan C, decided 47-52): every
+  plane of those six families plays the model on its own row (rated rpm, blades, reduction and a
+  new prop-diameter column); a missing spec or one with mistakes falls back to its recipe, logged
+  by line; the other families and the jet keep their recipes. Each heard plane has its own revs
+  (`core/engine_listen`), and one running rule (`engine_running`) serves the sound and the
+  tachometer, which idles at the spec's idle. The mixer keeps a pool of 40 model voices set
+  aside at start (Doppler by resampling, fades, nothing allocated on the audio thread). A
+  throttle shut at speed brings afterfire as a chop does (`overrun` from the throttle and the
+  speed over the flight model's level speed); the Mosquito keeps its shrouds; the model obeys
+  `sound.engine_highcut`; the sound board plays the model as the chosen plane at its level
+  speed. Peaks held to -6 dBFS (the pops halved); the loudness and brightness guards are tests;
+  a busy scene costs about 2.5% of a core (4.6% all twins).
 
 ## [0.1.1] - 2026-12-19
 
