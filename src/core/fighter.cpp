@@ -5089,6 +5089,109 @@ std::vector<Block> bf109_model() {
 
 namespace {
 
+// The Japanese Navy's silver and black (design/planes/a2n.md): chips 9-1 and 7-1 of its 1945 colour
+// standard as screen colours. Its red is the hinomaru's (insignia::kJpRed).
+constexpr Rgb8 kJpSilver{191, 194, 194};
+constexpr Rgb8 kJpBlack{65, 65, 64};
+
+} // namespace
+
+// The Nakajima A2N3 of 1933, the Navy's Type 90 Model 3 carrier fighter (design/planes/a2n.md),
+// from its reference drawing at 1.3 ft per u: the Kotobuki radial in a Townend ring with a bare
+// hub, a deep forward fuselage with its tanks along the sides, an open cockpit, and an upper wing
+// flat in the middle whose outer panels rise 4.2 degrees (as the three-view draws them) well ahead
+// of a smaller lower one that rises 2.7, both with elliptical tips and joined by N struts. Silver,
+// with a black ring and struts and the red fin and rudder of 1934 on; no national insignia. 23.6 u
+// across, 15.6 u long, 7.4 u from the wheels to the fin top.
+std::vector<Block> a2n3_model() {
+    std::vector<Block> m;
+    constexpr Rgb8 kBody = kJpSilver;
+    constexpr Rgb8 kRed = insignia::kJpRed;
+    // The hub, the Townend ring and the engine's face in it, and the nose behind it.
+    m.push_back(box(-0.35f, 0.35f, 7.27f, 7.81f, -0.35f, 0.35f, kSpinnerColour, Part::Engine));
+    round_nose(m, 6.3f, 1.66f, 7.27f, 1.66f, 0.0f, kJpBlack);
+    m.push_back(box(-1.05f, 1.05f, 7.2f, 7.33f, -1.05f, 1.05f, kEngineFace, Part::Engine));
+    m.push_back(
+        taper_y(5.35f, 1.3f, -1.27f, 1.42f, 6.3f, 1.15f, -1.08f, 1.16f, kBody, Part::Engine));
+    // The fuselage and the deck ahead of the cockpit, the open cockpit's well, and the gun sight
+    // over the deck; the rear fuselage and the tail cone.
+    m.push_back(box(-1.33f, 1.33f, 0.7f, 5.35f, -1.28f, 1.15f, kBody, Part::Fuselage));
+    m.push_back(
+        taper_y(2.85f, 0.95f, 1.15f, 1.6f, 5.35f, 0.95f, 1.15f, 1.42f, kBody, Part::Fuselage));
+    m.push_back(paint(box(-0.6f, 0.6f, 0.95f, 2.6f, 1.15f, 1.2f, kDark, Part::Fuselage)));
+    m.push_back(paint(box(-0.1f, 0.1f, 2.5f, 4.05f, 1.72f, 1.9f, kDark, Part::Fuselage)));
+    m.push_back(taper_y(-4.15f, 0.66f, -0.81f, 1.1f, 0.7f, 1.25f, -1.28f, 1.5f, kBody, Part::Tail));
+    m.push_back(
+        taper_y(-6.4f, 0.17f, -0.46f, 0.84f, -4.15f, 0.66f, -0.81f, 1.1f, kBody, Part::Tail));
+    // The windscreen and the pilot's head.
+    m.push_back(box(-0.45f, 0.45f, 2.45f, 2.85f, 1.55f, 1.88f, kGlass, Part::Cockpit));
+    m.push_back(box(-0.42f, 0.42f, 1.25f, 2.05f, 1.15f, 2.15f, kLeather, Part::Cockpit));
+    // The fin, the rudder reaching below the fuselage, both red, and the tail skid.
+    m.push_back(profile(0.2f, {{{-6.4f, 0.84f}, {-4.8f, 1.0f}, {-5.85f, 3.05f}, {-6.4f, 3.26f}}},
+                        kRed, Part::Tail));
+    m.push_back(profile(0.2f, {{{-7.81f, 0.09f}, {-6.4f, -0.46f}, {-6.4f, 3.26f}, {-7.81f, 2.84f}}},
+                        kRed, Part::Tail));
+    m.push_back(lean(0.0f, -5.0f, -0.65f, 0.0f, -5.65f, -1.25f, 0.1f, 0.1f, kDark, Part::Tail));
+    // The wings, kBiplaneUpper and kBiplaneLower thick about the traced mid-surfaces: the upper at
+    // z 2.37 to x 2.0 and up to 3.06 at the tip, the lower from -1.05 to -0.72. The tailplane.
+    constexpr std::array<WingStation, 5> kUpper{{{0.0f, 2.05f, 5.43f, 1.97f, 2.77f},
+                                                 {2.0f, 2.05f, 5.43f, 1.97f, 2.77f},
+                                                 {8.6f, 2.12f, 5.43f, 2.43f, 3.23f},
+                                                 {10.7f, 2.74f, 5.17f, 2.58f, 3.38f},
+                                                 {11.82f, 3.75f, 4.65f, 2.86f, 3.26f}}};
+    constexpr std::array<WingStation, 4> kLower{{{1.33f, 0.3f, 3.65f, -1.4f, -0.7f},
+                                                 {6.7f, 0.4f, 3.64f, -1.19f, -0.49f},
+                                                 {8.7f, 1.03f, 3.29f, -1.11f, -0.41f},
+                                                 {9.74f, 2.1f, 2.7f, -0.895f, -0.545f}}};
+    constexpr std::array<WingStation, 3> kTailplane{{{0.3f, -7.25f, -4.2f, 0.52f, 0.82f},
+                                                     {3.8f, -7.25f, -5.6f, 0.52f, 0.82f},
+                                                     {4.28f, -6.35f, -5.95f, 0.52f, 0.82f}}};
+    for (const float side : {-1.0f, 1.0f}) {
+        const Part wing = wing_part(side);
+        for (std::size_t i = 0; i + 1 < kUpper.size(); ++i) {
+            m.push_back(plain_panel(side, kUpper[i], kUpper[i + 1], kBody, wing));
+        }
+        for (std::size_t i = 0; i + 1 < kLower.size(); ++i) {
+            m.push_back(plain_panel(side, kLower[i], kLower[i + 1], kBody, wing));
+        }
+        for (std::size_t i = 0; i + 1 < kTailplane.size(); ++i) {
+            m.push_back(plain_panel(side, kTailplane[i], kTailplane[i + 1], kBody, Part::Tail));
+        }
+        // The N strut's two legs and the diagonal between them, leaning out from x 6.22 on the
+        // lower wing to 7.63 under the upper; the cabane's three struts, the same way.
+        for (const auto& [foot, head] :
+             {std::pair{3.35f, 4.87f}, std::pair{3.3f, 3.24f}, std::pair{1.7f, 3.1f}}) {
+            m.push_back(lean(side * 6.22f, foot, -0.5f, side * 7.63f, head, 2.35f, 0.15f, 0.15f,
+                             kJpBlack, wing));
+        }
+        for (const auto& [foot, head] :
+             {std::pair{5.05f, 5.05f}, std::pair{3.42f, 3.42f}, std::pair{3.42f, 4.8f}}) {
+            m.push_back(lean(side * 1.09f, foot, 1.1f, side * 1.78f, head, 2.05f, 0.15f, 0.15f,
+                             kJpBlack, Part::Fuselage));
+        }
+        // The exhausts behind the ring.
+        m.push_back(
+            paint(side_box(side, 1.15f, 1.45f, 5.75f, 6.3f, 0.15f, 0.75f, kDark, Part::Engine)));
+        m.push_back(
+            paint(side_box(side, 1.15f, 1.45f, 5.75f, 6.3f, -0.95f, -0.45f, kDark, Part::Engine)));
+        // The gear: the main leg, the strut behind it, the brace to the middle line, and the wheel
+        // with its disc.
+        m.push_back(lean(side * 1.04f, 4.95f, -1.28f, side * 1.97f, 5.02f, -3.27f, 0.16f, 0.21f,
+                         kBody, Part::Fuselage));
+        m.push_back(lean(side * 1.04f, 3.5f, -1.28f, side * 1.95f, 4.6f, -2.75f, 0.12f, 0.12f,
+                         kJpBlack, Part::Fuselage));
+        m.push_back(lean(0.0f, 5.0f, -1.5f, side * 1.9f, 5.0f, -3.2f, 0.1f, 0.1f, kJpBlack,
+                         Part::Fuselage));
+        m.push_back(
+            side_box(side, 2.06f, 2.48f, 4.18f, 5.9f, -4.13f, -2.41f, kDark, Part::Fuselage));
+        m.push_back(paint(
+            side_box(side, 2.48f, 2.52f, 4.52f, 5.56f, -3.79f, -2.75f, kBody, Part::Fuselage)));
+    }
+    return m;
+}
+
+namespace {
+
 // Each model as its function builds it.
 std::vector<Block> built_model(ModelId id) {
     switch (id) {
@@ -5176,6 +5279,8 @@ std::vector<Block> built_model(ModelId id) {
         return f4u1d_model();
     case ModelId::P51D:
         return p51d_model();
+    case ModelId::A2N:
+        return a2n3_model();
     case ModelId::P26:
         break;
     }
@@ -5197,6 +5302,7 @@ Rgb8 plain_spinner(ModelId id) {
     case ModelId::P51D:
     case ModelId::Gauntlet: // bare metal
     case ModelId::Gladiator:
+    case ModelId::A2N: // a bare hub
         return kSilver;
     case ModelId::P40:
     case ModelId::P40E:

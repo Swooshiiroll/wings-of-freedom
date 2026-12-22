@@ -788,7 +788,7 @@ TEST_CASE("Propellers: each plane's real blade count, a jet none") {
     static_assert(propeller_blades(PlaneId::F22A) == 0);
     for (const PlaneId id :
          {PlaneId::P26A, PlaneId::He51B, PlaneId::P12E, PlaneId::Ar65E, PlaneId::Bf109B,
-          PlaneId::B6A, PlaneId::Do23G, PlaneId::Fury1, PlaneId::Gladiator1}) {
+          PlaneId::B6A, PlaneId::Do23G, PlaneId::Fury1, PlaneId::Gladiator1, PlaneId::A2N3}) {
         CHECK(propeller_blades(id) == 2);
     }
     // The later planes, from their research (design/planes/<id>.md).

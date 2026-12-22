@@ -211,6 +211,11 @@ inline constexpr Rgb8 kPilotColour{98, 68, 42};
 [[nodiscard]] std::vector<Block> f4u1d_model();
 [[nodiscard]] std::vector<Block> p51d_model();
 
+// Japan's first fighter, built from its reference drawing at 1.3 ft per u (design/planes/a2n.md):
+// the Navy's Nakajima A2N3 biplane in silver with a black engine ring and struts and the red fin
+// and rudder of the safety finish, plain, with no national insignia.
+[[nodiscard]] std::vector<Block> a2n3_model();
+
 // A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22, the
 // Hurricanes, the Bf 110C, the Ju 87D, the P-38F, the Beaufighter, the Typhoon, the Mosquito, the
 // Tempest, the P-47D, the F6F-3 and the F4U-1D at their true sizes (the Hurricane's rounded

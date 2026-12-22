@@ -37,6 +37,7 @@ crosses of its air force in the plane's year, **at their real size and in their 
 | SEAC | dark blue = the RAF blue; light blue {127, 142, 160} est. (blue mixed 50:50 with white) | |
 | US, Army and Navy | Insignia Blue {54, 56, 72} FS 35044; Red {155, 10, 24} FS 11136; White {241, 234, 238} FS 37875 | owner |
 | Germany | black {30, 30, 28} RLM 22; white {230, 230, 222} RLM 21; red {171, 37, 36} RLM 23 (the pre-war tail band) | owner |
+| Japan (the owner's confirmation pending) | red {172, 58, 59}, the Navy's chip 5-1 of 1945 as a screen value | `planes/a2n.md` |
 | China (#290) | the US blue and white (est.) | |
 | Spain (#290) | Germany's black and white | |
 
@@ -127,12 +128,23 @@ The F4F-4's VF-4 forward fuselage star isn't on the plain look: it's #290's VF-4
 | Mosquito FB.VI | July 1942 set, none under (not a day fighter) | B 72, C1 36, the 1942 flash | Ocean Grey |
 | Tempest V | July 1942 set | B 48, C 32, C1 36, the 1942 flash | Sky |
 
+### Japan (awaiting the owner)
+
+Approved by the contributor, 2026-12-22; the owner's confirmation pending (`planes/a2n.md`).
+
+- **The hinomaru:** a plain red disc with **no white border**, in six places: on top of the upper
+  wing, under the lower one, and on both fuselage sides. None on the tail.
+
+| Plane | Set | Places and sizes | Spinner |
+|---|---|---|---|
+| A2N3 | 1933-37 | upper wing 1.0 m (est.), under the lower 0.87 m (est.), fuselage 0.70 m | none: the hub bare metal |
+
 ## How it's built (`core/insignia`)
 
 - **Marks:** each mark is drawn flat in its own plane, as convex pieces in layers (a disc, the
   star on it, its centre on that), by one set of builders: `raf_roundel` (every type), `rings`,
   `raf_fin_flash`, `raf_rudder_stripes`, `us_star` (A, D, E, F), `us_army_rudder`, `balkenkreuz`
-  (every pattern), `tail_flag`, `reich_stripes`, `roc_sun` and `spanish_roundel`.
+  (every pattern), `tail_flag`, `reich_stripes`, `hinomaru`, `roc_sun` and `spanish_roundel`.
 - **Sets:** a plane's insignia are data, an `InsigniaSet`: each mark with its surface (a wing's top
   or underside, a side of the body, the fin both faces, one face of the fin, a twin's outer fin),
   its sides and its centre. `plain_insignia(id)` gives each fighter's; the #290 looks will supply
@@ -149,7 +161,7 @@ The F4F-4's VF-4 forward fuselage star isn't on the plain look: it's #290's VF-4
   something else of the surface are left off.
 - **Paint plates only:** every piece is a paint block (off the damage wireframe), of the block it
   lies on, never reaching past that block's outline. So the hit zones and sizes (`core/hitbox`), the
-  damage wireframe, `model_cells` and the wreck's chunking don't change (tested on all 43 models).
+  damage wireframe, `model_cells` and the wreck's chunking don't change (tested on all 44 models).
 - **The fin's marks** are slabs through the fin, both faces at once, on the middle line as the fin
   is. Each plate records the width of the blade it lies on (`Block::blade`), and the baker nudges
   it half a pixel exactly when it nudges that blade (`centre_sliver`), so mark and fin stay

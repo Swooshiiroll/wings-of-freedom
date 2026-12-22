@@ -1374,6 +1374,35 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      41600.0f}, // its service ceiling, ft (Wright Field, D-15-NA 44-15342)
+    // Nakajima A2N3, the Japanese Navy's Type 90 Model 3 carrier fighter, 1933 (biplane): two
+    // synchronised 7.7 mm Vickers on top of the nose, two 30 kg bombs under the lower wing. Its
+    // figures are proposed (design/planes/a2n.md): the owner's confirmation is pending.
+    {"a2n",
+     "Nakajima A2N3",
+     Nation::Japan,
+     Role::Fighter,
+     1933,
+     182.0f,
+     1900.0f, // est.: from 3,000 m in 5 min 45 s
+     60.0f,   // est.: a little under what its wing loading suggests
+     12.0f,   // est.
+     3.0f,
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 850.0f, 500, -0.45f, Mount::Fixed}, // 500 rounds est.
+       {Calibre::Rifle, 850.0f, 500, 0.45f, Mount::Fixed}}},
+     2,
+     66.0f,
+     2,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::A2N,
+     0.0f,
+     1.0f,
+     0.0f,
+     29500.0f}, // its service ceiling, ft
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.

@@ -186,6 +186,10 @@ constexpr std::array kEntries{
     at(P::Tempest5, 2, "SABRE IIB", F::Sabre, 3850, 4, 2740, 4267),
     at(P::Heyford, 0, "KESTREL IIIS", F::Kestrel, 2700, 2, 5530, 3000),
     at(P::Blenheim1, 0, "MERCURY VIII", F::Mercury, 2750, 3, 5000, 3280),
+    // Japan. PROVISIONAL, for wof-sound to research: the Kotobuki 2 is a nine-cylinder radial of
+    // 24 L, so it borrows the Wasp's family (nine cylinders, 22 L); its nominal 2,100 rpm and the
+    // 2.65 m prop are the plane doc's (design/planes/a2n.md), its direct drive is est.
+    at(P::A2N3, 0, "KOTOBUKI 2", F::Wasp, 2100, 2, 10000, 2650),
 };
 
 constexpr Cockpit kOpen = Cockpit::Open;
@@ -241,6 +245,8 @@ constexpr std::array<CockpitEntry, kPlaneTypes> kCockpits{{
     {P::Tempest5, kClosed},
     {P::Heyford, kOpen},
     {P::Blenheim1, kClosed},
+    // Japan.
+    {P::A2N3, kOpen},
 }};
 
 } // namespace

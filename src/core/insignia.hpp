@@ -54,6 +54,11 @@ inline constexpr Rgb8 kDeBlack{30, 30, 28};
 inline constexpr Rgb8 kDeWhite{230, 230, 222};
 inline constexpr Rgb8 kDeRed{171, 37, 36};
 
+// Japan's hinomaru red (design/planes/a2n.md): the Navy's, chip 5-1 of its 1945 colour standard as
+// a screen colour. The A2N3's red fin and rudder wear it too. (Proposed: the owner's confirmation
+// is pending.)
+inline constexpr Rgb8 kJpRed{172, 58, 59};
+
 // China's blue sky and white sun (the AVG, #290): the US blue and white (est.: painted in the
 // field). Spain's Nationalist black and white (the Legion Condor, #290): Germany's.
 inline constexpr Rgb8 kRocBlue = kUsBlue;
@@ -148,6 +153,9 @@ inline constexpr float kOutline = 1.0f / 32.0f;    // and elsewhere
 // The 1933 black-white-red stripes (the starboard tail, to 1935): three equal horizontal stripes,
 // black at the top, from b `band_lo` to `band_hi` across the fin and rudder.
 [[nodiscard]] Mark reich_stripes(float band_lo, float band_hi);
+
+// Japan's hinomaru, `d` u across: a plain red disc, with no border (none before 1942).
+[[nodiscard]] Mark hinomaru(float d);
 
 // China's blue sky with a white sun, `d` u across: the blue disc, the sun's twelve rays, the blue
 // ring round its white disc (proportions est.). For the AVG's look (#290).

@@ -61,6 +61,34 @@ TEST_CASE("The UK flies: twelve fighters from the Fury to the Tempest V, and two
     CHECK(next_playable(Nation::US, -1) == Nation::UK);
 }
 
+TEST_CASE("Japan still can't be played or met: the A2N3 is in no line") {
+    CHECK(plane_type(PlaneId::A2N3).nation == Nation::Japan);
+    CHECK_FALSE(playable(Nation::Japan));
+    CHECK(fighter_line(Nation::Japan).empty());
+    CHECK(bomber_line(Nation::Japan).empty());
+    for (const Nation n : kRosterNations) {
+        CHECK(n != Nation::Japan); // no tab, no save's progress
+        CHECK(next_playable(n, 1) != Nation::Japan);
+        CHECK(next_playable(n, -1) != Nation::Japan);
+        for (const PlaneId id : fighter_line(n)) {
+            CHECK(id != PlaneId::A2N3);
+        }
+        const Foes foes = foes_of(n);
+        for (int i = 0; i < foes.count; ++i) {
+            CHECK(foes.nations[static_cast<std::size_t>(i)] != Nation::Japan);
+        }
+        for (std::uint64_t seed = 1; seed <= 32; ++seed) {
+            Rng r{seed};
+            CHECK(pick_enemy(n, r) != Nation::Japan);
+        }
+    }
+    // Flown with --plane a2n, it meets the Allies.
+    const Foes foes = foes_of(Nation::Japan);
+    REQUIRE(foes.count == 2);
+    CHECK(foes.nations[0] == Nation::US);
+    CHECK(foes.nations[1] == Nation::UK);
+}
+
 TEST_CASE("The enemy is picked from the playable nations of the other side") {
     const Foes german = foes_of(Nation::Germany);
     REQUIRE(german.count == 2);
@@ -250,6 +278,7 @@ TEST_CASE("The SOS escort flies two steps above yours, the line's last past its 
     CHECK(escort_type(PlaneId::Hurricane1) == PlaneId::Beaufighter1);
     CHECK(escort_type(PlaneId::Hurricane2c) == PlaneId::Typhoon1b);
     CHECK(escort_type(PlaneId::F22A) == PlaneId::P51D); // outside the line: the last
+    CHECK(escort_type(PlaneId::A2N3) == PlaneId::A2N3); // Japan has no line yet: its own
 }
 
 TEST_CASE("Enemy tiers climb a long line to its end") {

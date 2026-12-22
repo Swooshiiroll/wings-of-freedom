@@ -29,8 +29,9 @@ namespace wof {
 // whether the host refused the Hangar change it answers (INSUFFICIENT FUNDS, coop_saves.md); 11:
 // bots (#361 step 3): a bot's mark in the lobby message's seats, the roster's and the snapshot's;
 // 12: a bot saying no to an SOS (EventKind::SosRefused, #361 step 3B); 13: Banked, each seat's
-// points to spend and the vault (#380).
-inline constexpr std::uint32_t kNetProtocol = 13;
+// points to spend and the vault (#380); 14: the A2N3 in the plane list (design/planes/a2n.md), as a
+// plane crosses as its number.
+inline constexpr std::uint32_t kNetProtocol = 14;
 inline constexpr std::uint16_t kDefaultPort = 47815;    // (proposed, design/multiplayer.md)
 inline constexpr std::uint32_t kLanMagic = 0x4C464F57u; // "WOFL": a LAN query or reply
 inline constexpr std::size_t kKeyBytes = 32;            // a public key

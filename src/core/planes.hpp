@@ -114,9 +114,11 @@ enum class ModelId : std::uint8_t {
     P51B,
     // The second batch (#247): the F4U-1D and the P-51D.
     Corsair,
-    P51D
+    P51D,
+    // Japan's first fighter (design/planes/a2n.md): the Nakajima A2N3.
+    A2N
 };
-inline constexpr int kModels = 43;
+inline constexpr int kModels = 44;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -177,9 +179,12 @@ enum class PlaneId : std::uint8_t {
     P51B,
     // The second batch (#247): the F4U-1D and the P-51D.
     F4U1D,
-    P51D
+    P51D,
+    // Japan's first fighter (design/planes/a2n.md): the Nakajima A2N3. In no line yet, so Japan
+    // can't be played or met; it flies only with --plane a2n.
+    A2N3
 };
-inline constexpr int kPlaneTypes = 43;
+inline constexpr int kPlaneTypes = 44;
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {

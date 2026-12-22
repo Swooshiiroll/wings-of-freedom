@@ -280,7 +280,7 @@ TEST_CASE("BANKED's figures cross whole, blanks and the vault too; anything else
         REQUIRE(decode(encode(b), got));
         CHECK(got == b);
     }
-    CHECK(kNetProtocol == 13); // (13: this message)
+    CHECK(kNetProtocol == 14); // (13: this message; 14: the A2N3 in the plane list)
     cut_and_padded_fail<Banked>(encode(each));
     cut_and_padded_fail<Banked>(encode(left));
     Banked got;

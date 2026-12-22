@@ -855,6 +855,34 @@ Their game values (from the scale):
     wing: the order's spacing doesn't fit the Mustang) and round each wing, top and bottom, from x
     2.30 to 8.07 (est.).
 
+### Japan's first fighter: the A2N3 (awaiting the owner)
+
+**Approved by the contributor, 2026-12-22; the owner's confirmation pending.** Its research, sources
+and open questions are in `design/planes/a2n.md`. It flies only with `--plane a2n`: Japan has no
+line yet, so it can't be chosen and is never the enemy.
+
+| | Nakajima A2N3 (`a2n`) |
+|---|---|
+| Nation, line step | Japan, none yet (proposed: 1) |
+| In service | 1933 |
+| Top speed | 182 mph at 3,000 m |
+| Climb | 1,900 ft/min (est., from 3,000 m in 5 min 45 s) |
+| Ceiling | 29,500 ft (9,000 m) |
+| Stall | 60 mph (est., a little under what its wing loading suggests) |
+| Full circle (real) | 12 s (est., biplane) |
+| Endurance | 3.0 h |
+| Guns | 2 × 7.7 mm Vickers, synchronised, 500 rounds each (est.), 850 rounds/min (as the UK's) |
+| Bombs | 2 × 30 kg (66 lb) |
+| Hit size | 1.0 |
+| Colours | silver, the fin and rudder red; plain hinomaru (`insignia.md`) |
+
+Its game values: 117 u/s top speed, 12.1 u/s best climb, 38 u/s stall, 133°/s at its best turn
+speed, an 800 s tank at full throttle, and fighter HP (engine 40, each wing 40, fuselage 60, tail
+30). Its guns sit at ±0.45 u.
+**The model,** at exactly 1.3 ft per u: 23.6 × 15.6 u and 7.5 u high, one sprite cell; the outer upper wings raised, the engine ring and struts black.
+**For the owner:** its engine-out glide is 8.9 to 1, inside the unit test's 9 but past the 7 to 8 in
+`flight.md` (Fuel) (`planes/a2n.md`, Open questions, 7).
+
 ### Damage (`flight.md`, Damage, per plane)
 
 - **Fighters:** engine 40, each wing 40, fuselage 60, tail 30 HP (enemies'
@@ -1121,6 +1149,7 @@ figures are the doc's too; in the other rows they are this file's list (Sources,
 | North American P-51B (`p51b`) | **42,000** (Wright Field; owner, 2026-12-07) | 42,600 ft absolute [2]; 42,800 ft at combat rating [8]; 40,500 ft (the V-1650-7) [4] | `planes/p51b.md` [2][3] |
 | Vought F4U-1D (`f4u1d`) | **39,300** (BuAer, normal power, 12,175 lb; owner, H3) | 40,000 ft combat and 39,800 military power [2]; 37,100 ft (Vought est.) [3]; 37,000 ft [14] | `planes/f4u1d.md` [2] |
 | North American P-51D (`p51d`) | **41,600** (Wright Field, D-15-NA 44-15342; owner, 2026-12-07) | 41,900 ft [1][2]; 41,500 ft at mean weight [5]; 40,500 ft [14] | `planes/p51d.md` [6] |
+| Nakajima A2N3 (`a2n`) | **29,500** (9,000 m), the owner's confirmation pending | 7,000 m (22,970 ft) [L] | `planes/a2n.md` [D][E][F][H] |
 | Keystone B-6A (`b6a`) | **14,100** | none found | [23], [24] |
 | Martin B-10B (`b10b`) | **24,200** | none found | [5] (from Swanborough and Bowers), [6] (HistoryOfWar) |
 | Dornier Do 23G (`do23g`) | **13,800** (4,200 m) | none found | [25] (from Green; Donald), [26] |

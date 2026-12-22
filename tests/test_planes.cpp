@@ -13,9 +13,11 @@
 #include "core/camera.hpp"
 #include "core/fighter.hpp"
 #include "core/hitbox.hpp"
+#include "core/look.hpp"
 #include "core/plane_rules.hpp"
 #include "core/tuning.hpp"
 #include "core/units.hpp"
+#include "core/upgrades.hpp"
 #include "core/world.hpp"
 
 #include <doctest/doctest.h>
@@ -288,7 +290,8 @@ TEST_CASE(
                                                           {PlaneId::Typhoon1b, 32200.0f},
                                                           {PlaneId::Spitfire9, 43400.0f},
                                                           {PlaneId::Mosquito6, 33000.0f},
-                                                          {PlaneId::Tempest5, 34000.0f}}) {
+                                                          {PlaneId::Tempest5, 34000.0f},
+                                                          {PlaneId::A2N3, 29500.0f}}) {
         const std::string key(plane_type(id).id);
         CAPTURE(key);
         CHECK(plane_type(id).ceiling_ft == doctest::Approx(feet));
@@ -322,7 +325,9 @@ TEST_CASE("Climbing 30,000 ft takes about two minutes in a fighter, longer in a 
           // The UK's fighters of 1942-43, batch 1 (#247).
           PlaneId::Typhoon1b, PlaneId::Spitfire9, PlaneId::Mosquito6, PlaneId::Tempest5,
           // The US fighters of 1943-45 (#247).
-          PlaneId::P47D, PlaneId::F6F3, PlaneId::P51B, PlaneId::F4U1D, PlaneId::P51D}) {
+          PlaneId::P47D, PlaneId::F6F3, PlaneId::P51B, PlaneId::F4U1D, PlaneId::P51D,
+          // Japan's first (design/planes/a2n.md).
+          PlaneId::A2N3}) {
         const float s = climb_seconds(rules.planes[static_cast<std::size_t>(id)]);
         CAPTURE(static_cast<int>(id));
         CAPTURE(s);
@@ -420,6 +425,8 @@ TEST_CASE("Guns are named by nation and units: .303 on British planes, 7.9 in me
     CHECK(std::string(gun_label(Calibre::Rifle, Nation::UK, UnitSystem::Imperial)) == ".303");
     CHECK(std::string(gun_label(Calibre::Rifle, Nation::Germany, UnitSystem::Metric)) == "7.9");
     CHECK(std::string(gun_label(Calibre::Rifle, Nation::UK, UnitSystem::Metric)) == "7.7");
+    CHECK(std::string(gun_label(Calibre::Rifle, Nation::Japan, UnitSystem::Metric)) == "7.7");
+    CHECK(std::string(gun_label(Calibre::Rifle, Nation::US, UnitSystem::Metric)) == "7.9");
     CHECK(std::string(gun_label(Calibre::Heavy, Nation::UK, UnitSystem::Imperial)) == ".50");
     // The German MG 131 reads "13" in metric, as their 7.92 mm guns read "7.9" (owner, #247 X4).
     CHECK(std::string(gun_label(Calibre::Heavy, Nation::Germany, UnitSystem::Metric)) == "13");
@@ -520,6 +527,68 @@ TEST_CASE("The UK's first three fighters carry the owner's approved figures (#25
         const FlightParams& f = rules.planes[static_cast<std::size_t>(id)].flight;
         CHECK(f.max_level_u_s == doctest::Approx(top).epsilon(0.01));
         CHECK(f.turn_rate_deg_s == doctest::Approx(123.0f).epsilon(0.01));
+    }
+}
+
+TEST_CASE("The A2N3 carries its proposed figures, and only --plane flies it for now") {
+    // design/planes/a2n.md: approved by the contributor, 2026-12-22; the owner's confirmation is
+    // pending.
+    PlaneId found = PlaneId::P26A;
+    CHECK(find_plane("a2n", found));
+    CHECK(found == PlaneId::A2N3);
+    CHECK(static_cast<int>(PlaneId::A2N3) ==
+          kPlaneTypes - 1); // at the end: no plane's number moved
+    const PlaneType& t = plane_type(PlaneId::A2N3);
+    CHECK(std::string(t.name) == "Nakajima A2N3");
+    CHECK(std::string(model_name(PlaneId::A2N3)) == "A2N3");
+    CHECK(t.nation == Nation::Japan);
+    CHECK(t.role == Role::Fighter);
+    CHECK(t.model == ModelId::A2N);
+    CHECK(t.year == 1933);
+    CHECK(t.top_mph == doctest::Approx(182.0f));
+    CHECK(t.climb_fpm == doctest::Approx(1900.0f));
+    CHECK(t.stall_mph == doctest::Approx(60.0f));
+    CHECK(t.turn_s == doctest::Approx(12.0f));
+    CHECK(t.endurance_h == doctest::Approx(3.0f));
+    CHECK(t.pitch_rate_deg_s == doctest::Approx(60.0f));
+    CHECK(t.engines == 1);
+    CHECK(t.size == doctest::Approx(1.0f));
+    CHECK(t.engine_hp == doctest::Approx(40.0f));
+    CHECK(t.wing_hp == doctest::Approx(40.0f));
+    CHECK(t.fuselage_hp == doctest::Approx(60.0f));
+    CHECK(t.tail_hp == doctest::Approx(30.0f));
+    CHECK_FALSE(t.jet);
+    CHECK_FALSE(t.secret);
+    CHECK_FALSE(t.attacker);
+    // Two synchronised 7.7 mm Vickers at 850 rounds a minute, 500 rounds each, and two 30 kg bombs.
+    REQUIRE(t.gun_count == 2);
+    for (int g = 0; g < 2; ++g) {
+        const GunSpec& gun = t.guns[static_cast<std::size_t>(g)];
+        CHECK(gun.calibre == Calibre::Rifle);
+        CHECK(gun.rpm == doctest::Approx(850.0f));
+        CHECK(gun.rounds == 500);
+        CHECK(gun.mount == Mount::Fixed);
+        CHECK(gun.barrels == 1);
+        CHECK(gun.side_u == doctest::Approx(g == 0 ? -0.45f : 0.45f));
+    }
+    CHECK(t.bombs == 2);
+    CHECK(t.bomb_lb == doctest::Approx(66.0f));
+    const Rules rules;
+    const Body b = new_plane(rules, PlaneId::A2N3, 0.0f, 0.0f, 0.0f);
+    CHECK(rounds_left(b, plane_of(rules, b), Calibre::Rifle) == 1000);
+    CHECK(b.loadout.bombs == 2);
+    CHECK(b.damage.engines == 1);
+    // Its game values, from the scale: 117 u/s, 133 degrees a second, an 800 s tank.
+    const FlightParams& f = rules.planes[static_cast<std::size_t>(PlaneId::A2N3)].flight;
+    CHECK(f.max_level_u_s == doctest::Approx(117.0f).epsilon(0.01));
+    CHECK(f.turn_rate_deg_s == doctest::Approx(133.0f).epsilon(0.01));
+    CHECK(f.tank_s == doctest::Approx(800.0f).epsilon(0.01));
+    // In no line: it has no step, no paint looks and none of the researched fits yet.
+    CHECK(line_step(PlaneId::A2N3) == -1);
+    CHECK_FALSE(has_looks(PlaneId::A2N3));
+    for (const FitPart part :
+         {FitPart::Engine, FitPart::Guns, FitPart::Fuel, FitPart::Bombs, FitPart::Flaps}) {
+        CHECK(ladder_steps(PlaneId::A2N3, part) == 1);
     }
 }
 

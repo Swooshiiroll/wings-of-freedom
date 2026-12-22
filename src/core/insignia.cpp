@@ -1138,6 +1138,22 @@ InsigniaSet uk_plain(ModelId id) {
     }
 }
 
+// ---- Japan (design/planes/a2n.md) ----
+
+InsigniaSet jp_plain(ModelId id) {
+    if (id != ModelId::A2N) {
+        return {};
+    }
+    // 1933: six plain hinomaru, on the top of the upper wing (1.0 m, est.), under the lower one
+    // (0.87 m, est.) and on the fuselage sides (0.70 m, measured on a photo of Hokoku-60). None
+    // under the upper wing or on the lower one's top.
+    InsigniaSet s;
+    s.push_back(put(hinomaru(2.5f), Surface::WingTop, Sides::Both, 10.0f, 3.95f, 3.33f));
+    s.push_back(put(hinomaru(2.2f), Surface::WingUnder, Sides::Both, 7.9f, 2.1f, -1.14f));
+    s.push_back(put(hinomaru(1.77f), Surface::Side, Sides::Both, 1.1f, -0.5f, 0.0f));
+    return s;
+}
+
 } // namespace
 
 // =================================================================================================
@@ -1151,6 +1167,10 @@ Mark rings(const std::vector<Ring>& list) {
         add(m, disc(ring.d), ring.colour, layer++);
     }
     return m;
+}
+
+Mark hinomaru(float d) {
+    return rings({{d, kJpRed}});
 }
 
 Mark raf_roundel(Roundel type, float d, const RafColours& c) {
@@ -1355,6 +1375,9 @@ InsigniaSet plain_insignia(ModelId id) {
     }
     if (s.empty()) {
         s = uk_plain(id);
+    }
+    if (s.empty()) {
+        s = jp_plain(id);
     }
     return s;
 }

@@ -126,7 +126,7 @@
 //                     fw190a3, ju87d, bf109g6, fw190a8, fw190f8, fw190d9 (Germany), fury1,
 //                     gauntlet2, gladiator1, hurricane1, spitfire1, beaufighter1, hurricane2c,
 //                     spitfire5b, typhoon1b, spitfire9, mosquito6, tempest5 (UK), p47d, f6f3, p51b,
-//                     f4u1d, p51d (US, 1943-45)
+//                     f4u1d, p51d (US, 1943-45), a2n (Japan, only with --plane for now)
 //     --version       print the version and exit
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
@@ -881,7 +881,7 @@ int parse_options(int argc, char** argv, Options& out) {
                                      "gauntlet2, gladiator1, hurricane1, "
                                      "spitfire1, beaufighter1, hurricane2c, spitfire5b, "
                                      "typhoon1b, spitfire9, mosquito6, tempest5, "
-                                     "p47d, f6f3, p51b, f4u1d or p51d\n");
+                                     "p47d, f6f3, p51b, f4u1d, p51d or a2n\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--auto-target") == 0 && has_value) {
@@ -4997,7 +4997,16 @@ int main(int argc, char** argv) {
             training_sprites();
             last = SDL_GetTicksNS();
         };
+        // A plane flown with --plane may be of a nation with no line yet (Japan's A2N3): the title
+        // and the hangar go back to the nation in the settings, as there's no line to show.
+        const auto to_playable_nation = [&]() {
+            if (!playable(nation)) {
+                nation = settings.nation;
+                enemy_nation = foes_of(nation).nations[0];
+            }
+        };
         const auto open_campaign_hangar = [&]() {
+            to_playable_nation();
             at_front = false;
             in_hangar = true;
             training_hangar = false;
@@ -5031,6 +5040,7 @@ int main(int argc, char** argv) {
             open_training_screen();
         };
         const auto to_title = [&]() {
+            to_playable_nation();
             at_front = true;
             in_hangar = false;
             training = false;
@@ -5194,6 +5204,9 @@ int main(int argc, char** argv) {
                 return;
             }
             const auto slot = static_cast<std::size_t>(at);
+            if (slot >= fighter_line(nation).size()) {
+                return; // a nation with no line yet (--plane a2n)
+            }
             fitting = open_fitting(fighter_line(nation)[slot], at,
                                    my_progress().planes[slot].fitted, false);
             fitting->at_base = from == FitFrom::Base;
