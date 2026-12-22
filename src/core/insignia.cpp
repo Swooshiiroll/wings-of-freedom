@@ -1158,8 +1158,10 @@ InsigniaSet jp_plain(ModelId id) {
         return a2n_plain();
     // ---- Kawasaki Ki-10-II ----
     case ModelId::Ki10: {
-        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
-        s.pop_back();                // none on the fuselage
+        // 0.87 m on the upper wing's top, 0.79 m under the lower one; none on the fuselage.
+        InsigniaSet s;
+        s.push_back(put(hinomaru(2.2f), Surface::WingTop, Sides::Both, 9.9f, 4.05f, 3.48f));
+        s.push_back(put(hinomaru(2.0f), Surface::WingUnder, Sides::Both, 7.6f, 2.5f, -1.31f));
         return s;
     }
     // ---- Mitsubishi A5M4 ----

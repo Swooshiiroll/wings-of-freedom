@@ -5327,13 +5327,14 @@ Rgb8 plain_spinner(ModelId id) {
     case ModelId::Gauntlet: // bare metal
     case ModelId::Gladiator:
     case ModelId::A2N: // a bare hub
-    case ModelId::Ki10:
     case ModelId::A5M:
     case ModelId::Ki27:
     case ModelId::A6M2: // bare aluminium
     case ModelId::Ki43:
     case ModelId::A6M5:
         return kSilver;
+    case ModelId::Ki10: // the airframe's colour
+        return kJpArmyGreyGreen;
     case ModelId::Ki44: // the Army's dark brown propeller colour
     case ModelId::Ki45:
     case ModelId::Ki61:

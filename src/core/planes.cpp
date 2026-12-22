@@ -1405,8 +1405,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      29500.0f}, // its service ceiling, ft
     // --- Japan's, from the Ki-10 (design/japan.md) ---
     // Kawasaki Ki-10-II, Japanese Army biplane fighter, 1937 (design/planes/ki10.md): two
-    // synchronised
-    // 7.7 mm Type 89.
+    // synchronised 7.7 mm Type 89 on the nose. The turn from the 17 s a captured one was measured
+    // at, 8% overweight (est.); the climb below the published mean, which that trial contradicts.
     {"ki10",
      "Kawasaki Ki-10-II",
      Nation::Japan,
