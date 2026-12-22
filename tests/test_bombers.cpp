@@ -323,7 +323,11 @@ TEST_CASE("Each gunner has its arc: nose ahead, dorsal behind and above, ventral
 }
 
 TEST_CASE("Gunners fire at you in their arcs, in short bursts, until knocked out") {
-    const Rules r;
+    // The machine guns at their damage before #429: at 3.5 the dorsal gunner knocks your hands-off
+    // P-26A down through the ventral's and the nose's arcs within the 6 s, and this is about arcs.
+    Rules r;
+    r.weapon.calibres[static_cast<std::size_t>(Calibre::Rifle)].damage = 1.0f;
+    r.weapon.calibres[static_cast<std::size_t>(Calibre::Heavy)].damage = 2.5f;
     {
         World w = gunnery_world(r, 0.0f, -80.0f, 30.0f); // behind and above
         run(w, r, 6.0f, 0);

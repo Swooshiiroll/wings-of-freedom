@@ -90,7 +90,9 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 59\n") != std::string::npos);
+    CHECK(text.find("format = 60\n") != std::string::npos);
+    CHECK(text.find("calibre.rifle.damage = 3.5\n") != std::string::npos); // (#429)
+    CHECK(text.find("price.priced_rifle_damage = 1\n") != std::string::npos);
     // Format 59 (#419): how fast engines turn, for the tachometer and the engines' sound.
     CHECK(text.find("revs.idle_share = 0.16666667\n") != std::string::npos);
     CHECK(text.find("revs.settle_s = 1\n") != std::string::npos);

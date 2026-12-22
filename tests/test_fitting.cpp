@@ -225,6 +225,39 @@ TEST_CASE("Prices follow the gain over the factory fit, never under the floor (o
     }
 }
 
+TEST_CASE("Gun fits keep their prices and order: the machine guns priced at 1 and 2.5 (#429)") {
+    const Rules r;
+    const Prices& p = r.price;
+    REQUIRE(r.weapon.calibres[static_cast<std::size_t>(Calibre::Rifle)].damage == 3.5f);
+    // The prices from before the owner's balance tune: a cannon battery still costs what it
+    // did, though eight .303s now out-fire it in a fight.
+    CHECK(fit_price(PlaneId::Hurricane1, FitPart::Guns, 1, p, r.weapon) == 4000);
+    CHECK(fit_price(PlaneId::P51B, FitPart::Guns, 1, p, r.weapon) == 5100);
+    CHECK(fit_price(PlaneId::Ju87D, FitPart::Guns, 2, p, r.weapon) == 11700);
+    CHECK(fit_price(PlaneId::Hurricane2c, FitPart::Guns, 1, p, r.weapon) == 200);
+    // Every GUNS fit is priced as at the old damage, whatever the calibres hit for.
+    WeaponParams old = r.weapon;
+    old.calibres[static_cast<std::size_t>(Calibre::Rifle)].damage = 1.0f;
+    old.calibres[static_cast<std::size_t>(Calibre::Heavy)].damage = 2.5f;
+    for (const LadderStep& s : all_fits()) {
+        if (s.part == part_index(FitPart::Guns)) {
+            CAPTURE(static_cast<int>(s.plane));
+            CAPTURE(static_cast<int>(s.step));
+            CHECK(fit_price(s.plane, FitPart::Guns, s.step, p, r.weapon) ==
+                  fit_price(s.plane, FitPart::Guns, s.step, p, old));
+        }
+    }
+    // The ladders that the new damage would have shuffled keep their order.
+    const LadderOrder p36 = ladder_order(PlaneId::P36A, FitPart::Guns);
+    CHECK(p36.step[1] == 1);
+    CHECK(p36.step[2] == 2);
+    CHECK(p36.step[3] == 3);
+    CHECK(p36.step[4] == 4);
+    const LadderOrder f6f = ladder_order(PlaneId::F6F3, FitPart::Guns);
+    CHECK(f6f.step[1] == 2);
+    CHECK(f6f.step[2] == 1);
+}
+
 TEST_CASE("Moving among the parts shows each ladder on its fitted step; the cursor stays inside") {
     const Outfit fitted = outfit_with(FitPart::Ammo, 1);
     Fitting f = open_fitting(PlaneId::P12E, 0, fitted, false);
@@ -422,7 +455,9 @@ TEST_CASE("Each ladder goes from least to most beneficial, so its prices go up (
                         const int price = fit_price(plane, part, step, r.price, r.weapon);
                         CHECK(price >= last_price);
                         last_price = price;
-                        const float gain = fit_gain(plane, part, step, r.weapon);
+                        // At the damage the shop prices guns at (#429).
+                        const float gain =
+                            fit_gain(plane, part, step, priced_weapons(r.weapon, r.price));
                         CHECK(gain >= last_gain);
                         last_gain = gain;
                     }

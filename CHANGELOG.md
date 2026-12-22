@@ -100,6 +100,18 @@ them under its version (see CLAUDE.md, "Releasing").
   speed. Peaks held to -6 dBFS (the pops halved); the loudness and brightness guards are tests;
   a busy scene costs about 2.8% of a core (5.3% all twins).
 
+## [0.1.1-3] - 2026-12-21
+
+- **The machine guns hit harder** (#429; the owner's balance tune, 2026-12-21, from the calibre
+  sheet). Damage a hit: rifle calibre (.30, .303, 7.92 mm) **3.5** (was 1), .50 and 13 mm **6**
+  (was 2.5); the cannons are unchanged. It goes for every plane's guns: yours, the bots', the
+  enemy fighters' and the gunners'. The ground flak keeps its own damage.
+  - **The shop stays as it was** (owner): GUNS fits are still priced and ordered by their fire at
+    the old 1 and 2.5, the new `price.priced_rifle_damage` and `price.priced_heavy_damage`. At the
+    new damage alone, 37 of the 58 gun fits' prices and 4 planes' GUNS lists would have moved.
+  - `kTuningFormat` 54 on release/0.1.1 (60 on main), so a kept `tuning.txt` with the old numbers
+    is set aside. No protocol bump: the host runs the battle and sends its `tuning.txt`.
+
 ## [0.1.1-2] - 2026-12-20
 
 - **A bought upgrade is fitted at once** (#414; owner, 2026-12-20, "upgrades should be immediately

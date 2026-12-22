@@ -32,6 +32,9 @@ namespace wof {
 // 2026-12-07): engine, top speed and climb averaged; guns, fire; fuel, endurance (each a share,
 // 0.1 for +10%); bombs, the pounds more carried. 0 for the other parts.
 [[nodiscard]] float fit_gain(PlaneId plane, FitPart part, int step, const WeaponParams& w) noexcept;
+// The calibres GUNS fits are priced and ordered at: `w`, with the machine guns' damage the shop
+// keeps (Prices::priced_rifle_damage and priced_heavy_damage, #429).
+[[nodiscard]] WeaponParams priced_weapons(WeaponParams w, const Prices& p) noexcept;
 // What a fit costs: the factory fit nothing; a researched part's base price for each of its set
 // gains, never under the floor; an armour fit the zone price for each zone it covers, and sealed
 // tanks theirs (NONE and factory armour free, #315); the other parts their set prices. Rounded to
