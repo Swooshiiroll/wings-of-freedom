@@ -30,6 +30,8 @@ quality of the samples."**
   DB 60X, BMW 801, Double Wasp and Double Wasp Turbo** families onto the model; the other
   families keep today's recipes until the next build. The recipes stay the fallback for any
   family without a good spec (decided 2).
+  - **Japan's five** (asked for by the contributor, 2026-12-22; the owner's and the contributor's ears
+    pending) came straight onto the model: eleven families on it now, of 24 (Japan's families).
 - **The jet keeps today's recipe** (decided 36); a jet model may come later.
 - **Direction stays** (decided 37): the sound changes with where it's heard from (prop ahead,
   exhaust bark beside, roar behind, a fly-by sweeping through them, on every plane; your own
@@ -671,6 +673,9 @@ The F119 (two-spool afterburning turbofan, bypass 0.30, counter-rotating spools 
     new `highcut 20000` (the key's default) putting its engine through the two low-passes; the
     test spec's (already `highcut 6000`) didn't. (The headroom change of the review of build plan
     B had moved all nineteen before.)
+  - **Since Japan's families (2026-12-22):** thirty-four, fifteen new ones for the five new specs.
+    The nineteen before them didn't move: the model and the older specs are untouched. GCC (Linux)
+    gave the new ones; MSVC hasn't been run on them yet.
 
 ## The spec files
 
@@ -924,6 +929,11 @@ typical one for its blades, decided 9):
 | `bmw801` | Fw 190A-8 step 0 (BMW 801D-2) | 2,700, 3, 0.543 | 3.3 m (VDM) |
 | `double-wasp` | F6F-3 step 0 (R-2800-10) | 2,700, 3, 0.5 | 3.988 m (Hamilton Standard, 13 ft 1 in) |
 | `double-wasp-turbo` | P-47D step 0 (R-2800-63) | 2,700, 4, 0.5 | 3.708 m (Curtiss Electric, 12 ft 2 in) |
+| `kotobuki` | Ki-27b step 0 (Ha-1b) | 2,600, 2, 0.6875 | 2.9 m |
+| `sakae` | A6M2 step 0 (Sakae 12) | 2,550, 3, 0.6875 | 2.9 m |
+| `sakae-stacks` | A6M5 step 0 (Sakae 21) | 2,750, 3, 0.5833 | 3.05 m |
+| `ha109` | Ki-44 step 0 (Ha-109) | 2,650, 3, 0.6875 | 3.0 m |
+| `homare` | Ki-84 step 0 (Ha-45-21) | 2,900, 4, 0.5 | 3.05 m |
 
 Each is six seconds after a quarter-second settle, seeded by `engine_seed(family, 0, 0)`, as
 `model-FAMILY-CONDITION.wav` (20 ms fades at its ends) and `.png` (its firing frequency marked),
@@ -1247,6 +1257,45 @@ headroom change: each family is about 1 dB quieter now.)
   began on). The prop's table still follows the revs: the prop is what's heard spinning down. The
   golden hashes don't stop an engine, so they hold.
 
+## Japan's families (2026-12-22)
+
+Five more generic families, asked for by the contributor, 2026-12-22; **the owner's and the
+contributor's ears pending.** The engines behind them, their sources and what each is meant to be
+are in `design/sound_engines.md`, Japan's engines (20 to 24). Built as build plan B's, within the
+same guards, and with the owner's rules: no `vanes` (decided 38), the idle as quiet as the others'
+(`closed` left at its eighth, decided 39), a `highcut 20000` line each (decided 52). Nothing in the
+model changed for them.
+
+| Family | Layout, order | Outlets | Pulse (ms) | Idle | Its own values, and why |
+|---|---|---|---|---|---|
+| `kotobuki` | radial 1 9, 1 3 5 7 9 2 4 6 8 | groups: left 1 6 7 8 9, right 2 3 4 5 (*est.*), stub 0.5 m q 1.2 | 0.55, 1.15, 0.5 | 500 | 2.7 L a cylinder through a collector ring: a long, soft blowdown, formants low (200, 330, 900 Hz); the most uneven of the five (jitter 0.13, timing 0.12, trims to 1.2 dB, wander 1%). |
+| `sakae` | radial 2 14, rear 3, front 4, rear 5 and so on | groups: left 1 2 3 4 12 13 14, right 5 to 11 (*est.*), stub 0.45 m q 1.2 | 0.4, 0.95, 0.55 | 500 | 2 L a cylinder, quicker pulses, formants a little higher (240, 385, 1,050 Hz); alternate firings 1 dB apart. |
+| `sakae-stacks` | as `sakae` (`like`) | groups: left 3 4 13 14, right 5 6 8 9 10, under 1 2 7 11 12 (*est.*), stub 0.28 m q 1.4, pipe under 0.42 m | 0.36, 0.85, 0.6 | 500 | Separate stacks: a shorter, sharper pulse, short pipes ringing higher, formants higher and louder (265, 420, 1,200 Hz). |
+| `ha109` | radial 2 14, the Sakae's round from rear 1 | as `sakae`'s, stub 0.55 m q 1.2 | 0.55, 1.15, 0.5 | 500 | The Kotobuki's big cylinders, fourteen of them: long pulses, the lowest formants of the fourteens (210, 340, 950 Hz), alternate firings 1.4 dB apart, a half-rate voice under the note. |
+| `homare` | radial 2 18, rear 4, front 5, rear 6 and so on | groups: left 3 4 5 16 17 18, right 6 7 8 10 to 13, under 1 2 9 14 15 (*est.*), stub 0.28 m q 1.4, pipe under 0.42 m | 0.38, 0.9, 0.55 | 500 | Small cylinders, separate stacks, firing fastest: formants 250, 410 and 1,150 Hz, the steadiest of the five (jitter 0.09, timing 0.08, wander 0.6%). |
+
+**The renders** (The sheet's renders; six seconds each, at the model's output):
+
+| Family | Idle RMS | Full: RMS, peak | Chop peak | Firing line | Centre | Kurtosis | Above 2 kHz | Pulse; comb mean |
+|---|---|---|---|---|---|---|---|---|
+| `kotobuki` | -46.6 | -20.2, -9.5 | -9.5 | 195.3 Hz (195.0) | 246 Hz | 2.6 | -38.3 dB | +15; 2.7 |
+| `sakae` | -46.2 | -20.2, -11.2 | -11.6 | 297.2 Hz (297.5) | 324 Hz | 2.1 | -34.8 dB | +16; 2.3 |
+| `sakae-stacks` | -46.4 | -20.0, -10.0 | -10.0 | 321.4 Hz (320.8) | 373 Hz | 2.3 | -31.4 dB | +17; 4.4 |
+| `ha109` | -44.3 | -19.7, -9.4 | -9.4 | 309.9 Hz (309.2) | 310 Hz | 2.2 | -36.0 dB | +13; 2.4 |
+| `homare` | -45.1 | -20.0, -10.1 | -10.2 | 436.4 Hz (435.0) | 441 Hz | 2.2 | -30.4 dB | +17; 3.9 |
+
+- **The guards** (tests): every full and chop peak is under -6 dBFS; each full RMS is under its
+  fallback recipe's; none is as bright above 2 kHz as -27.2 dB.
+- **The level:** full power about -20 dBFS and idle -44 to -47, where the first six are (-20 to -21,
+  the turbo -23; idle about -42 to -46).
+- **The exhaust, in numbers:** the A6M5's stacks against the A6M2's ring: the centre 373 Hz against
+  324, 3.4 dB more above 2 kHz, and the groups' turns stronger (comb mean 4.4 dB against 2.3).
+- **The size, in numbers:** the Ha-109 against the Sakae: the centre 310 Hz against 324 at a firing
+  note 12 Hz higher, 1.2 dB less above 2 kHz.
+- **Cost:** 0.13 to 0.18% of a core an engine on the PC they were made on (another than the tables'
+  above); the busy mix there 1.5% with nine engines, 2.9% with eighteen.
+- **On the Ki-10:** its BMW VI is one of the twelve families still on recipes (decided 53).
+
 ## Validation
 
 "Real" is checked in numbers against the recordings, then by the owner's ear.
@@ -1501,7 +1550,9 @@ After the second pass (2026-12-20):
   Hurricane II, the biplanes, the P-12E, P-26A, P-36A, Bf 109B, Bf 110C, the bombers) and the
   steps whose prop has other blades than the doc's (the F6F's and F4U's four-blade R-2800-18W, the
   Typhoon's four-blade Sabres, the P-40E's last step).
-- **Idle rpm:** each family's spec's (600 the V12s, 550 the BMW 801, 500 the Double Wasps),
+- **Japan's families:** which cylinders feed which outlets on all five, and the rest of
+  `design/sound_engines.md`, Japan's engines, Still needs a source.
+- **Idle rpm:** each family's spec's (600 the V12s, 550 the BMW 801, 500 the other radials),
   generic, set by ear; `revs.idle_share` for the families still on their recipes.
 - **The F119's** fan blade counts and spool speeds (not published).
 - **The Kestrel's** marks' differences and the **Hercules XI's and VI's** rpm and superchargers.
@@ -1516,7 +1567,7 @@ After the second pass (2026-12-20):
 
 ## Sources
 
-New here; [1]-[26] are `design/sound_engines.md`'s.
+New here; [1]-[26], and Japan's J1-J26, are `design/sound_engines.md`'s.
 
 - **S1** Rolls-Royce Merlin maintenance manual (1946), transcribed at airpages.ru
   (`airpages.ru/eng/mt/merlin02.shtml`): firing order, supercharger gears, reductions.

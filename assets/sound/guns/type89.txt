@@ -1,0 +1,15 @@
+gun 1
+# The 7.7 mm Type 89 fixed (design/sound_guns.md, Japan's guns): the
+# Japanese Army's licence-built Vickers for its own longer 7.7 mm round, synchronised on the noses
+# of the Ki-10, Ki-27, Ki-43 and Ki-44 at 850 rounds a minute. The Vickers .303's steady rattle, its
+# report a touch heavier.
+name TYPE 89 7.7 MM
+calibre rifle
+# 10.5 g at 810 m/s (S14; 820 m/s in J1): 3.44 kJ, a tenth over the Vickers .303's.
+energy 3.4
+# Recoil, a toggle lock and a closed bolt, as the Vickers Class E it copies (S8, J1).
+action closed-bolt
+# G&W (S14; J1 the same).
+weight 12.7
+# 1.3 x its bullet's momentum (10.5 g x 810 m/s).
+impulse 11.1

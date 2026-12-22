@@ -657,8 +657,9 @@ TEST_CASE("Your rear gunner can be wounded and knocked out, and then stops firin
     }
 }
 
-TEST_CASE("Enemy Bf 110C and Ju 87D rear gunners fire at you, aiming as well as their pilot") {
-    for (const PlaneId type : {PlaneId::Bf110C, PlaneId::Ju87D}) {
+TEST_CASE(
+    "Enemy Bf 110C, Ju 87D and Ki-45 rear gunners fire at you, aiming as well as their pilot") {
+    for (const PlaneId type : {PlaneId::Bf110C, PlaneId::Ju87D, PlaneId::Ki45}) {
         for (const float error : {3.0f, 30.0f}) {
             CAPTURE(static_cast<int>(type));
             CAPTURE(error);

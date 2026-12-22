@@ -119,6 +119,18 @@ std::int32_t gun_sheet_rpm(GunType t) noexcept {
         return 55;
     case GunType::M61a2:
         return 6000;
+    case GunType::Type89:
+        return 850;
+    case GunType::Ho103:
+        return 900;
+    case GunType::Type3_13:
+        return 800;
+    case GunType::Type99_2:
+        return 480;
+    case GunType::Ho5:
+        return 750;
+    case GunType::Ho3:
+        return 400;
     }
     return 1000;
 }
@@ -179,9 +191,12 @@ Calibre gun_type_calibre(GunType t) noexcept {
     case GunType::Mg17:
     case GunType::Mg15:
     case GunType::Mg81:
+    case GunType::Type89:
         return Calibre::Rifle;
     case GunType::Browning50:
     case GunType::Mg131:
+    case GunType::Ho103:
+    case GunType::Type3_13:
         return Calibre::Heavy;
     case GunType::MgFf:
     case GunType::Mg151_20:
@@ -189,6 +204,9 @@ Calibre gun_type_calibre(GunType t) noexcept {
     case GunType::HispanoV:
     case GunType::AnM2_20:
     case GunType::M61a2:
+    case GunType::Type99_2:
+    case GunType::Ho5:
+    case GunType::Ho3:
         return Calibre::Cannon20;
     case GunType::Madsen23:
         return Calibre::Cannon23;

@@ -50,14 +50,15 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
 ## Effects
 
 - **Weapons** by calibre.
-- **Engines:** one recipe per real engine family (owner, 2026-12-19, #407), 19 of them, so planes
-  that share an engine sound alike and an engine fit that changes the engine changes the sound.
+- **Engines:** one recipe per real engine family (owner, 2026-12-19, #407), 19 of them and Japan's
+  five (asked for by the contributor, 2026-12-22; the owner's and the contributor's ears pending), so
+  planes that share an engine sound alike and an engine fit that changes the engine changes the sound.
   The families, which plane and step uses each, and the research behind them are in
   `design/sound_engines.md`.
   - **Being redone** (owner, 2026-12-20): an engine model per engine family,
     `design/sound_engine_model.md`. A family with a good engine spec plays the model in flight and
-    on the board (#419, build plan C: six so far, `assets/sound/engines/`); the others, and the
-    jet, play their recipes as below.
+    on the board (#419, build plan C: six, and Japan's five, `assets/sound/engines/`); the others,
+    and the jet, play their recipes as below.
   - **Finding an engine's recipe** (`core/engine_sound.hpp`): a plane and its engine step (its
     `Outfit`'s ENGINE level) give an `EngineSound`: the step's real engine, its family, its rated
     rpm, its prop's blades and reduction, and how many engines the plane has. A step the table
@@ -624,8 +625,9 @@ every build has it.
   - **The engine model's renders** (#419, build plan B): each engine family on the model (its
     `assets/sound/engines/FAMILY.txt`, `custom/sound/engines/` first) as a representative plane:
     the Merlin as the Spitfire I, the Merlin two-stage as the Spitfire IX, the DB 60X as the
-    Bf 109G-6, the BMW 801 as the Fw 190A-8, the Double Wasp as the F6F-3 and the Double Wasp
-    turbo as the P-47D. Each is rendered at idle, half throttle, full and a throttle chop, as
+    Bf 109G-6, the BMW 801 as the Fw 190A-8, the Double Wasp as the F6F-3, the Double Wasp turbo as
+    the P-47D, the Kotobuki as the Ki-27b, the Sakae as the A6M2, the Sakae with stacks as the
+    A6M5, the Ha-109 as the Ki-44 and the Homare as the Ki-84. Each is rendered at idle, half throttle, full and a throttle chop, as
     `model-FAMILY-CONDITION.wav` and `.png`, with their numbers, measures and render cost
     (`design/sound_engine_model.md`, The sheet's renders). A spec with mistakes is listed by line
     and left out (exit code 1).

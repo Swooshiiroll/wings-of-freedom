@@ -43,7 +43,7 @@ constexpr std::array<const char*, kRangeFlakKinds> kFlakWords = {"off", "mg", "c
 
 // A roster nation as the settings spell it.
 [[nodiscard]] const char* nation_word(Nation n) noexcept {
-    return n == Nation::Germany ? "de" : n == Nation::UK ? "uk" : "us";
+    return n == Nation::Germany ? "de" : n == Nation::UK ? "uk" : n == Nation::Japan ? "jp" : "us";
 }
 
 [[nodiscard]] bool parse_nation(std::string_view value, Nation& out) noexcept {

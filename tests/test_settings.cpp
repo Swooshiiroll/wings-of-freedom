@@ -53,6 +53,21 @@ TEST_CASE("The settings file round-trips") {
     CHECK(back == s);
 }
 
+TEST_CASE("Japan is written and read back, as your nation and as the range's enemy") {
+    Settings s;
+    s.nation = Nation::Japan;
+    s.range.enemy_nation = static_cast<int>(Nation::Japan);
+    const std::string text = to_settings(s);
+    CHECK(text.find("\nnation = jp\n") != std::string::npos);
+    CHECK(text.find("training.enemy_nation = jp\n") != std::string::npos);
+    Settings back;
+    std::string errors;
+    CHECK(from_settings(text, back, errors));
+    CHECK(errors.empty());
+    CHECK(back.nation == Nation::Japan);
+    CHECK(back.range.enemy_nation == static_cast<int>(Nation::Japan));
+}
+
 TEST_CASE("A new action starts unbound if the settings already use its key") {
     Settings s;
     std::string errors;

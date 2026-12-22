@@ -1,0 +1,27 @@
+# The Nakajima Ha-109 family (design/sound_engines.md, 23. Ha-109; asked for by the contributor,
+# 2026-12-22): the Ki-44-II's engine, the Ha-5's last development. A 37.5 L two-row fourteen on the
+# Kotobuki's big cylinders (146 x 160 mm, 2.7 L each): a heavier, darker voice than the Sakae's at
+# nearly the same firing note. Set by numbers alone (nobody has listened yet).
+name HA-109
+layout radial 2 14
+# The Ha-5's manual's order (the Ha-109's own manual isn't found): rear 1, front 2, rear 3 and so
+# on, the same round as the Sakae's. The front row is 1 to 7 here, the rear 8 to 14.
+order 8 2 10 4 12 6 14 1 9 3 11 5 13 7
+rpm idle 500
+# A collector ring with one round outlet on each side of the cowling (photographs of the II); each
+# side takes the cylinders on it (est.).
+outlets groups left 1 2 3 4 12 13 14 right 5 6 7 8 9 10 11
+pulse rise 0.55 decay 1.15 dip 0.5
+stub 0.55 q 1.2 level -4
+formant 210 1.3 -4
+formant 340 2.5 -6.5
+formant 950 2 -8
+direct -40
+flow 0.24
+jitter 0.12 timing 0.1 wander 0.008 1.2
+# The rows' alternate firings apart in size: a half-rate voice under the fourteen's.
+trim 1.4 -1.4 1.4 -1.4 1.4 -1.4 1.4 -1.4 1.4 -1.4 1.4 -1.4 1.4 -1.4
+afterfire 0.45
+# Its high-cut, at the top (decided 52): the tuning's sound.engine_highcut scales it as every engine
+# recipe's.
+highcut 20000

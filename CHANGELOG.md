@@ -5,6 +5,15 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Japan, a fourth nation** (design/japan.md): twelve fighters, the A2N3 (1933) to the N1K2-J (1945), each
+  with its model, markings, researched figures, upgrades and armour by zone (design/ladders). It has its
+  hangar tab, its progress in the saves (`jp`), five new engine sound families (Kotobuki, Sakae, Sakae
+  with stacks, Ha-109, Homare), its flak guns and its bomb. An Allied pilot's Escalation run, and
+  training, now meet Germany or Japan, and the game rules tick Japan (`kEnemyJapan`). `--nation jp`.
+  Nine of the twelve have 80 to 95% of a fighter's health in the wings, body and tail, being built lighter.
+  Each has an Ace and a Tour Complete look (design/looks/jp.md, `core/looks_jp.inc`), and its guns have
+  their real sounds, six of them new (design/sound_guns.md, Japan's guns). Network protocol 15.
+
 - **Sound S2.2, guns, step 0: the guns' data for their sound** (#408, design/sound_guns.md, The
   events). Every stock and fitted gun names its real gun (`GunType`, 22 of them, from the
   Browning .303 to the M61A2; `gun_type_id` gives each sound's id) and whether it fires through
@@ -34,7 +43,7 @@ them under its version (see CLAUDE.md, "Releasing").
   is 48. The pause fade applies one share to the types' sum. Specs for the other 17 guns, and a
   generic one for each calibre (`assets/sound/guns/`), with a test that every gun a plane or fit
   carries has its own. The sound board's GUNS rows fire any gun, or any plane's fit, while G (a pad's LT) is held;
-  `--sound-sheet` renders all 22 guns and every fighter's fits. `draft-gun-burst` is gone. Tuning
+  `--sound-sheet` renders every gun and every fighter's fits. `draft-gun-burst` is gone. Tuning
   format 61 (`sound.own_guns`, `sim_own_guns`, `own_gunner`, `gun_level_spread`, `gun_detune`,
   `gun_start_ms`, `gun_drive_db`, `gun_ceiling_db`, `gun_attack_ms`, `gun_release_ms`).
   **Step C, others' guns:** every other plane that fires is heard, fighters and their rear gunners,

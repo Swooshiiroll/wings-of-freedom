@@ -96,10 +96,10 @@ TEST_CASE("Left and Right step a rule round its choices; a slot's SOS has no Onc
     CHECK(r.cooldown_s == 45);
 }
 
-TEST_CASE(
-    "Ticks: Enter or Left/Right tick a nation, the last stays ticked; an Allied one's fixed") {
+TEST_CASE("Ticks: Enter or Left/Right tick a nation, the last on the page stays ticked") {
     const RulesContext german = slot_ctx();
     GameRules r = default_rules(german);
+    r.enemy_nations = kEnemyUS | kEnemyUK; // a slot from before Japan
     RulesPage p = lit_on(german, r, RuleId::EnemyUS);
     CHECK(rules_input(p, german, r, MenuInput::Right, kRulesArea) == RulesDo::Changed);
     CHECK(r.enemy_nations == kEnemyUK);
@@ -117,8 +117,14 @@ TEST_CASE(
     GameRules a = default_rules(allied);
     RulesPage q = rules_open(allied, a);
     CHECK(lit_line(q, allied, a).id == RuleId::EnemyGermany);
-    CHECK(rules_input(q, allied, a, MenuInput::Select, kRulesArea) == RulesDo::None);
-    CHECK_FALSE(rules_step(allied, a, RuleId::EnemyGermany, 1));
+    CHECK(rules_input(q, allied, a, MenuInput::Select, kRulesArea) == RulesDo::Changed);
+    CHECK(a.enemy_nations == (kEnemyUS | kEnemyUK | kEnemyJapan)); // the Axis pilot's ticks kept
+    CHECK_FALSE(rules_step(allied, a, RuleId::EnemyJapan, 1));     // the last of the Axis stays
+    CHECK_FALSE(rules_step(allied, a, RuleId::EnemyUS, 1));        // not on this page
+    // A slot from before Japan shows both ticked: unticking Germany leaves Japan.
+    a.enemy_nations = kEnemyUS | kEnemyUK;
+    CHECK(rules_step(allied, a, RuleId::EnemyGermany, 1));
+    CHECK(a.enemy_nations == (kEnemyUS | kEnemyUK | kEnemyJapan));
 }
 
 TEST_CASE("RESET TO DEFAULTS, BACK and Esc; a read-only page only moves and goes back") {
@@ -241,6 +247,15 @@ TEST_CASE("The rules saved as text read back the same, and nothing wrong reads")
     }
     CHECK(back == r);
 
+    // Japan's tick is written and read back too.
+    GameRules japan;
+    japan.enemy_nations = kEnemyGermany | kEnemyJapan;
+    CHECK(rules_to_text(japan, "rules.").find("rules.enemy_nations = de jp\n") !=
+          std::string::npos);
+    GameRules read;
+    CHECK(rule_from_text("enemy_nations", "de jp", read));
+    CHECK(read == japan);
+
     GameRules kept;
     CHECK_FALSE(rule_from_text("style", "sideways", kept));
     CHECK_FALSE(rule_from_text("cooldown_s", "100", kept)); // not one of its choices
@@ -302,10 +317,23 @@ TEST_CASE("A run's enemy is one of the slot's ticks; both ticked is today's draw
         CHECK(pick_run_enemy(Nation::Germany, uk, c) == Nation::UK);
         CHECK(c.next_below(1000) == d.next_below(1000)); // no draw
     }
-    GameRules any; // an Allied pilot fights Germany, whatever is ticked
-    any.enemy_nations = kEnemyUS;
-    Rng e{3};
-    CHECK(pick_run_enemy(Nation::US, any, e) == Nation::Germany);
+    // An Allied pilot fights the one ticked of Germany and Japan; with neither ticked, as in a slot
+    // from before Japan, one of the two at random.
+    bool met_germany = false;
+    bool met_japan = false;
+    for (std::uint64_t seed = 1; seed < 40; ++seed) {
+        GameRules one;
+        one.enemy_nations = kEnemyUS | kEnemyJapan;
+        Rng e{seed};
+        CHECK(pick_run_enemy(Nation::US, one, e) == Nation::Japan);
+        one.enemy_nations = kEnemyUS | kEnemyUK;
+        const Nation met = pick_run_enemy(Nation::UK, one, e);
+        met_germany = met_germany || met == Nation::Germany;
+        met_japan = met_japan || met == Nation::Japan;
+        CHECK(alliance_of(met) == Alliance::Axis);
+    }
+    CHECK(met_germany);
+    CHECK(met_japan);
 }
 
 TEST_CASE(

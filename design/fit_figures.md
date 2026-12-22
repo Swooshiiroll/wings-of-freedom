@@ -5,7 +5,8 @@ sources there), for the 23 built fighters. `tools/fit-data/gen.pl` turns this fi
 names, years and notes into `src/core/fit_data.cpp`. Where a row gives more than one figure, the
 one the ladder rules pick is used: speed at the best height, the climb counted fully, the
 engine-alone estimate for a heavier variant's engine (design/hangar_parts.md). The 13 fighters of
-1943-45 (#247) joined them with their models, read off their ladders the same way.
+1943-45 (#247) joined them with their models, read off their ladders the same way, and Japan's twelve
+(design/japan.md) after them.
 
 Step 0 is the factory fit, flown with the plane's own stats (`core/planes.cpp`); only its power is
 listed, for the POWER line. A blank figure leaves the plane's own.
@@ -143,6 +144,34 @@ listed, for the POWER line. A blank figure leaves the plane's own.
 | p51d | 0 | 1490 | | | |
 | p51d | 1 | 1800 | 442 | 4060 | |
 | p51d | 2 | 1940 | 439 | 4110 | |
+| a2n | 0 | 570 | | | |
+| a2n | 1 | 720 | 219 | 2390 | |
+| ki10 | 0 | 840 | | | |
+| ki10 | 1 | 935 | 264 | 2890 | |
+| a5m4 | 0 | 700 | | | |
+| a5m4 | 1 | 700 | 283 | 3070 | |
+| ki27b | 0 | 700 | | | |
+| ki27b | 1 | 965 | 306 | 3700 | |
+| a6m2 | 0 | 925 | | | |
+| a6m2 | 1 | 1115 | 336 | 3300 | |
+| ki43 | 0 | 965 | | | |
+| ki43 | 1 | 1135 | 320 | 3750 | |
+| ki43 | 2 | 1175 | 348 | 4000 | |
+| ki45 | 0 | 1065 | | | |
+| ki45 | 1 | 1065 | 348 | 2500 | |
+| ki45 | 2 | 1480 | 373 | 3470 | |
+| ki44 | 0 | 1500 | | | |
+| ki44 | 1 | 1500 | 385 | 3940 | |
+| ki44 | 2 | 1975 | 403 | 5180 | |
+| ki61 | 0 | 1160 | | | |
+| ki61 | 1 | 1480 | 383 | 3120 | |
+| a6m5 | 0 | 1115 | | | |
+| a6m5 | 1 | 1540 | 358 | 3660 | |
+| ki84 | 0 | 1825 | | | |
+| ki84 | 1 | 1970 | 392 | 3270 | |
+| n1k2 | 0 | 1775 | | | |
+| n1k2 | 1 | 1965 | 400 | 3875 | 36900 |
+| n1k2 | 2 | 1970 | 407 | 3895 | 36900 |
 
 Read with care:
 - **The Spitfire I's +12 lb:** 359 mph at 11,500 ft, its best height (RAE), not the 314 at sea level.
@@ -241,6 +270,20 @@ Read with care:
 | f4u1d | 3 | 12.2 | |
 | p51d | 1 | 5.6 | |
 | p51d | 2 | 7.6 | |
+| a2n | 1 | 3.4 | |
+| ki10 | 1 | 4.6 | |
+| a5m4 | 1 | 4.0 | |
+| a5m4 | 2 | 4.4 | |
+| ki27b | 1 | 3.2 | |
+| a6m2 | 1 | 9.6 | |
+| ki43 | 1 | 8.7 | |
+| ki45 | 1 | 6.0 | |
+| ki44 | 1 | 3.5 | |
+| ki61 | 1 | 5.0 | |
+| ki61 | 2 | 6.3 | |
+| a6m5 | 1 | 9.6 | |
+| ki84 | 1 | 4.9 | |
+| n1k2 | 1 | 4.9 | |
 
 The measured costs: the Spitfire I's 40 gal port wing tank, 26 mph slower ((354 - 26) / 354);
 the Spitfire Vb's 90 gal slipper tank, AB320 337.5 mph against 354 and 2,145 ft/min against
@@ -362,6 +405,38 @@ the R IV's MK 108 mock-ups, 322 mph against 326 in Messerschmitt's drag test (32
 | p51d | 0 | none |
 | p51d | 1 | 2 x 500 |
 | p51d | 2 | 2 x 1000 |
+| a2n | 0 | 2 x 66 |
+| a2n | 1 | 2 x 132.3 |
+| ki10 | 0 | none |
+| ki10 | 1 | 2 x 66 |
+| a5m4 | 0 | none |
+| a5m4 | 1 | 2 x 66 |
+| a5m4 | 2 | 2 x 132.3 |
+| ki27b | 0 | none |
+| ki27b | 1 | 4 x 55.1 |
+| a6m2 | 0 | none |
+| a6m2 | 1 | 2 x 132.3 |
+| a6m2 | 2 | 1 x 551 |
+| ki43 | 0 | none |
+| ki43 | 1 | 2 x 66.1 |
+| ki43 | 2 | 2 x 551 |
+| ki45 | 0 | none |
+| ki45 | 1 | 2 x 110.2 |
+| ki45 | 2 | 2 x 551 |
+| ki44 | 0 | none |
+| ki44 | 1 | 2 x 220.5 |
+| ki44 | 2 | 1 x 551 |
+| ki61 | 0 | none |
+| ki61 | 1 | 2 x 220.5 |
+| ki61 | 2 | 2 x 551 |
+| a6m5 | 0 | none |
+| a6m5 | 1 | 2 x 132.3 |
+| a6m5 | 2 | 1 x 551 |
+| ki84 | 0 | none |
+| ki84 | 1 | 2 x 551 |
+| n1k2 | 0 | none |
+| n1k2 | 1 | 4 x 132.3 |
+| n1k2 | 2 | 2 x 551 |
 
 Kilogram bombs in pounds: 10 kg 22.05, 11 kg 24.25, 12 kg 26.46, 50 kg 110.2, 250 kg 551,
 500 kg 1,102, 1,000 kg 2,205, 1,600 kg 3,527, 1,800 kg 3,968.
@@ -432,6 +507,22 @@ charged.
 | p51b | 1 | Cannon20 650 125 ±5.22 an-m2-20; Cannon20 650 125 ±5.67 an-m2-20 | |
 | f4u1d | 1 | Cannon20 650 231 ±6.72 an-m2-20; Cannon20 650 231 ±7.16 an-m2-20 | |
 | p51d | 1 | Heavy 800 500 ±5.19 browning-50; Heavy 800 500 ±6.11 browning-50 | |
+| a2n | 1 | Rifle 850 500 ±0.45 vickers-303 sync; Rifle 850 500 ±4 vickers-303 | |
+| ki10 | 1 | Rifle 850 450 ±0.45 type89 sync; Rifle 850 450 ±4 type89 | |
+| a5m4 | 1 | Rifle 850 500 ±0.4 vickers-303 sync; Rifle 850 500 ±4 vickers-303 | |
+| a5m4 | 2 | Cannon20 520 60 ±4.5 mg-ff; Rifle 850 500 ±0.4 vickers-303 sync | |
+| ki27b | 1 | Heavy 675 250 -0.95 ho103 sync; Rifle 850 500 0.95 type89 sync | |
+| a6m2 | 1 | Cannon20 520 100 ±4.9 mg-ff; Rifle 850 700 ±0.62 vickers-303 sync | |
+| ki43 | 1 | Heavy 675 270 ±0.55 ho103 sync | |
+| ki43 | 2 | Cannon20 560 60 ±0.55 ho5 sync | |
+| ki45 | 1 | Cannon20 750 150 ±0.36 ho5; Cannon20 400 100 0.45 ho3 | |
+| ki44 | 1 | Heavy 900 250 ±4.53 ho103; Heavy 675 250 ±0.61 ho103 sync | |
+| ki61 | 1 | Cannon20 700 120 ±5.84 mg151-20; Heavy 675 250 ±0.46 ho103 sync | |
+| a6m5 | 1 | Cannon20 500 125 ±4.96 type99-2; Rifle 850 700 ±0.55 vickers-303 sync | |
+| a6m5 | 2 | Cannon20 500 125 ±4.96 type99-2; Heavy 600 240 0.55 type3-13 sync; Rifle 850 700 -0.55 vickers-303 sync | |
+| a6m5 | 3 | Cannon20 500 125 ±4.96 type99-2; Heavy 800 240 ±5.95 type3-13 | |
+| ki84 | 1 | Cannon20 750 150 ±5.02 ho5; Cannon20 560 150 ±0.65 ho5 sync | |
+| n1k2 | 1 | Cannon20 1000 450 ±6.07 type99-2 x2; Heavy 600 240 ±0.65 type3-13 sync | |
 
 Places the research doesn't give are est.: the P-36A's wing guns at ±4 u (today's wing-gun place),
 the Madsens under the wings there too, the Hurricane I's cannon at the IIc's places. The Bf 110C's

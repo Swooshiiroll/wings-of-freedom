@@ -10,7 +10,7 @@ namespace wof {
 namespace {
 
 [[nodiscard]] const char* nation_key(Nation n) noexcept {
-    return n == Nation::Germany ? "de" : n == Nation::UK ? "uk" : "us";
+    return n == Nation::Germany ? "de" : n == Nation::UK ? "uk" : n == Nation::Japan ? "jp" : "us";
 }
 
 [[nodiscard]] bool valid_step(const NationProgress& n, int step) noexcept {

@@ -1,0 +1,15 @@
+gun 1
+# The 20 mm Ho-3 (design/sound_guns.md, Japan's guns): an anti-tank
+# rifle made automatic, one under the Ki-45's belly, 400 rounds a minute from its drums. Nearly a
+# Hispano's punch at three fifths of its beat: a big, deep, unhurried boom.
+name HO-3 20 MM
+calibre cannon20
+# 144 g at 805 m/s, its shells' average (S14): 46.7 kJ.
+energy 46.7
+# Gas, an open bolt: the sear holds the gas piston back until it fires (J12). Its drum turns a step
+# a shot.
+action gas
+# G&W (S14; 33 kg in J11 and J12, which would ring a little higher).
+weight 45
+# 1.3 x its shell's momentum (144 g x 805 m/s).
+impulse 151

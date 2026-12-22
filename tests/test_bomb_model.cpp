@@ -87,7 +87,7 @@ TEST_CASE("Each nation has its own bomb: a fat US one with a yellow band, a slim
     CHECK_FALSE(has_colour(de, kUsBand)); // none on the German bomb
     CHECK(body_half_width(us) > body_half_width(de) * 1.2f);
     // A nation without its own bomb takes the US style.
-    for (const Nation n : {Nation::Italy, Nation::Japan, Nation::USSR}) {
+    for (const Nation n : {Nation::Italy, Nation::USSR}) {
         const auto other = bomb_model(n, 100.0f);
         CHECK(other.size() == us.size());
         CHECK(has_colour(other, kUsBand));
@@ -115,8 +115,25 @@ TEST_CASE("The UK's bomb is the British GP one: buff, a teardrop, a drum no wide
     CHECK(reach_x(de, Part::Fuselage, true) > reach_x(de, Part::Fuselage) * 0.95f);
 }
 
-TEST_CASE("A bomb is its real size, 2.6 u at 100 lb, growing with the cube root of its weight") {
+TEST_CASE(
+    "Japan's bomb is the Navy's Type 97: grey, a green nose band, a blue band, green struts") {
+    constexpr Rgb8 kGrey{142, 148, 146};
+    constexpr Rgb8 kGreen{58, 104, 70};
+    constexpr Rgb8 kBlue{66, 96, 150};
+    const auto jp = bomb_model(Nation::Japan, 100.0f);
+    CHECK(has_colour(jp, kGrey));
+    CHECK(has_colour(jp, kGreen));
+    CHECK(has_colour(jp, kBlue));
+    CHECK_FALSE(has_colour(jp, kUsBand));
     for (const Nation n : {Nation::US, Nation::Germany, Nation::UK}) {
+        CHECK_FALSE(has_colour(bomb_model(n, 100.0f), kGrey));
+    }
+    // The square struts stand out from the body.
+    CHECK(reach_x(jp, Part::Tail) > reach_x(jp, Part::Fuselage) * 1.2f);
+}
+
+TEST_CASE("A bomb is its real size, 2.6 u at 100 lb, growing with the cube root of its weight") {
+    for (const Nation n : {Nation::US, Nation::Germany, Nation::UK, Nation::Japan}) {
         const float at100 = along_y(bomb_model(n, 100.0f)).span();
         CHECK(at100 == doctest::Approx(kBombLengthU * kBombRealPx / kBombPx));
         // The AN-M30's 40.4 in on the planes' scale, 1.3 ft per u (#305).
@@ -190,7 +207,7 @@ Sprite baked_bomb(Nation n, float lb, int step, const BombPoseKey& pose) {
 
 TEST_CASE("Every baked pose of every bomb at every size step shows on the screen (#305)") {
     // The weights under the floor all bake the same model; heavier ones only grow.
-    for (const Nation n : {Nation::US, Nation::Germany, Nation::UK}) {
+    for (const Nation n : {Nation::US, Nation::Germany, Nation::UK, Nation::Japan}) {
         for (const float lb : {22.05f, 100.0f, 551.0f}) {
             for (int step = kMinSizeStep; step <= kMaxSizeStep; ++step) {
                 int fewest = 1 << 20;
@@ -217,7 +234,7 @@ TEST_CASE("A bomb the floor holds up looks the same at every size step it's held
     // A 100 lb bomb is held at the floor's length below some step: there it's the same model, so
     // it must bake the same sprite, its thin fins' lines included, and never lose them as it
     // falls away from you.
-    for (const Nation n : {Nation::US, Nation::Germany, Nation::UK}) {
+    for (const Nation n : {Nation::US, Nation::Germany, Nation::UK, Nation::Japan}) {
         const float lb = 100.0f;
         int held = 0;
         for (int step = kMinSizeStep + 1; step <= kMaxSizeStep; ++step) {
@@ -284,7 +301,7 @@ TEST_CASE("A baked bomb fits its cell, and a heavier one draws bigger") {
         }
         return hi - lo + 1;
     };
-    for (const Nation n : {Nation::US, Nation::Germany, Nation::UK}) {
+    for (const Nation n : {Nation::US, Nation::Germany, Nation::UK, Nation::Japan}) {
         // Built at kBombPx, so the weights are far enough apart to tell.
         const int small = painted_width(n, 22.05f, kBombPx);
         const int mid = painted_width(n, 100.0f, kBombPx);

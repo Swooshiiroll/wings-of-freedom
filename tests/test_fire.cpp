@@ -316,7 +316,7 @@ TEST_CASE("F is the extinguisher, and the controls page has a row for it") {
 
 TEST_CASE("Every fighter can dive its fire out from 500 u, even with the engine gone") {
     const Rules r = sure_rules();
-    for (const Nation nation : {Nation::US, Nation::Germany}) {
+    for (const Nation nation : {Nation::US, Nation::Germany, Nation::Japan}) {
         for (const PlaneId id : fighter_line(nation)) {
             for (const bool dead : {false, true}) {
                 World w;
@@ -432,7 +432,10 @@ TEST_CASE("Limp mode holds height after a fire, whatever the engine's damage") {
           PlaneId::Gladiator1,  PlaneId::Hurricane1, PlaneId::Spitfire1, PlaneId::Bf109E3,
           PlaneId::Bf109F4,     PlaneId::Fw190A3,    PlaneId::Bf110C,    PlaneId::Ju87D,
           PlaneId::P40B,        PlaneId::P40E,       PlaneId::F4F4,      PlaneId::Beaufighter1,
-          PlaneId::Hurricane2c, PlaneId::Spitfire5b}) {
+          PlaneId::Hurricane2c, PlaneId::Spitfire5b, PlaneId::A2N3,      PlaneId::Ki10,
+          PlaneId::A5M4,        PlaneId::Ki27b,      PlaneId::A6M2,      PlaneId::Ki43,
+          PlaneId::Ki44,        PlaneId::Ki61,       PlaneId::A6M5,      PlaneId::Ki84,
+          PlaneId::N1K2,        PlaneId::Ki45}) {
         CAPTURE(static_cast<int>(id));
         World w;
         Body me = new_plane(r, id, 5000.0f, 5000.0f, 0.0f);

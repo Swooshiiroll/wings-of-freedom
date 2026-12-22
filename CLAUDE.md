@@ -161,7 +161,7 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   line in its history comment: otherwise a kept `tuning.txt` quietly wins over the new numbers.
 - **Original art only.** Ultimate Air Combat is a style reference; nothing is copied from it.
 - **Smoke run:** `WingsOfFreedom --shot out/shot.png` flies 120 ticks with no input, saves the view
-  as a 1920 x 1080 PNG and exits. `--window`, `--plane ID` (or `--nation us|de|uk`), `--fits LIST` (`engine=2,guns=1`, or `all`),
+  as a 1920 x 1080 PNG and exits. `--window`, `--plane ID` (or `--nation us|de|uk|jp`), `--fits LIST` (`engine=2,guns=1`, or `all`),
   `--heading`, `--height`, `--pitch`, `--throttle`, `--at`, `--overlay`, `--wave N` and
   `--targets` set up the shot (the first wave arrives at 10 s, so `--ticks 600` or more shows
   enemies). `--intro S` keeps the run's opening in a shot (design/flight.md, A run's opening) and
@@ -184,13 +184,13 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   it's loudest and 40 dB down, and an engine loop's measures from design/sound_engine_model.md,
   Validation), with no window and no audio device; a recipe with mistakes is
   listed by line and left out (exit code 1). It also renders each engine-model spec the sheet has
-  a plane for (#419, one generic spec per engine family: six so far, from `assets/sound/engines/`,
+  a plane for (#419, one generic spec per engine family: eleven so far, from `assets/sound/engines/`,
   a `custom/sound/engines/` file of the same name first) as
   `model-FAMILY-{idle,half,full,chop}.wav` and `.png`, each with its measures and its
   cost as a share of a core; a spec with mistakes is listed by line and left out (exit code 1). It
   also renders the gun model (#408, design/sound_guns.md; specs in `assets/sound/guns/`, a
   `custom/sound/guns/` file of the same name first): `gun-ID-{single,burst}` for each of
-  the 22 gun types (five also `-burst-crack`, the crack-led reference, #408 decided 37),
+  the 28 gun types (five also `-burst-crack`, the crack-led reference, #408 decided 37),
   `gun-PLANE-STEP` and `-sim` for every fighter's fit at each GUNS step (ARCADE and SIMULATION),
   a rear gunner's `gun-PLANE-gunner` and `-gunner-sim`, and others' guns flown past you firing
   (`gun-ID-flyby` for each gun type, `gun-PLANE-0-flyby` and `-flyby-sim` for five fits,

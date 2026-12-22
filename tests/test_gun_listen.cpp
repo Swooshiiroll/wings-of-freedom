@@ -87,7 +87,7 @@ std::set<GunType> types_in_use() {
 TEST_CASE("Every gun type any plane or fit flies has its own spec, and it parses with no "
           "mistakes") {
     const std::set<GunType> used = types_in_use();
-    CHECK(used.size() == static_cast<std::size_t>(kGunTypes)); // all 22 are flown
+    CHECK(used.size() == static_cast<std::size_t>(kGunTypes)); // all 28 are flown
     for (const GunType t : used) {
         CAPTURE(gun_type_id(t));
         const std::optional<std::string> text = shipped_text(gun_type_id(t));

@@ -1138,6 +1138,131 @@ InsigniaSet uk_plain(ModelId id) {
     }
 }
 
+// ---- Japan (design/planes/a2n.md) ----
+
+// 1933: six plain hinomaru, on the top of the upper wing (1.0 m, est.), under the lower one
+// (0.87 m, est.) and on the fuselage sides (0.70 m, measured on a photo of Hokoku-60). None under
+// the upper wing or on the lower one's top.
+InsigniaSet a2n_plain() {
+    InsigniaSet s;
+    s.push_back(put(hinomaru(2.5f), Surface::WingTop, Sides::Both, 10.0f, 3.95f, 3.33f));
+    s.push_back(put(hinomaru(2.2f), Surface::WingUnder, Sides::Both, 7.9f, 2.1f, -1.14f));
+    s.push_back(put(hinomaru(1.77f), Surface::Side, Sides::Both, 1.1f, -0.5f, 0.0f));
+    return s;
+}
+
+// Each plane's places and sizes are its design/planes/<id>.md's (National insignia).
+InsigniaSet jp_plain(ModelId id) {
+    switch (id) {
+    case ModelId::A2N:
+        return a2n_plain();
+    // ---- Kawasaki Ki-10-II ----
+    case ModelId::Ki10: {
+        // 0.87 m on the upper wing's top, 0.79 m under the lower one; none on the fuselage.
+        InsigniaSet s;
+        s.push_back(put(hinomaru(2.2f), Surface::WingTop, Sides::Both, 9.9f, 4.05f, 3.48f));
+        s.push_back(put(hinomaru(2.0f), Surface::WingUnder, Sides::Both, 7.6f, 2.5f, -1.31f));
+        return s;
+    }
+    // ---- Mitsubishi A5M4 ----
+    case ModelId::A5M: {
+        // Six plain hinomaru: 0.70 m on the fuselage sides, measured on a photo and two profiles;
+        // 0.89 m on and under the wings, est. from two photos and the profiles.
+        InsigniaSet s;
+        s.push_back(put(hinomaru(2.25f), Surface::WingTop, Sides::Both, 11.1f, 4.65f, 0.07f));
+        s.push_back(put(hinomaru(2.25f), Surface::WingUnder, Sides::Both, 11.1f, 4.65f, -0.29f));
+        s.push_back(put(hinomaru(1.77f), Surface::Side, Sides::Both, 1.08f, 0.75f, 0.2f));
+        return s;
+    }
+    // ---- Nakajima Ki-27b ----
+    case ModelId::Ki27: {
+        // 1939: four plain hinomaru, all on the wing, 0.95 m: the tops measured on a photo from
+        // above, the undersides the same (est.). The Army had none on the fuselage yet.
+        InsigniaSet s;
+        s.push_back(put(hinomaru(2.4f), Surface::WingTop, Sides::Both, 11.2f, 4.4f, 0.41f));
+        s.push_back(put(hinomaru(2.4f), Surface::WingUnder, Sides::Both, 11.2f, 4.4f, 0.0f));
+        return s;
+    }
+    // ---- Mitsubishi A6M2 Zero ----
+    case ModelId::A6M2: {
+        // 1940-42, Mitsubishi-built: plain discs, 0.90 m on the wings (their place est.) and 0.75 m
+        // on the fuselage, just behind its joint.
+        InsigniaSet s;
+        s.push_back(put(hinomaru(2.27f), Surface::WingTop, Sides::Both, 11.4f, 4.4f, 0.25f));
+        s.push_back(put(hinomaru(2.27f), Surface::WingUnder, Sides::Both, 11.4f, 4.4f, -0.2f));
+        s.push_back(put(hinomaru(1.89f), Surface::Side, Sides::Both, 1.22f, -0.9f, 0.0f));
+        return s;
+    }
+    // ---- Nakajima Ki-43-I ----
+    case ModelId::Ki43: // 1.1 m, on the wings only
+        return {put(hinomaru(2.8f), Surface::WingTop, Sides::Both, 10.7f, 5.15f, 0.263f),
+                put(hinomaru(2.8f), Surface::WingUnder, Sides::Both, 10.7f, 5.15f, -0.247f)};
+    // ---- Nakajima Ki-44-II ----
+    // 1942-43 on bare metal: no borders. 1.09 m on the wings, over the ailerons' front (measured on
+    // a photo; the underside est. the same), and 0.85 m on the rear fuselage (on five).
+    case ModelId::Ki44: {
+        InsigniaSet s;
+        s.push_back(put(hinomaru(2.75f), Surface::WingTop, Sides::Both, 8.0f, 4.75f, -0.45f));
+        s.push_back(put(hinomaru(2.75f), Surface::WingUnder, Sides::Both, 8.0f, 4.75f, -1.05f));
+        s.push_back(put(hinomaru(2.15f), Surface::Side, Sides::Both, 0.83f, -2.8f, 0.0f));
+        return s;
+    }
+    // ---- Kawasaki Ki-45 KAI ----
+    case ModelId::Ki45: {
+        // Wings only, top and underside, plain: 1.3 m (est., off two photos of the Ko). The Army
+        // left the fuselage bare until late 1942.
+        InsigniaSet s;
+        s.push_back(put(hinomaru(3.3f), Surface::WingTop, Sides::Both, 11.6f, 5.5f, 0.79f));
+        s.push_back(put(hinomaru(3.3f), Surface::WingUnder, Sides::Both, 11.6f, 5.5f, 0.16f));
+        return s;
+    }
+    // ---- Kawasaki Ki-61-I ----
+    case ModelId::Ki61: {
+        // Plain discs, with no border on bare metal (design/planes/ki61.md): 0.75 m on each side of
+        // the body, and 0.9 m (est.) on the wings, out by the ailerons.
+        return {put(hinomaru(1.9f), Surface::Side, Sides::Both, 0.9f, -3.8f, 0.35f),
+                put(hinomaru(2.3f), Surface::WingTop, Sides::Both, 9.6f, 3.1f, 0.03f),
+                put(hinomaru(2.3f), Surface::WingUnder, Sides::Both, 9.6f, 3.1f, -0.47f)};
+    }
+    // ---- Mitsubishi A6M5 Zero ----
+    case ModelId::A6M5: {
+        // 1943, on dark green: 0.80 m on the sides and 1.17 m on the wing tops with a 75 mm white
+        // border, measured on photos of 030; 1.17 m under the wings without one.
+        InsigniaSet s;
+        s.push_back(put(bordered_hinomaru(2.95f, 3.33f), Surface::WingTop, Sides::Both, 9.3f, 4.35f,
+                        0.22f));
+        s.push_back(put(hinomaru(2.95f), Surface::WingUnder, Sides::Both, 9.3f, 4.35f, -0.39f));
+        s.push_back(
+            put(bordered_hinomaru(2.02f, 2.4f), Surface::Side, Sides::Both, 1.2f, -1.35f, 0.0f));
+        return s;
+    }
+    // ---- Nakajima Ki-84-I ----
+    case ModelId::Ki84: {
+        // Six: 75 mm (0.19 u) white borders on the wing tops and the fuselage, none underneath.
+        InsigniaSet s;
+        s.push_back(put(bordered_hinomaru(2.8f, 3.18f), Surface::WingTop, Sides::Both, 10.5f, 4.9f,
+                        -0.02f));
+        s.push_back(put(hinomaru(2.65f), Surface::WingUnder, Sides::Both, 10.5f, 4.9f, -0.47f));
+        s.push_back(
+            put(bordered_hinomaru(2.3f, 2.68f), Surface::Side, Sides::Both, 1.02f, -2.1f, 0.6f));
+        return s;
+    }
+    // ---- Kawanishi N1K2-J ----
+    case ModelId::N1K2: {
+        // The fuselage discs alone with the 75 mm white border; none on the wings, as on both
+        // restored aircraft (design/japan.md).
+        InsigniaSet s;
+        s.push_back(put(hinomaru(2.7f), Surface::WingTop, Sides::Both, 10.5f, 4.1f, -0.09f));
+        s.push_back(put(hinomaru(2.7f), Surface::WingUnder, Sides::Both, 10.5f, 4.1f, -0.62f));
+        s.push_back(
+            put(bordered_hinomaru(2.27f, 2.65f), Surface::Side, Sides::Both, 1.14f, -4.5f, 0.25f));
+        return s;
+    }
+    default:
+        return {};
+    }
+}
+
 } // namespace
 
 // =================================================================================================
@@ -1151,6 +1276,14 @@ Mark rings(const std::vector<Ring>& list) {
         add(m, disc(ring.d), ring.colour, layer++);
     }
     return m;
+}
+
+Mark hinomaru(float d) {
+    return rings({{d, kJpRed}});
+}
+
+Mark bordered_hinomaru(float d, float outside) {
+    return rings({{outside, kJpWhite}, {d, kJpRed}});
 }
 
 Mark raf_roundel(Roundel type, float d, const RafColours& c) {
@@ -1355,6 +1488,9 @@ InsigniaSet plain_insignia(ModelId id) {
     }
     if (s.empty()) {
         s = uk_plain(id);
+    }
+    if (s.empty()) {
+        s = jp_plain(id);
     }
     return s;
 }
