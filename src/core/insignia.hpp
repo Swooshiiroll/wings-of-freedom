@@ -58,6 +58,7 @@ inline constexpr Rgb8 kDeRed{171, 37, 36};
 // a screen colour. The A2N3's red fin and rudder wear it too. (Proposed: the owner's confirmation
 // is pending.)
 inline constexpr Rgb8 kJpRed{172, 58, 59};
+inline constexpr Rgb8 kJpWhite{236, 236, 232}; // a hinomaru's white border (design/japan.md)
 
 // China's blue sky and white sun (the AVG, #290): the US blue and white (est.: painted in the
 // field). Spain's Nationalist black and white (the Legion Condor, #290): Germany's.
@@ -156,6 +157,8 @@ inline constexpr float kOutline = 1.0f / 32.0f;    // and elsewhere
 
 // Japan's hinomaru, `d` u across: a plain red disc, with no border (none before 1942).
 [[nodiscard]] Mark hinomaru(float d);
+// The same with a white border, `outside` u across in all (design/japan.md).
+[[nodiscard]] Mark bordered_hinomaru(float d, float outside);
 
 // China's blue sky with a white sun, `d` u across: the blue disc, the sun's twelve rays, the blue
 // ring round its white disc (proportions est.). For the AVG's look (#290).

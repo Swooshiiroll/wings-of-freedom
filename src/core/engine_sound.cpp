@@ -190,6 +190,19 @@ constexpr std::array kEntries{
     // 24 L, so it borrows the Wasp's family (nine cylinders, 22 L); its nominal 2,100 rpm and the
     // 2.65 m prop are the plane doc's (design/planes/a2n.md), its direct drive is est.
     at(P::A2N3, 0, "KOTOBUKI 2", F::Wasp, 2100, 2, 10000, 2650),
+    // The rest of Japan's, PROVISIONAL the same way: the nearest family there is, the rpm, gear and
+    // prop from design/planes/<id>.md where it has them, else est.
+    at(P::Ki10, 0, "HA-9-II", F::BmwVI, 2200, 3, 10000, 2900),
+    at(P::A5M4, 0, "KOTOBUKI 41", F::Mercury, 2600, 3, 6880, 2980),
+    at(P::Ki27b, 0, "HA-1B", F::Mercury, 2600, 2, 6880, 2900),
+    at(P::A6M2, 0, "SAKAE 12", F::TwinWasp, 2550, 3, 6880, 2900),
+    at(P::Ki43, 0, "HA-25", F::TwinWasp, 2700, 2, 6880, 2900),
+    at(P::Ki44, 0, "HA-109", F::TwinWasp, 2650, 3, 6880, 3000),
+    at(P::Ki45, 0, "HA-102", F::TwinWasp, 2700, 3, 6880, 2950),
+    at(P::Ki61, 0, "HA-40", F::Db60x, 2500, 3, 6450, 3000),
+    at(P::A6M5, 0, "SAKAE 21", F::TwinWasp, 2750, 3, 5830, 3050),
+    at(P::Ki84, 0, "HA-45-21", F::DoubleWasp, 3000, 4, 5000, 3050),
+    at(P::N1K2, 0, "HOMARE 21", F::DoubleWasp, 3000, 4, 5000, 3300),
 };
 
 constexpr Cockpit kOpen = Cockpit::Open;
@@ -247,6 +260,17 @@ constexpr std::array<CockpitEntry, kPlaneTypes> kCockpits{{
     {P::Blenheim1, kClosed},
     // Japan.
     {P::A2N3, kOpen},
+    {P::Ki10, kOpen},
+    {P::A5M4, kOpen},
+    {P::Ki27b, kClosed},
+    {P::A6M2, kClosed},
+    {P::Ki43, kClosed},
+    {P::Ki44, kClosed},
+    {P::Ki45, kClosed},
+    {P::Ki61, kClosed},
+    {P::A6M5, kClosed},
+    {P::Ki84, kClosed},
+    {P::N1K2, kClosed},
 }};
 
 } // namespace

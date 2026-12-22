@@ -466,7 +466,10 @@ TEST_CASE("Engine stopped and hands off, every fighter glides without stalling")
           PlaneId::Gladiator1,   PlaneId::Hurricane1,  PlaneId::Spitfire1,  PlaneId::Bf109E3,
           PlaneId::Bf109F4,      PlaneId::Fw190A3,     PlaneId::Bf110C,     PlaneId::Ju87D,
           PlaneId::P40B,         PlaneId::P40E,        PlaneId::F4F4,       PlaneId::P38F,
-          PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b, PlaneId::A2N3}) {
+          PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b, PlaneId::A2N3,
+          PlaneId::Ki10,         PlaneId::A5M4,        PlaneId::Ki27b,      PlaneId::A6M2,
+          PlaneId::Ki43,         PlaneId::Ki44,        PlaneId::Ki45,       PlaneId::Ki61,
+          PlaneId::A6M5,         PlaneId::Ki84,        PlaneId::N1K2}) {
         CAPTURE(static_cast<int>(id));
         const Body flown = new_plane(r, id, 0.0f, 0.0f, 0.0f);
         const PlaneRules& plane = plane_of(r, flown);
@@ -617,7 +620,10 @@ TEST_CASE("Hands off at low or no power, every fighter sinks gently instead of s
           PlaneId::Gladiator1,   PlaneId::Hurricane1,  PlaneId::Spitfire1,  PlaneId::Bf109E3,
           PlaneId::Bf109F4,      PlaneId::Fw190A3,     PlaneId::Bf110C,     PlaneId::Ju87D,
           PlaneId::P40B,         PlaneId::P40E,        PlaneId::F4F4,       PlaneId::P38F,
-          PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b, PlaneId::A2N3}) {
+          PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b, PlaneId::A2N3,
+          PlaneId::Ki10,         PlaneId::A5M4,        PlaneId::Ki27b,      PlaneId::A6M2,
+          PlaneId::Ki43,         PlaneId::Ki44,        PlaneId::Ki45,       PlaneId::Ki61,
+          PlaneId::A6M5,         PlaneId::Ki84,        PlaneId::N1K2}) {
         const PlaneRules& plane = r.planes[static_cast<std::size_t>(id)];
         const FlightParams& p = plane.flight;
         for (const float throttle : {0.0f, 0.2f}) {
@@ -776,7 +782,10 @@ TEST_CASE("A forced stall recovers on its own once you let go, and doesn't come 
           PlaneId::Gladiator1,   PlaneId::Hurricane1,  PlaneId::Spitfire1,  PlaneId::Bf109E3,
           PlaneId::Bf109F4,      PlaneId::Fw190A3,     PlaneId::Bf110C,     PlaneId::Ju87D,
           PlaneId::P40B,         PlaneId::P40E,        PlaneId::F4F4,       PlaneId::P38F,
-          PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b, PlaneId::A2N3}) {
+          PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b, PlaneId::A2N3,
+          PlaneId::Ki10,         PlaneId::A5M4,        PlaneId::Ki27b,      PlaneId::A6M2,
+          PlaneId::Ki43,         PlaneId::Ki44,        PlaneId::Ki45,       PlaneId::Ki61,
+          PlaneId::A6M5,         PlaneId::Ki84,        PlaneId::N1K2}) {
         CAPTURE(static_cast<int>(id));
         const PlaneRules& plane = r.planes[static_cast<std::size_t>(id)];
         const FlightParams& p = plane.flight;

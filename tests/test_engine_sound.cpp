@@ -86,9 +86,10 @@ TEST_CASE("Every plane has its cockpit, once, as it was built (Sound Mode)") {
     // the biplanes but the Gladiator (the RAF's first fighter with an enclosed cockpit), the P-26A,
     // and the B-6A, Heyford and Do 23G's pilots; every other plane has a closed canopy. The A2N3's
     // is design/planes/a2n.md's.
-    const std::set<PlaneId> open{
-        PlaneId::P12E,  PlaneId::P26A,  PlaneId::B6A,       PlaneId::He51B,   PlaneId::Ar65E,
-        PlaneId::Do23G, PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Heyford, PlaneId::A2N3};
+    const std::set<PlaneId> open{PlaneId::P12E,  PlaneId::P26A,      PlaneId::B6A,
+                                 PlaneId::He51B, PlaneId::Ar65E,     PlaneId::Do23G,
+                                 PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Heyford,
+                                 PlaneId::A2N3,  PlaneId::Ki10,      PlaneId::A5M4};
     for (int i = 0; i < kPlaneTypes; ++i) {
         const auto plane = static_cast<PlaneId>(i);
         const std::string model(model_name(plane));

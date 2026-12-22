@@ -584,7 +584,7 @@ TEST_CASE("The rear gunner is a part, on the planes that carried one (#246)") {
     for (int i = 0; i < kPlaneTypes; ++i) {
         const auto id = static_cast<PlaneId>(i);
         CAPTURE(std::string(plane_type(id).id));
-        const bool carried = id == PlaneId::Bf110C || id == PlaneId::Ju87D;
+        const bool carried = id == PlaneId::Bf110C || id == PlaneId::Ju87D || id == PlaneId::Ki45;
         CHECK(takes_rear_gunner(id) == carried);
         CHECK(fit_parts(id) == (carried ? 10 : 9)); // the fitting screen's parts (#262)
         CHECK(ladder_steps(id, FitPart::Gunner) == (carried ? 2 : 1));

@@ -1140,18 +1140,84 @@ InsigniaSet uk_plain(ModelId id) {
 
 // ---- Japan (design/planes/a2n.md) ----
 
-InsigniaSet jp_plain(ModelId id) {
-    if (id != ModelId::A2N) {
-        return {};
-    }
-    // 1933: six plain hinomaru, on the top of the upper wing (1.0 m, est.), under the lower one
-    // (0.87 m, est.) and on the fuselage sides (0.70 m, measured on a photo of Hokoku-60). None
-    // under the upper wing or on the lower one's top.
+// 1933: six plain hinomaru, on the top of the upper wing (1.0 m, est.), under the lower one
+// (0.87 m, est.) and on the fuselage sides (0.70 m, measured on a photo of Hokoku-60). None under
+// the upper wing or on the lower one's top.
+InsigniaSet a2n_plain() {
     InsigniaSet s;
     s.push_back(put(hinomaru(2.5f), Surface::WingTop, Sides::Both, 10.0f, 3.95f, 3.33f));
     s.push_back(put(hinomaru(2.2f), Surface::WingUnder, Sides::Both, 7.9f, 2.1f, -1.14f));
     s.push_back(put(hinomaru(1.77f), Surface::Side, Sides::Both, 1.1f, -0.5f, 0.0f));
     return s;
+}
+
+// Each plane's places and sizes are its design/planes/<id>.md's (National insignia).
+InsigniaSet jp_plain(ModelId id) {
+    switch (id) {
+    case ModelId::A2N:
+        return a2n_plain();
+    // ---- Kawasaki Ki-10-II ----
+    case ModelId::Ki10: {
+        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        s.pop_back();                // none on the fuselage
+        return s;
+    }
+    // ---- Mitsubishi A5M4 ----
+    case ModelId::A5M: {
+        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        return s;
+    }
+    // ---- Nakajima Ki-27b ----
+    case ModelId::Ki27: {
+        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        s.pop_back();                // none on the fuselage
+        return s;
+    }
+    // ---- Mitsubishi A6M2 Zero ----
+    case ModelId::A6M2: {
+        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        return s;
+    }
+    // ---- Nakajima Ki-43-I ----
+    case ModelId::Ki43: {
+        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        s.pop_back();                // none on the fuselage
+        return s;
+    }
+    // ---- Nakajima Ki-44-II ----
+    case ModelId::Ki44: {
+        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        return s;
+    }
+    // ---- Kawasaki Ki-45 KAI ----
+    case ModelId::Ki45: {
+        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        s.pop_back();                // none on the fuselage
+        return s;
+    }
+    // ---- Kawasaki Ki-61-I ----
+    case ModelId::Ki61: {
+        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        return s;
+    }
+    // ---- Mitsubishi A6M5 Zero ----
+    case ModelId::A6M5: {
+        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        return s;
+    }
+    // ---- Nakajima Ki-84-I ----
+    case ModelId::Ki84: {
+        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        return s;
+    }
+    // ---- Kawanishi N1K2-J ----
+    case ModelId::N1K2: {
+        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        return s;
+    }
+    default:
+        return {};
+    }
 }
 
 } // namespace
@@ -1171,6 +1237,10 @@ Mark rings(const std::vector<Ring>& list) {
 
 Mark hinomaru(float d) {
     return rings({{d, kJpRed}});
+}
+
+Mark bordered_hinomaru(float d, float outside) {
+    return rings({{outside, kJpWhite}, {d, kJpRed}});
 }
 
 Mark raf_roundel(Roundel type, float d, const RafColours& c) {

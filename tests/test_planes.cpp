@@ -327,7 +327,9 @@ TEST_CASE("Climbing 30,000 ft takes about two minutes in a fighter, longer in a 
           // The US fighters of 1943-45 (#247).
           PlaneId::P47D, PlaneId::F6F3, PlaneId::P51B, PlaneId::F4U1D, PlaneId::P51D,
           // Japan's first (design/planes/a2n.md).
-          PlaneId::A2N3}) {
+          PlaneId::A2N3, PlaneId::Ki10, PlaneId::A5M4, PlaneId::Ki27b, PlaneId::A6M2, PlaneId::Ki43,
+          PlaneId::Ki44, PlaneId::Ki45, PlaneId::Ki61, PlaneId::A6M5, PlaneId::Ki84,
+          PlaneId::N1K2}) {
         const float s = climb_seconds(rules.planes[static_cast<std::size_t>(id)]);
         CAPTURE(static_cast<int>(id));
         CAPTURE(s);
@@ -536,8 +538,7 @@ TEST_CASE("The A2N3 carries its proposed figures, and only --plane flies it for 
     PlaneId found = PlaneId::P26A;
     CHECK(find_plane("a2n", found));
     CHECK(found == PlaneId::A2N3);
-    CHECK(static_cast<int>(PlaneId::A2N3) ==
-          kPlaneTypes - 1); // at the end: no plane's number moved
+    CHECK(static_cast<int>(PlaneId::A2N3) == 43); // after the others: no plane's number moved
     const PlaneType& t = plane_type(PlaneId::A2N3);
     CHECK(std::string(t.name) == "Nakajima A2N3");
     CHECK(std::string(model_name(PlaneId::A2N3)) == "A2N3");
@@ -1867,7 +1868,7 @@ TEST_CASE("The fighters' rear gunners have their real arcs; the Ju 87D is an att
     CHECK(bf.gunner_down_deg == doctest::Approx(0.0f));
     CHECK_FALSE(bf.attacker);
     // The only other attack planes are the Fw 190F-8 and the Typhoon Ib (#247), and only the two
-    // carry a fighter's rear gunner.
+    // and Japan's Ki-45 carry a fighter's rear gunner.
     for (int i = 0; i < kPlaneTypes; ++i) {
         const auto id = static_cast<PlaneId>(i);
         const PlaneType& t = plane_type(id);
@@ -1879,7 +1880,7 @@ TEST_CASE("The fighters' rear gunners have their real arcs; the Ju 87D is an att
             rear = rear || t.guns[static_cast<std::size_t>(g)].mount != Mount::Fixed;
         }
         if (t.role == Role::Fighter) {
-            CHECK(rear == (id == PlaneId::Ju87D || id == PlaneId::Bf110C));
+            CHECK(rear == (id == PlaneId::Ju87D || id == PlaneId::Bf110C || id == PlaneId::Ki45));
             CHECK((t.gunner_arc_deg > 0.0f) == rear);
         }
     }

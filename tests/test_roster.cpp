@@ -71,7 +71,7 @@ TEST_CASE("Japan still can't be played or met: the A2N3 is in no line") {
         CHECK(next_playable(n, 1) != Nation::Japan);
         CHECK(next_playable(n, -1) != Nation::Japan);
         for (const PlaneId id : fighter_line(n)) {
-            CHECK(id != PlaneId::A2N3);
+            CHECK(plane_type(id).nation != Nation::Japan);
         }
         const Foes foes = foes_of(n);
         for (int i = 0; i < foes.count; ++i) {

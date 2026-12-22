@@ -698,7 +698,9 @@ TEST_CASE("From a side, a fighter is hit where the round crosses it: engine, pil
           PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1,   PlaneId::Bf109E3,
           PlaneId::Bf109F4,    PlaneId::Fw190A3,    PlaneId::Ju87D,       PlaneId::P40B,
           PlaneId::P40E,       PlaneId::F4F4,       PlaneId::Hurricane2c, PlaneId::Spitfire5b,
-          PlaneId::A2N3}) {
+          PlaneId::A2N3,       PlaneId::Ki10,       PlaneId::A5M4,        PlaneId::Ki27b,
+          PlaneId::A6M2,       PlaneId::Ki43,       PlaneId::Ki44,        PlaneId::Ki61,
+          PlaneId::A6M5,       PlaneId::Ki84,       PlaneId::N1K2}) {
         CAPTURE(plane_type(id).name);
         const Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f); // heading north
         const BodyShape& s = body_shape(plane_type(id).model);

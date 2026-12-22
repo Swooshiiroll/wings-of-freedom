@@ -126,7 +126,8 @@
 //                     fw190a3, ju87d, bf109g6, fw190a8, fw190f8, fw190d9 (Germany), fury1,
 //                     gauntlet2, gladiator1, hurricane1, spitfire1, beaufighter1, hurricane2c,
 //                     spitfire5b, typhoon1b, spitfire9, mosquito6, tempest5 (UK), p47d, f6f3, p51b,
-//                     f4u1d, p51d (US, 1943-45), a2n (Japan, only with --plane for now)
+//                     f4u1d, p51d (US, 1943-45), a2n, ki10, a5m4, ki27b, a6m2,
+//                     ki43, ki44, ki45, ki61, a6m5, ki84, n1k2 (Japan, only with --plane for now)
 //     --version       print the version and exit
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
@@ -881,7 +882,8 @@ int parse_options(int argc, char** argv, Options& out) {
                                      "gauntlet2, gladiator1, hurricane1, "
                                      "spitfire1, beaufighter1, hurricane2c, spitfire5b, "
                                      "typhoon1b, spitfire9, mosquito6, tempest5, "
-                                     "p47d, f6f3, p51b, f4u1d, p51d or a2n\n");
+                                     "p47d, f6f3, p51b, f4u1d, p51d, a2n, ki10, a5m4, "
+                                     "ki27b, a6m2, ki43, ki44, ki45, ki61, a6m5, ki84 or n1k2\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--auto-target") == 0 && has_value) {

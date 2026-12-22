@@ -215,6 +215,19 @@ inline constexpr Rgb8 kPilotColour{98, 68, 42};
 // the Navy's Nakajima A2N3 biplane in silver with a black engine ring and struts and the red fin
 // and rudder of the safety finish, plain, with no national insignia.
 [[nodiscard]] std::vector<Block> a2n3_model();
+// The rest of Japan's fighters (design/japan.md, core/models_jp.inc), each from its own reference
+// drawing at 1.3 ft per u.
+[[nodiscard]] std::vector<Block> ki10_model();
+[[nodiscard]] std::vector<Block> a5m4_model();
+[[nodiscard]] std::vector<Block> ki27b_model();
+[[nodiscard]] std::vector<Block> a6m2_model();
+[[nodiscard]] std::vector<Block> ki43_model();
+[[nodiscard]] std::vector<Block> ki44_model();
+[[nodiscard]] std::vector<Block> ki45_model();
+[[nodiscard]] std::vector<Block> ki61_model();
+[[nodiscard]] std::vector<Block> a6m5_model();
+[[nodiscard]] std::vector<Block> ki84_model();
+[[nodiscard]] std::vector<Block> n1k2_model();
 
 // A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22, the
 // Hurricanes, the Bf 110C, the Ju 87D, the P-38F, the Beaufighter, the Typhoon, the Mosquito, the
@@ -229,7 +242,8 @@ inline constexpr Rgb8 kPilotColour{98, 68, 42};
                    id == ModelId::Hurricane || id == ModelId::Bf110 || id == ModelId::Ju87 ||
                    id == ModelId::P38 || id == ModelId::Beaufighter || id == ModelId::Hurricane2c ||
                    id == ModelId::Typhoon || id == ModelId::Mosquito || id == ModelId::Tempest5 ||
-                   id == ModelId::P47 || id == ModelId::Hellcat || id == ModelId::Corsair
+                   id == ModelId::P47 || id == ModelId::Hellcat || id == ModelId::Corsair ||
+                   id == ModelId::A6M2 || id == ModelId::Ki45
                ? 2
                : 1;
 }

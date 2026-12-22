@@ -103,7 +103,12 @@ bool factory_flaps(PlaneId plane) noexcept {
            plane == PlaneId::Fw190D9 || plane == PlaneId::Typhoon1b ||
            plane == PlaneId::Spitfire9 || plane == PlaneId::Mosquito6 ||
            plane == PlaneId::Tempest5 || plane == PlaneId::P47D || plane == PlaneId::F6F3 ||
-           plane == PlaneId::P51B || plane == PlaneId::F4U1D || plane == PlaneId::P51D;
+           plane == PlaneId::P51B || plane == PlaneId::F4U1D || plane == PlaneId::P51D ||
+           // Japan's, but its two biplanes (design/japan.md).
+           plane == PlaneId::A5M4 || plane == PlaneId::Ki27b || plane == PlaneId::A6M2 ||
+           plane == PlaneId::Ki43 || plane == PlaneId::Ki44 || plane == PlaneId::Ki45 ||
+           plane == PlaneId::Ki61 || plane == PlaneId::A6M5 || plane == PlaneId::Ki84 ||
+           plane == PlaneId::N1K2;
 }
 
 bool factory_armour(PlaneId plane) noexcept {

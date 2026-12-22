@@ -89,6 +89,7 @@ add_executable(wof_tests
   test_ground.cpp
   test_height_aid.cpp
   test_insignia.cpp
+  test_japan.cpp
   test_iso.cpp
   test_rng.cpp
   test_settings.cpp

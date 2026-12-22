@@ -25,7 +25,7 @@ struct Fighter {
     Line nation;
 };
 // The 36 fighters (design/aircraft_roster.md) and Japan's A2N3 (design/planes/a2n.md).
-constexpr std::array<Fighter, 37> kFighters{{
+constexpr std::array<Fighter, 48> kFighters{{
     {ModelId::P26, Line::Us},         {ModelId::P12, Line::Us},
     {ModelId::P36, Line::Us},         {ModelId::P40, Line::Us},
     {ModelId::P40E, Line::Us},        {ModelId::Wildcat, Line::Us},
@@ -44,7 +44,12 @@ constexpr std::array<Fighter, 37> kFighters{{
     {ModelId::Hurricane2c, Line::Uk}, {ModelId::Spitfire5b, Line::Uk},
     {ModelId::Typhoon, Line::Uk},     {ModelId::Spitfire9, Line::Uk},
     {ModelId::Mosquito, Line::Uk},    {ModelId::Tempest5, Line::Uk},
-    {ModelId::A2N, Line::Jp},
+    {ModelId::A2N, Line::Jp},         {ModelId::Ki10, Line::Jp},
+    {ModelId::A5M, Line::Jp},         {ModelId::Ki27, Line::Jp},
+    {ModelId::A6M2, Line::Jp},        {ModelId::Ki43, Line::Jp},
+    {ModelId::Ki44, Line::Jp},        {ModelId::Ki45, Line::Jp},
+    {ModelId::Ki61, Line::Jp},        {ModelId::A6M5, Line::Jp},
+    {ModelId::Ki84, Line::Jp},        {ModelId::N1K2, Line::Jp},
 }};
 // The bombers (out of the game for now) and the secret F-22: no insignia.
 constexpr std::array<ModelId, 7> kUnmarked{ModelId::B6,    ModelId::Do23,    ModelId::B10,
@@ -62,7 +67,7 @@ std::vector<Rgb8> palette(const Fighter& f) {
     case Line::De:
         return {kDeBlack, kDeWhite, kDeRed};
     case Line::Jp:
-        return {kJpRed};
+        return {kJpRed, kJpWhite};
     case Line::Uk:
         break;
     }
@@ -207,7 +212,7 @@ TEST_CASE("Every fighter's insignia are laid whole, as paint plates in its natio
             CHECK(has_colour(marks, colours[1]));
             break;
         case Line::Jp:
-            CHECK(has_colour(marks, kJpRed)); // one colour: the red disc, no border
+            CHECK(has_colour(marks, kJpRed)); // the red disc, with a white border on some
             break;
         }
         // The damage wireframe doesn't see them.
@@ -347,8 +352,12 @@ TEST_CASE("Where each nation's insignia go: the US layouts by year, Germany's si
         } else if (f.nation == Line::De) {
             CHECK((tops == 1 && unders == 1 && sides == 1 && fins == 1));
         } else if (f.nation == Line::Jp) {
-            // Both wings and both sides, none on the tail.
-            CHECK((tops == 1 && unders == 1 && sides == 1 && fins == 0 && !left_only));
+            // Both wings and both sides, none on the tail; the Army's Ki-10, Ki-27, Ki-43 and
+            // Ki-45 none on the fuselage either (design/japan.md).
+            const bool wings_only = id == ModelId::Ki10 || id == ModelId::Ki27 ||
+                                    id == ModelId::Ki43 || id == ModelId::Ki45;
+            CHECK((tops == 1 && unders == 1 && sides == (wings_only ? 0 : 1) && fins == 0 &&
+                   !left_only));
         } else if (id == ModelId::Mosquito) {
             CHECK((tops == 1 && unders == 0 && sides == 1 && fins == 1)); // not a day fighter
         } else if (id == ModelId::Gauntlet || id == ModelId::Gladiator) {

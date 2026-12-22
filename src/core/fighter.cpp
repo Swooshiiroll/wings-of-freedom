@@ -5190,6 +5190,8 @@ std::vector<Block> a2n3_model() {
     return m;
 }
 
+#include "core/models_jp.inc"
+
 namespace {
 
 // Each model as its function builds it.
@@ -5281,6 +5283,28 @@ std::vector<Block> built_model(ModelId id) {
         return p51d_model();
     case ModelId::A2N:
         return a2n3_model();
+    case ModelId::Ki10:
+        return ki10_model();
+    case ModelId::A5M:
+        return a5m4_model();
+    case ModelId::Ki27:
+        return ki27b_model();
+    case ModelId::A6M2:
+        return a6m2_model();
+    case ModelId::Ki43:
+        return ki43_model();
+    case ModelId::Ki44:
+        return ki44_model();
+    case ModelId::Ki45:
+        return ki45_model();
+    case ModelId::Ki61:
+        return ki61_model();
+    case ModelId::A6M5:
+        return a6m5_model();
+    case ModelId::Ki84:
+        return ki84_model();
+    case ModelId::N1K2:
+        return n1k2_model();
     case ModelId::P26:
         break;
     }
@@ -5303,7 +5327,21 @@ Rgb8 plain_spinner(ModelId id) {
     case ModelId::Gauntlet: // bare metal
     case ModelId::Gladiator:
     case ModelId::A2N: // a bare hub
+    case ModelId::Ki10:
+    case ModelId::A5M:
+    case ModelId::Ki27:
+    case ModelId::A6M2: // bare aluminium
+    case ModelId::Ki43:
+    case ModelId::A6M5:
         return kSilver;
+    case ModelId::Ki44: // the Army's dark brown propeller colour
+    case ModelId::Ki45:
+    case ModelId::Ki61:
+        return kJpPropBrown;
+    case ModelId::Ki84: // dark green (est.)
+        return Rgb8{83, 86, 64};
+    case ModelId::N1K2:
+        return kJpNavyGreen;
     case ModelId::P40:
     case ModelId::P40E:
     case ModelId::P38:

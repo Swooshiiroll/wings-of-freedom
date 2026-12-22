@@ -21,7 +21,7 @@ constexpr int kCell = 48;
 constexpr float kOrigin = 24.0f;
 // The single-engined fighters (the twins, the Bf 110C, P-38F, Beaufighter and Mosquito, have their
 // own tests, below).
-constexpr std::array<ModelId, 33> kFighterModels{
+constexpr std::array<ModelId, 43> kFighterModels{
     ModelId::P26, ModelId::He51, ModelId::P12, ModelId::Ar65, ModelId::P36, ModelId::Bf109,
     ModelId::Fury, ModelId::Gauntlet, ModelId::Gladiator, ModelId::Hurricane, ModelId::Spitfire,
     // Germany's of 1939-42 (#246).
@@ -43,7 +43,8 @@ constexpr std::array<ModelId, 33> kFighterModels{
     // The US fighters of 1943-45, the first batch (#247).
     ModelId::P47, ModelId::Hellcat, ModelId::P51B, ModelId::Corsair, ModelId::P51D,
     // Japan's first (design/planes/a2n.md).
-    ModelId::A2N};
+    ModelId::A2N, ModelId::Ki10, ModelId::A5M, ModelId::Ki27, ModelId::A6M2, ModelId::Ki43,
+    ModelId::Ki44, ModelId::Ki61, ModelId::A6M5, ModelId::Ki84, ModelId::N1K2};
 
 struct Centre {
     float x = 0.0f;
@@ -3750,7 +3751,7 @@ TEST_CASE("No fighter wears an ID mark: plain in its period finish, with its rea
         ModelId id;
         Nation nation;
     };
-    constexpr std::array<Fighter, 37> kFighters{{
+    constexpr std::array<Fighter, 48> kFighters{{
         {ModelId::P26, Nation::Us},         {ModelId::P12, Nation::Us},
         {ModelId::P36, Nation::Us},         {ModelId::P40, Nation::Us},
         {ModelId::P40E, Nation::Us},        {ModelId::Wildcat, Nation::Us},
@@ -3769,7 +3770,12 @@ TEST_CASE("No fighter wears an ID mark: plain in its period finish, with its rea
         {ModelId::Hurricane2c, Nation::Uk}, {ModelId::Spitfire5b, Nation::Uk},
         {ModelId::Typhoon, Nation::Uk},     {ModelId::Spitfire9, Nation::Uk},
         {ModelId::Mosquito, Nation::Uk},    {ModelId::Tempest5, Nation::Uk},
-        {ModelId::A2N, Nation::Jp},
+        {ModelId::A2N, Nation::Jp},         {ModelId::Ki10, Nation::Jp},
+        {ModelId::A5M, Nation::Jp},         {ModelId::Ki27, Nation::Jp},
+        {ModelId::A6M2, Nation::Jp},        {ModelId::Ki43, Nation::Jp},
+        {ModelId::Ki44, Nation::Jp},        {ModelId::Ki45, Nation::Jp},
+        {ModelId::Ki61, Nation::Jp},        {ModelId::A6M5, Nation::Jp},
+        {ModelId::Ki84, Nation::Jp},        {ModelId::N1K2, Nation::Jp},
     }};
     for (const Fighter& f : kFighters) {
         CAPTURE(static_cast<int>(f.id));
