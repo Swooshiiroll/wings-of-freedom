@@ -265,6 +265,8 @@ TEST_CASE("A snapshot crosses whole, and is cut to the player") {
                       [](const Round& rd) { return rd.born >= 60 && rd.owner != 1; }));
     CHECK(std::any_of(s.rounds.begin(), s.rounds.end(),
                       [](const Round& rd) { return rd.owner == 0; }));
+    CHECK(std::any_of(s.rounds.begin(), s.rounds.end(), // the P-12E's second gun (#408)
+                      [](const Round& rd) { return rd.gun == 1; }));
 
     Snapshot got;
     const std::vector<std::uint8_t> bytes = encode(s);
@@ -303,6 +305,8 @@ TEST_CASE("A snapshot crosses whole, and is cut to the player") {
         CHECK(got.rounds[i].owner == s.rounds[i].owner);
         CHECK(got.rounds[i].born == s.rounds[i].born);
         CHECK(got.rounds[i].tracer == s.rounds[i].tracer);
+        CHECK(got.rounds[i].gunner == s.rounds[i].gunner);
+        CHECK(got.rounds[i].gun == s.rounds[i].gun); // its gun slot, for its sound (#408)
         CHECK(std::abs(got.rounds[i].life_s - s.rounds[i].life_s) <= 0.001f);
     }
     MESSAGE("a snapshot of ", s.others.size(), " other planes and ", s.rounds.size(),
@@ -437,11 +441,17 @@ TEST_CASE("The battle's setup, a tick's events and the flak cross whole") {
     e.tick = 4242;
     e.events = {Event{EventKind::EnemyDown, 7, 1, 10.0f, 20.0f, 30.0f, 0.0f},
                 Event{EventKind::RoundHitPlane, 3, -2, 1.5f, 2.5f, 3.5f, 0.75f, 4},
+                Event{EventKind::RoundHitPlane, 2, 5, 1.0f, 2.0f, 3.0f, 0.5f, 1, 3},
                 Event{EventKind::GameOver}};
     TickEvents e2;
     REQUIRE(decode(encode(e), e2));
     CHECK(e2 == e);
+    CHECK(e2.events[2].gun == 3); // the shooter's gun slot, for the hit's sound (#408)
+    CHECK(e2.events[1].gun == -1);
     cut_and_padded_fail<TickEvents>(encode(e));
+    TickEvents slot = e; // a gun slot past the plane's four is refused
+    slot.events[2].gun = 4;
+    CHECK_FALSE(decode(encode(slot), e2));
 
     FlakField field;
     field.nation = Nation::Italy;

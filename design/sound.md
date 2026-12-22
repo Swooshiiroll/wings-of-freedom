@@ -122,7 +122,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   on voices, the intensity distances and hold time) are (start) values in the tuning file.
   - **Where:** `SoundParams` with `sound.*` keys, and `MusicParams` with `music.*` keys.
   - **Changing one:** bumps `kTuningFormat`.
-  - **The sound keys (#210, format 54; #407, formats 55, 56, 57 and 58):**
+  - **The sound keys (#210, format 54; #407, formats 55, 56, 57 and 58; #408, formats 60 and 61):**
 
     | Key | Start | What |
     |---|---|---|
@@ -134,7 +134,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.muffle_from` | 0.3 | Muffling starts at this share of cockpit damage or pilot wounds (the worse) |
     | `sound.muffle_depth` | 5 | At the worst, the low-pass is this many octaves below 20 kHz (625 Hz) |
     | `sound.pan_edge` | 0.8 | A sound at the screen's edge pans this share of the way to that side |
-    | `sound.voice_cap` | 32 | Effects playing at once; past it the quietest effect goes first |
+    | `sound.voice_cap` | 48 | Effects playing at once (32 until format 60: #408, Q11); past it the quietest as heard goes first, never a kept one (How the engine runs, The voice limit) |
     | `sound.music_voices` | 8 | The music's own voices, on top of `voice_cap`: effects never take them, and music past them drops its own quietest (owner, 2026-12-19) |
     | `sound.twin_detune` | 0.004 | A twin's second engine runs this share faster than its first, so the two beat (0 to 0.05; #407, owner 2026-12-19): 1.2 beats a second on a 300 Hz firing note at full throttle, slower as the throttle falls |
     | `sound.own_engine` | 0.4 | Your own engine in flight, the bed under the fight, heard at this gain (-8 dB; 0 to 2; #407) |
@@ -147,9 +147,21 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.sim_own_open_cockpit_hz` | 4500 | ... through an open cockpit: lighter still, its bark getting through (100 to 20000 Hz) |
     | `sound.engine_highcut` | 1 | Every engine's high-cut together (format 58, owner 2026-12-19; Engine high-cut): each engine recipe's `highcut` and each engine spec's `highcut` (#419, decided 50 and 52) times this. 2 is an octave brighter, 0.5 an octave duller (0.125 to 8; no cut goes past 20,000 Hz, so 8 is about as with none) |
     | `sound.engine_voices` | 8 | Other planes' engines heard at once, the nearest first, with your own on top (0 to 32; #407) |
+    | `sound.own_guns` | 0.4 | Your own guns in ARCADE, close and unmuffled: eight Brownings about 6 dB over your engine at full throttle (-8 dB; 1 until format 61; 0 to 2; #408, as all below: design/sound_guns.md, How loud your guns play) |
+    | `sound.sim_own_guns` | 0.63 | Your own guns in SIMULATION, through your cockpit as your engine is: eight Brownings about level with it (-4 dB; 1 until format 61; 0 to 2) |
+    | `sound.own_gunner` | 0.7 | Your own rear gunner, as a share of your guns' loudness in both, wherever that's set (-3 dB; 0 to 2) |
+    | `sound.gun_level_spread` | 0.5 | The share of the real level spread between guns that's kept: at 0.5 a 57 mm is 13 dB over a .303, not 26 (0 to 2) |
+    | `sound.gun_detune` | 0.02 | An entry's other barrels run up to this share faster or slower than its rate, so they churn (0 to 0.25) |
+    | `sound.gun_start_ms` | 25 | Each barrel's first shot comes up to this late, but the burst's first (0 to 500 ms) |
+    | `sound.gun_drive_db` | 9 | A gun voice is driven this hard into its limiter (est.; -24 to 24 dB) |
+    | `sound.gun_ceiling_db` | -3 | ... which holds it under this peak (est.; -24 to 0 dBFS) |
+    | `sound.gun_attack_ms` | 1 | ... its gain coming down over this look-ahead (est.; 0.02 to 5 ms) |
+    | `sound.gun_release_ms` | 40 | ... and back up over this (est.; 1 to 2000 ms) |
 
     The voice caps are read when the audio device opens: a change to them is heard after a
-    restart. The others apply at once.
+    restart. A change to `own_gunner` or a `gun_` key is heard once your guns' voice starts afresh,
+    2.5 s after their last shots (`gun_level_spread` builds the guns' tables again first). The
+    others apply at once.
 
 ### Engines in flight (#407)
 
@@ -239,9 +251,11 @@ fits, and never changes them.
     glides); nothing is started again, and nothing more is sent until something moves. A change on
     the Options page is sent at once: a network game's engines play on under the menu, so it's
     heard there; a singleplayer battle's are held, so it's heard as the battle resumes.
-  - **Coming with later phases** (owner, 2026-12-19, not built here): your own guns thump through
-    the airframe in SIMULATION (S2.2, #408), and more wind and cockpit noise, an open cockpit
-    letting in more wind than a closed canopy (S2.4, #410).
+  - **Your own guns too** (#408, S2.2): in SIMULATION each gun's cockpit mix, by where it sits,
+    thumps through the airframe and your cockpit as your engine does (`own_guns_heard`;
+    design/sound_guns.md, ARCADE and SIMULATION).
+  - **Coming with a later phase** (owner, 2026-12-19, not built here): more wind and cockpit noise,
+    an open cockpit letting in more wind than a closed canopy (S2.4, #410).
 - **Every other plane** (enemies, escorts, bombers, teammates, bots) plays its own engine's recipe
   by its own fit (a plane with no fit of its type, its type's as built):
   - panned by where the view draws it (`ViewXf::at`, `sound_pan`);
@@ -256,8 +270,8 @@ fits, and never changes them.
   25% louder (2 dB), so two at nearly the same distance don't trade a voice back and forth; one not
   yet heard starts only from 1/256 (-48 dB); equals go by body. From the camera, the plane it rides
   with is one of them (the loudest), as there's no bed on top. The 8 is a start value for the
-  owner's listening, not yet confirmed; the voice limit's final rule is #408's (below). Past
-  `sound.voice_cap` the mixer drops the quietest effect, as ever.
+  owner's listening, not yet confirmed. Past `sound.voice_cap` the mixer drops the quietest effect
+  as heard, never your own engine (#408; How the engine runs, The voice limit).
 - **Changes are sent** only when they've moved enough: the gain by 2%, the pan by 0.01, the pitch
   and rpm share by 0.1%, the tune at any change. Each frame costs a pass over the bodies (a
   distance each), a sort of those in range, and at most one command a heard plane.
@@ -274,9 +288,10 @@ fits, and never changes them.
   and co-op (each client hears its own world). The title, the hangar (the multiplayer Hangar too,
   its battle going on unheard) and the save slots have none. Tool modes open no device.
 - **Left for later** (owner, 2026-12-19):
-  - **S2.2 (#408), the voice limit once guns and hits arrive:** your bed is never cut; another
-    plane's engine may be cut in a crush, and comes back as soon as there's room (the main
-    thread can't see a mixer drop today, so it needs a way back).
+  - **S2.2 (#408), the voice limit's way back:** your bed is never cut, and the main thread hears
+    of every voice cut or refused (built: How the engine runs, The voice limit). Another plane's
+    engine cut in a crush stays silent until it's heard afresh; coming back as soon as there's
+    room is still to come (design/sound_guns.md, build plan C).
   - **S2.4 (#410), with the rest of engine damage:** damage muffling of what you hear (the worse
     of cockpit damage and pilot wounds, `sound.muffle_from`; engines aren't muffled by damage
     yet), in both Sound Modes, stacked on the cockpit's in SIMULATION (`stack_muffles` onto
@@ -395,7 +410,8 @@ others, 0 to 100 in steps of 10, default 100. Mute holds them like the other vol
     stall buffet (#410).
 - **A type with no sounds yet is greyed out.** Its row shows, dimmed with no arrows, and can't be
   changed until its phase lands; the hint says when it comes. Guns, Explosions and Wind & Cues
-  start greyed. Their values are still saved, at 100 by default.
+  started greyed; Guns came alive with #408's first step. Their values are still saved, at 100 by
+  default.
 - **The sound board follows them too,** so a sound there plays at the level the game will play
   it. Sounds with no type (the `test-*` sounds) follow Effects alone.
 - **Saved** as `engines_volume`, `guns_volume`, `explosions_volume` and `wind_cues_volume`.
@@ -420,7 +436,7 @@ every build has it.
     - **It follows the real cockpit:** an open cockpit lets the exhaust bark through, so it's
       lightly muffled; a closed canopy is duller.
   - **Your own guns thump** through the airframe: a deep thump and rattle rather than a sharp
-    report. This comes with S2.2's guns (#408).
+    report (#408, built; design/sound_guns.md, ARCADE and SIMULATION).
   - **More wind and cockpit noise,** rising with speed. This comes with S2.4's wind (#410).
   - **By the real cockpit:** an open cockpit muffles the outside less and lets more wind in than
     a closed canopy. That covers the P-26, P-12, He 51, Ar 65, Fury, Gauntlet and the rest
@@ -449,7 +465,9 @@ every build has it.
     Options > Audio's SOUND BOARD opens it over whatever shows, and Esc goes back to the Audio
     page as it was. A network game carries on under it.
   - **The list:** the sounds (a custom one marked `*`, one with mistakes in red), then the
-    tunes. Until M1 the music list says there are none yet.
+    tunes. Until M1 the music list says there are none yet. Then the GUNS rows (#408): every gun
+    type by its id, amber where it plays its calibre's generic spec, red with none
+    (design/sound_guns.md, Build plan: B as built).
   - **The picked sound:** its waveform (a one-shot's whole, a loop's preview), or a bad recipe's
     mistakes by line in its place, silent until it's fixed.
   - **Keys** (the menus' own: the arrows or W/A/S/D, Enter or Space, Esc; a pad's d-pad, A and B):
@@ -461,8 +479,9 @@ every build has it.
     | F | X | Fly it past: from the left to the right over 6 s, 750 u each way, 40 u from you at its closest, at 250 u/s, with its pan, distance falloff and Doppler (`core/sound_space`, `fly_by_heard`) |
     | M | Y | Muffle what plays (the low-pass at its worst, 625 Hz by default), gliding on and off (How the engine runs, What glides) |
     | Left / Right | d-pad | A loop's throttle, in tens of percent: its rpm share (`engine_share`): a recipe sounds as written at full throttle, a piston at a sixth of its pitch at idle, the jet at its `idle` share |
-    | Q / E | LB / RB | An engine recipe: play it as the previous or next plane and step that uses it, then back to as written (#407) |
-    | C | RT | As a plane: its Sound Mode for the preview, ARCADE (where it starts) or SIMULATION, gliding as in flight: Enter's level and F's cockpit (#407; nothing as written; LT does nothing) |
+    | Q / E | LB / RB | An engine recipe: play it as the previous or next plane and step that uses it, then back to as written (#407). A GUNS row: the planes and steps that fire it, then alone (#408) |
+    | C | RT | As a plane: its Sound Mode for the preview, ARCADE (where it starts) or SIMULATION, gliding as in flight: Enter's level and F's cockpit (#407; nothing as written). On a GUNS row, the gun's preview (#408) |
+    | G (held) | LT (held) | A GUNS row (#408): fire that gun while it's held, alone or as the plane picked with Q and E, as yours in flight; let go, its last shots ring out |
     | Esc | B | Back |
 
   - **As plane** (#407): an engine family's recipe plays as written (`AS WRITTEN, AT 3000 RPM`,
@@ -536,9 +555,9 @@ every build has it.
       of Effects, as the game plays it (the board and the game share one audio, so it's the same
       mixer doing it). The panel says which, under the volumes: `TYPE: ENGINES, VOLUME 80`, or
       `TYPE: NONE, EFFECTS ALONE` for a sound with no `kind` line (the `test-*` sounds).
-    - **The drafts are typed already:** `draft-gun-burst` is `kind guns` and `draft-explosion`
-      `kind explosions`, ready for when #408 and #409 take their rows out of grey. Until then
-      they play at 100.
+    - **The draft is typed already:** `draft-explosion` is `kind explosions`, ready for when #409
+      takes its row out of grey; until then it plays at 100. (`draft-gun-burst` went at #408's
+      build step B: the guns play from their own model, design/sound_guns.md.)
   - **The agents** only ever save it with `--sound-board --shot FILE.png`, which opens no audio
     device.
 - **`--sound-sheet DIR`:** renders every sound and tune, each as a WAV, a waveform and spectrum
@@ -748,6 +767,8 @@ voice sine                   # a turbo: rises faster than the crank
 | Engine sounds | `core/engine_sound.*` | Every plane and engine step's real engine, family, rated rpm, prop and engines (#407, `design/sound_engines.md`); its recipe's name, its rpm factor, its blade-pass and its `EngineTune` for a continuous voice (with the tuning's high-cut scale, `highcut_q16`); each plane's cockpit, open or closed (`cockpit_of`, Sound Mode). Reads the planes and fits, never changes them. (`wof-sound`) |
 | Engines in flight | `core/engine_listen.*` | Which planes' engines are heard and how (#407, Engines in flight): the listener, the bed, the heard planes, each one's `VoiceParams`, and the voices' starts, sets and stops as a plan. Pure. (`wof-sound`) |
 | Engine voices | `game/engine_sounds.*` | Plays the plan on `Audio`'s voices, one a heard plane; reads the engine recipes from the library (`wof-sound`) |
+| Guns | `core/gun_spec.*`, `core/gun_model.*`, `core/gun_voice.*` | The gun spec format, the model that builds each gun's shot tables, and the voice that fires a plane's guns from them, with its body and limiter (#408, design/sound_guns.md). Integer-only, pinned by golden hashes. (`wof-sound`) |
+| Guns in flight | `core/gun_listen.*`, `game/gun_sounds.*` | Your guns' rounds and how they're heard, as a plan (pure), and what plays it on `Audio`'s gun voice (#408). (`wof-sound`) |
 | Mixer | `core/mixer.*` | The voice pools, the effects and music buses, the volumes (squared, `volume_gain`) and the effects' type volumes (`Volume::Engines` to `WindCues`, `type_volume`, #407), the mute, the background fade and pausing the effects; the commands that drive it from the main thread (`MixerCommand`) and which may be thinned (`thin_commands`). Pure; `mix()` allocates nothing and takes no lock, as SDL's audio thread calls it. (`wof-sound`) |
 | Audio ring | `core/spsc_ring.hpp` | A fixed-size lock-free queue for one writer and one reader, the main thread's way to the audio thread and back. (`wof-sound`) |
 | Sound sheet | `core/sound_sheet.*` | `--sound-sheet`'s and `--ref-sheet`'s pure parts: a sound's WAV bytes, reading a WAV back (`read_wav`), its numbers, its pulse and its picture. (`wof-sound`) |
@@ -761,7 +782,8 @@ voice sine                   # a turbo: rises faster than the crank
 
 - **Two threads:** the main thread reads the recipes and sends commands; SDL's audio thread
   calls `Audio`'s callback, which runs the commands and mixes.
-- **The command ring:** play, start, change, stop, stop all, the volumes, the type volumes, the
+- **The command ring:** play, start (a sound, an engine model or a plane's guns), a gun voice's
+  rounds, change, stop, stop all, the volumes, the type volumes, the
   mute, the background, pausing and a new bank go from the main thread to the audio thread through
   a lock-free ring (`core/spsc_ring.hpp`, 2048 commands) of plain values (`MixerCommand`,
   `core/mixer.hpp`). If it's full, commands wait on the main thread, in order, and go next frame.
@@ -773,8 +795,9 @@ voice sine                   # a turbo: rises faster than the crank
   - the volumes, the type volumes, the mute, the background or the pause followed by a later one
     of its kind (the type volumes are their own kind, so the latest of each always goes through).
 
-  A start, a stop, stop all and a new bank are never dropped: a lost stop would leave a loop
-  playing for good, and a lost bank would never be freed.
+  A start of any kind (`Start`, `StartEngine`, `StartGuns`), a gun voice's rounds (`Fire`), a stop,
+  stop all and a new bank are never dropped: a lost stop would leave a loop playing for good, lost
+  rounds would be shots never heard, and a lost bank would never be freed.
 - **What glides, so nothing clicks** (`core/mixer.hpp`):
   - a voice's gain and pan: 256 samples (5.3 ms);
   - the muffle's cutoff: 256 samples, evenly in octaves. Coming on, it sweeps down from open
@@ -797,15 +820,25 @@ voice sine                   # a turbo: rises faster than the crank
   changed with `set` and given back with `stop`; one-shots played with `play` need none.
 - **The music's own voices** (`sound.music_voices`, on top of `sound.voice_cap`): effects never
   take them. With every voice of a bus busy, that bus's quietest goes first.
+- **The voice limit** (#408; design/sound_guns.md, The voice limit): when every effects voice is
+  busy and one more starts,
+  - **the quietest as heard goes:** each voice's own gain times its type's volume (Effects and
+    Master are left out, as they turn every effect down alike). So one of a type at 0 goes first
+    of all, then one already fading out, then the quietest; of equals, the oldest;
+  - **a kept voice never goes** (`PlayOptions::keep`): your own engine and your guns, and your hit
+    stream when it comes; at most three at once, so there's always room for the rest;
+  - **a new one quieter than all of them is refused,** unless it's to be kept itself;
+  - **the main thread is told:** a notice of each voice dropped or refused comes back on a third
+    ring (`Audio::ended`), and whoever held it lets it go. Your engine starts again at once, your
+    guns with their next rounds, another plane's engine once it's heard afresh.
 - **The type volumes** (#407, Type volumes): a voice keeps its type from its start
   (`PlayOptions::kind`, which `Audio` sets from the recipe's `kind` line; the music's voices have
   none). The mixer adds each effect into its type's own sum (those that pause and those that don't
   apart, as before), and once a frame scales each type's sum by that type's volume, then all the
   effects by Effects, then everything by Master: Master x Effects x type, each squared. A sound of
   no type skips the type step, and at 100 a type's sum passes unchanged. The pause fade is
-  rounded once for each type, so while effects of two or more types fade it can differ from the
-  single sum by 1 in the last bit for each extra type.
-  The voice cap and the quietest-first drop go by a voice's own gain, not its type volume.
+  applied once, to the sum of every type's pausing effects already at their volumes (#408, The
+  pause fade), so with every type at 100 it's the single sum exactly, however many types fade.
 - **Pausing the effects** (`Audio::pause_effects`): the effects that pause fade out over 256
   samples and hold their place, started ones too, and resume from it, fading back in. The music,
   and the effects that don't pause (the sound board's), play on. A held voice that's stopped is

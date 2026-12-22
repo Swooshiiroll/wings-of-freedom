@@ -32,6 +32,17 @@ my @zones = qw(PILOT ENGINE WINGS TAIL FUSELAGE TANKS);
 my %zone = map { $zones[$_] => $_ } 0 .. $#zones;
 my $first_zone_part = 10;
 my %calibre = map { $_ => 1 } qw(Rifle Heavy Cannon20 Cannon40 Cannon23 Cannon30 Cannon30L Cannon37 Cannon57);
+# A gun's id (design/sound_guns.md, The gun types) and its GunType.
+my %gun_type = (
+    'browning-303' => 'Browning303', 'vickers-303' => 'Vickers303', 'lewis-303' => 'Lewis303',
+    'vickers-k'    => 'VickersK',    'browning-30' => 'Browning30', 'browning-50' => 'Browning50',
+    'mg17'         => 'Mg17',        'mg15'        => 'Mg15',       'mg81'        => 'Mg81',
+    'mg131'        => 'Mg131',       'mg-ff'       => 'MgFf',       'mg151-20'    => 'Mg151_20',
+    'hispano-ii'   => 'HispanoII',   'hispano-v'   => 'HispanoV',   'an-m2-20'    => 'AnM2_20',
+    'madsen-23'    => 'Madsen23',    'mk108'       => 'Mk108',      'mk101'       => 'Mk101',
+    'bk37'         => 'Bk37',        'vickers-s'   => 'VickersS',   'molins-57'   => 'Molins57',
+    'm61a2'        => 'M61a2',
+);
 
 sub cq {
     my $s = shift;
@@ -205,19 +216,22 @@ for my $p (@planes) {
                 $first = scalar @guns;
                 for my $e (split /\s*;\s*/, $v[0]) {
                     my @w = split /\s+/, $e;
-                    my ($cal, $rpm, $rounds, $side) = splice @w, 0, 4;
+                    my ($cal, $rpm, $rounds, $side, $gun) = splice @w, 0, 5;
                     die "$figures: $key: calibre $cal\n" unless $calibre{$cal};
-                    my ($barrels, $tracer) = (1, 'false');
+                    die "$figures: $key: gun " . ($gun // '(none)') . "\n"
+                        unless defined $gun && $gun_type{$gun};
+                    my ($barrels, $tracer, $sync) = (1, 'false', 'false');
                     for (@w) {
                         if (/^x(\d+)$/) { $barrels = $1; }
                         elsif ($_ eq 'tracer') { $tracer = 'true'; }
+                        elsif ($_ eq 'sync') { $sync = 'true'; }
                         else { die "$figures: $key: $_\n"; }
                     }
                     my @sides = ($side =~ /^\x{b1}(.*)$/) ? ("-$1", $1) : ($side);
                     for my $s (@sides) {
                         $s = "0" if $s eq '-0';
                         push @guns, "    {Calibre::$cal, " . fl($rpm) . ", $rounds, " . fl($s)
-                            . ", $barrels, $tracer},";
+                            . ", $barrels, $tracer, GunType::$gun_type{$gun}, $sync},";
                     }
                 }
                 $count = scalar(@guns) - $first;

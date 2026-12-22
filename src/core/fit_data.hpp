@@ -68,6 +68,8 @@ struct FitGun {
     float side_u = 0.0f;
     int barrels = 1;
     bool tracer = false;
+    GunType type = GunType::Browning303; // the sound's (#408): the real gun
+    bool synced = false;                 // and whether it fired through the propeller
 };
 
 // One step of a researched ladder. A figure of 0 (and a share of 1) leaves the plane's own.

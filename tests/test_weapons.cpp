@@ -394,6 +394,87 @@ TEST_CASE("A plane's own rounds never hit it, but they hit other planes") {
     CHECK(hit.who == 1);
     CHECK(hit.by == 0);
     CHECK((hit.damage == doctest::Approx(1.0f) || hit.damage == doctest::Approx(2.5f)));
+    // The hit names the gun it came from, for its sound (#408): the .30 is slot 0, the .50 slot 1.
+    CHECK(hit.gun == (hit.damage == doctest::Approx(1.0f) ? 0 : 1));
+}
+
+TEST_CASE("Each round carries the gun slot it came from, for its sound (#408)") {
+    const Rules r = fifty_rules();
+    World w = one_plane(r);
+    run(w, fire(true), 1, r);
+    REQUIRE(w.rounds.size() == 2u);
+    CHECK(w.rounds[0].gun == 0); // the .30
+    CHECK(w.rounds[1].gun == 1); // the .50
+    run(w, fire(true), 30, r);
+    for (const Round& round : w.rounds) {
+        CHECK(round.gun == (round.damage == doctest::Approx(1.0f) ? 0 : 1));
+    }
+}
+
+TEST_CASE("Every stock and fitted gun names a real gun, for its sound (#408)") {
+    // The guns' sound ids (design/sound_guns.md, The gun types), one each.
+    std::vector<std::string> ids;
+    for (int t = 0; t < kGunTypes; ++t) {
+        const std::string id = gun_type_id(static_cast<GunType>(t));
+        CHECK(id != "?");
+        CHECK(std::find(ids.begin(), ids.end(), id) == ids.end());
+        ids.push_back(id);
+    }
+    CHECK(std::string(gun_type_id(GunType::Browning303)) == "browning-303");
+    CHECK(std::string(gun_type_id(GunType::Mg151_20)) == "mg151-20");
+    CHECK(std::string(gun_type_id(GunType::M61a2)) == "m61a2");
+    // Spot checks against the spec's Who carries which.
+    const PlaneType& p26 = plane_type(PlaneId::P26A);
+    CHECK(p26.guns[0].type == GunType::Browning30);
+    CHECK(p26.guns[0].synced); // through the propeller
+    const PlaneType& spit = plane_type(PlaneId::Spitfire1);
+    CHECK(spit.guns[0].type == GunType::Browning303);
+    CHECK_FALSE(spit.guns[0].synced); // in the wings
+    const PlaneType& gladiator = plane_type(PlaneId::Gladiator1);
+    CHECK(gladiator.guns[0].type == GunType::Vickers303);
+    CHECK(gladiator.guns[2].type == GunType::Lewis303);
+    const PlaneType& he111 = plane_type(PlaneId::He111B2);
+    CHECK(he111.guns[1].type == GunType::Mg15); // a gunner's
+    CHECK(plane_type(PlaneId::F22A).guns[0].type == GunType::M61a2);
+    // A gun's type matches its calibre: rifle-calibre guns fire Rifle rounds, and so on.
+    const auto calibre_of = [](GunType t) {
+        switch (t) {
+        case GunType::Browning50:
+        case GunType::Mg131:
+            return Calibre::Heavy;
+        case GunType::MgFf:
+        case GunType::Mg151_20:
+        case GunType::HispanoII:
+        case GunType::HispanoV:
+        case GunType::AnM2_20:
+        case GunType::M61a2:
+            return Calibre::Cannon20;
+        case GunType::Madsen23:
+            return Calibre::Cannon23;
+        case GunType::Mk108:
+            return Calibre::Cannon30;
+        case GunType::Mk101:
+            return Calibre::Cannon30L;
+        case GunType::Bk37:
+            return Calibre::Cannon37;
+        case GunType::VickersS:
+            return Calibre::Cannon40;
+        case GunType::Molins57:
+            return Calibre::Cannon57;
+        default:
+            return Calibre::Rifle;
+        }
+    };
+    for (int p = 0; p < kPlaneTypes; ++p) {
+        const PlaneType& t = plane_type(static_cast<PlaneId>(p));
+        for (int g = 0; g < t.gun_count; ++g) {
+            const GunSpec& s = t.guns[static_cast<std::size_t>(g)];
+            CAPTURE(t.id);
+            CAPTURE(g);
+            CHECK(calibre_of(s.type) == s.calibre);
+            CHECK((!s.synced || s.mount == Mount::Fixed)); // only a pilot's gun is synchronised
+        }
+    }
 }
 
 TEST_CASE("Rounds that reach the ground make impacts, and strafe ground targets near them") {

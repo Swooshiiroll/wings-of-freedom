@@ -331,7 +331,9 @@ TEST_CASE("Each type volume scales only its own type's effects; the music has no
         all.play(quiet.data(), n, at(1.0f, -1.0f), of_kind(kind));
     }
     std::vector<std::int16_t> out = mix(all, kRampFrames + 10);
-    CHECK(left(out, kRampFrames + 5) == 4999 + 1249 + 0 + 49 + 4999); // none's 4999 first
+    // None's 4999 first; the four types' summed before their one rounding (#408, The pause fade),
+    // so a sample over their four roundings.
+    CHECK(left(out, kRampFrames + 5) == 4999 + 1249 + 0 + 49 + 4999 + 1);
 
     // The music has no types: a note given one plays at the music's volume alone.
     Mixer tunes(4, 4);
@@ -906,20 +908,36 @@ TEST_CASE("Thinning waiting commands drops plays and stale settings, never a sta
     CHECK(types[1].values[0] == 0);
     CHECK(types[2].kind == Kind::Mute);
 
-    // However many wait, a start (an engine model's too, #419), a stop, stop all and a bank all
-    // stay, in order.
+    // However many wait, a start (an engine model's, #419, and a plane's guns', #408, too), a gun
+    // voice's rounds (each frame's are new ones: one dropped would be shots never heard), a stop,
+    // stop all and a bank all stay, in order.
+    const std::array<Kind, 7> kept{Kind::Start, Kind::StartEngine, Kind::StartGuns, Kind::Fire,
+                                   Kind::Stop,  Kind::StopAll,     Kind::Bank};
     std::vector<MixerCommand> keepers;
     for (int i = 0; i < 10000; ++i) {
-        keepers.push_back(cmd(i % 5 == 0   ? Kind::Start
-                              : i % 5 == 1 ? Kind::Stop
-                              : i % 5 == 2 ? Kind::StopAll
-                              : i % 5 == 3 ? Kind::StartEngine
-                                           : Kind::Bank,
-                              static_cast<std::uint16_t>(i % 256), i));
+        keepers.push_back(cmd(kept[static_cast<std::size_t>(i) % kept.size()],
+                              static_cast<std::uint16_t>(i % 4), i));
     }
     thin_commands(keepers);
     REQUIRE(keepers.size() == 10000);
-    CHECK(keepers[9999].values[0] == 9999);
+    for (int i = 0; i < 10000; ++i) {
+        const MixerCommand& c = keepers[static_cast<std::size_t>(i)];
+        REQUIRE(c.kind == kept[static_cast<std::size_t>(i) % kept.size()]);
+        REQUIRE(c.values[0] == i);
+    }
+    // A gun voice's settings still thin round its rounds: only the latest stays.
+    std::vector<MixerCommand> guns{
+        cmd(Kind::StartGuns, 7, 1), cmd(Kind::Fire, 7, 2), cmd(Kind::Set, 7, 3),
+        cmd(Kind::Fire, 7, 4),      cmd(Kind::Set, 7, 5),  cmd(Kind::Fire, 7, 6),
+    };
+    thin_commands(guns);
+    REQUIRE(guns.size() == 5);
+    CHECK(guns[0].kind == Kind::StartGuns);
+    CHECK(guns[1].values[0] == 2);
+    CHECK(guns[2].values[0] == 4);
+    CHECK(guns[3].kind == Kind::Set);
+    CHECK(guns[3].values[0] == 5);
+    CHECK(guns[4].values[0] == 6);
     std::vector<MixerCommand> none;
     thin_commands(none);
     CHECK(none.empty());
@@ -1095,4 +1113,197 @@ TEST_CASE("An engine-model voice that can't have a voice ends nothing: one fadin
     CHECK(next.valid());
     CHECK_FALSE(m.playing(ids[5]));
     CHECK(m.engines_playing() == kEngineModelVoices);
+}
+
+namespace {
+
+// An effect kept (#408, The voice limit).
+PlayOptions kept_effect() {
+    PlayOptions how;
+    how.keep = true;
+    return how;
+}
+
+// A gun table one sample long, `value` in every mix: each shot a single click.
+GunTables gun_click(std::int16_t value = 1000) {
+    GunTables t;
+    t.rpm = 1200;
+    t.length = 1;
+    t.variants = 1;
+    t.samples.assign(kGunMixes, value);
+    return t;
+}
+
+} // namespace
+
+TEST_CASE("A kept voice is never dropped for another; at most three are kept; with every voice "
+          "kept a new one is refused") {
+    const std::vector<std::int16_t> dc(48000, 1000);
+    const auto n = static_cast<int>(dc.size());
+    Mixer m(3, 1);
+    const VoiceId bed = m.play(dc.data(), n, at(0.1f), kept_effect());
+    CHECK(m.kept(bed));
+    const VoiceId a = m.play(dc.data(), n, at(0.5f));
+    const VoiceId b = m.play(dc.data(), n, at(0.6f));
+    CHECK_FALSE(m.kept(a));
+    CHECK_FALSE(m.take_dropped().valid()); // none ended for those
+    // Full: the quietest that isn't kept goes, and is told.
+    const VoiceId c = m.play(dc.data(), n, at(0.9f));
+    CHECK(c.valid());
+    CHECK(m.playing(bed));
+    CHECK_FALSE(m.playing(a));
+    CHECK(m.take_dropped() == a);
+    CHECK_FALSE(m.take_dropped().valid()); // told once
+    // A kept newcomer starts even quieter than every voice playing.
+    const VoiceId guns = m.play(dc.data(), n, at(0.05f), kept_effect());
+    CHECK(guns.valid());
+    CHECK(m.kept(guns));
+    CHECK(m.take_dropped() == b);
+    // An unkept quieter one is refused, as ever, and ends nothing.
+    CHECK_FALSE(m.play(dc.data(), n, at(0.01f)).valid());
+    CHECK_FALSE(m.take_dropped().valid());
+
+    // At most kMaxKept at once: a fourth asked for isn't kept.
+    Mixer many(6, 1);
+    for (int k = 0; k < kMaxKept; ++k) {
+        CHECK(many.kept(many.play(dc.data(), n, at(0.5f), kept_effect())));
+    }
+    const VoiceId fourth = many.play(dc.data(), n, at(0.5f), kept_effect());
+    CHECK(fourth.valid());
+    CHECK_FALSE(many.kept(fourth));
+
+    // Every voice kept (a cap under kMaxKept + 1): nothing more starts.
+    Mixer small(2, 1);
+    const VoiceId x = small.play(dc.data(), n, at(0.2f), kept_effect());
+    const VoiceId y = small.play(dc.data(), n, at(0.2f), kept_effect());
+    CHECK_FALSE(small.play(dc.data(), n, at(2.0f)).valid());
+    CHECK_FALSE(small.play(dc.data(), n, at(2.0f), kept_effect()).valid());
+    CHECK(small.playing(x));
+    CHECK(small.playing(y));
+    // A kept voice stopped is let go like any other: it fades, and the next can take it.
+    small.stop(x);
+    CHECK(small.play(dc.data(), n, at(0.5f)).valid());
+    CHECK_FALSE(small.playing(x));
+}
+
+TEST_CASE("The drop order is by heard gain: a voice's gain times its type's volume, so a type at 0 "
+          "goes first") {
+    const std::vector<std::int16_t> dc(48000, 1000);
+    const auto n = static_cast<int>(dc.size());
+    Mixer m(2, 1);
+    const VoiceId engine = m.play(dc.data(), n, at(1.0f), of_kind(SoundKind::Engines));
+    const VoiceId gun = m.play(dc.data(), n, at(0.2f), of_kind(SoundKind::Guns));
+    // At full, the quieter goes.
+    Mixer same(2, 1);
+    const VoiceId e2 = same.play(dc.data(), n, at(1.0f), of_kind(SoundKind::Engines));
+    const VoiceId g2 = same.play(dc.data(), n, at(0.2f), of_kind(SoundKind::Guns));
+    CHECK(same.play(dc.data(), n, at(0.5f)).valid());
+    CHECK(same.playing(e2));
+    CHECK_FALSE(same.playing(g2));
+    // The engines at 0: theirs is heard at nothing, and goes first.
+    m.set_volume(Volume::Engines, 0);
+    CHECK(m.play(dc.data(), n, at(0.5f)).valid());
+    CHECK_FALSE(m.playing(engine));
+    CHECK(m.playing(gun));
+    CHECK(m.take_dropped() == engine);
+    // A newcomer of a type at 0 is heard at nothing: refused while every voice is louder.
+    m.set_volume(Volume::Explosions, 0);
+    CHECK_FALSE(m.play(dc.data(), n, at(2.0f), of_kind(SoundKind::Explosions)).valid());
+    // The type at half (a quarter's gain): a 0.2 gun is heard at 0.05.
+    Mixer half(2, 1);
+    half.set_volume(Volume::Guns, 50);
+    const VoiceId g3 = half.play(dc.data(), n, at(0.8f), of_kind(SoundKind::Guns));
+    const VoiceId h = half.play(dc.data(), n, at(0.3f));
+    CHECK(half.play(dc.data(), n, at(0.25f)).valid());
+    CHECK_FALSE(half.playing(g3)); // 0.8 x 0.25 = 0.2: the quietest as heard
+    CHECK(half.playing(h));
+    // A type at 0 is the first to go, before an older voice still heard fading out; that one goes
+    // next, before any still playing.
+    Mixer both(3, 1);
+    const VoiceId fading = both.play(dc.data(), n, at(1.0f));
+    const VoiceId muted = both.play(dc.data(), n, at(1.0f), of_kind(SoundKind::Engines));
+    const VoiceId quiet = both.play(dc.data(), n, at(0.1f));
+    both.set_volume(Volume::Engines, 0);
+    both.stop(fading);
+    CHECK(both.play(dc.data(), n, at(0.5f)).valid());
+    CHECK(both.playing(fading));
+    CHECK_FALSE(both.playing(muted));
+    CHECK(both.take_dropped() == muted);
+    CHECK(both.play(dc.data(), n, at(0.5f)).valid());
+    CHECK_FALSE(both.playing(fading));
+    CHECK_FALSE(both.take_dropped().valid()); // it had been let go already
+    CHECK(both.playing(quiet));
+}
+
+TEST_CASE("The pause fade applies the share once: at 100 and every type at 100 the mix is the "
+          "single sum, exactly") {
+    // Odd levels in every kind, so any per-type rounding would show.
+    std::vector<std::int16_t> a(4800);
+    std::vector<std::int16_t> b(4800);
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        a[i] = static_cast<std::int16_t>((i * 7919u) % 20011u) - 10005;
+        b[i] = static_cast<std::int16_t>((i * 104729u) % 13007u) - 6503;
+    }
+    Mixer typed(8, 4);
+    Mixer plain(8, 4);
+    PlayOptions free_engine = of_kind(SoundKind::Engines, false);
+    typed.play(a.data(), 4800, at(0.731f, -0.3f), of_kind(SoundKind::Engines));
+    typed.play(b.data(), 4800, at(0.577f, 0.6f), of_kind(SoundKind::Guns));
+    typed.play(a.data(), 4800, at(0.333f, 0.1f), of_kind(SoundKind::WindCues));
+    typed.play(b.data(), 4800, at(0.9f, -0.8f), free_engine);
+    plain.play(a.data(), 4800, at(0.731f, -0.3f));
+    plain.play(b.data(), 4800, at(0.577f, 0.6f));
+    plain.play(a.data(), 4800, at(0.333f, 0.1f));
+    PlayOptions free_plain;
+    free_plain.pauses = false;
+    plain.play(b.data(), 4800, at(0.9f, -0.8f), free_plain);
+    CHECK(mix(typed, 4800) == mix(plain, 4800));
+}
+
+TEST_CASE("A gun voice fires the rounds it's given; stopped, its shots ring out and it's gone; the "
+          "pool's last free voice") {
+    const GunTables t = gun_click();
+    std::array<GunSlotPlay, kMaxGunSlots> slots{{{&t, GunMix::Close, 1200, 1}}};
+    GunSoundParams p;
+    p.body = false;
+    Mixer m(48, 4);
+    const VoiceId id = m.play_guns(slots, 1, {3}, p, at(1.0f), of_kind(SoundKind::Guns));
+    REQUIRE(id.valid());
+    CHECK(m.guns_playing() == 1);
+    REQUIRE(m.gun_voice(id) != nullptr);
+    CHECK(m.gun_voice(id)->stats().rounds == 0);
+    mix(m, 2400);
+    CHECK(m.gun_voice(id)->stats().shots == 0); // nothing until its rounds
+    m.fire(id, {3});
+    std::vector<std::int16_t> out = mix(m, kSampleRate / 2);
+    CHECK(m.gun_voice(id)->stats().shots == 3);
+    CHECK(std::any_of(out.begin(), out.end(), [](std::int16_t v) { return v != 0; }));
+    // Stopped: no more shots, even given rounds; gone once rung out.
+    m.fire(id, {2});
+    m.stop(id);
+    m.fire(id, {5});
+    CHECK(m.playing(id));
+    mix(m, kSampleRate / 2);
+    CHECK_FALSE(m.playing(id));
+    CHECK(m.guns_playing() == 0);
+    // Only a gun voice takes rounds.
+    const std::vector<std::int16_t> dc(48000, 1000);
+    const VoiceId other = m.play(dc.data(), 48000, at(1.0f));
+    m.fire(other, {1});
+    CHECK(m.gun_voice(other) == nullptr);
+
+    // The pool: kGunVoices at once; full, one ringing out gives its own up, else none starts.
+    Mixer pool(64, 4);
+    std::vector<VoiceId> ids;
+    for (int k = 0; k < kGunVoices; ++k) {
+        ids.push_back(pool.play_guns(slots, 1, {static_cast<std::uint32_t>(k + 1)}, p, at(1.0f)));
+        CHECK(ids.back().valid());
+    }
+    CHECK(pool.guns_playing() == kGunVoices);
+    CHECK_FALSE(pool.play_guns(slots, 1, {99}, p, at(1.0f)).valid());
+    pool.stop(ids[5]);
+    const VoiceId next = pool.play_guns(slots, 1, {99}, p, at(1.0f));
+    CHECK(next.valid());
+    CHECK_FALSE(pool.playing(ids[5]));
+    CHECK(pool.guns_playing() == kGunVoices);
 }

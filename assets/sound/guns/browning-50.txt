@@ -1,0 +1,14 @@
+gun 1
+# The .50 Browning AN/M2 (#408; design/sound_guns.md, The guns in the game): the US fighters' gun,
+# six or eight in the wings at 800 rounds a minute, 600 synchronised, 850 in the P-38's nose. A
+# pounding chug, each shot clear at 13 a second; six or eight make a deep, ripping roar.
+name .50 BROWNING AN/M2
+calibre heavy
+# 43.3 g at 880 m/s (S2, S14): 16.8 kJ.
+energy 16.8
+# Short recoil, a closed bolt, its long heavy bolt (S2).
+action closed-bolt
+# G&W (S14): its ring at 1,680 Hz.
+weight 29
+# 1.3 x its bullet's momentum (43.3 g x 880 m/s).
+impulse 50

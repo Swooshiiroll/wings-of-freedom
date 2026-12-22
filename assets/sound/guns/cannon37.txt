@@ -1,0 +1,6 @@
+gun 1
+# The 37 mm cannon's generic spec (#408; design/sound_guns.md, The gun spec files):
+# a gun type of this calibre with no spec of its own, or one with mistakes, plays this, so it
+# always sounds. The BK 3,7's.
+like bk37
+name 37 MM CANNON

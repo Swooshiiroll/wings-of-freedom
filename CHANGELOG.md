@@ -5,6 +5,39 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Sound S2.2, guns, step 0: the guns' data for their sound** (#408, design/sound_guns.md, The
+  events). Every stock and fitted gun names its real gun (`GunType`, 22 of them, from the
+  Browning .303 to the M61A2; `gun_type_id` gives each sound's id) and whether it fires through
+  the propeller (`synced`); `design/fit_figures.md`'s gun entries name both and
+  `tools/fit-data/gen.pl` writes them. Each round carries the gun slot it came from
+  (`Round::gun`, 0 for flak) and a round's hit on a plane names it (`Event::gun`), so a hit and a
+  near miss know their calibre on a client too. Nothing in the simulation reads them. Network
+  protocol 14 (both are in the snapshot and the events). Options > Audio's Guns row is live.
+  **Step A, the gun model:** each gun is built from its real figures (muzzle energy, weight,
+  action), as integer-only tables per gun type and rate (`core/gun_model`, pinned by golden
+  hashes on MSVC and clang): a muzzle report whose pitch falls and length grows with the cube
+  root of its energy, its action's cycle (bolt, feed, slam) with a receiver ring, and the thump
+  into the airframe, in five mixes (close, cowl, wing, gunner, outside). The gun voice plays
+  a plane's guns at exactly the game's rate, its barrels slightly apart. Specs in
+  `assets/sound/guns/` (`core/gun_spec`, mistakes by line) for the Browning .303, MG 17,
+  .50 Browning, MG 151/20 and Hispano II; `--sound-sheet` renders them and five planes' fits.
+  Each shot is thump-led: a heavy thud with its crack 2 dB over it (the owner's pick by ear).
+  **Step B, your guns in flight:** `game/gun_sounds` plays your plane's shots as the simulation
+  fires them (each `GunState::fired` difference, by `core/gun_listen`), in ARCADE unmuffled and in
+  SIMULATION through your cockpit, your own gunner from behind; no guns at a Guns volume of 0. One
+  voice a firing plane (`core/gun_voice`: 24 playheads, the shared body) goes through its own
+  look-ahead limiter, integer-only, so its peaks never pass -3 dBFS. Eight Brownings then play
+  about 6 dB over your engine in ARCADE (`sound.own_guns` 0.4; the owner's pick by ear after
+  v0.1.2-pre.8, at 14 dB) and about level with it in SIMULATION (`sim_own_guns` 0.63), your gunner
+  at a share of your guns (`own_gunner` 0.7). The mixer keeps your engine and your guns when it's
+  full, drops the quietest as heard (a type at volume 0 first) and tells what it dropped; its cap
+  is 48. The pause fade applies one share to the types' sum. Specs for the other 17 guns, and a
+  generic one for each calibre (`assets/sound/guns/`), with a test that every gun a plane or fit
+  carries has its own. The sound board's GUNS rows fire any gun, or any plane's fit, while G (a pad's LT) is held;
+  `--sound-sheet` renders all 22 guns and every fighter's fits. `draft-gun-burst` is gone. Tuning
+  format 61 (`sound.own_guns`, `sim_own_guns`, `own_gunner`, `gun_level_spread`, `gun_detune`,
+  `gun_start_ms`, `gun_drive_db`, `gun_ceiling_db`, `gun_attack_ms`, `gun_release_ms`). Other
+  planes' guns, hits and near misses come next.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

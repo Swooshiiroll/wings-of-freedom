@@ -728,6 +728,128 @@ SoundNumbers sound_numbers(const std::vector<std::int16_t>& samples) {
     return n;
 }
 
+double band_share_db(const std::vector<std::int16_t>& s, double lo_hz, double hi_hz) {
+    const std::vector<double> p = average_power(s);
+    double total = 0.0;
+    double band = 0.0;
+    for (std::size_t k = 0; k < p.size(); ++k) {
+        const double f = bin_hz(static_cast<double>(k), kSpectrumN);
+        if (f >= kLowHz) {
+            total += p[k];
+            band += f >= lo_hz && f < hi_hz ? p[k] : 0.0;
+        }
+    }
+    return total > 0.0 && band > 0.0 ? 10.0 * std::log10(band / total) : kSilentDb;
+}
+
+double shot_centre_hz(const std::vector<std::int16_t>& s, std::size_t at) {
+    // The shot's start 5 ms before the frame's middle, where the window is near 1 for its first
+    // 10 ms (a frame starting at the sound's start would weigh its front at nearly nothing).
+    constexpr auto kBefore = static_cast<std::ptrdiff_t>(kSpectrumN / 2 - kSampleRate / 200);
+    const std::vector<double> p =
+        frame_power(s, static_cast<std::ptrdiff_t>(at) - kBefore, kSpectrumN);
+    double total = 0.0;
+    double weighted = 0.0;
+    for (std::size_t k = 0; k < p.size(); ++k) {
+        const double f = bin_hz(static_cast<double>(k), kSpectrumN);
+        if (f >= kLowHz) {
+            total += p[k];
+            weighted += p[k] * f;
+        }
+    }
+    return total > 0.0 ? weighted / total : 0.0;
+}
+
+double shot_rate_hz(const std::vector<std::int16_t>& s, double lo_hz, double hi_hz) {
+    constexpr std::size_t kStep = kSampleRate / 2000; // half a millisecond
+    const std::size_t n = s.size() / kStep;
+    if (n < 16 || lo_hz <= 0.0 || hi_hz <= lo_hz) {
+        return 0.0;
+    }
+    std::vector<double> env(n);
+    double mean = 0.0;
+    for (std::size_t k = 0; k < n; ++k) {
+        double sum = 0.0;
+        for (std::size_t i = k * kStep; i < (k + 1) * kStep; ++i) {
+            sum += static_cast<double>(s[i]) * s[i];
+        }
+        env[k] = std::sqrt(sum / static_cast<double>(kStep));
+        mean += env[k];
+    }
+    mean /= static_cast<double>(n);
+    for (double& e : env) {
+        e -= mean;
+    }
+    const double per_s = kRate / static_cast<double>(kStep);
+    const std::size_t most = n / 2;
+    const auto lag_lo = std::max<std::size_t>(2, static_cast<std::size_t>(per_s / hi_hz));
+    const std::size_t lag_hi =
+        std::min(most - 1, static_cast<std::size_t>(std::ceil(per_s / lo_hz)));
+    if (lag_hi <= lag_lo + 2) {
+        return 0.0;
+    }
+    // The envelope against itself, each lag's sum over the overlap it has.
+    std::vector<double> r(most + 1, 0.0);
+    for (std::size_t lag = 0; lag <= most; ++lag) {
+        double sum = 0.0;
+        for (std::size_t i = 0; i + lag < n; ++i) {
+            sum += env[i] * env[i + lag];
+        }
+        r[lag] = sum / static_cast<double>(n - lag);
+    }
+    double best = 0.0;
+    for (std::size_t lag = lag_lo; lag <= lag_hi; ++lag) {
+        best = std::max(best, r[lag]);
+    }
+    if (r[0] <= 0.0 || best < 0.3 * r[0]) {
+        return 0.0;
+    }
+    std::size_t first = 0;
+    for (std::size_t lag = lag_lo; lag <= lag_hi && first == 0; ++lag) {
+        if (r[lag] >= r[lag - 1] && r[lag] >= r[lag + 1] && r[lag] >= 0.85 * best) {
+            first = lag;
+        }
+    }
+    if (first == 0) {
+        return 0.0;
+    }
+    // Between its steps, from the curve through the three at the top.
+    const auto refined = [&r](std::size_t lag) {
+        const double a = r[lag - 1];
+        const double b = r[lag];
+        const double c = r[lag + 1];
+        const double den = a - 2.0 * b + c;
+        const double shift = den < 0.0 ? std::clamp(0.5 * (a - c) / den, -0.5, 0.5) : 0.0;
+        return static_cast<double>(lag) + shift;
+    };
+    // Along its multiples: each one's peak near k times the period, the period the best line
+    // through them all and 0.
+    double period = refined(first);
+    double num = 0.0;
+    double den = 0.0;
+    for (int k = 1;; ++k) {
+        const double at = period * k;
+        const auto reach = static_cast<std::size_t>(0.1 * period) + 2;
+        const auto centre = static_cast<std::size_t>(std::lround(at));
+        if (centre + reach + 1 > most || centre < reach + 1) {
+            break;
+        }
+        std::size_t peak = centre - reach;
+        for (std::size_t lag = centre - reach; lag <= centre + reach; ++lag) {
+            peak = r[lag] > r[peak] ? lag : peak;
+        }
+        if (peak == centre - reach || peak == centre + reach) {
+            break; // no peak there: the multiples have blurred away
+        }
+        num += k * refined(peak);
+        den += static_cast<double>(k) * k;
+        if (k == 1) {
+            period = num / den;
+        }
+    }
+    return den > 0.0 ? per_s * den / num : per_s / period;
+}
+
 std::string numbers_line(std::string_view name, const SoundNumbers& n, bool loop) {
     // A string_view, so it isn't taken for a bool.
     return numbers_line(name, n, std::string_view(loop ? "loop (preview)" : "one-shot"));
