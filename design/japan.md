@@ -691,6 +691,48 @@ which its own source [B] credits to a prototype; "a service aircraft" isn't supp
 Corrections: speed, climb; the border's white is `kJpWhite`; the armoured windscreen is factory-fitted;
 "adopted January 1945" is disputed in its own source's footnote.
 
+## Suggested health (NOT in the game)
+
+**A suggestion only, asked for by the contributor on 2026-12-22.** Nothing here is built or switched on:
+every row above keeps the game's health, which is the owner's rule (X1: every single-engined fighter
+has engine 40, each wing 40, fuselage 60 and tail 30; a twin gets more for its size). Using these numbers
+would make Japan the first nation outside that rule, so it's the owner's decision.
+
+**Where the numbers come from:** how much aircraft there was for its size, which is the empty weight for
+each square metre of wing, against the average of the plane's rivals at its step (not the Ju 87D, and the
+Ki-45 against the four twins). A plane built lighter than its rivals loses **half** the difference, to the
+nearest 5%. None goes above 100%. Engines stay at 40, as they do on the twins: the engines weren't flimsier.
+
+| Step | Plane | Empty, kg | kg/m² | Rivals' kg/m² | Suggested | Each wing | Fuselage | Tail |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A2N3 | 1,045 | 53 | 48 | **100%** | 40 | 60 | 30 |
+| 2 | Ki-10-II | 1,360 | 59 | 56 | **100%** | 40 | 60 | 30 |
+| 3 | A5M4 | 1,216 | 68 | 80 | **95%** | 38 | 57 | 28.5 |
+| 4 | Ki-27b | 1,110 | 60 | 113 | **75%** | 30 | 45 | 22.5 |
+| 5 | A6M2 | 1,680 | 75 | 111 | **85%** | 34 | 51 | 25.5 |
+| 6 | Ki-43-I | 1,580 | 72 | 129 | **80%** | 32 | 48 | 24 |
+| 7 | Ki-45 (now 50, 75, 37.5) | 3,695 | 115 | 146 | **90%** | 45 | 67.5 | 33.75 |
+| 8 | Ki-44-II | 2,095 | 140 | 131 | **100%** | 40 | 60 | 30 |
+| 9 | Ki-61-I | 2,380 | 119 | 142 | **90%** | 36 | 54 | 27 |
+| 10 | A6M5 | 1,876 | 88 | 144 | **80%** | 32 | 48 | 24 |
+| 11 | Ki-84-I | 2,660 | 127 | 154 | **90%** | 36 | 54 | 27 |
+| 12 | N1K2-J | 2,660 | 113 | 165 | **85%** | 34 | 51 | 25.5 |
+
+**How sure:** the order is fair, the exact percentages are a judgement (halving the difference is a choice,
+not a measurement). Empty weights aren't all counted the same way: the Bf 109F-4's includes its equipment,
+and the British ones are partly tare weights. The weights are from each plane's spec, but three are commonly
+published figures the specs don't have: the A2N's (its A2N1), the A6M2's and the P-47D's. A small wing
+raises the figure, which flatters the Ki-44.
+
+**Against using them:**
+
+- **It counts lightness twice.** Most of these planes already have no factory armour or sealed tanks.
+- **It hits the weakest hardest.** The Ki-27b and Ki-43-I already have the least fire at their steps.
+- **It isn't only Japan.** By the same measure other nations' heavy fighters should gain, the P-47D most.
+
+**If it's used,** leave the Ki-27b and Ki-43-I at 90% (wing 36, fuselage 54, tail 27) for fairness, and try
+it in a test build first.
+
 ## Left for the owner
 
 1. **Confirm the line:** the twelve planes, their order and their figures.
@@ -705,3 +747,5 @@ Corrections: speed, climb; the border's white is `kJpWhite`; the armoured windsc
 8. **The Ki-43-I at step 6:** keep it weak and real, or start it with the Hei's guns?
 9. **The grey-green,** by eye, on a built Ki-27b.
 10. **Issues** for the line, and which release it belongs to.
+11. **Lower health for the lightly built planes:** keep one health for every fighter (as now), or use the
+    suggested numbers above?
