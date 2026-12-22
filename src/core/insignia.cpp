@@ -1240,7 +1240,13 @@ InsigniaSet jp_plain(ModelId id) {
     }
     // ---- Nakajima Ki-84-I ----
     case ModelId::Ki84: {
-        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        // Six: 75 mm (0.19 u) white borders on the wing tops and the fuselage, none underneath.
+        InsigniaSet s;
+        s.push_back(put(bordered_hinomaru(2.8f, 3.18f), Surface::WingTop, Sides::Both, 10.5f, 4.9f,
+                        -0.02f));
+        s.push_back(put(hinomaru(2.65f), Surface::WingUnder, Sides::Both, 10.5f, 4.9f, -0.47f));
+        s.push_back(
+            put(bordered_hinomaru(2.3f, 2.68f), Surface::Side, Sides::Both, 1.02f, -2.1f, 0.6f));
         return s;
     }
     // ---- Kawanishi N1K2-J ----

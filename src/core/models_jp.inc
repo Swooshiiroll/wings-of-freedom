@@ -1124,9 +1124,151 @@ std::vector<Block> a6m5_model() {
 
 // ==== Nakajima Ki-84-I (`ki84`) ====
 
-// PLACEHOLDER: the A2N3 stands in until this plane's own model is built.
+namespace {
+
+// The late-war factory finish (design/planes/ki84.md, Colours): the Army's olive brown, its colour
+// No. 7, over a warm grey. Chips 1-1 and 2-6 of the 1945 standard as screen colours; the grey is
+// the Navy's too.
+constexpr Rgb8 kKi84Brown{89, 84, 75};
+constexpr Rgb8 kKi84Grey = kJpNavyGrey;
+
+// A slice across the Ki-84's body: where it is, its section, and how high its sides stay upright.
+struct Ki84Slice {
+    float y = 0.0f;
+    Section s;
+    float shoulder = 0.0f;
+};
+
+// The body from slice a back to front at b: upright sides, a roof leaning in to 0.55 of the width,
+// and the lowest 0.2 u in the underside's grey (paint), sloping in under the belly so that from
+// above it never shows as a stray pixel.
+void ki84_body(std::vector<Block>& m, const Ki84Slice& a, const Ki84Slice& b, Part part) {
+    constexpr float kGrey = 0.2f;
+    constexpr float kRoof = 0.55f;
+    constexpr float kBelly = 0.5f;
+    m.push_back(section_taper(a.y, {a.s.half, a.s.bottom + kGrey, a.shoulder}, b.y,
+                              {b.s.half, b.s.bottom + kGrey, b.shoulder}, kKi84Brown, part));
+    m.push_back(bevel(a.y, a.s.half, a.s.half * kRoof, a.shoulder, a.s.top, b.y, b.s.half,
+                      b.s.half * kRoof, b.shoulder, b.s.top, kKi84Brown, part));
+    m.push_back(
+        paint(bevel(a.y, a.s.half * kBelly, a.s.half, a.s.bottom, a.s.bottom + kGrey, b.y,
+                    b.s.half * kBelly, b.s.half, b.s.bottom, b.s.bottom + kGrey, kKi84Grey, part)));
+}
+
+// The cowling from section a at y0 to b at y1, an octagon seen from ahead: upright from z -0.5 to
+// 0.9, leaning in to 0.6 of the width at the top and the bottom, the lower slope grey. All three
+// are structure, so the dashboard's diagram sees the oil cooler as part of the cowling.
+void ki84_cowl(std::vector<Block>& m, float y0, Section a, float y1, Section b) {
+    constexpr float kLow = -0.5f;
+    constexpr float kHigh = 0.9f;
+    constexpr float kFlat = 0.6f;
+    m.push_back(
+        taper_y(y0, a.half, kLow, kHigh, y1, b.half, kLow, kHigh, kKi84Brown, Part::Engine));
+    m.push_back(bevel(y0, a.half, a.half * kFlat, kHigh, a.top, y1, b.half, b.half * kFlat, kHigh,
+                      b.top, kKi84Brown, Part::Engine));
+    m.push_back(bevel(y0, a.half * kFlat, a.half, a.bottom, kLow, y1, b.half * kFlat, b.half,
+                      b.bottom, kLow, kKi84Grey, Part::Engine));
+}
+
+} // namespace
+
+// The Nakajima Ki-84-I Ko Hayate (design/planes/ki84.md), the Army's Type 4 fighter of 1944, from
+// its reference drawing at 1.3 ft per u: a pointed spinner on the Ha-45's smooth, tight cowling
+// with its separate exhaust stubs and the oil cooler under it, the low hood well forward on a
+// straight, slim body, the wing with a straight leading edge, all its taper behind and rounded
+// tips, a Ho-5 in each, and the small tailplane well ahead of the tall round rudder. Its gear is
+// up. Olive brown over a warm grey, plain, with a dark green spinner; no national insignia. 28.4 u
+// across, 25.0 u long, 6.6 u from the oil cooler to the fin top.
 std::vector<Block> ki84_model() {
-    return a2n3_model();
+    std::vector<Block> m;
+    // The spinner, the dark intake round it (an octagon, as the lip's), the lip, the cowling and
+    // the gills.
+    m.push_back(taper_y(11.0f, 0.6f, -0.6f, 0.6f, 12.5f, 0.12f, -0.12f, 0.12f, kSpinnerColour,
+                        Part::Engine));
+    m.push_back(paint(box(-0.95f, 0.95f, 10.95f, 11.0f, -0.5f, 0.9f, kDark, Part::Engine)));
+    m.push_back(paint(box(-0.6f, 0.6f, 10.95f, 11.0f, -1.0f, 1.2f, kDark, Part::Engine)));
+    constexpr Section kGillsBack{1.54f, -1.64f, 2.12f};
+    constexpr Section kCowlBack{1.62f, -1.66f, 2.05f};
+    constexpr Section kLipBack{1.48f, -1.57f, 1.82f};
+    ki84_cowl(m, 10.2f, kLipBack, 10.95f, {1.05f, -1.12f, 1.35f});
+    ki84_cowl(m, 8.4f, kCowlBack, 10.2f, kLipBack);
+    ki84_cowl(m, 6.15f, kGillsBack, 8.4f, kCowlBack);
+    // The oil cooler under it and its dark opening.
+    m.push_back(box(-0.55f, 0.55f, 7.1f, 8.75f, -2.34f, -1.6f, kKi84Grey, Part::Engine));
+    m.push_back(paint(box(-0.5f, 0.5f, 8.75f, 8.79f, -2.28f, -1.64f, kDark, Part::Engine)));
+    // The fuselage under the hood, and behind it the rear body and the tail cone.
+    constexpr Ki84Slice kFirewall{6.15f, kGillsBack, 1.15f};
+    constexpr Ki84Slice kWingEnd{1.2f, {1.34f, -1.4f, 2.14f}, 1.15f};
+    constexpr Ki84Slice kHoodEnd{-1.6f, {1.07f, -1.13f, 2.08f}, 1.1f};
+    constexpr Ki84Slice kTailFront{-6.6f, {0.61f, -0.48f, 1.83f}, 1.0f};
+    constexpr Ki84Slice kHinge{-10.85f, {0.2f, 0.24f, 1.42f}, 0.85f};
+    ki84_body(m, kWingEnd, kFirewall, Part::Fuselage);
+    ki84_body(m, kHoodEnd, kWingEnd, Part::Fuselage);
+    ki84_body(m, kTailFront, kHoodEnd, Part::Tail);
+    ki84_body(m, kHinge, kTailFront, Part::Tail);
+    // The windscreen, the sliding hood to its top and down, the glazing behind it, and the pilot's
+    // head.
+    m.push_back(bevel(2.75f, 0.76f, 0.35f, 2.05f, 2.93f, 4.1f, 0.45f, 0.3f, 2.05f, 2.17f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(1.4f, 0.78f, 0.35f, 2.05f, 2.88f, 2.75f, 0.76f, 0.35f, 2.05f, 2.93f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(0.35f, 0.74f, 0.33f, 2.05f, 2.64f, 1.4f, 0.78f, 0.35f, 2.05f, 2.88f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(-1.45f, 0.1f, 0.05f, 2.05f, 2.1f, 0.35f, 0.74f, 0.33f, 2.05f, 2.64f, kGlass,
+                      Part::Cockpit));
+    m.push_back(box(-0.36f, 0.36f, 1.35f, 2.15f, 2.05f, 2.8f, kLeather, Part::Cockpit));
+    // The fin, the rudder in three from its foot up, and the round top over both.
+    for (const Profile& yz :
+         {Profile{{{-10.85f, 1.4f}, {-8.02f, 1.65f}, {-9.61f, 3.75f}, {-10.85f, 3.75f}}},
+          Profile{{{-12.1f, 0.6f}, {-10.85f, 0.24f}, {-10.85f, 1.5f}, {-12.5f, 1.5f}}},
+          Profile{{{-12.5f, 1.5f}, {-10.85f, 1.5f}, {-10.85f, 2.7f}, {-12.27f, 2.7f}}},
+          Profile{{{-12.27f, 2.7f}, {-10.85f, 2.7f}, {-10.85f, 3.75f}, {-11.72f, 3.7f}}},
+          Profile{{{-11.72f, 3.7f}, {-9.6f, 3.75f}, {-10.35f, 4.22f}, {-11.0f, 4.18f}}}}) {
+        m.push_back(profile(0.2f, yz, kKi84Brown, Part::Tail));
+    }
+    // The wing outside its root to the round tip, rising 5.4 degrees; the ailerons start at x 7.7.
+    // The root's trailing edge runs back in a fillet, its underside rising to the belly (below).
+    // The tailplane and its round tip (from inside it, so on its own it shows at every heading).
+    constexpr std::array<WingStation, 5> kWing{{{1.9f, 1.15f, 6.99f, -1.54f, -0.57f},
+                                                {7.7f, 2.29f, 6.99f, -0.82f, -0.2f},
+                                                {13.0f, 3.33f, 6.99f, -0.155f, 0.14f},
+                                                {13.75f, 3.9f, 6.72f, -0.06f, 0.14f},
+                                                {14.18f, 5.05f, 6.05f, 0.0f, 0.12f}}};
+    constexpr WingStation kTailRoot{0.4f, -10.0f, -6.58f, 1.0f, 1.3f};
+    constexpr WingStation kTailEnd{4.9f, -9.68f, -7.8f, 1.0f, 1.3f};
+    constexpr WingStation kTipRoot{4.6f, -9.7f, -7.72f, 1.02f, 1.26f};
+    constexpr WingStation kTip{5.71f, -9.05f, -8.4f, 1.02f, 1.26f};
+    for (const float side : {-1.0f, 1.0f}) {
+        const Part wing = wing_part(side);
+        m.push_back(plan_block(side,
+                               {{{1.2f, -0.5f, -1.25f, -0.6f},
+                                 {1.9f, 1.15f, -1.54f, -0.57f},
+                                 {1.9f, 6.99f, -1.54f, -0.57f},
+                                 {1.2f, 6.99f, -1.6f, -0.6f}}},
+                               kKi84Brown, wing));
+        m.push_back(paint(plan_block(side,
+                                     {{{1.35f, 0.0f, -1.38f, -1.3f},
+                                       {1.75f, 0.95f, -1.53f, -1.46f},
+                                       {1.75f, 6.84f, -1.6f, -1.54f},
+                                       {1.35f, 6.84f, -1.64f, -1.57f}}},
+                                     kKi84Grey, wing)));
+        for (std::size_t i = 0; i + 1 < kWing.size(); ++i) {
+            plated_panel(m, side, kWing[i], kWing[i + 1], kKi84Brown, kKi84Grey, wing);
+        }
+        plated_panel(m, side, kTailRoot, kTailEnd, kKi84Brown, kKi84Grey, Part::Tail);
+        plated_panel(m, side, kTipRoot, kTip, kKi84Brown, kKi84Grey, Part::Tail);
+        // The Ho-5's barrel; the exhaust stubs, four beside the wing root and two over them; and
+        // the Ho-103's trough in the top of the cowling.
+        m.push_back(paint(side_box(side, 4.94f, 5.1f, 6.9f, 7.52f, -0.73f, -0.58f, kDark, wing)));
+        m.push_back(
+            paint(side_box(side, 1.55f, 1.75f, 7.65f, 8.12f, -0.28f, 0.38f, kDark, Part::Engine)));
+        m.push_back(
+            paint(side_box(side, 1.12f, 1.42f, 7.65f, 8.12f, 1.15f, 1.5f, kDark, Part::Engine)));
+        m.push_back(paint(moved(
+            taper_y(8.72f, 0.1f, 1.9f, 2.06f, 10.38f, 0.1f, 1.66f, 1.82f, kDark, Part::Engine),
+            side * 0.65f)));
+    }
+    return m;
 }
 
 // ==== end of ki84 ====

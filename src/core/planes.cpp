@@ -1693,9 +1693,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      38500.0f},
-    // Nakajima Ki-84-I Ko, Japanese Army fighter, 1944 (design/planes/ki84.md): two 20 mm Ho-5 in
-    // the
-    // wings, two synchronised 12.7 mm Ho-103 (their rate est.).
+    // Nakajima Ki-84-I Ko Hayate, the Japanese Army's Type 4 fighter, 1944 (design/planes/ki84.md,
+    // design/japan.md): two 20 mm Ho-5 in the wings, two synchronised 12.7 mm Ho-103 over the
+    // engine. Speed, turn and ceiling are its Army manual's, the stall a US measurement brought to
+    // its loaded weight; the climb, the endurance and the Ho-103's rate are est. The owner's
+    // confirmation is pending.
     {"ki84",
      "Nakajima Ki-84-I Hayate",
      Nation::Japan,

@@ -6,6 +6,7 @@
 #include "core/insignia.hpp"
 #include "core/planes.hpp"
 #include "core/raster.hpp"
+#include "core/wireframe.hpp"
 
 #include <doctest/doctest.h>
 
@@ -1575,7 +1576,238 @@ TEST_CASE("The A6M5's hinomaru: white borders on the wing tops and the sides, no
 
 // ==== Nakajima Ki-84-I (`ki84`) ====
 
-// PLACEHOLDER
+namespace {
+
+constexpr Rgb8 kKi84TestBrown{89, 84, 75};
+constexpr Rgb8 kKi84TestGrey{139, 136, 127};
+constexpr Rgb8 kKi84TestSpinner{83, 86, 64}; // est.
+
+bool ki84_wing(const Block& b) {
+    return b.part == Part::LeftWing || b.part == Part::RightWing;
+}
+
+} // namespace
+
+TEST_CASE("The Ki-84-I is its real size at 1.3 ft per u, the same on both sides") {
+    // design/planes/ki84.md: 11.238 m (36 ft 10.5 in) across and 9.92 m (32 ft 6.5 in) long; 6.6 u
+    // from the oil cooler to the fin top, traced with the gear up.
+    const std::vector<Block> m = airframe_model(ModelId::Ki84);
+    float span = 0.0f;
+    Vec3 lo = m.front().corners[0];
+    Vec3 hi = lo;
+    for (const Block& b : m) {
+        for (const Vec3& c : b.corners) {
+            span = std::max(span, std::abs(c.x));
+            lo = {std::min(lo.x, c.x), std::min(lo.y, c.y), std::min(lo.z, c.z)};
+            hi = {std::max(hi.x, c.x), std::max(hi.y, c.y), std::max(hi.z, c.z)};
+        }
+    }
+    CHECK(span * 2.0f * 0.39624f == doctest::Approx(11.238f).epsilon(0.01));
+    CHECK((hi.y - lo.y) * 0.39624f == doctest::Approx(9.92f).epsilon(0.01));
+    CHECK(hi.z - lo.z == doctest::Approx(6.56f).epsilon(0.01));
+    CHECK(model_cells(ModelId::Ki84) == 1);
+    // Every block has its mirror image: the same colour and the same corners the other side.
+    for (std::size_t i = 0; i < m.size(); ++i) {
+        CAPTURE(i);
+        CHECK(std::any_of(m.begin(), m.end(), [&b = m[i]](const Block& o) {
+            return o.colour == b.colour && o.detail == b.detail &&
+                   std::all_of(b.corners.begin(), b.corners.end(), [&o](const Vec3& c) {
+                       return std::any_of(o.corners.begin(), o.corners.end(), [&c](const Vec3& k) {
+                           return std::abs(k.x + c.x) < 1e-4f && std::abs(k.y - c.y) < 1e-4f &&
+                                  std::abs(k.z - c.z) < 1e-4f;
+                       });
+                   });
+        }));
+    }
+}
+
+TEST_CASE("The Ki-84-I's shape: a straight leading edge, a small tailplane ahead of its round "
+          "rudder, an oil cooler under the cowling, and no gap in its side") {
+    const std::vector<Block> m = airframe_model(ModelId::Ki84);
+    float root_chord = 0.0f; // at x 1.9, outside the fillet
+    float tip_chord = 0.0f;  // at x 13.0, where the tip starts rounding
+    float root_mid = 0.0f;
+    float tip_mid = 0.0f;
+    float tail_span = 0.0f;
+    float tailplane_back = 0.0f;
+    float rudder_back = 0.0f;
+    bool cooler = false;
+    for (const Block& b : m) {
+        if (b.part == Part::RightWing && !b.detail) {
+            for (const float x : {1.9f, 13.0f}) {
+                Vec3 lo{0.0f, 100.0f, 100.0f};
+                Vec3 hi{0.0f, -100.0f, -100.0f};
+                for (const Vec3& c : b.corners) {
+                    if (std::abs(c.x - x) < 0.01f) {
+                        lo = {x, std::min(lo.y, c.y), std::min(lo.z, c.z)};
+                        hi = {x, std::max(hi.y, c.y), std::max(hi.z, c.z)};
+                    }
+                }
+                if (hi.y > lo.y) {
+                    CHECK(hi.y == doctest::Approx(6.99f)); // straight across, root to tip
+                    (x < 2.0f ? root_chord : tip_chord) = hi.y - lo.y;
+                    (x < 2.0f ? root_mid : tip_mid) = (hi.z + lo.z) / 2.0f;
+                }
+            }
+        }
+        for (const Vec3& c : b.corners) {
+            if (b.part == Part::Tail && std::abs(c.x) > 2.0f) {
+                tail_span = std::max(tail_span, 2.0f * std::abs(c.x));
+                tailplane_back = std::min(tailplane_back, c.y);
+            } else if (b.part == Part::Tail) {
+                rudder_back = std::min(rudder_back, c.y);
+            }
+            cooler = cooler || (b.part == Part::Engine && b.colour == kKi84TestGrey &&
+                                c.z < -2.3f && std::abs(c.x) < 0.6f);
+        }
+    }
+    CHECK(root_chord == doctest::Approx(5.84f)); // 2.31 m
+    CHECK(tip_chord == doctest::Approx(3.66f));  // all the taper is in the trailing edge
+    // The middle of the wing rises 5.4 degrees, as the three-view draws it.
+    CHECK(std::atan2(tip_mid - root_mid, 11.1f) * 57.2958f == doctest::Approx(5.4f).epsilon(0.03));
+    CHECK(tail_span == doctest::Approx(11.42f)); // 4.52 m
+    CHECK(tailplane_back > rudder_back + 2.0f);
+    CHECK(cooler);
+    // The dashboard's diagram draws the cowling as one: no lines of the oil cooler's inside it.
+    for (const WireLine& l : top_wireframe(m)) {
+        CHECK_FALSE((l.part == Part::Engine && std::abs(l.x0) < 0.58f && std::abs(l.x1) < 0.58f &&
+                     l.y0 < 9.0f && l.y1 < 9.0f));
+    }
+    // From the side nothing shows through it: every column is whole from its top to its bottom
+    // (the fin stands on the tail cone, and the hood on the body).
+    const Sprite side = render_ortho(m, OrthoView::Side, 1100, 400, 550.0f, 200.0f, 40.0f);
+    int columns = 0;
+    int holes = 0;
+    for (int x = 0; x < side.w; ++x) {
+        int first = -1;
+        int last = -1;
+        int drawn = 0;
+        for (int y = 0; y < side.h; ++y) {
+            if (side.block_at(x, y) >= 0) {
+                first = first < 0 ? y : first;
+                last = y;
+                ++drawn;
+            }
+        }
+        columns += drawn > 0 ? 1 : 0;
+        holes += drawn > 0 && last - first + 1 != drawn ? 1 : 0;
+    }
+    CHECK(columns == doctest::Approx(1000).epsilon(0.01)); // 25.0 u
+    CHECK(holes == 0);
+}
+
+TEST_CASE("The Ki-84-I is olive brown over grey, plain, with a dark green spinner") {
+    const std::vector<Block> m = airframe_model(ModelId::Ki84);
+    int brown = 0;
+    int grey = 0;
+    int spinners = 0;
+    for (const Block& b : m) {
+        CAPTURE(b.colour.r);
+        CAPTURE(b.colour.g);
+        CAPTURE(b.colour.b);
+        if (b.spinner) {
+            ++spinners;
+            CHECK(b.colour == kKi84TestSpinner);
+        } else if (b.colour == kKi84TestBrown) {
+            ++brown;
+        } else if (b.colour == kKi84TestGrey) {
+            ++grey;
+            // Grey is underneath: never over the thrust line but under the wings' and tailplane's
+            // own panels, and never on the fin.
+            const float low =
+                std::min_element(b.corners.begin(), b.corners.end(),
+                                 [](const Vec3& p, const Vec3& q) { return p.z < q.z; })
+                    ->z;
+            CHECK((low < 0.3f || b.detail));
+            CHECK((!ki84_wing(b) || b.detail));
+        } else {
+            // Nothing else is painted: the exhausts, gun barrels, troughs and the intake, the
+            // glass and the pilot.
+            CHECK((b.detail || b.part == Part::Cockpit));
+            CHECK(std::max({b.colour.r, b.colour.g, b.colour.b}) < 110);
+        }
+        CHECK(b.colour != insignia::kJpWhite); // no bands
+        CHECK(b.colour != insignia::kJpRed);
+    }
+    CHECK(spinners == 1);
+    CHECK(brown > 20);
+    CHECK(grey > 15);
+}
+
+TEST_CASE("The Ki-84-I's hinomaru: 75 mm white borders on the wing tops and the fuselage, none "
+          "under the wings") {
+    // design/planes/ki84.md, National insignia: red 2.8 u on the wing tops, 2.65 under them and 2.3
+    // on the fuselage.
+    const insignia::InsigniaSet set = insignia::plain_insignia(ModelId::Ki84);
+    REQUIRE(set.size() == 3u);
+    for (const insignia::Insignia& i : set) {
+        CAPTURE(static_cast<int>(i.on));
+        CHECK(i.sides == insignia::Sides::Both);
+        float red = 0.0f;
+        float white = 0.0f;
+        for (const insignia::Piece& p : i.mark.pieces) {
+            CHECK((p.colour == insignia::kJpRed || p.colour == insignia::kJpWhite));
+            float& reach = p.colour == insignia::kJpRed ? red : white;
+            for (const insignia::Point& q : p.outline) {
+                reach = std::max(reach, 2.0f * std::hypot(q.a, q.b));
+            }
+        }
+        const bool under = i.on == insignia::Surface::WingUnder;
+        const bool top = i.on == insignia::Surface::WingTop;
+        CHECK(red == doctest::Approx(top ? 2.8f : under ? 2.65f : 2.3f).epsilon(0.05));
+        if (under) {
+            CHECK(white == 0.0f);
+        } else {
+            CHECK((white - red) / 2.0f * 396.24f == doctest::Approx(75.0f).epsilon(0.1)); // mm
+        }
+        if (i.on == insignia::Surface::Side) {
+            CHECK(i.at.y == doctest::Approx(-2.1f)); // just behind the hood
+        } else {
+            CHECK(i.at.x == doctest::Approx(10.5f)); // well out, on both faces
+        }
+    }
+    std::vector<Block> m = airframe_model(ModelId::Ki84);
+    CHECK(insignia::lay(m, set) == 0); // every one found its surface
+}
+
+TEST_CASE("Hits on the Ki-84-I follow its model, its engine all ahead of the pilot; its guns are "
+          "where the model has them") {
+    const WingShape& wings = wing_shape(ModelId::Ki84);
+    CHECK(wings.span == doctest::Approx(14.18f));
+    CHECK(wings.back == doctest::Approx(-0.5f));      // the fillet
+    CHECK(wings.front == doctest::Approx(7.52f));     // the Ho-5s' muzzles
+    CHECK(wings.engine_out == doctest::Approx(0.0f)); // one engine, in the nose
+    const BodyShape& body = body_shape(ModelId::Ki84);
+    CHECK(body.nose == doctest::Approx(12.5f)); // the spinner's tip
+    CHECK(body.rear == doctest::Approx(-12.5f));
+    REQUIRE_FALSE(body.engine.empty());
+    REQUIRE_FALSE(body.cockpit.empty());
+    float firewall = 100.0f;
+    for (const Stretch& e : body.engine) {
+        firewall = std::min(firewall, e.back);
+    }
+    for (const Stretch& c : body.cockpit) {
+        CHECK(c.front < firewall);
+        CHECK(c.back > body.tail_front - 1.0f);
+    }
+    // The wing guns sit at their barrels, the nose guns at their troughs.
+    const PlaneType& type = plane_type(PlaneId::Ki84);
+    REQUIRE(type.gun_count == 4);
+    const std::vector<Block> m = airframe_model(ModelId::Ki84);
+    for (int g = 0; g < type.gun_count; ++g) {
+        const auto& gun = type.guns[static_cast<std::size_t>(g)];
+        CAPTURE(gun.side_u);
+        const bool in_wing = std::abs(gun.side_u) > 2.0f;
+        CHECK(std::any_of(m.begin(), m.end(), [&](const Block& b) {
+            float middle = 0.0f;
+            for (const Vec3& c : b.corners) {
+                middle += c.x / static_cast<float>(b.corners.size());
+            }
+            return b.detail && b.colour != kKi84TestGrey && ki84_wing(b) == in_wing &&
+                   std::abs(middle - gun.side_u) < 0.02f;
+        }));
+    }
+}
 
 // ==== end of ki84 ====
 
