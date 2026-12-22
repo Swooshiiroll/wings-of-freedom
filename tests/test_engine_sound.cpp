@@ -232,6 +232,54 @@ TEST_CASE("The owner's splits: each fit step sounds as its own real engine") {
     CHECK(fam(PlaneId::F22A, 0) == EngineFamily::Jet);
 }
 
+TEST_CASE("Japan's fighters each sound as their own real engine") {
+    // design/sound_engines.md, Japan's engines (2026-12-22): the ratings, gears and props from the
+    // engines' and planes' manuals and data sheets named there.
+    struct Row {
+        PlaneId plane;
+        const char* engine;
+        EngineFamily family;
+        int rpm, blades;
+        double firing_hz; // its cylinders' firings a second at its rated rpm
+        double blade_hz;  // its prop's blade-pass
+        int cylinders;
+    };
+    const Row rows[] = {
+        {PlaneId::A2N3, "KOTOBUKI 2", EngineFamily::Kotobuki, 2300, 2, 172.5, 76.67, 9},
+        {PlaneId::Ki10, "HA-9-II", EngineFamily::BmwVI, 2000, 3, 200.0, 100.0, 12},
+        {PlaneId::A5M4, "KOTOBUKI 41", EngineFamily::Kotobuki, 2600, 3, 195.0, 89.38, 9},
+        {PlaneId::Ki27b, "HA-1B", EngineFamily::Kotobuki, 2600, 2, 195.0, 59.58, 9},
+        {PlaneId::A6M2, "SAKAE 12", EngineFamily::Sakae, 2550, 3, 297.5, 87.66, 14},
+        {PlaneId::Ki43, "HA-25", EngineFamily::Sakae, 2700, 2, 315.0, 61.88, 14},
+        {PlaneId::Ki44, "HA-109", EngineFamily::Ha109, 2650, 3, 309.17, 91.09, 14},
+        {PlaneId::Ki45, "HA-102", EngineFamily::Sakae, 2700, 3, 315.0, 92.81, 14},
+        {PlaneId::Ki61, "HA-40", EngineFamily::Db60x, 2500, 3, 250.0, 80.63, 12},
+        {PlaneId::A6M5, "SAKAE 21", EngineFamily::SakaeStacks, 2750, 3, 320.83, 80.2, 14},
+        {PlaneId::Ki84, "HA-45-21", EngineFamily::Homare, 2900, 4, 435.0, 96.67, 18},
+        {PlaneId::N1K2, "HOMARE 21", EngineFamily::Homare, 2900, 4, 435.0, 96.67, 18},
+    };
+    for (const Row& r : rows) {
+        const std::string model(model_name(r.plane));
+        CAPTURE(model);
+        const EngineSound s = engine_sound(r.plane, Outfit{});
+        CHECK(std::string(s.engine) == r.engine);
+        CHECK(s.family == r.family);
+        CHECK(s.rpm == r.rpm);
+        CHECK(s.blades == r.blades);
+        CHECK(s.rpm / 60.0 * r.cylinders / 2.0 == doctest::Approx(r.firing_hz).epsilon(0.001));
+        CHECK(blade_pass_mhz(s) / 1000.0 == doctest::Approx(r.blade_hz).epsilon(0.001));
+        // No prop's tips past the speed of sound standing still (340 m/s).
+        const double tip = 3.14159265 * s.prop_mm / 1000.0 * s.rpm * s.reduction / 10000.0 / 60.0;
+        CHECK(tip < 340.0);
+        CHECK(s.engines == (r.plane == PlaneId::Ki45 ? 2 : 1));
+    }
+    // Planes on one engine family still differ: by rpm, or by their prop's beat.
+    CHECK(blade_pass_mhz(engine_sound(PlaneId::A5M4, Outfit{})) !=
+          blade_pass_mhz(engine_sound(PlaneId::Ki27b, Outfit{})));
+    CHECK(engine_sound(PlaneId::Ki84, Outfit{}).prop_mm <
+          engine_sound(PlaneId::N1K2, Outfit{}).prop_mm);
+}
+
 TEST_CASE("The resolver reads the fitted engine step, with the plane's engines") {
     const Fit as_built{PlaneId::Spitfire9, Outfit{}};
     const EngineSound a = engine_sound(as_built);

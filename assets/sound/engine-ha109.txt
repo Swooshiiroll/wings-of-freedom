@@ -1,0 +1,43 @@
+sound 1
+# The Nakajima Ha-109 (design/sound_engines.md, 23. Ha-109): the Ki-44-II. A big two-row fourteen,
+# 37.5 L, at 2,650 rpm, firing 309 Hz: the Sakae's note, nearly, from cylinders a third bigger, so
+# darker and heavier, with a stronger half-rate voice; a 3-blade prop at 11:16 beating 91 Hz. Warm,
+# as every engine since 2026-12-20: rounded tones and a dark, soft bark, their filters following the
+# rpm (track). No supercharger voice: the owner's no-whine rule (decided 38). Played only if its
+# engine-model spec (assets/sound/engines/ha109.txt) can't be. Asked for by the contributor,
+# 2026-12-22; set by numbers alone (nobody has listened yet).
+loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+highcut 8500                # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
+rpm 2650
+voice noise                 # the exhaust bark: heavy, dark, soft thumps
+  pitch 4500
+  bark 309.17 width 0.5 depth 0.65 rise 0.12
+  rough 0.3
+  filter lowpass 1000 track 0.35
+  filter highpass 130 track 0.35
+  swell 0.25
+  envelope attack 0.3 release 0.4
+  gain 0.42
+voice square                # the fourteen cylinders firing: rounded off at twice its pitch
+  pitch 309.17
+  duty 0.32
+  filter lowpass 620 track 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.1
+voice sine                  # half the firing: one row, strong, uneven
+  pitch 154.58
+  rough 0.25
+  envelope attack 0.3 release 0.4
+  gain 0.115
+voice triangle              # the prop: 3 blades at 0.6875, 91 Hz, rounded
+  pitch 91.09
+  prop 1
+  filter lowpass 225 track
+  envelope attack 0.3 release 0.4
+  gain 0.062
+voice sine                  # the crank's turn: a deep body
+  pitch 44.17
+  envelope attack 0.3 release 0.4
+  gain 0.035

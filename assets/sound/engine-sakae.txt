@@ -1,0 +1,44 @@
+sound 1
+# The Nakajima Sakae, the Army's Ha-25, with a collector ring (design/sound_engines.md, 21. Sakae):
+# the A6M2 and the Ki-43-I, and the Ki-45's Ha-102, an engine of the same size, speed and firing
+# order. A small two-row fourteen, 27.9 L, at 2,700 rpm (the A6M2's 2,550: each engine its own),
+# firing 315 Hz, light and quick; a quiet half-rate voice; a 3-blade prop at 11:16 beating 93 Hz
+# (each plane its own). Warm, as every engine since 2026-12-20: rounded tones and a dark, soft bark,
+# their filters following the rpm (track). No supercharger voice: the owner's no-whine rule (decided
+# 38). Played only if its engine-model spec (assets/sound/engines/sakae.txt) can't be. Asked for by
+# the contributor, 2026-12-22; set by numbers alone (nobody has listened yet).
+loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+highcut 10000               # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
+rpm 2700
+voice noise                 # the exhaust bark: light, smooth, soft thumps
+  pitch 4500
+  bark 315 width 0.5 depth 0.6 rise 0.12
+  rough 0.25
+  filter lowpass 1150 track 0.35
+  filter highpass 170 track 0.35
+  swell 0.25
+  envelope attack 0.3 release 0.4
+  gain 0.46
+voice square                # the fourteen cylinders firing: rounded off at twice its pitch
+  pitch 315
+  duty 0.3
+  filter lowpass 630 track 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.124
+voice sine                  # half the firing: one row, a little uneven
+  pitch 157.5
+  rough 0.2
+  envelope attack 0.3 release 0.4
+  gain 0.05
+voice triangle              # the prop: 3 blades at 0.6875, 93 Hz, rounded
+  pitch 92.81
+  prop 1
+  filter lowpass 230 track
+  envelope attack 0.3 release 0.4
+  gain 0.062
+voice sine                  # the crank's turn: the body, light
+  pitch 45
+  envelope attack 0.3 release 0.4
+  gain 0.022
