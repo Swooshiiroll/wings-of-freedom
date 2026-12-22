@@ -1555,9 +1555,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      38500.0f},
-    // Nakajima Ki-44-II Ko, Japanese Army interceptor, 1942 (design/planes/ki44.md): two 12.7 mm
-    // Ho-103
-    // in the wings, two synchronised 7.7 mm Type 89.
+    // Nakajima Ki-44-II Ko, the Japanese Army's interceptor, 1942 (design/planes/ki44.md): 605 km/h
+    // at 5,200 m and 20 m/s by the published tables; two free-firing 12.7 mm Ho-103 in the wings,
+    // outside the propeller, and two synchronised 7.7 mm Type 89 in the nose. No turning trial is
+    // known: 19 s is from sums of 17 to 20. The endurance is its range over cruise. The stall
+    // counts its factory butterfly flaps.
     {"ki44",
      "Nakajima Ki-44-II Shoki",
      Nation::Japan,

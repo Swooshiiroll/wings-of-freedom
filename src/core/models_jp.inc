@@ -486,9 +486,173 @@ std::vector<Block> ki43_model() {
 
 // ==== Nakajima Ki-44-II (`ki44`) ====
 
-// PLACEHOLDER: the A2N3 stands in until this plane's own model is built.
+namespace {
+
+constexpr Rgb8 kKi44Glare{65, 65, 64}; // the black anti-glare panel ahead of the windscreen
+constexpr float kKi44Coat = 0.04f;     // how far its paint stands proud of the metal
+
+// A section of the round nose and the body behind it: a fuselage section with its four corners cut
+// by `cut` u, so seen from ahead it's an octagon.
+struct Ki44Ring {
+    Section s;
+    float cut = 0.0f;
+};
+
+// The body between two such sections: the straight sides are the structure, the chamfered top and
+// bottom paint, as round_nose's, so the damage wireframe sees one block.
+void ki44_round(std::vector<Block>& m, float y0, const Ki44Ring& a, float y1, const Ki44Ring& b,
+                Rgb8 colour, Part part) {
+    const Section& p = a.s;
+    const Section& q = b.s;
+    m.push_back(taper_y(y0, p.half, p.bottom + a.cut, p.top - a.cut, y1, q.half, q.bottom + b.cut,
+                        q.top - b.cut, colour, part));
+    m.push_back(paint(bevel(y0, p.half - a.cut, p.half, p.bottom, p.bottom + a.cut, y1,
+                            q.half - b.cut, q.half, q.bottom, q.bottom + b.cut, colour, part)));
+    m.push_back(paint(bevel(y0, p.half, p.half - a.cut, p.top - a.cut, p.top, y1, q.half,
+                            q.half - b.cut, q.top - b.cut, q.top, colour, part)));
+}
+
+// The anti-glare panel on the top of that body, `wide0` u to either side at y0 and `wide1` at y1:
+// down the chamfers as far as it reaches, a hair proud.
+void ki44_glare(std::vector<Block>& m, float y0, const Ki44Ring& a, float wide0, float y1,
+                const Ki44Ring& b, float wide1, Part part) {
+    const float flat0 = a.s.half - a.cut;
+    const float flat1 = b.s.half - b.cut;
+    m.push_back(paint(bevel(y0, wide0 + kKi44Coat, std::min(flat0, wide0) + kKi44Coat,
+                            a.s.top - std::max(0.0f, wide0 - flat0) - 0.02f, a.s.top + kKi44Coat,
+                            y1, wide1 + kKi44Coat, std::min(flat1, wide1) + kKi44Coat,
+                            b.s.top - std::max(0.0f, wide1 - flat1) - 0.02f, b.s.top + kKi44Coat,
+                            kKi44Glare, part)));
+}
+
+// A fabric control surface along a panel's trailing edge from station a to b, hinged at y `hinge0`
+// and `hinge1`: grey-green paint round the panel's rear, top, bottom and edge. It ends at the
+// panel's own stations at its rear, so a badly worn wing tears both alike (core/raster.cpp).
+Block ki44_fabric(float side, const WingStation& a, float hinge0, const WingStation& b,
+                  float hinge1, Part part) {
+    const auto at = [](const WingStation& s, float y) {
+        return PlanPoint{s.x, y, s.bottom - kKi44Coat, s.top + kKi44Coat};
+    };
+    return paint(plan_block(
+        side, {{at(a, a.back - 0.02f), at(b, b.back - 0.02f), at(b, hinge1), at(a, hinge0)}},
+        kJpArmyGreyGreen, part));
+}
+
+} // namespace
+
+// The Nakajima Ki-44-II Ko Shoki, the Army's Type 2 single-seat fighter of 1942
+// (design/planes/ki44.md), from its reference drawing at 1.3 ft per u: a big round cowling over the
+// two-row Ha-109 with the oil cooler under it, a body that narrows from the cowl all the way to a
+// slim tail, a small low wing well forward, swept out at its roots and rising 5.1 degrees, with a
+// 12.7 mm barrel standing out of each side, the hood close behind the wing's middle, and a tall
+// rounded fin and rudder set behind the tailplane. Natural metal with grey-green fabric ailerons,
+// elevators and rudder, a black anti-glare panel and the Army's dark brown spinner; no national
+// insignia here (core/insignia). Its gear is up. 23.9 u across, 22.5 u long, 5.3 u from the oil
+// cooler to the fin top.
 std::vector<Block> ki44_model() {
-    return a2n3_model();
+    std::vector<Block> m;
+    constexpr Rgb8 kMetal = kSilver;
+    // The spinner, the cowling's lip, the cowling, and the dark engine in its opening; the bay
+    // behind it and the oil cooler under both. The cowl is a regular octagon, and its corners fill
+    // out on the way back to the cockpit.
+    constexpr Ki44Ring kOpening{{1.2f, -1.06f, 1.17f}, 0.7f};
+    constexpr Ki44Ring kLip{{1.57f, -1.53f, 1.54f}, 0.92f};
+    constexpr Ki44Ring kCowl{{1.73f, -1.78f, 1.76f}, 1.01f};
+    constexpr Ki44Ring kBay{{1.72f, -1.83f, 1.72f}, 1.0f};
+    constexpr Ki44Ring kFirewall{{1.62f, -1.95f, 1.8f}, 0.75f};
+    constexpr Ki44Ring kScreen{{1.446f, -1.921f, 1.83f}, 0.52f};
+    constexpr Ki44Ring kSeat{{1.32f, -1.9f, 1.62f}, 0.35f};
+    constexpr Ki44Ring kWaist{{0.97f, -1.6f, 1.54f}, 0.05f};
+    m.push_back(taper_y(9.8f, 0.66f, -0.66f, 0.66f, 11.23f, 0.12f, -0.12f, 0.12f, kSpinnerColour,
+                        Part::Engine));
+    ki44_round(m, 9.23f, kLip, 9.8f, kOpening, kMetal, Part::Engine);
+    ki44_round(m, 7.13f, kCowl, 9.23f, kLip, kMetal, Part::Engine);
+    std::vector<Block> face;
+    constexpr Ki44Ring kFace{{0.98f, -0.98f, 0.98f}, 0.57f};
+    ki44_round(face, 9.8f, kFace, 9.86f, kFace, kDark, Part::Engine);
+    for (const Block& b : face) {
+        m.push_back(paint(b));
+    }
+    ki44_round(m, 5.47f, kFirewall, 7.13f, kBay, kMetal, Part::Engine);
+    m.push_back(box(-0.32f, 0.32f, 7.0f, 7.95f, -2.14f, -1.6f, kMetal, Part::Engine));
+    m.push_back(
+        taper_y(7.95f, 0.32f, -2.14f, -1.6f, 8.3f, 0.32f, -1.9f, -1.6f, kMetal, Part::Engine));
+    // The body back to behind the cockpit, the rear body and the tail cone.
+    ki44_round(m, 3.85f, kScreen, 5.47f, kFirewall, kMetal, Part::Fuselage);
+    ki44_round(m, 2.67f, kSeat, 3.85f, kScreen, kMetal, Part::Fuselage);
+    ki44_round(m, -0.41f, kWaist, 2.67f, kSeat, kMetal, Part::Fuselage);
+    constexpr Section kRear{0.64f, -1.02f, 1.13f};
+    m.push_back(section_taper(-6.0f, kRear, -0.41f, kWaist.s, kMetal, Part::Tail));
+    m.push_back(section_taper(-10.02f, {0.28f, -0.44f, 0.23f}, -6.0f, kRear, kMetal, Part::Tail));
+    // The anti-glare panel from the windscreen to the lip.
+    ki44_glare(m, 3.85f, kScreen, 1.0f, 5.47f, kFirewall, 1.0f, Part::Fuselage);
+    ki44_glare(m, 5.47f, kFirewall, 1.0f, 7.13f, kBay, 1.0f, Part::Engine);
+    ki44_glare(m, 7.13f, kCowl, 1.0f, 9.23f, kLip, 1.0f, Part::Engine);
+    // (Ending just inside the lip's front face, or the two ends speckle seen from ahead.)
+    ki44_glare(m, 9.23f, kLip, 1.0f, 9.78f, kOpening, 0.8f, Part::Engine);
+    // The sloping windscreen with the telescopic sight through it, the hood, the glazing down to
+    // the spine behind it, and the pilot's head.
+    m.push_back(bevel(2.67f, 0.62f, 0.3f, 1.6f, 2.55f, 3.85f, 0.5f, 0.5f, 1.8f, 1.85f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(1.09f, 0.6f, 0.3f, 1.56f, 2.5f, 2.67f, 0.62f, 0.3f, 1.6f, 2.55f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(0.1f, 0.48f, 0.25f, 1.54f, 2.15f, 1.09f, 0.6f, 0.3f, 1.56f, 2.5f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(-1.04f, 0.15f, 0.15f, 1.5f, 1.6f, 0.1f, 0.48f, 0.25f, 1.54f, 2.15f, kGlass,
+                      Part::Cockpit));
+    m.push_back(box(-0.32f, 0.32f, 1.45f, 2.15f, 1.56f, 2.3f, kLeather, Part::Cockpit));
+    m.push_back(paint(box(-0.12f, 0.12f, 2.9f, 4.2f, 1.95f, 2.15f, kDark, Part::Cockpit)));
+    // The fin and its rounded top, metal; the rudder and its rounded trailing edge, grey-green.
+    m.push_back(profile(0.2f, {{{-9.68f, 0.1f}, {-7.46f, 0.6f}, {-7.46f, 0.99f}, {-9.68f, 3.04f}}},
+                        kMetal, Part::Tail));
+    m.push_back(profile(0.2f,
+                        {{{-10.02f, 0.1f}, {-9.68f, 0.1f}, {-9.68f, 3.04f}, {-10.02f, 3.17f}}},
+                        kMetal, Part::Tail));
+    m.push_back(
+        profile(0.2f, {{{-10.71f, -0.35f}, {-10.02f, -0.44f}, {-10.02f, 3.17f}, {-10.71f, 2.79f}}},
+                kJpArmyGreyGreen, Part::Tail));
+    m.push_back(profile(0.2f,
+                        {{{-11.23f, 0.1f}, {-10.71f, -0.35f}, {-10.71f, 2.79f}, {-11.23f, 1.45f}}},
+                        kJpArmyGreyGreen, Part::Tail));
+    // The wing about its traced middle, thicker than the real one towards the tip so it shows edge
+    // on: inner and outer panels and the rounded tip in two; and the tailplane the same way.
+    constexpr std::array<WingStation, 5> kWing{{{0.85f, 1.48f, 6.62f, -1.81f, -0.96f},
+                                                {5.15f, 2.24f, 6.52f, -1.34f, -0.68f},
+                                                {10.1f, 3.42f, 6.32f, -0.84f, -0.29f},
+                                                {11.3f, 3.93f, 6.0f, -0.67f, -0.21f},
+                                                {11.93f, 4.6f, 5.45f, -0.52f, -0.2f}}};
+    constexpr std::array<WingStation, 4> kTailplane{{{0.4f, -8.72f, -5.9f, 0.0f, 0.32f},
+                                                     {3.34f, -8.33f, -6.76f, 0.0f, 0.32f},
+                                                     {4.05f, -8.12f, -6.96f, 0.0f, 0.32f},
+                                                     {4.42f, -7.72f, -7.28f, 0.04f, 0.28f}}};
+    // The swept-out root ahead of the leading edge, and the fillet behind the trailing one.
+    constexpr WingStation kRootIn{1.5f, 6.55f, 7.42f, -1.6f, -1.0f};
+    constexpr WingStation kRootOut{3.4f, 6.55f, 6.62f, -1.4f, -0.95f};
+    constexpr WingStation kFilletIn{0.95f, -0.35f, 1.75f, -1.6f, -1.25f};
+    constexpr WingStation kFilletOut{1.8f, 1.55f, 1.75f, -1.6f, -1.25f};
+    // The aileron ends inside the tip's first piece.
+    const WingStation aileron_end = station_between(kWing[2], kWing[3], 1.0f / 1.2f);
+    const WingStation elevator_root = station_between(kTailplane[0], kTailplane[1], 0.05f);
+    for (const float side : {-1.0f, 1.0f}) {
+        const Part wing = wing_part(side);
+        for (std::size_t i = 0; i + 1 < kWing.size(); ++i) {
+            m.push_back(plain_panel(side, kWing[i], kWing[i + 1], kMetal, wing));
+        }
+        m.push_back(plain_panel(side, kRootIn, kRootOut, kMetal, wing));
+        m.push_back(plain_panel(side, kFilletIn, kFilletOut, kMetal, wing));
+        m.push_back(ki44_fabric(side, kWing[1], 3.28f, kWing[2], 4.045f, wing));
+        m.push_back(ki44_fabric(side, kWing[2], 4.045f, aileron_end, 4.2f, wing));
+        // The 12.7 mm gun's barrel, and the exhaust behind the cowl.
+        m.push_back(paint(side_box(side, 4.43f, 4.63f, 6.4f, 7.18f, -1.16f, -0.96f, kDark, wing)));
+        m.push_back(
+            paint(side_box(side, 1.55f, 1.8f, 6.65f, 7.15f, -0.65f, -0.15f, kDark, Part::Engine)));
+        for (std::size_t i = 0; i + 1 < kTailplane.size(); ++i) {
+            m.push_back(plain_panel(side, kTailplane[i], kTailplane[i + 1], kMetal, Part::Tail));
+        }
+        m.push_back(ki44_fabric(side, elevator_root, -7.9f, kTailplane[1], -7.9f, Part::Tail));
+        m.push_back(ki44_fabric(side, kTailplane[1], -7.9f, kTailplane[2], -7.9f, Part::Tail));
+    }
+    return m;
 }
 
 // ==== end of ki44 ====
