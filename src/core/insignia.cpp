@@ -1220,8 +1220,11 @@ InsigniaSet jp_plain(ModelId id) {
     }
     // ---- Kawasaki Ki-61-I ----
     case ModelId::Ki61: {
-        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
-        return s;
+        // Plain discs, with no border on bare metal (design/planes/ki61.md): 0.75 m on each side of
+        // the body, and 0.9 m (est.) on the wings, out by the ailerons.
+        return {put(hinomaru(1.9f), Surface::Side, Sides::Both, 0.9f, -3.8f, 0.35f),
+                put(hinomaru(2.3f), Surface::WingTop, Sides::Both, 9.6f, 3.1f, 0.03f),
+                put(hinomaru(2.3f), Surface::WingUnder, Sides::Both, 9.6f, 3.1f, -0.47f)};
     }
     // ---- Mitsubishi A6M5 Zero ----
     case ModelId::A6M5: {

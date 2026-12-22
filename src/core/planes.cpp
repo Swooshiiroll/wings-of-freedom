@@ -1628,9 +1628,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      90.0f,
      80.0f,
      20.0f},
-    // Kawasaki Ki-61-I Otsu, Japanese Army fighter, 1943 (design/planes/ki61.md): four 12.7 mm
-    // Ho-103,
-    // two in the wings and two synchronised (their rate est.).
+    // Kawasaki Ki-61-I Otsu Hien, Japanese Army fighter, 1943 (Ha-40, 1,175 hp): the variant with
+    // four 12.7 mm Ho-103s, two in the wings and two on the nose synchronised at three quarters of
+    // their free rate (est.), 250 rounds each (design/planes/ki61.md). 590 km/h and 3.65 h from the
+    // Otsu's own table; climb and ceiling from the US data sheet 154A; stall est. from the US Navy
+    // trial, at full weight with the flaps down; no turn time was found, so that is est. too.
     {"ki61",
      "Kawasaki Ki-61-I Hien",
      Nation::Japan,

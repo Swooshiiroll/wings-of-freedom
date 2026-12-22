@@ -835,9 +835,188 @@ std::vector<Block> ki45_model() {
 
 // ==== Kawasaki Ki-61-I (`ki61`) ====
 
-// PLACEHOLDER: the A2N3 stands in until this plane's own model is built.
+namespace {
+
+// A coat of paint on the flat top of a body between y0 (behind) and y1: `half0` and `half1` to
+// each side, lying on the top there at `top0` and `top1`.
+Block ki61_top_coat(float y0, float half0, float top0, float y1, float half1, float top1,
+                    Rgb8 colour, Part part) {
+    return paint(
+        taper_y(y0, half0, top0, top0 + kCoat, y1, half1, top1, top1 + kCoat, colour, part));
+}
+
+// A fabric-covered control surface as coats of paint on a panel from station a to b, from its
+// hinge (y at each end) back to the trailing edge: one on top, and one underneath stopping short of
+// the edges, as every underside's does.
+void ki61_control(std::vector<Block>& m, float side, const WingStation& a, const WingStation& b,
+                  float hinge_a, float hinge_b, Part part) {
+    constexpr Rgb8 kFabric = kJpArmyGreyGreen;
+    m.push_back(paint(plan_block(side,
+                                 {{{a.x, a.back, a.top, a.top + kCoat},
+                                   {b.x, b.back, b.top, b.top + kCoat},
+                                   {b.x, hinge_b, b.top, b.top + kCoat},
+                                   {a.x, hinge_a, a.top, a.top + kCoat}}},
+                                 kFabric, part)));
+    m.push_back(paint(plan_block(side,
+                                 {{{a.x, a.back + kUnderInset, a.bottom - kCoat, a.bottom},
+                                   {b.x, b.back + kUnderInset, b.bottom - kCoat, b.bottom},
+                                   {b.x, hinge_b, b.bottom - kCoat, b.bottom},
+                                   {a.x, hinge_a, a.bottom - kCoat, a.bottom}}},
+                                 kFabric, part)));
+}
+
+} // namespace
+
+// The Kawasaki Ki-61-I Otsu Hien ("Tony") of 1943 (design/planes/ki61.md), from its reference
+// drawing at 1.3 ft per u, traced from a three-view labelled Ki-61-Ib: the long pointed nose of its
+// inverted V-12 with the exhausts low on its sides and the intake on the left, the framed hood
+// faired into a high spine, the square radiator under the belly behind the wing, and the long,
+// narrow, tapered wing. Bare metal as Kawasaki shipped it, a black anti-glare panel ahead of the
+// windscreen, a dark brown spinner, and the fabric rudder, elevators and ailerons in the Army's
+// grey-green. Gear up; the tailwheel, fixed down on the Otsu, is detail. 30.28 u across, 22.08 u
+// long, 6.1 u high.
 std::vector<Block> ki61_model() {
-    return a2n3_model();
+    std::vector<Block> m;
+    constexpr Rgb8 kMetal = kSilver;
+    // The pointed spinner (one cone, its blunt tip keeping the traced curve's fullness halfway),
+    // then the nose and the cowling over the engine, each a straight-sided lower half and a top
+    // leaning in.
+    m.push_back(taper_y(9.55f, 0.8f, -0.8f, 0.84f, 11.04f, 0.15f, -0.15f, 0.15f, kSpinnerColour,
+                        Part::Engine));
+    m.push_back(
+        taper_y(8.1f, 1.03f, -1.15f, 0.95f, 9.55f, 0.82f, -0.82f, 0.6f, kMetal, Part::Engine));
+    m.push_back(bevel(8.1f, 1.0f, 0.62f, 0.95f, 1.39f, 9.55f, 0.8f, 0.45f, 0.6f, 0.86f, kMetal,
+                      Part::Engine));
+    m.push_back(
+        taper_y(5.7f, 1.07f, -1.35f, 1.0f, 8.1f, 1.03f, -1.15f, 0.95f, kMetal, Part::Engine));
+    m.push_back(bevel(5.7f, 1.03f, 0.66f, 1.0f, 1.72f, 8.1f, 1.0f, 0.62f, 0.95f, 1.39f, kMetal,
+                      Part::Engine));
+    // The supercharger's intake on the left side, and its mouth.
+    m.push_back(paint(box(-1.38f, -1.03f, 4.7f, 6.15f, 0.1f, 0.65f, kMetal, Part::Engine)));
+    m.push_back(paint(box(-1.36f, -1.05f, 6.15f, 6.22f, 0.13f, 0.62f, kDark, Part::Engine)));
+    // The body from the firewall to behind the cockpit, the deck ahead of the windscreen, and the
+    // sill the hood stands on.
+    m.push_back(
+        taper_y(1.15f, 1.1f, -1.2f, 1.05f, 5.7f, 1.07f, -1.35f, 1.0f, kMetal, Part::Fuselage));
+    m.push_back(bevel(3.8f, 1.03f, 0.68f, 1.02f, 1.87f, 5.7f, 1.03f, 0.66f, 1.0f, 1.72f, kMetal,
+                      Part::Fuselage));
+    m.push_back(bevel(1.15f, 1.05f, 0.8f, 1.05f, 1.32f, 3.8f, 1.05f, 0.8f, 1.02f, 1.32f, kMetal,
+                      Part::Fuselage));
+    // The black anti-glare panel along the deck and the cowling's top.
+    m.push_back(ki61_top_coat(3.8f, 0.5f, 1.87f, 5.7f, 0.5f, 1.72f, kJpBlack, Part::Fuselage));
+    m.push_back(ki61_top_coat(5.7f, 0.5f, 1.72f, 8.1f, 0.5f, 1.39f, kJpBlack, Part::Engine));
+    m.push_back(ki61_top_coat(8.1f, 0.5f, 1.39f, 9.4f, 0.45f, 0.915f, kJpBlack, Part::Engine));
+    // The radiator under the belly: the square duct, its mouth, and its rear closing up to the
+    // body.
+    m.push_back(
+        taper_y(-0.65f, 1.08f, -1.86f, -1.15f, 1.13f, 1.12f, -1.9f, -1.2f, kMetal, Part::Fuselage));
+    m.push_back(taper_y(-2.1f, 0.95f, -1.52f, -1.05f, -0.65f, 1.08f, -1.86f, -1.15f, kMetal,
+                        Part::Fuselage));
+    m.push_back(paint(box(-0.98f, 0.98f, 1.13f, 1.18f, -1.84f, -1.28f, kDark, Part::Fuselage)));
+    // The windscreen, the hood and the pilot's head under it.
+    m.push_back(bevel(3.0f, 0.72f, 0.46f, 1.32f, 2.42f, 3.8f, 0.7f, 0.68f, 1.32f, 1.8f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(1.15f, 0.78f, 0.45f, 1.32f, 2.48f, 3.0f, 0.78f, 0.45f, 1.32f, 2.48f, kGlass,
+                      Part::Cockpit));
+    m.push_back(box(-0.3f, 0.3f, 1.6f, 2.4f, 1.32f, 2.4f, kLeather, Part::Cockpit));
+    // The rear body under its high spine, both tapering to the tail cone.
+    m.push_back(taper_y(-2.2f, 1.07f, -1.18f, 1.1f, 1.15f, 1.1f, -1.2f, 1.1f, kMetal, Part::Tail));
+    m.push_back(bevel(-2.2f, 1.0f, 0.42f, 1.1f, 2.15f, 1.15f, 1.03f, 0.45f, 1.1f, 2.38f, kMetal,
+                      Part::Tail));
+    m.push_back(
+        taper_y(-7.5f, 0.58f, -0.6f, 0.95f, -2.2f, 1.07f, -1.18f, 1.1f, kMetal, Part::Tail));
+    m.push_back(bevel(-7.5f, 0.52f, 0.18f, 0.95f, 1.58f, -2.2f, 1.0f, 0.42f, 1.1f, 2.15f, kMetal,
+                      Part::Tail));
+    m.push_back(
+        taper_y(-9.81f, 0.25f, -0.33f, 1.2f, -7.5f, 0.58f, -0.6f, 1.58f, kMetal, Part::Tail));
+    // The fin, and the rudder behind its hinge.
+    using Quad = std::array<std::array<float, 2>, 4>;
+    for (const Quad& yz :
+         {Quad{{{-9.81f, 1.2f}, {-7.5f, 1.5f}, {-8.2f, 2.47f}, {-9.81f, 2.47f}}},
+          Quad{{{-9.81f, 2.47f}, {-8.2f, 2.47f}, {-9.25f, 4.0f}, {-9.81f, 4.2f}}}}) {
+        m.push_back(profile(0.2f, yz, kMetal, Part::Tail));
+    }
+    for (const Quad& yz :
+         {Quad{{{-10.65f, -0.14f}, {-9.81f, -0.34f}, {-9.81f, 0.9f}, {-11.04f, 0.9f}}},
+          Quad{{{-11.04f, 0.9f}, {-9.81f, 0.9f}, {-9.81f, 2.6f}, {-11.04f, 2.6f}}},
+          Quad{{{-11.04f, 2.6f}, {-9.81f, 2.6f}, {-9.81f, 4.2f}, {-10.45f, 3.92f}}}}) {
+        m.push_back(profile(0.2f, yz, kJpArmyGreyGreen, Part::Tail));
+    }
+    // The tailwheel and its leg.
+    m.push_back(paint(box(-0.12f, 0.12f, -9.0f, -8.42f, -1.34f, -0.76f, kDark, Part::Tail)));
+    m.push_back(paint(box(-0.07f, 0.07f, -8.65f, -8.35f, -0.76f, -0.45f, kDark, Part::Tail)));
+    // The wing in one long taper to its rounded tip.
+    constexpr std::array<WingStation, 6> kWing{{{1.0f, -0.1f, 5.74f, -1.27f, -0.53f},
+                                                {5.0f, 0.46f, 5.44f, -0.98f, -0.26f},
+                                                {9.5f, 1.13f, 5.1f, -0.48f, 0.02f},
+                                                {13.2f, 1.73f, 4.82f, -0.11f, 0.26f},
+                                                {14.5f, 2.3f, 4.56f, 0.08f, 0.33f},
+                                                {15.14f, 3.05f, 3.95f, 0.17f, 0.31f}}};
+    // The ailerons from x 7.55 to 14.1, their hinge line nearly straight across the taper.
+    constexpr float kAileronIn = 7.55f;
+    constexpr float kAileronOut = 14.1f;
+    const auto hinge = [](float x) { return 2.0f + (x - kAileronIn) * 0.11f; };
+    // The tailplane and its rounded tip, the elevators behind a straight hinge.
+    constexpr WingStation kTailRoot{0.3f, -10.52f, -7.66f, 0.87f, 1.09f};
+    constexpr WingStation kTailEnd{3.5f, -10.22f, -8.5f, 0.87f, 1.09f};
+    constexpr WingStation kTailTip{4.81f, -9.78f, -9.1f, 0.87f, 1.09f};
+    constexpr float kElevatorHinge = -9.58f;
+    for (const float side : {-1.0f, 1.0f}) {
+        // The exhausts, and the guns' troughs in the cowling's top.
+        m.push_back(
+            paint(side_box(side, 1.0f, 1.2f, 5.75f, 8.85f, -0.47f, -0.13f, kDark, Part::Engine)));
+        m.push_back(paint(
+            taper_y(5.9f, 0.12f, 1.69f, 1.77f, 7.2f, 0.12f, 1.51f, 1.59f, kDark, Part::Engine)));
+        for (Vec3& c : m.back().corners) {
+            c.x += side * 0.46f;
+        }
+        // The fixed panes behind the hood, let into the spine's leaning side.
+        const auto on_spine = [side](float y, float z, float proud) {
+            const float t = (1.15f - y) / 3.35f; // from the spine's front to its back
+            const float top = 2.38f - 0.23f * t;
+            const float up = (z - 1.1f) / (top - 1.1f);
+            const float x = (1.03f - 0.03f * t) * (1.0f - up) + (0.45f - 0.03f * t) * up;
+            return Vec3{side * (x + proud * 0.91f), y, z + proud * 0.41f};
+        };
+        Block pane;
+        const Quad corners{{{1.15f, 1.42f}, {1.15f, 2.15f}, {-0.35f, 2.15f}, {0.35f, 1.42f}}};
+        for (std::size_t i = 0; i < corners.size(); ++i) {
+            pane.corners[i] = on_spine(corners[i][0], corners[i][1], 0.0f);
+            pane.corners[i + 4] = on_spine(corners[i][0], corners[i][1], kCoat);
+        }
+        pane.colour = kGlass;
+        pane.part = Part::Cockpit;
+        m.push_back(paint(pane));
+        // The fillet behind the wing's root.
+        m.push_back(plan_block(side,
+                               {{{1.0f, -1.3f, -0.95f, -0.75f},
+                                 {1.1f, -1.3f, -0.95f, -0.75f},
+                                 {1.85f, -0.05f, -0.95f, -0.75f},
+                                 {1.0f, -0.05f, -0.95f, -0.75f}}},
+                               kMetal, Part::Fuselage));
+        for (std::size_t i = 0; i + 1 < kWing.size(); ++i) {
+            const WingStation& a = kWing[i];
+            const WingStation& b = kWing[i + 1];
+            m.push_back(plain_panel(side, a, b, kMetal, wing_part(side)));
+            const float in = std::max(a.x, kAileronIn);
+            const float out = std::min(b.x, kAileronOut);
+            if (in < out) {
+                ki61_control(m, side, station_between(a, b, (in - a.x) / (b.x - a.x)),
+                             station_between(a, b, (out - a.x) / (b.x - a.x)), hinge(in),
+                             hinge(out), wing_part(side));
+            }
+        }
+        // The wing gun's port in the leading edge.
+        m.push_back(paint(
+            side_box(side, 5.72f, 5.96f, 5.3f, 5.5f, -0.66f, -0.42f, kDark, wing_part(side))));
+        m.push_back(plain_panel(side, kTailRoot, kTailEnd, kMetal, Part::Tail));
+        m.push_back(plain_panel(side, kTailEnd, kTailTip, kMetal, Part::Tail));
+        ki61_control(m, side, station_between(kTailRoot, kTailEnd, 0.1f), kTailEnd, kElevatorHinge,
+                     kElevatorHinge, Part::Tail);
+        ki61_control(m, side, kTailEnd, station_between(kTailEnd, kTailTip, 0.8f), kElevatorHinge,
+                     kElevatorHinge, Part::Tail);
+    }
+    return m;
 }
 
 // ==== end of ki61 ====
