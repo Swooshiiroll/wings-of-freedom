@@ -15,6 +15,10 @@ changes the game adds a line under Unreleased.
 - A new engine sound for the Merlin, Daimler-Benz, BMW 801 and Double Wasp planes (Spitfires, Hurricanes, Mosquitoes, Mustangs, the Bf 109E, F and G, the Bf 110 and He 111, the radial Fw 190s, Hellcats, Corsairs and the P-47). It's built from each engine's own firing, exhaust and propeller, so every plane has its own voice, and its revs move with the rev counter. Chopping the throttle pops and crackles, and so does throttling back at speed or in a dive. The other planes keep their engine sounds for now.
 - Your guns have sound. Each of the 22 real guns has its own, built from its real power, weight and action, from the .303 Browning's rattle to the Mosquito's 57 mm boom, and you hear every shot at the gun's true rate, all your guns together, over your engine without drowning it. A gun upgrade changes the sound. In Simulation you hear them through the cockpit. Other planes' guns and hits come next.
 
+## [0.1.1-3] - 2026-12-22
+
+- Your aiming settings no longer change by accident during a game: the buttons for Aiming Tolerance (G, D-pad Left) and Target Assistance (H, D-pad Right, which also switched the Targeting Aid) are gone. Change all three in Options > Gameplay, which you can open mid-game. Those keys and buttons are free for you to bind.
+
 ## [0.1.1-2] - 2026-12-20
 
 - An upgrade you buy in the Hangar or the base's shop is fitted to your plane at once, with no extra press to put it on.

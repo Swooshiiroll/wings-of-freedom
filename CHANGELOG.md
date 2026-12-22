@@ -133,6 +133,22 @@ them under its version (see CLAUDE.md, "Releasing").
   speed. Peaks held to -6 dBFS (the pops halved); the loudness and brightness guards are tests;
   a busy scene costs about 2.8% of a core (5.3% all twins).
 
+## [0.1.1-3] - 2026-12-22
+
+- **No button changes how you aim** (#433; owner, 2026-12-22: in multiplayer testing "the target
+  assistance and aim tolerances would randomly change during our games"). The Aiming tolerance
+  button (G, D-pad Left) and the Target assistance / aid button (H, D-pad Right; held 1 s, the
+  Targeting Aid on or off) are gone from the keyboard and the pad, and from the Controls page. The
+  three settings change only in Options > Gameplay, during a game too, and keep their values.
+  - **Causes:** one stray tap was enough; and while you waited to respawn, D-pad Right switched the
+    teammate you watch and cycled Target Assistance too, as the tap-and-hold timers read the pad
+    past the spectating code.
+  - **Bindings:** G, H and D-pad Left and Right are free. An older `settings.txt`'s lines for the
+    two actions are skipped without a warning, and gone at the next save (`core/settings`).
+  - **Gone with them:** `cycle_aim`, `cycle_auto_targeting`, `toggle_targeting_aid`, the AIMING
+    TOLERANCE: X (GAME RULE) notice and the message strip's red notices, which nothing else used.
+    `kNetProtocol` stays: no message changed.
+
 ## [0.1.1-2] - 2026-12-20
 
 - **A bought upgrade is fitted at once** (#414; owner, 2026-12-20, "upgrades should be immediately

@@ -261,10 +261,50 @@ TEST_CASE("Audio: a volume off the bar's steps goes to the nearest; a bad one is
     CHECK(errors.find("music_volume: bad value loud") != std::string::npos);
 }
 
-TEST_CASE("The aiming actions carry the owner's names (#358)") {
-    CHECK(std::string(action_name(Action::AimForgiveness)) == "Aiming tolerance");
-    CHECK(std::string(action_name(Action::AutoTargeting)) == "Target assistance / aid");
-    CHECK(std::string(action_name(Action::NextTarget)) == "Next / sighted target"); // #396
+TEST_CASE("The target button carries the owner's name (#396)") {
+    CHECK(std::string(action_name(Action::NextTarget)) == "Next / sighted target");
+}
+
+TEST_CASE("No button changes how you aim: G, H and the d-pad's left and right are free (#433)") {
+    const Settings s;
+    for (std::size_t i = 0; i < kActions; ++i) {
+        const auto a = static_cast<Action>(i);
+        INFO(action_name(a));
+        for (const int key : {10, 11}) { // G and H
+            CHECK(keys_of(s, a).main != key);
+            CHECK(keys_of(s, a).alt != key);
+        }
+        CHECK(s.pad.buttons[i] != static_cast<std::int8_t>(PadButton::DpadLeft));
+        CHECK(s.pad.buttons[i] != static_cast<std::int8_t>(PadButton::DpadRight));
+    }
+    const std::string saved = to_settings(s);
+    for (const char* gone : {"key.aim_forgiveness", "key.auto_targeting", "pad.aim_forgiveness",
+                             "pad.auto_targeting"}) {
+        INFO(gone);
+        CHECK(saved.find(gone) == std::string::npos);
+    }
+}
+
+TEST_CASE("An older file's aiming buttons are dropped quietly, its aiming settings kept (#433)") {
+    Settings s;
+    std::string errors;
+    CHECK(from_settings("your_aim = tight\n"
+                        "targeting_gauge = off\n"
+                        "auto_targeting = hard\n"
+                        "pad.aim_forgiveness = b\n" // moved from the d-pad to B
+                        "pad.auto_targeting = right\n"
+                        "keys_version = 2\n"
+                        "key.aim_forgiveness = 23 0\n" // and from G to T
+                        "key.auto_targeting = 11 0\n",
+                        s, errors));
+    CHECK(errors.empty());
+    CHECK(s.your_aim == HeightRule::Strict);
+    CHECK_FALSE(s.targeting);
+    CHECK(s.auto_targeting == AutoTargeting::Hard);
+    // They take no key or button from the actions that have them now.
+    CHECK(keys_of(s, Action::NextTarget) == KeyPair{23, 0});
+    CHECK(s.keys == default_keys());
+    CHECK(s.pad.buttons == default_pad_buttons());
 }
 
 TEST_CASE("Space is the tight turn, and gives way to a key you've already put there") {
