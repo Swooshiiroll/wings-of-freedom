@@ -51,9 +51,8 @@ float icon(SDL_Renderer* r, float x, float y, PadFamily f, PadButton b, bool str
         return "PAUSE"; // whatever else is bound
     }
     constexpr std::array<const char*, kActions> kWords = {
-        "",        "",        "",         "",     "",       "",     "GUNS",
-        "CANNONS", "HEAVY",   "SWITCH",   "WAVE", "TARGET", "AIM",  "ASSIST",
-        "EXTING.", "ZOOM IN", "ZOOM OUT", "SOS",  "TURN",   "RADAR"};
+        "",       "",     "",       "",        "",        "",         "GUNS", "CANNONS", "HEAVY",
+        "SWITCH", "WAVE", "TARGET", "EXTING.", "ZOOM IN", "ZOOM OUT", "SOS",  "TURN",    "RADAR"};
     for (std::size_t i = 0; i < kActions; ++i) {
         if (buttons[i] == static_cast<std::int8_t>(b)) {
             return kWords[i];
@@ -167,7 +166,7 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
                              : !page.row_hint.empty() ? page.row_hint
                              : ui::tips()             ? keys
                                                       : std::string();
-    // Below the last of the rows (21 since the stick layout's, #399), inside the panel.
+    // Below the last of the rows (19 since the aiming buttons went, #433), inside the panel.
     prompt_centred(r, w * 0.5f, oy + 257.0f, hint, family, ui::kDim);
 }
 
