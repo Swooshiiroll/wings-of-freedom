@@ -865,7 +865,7 @@ None of these is read by any simulation decision, so no result, hash or AI choic
 | **Your gunner** (Q6) | `sound.own_gunner` 0.7 of your guns' loudness, from behind, the gunner mix | the same, with your engine's muffle |
 | **Hits on you** | 1.0, unmuffled | the same, plus the airframe's thud |
 | **Your hits on others** | 0.7, unmuffled, no falloff | the same |
-| **Others' guns** (step C) | `sound.other_guns` 1.0 (start) of your guns' loudness, then the outside rule: falloff, pan, Doppler | the same, and `outside_muffle` (canopy 1,200 Hz −6 dB; open cockpit 3,000 Hz −3 dB) |
+| **Others' guns** (step C, decided 44) | `sound.other_guns` 1.0 of your guns' loudness, then the outside rule: falloff, pan, Doppler | the same, and `outside_muffle` (canopy 1,200 Hz −6 dB; open cockpit 3,000 Hz −3 dB) |
 | **Others on others** | the outside rule | the same, with `outside_muffle` |
 | **Near misses** | 0.6 at the hit radius, r^(−3/4) | the same, with `outside_muffle` |
 | **The click** | 0.25, unmuffled | the same |
@@ -877,11 +877,11 @@ None of these is read by any simulation decision, so no result, hash or AI choic
 - **The levels still to come** (others' guns in step C, hits in D, near misses and the click in E)
   were set against your guns at 1.0. Each is set again against your guns as they now play, and put
   to the owner, in its own step.
-- **Others' guns are a share of yours** (step C): `sound.other_guns`, start 1.0, times your guns'
+- **Others' guns are a share of yours** (step C): `sound.other_guns`, 1.0 (decided 44), times your guns'
   gain in the Sound Mode (`own_guns` in ARCADE, `sim_own_guns` in SIMULATION from your cockpit;
   from the camera `own_guns` in both, as it's open air). So the same guns right beside you are as
   loud as your own before the distance and the canopy, as this spec first set them, and they follow
-  if your guns' level moves. The owner picks the share by ear.
+  if your guns' level moves. The share is the owner's pick by ear, the same in both modes.
 
 ### Distance, Doppler and pan
 
@@ -1218,8 +1218,7 @@ what to listen for.
 
 **Step C's** (2026-12-22), waiting on the owner:
 
-1. **How loud others' guns are** (`sound.other_guns`), picked by ear from mixes in both modes. No
-   recommendation.
+1. **How loud others' guns are** (`sound.other_guns`). Answered: decided 44.
 2. **Doppler on the rhythm.** The pitch carries it; an approaching plane's rhythm can't quicken
    without shots before their rounds, or every burst starting late. **Recommended: leave it.**
 3. **Others' shots in a joined game.** Counted from their rounds, which misses point-blank ones and
@@ -1391,6 +1390,7 @@ step 0.
 | 41 | Step B's sounds as played in v0.1.2-pre.9: the 17 new guns, every fit, and your guns' levels in both modes (39 and 40) | Approved: "I am quite happy with the sounds so far". No change asked for to any gun, plane or gunner. | Step B. |
 | 42 | The Fw 190s' inner (wing-root) guns, which differ in SIMULATION between the A-3/A-8 (the cowl mix) and the F-8/D-9 (the wing mix) | The same on every version. The cowl mix, by their synchronising: they fire through the propeller, and it's how the A-8 sounded in the approved build. | The calibre's weight; step C. |
 | 43 | In a joined game your engine's revs pause while snapshots are late | Fix it with step C. | Multiplayer; step C. |
+| 44 | How loud others' guns are, as a share of yours (step C, v0.1.2-pre.10) | "B for both arcade and simulation": of four mixes in each mode (a share of 0.5, 1, 1.4 or 2), the second, 1. The same guns right beside you are as loud as your own, before the distance and the canopy. | ARCADE and SIMULATION; step C. |
 
 ## Still unconfirmed
 
