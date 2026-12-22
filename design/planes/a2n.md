@@ -2,18 +2,16 @@
 
 Researched 2026-12-22 by the `wof-plane` research dispatch. There is **no GitHub issue for it yet**.
 **Proposed as step 1 of a Japanese line:** the plane a Japanese pilot would start in, as the P-12E,
-Ar 65E and Fury I are for the US, Germany and the UK. `Nation::Japan` is in the code but has no
-planes.
+Ar 65E and Fury I are for the US, Germany and the UK.
 
 **Approved by the contributor, 2026-12-22; the owner's confirmation pending.** That covers the
 variant (the A2N3), the reference drawing, the red fin and rudder on a silver airframe, and the
 stats below. The contributor is the branch's author, not the repo's owner, so none of it is the
-owner's decision yet, and nothing merges before it is. **The upgrades have been put to nobody:**
-they are proposals and aren't built. **(est.)** marks an estimate.
+owner's decision yet, and nothing merges before it is. **The upgrades** are built, from
+`design/ladders/a2n.md`, approved the same way. **(est.)** marks an estimate.
 
-**Built so far** (2026-12-22): the model, the stats and the insignia. It flies only with
-`--plane a2n`. Japan's fighter line is still empty, so Japan can't be chosen, isn't in the hangar
-and is never the enemy.
+**Built so far** (2026-12-22): the model, the stats and the insignia. In the hangar, and flown by
+the enemy, since Japan was switched on (`design/japan.md`, In the game).
 
 ## The variant
 
@@ -158,7 +156,10 @@ Nothing is painted under the upper wing or on top of the lower one. The hub is b
 has no spinner. In `core/insignia` the disc is `hinomaru`, its red `kJpRed` and the plane's set
 `jp_plain`.
 
-## Upgrades (proposals: put to nobody yet, not built)
+## Upgrades (as first researched)
+
+What was built is in `design/ladders/a2n.md`, which wins where the two differ. The owner's
+confirmation is pending.
 
 R is a real fit of the type or a close variant, F a field mod (`aircraft_tree.md`). The bomb sight,
 fire suppression and ammo boxes are the same on every plane. The close variant is the **Nakajima

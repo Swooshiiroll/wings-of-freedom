@@ -3,13 +3,13 @@
 Researched 2026-12-22 by the `wof-plane` research dispatch. There is **no GitHub issue for it yet**.
 **Proposed as step 4 of a Japanese line,** beside the P-40B, Bf 109E-3 and Hurricane I.
 
-**Approved by the contributor's reviewer, 2026-12-22; the owner's confirmation pending.** That covers
-the variant, the reference drawing, the paint and the stats below, as `design/japan.md` settles them.
-**The upgrades are a direction only** and aren't built. **(est.)** marks an estimate.
+**Approved by the contributor's reviewer, 2026-12-22; the owner's confirmation pending.** That
+covers the variant, the reference drawing, the paint and the stats below, as `design/japan.md`
+settles them. **The upgrades** are built, from `design/ladders/ki27b.md`, approved the same way.
+**(est.)** marks an estimate.
 
-**Built so far** (2026-12-22): the model, the stats and the insignia. It flies only with
-`--plane ki27b`. Japan's fighter line is still empty, so Japan can't be chosen, isn't in the hangar and
-is never the enemy.
+**Built so far** (2026-12-22): the model, the stats and the insignia. In the hangar, and flown by
+the enemy, since Japan was switched on (`design/japan.md`, In the game).
 
 ## The variant
 
@@ -197,7 +197,10 @@ The hinomaru: a plain red disc with **no white border**, in **four places, all o
   nation has one red, `kJpRed` (`design/japan.md`).
 - **The hub** is bare metal: the plane has no spinner.
 
-## Upgrades (the direction, not built)
+## Upgrades (as first researched)
+
+What was built is in `design/ladders/ki27b.md`, which wins where the two differ. The owner's
+confirmation is pending.
 
 R is a real fit of the type or a close variant, F a field mod (`aircraft_tree.md`). The bomb sight, fire
 suppression and ammo boxes are the same on every plane.
@@ -276,7 +279,7 @@ The tanks and the bombs used the same racks. The game lets both be fitted, as on
 - **A gentle stall.** It sank flat down to 80 to 90 km/h, then dropped its nose straight, without
   dropping a wing [D].
 
-## Open questions
+## The questions, settled
 
 **Settled by the contributor's reviewer, 2026-12-22** (`design/japan.md`, Ki-27b); the owner's
 confirmation is pending on each:
