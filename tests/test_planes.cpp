@@ -2387,3 +2387,25 @@ TEST_CASE("The Typhoon Ib, Spitfire IX, Mosquito FB.VI and Tempest V carry the o
         CHECK(f.tank_s == doctest::Approx(tank).epsilon(0.005));
     }
 }
+TEST_CASE(
+    "Japan's lightly built planes have less health, but not in their engines (design/japan.md)") {
+    struct Row {
+        PlaneId plane;
+        float share;
+    };
+    // The share of a fighter's health, by its size for the twin.
+    for (const Row& row :
+         {Row{PlaneId::A2N3, 1.0f}, Row{PlaneId::Ki10, 1.0f}, Row{PlaneId::A5M4, 0.95f},
+          Row{PlaneId::Ki27b, 0.9f}, Row{PlaneId::A6M2, 0.85f}, Row{PlaneId::Ki43, 0.9f},
+          Row{PlaneId::Ki45, 0.9f}, Row{PlaneId::Ki44, 1.0f}, Row{PlaneId::Ki61, 0.9f},
+          Row{PlaneId::A6M5, 0.8f}, Row{PlaneId::Ki84, 0.9f}, Row{PlaneId::N1K2, 0.85f}}) {
+        const PlaneType& t = plane_type(row.plane);
+        CAPTURE(t.name);
+        CHECK(t.engine_hp == doctest::Approx(40.0f));
+        CHECK(t.wing_hp == doctest::Approx(40.0f * t.size * row.share));
+        CHECK(t.fuselage_hp == doctest::Approx(60.0f * t.size * row.share));
+        CHECK(t.tail_hp == doctest::Approx(30.0f * t.size * row.share));
+    }
+    // Other nations' fighters keep the owner's one health (X1).
+    CHECK(plane_type(PlaneId::P51D).wing_hp == doctest::Approx(40.0f));
+}

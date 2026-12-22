@@ -13,11 +13,12 @@ This doc gives each one answer, and the final `core/planes.cpp` row for every pl
 ## Status
 
 **Decided by the contributor's reviewer on 2026-12-22. The owner's confirmation is pending, on all of
-it.** Nothing here is the owner's decision unless it says so.
+it but the lower health.** Nothing here is the owner's decision unless it says so.
 
 | What | Who decided |
 |---|---|
 | A2N3: its figures, look and insignia, as built | the contributor (`planes/a2n.md`); owner pending |
+| Lower health for the lightly built planes (Health) | the owner agreed, 2026-12-22, as the contributor passed on |
 | Everything else here | the contributor's reviewer; owner pending |
 | Existing rules leaned on: plain paint (#289), one set of colours a nation (#294), order by month of entry (X7), real figures | the owner, earlier |
 
@@ -86,7 +87,7 @@ A gun is calibre, rounds a minute, rounds, side, mount, barrels.
      {{{Calibre::Rifle, 850.0f, 500, -0.4f, Mount::Fixed, 1},
        {Calibre::Rifle, 850.0f, 500, 0.4f, Mount::Fixed, 1}}},
      2, 0.0f, 0,
-     40.0f, 40.0f, 60.0f, 30.0f, ModelId::A5M, 0.0f, 1.0f, 0.0f, 32150.0f},
+     40.0f, 38.0f, 57.0f, 28.5f, ModelId::A5M, 0.0f, 1.0f, 0.0f, 32150.0f},
 
     {"ki27b", "Nakajima Ki-27b", Nation::Japan, Role::Fighter, 1939,
      292.0f,
@@ -98,7 +99,7 @@ A gun is calibre, rounds a minute, rounds, side, mount, barrels.
      {{{Calibre::Rifle, 850.0f, 500, -0.95f, Mount::Fixed, 1}, // places est.
        {Calibre::Rifle, 850.0f, 500, 0.95f, Mount::Fixed, 1}}},
      2, 0.0f, 0,
-     40.0f, 40.0f, 60.0f, 30.0f, ModelId::Ki27, 0.0f, 1.0f, 0.0f, 32900.0f},
+     40.0f, 36.0f, 54.0f, 27.0f, ModelId::Ki27, 0.0f, 1.0f, 0.0f, 32900.0f},
 
     {"a6m2", "Mitsubishi A6M2 Zero", Nation::Japan, Role::Fighter, 1940,
      331.0f,
@@ -111,7 +112,7 @@ A gun is calibre, rounds a minute, rounds, side, mount, barrels.
        {Calibre::Rifle, 850.0f, 700, -0.62f, Mount::Fixed, 1},
        {Calibre::Rifle, 850.0f, 700, 0.62f, Mount::Fixed, 1}}},
      4, 0.0f, 0,
-     40.0f, 40.0f, 60.0f, 30.0f, ModelId::A6M2, 0.0f, 1.0f, 0.0f, 38500.0f},
+     40.0f, 34.0f, 51.0f, 25.5f, ModelId::A6M2, 0.0f, 1.0f, 0.0f, 38500.0f},
 
     {"ki43", "Nakajima Ki-43-I Hayabusa", Nation::Japan, Role::Fighter, 1941,
      308.0f,
@@ -123,7 +124,7 @@ A gun is calibre, rounds a minute, rounds, side, mount, barrels.
      {{{Calibre::Heavy, 675.0f, 270, -0.55f, Mount::Fixed, 1}, // the rate est.
        {Calibre::Rifle, 850.0f, 500, 0.55f, Mount::Fixed, 1}}},
      2, 0.0f, 0,
-     40.0f, 40.0f, 60.0f, 30.0f, ModelId::Ki43, 0.0f, 1.0f, 0.0f, 38500.0f},
+     40.0f, 36.0f, 54.0f, 27.0f, ModelId::Ki43, 0.0f, 1.0f, 0.0f, 38500.0f},
 
     {"ki45", "Kawasaki Ki-45 KAI Toryu", Nation::Japan, Role::Fighter, 1942,
      340.0f, 2500.0f,
@@ -136,7 +137,7 @@ A gun is calibre, rounds a minute, rounds, side, mount, barrels.
        {Calibre::Cannon20, 400.0f, 100, 0.45f, Mount::Fixed, 1},
        {Calibre::Rifle, 1000.0f, 1050, 0.0f, Mount::Dorsal, 1}}},
      4, 0.0f, 0,
-     40.0f, 50.0f, 75.0f, 37.5f, ModelId::Ki45, 0.0f, 1.25f, 0.0f, 35200.0f,
+     40.0f, 45.0f, 67.5f, 33.75f, ModelId::Ki45, 0.0f, 1.25f, 0.0f, 35200.0f,
      false, false, PanelKind::PreWar, 0.0f, 90.0f, 80.0f, 20.0f},
 
     {"ki44", "Nakajima Ki-44-II Shoki", Nation::Japan, Role::Fighter, 1942,
@@ -162,7 +163,7 @@ A gun is calibre, rounds a minute, rounds, side, mount, barrels.
        {Calibre::Heavy, 675.0f, 250, -0.46f, Mount::Fixed, 1}, // the rate est.
        {Calibre::Heavy, 675.0f, 250, 0.46f, Mount::Fixed, 1}}},
      4, 0.0f, 0,
-     40.0f, 40.0f, 60.0f, 30.0f, ModelId::Ki61, 0.0f, 1.0f, 0.0f, 35100.0f},
+     40.0f, 36.0f, 54.0f, 27.0f, ModelId::Ki61, 0.0f, 1.0f, 0.0f, 35100.0f},
 
     {"a6m5", "Mitsubishi A6M5 Zero", Nation::Japan, Role::Fighter, 1943,
      351.0f, 3140.0f,
@@ -175,7 +176,7 @@ A gun is calibre, rounds a minute, rounds, side, mount, barrels.
        {Calibre::Rifle, 850.0f, 700, -0.55f, Mount::Fixed, 1},
        {Calibre::Rifle, 850.0f, 700, 0.55f, Mount::Fixed, 1}}},
      4, 0.0f, 0,
-     40.0f, 40.0f, 60.0f, 30.0f, ModelId::A6M5, 0.0f, 1.0f, 0.0f, 38500.0f},
+     40.0f, 32.0f, 48.0f, 24.0f, ModelId::A6M5, 0.0f, 1.0f, 0.0f, 38500.0f},
 
     {"ki84", "Nakajima Ki-84-I Hayate", Nation::Japan, Role::Fighter, 1944,
      388.0f,
@@ -189,7 +190,7 @@ A gun is calibre, rounds a minute, rounds, side, mount, barrels.
        {Calibre::Heavy, 675.0f, 350, -0.65f, Mount::Fixed, 1}, // the rate est.
        {Calibre::Heavy, 675.0f, 350, 0.65f, Mount::Fixed, 1}}},
      4, 0.0f, 0,
-     40.0f, 40.0f, 60.0f, 30.0f, ModelId::Ki84, 0.0f, 1.0f, 0.0f, 36100.0f},
+     40.0f, 36.0f, 54.0f, 27.0f, ModelId::Ki84, 0.0f, 1.0f, 0.0f, 36100.0f},
 
     {"n1k2", "Kawanishi N1K2-J Shiden Kai", Nation::Japan, Role::Fighter, 1945,
      380.0f, 3470.0f, // both from its handling manual's approximate values
@@ -201,7 +202,7 @@ A gun is calibre, rounds a minute, rounds, side, mount, barrels.
        {Calibre::Cannon20, 500.0f, 250, -6.45f, Mount::Fixed, 1},
        {Calibre::Cannon20, 500.0f, 250, 6.45f, Mount::Fixed, 1}}},
      4, 0.0f, 0,
-     40.0f, 40.0f, 60.0f, 30.0f, ModelId::N1K2, 0.0f, 1.0f, 0.0f, 35300.0f},
+     40.0f, 34.0f, 51.0f, 25.5f, ModelId::N1K2, 0.0f, 1.0f, 0.0f, 35300.0f},
 ```
 
 **What changes from the provisional rows** (commit `d5c8366`), besides the order of the planes:
@@ -559,7 +560,7 @@ Corrections: the grey-green.
 - **7, 7.7 mm rounds:** 700.
 - **8, wing discs:** 0.90 m; the place is (est.).
 - **9, bombs:** none as built.
-- **10, toughness:** the standard HP. Its lightness shows in having no armour or sealed tanks.
+- **10, toughness:** 85% of a fighter's HP (Health, below), and no armour or sealed tanks.
 - **11, guns upgrade:** the 100-round drum is enough, as it's already the strongest plane of the line's
   first half.
 - **12, sound:** `wof-sound`'s.
@@ -593,7 +594,7 @@ Corrections: name; the finish, with its reasons; sealed tanks as an upgrade, not
 - **9, grey-green:** {177, 196, 177}.
 - **10, spinners:** dark brown.
 - **11, red:** `kJpRed`.
-- **12, `size`:** 1.25, HP 40, 50, 75 and 37.5.
+- **12, `size`:** 1.25; HP 40, 45, 67.5 and 33.75: a twin's for that size, at 90% (Health, below).
 
 Corrections: the step and its comparison table.
 
@@ -694,27 +695,30 @@ which its own source [B] credits to a prototype; "a service aircraft" isn't supp
 Corrections: speed, climb; the border's white is `kJpWhite`; the armoured windscreen is factory-fitted;
 "adopted January 1945" is disputed in its own source's footnote.
 
-## Suggested health (NOT in the game)
+## Health
 
-**A suggestion only, asked for by the contributor on 2026-12-22.** Nothing here is built or switched on:
-every row above keeps the game's health, which is the owner's rule (X1: every single-engined fighter
-has engine 40, each wing 40, fuselage 60 and tail 30; a twin gets more for its size). Using these numbers
-would make Japan the first nation outside that rule, so it's the owner's decision.
+**In the game. The owner agreed to it, 2026-12-22** (passed on by the contributor). Nine of the twelve have
+less health than the owner's rule for fighters (X1: engine 40, each wing 40, fuselage 60, tail 30; a twin
+gets more for its size), because they were built lighter. No other nation has this. The exact numbers are
+the contributor's reviewer's: **playtest them.**
 
 **Where the numbers come from:** how much aircraft there was for its size, which is the empty weight for
 each square metre of wing, against the average of the plane's rivals at its step (not the Ju 87D, and the
 Ki-45 against the four twins). A plane built lighter than its rivals loses **half** the difference, to the
 nearest 5%. None goes above 100%. Engines stay at 40, as they do on the twins: the engines weren't flimsier.
 
-| Step | Plane | Empty, kg | kg/m² | Rivals' kg/m² | Suggested | Each wing | Fuselage | Tail |
+**The Ki-27b and Ki-43-I have 90%,** not the 75% and 80% the sum gives. They already have the least fire
+at their steps, so the full cut would hit the weakest planes hardest.
+
+| Step | Plane | Empty, kg | kg/m² | Rivals' kg/m² | Health | Each wing | Fuselage | Tail |
 |---|---|---|---|---|---|---|---|---|
 | 1 | A2N3 | 1,045 | 53 | 48 | **100%** | 40 | 60 | 30 |
 | 2 | Ki-10-II | 1,360 | 59 | 56 | **100%** | 40 | 60 | 30 |
 | 3 | A5M4 | 1,216 | 68 | 80 | **95%** | 38 | 57 | 28.5 |
-| 4 | Ki-27b | 1,110 | 60 | 113 | **75%** | 30 | 45 | 22.5 |
+| 4 | Ki-27b | 1,110 | 60 | 113 | **90%** (sum: 75%) | 36 | 54 | 27 |
 | 5 | A6M2 | 1,680 | 75 | 111 | **85%** | 34 | 51 | 25.5 |
-| 6 | Ki-43-I | 1,580 | 72 | 129 | **80%** | 32 | 48 | 24 |
-| 7 | Ki-45 (now 50, 75, 37.5) | 3,695 | 115 | 146 | **90%** | 45 | 67.5 | 33.75 |
+| 6 | Ki-43-I | 1,580 | 72 | 129 | **90%** (sum: 80%) | 36 | 54 | 27 |
+| 7 | Ki-45 (100% is 50, 75, 37.5) | 3,695 | 115 | 146 | **90%** | 45 | 67.5 | 33.75 |
 | 8 | Ki-44-II | 2,095 | 140 | 131 | **100%** | 40 | 60 | 30 |
 | 9 | Ki-61-I | 2,380 | 119 | 142 | **90%** | 36 | 54 | 27 |
 | 10 | A6M5 | 1,876 | 88 | 144 | **80%** | 32 | 48 | 24 |
@@ -727,14 +731,10 @@ and the British ones are partly tare weights. The weights are from each plane's 
 published figures the specs don't have: the A2N's (its A2N1), the A6M2's and the P-47D's. A small wing
 raises the figure, which flatters the Ki-44.
 
-**Against using them:**
+**What to watch in playtests:**
 
 - **It counts lightness twice.** Most of these planes already have no factory armour or sealed tanks.
-- **It hits the weakest hardest.** The Ki-27b and Ki-43-I already have the least fire at their steps.
 - **It isn't only Japan.** By the same measure other nations' heavy fighters should gain, the P-47D most.
-
-**If it's used,** leave the Ki-27b and Ki-43-I at 90% (wing 36, fuselage 54, tail 27) for fairness, and try
-it in a test build first.
 
 ## In the game
 
@@ -763,7 +763,6 @@ Switched on, 2026-12-22 (the owner's confirmation pending):
 8. **The Ki-43-I at step 6:** keep it weak and real, or start it with the Hei's guns?
 9. **The grey-green,** by eye, on a built Ki-27b.
 10. **Issues** for the line, and which release it belongs to.
-11. **Lower health for the lightly built planes:** keep one health for every fighter (as now), or use the
-    suggested numbers above?
+11. ~~Lower health for the lightly built planes~~ **Settled:** the owner agreed, 2026-12-22 (Health, above).
 12. **Germany and Japan as an Allied pilot's enemies,** at random by default, in old saves too?
 13. **The flak guns and the bomb** above.

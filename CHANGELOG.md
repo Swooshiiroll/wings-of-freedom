@@ -10,6 +10,7 @@ them under its version (see CLAUDE.md, "Releasing").
   hangar tab, its progress in the saves (`jp`), five new engine sound families (Kotobuki, Sakae, Sakae
   with stacks, Ha-109, Homare), its flak guns and its bomb. An Allied pilot's Escalation run, and
   training, now meet Germany or Japan, and the game rules tick Japan (`kEnemyJapan`). `--nation jp`.
+  Nine of the twelve have 80 to 95% of a fighter's health in the wings, body and tail, being built lighter.
 
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
