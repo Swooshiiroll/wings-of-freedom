@@ -53,7 +53,11 @@ namespace wof::game {
 // own gunner: that fit's guns as yours in flight, at the mode's level (C: ARCADE's close mix at
 // own_guns, SIMULATION's cockpit mixes at sim_own_guns through that cockpit), on the gun voice with
 // the tuning's numbers (sound.gun_*). Let go, its last shots ring out. The waveform is one shot's
-// (the close mix, variant 0, at the sheet rate).
+// (the close mix, variant 0, at the sheet rate). Each bomber's gunners join those planes (build
+// plan C): never yours, they fire as another plane's right beside you. F flies the gun, or the
+// plane picked, past you firing as another plane does in flight (core/gun_listen.hpp,
+// outside_guns_heard): the outside mix at other_guns of your guns' loudness, by its distance and
+// Doppler, in SIMULATION through that plane's cockpit; gunners fire bursts, as they do.
 // It follows the Master, Effects and Music volumes, the type volumes (#407: a sound plays at its
 // recipe's type's, as in the game; the panel says which) and Quiet in Background (main.cpp sends
 // them to the audio every frame they change, board open or not), and plays even with Mute on
@@ -74,6 +78,8 @@ class SoundBoard {
     bool preselect(const SoundLibrary& library, std::string_view name, std::string_view as);
     // --board-mode arcade|simulation (#407): the preview's Sound Mode, heard as a plane.
     void preview_mode(HearMode mode) noexcept { mode_ = mode; }
+    // --board-fly S (#408), in a shot: the picked sound shown `seconds` into its fly-by.
+    void preview_fly(const SoundLibrary& library, float seconds) noexcept;
 
     // A key: `nav` what the menus make of it (main.cpp's menu_input_of: the arrows or W/A/S/D,
     // Enter or Space, Esc), else the key itself (F, M, Q, E, C). True for Back (Esc): close the
@@ -110,7 +116,8 @@ class SoundBoard {
     [[nodiscard]] std::optional<GunType> picked_gun(const SoundLibrary& library) const noexcept;
     // preselect's for a GUNS row.
     bool preselect_gun(const SoundLibrary& library, std::string_view name, std::string_view as);
-    // A plane that fires a gun type: at a GUNS step, its trigger's guns; or its own gunner alone.
+    // A plane that fires a gun type: at a GUNS step, its trigger's guns; or its own gunner alone;
+    // or a bomber's gunners, all of them.
     struct GunUser {
         PlaneId plane = PlaneId::P26A;
         int step = 0;
@@ -126,8 +133,12 @@ class SoundBoard {
     };
     [[nodiscard]] GunPlay gun_play(const SoundLibrary& library) const;
     [[nodiscard]] VoiceParams gun_heard(const SoundLibrary& library, const SoundParams& p) const;
+    // Whether what fires is another plane's, not yours: flown past, or a bomber's gunners.
+    [[nodiscard]] bool guns_outside(const SoundLibrary& library) const;
+    void start_guns(Audio* audio, const SoundLibrary& library, const SoundParams& p, bool fly);
     // Holding G: started on the press, fed rounds by the board's clock as the game's ticks would
-    // fire them, stopped (ringing out) once let go.
+    // fire them, stopped (ringing out) once let go. Flown past (F), it fires all the way, or in a
+    // gunner's bursts.
     void fire(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p,
               bool trigger);
     void stop_guns(Audio* audio);
@@ -173,6 +184,8 @@ class SoundBoard {
     double held_s_ = 0.0;
     double age_s_ = 0.0;
     bool refused_ = false;
+    bool gun_fly_ = false; // flown past, `fly_s_` in
+    bool merged_ = false;  // its barrels merged as last heard (far away)
 };
 
 // --ref-sheet DIR (design/sound.md, The sound board, its --ref-sheet item): every *.wav in `dir`

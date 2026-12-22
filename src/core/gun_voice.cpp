@@ -77,19 +77,26 @@ std::int16_t GunLimiter::next(std::int32_t x) noexcept {
     released_ = static_cast<std::int32_t>(std::min(r, least));
     // Averaged over the look-ahead: each of the last `look` is no more than what the sample going
     // out now needs (it's in each one's window), so neither is their average.
-    const auto slot = static_cast<std::size_t>(n_ % look_);
+    const auto slot = static_cast<std::size_t>(smooth_in_);
+    smooth_in_ = smooth_in_ + 1 == look_ ? 0 : smooth_in_ + 1;
     smooth_sum_ += released_ - smooth_[slot];
     smooth_[slot] = released_;
-    held_ = static_cast<std::int32_t>(smooth_sum_ / look_);
+    // (Below unity it's below 2^24 x 256, so 32 bits hold it: a 64-bit division a sample was most
+    // of what a voice cost.)
+    held_ = smooth_sum_ >= kQ24 * look_
+                ? static_cast<std::int32_t>(kQ24)
+                : static_cast<std::int32_t>(static_cast<std::uint32_t>(smooth_sum_) /
+                                            static_cast<std::uint32_t>(look_));
     lowest_ = std::min(lowest_, held_);
     if (held_ < kLimitedQ24) {
         ++limited_;
     }
     // The sound `look` samples back.
-    const auto in = static_cast<std::size_t>(n_ % kCap);
-    const auto out = static_cast<std::size_t>((n_ + kCap - look_) % kCap);
-    delay_[in] = static_cast<std::int32_t>(std::clamp<std::int64_t>(driven, -(1 << 30), 1 << 30));
-    const std::int64_t y = (std::int64_t{delay_[out]} * held_) >> 24;
+    const int out = in_ >= look_ ? in_ - look_ : in_ + kCap - look_;
+    delay_[static_cast<std::size_t>(in_)] =
+        static_cast<std::int32_t>(std::clamp<std::int64_t>(driven, -(1 << 30), 1 << 30));
+    const std::int64_t y = (std::int64_t{delay_[static_cast<std::size_t>(out)]} * held_) >> 24;
+    in_ = in_ + 1 == kCap ? 0 : in_ + 1;
     ++n_;
     return saturate16(y);
 }
@@ -138,6 +145,8 @@ void GunVoice::start(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int slo
     dropped_ = 0;
     quiet_ = kGunTailSamples;
     ceased_ = false;
+    pace_ = kUnity;
+    merged_ = false;
     head_count_ = 0;
     barrel_count_ = 0;
     delay_most_ = std::int64_t{std::clamp(p.start_ms, 0, 500)} * kSampleRate / 1000;
@@ -179,12 +188,62 @@ void GunVoice::start(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int slo
         }
     }
     body_ = p.body;
-    for (std::size_t m = 0; m < kGunBody.size(); ++m) {
+    const std::array<GunBodyMode, kGunBody.size()>& body = p.air ? kGunAir : kGunBody;
+    for (std::size_t m = 0; m < body.size(); ++m) {
         modes_[m] = Resonator{};
-        modes_[m].set(kGunBody[m].mhz, kGunBody[m].q);
-        mode_gain_[m] = gain_of_cdb(kGunBody[m].cdb);
+        modes_[m].set(body[m].mhz, body[m].q);
+        mode_gain_[m] = gain_of_cdb(body[m].cdb);
     }
     limiter_.set(p);
+}
+
+std::int64_t GunVoice::cycle_q16(const Barrel& b) const noexcept {
+    return merged_ && b.gun == 0 ? b.period_q16 / slots_[b.slot].guns : b.period_q16;
+}
+
+void GunVoice::heard(std::int32_t pace, bool merged) noexcept {
+    pace_ = std::clamp(pace, kMinGunPace, kMaxGunPace);
+    if (merged == merged_) {
+        return;
+    }
+    merged_ = merged;
+    for (int s = 0; s < slot_count_; ++s) {
+        Barrel* zero = nullptr;
+        const Barrel* next = nullptr; // the slot's next to fire
+        for (int i = 0; i < barrel_count_; ++i) {
+            Barrel& b = barrels_[static_cast<std::size_t>(i)];
+            if (b.slot != s) {
+                continue;
+            }
+            zero = b.gun == 0 ? &b : zero;
+            if (b.running && (next == nullptr || b.due < next->due)) {
+                next = &b;
+            }
+        }
+        if (zero == nullptr || next == nullptr) {
+            continue; // not firing: the next rounds start it as it is now
+        }
+        zero->nominal_q16 = next->nominal_q16;
+        zero->lag_q16 = next->lag_q16;
+        zero->due = next->due;
+        zero->fresh = next->fresh;
+        zero->running = true;
+        const std::int64_t cycle = cycle_q16(*zero);
+        for (int i = 0; i < barrel_count_; ++i) {
+            Barrel& b = barrels_[static_cast<std::size_t>(i)];
+            if (b.slot != s || b.gun == 0) {
+                continue;
+            }
+            b.running = !merged;
+            b.fresh = b.running;
+            if (b.running) {
+                b.nominal_q16 =
+                    zero->nominal_q16 + cycle * b.gun / slots_[static_cast<std::size_t>(s)].guns;
+                b.lag_q16 = zero->lag_q16;
+                b.due = (b.nominal_q16 + b.lag_q16) >> 16;
+            }
+        }
+    }
 }
 
 void GunVoice::restart(int slot) noexcept {
@@ -196,7 +255,7 @@ void GunVoice::restart(int slot) noexcept {
     }
     for (int i = 0; i < barrel_count_; ++i) {
         Barrel& b = barrels_[static_cast<std::size_t>(i)];
-        if (b.slot != slot || b.running) {
+        if (b.slot != slot || b.running || (merged_ && b.gun != 0)) {
             continue;
         }
         const bool first = !any && b.gun == 0;
@@ -204,6 +263,7 @@ void GunVoice::restart(int slot) noexcept {
         b.running = true;
         b.fresh = true;
         b.nominal_q16 = (now_ + delay) << 16;
+        b.lag_q16 = 0;
         b.due = now_ + delay;
         any = true;
     }
@@ -283,25 +343,31 @@ void GunVoice::shoot(Barrel& b, std::int64_t at, std::int64_t block_start) noexc
         ++dropped_;
     }
     heads_[static_cast<std::size_t>(head_count_++)] = {
-        t.table(sp.mix, variant), static_cast<std::int32_t>(block_start - at), t.length, sp.gain};
+        t.table(sp.mix, variant), (block_start - at) * pace_, t.length, sp.gain};
     ++shots_;
     --budget_[b.slot];
     if (b.fresh) {
-        b.first = at + t.pre;
+        b.first = at + (std::int64_t{t.pre} << 16) / pace_;
         b.fresh = false;
     }
     // The next: a cycle on along its clock (from this shot, if it came late), jittered either way
     // by up to `jitter` of it.
     if (at > b.due) {
         b.nominal_q16 = at << 16;
+        b.lag_q16 = 0;
     }
-    b.nominal_q16 += b.period_q16;
+    const std::int64_t cycle = cycle_q16(b);
+    b.nominal_q16 += cycle;
+    if (pace_ != kUnity) {
+        b.lag_q16 = std::clamp<std::int64_t>(b.lag_q16 + cycle * kUnity / pace_ - cycle, 0,
+                                             std::int64_t{kGunLagSamples} << 16);
+    }
     std::int64_t jit = 0;
     if (b.jitter > 0) {
         const std::int64_t u = std::int64_t{next_random(b.slot)} * 2 - 65535; // -1..1, Q16
-        jit = (((u * b.jitter) >> 16) * b.period_q16) >> 32;
+        jit = (((u * b.jitter) >> 16) * cycle) >> 32;
     }
-    b.due = std::max(at + 1, (b.nominal_q16 >> 16) + jit);
+    b.due = std::max(at + 1, ((b.nominal_q16 + b.lag_q16) >> 16) + jit);
 }
 
 void GunVoice::settle_block() noexcept {
@@ -329,7 +395,7 @@ void GunVoice::settle_block() noexcept {
             }
             if (b.due < until) {
                 coming +=
-                    1 + (((until - 1 - b.due) << 16) / std::max<std::int64_t>(1, b.period_q16));
+                    1 + (((until - 1 - b.due) << 16) / std::max<std::int64_t>(1, cycle_q16(b)));
             }
             if (earliest == nullptr || b.due < earliest->due) {
                 earliest = &b;
@@ -338,7 +404,47 @@ void GunVoice::settle_block() noexcept {
         if (earliest != nullptr && budget > coming) {
             earliest->due = now_;
             earliest->nominal_q16 = now_ << 16;
+            earliest->lag_q16 = 0;
         }
+    }
+}
+
+void GunVoice::add_paced(const Playhead& ph, int n) noexcept {
+    // Doppler: read `pace_` samples a sample, between two of the table's a straight line (past its
+    // last, silence).
+    const auto pace = static_cast<std::uint32_t>(pace_);
+    int i = 0;
+    std::int64_t from = ph.pos_q16;
+    if (from < 0) {
+        i = static_cast<int>(std::min<std::int64_t>(n, (-from + pace_ - 1) / pace_));
+        from += std::int64_t{pace_} * i;
+    }
+    if (i == n || (from >> 16) >= ph.length) {
+        return;
+    }
+    static_assert((std::int64_t{kMaxGunTableSamples} + kGunBlock * 2) << 16 <
+                      (std::int64_t{1} << 32),
+                  "a place in a table fits 32 bits, Q16");
+    auto pos = static_cast<std::uint32_t>(from);
+    const auto add = [&](std::int32_t a, std::int32_t b) {
+        // (15 bits of the way: with 16-bit samples it all stays within 32)
+        const std::int32_t x =
+            a + (((b - a) * static_cast<std::int32_t>((pos & 0xffffu) >> 1u)) >> 15);
+        acc_[static_cast<std::size_t>(i)] +=
+            ph.gain == kUnity ? x : static_cast<std::int32_t>((std::int64_t{x} * ph.gain) >> 16);
+        pos += pace;
+    };
+    const std::uint32_t last = static_cast<std::uint32_t>(ph.length - 1) << 16u;
+    const int whole = // as many as have a sample after them
+        pos < last ? static_cast<int>(std::min<std::uint32_t>(static_cast<std::uint32_t>(n - i),
+                                                              (last - pos + pace - 1) / pace))
+                   : 0;
+    for (const int to = i + whole; i < to; ++i) {
+        const std::int16_t* at = ph.table + (pos >> 16u);
+        add(at[0], at[1]);
+    }
+    for (; i < n && (pos >> 16u) < static_cast<std::uint32_t>(ph.length); ++i) {
+        add(ph.table[pos >> 16u], 0);
     }
 }
 
@@ -367,20 +473,26 @@ void GunVoice::render(std::int16_t* out, int count) noexcept {
         int kept = 0;
         for (int h = 0; h < head_count_; ++h) {
             Playhead& ph = heads_[static_cast<std::size_t>(h)];
-            const int from = std::max(0, -ph.pos);
-            const int to = std::min(n, ph.length - ph.pos);
-            if (ph.gain == kUnity) {
-                for (int i = from; i < to; ++i) {
-                    acc_[static_cast<std::size_t>(i)] += ph.table[ph.pos + i];
+            if (pace_ == kUnity && (ph.pos_q16 & 0xffff) == 0) {
+                // As the table has it, sample for sample.
+                const auto pos = static_cast<int>(ph.pos_q16 >> 16);
+                const int from = std::max(0, -pos);
+                const int to = std::min(n, ph.length - pos);
+                if (ph.gain == kUnity) {
+                    for (int i = from; i < to; ++i) {
+                        acc_[static_cast<std::size_t>(i)] += ph.table[pos + i];
+                    }
+                } else {
+                    for (int i = from; i < to; ++i) {
+                        acc_[static_cast<std::size_t>(i)] += static_cast<std::int32_t>(
+                            (std::int64_t{ph.table[pos + i]} * ph.gain) >> 16);
+                    }
                 }
             } else {
-                for (int i = from; i < to; ++i) {
-                    acc_[static_cast<std::size_t>(i)] += static_cast<std::int32_t>(
-                        (std::int64_t{ph.table[ph.pos + i]} * ph.gain) >> 16);
-                }
+                add_paced(ph, n);
             }
-            ph.pos += n;
-            if (ph.pos < ph.length) {
+            ph.pos_q16 += std::int64_t{pace_} * n;
+            if ((ph.pos_q16 >> 16) < ph.length) {
                 heads_[static_cast<std::size_t>(kept++)] = ph;
             }
         }

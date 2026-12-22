@@ -139,7 +139,7 @@ TEST_CASE("The gun voice is plain fixed-size data: it allocates nothing, so the 
     static_assert(std::is_trivially_copyable_v<GunVoice>);
     static_assert(std::is_trivially_copyable_v<GunLimiter>);
     static_assert(std::is_trivially_copyable_v<GunSlotPlay>);
-    // design/sound_guns.md, Memory and load: 9,432 bytes on MSVC, the pool of 24 about 0.23 MB.
+    // design/sound_guns.md, Memory and load: 9,832 bytes on MSVC, the pool of 24 about 0.24 MB.
     static_assert(sizeof(GunVoice) < 12 * 1024);
 }
 
@@ -397,6 +397,241 @@ TEST_CASE("However it's cut into blocks, the voice plays the same samples") {
     CHECK(run(kGunBlock, {5, 6, 7, 8}) != whole);
 }
 
+// ---- Others' guns: Doppler and the far merge (build plan C) ----
+
+TEST_CASE("Heard at a Doppler ratio, a shot is read that much faster, a straight line between its "
+          "samples; at 1 it's as it was") {
+    // A ramp 1,000 samples long.
+    GunTables t = click();
+    t.length = 1000;
+    t.samples.clear();
+    for (int m = 0; m < kGunMixes; ++m) {
+        for (int i = 0; i < t.length; ++i) {
+            t.samples.push_back(static_cast<std::int16_t>(10 * i + 5));
+        }
+    }
+    const std::array<GunSlotPlay, kMaxGunSlots> one{{{&t, GunMix::Outside, 600, 1}}};
+    const auto shot = [&](std::int32_t pace) {
+        GunVoice v;
+        v.start(one, 1, {3}, dry());
+        v.heard(pace, false);
+        v.fire({1});
+        std::vector<std::int16_t> out(4000);
+        v.render(out.data(), 4000);
+        CHECK(v.stats().shots == 1);
+        out.erase(out.begin()); // the limiter's sample
+        return out;
+    };
+    const std::vector<std::int16_t> plain = shot(kUnity);
+    for (int i = 0; i < 1000; ++i) {
+        REQUIRE(plain[static_cast<std::size_t>(i)] == 10 * i + 5);
+    }
+    CHECK(plain[1000] == 0);
+    // Half as fast again: two thirds as long, every other sample halfway between two.
+    const std::vector<std::int16_t> fast = shot(kUnity * 3 / 2);
+    for (int i = 0; i < 666; ++i) {
+        REQUIRE(fast[static_cast<std::size_t>(i)] == 15 * i + 5);
+    }
+    CHECK(fast[668] == 0);
+    // Half as fast: twice as long.
+    const std::vector<std::int16_t> slow = shot(kUnity / 2);
+    for (int i = 0; i < 1998; ++i) {
+        REQUIRE(slow[static_cast<std::size_t>(i)] == 5 * i + 5);
+    }
+    CHECK(slow[2001] == 0);
+    // Held within a half and 2.
+    GunVoice v;
+    v.start(one, 1, {3}, dry());
+    v.heard(kUnity * 9, false);
+    CHECK(v.pace() == kMaxGunPace);
+    v.heard(0, false);
+    CHECK(v.pace() == kMinGunPace);
+    v.start(one, 1, {3}, dry()); // started again, as your own
+    CHECK(v.pace() == kUnity);
+    CHECK_FALSE(v.merged());
+}
+
+TEST_CASE("Heard at 1 and not merged, a voice is your own's, sample for sample") {
+    const GunTables t = build_gun_tables(shipped_spec("browning-303"), "browning-303", 1150);
+    const GunSlotPlay pair{&t, GunMix::Outside, 1150, 2};
+    const std::array<GunSlotPlay, kMaxGunSlots> four{{pair, pair, pair, pair}};
+    const auto run = [&](bool told) {
+        GunVoice v;
+        v.start(four, 4, {1, 2, 3, 4}, {});
+        return play(v, 60, kGunBlock, [&](int tick) {
+            if (told) {
+                v.heard(kUnity, false);
+            }
+            return held_rounds({2300, 2300, 2300, 2300}, tick, 0, 40);
+        });
+    };
+    CHECK(run(true) == run(false));
+}
+
+TEST_CASE("Doppler on the barrels' clocks: slower as the plane goes away, up to 10 ms behind the "
+          "game's, back to it as it comes, never ahead; every round fired, none on the tick with "
+          "all the rest") {
+    const GunTables t = click();
+    const std::array<GunSlotPlay, kMaxGunSlots> one{{{&t, GunMix::Outside, 1200, 1}}};
+    const auto times = [&](std::int32_t first, std::int32_t then, int change) {
+        GunVoice v;
+        v.start(one, 1, {7}, dry());
+        std::vector<std::int64_t> at;
+        std::int64_t was = 0;
+        std::array<std::int16_t, kGunTickSamples> out{};
+        for (int tick = 0; tick < 240; ++tick) {
+            v.heard(tick < change ? first : then, false);
+            v.fire(held_rounds({1200}, tick, 0, 200));
+            v.render(out.data(), kGunTickSamples);
+            for (int i = 0; i < kGunTickSamples; ++i) {
+                // (between two samples a click is heard on both: its first)
+                const std::int64_t now = std::int64_t{tick} * kGunTickSamples + i - 1;
+                if (out[static_cast<std::size_t>(i)] != 0 && (at.empty() || now > was + 4)) {
+                    at.push_back(now);
+                    was = now;
+                }
+            }
+        }
+        CHECK(v.stats().shots == v.stats().rounds);
+        CHECK(v.idle());
+        return at;
+    };
+    const std::vector<std::int64_t> game = times(kUnity, kUnity, 0); // a shot every 2,400 samples
+    // Going away at 0.8 of the pitch: 3,000 apart until 480 behind, then the game's rate.
+    const std::vector<std::int64_t> away = times(kUnity * 4 / 5, kUnity * 4 / 5, 0);
+    REQUIRE(away.size() == game.size());
+    CHECK(away[0] == game[0]);
+    for (std::size_t k = 1; k < away.size(); ++k) {
+        CHECK(away[k] - game[k] == kGunLagSamples);
+    }
+    // Then coming, at 1.25: 1,920 apart until it's caught up with the game's, and no further.
+    const std::vector<std::int64_t> turned = times(kUnity * 4 / 5, kUnity * 5 / 4, 60);
+    REQUIRE(turned.size() == game.size());
+    CHECK(turned[10] - game[10] == kGunLagSamples);
+    for (std::size_t k = 24; k < turned.size(); ++k) {
+        CHECK(turned[k] == game[k]);
+    }
+    // Coming all along: at the game's times, not each on the tick its round came.
+    const std::vector<std::int64_t> coming = times(kUnity * 5 / 4, kUnity * 5 / 4, 0);
+    CHECK(coming == game);
+    // Eight Brownings coming at 1.34: their shots as spread as they were, not four at a time.
+    const GunSlotPlay pair{&t, GunMix::Outside, 1150, 2};
+    const std::array<GunSlotPlay, kMaxGunSlots> four{{pair, pair, pair, pair}};
+    const auto on_ticks = [&](std::int32_t pace) {
+        GunVoice v;
+        v.start(four, 4, {1, 2, 3, 4}, dry());
+        v.heard(pace, false);
+        const std::vector<std::int16_t> s = play(v, 240, kGunBlock, [](int tick) {
+            return held_rounds({2300, 2300, 2300, 2300}, tick, 0, 200);
+        });
+        CHECK(v.stats().shots == v.stats().rounds);
+        const std::vector<std::int64_t> at = clicks_in(s);
+        return std::count_if(at.begin(), at.end(),
+                             [](std::int64_t x) { return x % kGunTickSamples == 0; }) *
+               100 / static_cast<std::int64_t>(at.size());
+    };
+    CHECK(on_ticks(kUnity) < 20);
+    CHECK(on_ticks(kUnity * 134 / 100) < 20);
+}
+
+TEST_CASE("Merged far away, a slot's barrels are one stream at its whole rate; the count is exact "
+          "across the change, either way, mid-burst and between bursts") {
+    const GunTables t = click();
+    const std::array<GunSlotPlay, kMaxGunSlots> slots{
+        {{&t, GunMix::Outside, 1200, 4}, {&t, GunMix::Outside, 600, 1}}};
+    // Merged all along: slot 0's shots 600 samples apart (4,800 a minute), from the first round.
+    {
+        const std::array<GunSlotPlay, kMaxGunSlots> one{{{&t, GunMix::Outside, 1200, 4}}};
+        GunVoice v;
+        v.start(one, 1, {5}, dry());
+        v.heard(kUnity, true);
+        CHECK(v.merged());
+        const std::vector<std::int16_t> s =
+            play(v, 90, kGunBlock, [](int tick) { return held_rounds({4800}, tick, 0, 60); });
+        const std::vector<std::int64_t> at = clicks_in(s);
+        CHECK(v.stats().shots == rounds_by_tick(4800, 59));
+        REQUIRE(static_cast<std::int64_t>(at.size()) == rounds_by_tick(4800, 59));
+        CHECK(at[0] == 0);
+        for (std::size_t k = 1; k + 2 < at.size(); ++k) {
+            CHECK(at[k] - at[k - 1] <= 600 + kGunTickSamples); // (a round can come a tick late)
+        }
+        CHECK(std::abs(static_cast<double>(at[70] - at[10]) / 60.0 - 600.0) < 15.0);
+    }
+    // Back and forth, on every phase of the tick, over two bursts.
+    for (int every = 1; every < 40; every += 3) {
+        CAPTURE(every);
+        GunVoice v;
+        v.start(slots, 2, {5, 6}, dry());
+        std::array<std::int16_t, 100> out{};
+        int part = 0;
+        std::int64_t given = 0;
+        for (int tick = 0; tick < 300; ++tick) {
+            const std::array<int, kMaxGunSlots> r = tick < 120
+                                                        ? held_rounds({4800, 600}, tick, 0, 100)
+                                                        : held_rounds({4800, 600}, tick, 150, 230);
+            given += r[0] + r[1];
+            v.fire(r);
+            for (int k = 0; k < 8; ++k, ++part) {
+                if (part % (every * 5) == 0) {
+                    v.heard(kUnity + 700 * (part % 13), !v.merged());
+                }
+                v.render(out.data(), 100);
+            }
+            // Never behind by more than the barrels' own wait.
+            CHECK(v.budget(0) <= 8);
+        }
+        CHECK(v.stats().rounds == given);
+        CHECK(v.stats().shots == given);
+        CHECK(v.idle());
+    }
+    // Merging doesn't move the next shot, and parting spreads the barrels over a cycle: no gap and
+    // no two at once at the change.
+    const std::array<GunSlotPlay, kMaxGunSlots> one{{{&t, GunMix::Outside, 1200, 4}}};
+    GunVoice v;
+    v.start(one, 1, {5}, dry());
+    v.heard(kUnity, true);
+    const std::vector<std::int16_t> s = play(v, 120, kGunBlock, [&](int tick) {
+        if (tick == 60) {
+            v.heard(kUnity, false);
+        }
+        return held_rounds({4800}, tick, 0, 100);
+    });
+    std::int64_t before = -1;
+    for (const std::int64_t at : clicks_in(s)) {
+        if (at > 55 * kGunTickSamples && at < 65 * kGunTickSamples && before >= 0) {
+            CHECK(at - before < 600 + kGunTickSamples);
+        }
+        before = at;
+    }
+}
+
+TEST_CASE("Others' guns ring the air, not your airframe") {
+    const GunTables t = build_gun_tables(shipped_spec("browning-303"), "browning-303", 1150);
+    const std::array<GunSlotPlay, kMaxGunSlots> one{{{&t, GunMix::Outside, 1150, 1}}};
+    const auto run = [&](bool air) {
+        GunSoundParams p;
+        p.air = air;
+        GunVoice v;
+        v.start(one, 1, {5}, p);
+        v.fire({1});
+        std::vector<std::int16_t> out(static_cast<std::size_t>(kRate / 2));
+        v.render(out.data(), kRate / 2);
+        return out;
+    };
+    const std::vector<std::int16_t> yours = run(false);
+    const std::vector<std::int16_t> theirs = run(true);
+    CHECK(yours != theirs);
+    // The air's is over sooner: 60 to 120 ms after the shot, the airframe still rings louder.
+    const auto energy = [](const std::vector<std::int16_t>& s) {
+        double e = 0.0;
+        for (std::size_t i = kRate * 65 / 1000; i < kRate * 120 / 1000; ++i) {
+            e += static_cast<double>(s[i]) * s[i];
+        }
+        return e;
+    };
+    CHECK(energy(theirs) < energy(yours));
+}
+
 TEST_CASE("Ceased, no shot starts and the rounds waiting go; the ones playing ring out, then it's "
           "done") {
     const GunSoundSpec delayed_spec =
@@ -572,4 +807,28 @@ TEST_CASE("The voice gives the same samples on every compiler (golden hashes)") 
             CHECK(h == (mode == HearMode::Arcade ? close[l] : wing[l]));
         }
     }
+}
+
+TEST_CASE("Another plane's voice gives the same samples on every compiler (golden hash)") {
+    // Pinned on MSVC and checked with clang (build plan C): one second of the same eight Brownings
+    // from outside, their Doppler falling from 1.34 to 0.75 as they pass, merged for its middle
+    // third.
+    const GunFit fit = gun_fit_of(plane_type(PlaneId::Hurricane1));
+    const SoundParams sp;
+    const GunSoundParams p = outside_gun_params(sp);
+    const GunTables t = build_gun_tables(shipped_spec("browning-303"), "browning-303", 1150, p);
+    std::array<GunSlotPlay, kMaxGunSlots> slots = outside_slots(fit);
+    std::array<std::uint32_t, kMaxGunSlots> seeds{};
+    for (int s = 0; s < fit.count; ++s) {
+        slots[static_cast<std::size_t>(s)].tables = &t;
+        seeds[static_cast<std::size_t>(s)] = gun_seed(7, s);
+    }
+    GunVoice v;
+    v.start(slots, fit.count, seeds, p);
+    const std::vector<std::int16_t> s = play(v, 60, kGunBlock, [&](int tick) {
+        v.heard(kUnity * (134 - tick) / 100, tick >= 20 && tick < 40);
+        return held_rounds({2300, 2300, 2300, 2300}, tick, 0, 55);
+    });
+    CHECK(v.stats().rounds == 4 * rounds_by_tick(2300, 54));
+    CHECK(hash_samples(s) == 10416203137467665702ull);
 }

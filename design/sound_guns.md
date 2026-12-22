@@ -342,7 +342,8 @@ Q16 multiplies, the sine table, xorshift noise and the synth's `Svf`.
     | gunner | −3 dB | −12 dB | −12 dB |
 
     All est., by ear.
-  - **Outside** (others' guns): the report only, with a trace of mechanism for close passes.
+  - **Outside** (others' guns): the report only. The trace of mechanism for close passes isn't
+    built (step A's tables never had it; step C's open questions, 4).
 - **Before a mix's dB apply, each part (report, mechanism, thump) is brought to its level** in
   one of two ways (decided 30). The choice is one line, the default of `GunSoundParams::lead` in
   `core/gun_model.hpp`. **Thump-led is the default** (decided 37). Crack-led stays selectable,
@@ -793,8 +794,14 @@ None of these is read by any simulation decision, so no result, hash or AI choic
 
 - **F1. Shots.** Each tick, each body's `GunState::fired` difference per slot is that slot's
   budget. That covers fixed guns and gunners alike.
-  - The host reads its world. A client reads the snapshots, which already carry `fired`
-    (`write_body`), and its own predicted plane.
+  - The host reads its world. A client reads its own predicted plane, and its gunner's from the
+    snapshots.
+  - **On a client the others' come from their rounds** (as built, step C; this spec first said the
+    snapshots carry every plane's `fired`, but only your own plane comes with its guns). Each
+    snapshot brings the rounds fired since the last, each once, with its owner, gun slot (E2) and
+    tick, so they are counted from those (`RoundCounts`): every round once, late and lost snapshots
+    or not. One that hits something within about 2 ticks of being fired (point-blank) is never
+    sent, so it isn't heard.
   - A drop (a respawn, a reconciliation) counts as 0. A jump over a tick's possible rounds is
     capped.
   - A plane's gun voice starts on its first budget. It stops 2 s after its last shot's tail, or
@@ -876,12 +883,17 @@ None of these is read by any simulation decision, so no result, hash or AI choic
   `sound_gain`, `sound_pan`, and `doppler_ratio` at `sound.doppler` 0.5.
 - **Doppler moves the whole voice:**
   - the playheads read faster (a straight line between samples, as engine-model voices do);
-  - and the barrel clocks run at the Doppler ratio too, so an approaching plane's rhythm
-    quickens, as it really would.
+  - **the barrel clocks follow it only as far as the count allows** (as built, step C; this spec
+    first had them run at the full ratio). A shot can't come before its round, so an approaching
+    plane's barrels keep the game's rate: run faster, they'd wait for each tick's rounds and fire
+    together, one 38 Hz beat for eight Brownings. A receding plane's fall up to 10 ms behind.
 - **No propagation delay,** as no sound has one today.
 - **Far away, a slot's barrels merge:** beyond `sound.gun_merge_u` (start 1,500 u *nc*), into one
-  stream at the slot's rate. Each barrel's rhythm is inaudible there, and it saves playheads. The
-  count stays exact across the change.
+  stream at the slot's rate. The count stays exact across the change, and a merged plane parts
+  again at 95% of that distance. As built it saves nothing: an exact count is still a playhead a
+  shot (step C's open questions, 5).
+- **Under others' guns, the air's body** instead of the airframe's: two broad resonances at 120 and
+  280 Hz (`kGunAir`, est., set by ear).
 - **A distance low-pass is new** (air dulls a far gun to a thud, Q8): open up to `falloff_u`, then
   falling evenly by octaves to `sound.gun_far_hz` (start 1,500 Hz) at `range_u`. It stacks with
   `outside_muffle` (`stack_muffles`).
@@ -928,6 +940,9 @@ The spec:
      tick. Another plane's engine comes back as soon as there's room (#407).
    - Gun voices and hit streams do the same, after engines: a dropped plane's guns start again with
      its next rounds once there's room and no dropped engine is waiting.
+   - **As built (step C):** the audio thread tells its free effects slots after each block, with the
+     starts it has run by then, so one place never starts two voices. The nearest dropped come
+     back first, one a tick, and one that came back and was dropped again waits 1 s.
    - This is step C's. **In step B,** an engine told its voice is gone lets it go: your own starts
      again at once; another plane's stays silent until it's heard afresh (it had gone out of range,
      been out-ranked or stopped). With no word of room yet, trying again each frame would only have
@@ -985,6 +1000,13 @@ The spec:
   - a plane's whole fit: 0.17-0.24% on a quiet machine, the busiest (the Ju 87D's two MG 17s and
     WB 81 pods, 340 shots a second) 0.20%. The timing is rough: a run beside other work gave up
     to 0.31%.
+- **Measured on the sheet (step C)**, through the mixer at a Doppler ratio and behind a canopy (a
+  busy machine, so rough):
+  - another plane's eight Brownings: 0.20% of a core, merged or not; the busiest fit: 0.27%;
+  - the worst case above, yours and 8 others all at the busiest fit: 2.35%, which leaves about
+    0.65% of the 3% for hits and near misses. With `gun_voices` at its most, 16, it's 4.3%.
+  - The limiter now divides in 32 bits, to the same samples: a voice's fixed cost is about half
+    step B's.
 - **The listener's front-end work** (fired differences, near-miss tests over a few hundred rounds
   a tick) is a few microseconds a tick.
 
@@ -1026,7 +1048,8 @@ come back when there's room. Q11 asks for 48.
   delayed blowback, big recoil, loader, rotary; `tests/test_gun_model.cpp`), and one second of an
   eight-Browning gun voice fed as the game feeds it, close (ARCADE) and in the wing (SIMULATION),
   with its body and limiter (`tests/test_gun_voice.cpp`, since step B); each crack-led and
-  thump-led. The synth's five hashes don't move.
+  thump-led. The synth's five hashes don't move. Step C adds one of an outside voice, passing with
+  its Doppler and merging (`tests/test_gun_voice.cpp`).
 - **Tests:**
   - the budget: exact counts, including a single 57 mm shot;
   - barrel 0 lands on the game's shot times, and the detunes sum to zero;
@@ -1138,6 +1161,26 @@ what to listen for.
 
   **Hear:** a dogfight's guns around you; a bomber's gunners; how loud others' guns are against
   yours; an engine dropped and coming back.
+
+  **As built:**
+  - **The fly-bys** are mono, so their pan isn't in them. A bomber's gunners fire together in
+    0.6 s bursts, as the game times them, one of them at the closest point.
+  - **Two more guards:** the loudest fly-by peaks under −1 dBFS, and every fly-by fires exactly its
+    rounds. The 3% budget is timed and reported.
+  - **Eight Brownings of another plane** at `other_guns` 1.0, against your own eight / your engine
+    at full throttle:
+
+    | | Your own | 100 u | 400 u | 1,000 u | 2,000 u |
+    |---|---|---|---|---|---|
+    | ARCADE | −21.7 dBFS | −3 / +3 dB | −7 / −1 dB | −12 / −6 dB | −16 / −10 dB |
+    | SIMULATION, closed canopy | −18.7 dBFS | −10 / −9 dB | −14 / −13 dB | −19 / −18 dB | −23 / −22 dB |
+    | SIMULATION, open cockpit | −18.3 dBFS | −6 / −5 dB | −10 / −9 dB | −15 / −14 dB | −19 / −18 dB |
+
+  - **On the board,** F flies a GUNS row past you, and G on a bomber fires its gunners as another
+    plane right beside you. `--board-fly S`, with `--shot`, shows a sound S seconds into its fly-by.
+  - **Decided 42 changes four fits' SIMULATION renders:** `fw190f8-0` and `fw190d9-0` to `-2`, 0.7 to
+    1.5 dB louder while firing, with more under 200 Hz. Every other render is byte-identical to
+    the approved build's.
 - **D. Hits:** the hit model and bank, the construction table, armour, hit streams and the
   levels. Sheet: `hit-<calibre>-<surface>.wav` for all 36 pairs, and `hit-armour-ping.wav`.
   **Hear:** hits on you by part (a Hurricane's fuselage rips; its engine clangs; its armour
@@ -1163,6 +1206,21 @@ what to listen for.
 - the busiest fit's voice costs under 0.4% of a core.
 
 ## Open questions
+
+**Step C's** (2026-12-22), waiting on the owner:
+
+1. **How loud others' guns are** (`sound.other_guns`), picked by ear from mixes in both modes. No
+   recommendation.
+2. **Doppler on the rhythm.** The pitch carries it; an approaching plane's rhythm can't quicken
+   without shots before their rounds, or every burst starting late. **Recommended: leave it.**
+3. **Others' shots in a joined game.** Counted from their rounds, which misses only point-blank
+   ones; or a count for each plane in the snapshots, with a protocol bump. **Recommended: leave
+   it.**
+4. **A trace of mechanism on close passes.** **Recommended: only if a close pass sounds bare.**
+5. **The far merge.** It saves nothing, and past 1,500 u it turns eight guns' churn into one steady
+   38 Hz stream. **Recommended: turn it off,** so far guns keep their churn.
+
+**The design's own:**
 
 All 16 were answered on 2026-12-20 (Decided, round 3); the owner took every recommendation.
 They stay below for their reasoning.

@@ -36,8 +36,19 @@ them under its version (see CLAUDE.md, "Releasing").
   carries has its own. The sound board's GUNS rows fire any gun, or any plane's fit, while G (a pad's LT) is held;
   `--sound-sheet` renders all 22 guns and every fighter's fits. `draft-gun-burst` is gone. Tuning
   format 61 (`sound.own_guns`, `sim_own_guns`, `own_gunner`, `gun_level_spread`, `gun_detune`,
-  `gun_start_ms`, `gun_drive_db`, `gun_ceiling_db`, `gun_attack_ms`, `gun_release_ms`). Other
-  planes' guns, hits and near misses come next.
+  `gun_start_ms`, `gun_drive_db`, `gun_ceiling_db`, `gun_attack_ms`, `gun_release_ms`).
+  **Step C, others' guns:** every other plane that fires is heard, fighters, bombers' gunners,
+  teammates and bots, the 8 nearest at once (`sound.gun_voices`; `core/gun_listen`, `OtherGuns`):
+  one voice a plane in the outside mix, at a share of your guns' loudness (`other_guns`), by
+  distance with pan and Doppler, dulled by the air (`gun_far_hz`) and in SIMULATION by your canopy,
+  its barrels merged far off (`gun_merge_u`). In a joined game they're counted from the rounds the
+  host sends (`RoundCounts`), so the messages don't change. Another plane's engine or guns dropped
+  in a crush come back as soon as there's room, engines first (`Audio::room`). A synchronised gun
+  has the cowl mix wherever it sits, so the Fw 190s' wing-root guns sound the same on every
+  version in SIMULATION. In a joined game your engine's revs, heard and on the rev counter, run on
+  your own ticks, so late snapshots no longer hold them still. The sound board flies a gun, a fit
+  or a bomber's gunners past (F; `--board-fly S` for a shot), and `--sound-sheet` renders fly-bys.
+  Tuning format 62. Hits and near misses come next.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

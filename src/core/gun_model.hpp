@@ -91,9 +91,11 @@ struct GunSoundParams {
     std::int32_t ceiling_cdb = -300;
     std::int32_t attack_us = 1000;
     std::int32_t release_ms = 40;
-    // The shared body (design/sound_guns.md, One voice per firing plane): the airframe's two
-    // resonances under your own guns' shots.
+    // The shared body (design/sound_guns.md, One voice per firing plane): the two resonances under
+    // the voice's shots, the airframe's under your own guns', the air's (`air`) under others'
+    // (core/gun_voice.hpp, kGunBody and kGunAir).
     bool body = true;
+    bool air = false;
 
     friend constexpr bool operator==(const GunSoundParams&, const GunSoundParams&) = default;
 };

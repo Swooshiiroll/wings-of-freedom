@@ -21,6 +21,7 @@
 #include "core/gun_model.hpp"
 #include "core/gun_spec.hpp"
 #include "core/gun_voice.hpp"
+#include "core/gunners.hpp"
 #include "core/pad_icons.hpp"
 #include "core/planes.hpp"
 #include "core/sound_sheet.hpp"
@@ -58,7 +59,8 @@ std::vector<std::string> hints(bool gun) {
     const std::string mode = pad ? std::string(1, pad_token(PadButton::RightTrigger)) : "C";
     const std::string fire = pad ? std::string(1, pad_token(PadButton::LeftTrigger)) : "G";
     if (gun) {
-        return {ui::prompt("UP/DOWN PICK   HOLD " + fire + " FIRE   " + muffle + " MUFFLE"),
+        return {ui::prompt("UP/DOWN PICK   HOLD " + fire + " FIRE   " + fly + " FLY-BY   " +
+                           muffle + " MUFFLE"),
                 ui::prompt("Q/E AS PLANE   " + mode + " MODE   ESC BACK")};
     }
     return {ui::prompt("UP/DOWN PICK   ENTER PLAY   " + fly + " FLY-BY   " + muffle + " MUFFLE"),
@@ -187,18 +189,16 @@ std::optional<GunType> SoundBoard::picked_gun(const SoundLibrary& library) const
 }
 
 std::vector<SoundBoard::GunUser> SoundBoard::gun_users(GunType type) {
-    // The planes you fly (a bomber's gunners are build plan C's), as the sound sheet renders
-    // them: each GUNS step whose trigger fires it, then the plane's own gunner, if it fires it.
+    // The planes you fly, as the sound sheet renders them: each GUNS step whose trigger fires it,
+    // then the plane's own gunner, if it fires it; and the bombers with a gunner who does.
     std::vector<GunUser> out;
     for (int pi = 0; pi < kPlaneTypes; ++pi) {
         const auto plane = static_cast<PlaneId>(pi);
-        if (plane_type(plane).role != Role::Fighter) {
-            continue;
-        }
-        const int steps = std::max(1, ladder_steps(plane, FitPart::Guns));
+        const bool bomber = plane_type(plane).role == Role::Bomber;
+        const int steps = bomber ? 0 : std::max(1, ladder_steps(plane, FitPart::Guns));
         for (int step = 0; step <= steps; ++step) {
             const bool gunner = step == steps;
-            if (gunner && !takes_rear_gunner(plane)) {
+            if (gunner && !bomber && !takes_rear_gunner(plane)) {
                 break;
             }
             const GunFit fit =
@@ -248,12 +248,29 @@ SoundBoard::GunPlay SoundBoard::gun_play(const SoundLibrary& library) const {
     return play;
 }
 
+bool SoundBoard::guns_outside(const SoundLibrary& library) const {
+    const std::optional<GunUser> as = gun_as(library);
+    return gun_fly_ || (as && plane_type(as->plane).role == Role::Bomber);
+}
+
 VoiceParams SoundBoard::gun_heard(const SoundLibrary& library, const SoundParams& p) const {
     // Alone, at full loudness in the open; as a plane, yours at the mode's level through its
-    // cockpit as in flight (core/gun_listen.hpp, own_guns_heard). M's muffle stacks on either.
+    // cockpit as in flight (core/gun_listen.hpp, own_guns_heard); another plane's, flown past or
+    // right beside you, as others' are heard, in SIMULATION through that plane's cockpit. M's
+    // muffle stacks on any.
     VoiceParams v;
     Muffle through{muffle_ ? muffle_hz(1.0f, 0.0f, p) : kOpenHz, 1.0f};
-    if (const std::optional<GunUser> as = gun_as(library)) {
+    const std::optional<GunUser> as = gun_as(library);
+    if (guns_outside(library)) {
+        const HearMode mode = as ? mode_ : HearMode::Arcade;
+        const Cockpit cockpit = as ? cockpit_of(as->plane) : Cockpit::Closed;
+        const Heard h = gun_fly_ ? fly_by_heard(fly_s_, p) : Heard{};
+        v = outside_guns_heard(h.distance_u, mode, true, outside_muffle(mode, true, cockpit, p), p,
+                               merged_);
+        v.pan = h.pan;
+        v.pitch = h.pitch;
+        through = stack_muffles(Muffle{v.muffle_hz, 1.0f}, through);
+    } else if (as) {
         const VoiceParams own = own_guns_heard(mode_, cockpit_of(as->plane), p);
         v.gain = own.gain;
         through = stack_muffles(Muffle{own.muffle_hz, 1.0f}, through);
@@ -269,6 +286,48 @@ void SoundBoard::stop_guns(Audio* audio) {
     }
     guns_ = Voice{};
     firing_ = false;
+    gun_fly_ = false;
+}
+
+void SoundBoard::start_guns(Audio* audio, const SoundLibrary& library, const SoundParams& p,
+                            bool fly) {
+    stop(audio);
+    if (audio == nullptr || !audio->has_guns()) {
+        return;
+    }
+    gun_fly_ = fly;
+    fly_s_ = 0.0f;
+    merged_ = false;
+    fired_play_ = gun_play(library);
+    const GunFit& fit = fired_play_.fit;
+    const bool outside = guns_outside(library);
+    const HearMode mode = gun_as(library) ? mode_ : HearMode::Arcade;
+    std::array<GunType, kMaxGunSlots> types{};
+    std::array<std::uint32_t, kMaxGunSlots> seeds{};
+    for (int s = 0; s < fit.count; ++s) {
+        types[static_cast<std::size_t>(s)] = fit.slot[static_cast<std::size_t>(s)].type;
+        seeds[static_cast<std::size_t>(s)] = gun_seed(kBoardGuns, s);
+    }
+    PlayOptions how;
+    how.pauses = false;  // the board plays on over a paused game
+    how.keep = !outside; // your guns, as in flight
+    const VoiceParams heard = gun_heard(library, p);
+    merged_ = heard.merged;
+    guns_ =
+        audio->start_guns(outside ? outside_slots(fit) : own_slots(fit, mode, p), types, fit.count,
+                          seeds, outside ? outside_gun_params(p) : gun_params_of(p), heard, how);
+    firing_ = guns_.valid();
+    gun_fly_ = gun_fly_ && firing_;
+    refused_ = !firing_;
+    sent_ = {};
+    rounds_ = 0;
+    held_s_ = 0.0;
+    age_s_ = 0.0;
+}
+
+void SoundBoard::preview_fly(const SoundLibrary& library, float seconds) noexcept {
+    fly_s_ = std::clamp(seconds, 0.0f, kFlyBySeconds);
+    (picked_gun(library) ? gun_fly_ : fly_) = true;
 }
 
 void SoundBoard::fire(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p,
@@ -282,30 +341,33 @@ void SoundBoard::fire(float dt, Audio* audio, const SoundLibrary& library, const
         refused_ = true;
     }
     refused_ = refused_ && trigger;
-    if (!firing_ && trigger && !refused_ && picked_gun(library) && audio->has_guns()) {
-        fired_play_ = gun_play(library);
-        const GunFit& fit = fired_play_.fit;
-        const HearMode mode = gun_as(library) ? mode_ : HearMode::Arcade;
-        std::array<GunType, kMaxGunSlots> types{};
-        std::array<std::uint32_t, kMaxGunSlots> seeds{};
-        for (int s = 0; s < fit.count; ++s) {
-            types[static_cast<std::size_t>(s)] = fit.slot[static_cast<std::size_t>(s)].type;
-            seeds[static_cast<std::size_t>(s)] = gun_seed(kBoardGuns, s);
-        }
-        PlayOptions how;
-        how.pauses = false; // the board plays on over a paused game
-        how.keep = true;    // your guns, as in flight
-        guns_ = audio->start_guns(own_slots(fit, mode, p), types, fit.count, seeds,
-                                  gun_params_of(p), gun_heard(library, p), how);
-        firing_ = guns_.valid();
-        refused_ = !firing_;
-        sent_ = {};
-        rounds_ = 0;
-        held_s_ = 0.0;
-        age_s_ = 0.0;
+    if (trigger && !refused_ && (!firing_ || gun_fly_) && picked_gun(library)) {
+        start_guns(audio, library, p, false); // (G held ends a fly-by)
     }
     if (!firing_) {
         return;
+    }
+    if (gun_fly_) {
+        fly_s_ += dt;
+        if (fly_s_ >= kFlyBySeconds) {
+            stop_guns(audio);
+            return;
+        }
+        const VoiceParams heard = gun_heard(library, p);
+        merged_ = heard.merged;
+        audio->set(guns_, heard);
+        // A gunner's bursts, as the game's are timed (core/gunners.hpp), the middle one as it's
+        // closest; the trigger's guns fire all the way past.
+        const std::optional<GunUser> as = gun_as(library);
+        const GunnerParams g;
+        const float into = std::fmod(fly_s_ - kFlyBySeconds / 2.0f + g.burst_s / 2.0f +
+                                         10.0f * (g.burst_s + g.pause_s),
+                                     g.burst_s + g.pause_s);
+        trigger = !as || !as->gunner || into < g.burst_s;
+        if (!trigger) {
+            held_s_ = 0.0; // the next burst's first round at its start
+            sent_ = {};
+        }
     }
     if (trigger) {
         // Each slot's rounds by this tick of the hold, as the game's ticks fire them (the first
@@ -329,7 +391,7 @@ void SoundBoard::fire(float dt, Audio* audio, const SoundLibrary& library, const
             audio->fire_guns(guns_, rounds);
         }
         held_s_ += std::min(static_cast<double>(dt), 0.1); // a stalled frame isn't a burst
-    } else if (age_s_ >= kGunHoldS) {
+    } else if (!gun_fly_ && age_s_ >= kGunHoldS) {
         stop_guns(audio);
         return;
     }
@@ -629,7 +691,11 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
         return false;
     }
     if (key == SDL_SCANCODE_F) {
-        start(audio, library, p, rules, true);
+        if (picked_gun(library)) {
+            start_guns(audio, library, p, true);
+        } else {
+            start(audio, library, p, rules, true);
+        }
     } else if (key == SDL_SCANCODE_M) {
         muffle_ = !muffle_;
         if (playing_ && audio != nullptr) {
@@ -641,17 +707,24 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
     } else if (const std::optional<GunType> gun = picked_gun(library);
                gun && (key == SDL_SCANCODE_C || key == SDL_SCANCODE_Q || key == SDL_SCANCODE_E)) {
         // A GUNS row (#408): C its Sound Mode as a plane; Q and E alone, then each plane that
-        // fires it. Each stops what fires (its slots' mixes change), G still held firing anew.
+        // fires it. Each stops what fires (its slots' mixes change), G still held firing anew;
+        // flying past, C sets it as it goes (one mix for both), and another plane flies past again.
+        const bool flying = gun_fly_;
         if (key == SDL_SCANCODE_C) {
             if (gun_as(library)) {
                 mode_ = mode_ == HearMode::Arcade ? HearMode::Simulation : HearMode::Arcade;
-                stop_guns(audio);
+                if (!flying) {
+                    stop_guns(audio);
+                }
             }
         } else {
             const int planes = static_cast<int>(gun_users(*gun).size());
             if (planes > 0) {
                 as_ = (as_ + (key == SDL_SCANCODE_E ? 1 : planes)) % (planes + 1);
                 stop_guns(audio);
+                if (flying) {
+                    start_guns(audio, library, p, true);
+                }
             }
         }
     } else if (key == SDL_SCANCODE_C) {
@@ -991,21 +1064,27 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
              ui::kText);
         const GunPlay play = gun_play(library);
         const std::optional<GunUser> as = gun_as(library);
+        const bool bomber = as && plane_type(as->plane).role == Role::Bomber;
+        const bool outside = guns_outside(library);
         const int planes = static_cast<int>(gun_users(*gun).size());
         if (!as) {
-            note("ALONE: 1 GUN AT " + std::to_string(gun_sheet_rpm(*gun)) + " RPM, CLOSE MIX",
+            note("ALONE: 1 GUN AT " + std::to_string(gun_sheet_rpm(*gun)) +
+                     (gun_fly_ ? " RPM, OUTSIDE" : " RPM, CLOSE MIX"),
                  ui::kText);
-            note(planes == 0   ? std::string("NO PLANE YOU FLY FIRES IT")
+            note(planes == 0   ? std::string("NO PLANE FIRES IT")
                  : planes == 1 ? std::string("1 PLANE FIRES IT")
                                : std::to_string(planes) + " PLANES AND STEPS FIRE IT",
                  ui::kDim);
         } else {
             note("AS " + std::to_string(as_) + "/" + std::to_string(planes) + ": " +
                      upper(model_name(as->plane)) +
-                     (as->gunner ? std::string(" GUNNER") : " STEP " + std::to_string(as->step)),
+                     (bomber       ? std::string(" GUNNERS")
+                      : as->gunner ? std::string(" GUNNER")
+                                   : " STEP " + std::to_string(as->step)),
                  ui::kTitle);
             // The guns that fire, in the mode's mix: slots alike (type, rate and mix) on one line.
-            const std::array<GunSlotPlay, kMaxGunSlots> slots = own_slots(play.fit, mode_, p);
+            const std::array<GunSlotPlay, kMaxGunSlots> slots =
+                outside ? outside_slots(play.fit) : own_slots(play.fit, mode_, p);
             static constexpr std::array<const char*, kGunMixes> kMix{"CLOSE", "COWL", "WING",
                                                                      "GUNNER", "OUTSIDE"};
             std::array<bool, kMaxGunSlots> told{};
@@ -1034,11 +1113,31 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
                               : std::string()),
                      ui::kText);
             }
-            // Yours at the mode's level, through that cockpit in SIMULATION.
-            const VoiceParams own = own_guns_heard(mode_, cockpit_of(as->plane), p);
-            const bool sim = mode_ == HearMode::Simulation;
-            note(std::string(sim ? "SIMULATION, " : "ARCADE, ") + "YOU " + decibels(own.gain) +
-                     (own.muffle_hz < kOpenHz ? " " + fixed(own.muffle_hz, 0) + " HZ" : ""),
+            // Yours at the mode's level, through that cockpit in SIMULATION; a bomber's beside
+            // you, as another plane's (flown past, the line below says).
+            if (!gun_fly_) {
+                const VoiceParams own =
+                    bomber
+                        ? outside_guns_heard(0.0f, mode_, true,
+                                             outside_muffle(mode_, true, cockpit_of(as->plane), p),
+                                             p)
+                        : own_guns_heard(mode_, cockpit_of(as->plane), p);
+                const bool sim = mode_ == HearMode::Simulation;
+                note(std::string(sim ? "SIMULATION, " : "ARCADE, ") +
+                         (bomber ? "BESIDE YOU " : "YOU ") + decibels(own.gain) +
+                         (own.muffle_hz < kOpenHz ? " " + fixed(own.muffle_hz, 0) + " HZ" : ""),
+                     sim ? ui::kWarn : ui::kText);
+            }
+        }
+        if (gun_fly_) {
+            // Another plane's, where it is in its fly-by: how far off, how loud and how dull.
+            const VoiceParams heard_now = gun_heard(library, p);
+            const bool sim = as && mode_ == HearMode::Simulation;
+            note(std::string(sim ? "SIMULATION: " : "ARCADE: ") +
+                     fixed(fly_by_heard(fly_s_, p).distance_u, 0) + " U, " +
+                     decibels(heard_now.gain) +
+                     (heard_now.muffle_hz < kOpenHz ? ", " + fixed(heard_now.muffle_hz, 0) + " HZ"
+                                                    : ", OPEN"),
                  sim ? ui::kWarn : ui::kText);
         }
         const GunSoundParams gp = gun_params_of(p);
@@ -1051,9 +1150,11 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     if (gun) {
         const std::string fire_key =
             ui::prompting() ? std::string(1, pad_token(PadButton::LeftTrigger)) : "G";
-        note(firing_ ? "FIRING: " + std::to_string(rounds_) + " ROUNDS"
-                     : "HOLD " + fire_key + " TO FIRE",
-             firing_ ? ui::kGood : ui::kDim);
+        note(gun_fly_  ? "FLY-BY: " + fixed(fly_s_, 1) + " OF " + fixed(kFlyBySeconds, 1) +
+                             " S, PITCH X" + fixed(fly_by_heard(fly_s_, p).pitch, 2)
+             : firing_ ? "FIRING: " + std::to_string(rounds_) + " ROUNDS"
+                       : "HOLD " + fire_key + " TO FIRE",
+             gun_fly_ || firing_ ? ui::kGood : ui::kDim);
     } else if (fly_) {
         note("FLY-BY: " + fixed(fly_s_, 1) + " OF " + fixed(kFlyBySeconds, 1) + " S", ui::kGood);
     } else if (playing_) {

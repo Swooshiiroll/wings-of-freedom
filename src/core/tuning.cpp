@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 324> kFloats = {{
+constexpr std::array<FloatKey, 327> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -480,6 +480,14 @@ constexpr std::array<FloatKey, 324> kFloats = {{
      2.0f},
     {nullptr, "sound.own_gunner", [](Tuning& t) -> float& { return t.sound.own_gunner; }, 0.0f,
      2.0f},
+    {"Other planes' guns (#408): their loudness as a share of your own guns'; beyond this far (u) "
+     "each gun entry's barrels merge into one stream of shots; and the air's low-pass (Hz) at "
+     "sound.range_u, open up to sound.falloff_u, so a far gun is a thud",
+     "sound.other_guns", [](Tuning& t) -> float& { return t.sound.other_guns; }, 0.0f, 2.0f},
+    {nullptr, "sound.gun_merge_u", [](Tuning& t) -> float& { return t.sound.gun_merge_u; }, 0.0f,
+     100000.0f},
+    {nullptr, "sound.gun_far_hz", [](Tuning& t) -> float& { return t.sound.gun_far_hz; }, 100.0f,
+     20000.0f},
     {"The guns' sound (#408, design/sound_guns.md): the share of the real level spread between "
      "guns kept (0.5: a 57 mm 13 dB over a .303); a gun's barrels up to this share faster or "
      "slower than its rate; each barrel's first shot up to this late (ms); the gun voice's "
@@ -788,7 +796,7 @@ constexpr std::array<FloatKey, 324> kFloats = {{
      5.0f},
 }};
 
-constexpr std::array<IntKey, 76> kInts = {{
+constexpr std::array<IntKey, 77> kInts = {{
     {"The SOS escort's fighters", "base.escorts",
      [](Tuning& t) -> int& { return t.rules.base.escorts; }, 0, 8},
     {"Network: the host sends the world this many times a second", "net.snapshot_hz",
@@ -924,6 +932,8 @@ constexpr std::array<IntKey, 76> kInts = {{
     {nullptr, "sound.music_voices", [](Tuning& t) -> int& { return t.sound.music_voices; }, 1, 64},
     {"Sound: other planes' engines heard at once, the nearest first (#407)", "sound.engine_voices",
      [](Tuning& t) -> int& { return t.sound.engine_voices; }, 0, 32},
+    {"Sound: other planes' guns heard at once, the nearest firing planes first (#408)",
+     "sound.gun_voices", [](Tuning& t) -> int& { return t.sound.gun_voices; }, 0, 16},
 }};
 
 void section(std::string& out, const char* name) {
