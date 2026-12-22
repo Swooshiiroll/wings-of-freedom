@@ -187,7 +187,7 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
 - **Points go to everyone** (owner, 2026-12-12): each kill's value (and each flak gun's) goes into
   **every player's** unbanked sortie points, each in their own chain. Each player banks their own
   at their landings, with `base.md`'s damage tiers and wave bonus, and loses their own if they
-  crash first.
+  crash first (unless a teamkill's Penalty keeps them: `bots_and_rules.md`, Teamkills).
 - **The kill itself** counts for the player who did **the most damage** to that plane (owner): on
   the scoreboard, and for the enemies' biggest threat. Rams count as damage: what the rammed plane
   lost. A plane brought down by enemies colliding with each other counts for nobody, but still

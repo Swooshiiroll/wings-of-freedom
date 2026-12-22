@@ -215,18 +215,22 @@ TEST_CASE("Penalty None: a teammate's teamkill costs the victim nothing, and nob
         CHECK(w.seats[1].score.points == 300);
         CHECK(w.seats[0].score.chain == 3); // kept, as on a landing
         CHECK(w.seats[2].score.chain == 2); // under Persistent too: nobody's resets
-        if (m == MultiplierRule::Timed) {
-            CHECK(w.seats[0].score.chain_s > 9.0f);
-            CHECK(w.seats[0].score.chain_s < 10.0f); // its timer runs on while you're down
-            fly(w, r, 10.0f);
+        if (m == MultiplierRule::Timed) {   // its timer runs on while you're down
+            fly(w, r, 5.0f);
+            REQUIRE(w.seats[0].state == SeatState::Down); // the default 10 s Delay
+            CHECK(w.seats[0].score.chain == 3);
+            CHECK(w.seats[0].score.chain_s == doctest::Approx(5.0f).epsilon(0.02));
+            fly(w, r, 5.0f);
             CHECK(w.seats[0].score.chain == 0); // and ends the chain when it runs out
         }
     }
 }
 
 TEST_CASE("Penalty None: a plane down with no teammate to blame loses all, as before (#423)") {
-    for (const bool own : {false, true}) {
-        CAPTURE(own);
+    // An enemy's kill (nothing recorded), the plane's own bomb, and flak that did more than a
+    // teammate: nobody's teamkill.
+    for (int how = 0; how < 3; ++how) {
+        CAPTURE(how);
         Rules r;
         World w = game(r, 2);
         w.match.rules.penalty = Penalty::None;
@@ -234,8 +238,10 @@ TEST_CASE("Penalty None: a plane down with no teammate to blame loses all, as be
         w.seats[0].score.points = 400;
         w.seats[0].score.chain = 3;
         w.seats[1].score.chain = 2;
-        if (own) {
-            w.seats[0].hurt_by = {{0, 40.0f}}; // its own bomb: nobody's teamkill
+        if (how == 1) {
+            w.seats[0].hurt_by = {{0, 40.0f}};
+        } else if (how == 2) {
+            w.seats[0].hurt_by = {{-2, 40.0f}, {1, 10.0f}};
         }
         w.bodies[0].outcome = Outcome::ShotDown;
         fly(w, r, kTickSeconds);
@@ -243,6 +249,7 @@ TEST_CASE("Penalty None: a plane down with no teammate to blame loses all, as be
         CHECK(w.seats[0].score.chain == 0);
         CHECK(w.seats[1].score.chain == 0); // Persistent: a player shot down resets everyone's
         CHECK(w.seats[0].teamkills == 0);
+        CHECK(w.seats[1].teamkills == 0);
     }
 }
 

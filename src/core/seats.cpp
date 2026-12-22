@@ -254,9 +254,10 @@ void landed(World& w, const Rules& rules, int s) {
     seat.hurt_by.clear();
 }
 
-// Seat `s` has crashed: its unbanked points are lost, and a teamkill is counted (and paid for by
-// the Penalty rule) when a teammate did its plane the most damage. Under Penalty None a teamkill
-// costs nobody anything (#423). The Life Rule says when it's back (seats_tick).
+// Seat `s` has crashed: its unbanked points are lost unless the Penalty keeps them, and a teamkill
+// is counted (and paid for by the Penalty rule) when a teammate did its plane the most damage.
+// Under Penalty None a teamkill costs nobody anything (#423). The Life Rule says when it's back
+// (seats_tick).
 void crashed(World& w, const Rules& /*rules*/, int s) {
     Seat& seat = w.seats[at(s)];
     const Body& b = w.bodies[at(s)];
