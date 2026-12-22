@@ -1595,7 +1595,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
     // Ho-103 in the nose, a 20 mm Ho-3 in the belly, and the observer's 7.92 mm Type 98 aft (its
     // real arc, from the US report on a captured one). Speed and ceiling as History of War and
     // Airpages give them, the climb at sea level from the US sheet; the stall, turn and endurance
-    // are estimates. Hit size by its area, and a fighter's HP times that, each engine a fighter's.
+    // are estimates. Hit size by its area, and 90% of a fighter's HP times that, each engine a
+    // fighter's.
     {"ki45",
      "Kawasaki Ki-45 KAI Toryu",
      Nation::Japan,
