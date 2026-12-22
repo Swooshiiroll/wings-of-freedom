@@ -228,7 +228,7 @@ computer's pilots aim with `guns[0]`'s round.
   join `takes_flaps`, so they can buy them.
 - **Short names:** add " Zero", " Hayabusa", " Toryu", " Shoki", " Hien", " Hayate" and " Shiden Kai"
   to `model_name`'s nicknames.
-- **Two sprite cells:** the Ki-45 and, at 30.3 u across, the A6M2.
+- **Two sprite cells:** the Ki-45, the A6M2 and the Ki-61 (both 30.3 u across).
 - **`kNetProtocol`** (`core/net_msg.hpp`) is 14 for all twelve: no build with 14 has gone out.
 
 ## Decisions for the whole line

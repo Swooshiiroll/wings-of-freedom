@@ -191,8 +191,8 @@ enum class PlaneId : std::uint8_t {
     // The second batch (#247): the F4U-1D and the P-51D.
     F4U1D,
     P51D,
-    // Japan's fighters (design/japan.md), from the A2N3 to the N1K2-J. In no line yet, so Japan
-    // can't be played or met; they fly only with --plane.
+    // Japan's fighters (design/japan.md), from the A2N3 to the N1K2-J; kJapaneseLine has
+    // them in the line's order.
     A2N3,
     Ki10,
     A5M4,

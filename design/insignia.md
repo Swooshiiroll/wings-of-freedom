@@ -37,7 +37,7 @@ crosses of its air force in the plane's year, **at their real size and in their 
 | SEAC | dark blue = the RAF blue; light blue {127, 142, 160} est. (blue mixed 50:50 with white) | |
 | US, Army and Navy | Insignia Blue {54, 56, 72} FS 35044; Red {155, 10, 24} FS 11136; White {241, 234, 238} FS 37875 | owner |
 | Germany | black {30, 30, 28} RLM 22; white {230, 230, 222} RLM 21; red {171, 37, 36} RLM 23 (the pre-war tail band) | owner |
-| Japan (the owner's confirmation pending) | red {172, 58, 59}, the Navy's chip 5-1 of 1945 as a screen value | `planes/a2n.md` |
+| Japan (the owner's confirmation pending) | red {172, 58, 59}, the Navy's chip 5-1 of 1945 as a screen value; a border's white {236, 236, 232} | `planes/a2n.md` |
 | China (#290) | the US blue and white (est.) | |
 | Spain (#290) | Germany's black and white | |
 
@@ -130,14 +130,27 @@ The F4F-4's VF-4 forward fuselage star isn't on the plain look: it's #290's VF-4
 
 ### Japan (awaiting the owner)
 
-Approved by the contributor, 2026-12-22; the owner's confirmation pending (`planes/a2n.md`).
+Approved by the contributor (the A2N3) and the contributor's reviewer (the rest), 2026-12-22; the
+owner's confirmation pending (`japan.md`, Paint and insignia).
 
-- **The hinomaru:** a plain red disc with **no white border**, in six places: on top of the upper
-  wing, under the lower one, and on both fuselage sides. None on the tail.
+- **The hinomaru:** a plain red disc on top of the wing (a biplane's upper one), under it (a
+  biplane's lower one) and, on most, on both fuselage sides. None on the tail.
+- **The white border,** 75 mm: only on the A6M5, Ki-84 and N1K2-J, where the table says.
 
 | Plane | Set | Places and sizes | Spinner |
 |---|---|---|---|
 | A2N3 | 1933-37 | upper wing 1.0 m (est.), under the lower 0.87 m (est.), fuselage 0.70 m | none: the hub bare metal |
+| Ki-10-II | 1937 | upper wing 0.87 m, under the lower 0.79 m, none on the fuselage | the airframe's grey-green |
+| A5M4 | 1938 | wings 0.89 m (est.), fuselage 0.70 m | bare metal |
+| Ki-27b | 1939 | wings 0.95 m, none on the fuselage | none: the hub bare metal |
+| A6M2 | 1940-42 | wings 0.90 m, fuselage 0.75 m | bare metal |
+| Ki-43-I | 1941 | wings 1.1 m, none on the fuselage | bare metal |
+| Ki-45 KAI | 1942 | wings 1.3 m (est.), none on the fuselage | dark brown, both |
+| Ki-44-II | 1942-43 | wings 1.09 m, fuselage 0.85 m | dark brown |
+| Ki-61-I | 1943 | wings 0.9 m (est.), fuselage 0.75 m | dark brown |
+| A6M5 | 1943 | wings 1.17 m, bordered on top; fuselage 0.80 m, bordered | bare metal |
+| Ki-84-I | 1944 | wings 1.1 m on top, bordered, and 1.05 m under; fuselage 0.91 m, bordered | dark green (est.) |
+| N1K2-J | 1945 | wings 1.07 m, no border; fuselage 0.90 m, bordered | Navy green |
 
 ## How it's built (`core/insignia`)
 
@@ -161,7 +174,7 @@ Approved by the contributor, 2026-12-22; the owner's confirmation pending (`plan
   something else of the surface are left off.
 - **Paint plates only:** every piece is a paint block (off the damage wireframe), of the block it
   lies on, never reaching past that block's outline. So the hit zones and sizes (`core/hitbox`), the
-  damage wireframe, `model_cells` and the wreck's chunking don't change (tested on all 44 models).
+  damage wireframe, `model_cells` and the wreck's chunking don't change (tested on every model).
 - **The fin's marks** are slabs through the fin, both faces at once, on the middle line as the fin
   is. Each plate records the width of the blade it lies on (`Block::blade`), and the baker nudges
   it half a pixel exactly when it nudges that blade (`centre_sliver`), so mark and fin stay

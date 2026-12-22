@@ -3070,7 +3070,7 @@ int main(int argc, char** argv) {
         bool slot_locked = false;
         // Its GAME RULES page, over the campaign plane screen while it's open.
         std::optional<RulesPage> rules_page;
-        // Whose page it is: a pilot of the plane screen's nation (an Allied one's enemy is fixed).
+        // Whose page it is: a pilot of the plane screen's nation.
         const auto slot_rules_ctx = [&]() {
             RulesContext c;
             c.multiplayer = false;
@@ -5003,16 +5003,7 @@ int main(int argc, char** argv) {
             training_sprites();
             last = SDL_GetTicksNS();
         };
-        // A plane flown with --plane may be of a nation with no line: the title
-        // and the hangar go back to the nation in the settings, as there's no line to show.
-        const auto to_playable_nation = [&]() {
-            if (!playable(nation)) {
-                nation = settings.nation;
-                enemy_nation = foes_of(nation).nations[0];
-            }
-        };
         const auto open_campaign_hangar = [&]() {
-            to_playable_nation();
             at_front = false;
             in_hangar = true;
             training_hangar = false;
@@ -5046,7 +5037,6 @@ int main(int argc, char** argv) {
             open_training_screen();
         };
         const auto to_title = [&]() {
-            to_playable_nation();
             at_front = true;
             in_hangar = false;
             training = false;
@@ -5211,7 +5201,7 @@ int main(int argc, char** argv) {
             }
             const auto slot = static_cast<std::size_t>(at);
             if (slot >= fighter_line(nation).size()) {
-                return; // a nation with no line yet (--plane a2n)
+                return; // no such step
             }
             fitting = open_fitting(fighter_line(nation)[slot], at,
                                    my_progress().planes[slot].fitted, false);
@@ -7209,8 +7199,8 @@ int main(int argc, char** argv) {
                                           screen.fit.w, screen.fit.h);
                 }
                 if (opts.sp_rules) { // #361's mock-up: the save slot's GAME RULES
-                    game::draw_rules_sample(renderer, nation != Nation::Germany, screen.fit.w,
-                                            screen.fit.h);
+                    game::draw_rules_sample(renderer, alliance_of(nation) != Alliance::Axis,
+                                            screen.fit.w, screen.fit.h);
                 }
                 draw_fit(screen.fit.w, screen.fit.h);
                 if (offered) {

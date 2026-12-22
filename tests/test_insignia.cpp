@@ -24,7 +24,7 @@ struct Fighter {
     ModelId id;
     Line nation;
 };
-// The 36 fighters (design/aircraft_roster.md) and Japan's A2N3 (design/planes/a2n.md).
+// The four lines' 48 fighters (design/aircraft_roster.md, design/japan.md).
 constexpr std::array<Fighter, 48> kFighters{{
     {ModelId::P26, Line::Us},         {ModelId::P12, Line::Us},
     {ModelId::P36, Line::Us},         {ModelId::P40, Line::Us},
@@ -856,7 +856,7 @@ TEST_CASE(
 }
 
 TEST_CASE("Insignia change no hit zone, size or wireframe: each plate lies within the block under "
-          "it, for all 44 models") {
+          "it, for every model") {
     for (int i = 0; i < kModels; ++i) {
         const auto id = static_cast<ModelId>(i);
         CAPTURE(i);

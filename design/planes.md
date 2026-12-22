@@ -859,7 +859,9 @@ Their game values (from the scale):
 
 **Approved by the contributor, 2026-12-22; the owner's confirmation pending.** Its research, sources
 and open questions are in `design/planes/a2n.md`. Since then Japan has its whole line of twelve
-(`design/japan.md`), and this is its first step.
+(`design/japan.md`), and this is its first step. **The other eleven's figures are in `design/japan.md`**
+(The rows for `core/planes.cpp`, which the code matches), with their sources in
+`design/planes/<id>.md`.
 
 | | Nakajima A2N3 (`a2n`) |
 |---|---|
@@ -1176,6 +1178,7 @@ figures are the doc's too; in the other rows they are this file's list (Sources,
 | Vought F4U-1D (`f4u1d`) | **39,300** (BuAer, normal power, 12,175 lb; owner, H3) | 40,000 ft combat and 39,800 military power [2]; 37,100 ft (Vought est.) [3]; 37,000 ft [14] | `planes/f4u1d.md` [2] |
 | North American P-51D (`p51d`) | **41,600** (Wright Field, D-15-NA 44-15342; owner, 2026-12-07) | 41,900 ft [1][2]; 41,500 ft at mean weight [5]; 40,500 ft [14] | `planes/p51d.md` [6] |
 | Nakajima A2N3 (`a2n`) | **29,500** (9,000 m), the owner's confirmation pending | 7,000 m (22,970 ft) [L] | `planes/a2n.md` [D][E][F][H] |
+| Japan's other eleven | in `design/japan.md`, The line; the owner's confirmation pending | in each one's file | `planes/<id>.md` |
 | Keystone B-6A (`b6a`) | **14,100** | none found | [23], [24] |
 | Martin B-10B (`b10b`) | **24,200** | none found | [5] (from Swanborough and Bowers), [6] (HistoryOfWar) |
 | Dornier Do 23G (`do23g`) | **13,800** (4,200 m) | none found | [25] (from Green; Donald), [26] |

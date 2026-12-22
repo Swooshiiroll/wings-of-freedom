@@ -247,6 +247,15 @@ TEST_CASE("The rules saved as text read back the same, and nothing wrong reads")
     }
     CHECK(back == r);
 
+    // Japan's tick is written and read back too.
+    GameRules japan;
+    japan.enemy_nations = kEnemyGermany | kEnemyJapan;
+    CHECK(rules_to_text(japan, "rules.").find("rules.enemy_nations = de jp\n") !=
+          std::string::npos);
+    GameRules read;
+    CHECK(rule_from_text("enemy_nations", "de jp", read));
+    CHECK(read == japan);
+
     GameRules kept;
     CHECK_FALSE(rule_from_text("style", "sideways", kept));
     CHECK_FALSE(rule_from_text("cooldown_s", "100", kept)); // not one of its choices

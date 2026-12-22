@@ -72,7 +72,8 @@ TEST_CASE("The rules' defaults are today's game") {
     // default), and Training keeps today's 2 min.
     CHECK(static_cast<float>(r.mult_timer_s) == ScoreParams{}.chain_window_s);
     CHECK(static_cast<float>(r.cooldown_s) == kTrainingRunwayS);
-    // A slot's pilots fight every nation of the other side by default (owner).
+    // A slot's pilots fight every nation of the other side by default (owner, for a
+    // German pilot; an Allied one's since Japan, the owner's confirmation pending).
     CHECK(default_rules(single()).enemy_nations == kEnemyAll);
 }
 

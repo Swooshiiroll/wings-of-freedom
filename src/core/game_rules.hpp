@@ -115,7 +115,7 @@ struct RulesContext {
 // Whether teammates' weapons hit each other, and whether teammates collide (Friendly Fire).
 [[nodiscard]] bool teammates_hit(const GameRules& r) noexcept;
 [[nodiscard]] bool teammates_collide(const GameRules& r) noexcept;
-// The nations ticked, in the order United States, Germany, United Kingdom; at least one.
+// The nations ticked, in the order United States, Germany, United Kingdom, Japan; at least one.
 [[nodiscard]] std::vector<Nation> ticked_nations(const GameRules& r);
 // The tick for a nation (0 for one that can't be the enemy).
 [[nodiscard]] std::uint8_t enemy_bit(Nation n) noexcept;

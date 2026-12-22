@@ -3744,8 +3744,8 @@ TEST_CASE("No fighter wears an ID mark: plain in its period finish, with its rea
     constexpr Rgb8 kSkyBand{187, 201, 165};      // Sky: the 1940 undersides, never a band
     constexpr std::array<Rgb8, 7> kMarks{kBandWhite,     kIdYellow,      kRingRed, kRingBlue,
                                          kTheatreYellow, kUkStripeBlack, kUsBlack};
-    // The 36 fighters in the owner's lines (design/aircraft_roster.md) and Japan's A2N3, with their
-    // nation's other tells: a German, UK or Japanese fighter has no yellow at all; only the RAF's
+    // The four lines' fighters (design/aircraft_roster.md, design/japan.md), with their nation's
+    // other tells: a German, UK or Japanese fighter has no yellow at all; only the RAF's
     // 1940 scheme (the Hurricane I, Spitfire I and Beaufighter IF) has Sky, as its undersides.
     enum class Nation { Us, De, Uk, Jp };
     struct Fighter {

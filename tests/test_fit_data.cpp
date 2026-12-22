@@ -287,7 +287,6 @@ TEST_CASE("The redone pre-war fighters' gun fits keep the cowl pair where the fa
 }
 
 TEST_CASE("Japan's twelve have their researched ladders (design/japan.md), step 0 as built") {
-    // In no line yet, so the cases over the lines don't reach them.
     struct Row {
         PlaneId plane;
         int engine, guns, fuel, bombs, flaps;

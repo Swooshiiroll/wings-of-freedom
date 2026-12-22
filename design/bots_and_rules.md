@@ -127,7 +127,7 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 ### Gameplay
 
 - **Enemy Nation(s):** a tick for each nation the enemy can be: United States, Germany, United
-  Kingdom. Default: **Germany**.
+  Kingdom, Japan (the owner's confirmation pending). Default: **Germany**.
   - On the page (owner): a heading row, then an indented row for each nation with its box; Enter
     or Left/Right ticks the lit one.
   - With more than one ticked, **each enemy fighter** picks one of them at random (owner), so a
