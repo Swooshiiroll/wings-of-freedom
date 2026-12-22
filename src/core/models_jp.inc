@@ -477,9 +477,180 @@ std::vector<Block> a6m2_model() {
 
 // ==== Nakajima Ki-43-I (`ki43`) ====
 
-// PLACEHOLDER: the A2N3 stands in until this plane's own model is built.
+namespace {
+
+// A Ki-43 aileron's paint on the wing panel between stations a and b, each with the hinge's y
+// there: a coat on the top, one underneath and one down the blunt trailing edge. The top and bottom
+// ones thin out to the hinge, so no edge catches the light there.
+void ki43_aileron(std::vector<Block>& m, float side, const WingStation& a, float hinge_a,
+                  const WingStation& b, float hinge_b, Rgb8 colour) {
+    constexpr float kHair = 0.01f;
+    const Part wing = wing_part(side);
+    m.push_back(paint(plan_block(side,
+                                 {{{a.x, a.back, a.top, a.top + kCoat},
+                                   {b.x, b.back, b.top, b.top + kCoat},
+                                   {b.x, hinge_b, b.top, b.top + kHair},
+                                   {a.x, hinge_a, a.top, a.top + kHair}}},
+                                 colour, wing)));
+    m.push_back(paint(plan_block(side,
+                                 {{{a.x, a.back, a.bottom - kCoat, a.bottom},
+                                   {b.x, b.back, b.bottom - kCoat, b.bottom},
+                                   {b.x, hinge_b, b.bottom - kHair, b.bottom},
+                                   {a.x, hinge_a, a.bottom - kHair, a.bottom}}},
+                                 colour, wing)));
+    Block edge;
+    edge.corners = {{{side * a.x, a.back, a.bottom},
+                     {side * b.x, b.back, b.bottom},
+                     {side * b.x, b.back, b.top},
+                     {side * a.x, a.back, a.top},
+                     {side * a.x, a.back - kCoat, a.bottom},
+                     {side * b.x, b.back - kCoat, b.bottom},
+                     {side * b.x, b.back - kCoat, b.top},
+                     {side * a.x, a.back - kCoat, a.top}}};
+    edge.colour = colour;
+    edge.part = wing;
+    m.push_back(paint(edge));
+}
+
+} // namespace
+
+// The Nakajima Ki-43-I Otsu of 1941, the Army's Type 1 fighter, "Hayabusa" (design/planes/ki43.md),
+// from its reference drawing at 1.3 ft per u: the Ha-25 radial in a short round cowling with a
+// pointed spinner and one deep scoop under its chin, a slim body running back to nothing, the
+// telescopic sight through the windscreen of a low glass canopy, the low wing with its dead
+// straight leading edge, its trailing edge swept forward to round tips and 4 to 7.5 degrees of
+// dihedral, the root fillets, and the tall fin over a tailplane set ahead of the rudder. The wheels
+// lie bare under the middle of it, without covers, and the tail wheel is fixed. Natural metal with
+// grey-green fabric on the rudder, elevators and ailerons and a black anti-glare panel from the
+// cowling's lip to the windscreen (design/japan.md); no national insignia. 28.9 u across, 22.3 u
+// long, 5.5 u from the scoop to the fin top.
 std::vector<Block> ki43_model() {
-    return a2n3_model();
+    std::vector<Block> m;
+    constexpr Rgb8 kMetal = kSilver;
+    constexpr Rgb8 kFabric = kJpArmyGreyGreen;
+    constexpr float kThrust = 0.05f; // the cowling's middle
+    // The spinner, the cowling and its lip with the engine's face in it, and the chin scoop.
+    m.push_back(taper_y(9.9f, 0.54f, -0.54f, 0.54f, 11.15f, 0.18f, -0.18f, 0.18f, kSpinnerColour,
+                        Part::Engine));
+    round_nose(m, 7.65f, 1.5f, 9.45f, 1.5f, kThrust, kMetal);
+    round_nose(m, 9.45f, 1.5f, 9.85f, 1.15f, kThrust, kMetal);
+    round_nose(m, 9.8f, 1.0f, 9.9f, 1.0f, kThrust, kEngineFace);
+    m.push_back(box(-0.42f, 0.42f, 7.75f, 9.6f, -1.74f, -1.0f, kMetal, Part::Engine));
+    // The fuselage: behind the cowling, under the canopy, the rear body and the tail cone.
+    m.push_back(section_taper(4.9f, {1.24f, -1.52f, 1.7f}, 7.65f, {1.42f, -1.44f, 1.6f}, kMetal,
+                              Part::Fuselage));
+    m.push_back(section_taper(1.0f, {1.02f, -1.41f, 1.53f}, 4.9f, {1.24f, -1.52f, 1.45f}, kMetal,
+                              Part::Fuselage));
+    m.push_back(section_taper(-4.0f, {0.64f, -0.98f, 1.12f}, 1.0f, {1.02f, -1.41f, 1.58f}, kMetal,
+                              Part::Tail));
+    m.push_back(section_taper(-9.6f, {0.26f, -0.47f, 0.68f}, -4.0f, {0.64f, -0.98f, 1.12f}, kMetal,
+                              Part::Tail));
+    // The black panel: the flat of the cowling's lip and top, and the deck back to the windscreen.
+    const auto glare = [&m](float y0, float half0, float top0, float y1, float half1, float top1,
+                            Part part) {
+        m.push_back(paint(section_taper(y0, {half0, top0, top0 + kBandProud}, y1,
+                                        {half1, top1, top1 + kBandProud}, kJpBlack, part)));
+    };
+    glare(9.45f, 0.62f, 1.55f, 9.85f, 0.476f, 1.2f, Part::Engine);
+    glare(7.65f, 0.62f, 1.55f, 9.45f, 0.62f, 1.55f, Part::Engine);
+    glare(4.9f, 0.8f, 1.7f, 7.65f, 0.62f, 1.6f, Part::Fuselage);
+    // The canopy: the windscreen, the sliding hood and the glass behind it, their sides sloping in
+    // to a flat top; the telescope through the windscreen.
+    m.push_back(bevel(4.4f, 0.74f, 0.28f, 1.42f, 2.35f, 5.45f, 0.34f, 0.26f, 1.62f, 1.74f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(2.95f, 0.7f, 0.28f, 1.38f, 2.34f, 4.4f, 0.74f, 0.28f, 1.42f, 2.35f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(1.0f, 0.15f, 0.15f, 1.45f, 1.62f, 2.95f, 0.7f, 0.28f, 1.38f, 2.34f, kGlass,
+                      Part::Cockpit));
+    m.push_back(paint(box(-0.07f, 0.07f, 4.5f, 5.98f, 1.8f, 1.94f, kDark, Part::Fuselage)));
+    // The fin, the rudder in three pieces, and the fixed tail wheel on its leg.
+    m.push_back(profile(0.2f, {{{-9.6f, 0.68f}, {-7.2f, 0.8f}, {-8.75f, 3.4f}, {-9.6f, 3.73f}}},
+                        kMetal, Part::Tail));
+    m.push_back(profile(0.19f, {{{-11.02f, 1.95f}, {-9.6f, 1.95f}, {-9.6f, 3.73f}, {-10.4f, 3.4f}}},
+                        kFabric, Part::Tail));
+    m.push_back(profile(0.19f,
+                        {{{-11.14f, 0.55f}, {-9.6f, 0.55f}, {-9.6f, 1.95f}, {-11.02f, 1.95f}}},
+                        kFabric, Part::Tail));
+    m.push_back(profile(0.19f,
+                        {{{-10.88f, -0.24f}, {-9.6f, -0.47f}, {-9.6f, 0.55f}, {-11.14f, 0.55f}}},
+                        kFabric, Part::Tail));
+    m.push_back(
+        paint(lean(0.0f, -7.32f, -0.6f, 0.0f, -7.65f, -1.3f, 0.12f, 0.12f, kDark, Part::Tail)));
+    m.push_back(paint(box(-0.08f, 0.08f, -7.88f, -7.52f, -1.5f, -1.14f, kDark, Part::Tail)));
+    // The wing, straight from the root to the round tip's start: its joints are the aileron's end
+    // and where a badly worn wing tears, 0.62 of its span out. The tailplane, and the elevator
+    // behind its hinge.
+    constexpr WingStation kRoot{1.0f, 0.64f, 7.13f, -1.5f, -0.45f};
+    constexpr WingStation kTipA{12.3f, 3.48f, 7.13f, -0.04f, 0.38f};
+    constexpr WingStation kTipB{13.6f, 4.16f, 6.86f, 0.15f, 0.43f};
+    const WingStation aileron = station_between(kRoot, kTipA, (5.8f - 1.0f) / 11.3f);
+    const WingStation tear = station_between(kRoot, kTipA, (8.95f - 1.0f) / 11.3f);
+    const WingStation aileron_tip = station_between(kTipA, kTipB, (13.0f - 12.3f) / 1.3f);
+    const std::array<WingStation, 6> wing_stations{
+        {kRoot, aileron, tear, kTipA, kTipB, {14.43f, 5.25f, 6.0f, 0.3f, 0.42f}}};
+    constexpr std::array<WingStation, 3> kTailplane{{{0.3f, -9.35f, -7.22f, 0.23f, 0.54f},
+                                                     {0.95f, -9.35f, -7.38f, 0.23f, 0.54f},
+                                                     {4.76f, -9.35f, -8.3f, 0.23f, 0.54f}}};
+    constexpr std::array<WingStation, 3> kElevator{{{0.3f, -9.5f, -9.35f, 0.23f, 0.54f},
+                                                    {0.95f, -10.53f, -9.35f, 0.23f, 0.54f},
+                                                    {4.76f, -9.8f, -9.35f, 0.23f, 0.54f}}};
+    constexpr WingStation kTailTipA{4.76f, -9.8f, -8.3f, 0.23f, 0.54f}; // the round tip, one piece
+    constexpr WingStation kTailTipB{5.43f, -9.25f, -8.88f, 0.23f, 0.54f};
+    const auto hinge = [](float x) { return 2.77f + (x - 5.8f) * (4.29f - 2.77f) / 7.2f; };
+    for (const float side : {-1.0f, 1.0f}) {
+        const Part wing = wing_part(side);
+        for (std::size_t i = 0; i + 1 < wing_stations.size(); ++i) {
+            m.push_back(plain_panel(side, wing_stations[i], wing_stations[i + 1], kMetal, wing));
+        }
+        ki43_aileron(m, side, aileron, hinge(5.8f), tear, hinge(8.95f), kFabric);
+        ki43_aileron(m, side, tear, hinge(8.95f), kTipA, hinge(12.3f), kFabric);
+        ki43_aileron(m, side, kTipA, hinge(12.3f), aileron_tip, hinge(13.0f), kFabric);
+        for (std::size_t i = 0; i + 1 < kTailplane.size(); ++i) {
+            m.push_back(plain_panel(side, kTailplane[i], kTailplane[i + 1], kMetal, Part::Tail));
+            m.push_back(plain_panel(side, kElevator[i], kElevator[i + 1], kFabric, Part::Tail));
+        }
+        m.push_back(plain_panel(side, kTailTipA, kTailTipB, kMetal, Part::Tail));
+        // The leading edge's bulge at the root, over the wheel, and the fillet behind the wing,
+        // its underside the body's.
+        m.push_back(plan_block(side,
+                               {{{1.4f, 6.6f, -1.32f, -0.62f},
+                                 {2.15f, 6.6f, -1.32f, -0.62f},
+                                 {2.1f, 7.3f, -1.32f, -0.62f},
+                                 {1.4f, 7.48f, -1.32f, -0.62f}}},
+                               kMetal, wing));
+        m.push_back(plan_block(side,
+                               {{{0.85f, -1.2f, -1.22f, -0.97f},
+                                 {1.3f, 0.2f, -1.34f, -1.09f},
+                                 {1.85f, 0.88f, -1.4f, -1.15f},
+                                 {0.95f, 0.88f, -1.4f, -1.15f}}},
+                               kMetal, Part::Fuselage));
+        // The wheel lying bare in the wing's root, in two halves of a hexagon: a coat along the
+        // underside there, too thin to leave a stray pixel ahead of the wing.
+        const auto tyre = [](float x, float y) {
+            const float top = -1.5f + (x - 0.38f) * 0.076f;
+            return PlanPoint{x, y, top - 0.09f, top};
+        };
+        for (const float edge : {6.03f, 7.47f}) {
+            m.push_back(paint(plan_block(
+                side,
+                {{tyre(0.38f, 6.75f), tyre(1.82f, 6.75f), tyre(1.46f, edge), tyre(0.74f, edge)}},
+                kDark, Part::Fuselage)));
+        }
+        // The guns' troughs in the top of the cowling, running out over its lip: coats on the
+        // black panel, too thin to stand up over the nose. The exhaust.
+        for (const auto& [y0, z0, y1, z1] :
+             {std::array{8.5f, 1.55f, 9.45f, 1.55f}, std::array{9.45f, 1.55f, 9.7f, 1.33f}}) {
+            Block trough =
+                taper_y(y0, 0.11f, z0, z0 + 0.08f, y1, 0.11f, z1, z1 + 0.08f, kDark, Part::Engine);
+            for (Vec3& c : trough.corners) {
+                c.x += side * 0.55f;
+            }
+            m.push_back(paint(trough));
+        }
+        m.push_back(
+            paint(side_box(side, 1.3f, 1.56f, 7.1f, 7.6f, -0.17f, 0.33f, kDark, Part::Fuselage)));
+    }
+    return m;
 }
 
 // ==== end of ki43 ====

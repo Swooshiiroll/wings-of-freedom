@@ -1194,11 +1194,9 @@ InsigniaSet jp_plain(ModelId id) {
         return s;
     }
     // ---- Nakajima Ki-43-I ----
-    case ModelId::Ki43: {
-        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
-        s.pop_back();                // none on the fuselage
-        return s;
-    }
+    case ModelId::Ki43: // 1.1 m, on the wings only
+        return {put(hinomaru(2.8f), Surface::WingTop, Sides::Both, 10.7f, 5.15f, 0.263f),
+                put(hinomaru(2.8f), Surface::WingUnder, Sides::Both, 10.7f, 5.15f, -0.247f)};
     // ---- Nakajima Ki-44-II ----
     // 1942-43 on bare metal: no borders. 1.09 m on the wings, over the ailerons' front (measured on
     // a photo; the underside est. the same), and 0.85 m on the rear fuselage (on five).

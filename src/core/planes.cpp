@@ -1527,8 +1527,7 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      0.0f,
      38500.0f},
     // Nakajima Ki-43-I Otsu, Japanese Army fighter, 1941 (design/planes/ki43.md): one 12.7 mm
-    // Ho-103
-    // (its synchronised rate est.) and one 7.7 mm Type 89, both in the nose.
+    // Ho-103 on the left (its synchronised rate est.) and one 7.7 mm Type 89, both in the nose.
     {"ki43",
      "Nakajima Ki-43-I Hayabusa",
      Nation::Japan,

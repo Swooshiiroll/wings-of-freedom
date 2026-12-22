@@ -723,7 +723,137 @@ TEST_CASE("The A6M2's hinomaru: six plain red discs, 0.90 m on the wings and 0.7
 
 // ==== Nakajima Ki-43-I (`ki43`) ====
 
-// PLACEHOLDER
+TEST_CASE("The Ki-43-I is its real size, bare metal with grey-green fabric and a black panel") {
+    // design/planes/ki43.md: 11.437 m (37 ft 6.3 in) across and 8.832 m (28 ft 11.7 in) long, at
+    // 1.3 ft per u; 5.47 u from the scoop under its chin to the fin top.
+    const std::vector<Block> m = airframe_model(ModelId::Ki43);
+    constexpr Rgb8 kMetal{182, 186, 192};
+    constexpr Rgb8 kFabric{177, 196, 177};
+    constexpr Rgb8 kPanel{65, 65, 64};
+    float span = 0.0f;
+    float nose = -100.0f;
+    float rear = 100.0f;
+    float top = -100.0f;
+    float bottom = 100.0f;
+    float glare_back = 100.0f; // the black panel's ends
+    float glare_front = -100.0f;
+    float root_bottom = 100.0f; // the wing's underside, lowest at the root
+    float tip_bottom = -100.0f;
+    int left = 0;
+    int right = 0;
+    int spinner = 0;
+    std::array<int, 3> fabric{}; // the rudder, the elevators, the ailerons
+    for (const Block& b : m) {
+        left += b.part == Part::LeftWing ? 1 : 0;
+        right += b.part == Part::RightWing ? 1 : 0;
+        spinner += b.spinner ? 1 : 0;
+        float blade = 0.0f; // how far from the middle line it reaches
+        for (const Vec3& c : b.corners) {
+            span = std::max(span, std::abs(c.x));
+            nose = std::max(nose, c.y);
+            rear = std::min(rear, c.y);
+            top = std::max(top, c.z);
+            bottom = std::min(bottom, c.z);
+            blade = std::max(blade, std::abs(c.x));
+            if (b.colour == kPanel) {
+                glare_back = std::min(glare_back, c.y);
+                glare_front = std::max(glare_front, c.y);
+                CHECK(c.z > 1.1f); // on the top only
+            }
+            if (b.part == Part::RightWing && !b.detail) {
+                root_bottom = std::min(root_bottom, c.z);
+                tip_bottom = c.x > 14.0f ? std::max(tip_bottom, c.z) : tip_bottom;
+            }
+        }
+        const bool wing = b.part == Part::LeftWing || b.part == Part::RightWing;
+        if (b.colour == kFabric) {
+            // Only the moving surfaces, each behind its hinge.
+            CHECK((wing || b.part == Part::Tail));
+            CHECK(wing == b.detail); // the ailerons painted on, the rest blocks of their own
+            ++fabric[wing ? 2u : (blade < 0.3f ? 0u : 1u)];
+        } else if (wing || b.spinner) {
+            CHECK(b.colour == kMetal);
+        }
+    }
+    CHECK(span * 2.0f * 1.3f == doctest::Approx(37.52f).epsilon(0.01));
+    CHECK((nose - rear) * 1.3f == doctest::Approx(28.98f).epsilon(0.01));
+    CHECK(top - bottom == doctest::Approx(5.47f).epsilon(0.01));
+    CHECK(model_cells(ModelId::Ki43) == 1);
+    CHECK(left == right);
+    CHECK(spinner == 1);
+    CHECK(fabric[0] == 3);
+    CHECK(fabric[1] == 4);
+    CHECK(fabric[2] == 18);
+    CHECK(glare_front == doctest::Approx(9.85f)); // from the cowling's lip
+    CHECK(glare_back == doctest::Approx(4.9f));   // to under the windscreen
+    CHECK(tip_bottom > root_bottom + 1.5f);       // the dihedral
+    // Its left is its right, mirrored.
+    for (const Block& b : m) {
+        CHECK(std::any_of(m.begin(), m.end(), [&b](const Block& o) {
+            return o.colour == b.colour && o.detail == b.detail &&
+                   std::all_of(b.corners.begin(), b.corners.end(), [&o](const Vec3& c) {
+                       return std::any_of(o.corners.begin(), o.corners.end(), [&c](const Vec3& p) {
+                           return std::hypot(p.x + c.x, p.y - c.y, p.z - c.z) < 0.001f;
+                       });
+                   });
+        }));
+    }
+}
+
+TEST_CASE(
+    "The Ki-43-I's wing: a dead straight leading edge, the trailing edge swept to round tips") {
+    const std::vector<Block> m = airframe_model(ModelId::Ki43);
+    int straight = 0;
+    for (const Block& b : m) {
+        if (b.part != Part::RightWing || b.detail) {
+            continue;
+        }
+        float in = 100.0f;
+        float out = 0.0f;
+        float front = -100.0f;
+        for (const Vec3& c : b.corners) {
+            in = std::min(in, c.x);
+            out = std::max(out, c.x);
+            front = std::max(front, c.y);
+        }
+        if (out < 12.4f && in < 1.2f + out - 3.0f) { // the main panels, not the bulge at the root
+            CHECK(front == doctest::Approx(7.13f));
+            ++straight;
+        }
+    }
+    CHECK(straight == 3);
+    // Hits follow the model: the wing's leading edge is its root's bulge over the wheel.
+    const WingShape& wings = wing_shape(ModelId::Ki43);
+    CHECK(wings.span == doctest::Approx(14.43f));
+    CHECK(wings.back == doctest::Approx(0.64f));
+    CHECK(wings.front == doctest::Approx(7.48f));
+    CHECK(wings.engine_out == doctest::Approx(0.0f)); // one engine, in the nose
+    const BodyShape& body = body_shape(ModelId::Ki43);
+    CHECK(body.nose == doctest::Approx(11.15f)); // the spinner's tip
+    CHECK(body.rear == doctest::Approx(-11.14f));
+    REQUIRE_FALSE(body.engine.empty());
+    REQUIRE_FALSE(body.cockpit.empty());
+}
+
+TEST_CASE("The Ki-43-I's hinomaru: 1.1 m on both wings, above and below, none on its body") {
+    const insignia::InsigniaSet set = insignia::plain_insignia(ModelId::Ki43);
+    REQUIRE(set.size() == 2u);
+    CHECK(set[0].on == insignia::Surface::WingTop);
+    CHECK(set[1].on == insignia::Surface::WingUnder);
+    for (const insignia::Insignia& i : set) {
+        CHECK(i.sides == insignia::Sides::Both);
+        float half = 0.0f;
+        for (const insignia::Piece& p : i.mark.pieces) {
+            CHECK(p.colour == insignia::kJpRed); // no white border in 1941
+            for (const insignia::Point& q : p.outline) {
+                half = std::max(half, std::hypot(q.a, q.b));
+            }
+        }
+        CHECK(2.0f * half * 0.39624f == doctest::Approx(1.1f).epsilon(0.05));
+    }
+    std::vector<Block> m = airframe_model(ModelId::Ki43);
+    CHECK(insignia::lay(m, set) == 0); // every one found its wing
+}
 
 // ==== end of ki43 ====
 
