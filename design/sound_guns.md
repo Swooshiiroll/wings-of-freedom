@@ -156,6 +156,9 @@ and the sound plays the game's rate either way.
 - **The report is a crack and a body** (step A2, decided 26; all est., set by ear):
   - **The crack:** the Friedlander pulse, with the gas's turbulent noise round the centre
     (band-passed at it, Q 0.8, dying over 5 ms × s).
+  - **The crack's start** (decided 45): it rises over 0.4 ms × s (`kCrackRiseUs`; 0.4 ms on a .303,
+    2.9 ms on the 57 mm), a smooth step from nothing, before it's brought to its level. It had
+    started at full height at once, which the owner heard as a tick on the front of each shot.
   - **The body:** the gas's lower roar. Noise from a tenth of the centre to half of it, rising
     over 0.5 ms × s and dying over 10 ms × s, 2 dB under the crack by energy. Like the gas, it is
     one noise stream for every gun, time-scaled by its centre, so the centres keep the energies'
@@ -193,6 +196,10 @@ and the sound plays the game's rate either way.
 
 ### The mechanism's cycle
 
+**Not heard since decided 45,** in any mix: the owner heard its events as a click after each shot
+(on the Molins, the breech going back 218 ms after it) and picked the guns without it. The model
+below stays, turned off in the mix table (The shot tables), so it can come back by ear.
+
 What you hear of the mechanism is a train of metal-on-metal events, placed in each gun's cycle
 (60 / rate seconds). The phases are fractions of the cycle, est. *nc*, refined against recordings
 where any exist (Recordings).
@@ -227,9 +234,8 @@ where any exist (Recordings).
   | BK 3,7 | 295 kg | 780 Hz |
 
   The weights are G&W's (S14).
-- **The mechanism is heard only close:** your own guns and a gunner on your own plane. Others' guns
-  are the report only; a trace of theirs within about 50 u was meant but isn't built (step C's
-  open questions, 4).
+- **It was heard only close** (until decided 45): your own guns and a gunner on your own plane.
+  Others' guns have always been the report only.
 
 ### The calibre's weight
 
@@ -256,14 +262,14 @@ where any exist (Recordings).
     25 ms. Step A's was 420 Hz, Q 2.5, over 12 ms: a ringing tone.
 - **Where the gun sits changes the cockpit mix** (`GunSpec`: mount and `side_u`):
   - **Cowl and hub guns** (|side_u| up to 1.5 u on a single-engined plane) are right ahead of
-    you: loud mechanism, full thump.
+    you: full thump.
   - **A synchronised gun is one of these wherever its `side_u`** (decided 42): it fires through the
     propeller, so it's right ahead. The Fw 190s' wing-root MG 151/20s then sound the same on every
     version. The A-3's and A-8's are one entry at 0 u; the F-8's and D-9's are two, 2.3 u out, and
     had the wing mix.
   - **Nose guns on twins** (the P-38's, Bf 110's, Beaufighter's and Mosquito's, some under the
     floor) are the same.
-  - **Wing guns** fire out in the open air a few metres away: more report, less mechanism, the
+  - **Wing guns** fire out in the open air a few metres away: more report, the
     thump through the spar.
   - **Your gunner** is behind you.
 
@@ -333,18 +339,19 @@ At load, each spec builds its tables. All the building is integer maths: decays 
 Q16 multiplies, the sine table, xorshift noise and the synth's `Svf`.
 
 - **Three mixes, each in `variants` versions** (different noise seeds, ±1 dB):
-  - **Close** (ARCADE, your guns): the report full; mechanism −12 dB; thump −6 dB.
+  - **Close** (ARCADE, your guns): the report full; thump −6 dB.
   - **Cockpit** (SIMULATION, your guns, one per installation that the game's planes use):
 
-    | Installation | Report | Mechanism | Thump |
-    |---|---|---|---|
-    | cowl, hub or nose | −6 dB | −6 dB | 0 dB |
-    | wing | −3 dB | −18 dB | −6 dB |
-    | gunner | −3 dB | −12 dB | −12 dB |
+    | Installation | Report | Thump |
+    |---|---|---|
+    | cowl, hub or nose | −6 dB | 0 dB |
+    | wing | −3 dB | −6 dB |
+    | gunner | −3 dB | −12 dB |
 
     All est., by ear.
-  - **Outside** (others' guns): the report only. The trace of mechanism for close passes isn't
-    built (step A's tables never had it; step C's open questions, 4).
+  - **Outside** (others' guns): the report only.
+  - **The mechanism is off in every mix** (decided 45; `kGunMixOff`). It was at −12 dB close, −6 dB
+    in the cowl, −18 dB in the wing and −12 dB for the gunner.
 - **Before a mix's dB apply, each part (report, mechanism, thump) is brought to its level** in
   one of two ways (decided 30). The choice is one line, the default of `GunSoundParams::lead` in
   `core/gun_model.hpp`. **Thump-led is the default** (decided 37). Crack-led stays selectable,
@@ -412,8 +419,8 @@ Q16 multiplies, the sine table, xorshift noise and the synth's `Svf`.
     2.6 s.
   - Eight make a churning roar that never locks into one beat.
 - **The burst's first barrel fires the instant the trigger is pressed** (decided 29): the first
-  slot's barrel 0. An open bolt's lead (its bolt going home) plays from the press, its shot just
-  after.
+  slot's barrel 0. An open bolt's lead (its bolt going home, about 3 ms) went with the mechanism
+  (decided 45): every gun's table starts at its shot.
 - **Every other barrel starts up to `sound.gun_start_ms` late** (start 25 ms; real guns'
   solenoids and bolts don't move as one). Every barrel also jitters ±`jitter` of its cycle from
   shot to shot.
@@ -861,7 +868,7 @@ None of these is read by any simulation decision, so no result, hash or AI choic
 
 | Sound | ARCADE | SIMULATION |
 |---|---|---|
-| **Your guns** (decided 9, 39, 40) | `sound.own_guns` 0.4: over your engine when you fire, by about 6 dB for eight Brownings, without burying it. The close mix: punchy, full report. Unmuffled. | Through your cockpit, as your engine is: the same muffle (`own_engine_muffle`: 2,000 Hz closed canopy, 4,500 Hz open cockpit). The cockpit mix: thump and mechanism up, report down ("a deep thump and rattle", `design/sound.md`). `sound.sim_own_guns` 0.63: about level with your engine (Q15). |
+| **Your guns** (decided 9, 39, 40) | `sound.own_guns` 0.4: over your engine when you fire, by about 6 dB for eight Brownings, without burying it. The close mix: punchy, full report. Unmuffled. | Through your cockpit, as your engine is: the same muffle (`own_engine_muffle`: 2,000 Hz closed canopy, 4,500 Hz open cockpit). The cockpit mix: thump up, report down ("a deep thump and rattle", `design/sound.md`). `sound.sim_own_guns` 0.63: about level with your engine (Q15). |
 | **Your gunner** (Q6) | `sound.own_gunner` 0.7 of your guns' loudness, from behind, the gunner mix | the same, with your engine's muffle |
 | **Hits on you** | 1.0, unmuffled | the same, plus the airframe's thud |
 | **Your hits on others** | 0.7, unmuffled, no falloff | the same |
@@ -1224,7 +1231,7 @@ what to listen for.
 3. **Others' shots in a joined game.** Counted from their rounds, which misses point-blank ones and
    those lost with two snapshots in a row on a bad connection (F1); or a count for each plane in
    the snapshots, with a protocol bump. **Recommended: leave it.**
-4. **A trace of mechanism on close passes.** **Recommended: only if a close pass sounds bare.**
+4. **A trace of mechanism on close passes.** Settled by decided 45: none, near or far.
 5. **The far merge.** It saves nothing, and past 1,500 u it turns eight guns' churn into one steady
    38 Hz stream. **Recommended: turn it off,** so far guns keep their churn.
 
@@ -1372,7 +1379,7 @@ step 0.
 |---|---|---|---|
 | 34 | Crack-led or thump-led | Not picked yet: level-match them first. Thump-led came out about 2.5 dB quieter by RMS, which biases a side-by-side, so the sheet adds listening copies of the thump-led renders at the crack-led ones' loudness. The model, its levels and its guards are unchanged. | Step A2. |
 | 35 | The level budget (decided 27): eight Brownings 5.9 dB over the bed crack-led, 3.4 thump-led | A limiter on the gun voice in step B, so the roar sits 12-18 dB over the bed without clipping. | Levels; step B. As played it's 4-8 dB since decided 39. |
-| 36 | The first barrel on the trigger (decided 29) | As built: the plane's first gun's first barrel fires at the press; an open-bolt gun's bolt is heard from the press and its shot about 3 ms later. | The gun voice. |
+| 36 | The first barrel on the trigger (decided 29) | As built: the plane's first gun's first barrel fires at the press; an open-bolt gun's bolt is heard from the press and its shot about 3 ms later (until decided 45: the bolt isn't heard, so the shot is at the press). | The gun voice. |
 | 37 | Crack-led or thump-led, heard at equal loudness | "Add more crack", on thump-led: keep thump-led's weight and raise its crack over it, a balance between the two. | Step A2. |
 | 38 | The five guns and five fits, thump-led with more crack (report 2 dB over the thump by energy, `kThumpCrackCdb` 200) | Approved: "Good, go on to B". | Step B. |
 
@@ -1391,6 +1398,7 @@ step 0.
 | 42 | The Fw 190s' inner (wing-root) guns, which differ in SIMULATION between the A-3/A-8 (the cowl mix) and the F-8/D-9 (the wing mix) | The same on every version. The cowl mix, by their synchronising: they fire through the propeller, and it's how the A-8 sounded in the approved build. | The calibre's weight; step C. |
 | 43 | In a joined game your engine's revs pause while snapshots are late | Fix it with step C. | Multiplayer; step C. |
 | 44 | How loud others' guns are, as a share of yours (step C, v0.1.2-pre.10) | "B for both arcade and simulation": of four mixes in each mode (a share of 0.5, 1, 1.4 or 2), the second, 1. The same guns right beside you are as loud as your own, before the distance and the canopy. | ARCADE and SIMULATION; step C. |
+| 45 | A click on the guns, clearest on the Molins (v0.1.2-pre.10) | "There's a click noise on the guns that can be removed". Of four versions (as now; without the mechanism; with a softer start to each shot; both), "D sounds the best": both. | The report; The mechanism's cycle; The shot tables. |
 
 ## Still unconfirmed
 
