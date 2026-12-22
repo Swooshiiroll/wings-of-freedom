@@ -1052,15 +1052,21 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     const GunSpecEntry* gun_spec =
         gun ? &library.gun_specs()[static_cast<std::size_t>(*gun)] : nullptr;
     if (gun_spec != nullptr && gun_spec->ok()) {
-        // A gun type (#408): its figures and what the model makes of them, then what G fires.
+        // A gun type (#408): the figures you hear and what the model makes of them (its energy its
+        // report's, its impulse its thump's), then what G fires. Its action, weight and ring set
+        // the mechanism, so they're shown only while a mix has it (decided 45: none does).
         const GunSoundSpec& g = gun_spec->parse.spec;
+        const bool mechanism = mechanism_heard();
         note(upper(calibre_word(g.calibre)) + ", " + fixed(g.energy_j / 1000.0, 1) + " KJ, " +
-                 fixed(g.weight_g / 1000.0, 1) + " KG",
+                 fixed(g.impulse_mns / 1000.0, 0) + " N S",
              ui::kText);
-        note("ACTION: " + upper(action_word(g.action)), ui::kText);
-        note("REPORT " + fixed(report_mhz_of(g) / 1000.0, 0) + "  RING " +
-                 fixed(ring_mhz_of(g) / 1000.0, 0) + "  KNOCK " +
-                 fixed(knock_mhz_of(g) / 1000.0, 0) + " HZ",
+        if (mechanism) {
+            note(upper(action_word(g.action)) + ", " + fixed(g.weight_g / 1000.0, 1) + " KG",
+                 ui::kText);
+        }
+        note("REPORT " + fixed(report_mhz_of(g) / 1000.0, 0) +
+                 (mechanism ? "  RING " + fixed(ring_mhz_of(g) / 1000.0, 0) : std::string()) +
+                 "  KNOCK " + fixed(knock_mhz_of(g) / 1000.0, 0) + " HZ",
              ui::kText);
         const GunPlay play = gun_play(library);
         const std::optional<GunUser> as = gun_as(library);

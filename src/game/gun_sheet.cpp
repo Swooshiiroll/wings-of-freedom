@@ -476,6 +476,10 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
         return t != nullptr && !t->samples.empty() ? t : nullptr;
     };
 
+    // The mechanism's figures (a gun's action and ring) only while a mix has it: decided 45 took it
+    // out of them all.
+    const bool mechanism = mechanism_heard();
+
     // ---- Every gun: one shot, and a burst, close (the named five's crack-led burst too) ----
     std::vector<GunRow> guns;
     for (int ti = 0; ti < kGunTypes; ++ti) {
@@ -497,11 +501,12 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
             single[static_cast<std::size_t>(kSingleLead + i)] = shot[i];
         }
         const SoundNumbers sn = sound_numbers(single);
-        numbers += numbers_line("gun-" + id + "-single", sn,
-                                "one shot, close (variant 0, from 50 ms; the table alone)") +
-                   "  report " + fixed(t->report_mhz / 1000.0, 0) + " Hz, ring " +
-                   fixed(t->ring_mhz / 1000.0, 0) + " Hz, knock " +
-                   fixed(t->knock_mhz / 1000.0, 0) + " Hz  " + bands_of(single) + "\n";
+        numbers +=
+            numbers_line("gun-" + id + "-single", sn,
+                         "one shot, close (variant 0, from 50 ms; the table alone)") +
+            "  report " + fixed(t->report_mhz / 1000.0, 0) + " Hz, " +
+            (mechanism ? "ring " + fixed(t->ring_mhz / 1000.0, 0) + " Hz, " : std::string()) +
+            "knock " + fixed(t->knock_mhz / 1000.0, 0) + " Hz  " + bands_of(single) + "\n";
         saved(
             save_sound(folder, "gun-" + id + "-single", says + "  (ONE SHOT, CLOSE)", single, sn));
         // One gun firing 1.5 s (at least kBurstShots shots), close, through the voice.
@@ -904,9 +909,11 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
     // ---- The measures (design/sound_guns.md, Validation) ----
     numbers +=
         "\ngun measures (thump-led, the default: decided 37; #408 build plan B; the voice's own "
-        "level, as the WAVs)\n";
-    numbers += "  " + pad_to("gun", 14) + pad_to("energy", 11) + pad_to("action", 18) +
-               pad_to("report", 9) + pad_to("ring", 9) + pad_to("knock", 9) +
+        "level, as the WAVs" +
+        std::string(mechanism ? "" : "; the mechanism off in every mix: decided 45") + ")\n";
+    numbers += "  " + pad_to("gun", 14) + pad_to("energy", 11) +
+               (mechanism ? pad_to("action", 18) : std::string()) + pad_to("report", 9) +
+               (mechanism ? pad_to("ring", 9) : std::string()) + pad_to("knock", 9) +
                pad_to("game rate", 20) + pad_to("pulse", 20) + pad_to("peak", 12) +
                pad_to("rms", 12) + pad_to("200-800 Hz", 12) + pad_to("report centre", 15) +
                "voice\n";
@@ -920,8 +927,10 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
             worst_pulse_id = g.id;
         }
         numbers += "  " + pad_to(g.id, 14) + pad_to(fixed(g.energy_kj, 1) + " kJ", 11) +
-                   pad_to(g.action, 18) + pad_to(fixed(g.report_hz, 0), 9) +
-                   pad_to(fixed(g.ring_hz, 0), 9) + pad_to(fixed(g.knock_hz, 0), 9) +
+                   (mechanism ? pad_to(g.action, 18) : std::string()) +
+                   pad_to(fixed(g.report_hz, 0), 9) +
+                   (mechanism ? pad_to(fixed(g.ring_hz, 0), 9) : std::string()) +
+                   pad_to(fixed(g.knock_hz, 0), 9) +
                    pad_to(std::to_string(g.rpm) + " (" + fixed(rate, 2) + "/s)", 20) +
                    pad_to(fixed(g.pulse, 2) + "/s (" + fixed(100.0 * off, 2) + "%)", 20) +
                    pad_to(fixed(g.peak, 1) + " dBFS", 12) + pad_to(fixed(g.rms, 1) + " dBFS", 12) +

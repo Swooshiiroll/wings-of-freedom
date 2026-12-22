@@ -260,11 +260,26 @@ TEST_CASE("The burst's first barrel fires the instant its first round comes; eve
         }
     }
     CHECK(some_late);
-    // An open bolt's first shot: its lead plays from the round's coming, the shot after it.
+    // An open bolt's first shot too: its bolt isn't heard (decided 45), so its table starts at it.
     const GunSoundSpec open_spec =
         spec_of("gun 1\nname OPEN\ncalibre rifle\nenergy 3\naction open-bolt\nweight 10\n"
                 "impulse 10\n");
-    const GunTables open = build_gun_tables(open_spec, "open", 1150);
+    {
+        const GunTables open = build_gun_tables(open_spec, "open", 1150);
+        const std::array<GunSlotPlay, kMaxGunSlots> one{{{&open, GunMix::Outside, 1150, 1}}};
+        GunVoice v;
+        v.start(one, 1, {3}, dry());
+        v.fire({1});
+        std::vector<std::int16_t> out(64);
+        v.render(out.data(), 64);
+        CHECK(v.first_shot(0, 0) == 0);
+        CHECK(std::any_of(out.begin(), out.end(), [](std::int16_t x) { return x != 0; }));
+    }
+    // A table with a lead (the mechanism back in a mix): it plays from the round's coming, the shot
+    // after it.
+    GunMixTable mixes = kGunMixLevels;
+    mixes[static_cast<std::size_t>(GunMix::Close)].mechanism_cdb = -1200;
+    const GunTables open = build_gun_tables(open_spec, "open", 1150, {}, mixes);
     REQUIRE(open.pre > 0);
     const std::array<GunSlotPlay, kMaxGunSlots> one{{{&open, GunMix::Outside, 1150, 1}}};
     GunVoice v;
@@ -275,7 +290,7 @@ TEST_CASE("The burst's first barrel fires the instant its first round comes; eve
     CHECK(v.first_shot(0, 0) == open.pre);
     // Outside, the report alone: silent until the shot, then sounding.
     CHECK(std::all_of(out.begin(), out.begin() + open.pre, [](std::int16_t x) { return x == 0; }));
-    CHECK(out[static_cast<std::size_t>(open.pre) + 3] != 0);
+    CHECK(std::any_of(out.begin() + open.pre, out.end(), [](std::int16_t x) { return x != 0; }));
 }
 
 TEST_CASE("A slot's other barrels are detuned evenly either side, summing to nothing; a lone other "
@@ -785,9 +800,11 @@ TEST_CASE("The voice gives the same samples on every compiler (golden hashes)") 
     // Hurricane I's eight Brownings (the shipped spec) as the voice plays them, fed as the game
     // fires, with its body and limiter at their defaults: close (ARCADE) and in the wing
     // (SIMULATION), crack-led and thump-led tables. A deliberate change to the voice updates them
-    // in the same change and says why.
-    const std::uint64_t close[kGunLeads] = {15428620458844792336ull, 4925858945905633309ull};
-    const std::uint64_t wing[kGunLeads] = {17784155378483101507ull, 14836021162226008876ull};
+    // in the same change and says why. Re-pinned for decided 45, the voice itself unchanged: the
+    // tables without the mechanism, starting at the shot, the crack rising from nothing
+    // (tests/test_gun_model.cpp).
+    const std::uint64_t close[kGunLeads] = {13846509532968660525ull, 10264683570215810403ull};
+    const std::uint64_t wing[kGunLeads] = {13274119610665746931ull, 15587677448842587945ull};
     const GunFit fit = gun_fit_of(plane_type(PlaneId::Hurricane1));
     REQUIRE(fit.count == 4);
     const GunSoundSpec spec = shipped_spec("browning-303");
@@ -812,7 +829,7 @@ TEST_CASE("The voice gives the same samples on every compiler (golden hashes)") 
 TEST_CASE("Another plane's voice gives the same samples on every compiler (golden hash)") {
     // Pinned on MSVC and checked with clang (build plan C): one second of the same eight Brownings
     // from outside, their Doppler falling from 1.34 to 0.75 as they pass, merged for its middle
-    // third.
+    // third. Re-pinned for decided 45, its tables' new start (as the one above).
     const GunFit fit = gun_fit_of(plane_type(PlaneId::Hurricane1));
     const SoundParams sp;
     const GunSoundParams p = outside_gun_params(sp);
@@ -830,5 +847,5 @@ TEST_CASE("Another plane's voice gives the same samples on every compiler (golde
         return held_rounds({2300, 2300, 2300, 2300}, tick, 0, 55);
     });
     CHECK(v.stats().rounds == 4 * rounds_by_tick(2300, 54));
-    CHECK(hash_samples(s) == 10416203137467665702ull);
+    CHECK(hash_samples(s) == 7068939887644886988ull);
 }

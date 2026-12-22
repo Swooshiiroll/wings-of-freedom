@@ -49,7 +49,9 @@ them under its version (see CLAUDE.md, "Releasing").
   version in SIMULATION. In a joined game your engine's revs, heard and on the rev counter, run on
   your own ticks, so late snapshots no longer hold them still. The sound board flies a gun, a fit
   or a bomber's gunners past (F; `--board-fly S` for a shot), and `--sound-sheet` renders fly-bys.
-  Tuning format 62. Hits and near misses come next.
+  Tuning format 62. Every gun lost its click (the owner's pick by ear after v0.1.2-pre.10): the
+  mechanism is off in every mix, and each shot's crack rises over 0.4 ms times its size instead of
+  starting at full height. Hits and near misses come next.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

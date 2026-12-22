@@ -168,8 +168,8 @@ and the sound plays the game's rate either way.
     (about 120 Hz) and the crack (1-2 kHz). The body fills it: the Browning's 200-800 Hz share
     went from −12.7 dB to −4.7 dB.
   - **The centre in the table below is the crack's.** The body pulls the measured report centre
-    under it. The .303's measures about 1,150 Hz (step A: 1,730), the Hispano's about 470 Hz
-    (step A: 680).
+    under it. The .303's measures about 1,105 Hz (1,150 before decided 45's softer start; step A:
+    1,730), the Hispano's about 450 Hz (470; step A: 680).
 
 | Gun | E (kJ) | s | Report centre (Hz, est.) | Level over the .303 (dB) |
 |---|---|---|---|---|
@@ -329,6 +329,9 @@ line, as `assets/sound/engines/` does. A `custom/sound/guns/` file of the same n
 | `jitter <share>` | shot-to-shot cycle jitter (start 0.01) |
 | `spin <s>` | rotary guns: spin-up time (0: none) |
 
+- **`action`, `event`, `weight` and `ring` change nothing you hear** while every mix has the mechanism
+  off (decided 45), but for `action rotary`'s shorter table. The sound board and `numbers.txt` leave
+  them out.
 - **A gun type with no spec plays its calibre's generic spec** (`rifle`, `heavy`, `cannon20`,
   ...), so a new gun type always sounds. A test fails if a gun type used by any plane has no spec
   (as a missing engine row does).
@@ -363,8 +366,9 @@ Q16 multiplies, the sine table, xorshift noise and the synth's `Svf`.
     - **The crack:** the report is brought by its energy to 2 dB over the thump's, as the close mix
       hears it (`kThumpCrackCdb`, est., the one line to change after a listen). It also keeps the
       level spread between the report's muzzle energy and the thump's impulse.
-    - **Every gun gets the same balance.** In the close mix, the report carries 1.7-2.1 dB more
-      energy than the thump and mechanism together, and its peak stands 3.6-7.3 dB over theirs.
+    - **Every gun gets the same balance.** Measured in the close mix before decided 45, the report
+      carried 1.7-2.1 dB more energy than the thump and mechanism together, its peak 3.6-7.3 dB over
+      theirs. With the mechanism off it's set against the thump alone, as above.
     - **Why by energy:** in A2's first thump-led (everything by peak, decided 34's listen), a big
       gun's long report carried far more energy for its peak than a .303's. The report sat 2.5 dB
       under the thump and mechanism on the .303, but 1.75 dB over them on the Hispano. A lift of a
@@ -374,8 +378,9 @@ Q16 multiplies, the sine table, xorshift noise and the synth's `Svf`.
     carries the most energy and the thump sits under it, as loud as the mix's dB say. In the
     close mix, the report's energy is about 5 dB over the rest's.
   - **Each lead's level is set by its loudest fit:** four Hispanos peak at −3 dBFS in the close
-    mix, before the voice's drive and the mode's gain. Thump-led's comes from the .303's mechanism peak (`kThumpLedPeak`), crack-led's from its
-    report level (`kReportLevel`).
+    mix, before the voice's drive and the mode's gain. Thump-led's comes from the peak the .303's
+    mechanism would have (`kThumpLedPeak`: now only what the thump is set from), crack-led's from
+    its report level (`kReportLevel`).
 - **The report is rendered at 4 times the rate and filtered down,** so a sub-millisecond pulse
   doesn't alias.
 - **Lengths:**
@@ -1052,7 +1057,9 @@ come back when there's room. Q11 asks for 48.
   engine models do: playhead state and the body's resonators, about 1 KB each.
 - **As built (step B):**
   - the tables come to **7.1 MB**: 30 gun types and rates (each gun type at its sheet rate, and
-    every rate a plane flies one at), built in 85-110 ms at load;
+    every rate a plane flies one at), built in 85-110 ms at load. Since decided 45 a gun's tables
+    are the same at every rate, so 8 of the 30 repeat another; they're kept (decided 31), as the
+    mechanism would need them again;
   - a gun voice is **9,832 bytes** since step C (9,432 in B; its limiter over half of it), so the
     pool of 24 is about 0.24 MB.
 
@@ -1197,6 +1204,10 @@ what to listen for.
   - **Decided 42 changes four fits' SIMULATION renders:** `fw190f8-0` and `fw190d9-0` to `-2`, 0.7 to
     1.5 dB louder while firing, with more under 200 Hz. Every other render is byte-identical to
     the approved build's.
+  - **Then decided 45 changed every gun:** the click's two causes gone, the fits' levels while firing
+    within 0.4 dB of before (eight Brownings +5.9 dB over your engine in ARCADE, +0.8 in
+    SIMULATION). Away from its shot, nothing above 4 kHz now stands more than 6.4 dB over what's
+    around it; the Molins's click stood 49 dB over.
 - **D. Hits:** the hit model and bank, the construction table, armour, hit streams and the
   levels. Sheet: `hit-<calibre>-<surface>.wav` for all 36 pairs, and `hit-armour-ping.wav`.
   **Hear:** hits on you by part (a Hurricane's fuselage rips; its engine clangs; its armour

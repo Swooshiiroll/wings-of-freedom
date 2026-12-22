@@ -25,7 +25,7 @@ namespace wof::game {
 //   closed canopy; gun-BOMBER-gunners-flyby.wav, a bomber's gunners in their bursts. Mono, so
 //   their pan isn't in them.
 // Each with its picture, PNG, and a numbers.txt line (appended to `numbers`): its numbers, rounds
-// and shots, the measured pulse, the report, ring and knock, its power under 200 Hz, 200-800 Hz
+// and shots, the measured pulse, the report and knock, its power under 200 Hz, 200-800 Hz
 // and over 1 kHz, the limiter's work and what the voice cost as a share of one core; then the
 // measures' table and the spec's automatic guards (Validation), among them eight Brownings as
 // played (at the mode's gain) against your engine in ARCADE and in SIMULATION, at the default

@@ -121,6 +121,16 @@ GunSoundParams led(GunLead lead) {
     return p;
 }
 
+// The mixes as they were until decided 45, the mechanism in all but the outside's: what turning it
+// back on gives, so its model stays tested.
+constexpr GunMixTable kWithMechanism{{
+    {0, -1200, -600},
+    {-600, -600, 0},
+    {-300, -1800, -600},
+    {-300, -1200, -1200},
+    {0, kGunMixOff, kGunMixOff},
+}};
+
 } // namespace
 
 TEST_CASE(
@@ -145,7 +155,7 @@ TEST_CASE(
     CHECK(knock_mhz_of(spec_of(kActionSpecs[6])) == 40'000);
 }
 
-TEST_CASE("Each action sounds its cycle's events; a spec's own events replace them") {
+TEST_CASE("Each action has its cycle's events; a spec's own events replace them") {
     std::array<GunEvent, kMaxGunEvents> e{};
     const int counts[kGunActions] = {4, 4, 2, 3, 5, 3, 2, 0};
     for (int a = 0; a < kGunActions; ++a) {
@@ -166,13 +176,11 @@ TEST_CASE("Each action sounds its cycle's events; a spec's own events replace th
     CHECK(e[1] == GunEvent{19'661, 1'800'000, -600, 2500});
 }
 
-TEST_CASE("The tables: their length the calibre's, a lead for an open bolt, five mixes of each "
-          "variant") {
+TEST_CASE("The tables: their length the calibre's, from the shot, five mixes of each variant") {
     const GunTables open = build_gun_tables(spec_of(kActionSpecs[1]), "open", 1150);
     CHECK(open.variants == 4);
-    // The bolt home 0.06 of a cycle (2,504 samples at 1,150 a minute) before the shot.
-    CHECK(std::abs(open.pre - 150) <= 1);
-    CHECK(open.length == open.pre + 60 * 48);
+    CHECK(open.pre == 0); // no lead for an open bolt (decided 45)
+    CHECK(open.length == 60 * 48);
     CHECK(open.samples.size() ==
           static_cast<std::size_t>(kGunMixes) * 4u * static_cast<std::size_t>(open.length));
     const GunTables delayed = build_gun_tables(spec_of(kActionSpecs[4]), "delayed", 650);
@@ -180,13 +188,6 @@ TEST_CASE("The tables: their length the calibre's, a lead for an open bolt, five
     CHECK(delayed.length == 150 * 48);
     const GunTables loader = build_gun_tables(spec_of(kActionSpecs[6]), "loader", 30);
     CHECK(loader.length == 450 * 48);
-    // Outside is the report only: nothing before the shot, where the open bolt's slam is.
-    const std::vector<std::int16_t> outside = table_of(open, GunMix::Outside, 0);
-    const std::vector<std::int16_t> close = table_of(open, GunMix::Close, 0);
-    CHECK(std::all_of(outside.begin(), outside.begin() + open.pre,
-                      [](std::int16_t v) { return v == 0; }));
-    CHECK(std::any_of(close.begin(), close.begin() + open.pre,
-                      [](std::int16_t v) { return v != 0; }));
     // Each table fades to nothing at its end.
     for (int m = 0; m < kGunMixes; ++m) {
         for (int v = 0; v < open.variants; ++v) {
@@ -195,6 +196,115 @@ TEST_CASE("The tables: their length the calibre's, a lead for an open bolt, five
     }
     // The variants differ.
     CHECK(table_of(open, GunMix::Close, 0) != table_of(open, GunMix::Close, 1));
+}
+
+TEST_CASE(
+    "The mechanism is in no mix (decided 45): every table starts at its shot, and nothing that "
+    "sets the mechanism changes a sample") {
+    CHECK_FALSE(mechanism_heard());
+    for (const GunMixLevels& m : kGunMixLevels) {
+        CHECK(m.mechanism_cdb == kGunMixOff);
+    }
+    const GunLead lead = GENERATE(GunLead::Crack, GunLead::Thump);
+    const std::string word = lead_word(lead);
+    CAPTURE(word);
+    for (int a = 0; a < kGunActions; ++a) {
+        CAPTURE(a);
+        const GunSoundSpec spec = spec_of(kActionSpecs[a]);
+        const GunTables t = build_gun_tables(spec, "gun", 900, led(lead));
+        CHECK(t.pre == 0);
+        // Its events are placed by the rate, pitched by the weight, rung by the ring.
+        CHECK(build_gun_tables(spec, "gun", 300, led(lead)).samples == t.samples);
+        GunSoundSpec other = spec;
+        other.weight_g = 3 * spec.weight_g;
+        other.ring_mhz = 900'000;
+        other.ring_ms = 90;
+        other.custom_events = true;
+        other.event_count = 1;
+        other.events[0] = {-20'000, 5'000'000, 1200, 20'000}; // loud, long before the shot
+        const GunTables o = build_gun_tables(other, "gun", 900, led(lead));
+        CHECK(o.pre == 0);
+        CHECK(o.samples == t.samples);
+        // Turned back on by the table, they do.
+        if (spec.action != GunAction::Rotary) { // (its own has no events)
+            CHECK(build_gun_tables(spec, "gun", 900, led(lead), kWithMechanism).samples !=
+                  t.samples);
+        }
+    }
+    for (int ti = 0; ti < kGunTypes; ++ti) {
+        const auto type = static_cast<GunType>(ti);
+        const std::string id = gun_type_id(type);
+        CAPTURE(id);
+        CHECK(build_gun_tables(shipped_spec(id), id, gun_sheet_rpm(type), led(lead)).pre == 0);
+    }
+}
+
+TEST_CASE("Turned back on in the mixes, the mechanism is as it was: an open bolt's lead, its slam "
+          "before the shot, its events placed by the rate; outside the report alone") {
+    CHECK(mechanism_heard(kWithMechanism));
+    const GunSoundSpec spec = spec_of(kActionSpecs[1]);
+    const GunTables open = build_gun_tables(spec, "open", 1150, {}, kWithMechanism);
+    // The bolt home 0.06 of a cycle (2,504 samples at 1,150 a minute) before the shot.
+    CHECK(std::abs(open.pre - 150) <= 1);
+    CHECK(open.length == open.pre + 60 * 48);
+    const std::vector<std::int16_t> outside = table_of(open, GunMix::Outside, 0);
+    const std::vector<std::int16_t> close = table_of(open, GunMix::Close, 0);
+    CHECK(std::all_of(outside.begin(), outside.begin() + open.pre,
+                      [](std::int16_t v) { return v == 0; }));
+    CHECK(std::any_of(close.begin(), close.begin() + open.pre,
+                      [](std::int16_t v) { return v != 0; }));
+    // The report's the same without it, but for the lead.
+    const GunTables without = build_gun_tables(spec, "open", 1150);
+    CHECK(std::vector<std::int16_t>(outside.begin() + open.pre, outside.end()) ==
+          table_of(without, GunMix::Outside, 0));
+    // The rate moves the events, not the report.
+    const GunSoundSpec closed = spec_of(kActionSpecs[0]);
+    const GunTables a = build_gun_tables(closed, "closed", 800, {}, kWithMechanism);
+    const GunTables d = build_gun_tables(closed, "closed", 600, {}, kWithMechanism);
+    CHECK(table_of(a, GunMix::Close, 0) != table_of(d, GunMix::Close, 0));
+    CHECK(table_of(a, GunMix::Outside, 0) == table_of(d, GunMix::Outside, 0));
+}
+
+TEST_CASE(
+    "The crack's start (decided 45): every shot rises from near silence, over 0.4 ms on a .303 "
+    "and longer for a bigger gun, not from its full height at once") {
+    const GunLead lead = GENERATE(GunLead::Crack, GunLead::Thump);
+    const std::string word = lead_word(lead);
+    CAPTURE(word);
+    for (int ti = 0; ti < kGunTypes; ++ti) {
+        const auto type = static_cast<GunType>(ti);
+        const std::string id = gun_type_id(type);
+        CAPTURE(id);
+        const GunSoundSpec spec = shipped_spec(id);
+        const GunTables t = build_gun_tables(spec, id, gun_sheet_rpm(type), led(lead));
+        // An eighth of the rise in, the smooth step is at a 23rd.
+        const auto eighth = static_cast<std::size_t>(400 * 48 * gun_scale_q16(spec) /
+                                                     (std::int64_t{kUnity} * 8'000));
+        for (int m = 0; m < kGunMixes; ++m) {
+            CAPTURE(m);
+            for (int v = 0; v < t.variants; ++v) {
+                const std::vector<std::int16_t> s = table_of(t, static_cast<GunMix>(m), v);
+                const auto size = [](std::int16_t x) { return std::abs(static_cast<int>(x)); };
+                int peak = 0;
+                for (const std::int16_t x : s) {
+                    peak = std::max(peak, size(x));
+                }
+                REQUIRE(peak > 0);
+                if (static_cast<GunMix>(m) == GunMix::Outside) {
+                    // The report alone: from nothing.
+                    CHECK(s[0] == 0);
+                    for (std::size_t i = 0; i <= eighth; ++i) {
+                        CHECK(size(s[i]) * 10 < peak);
+                    }
+                } else {
+                    // The thump's panel rattle is under it, from the first sample: most where the
+                    // thump leads, in the cowl.
+                    CHECK(size(s[0]) * 100 <
+                          peak * (static_cast<GunMix>(m) == GunMix::Close ? 6 : 8));
+                }
+            }
+        }
+    }
 }
 
 TEST_CASE("A spec, id and rate build the same tables every time; another id, other noise") {
@@ -208,10 +318,6 @@ TEST_CASE("A spec, id and rate build the same tables every time; another id, oth
     // table is the same whatever the id, but for its level's +-1 dB.
     CHECK(shot_centre_hz(table_of(a, GunMix::Outside, 0), 0) ==
           doctest::Approx(shot_centre_hz(table_of(c, GunMix::Outside, 0), 0)).epsilon(0.001));
-    // The rate moves the mechanism's events, not the report.
-    const GunTables d = build_gun_tables(spec, "closed", 600);
-    CHECK(table_of(a, GunMix::Close, 0) != table_of(d, GunMix::Close, 0));
-    CHECK(table_of(a, GunMix::Outside, 0) == table_of(d, GunMix::Outside, 0));
 }
 
 TEST_CASE("Body (decided 26): a shot's power between the thump and the crack, 200-800 Hz, isn't "
@@ -251,9 +357,10 @@ TEST_CASE("Crack-led and thump-led (decided 30 and 37): the same report; thump-l
         CHECK(
             shot_centre_hz(a, static_cast<std::size_t>(crack.pre)) ==
             doctest::Approx(shot_centre_hz(b, static_cast<std::size_t>(thump.pre))).epsilon(0.01));
-        // Close, thump-led has less of its power in the crack's band (each shot 50 ms into quiet,
-        // as the sheet's single is, so the spectrum's frames see it whole); a .303's more in its
-        // thump's, its knock well under its report (a Hispano's report has its own body there).
+        // Close, a .303's thump-led has less of its power in the crack's band and more in its
+        // thump's, its knock well under its report (each shot 50 ms into quiet, as the sheet's
+        // single is, so the spectrum's frames see it whole). A Hispano's report has its own body
+        // there, and since the mechanism went (decided 45) the two leads' shares are alike.
         const std::vector<std::int16_t> c = table_of(crack, GunMix::Close, v);
         const std::vector<std::int16_t> t = table_of(thump, GunMix::Close, v);
         const auto quiet_around = [](const std::vector<std::int16_t>& s) {
@@ -263,14 +370,13 @@ TEST_CASE("Crack-led and thump-led (decided 30 and 37): the same report; thump-l
         };
         const std::vector<std::int16_t> cq = quiet_around(c);
         const std::vector<std::int16_t> tq = quiet_around(t);
-        CHECK(band_share_db(tq, 1000.0, 24'001.0) < band_share_db(cq, 1000.0, 24'001.0));
         if (id == "browning-303") {
+            CHECK(band_share_db(tq, 1000.0, 24'001.0) < band_share_db(cq, 1000.0, 24'001.0));
             CHECK(band_share_db(tq, 0.0, 200.0) > band_share_db(cq, 0.0, 200.0) + 1.0);
         }
         // The close mix less its report (the outside table: close has it at 0 dB too) is the
-        // thump and the mechanism. Crack-led, the report has about 5 dB more energy; thump-led,
-        // about 2 dB more (kThumpCrackCdb), the same for every gun; both with the report's peak
-        // on top.
+        // thump. Crack-led, the report has about 5 dB more energy; thump-led, about 2 dB more
+        // (kThumpCrackCdb), the same for every gun; both with the report's peak on top.
         const auto rest_of = [](const std::vector<std::int16_t>& close,
                                 const std::vector<std::int16_t>& report) {
             std::vector<std::int16_t> r(close.size());
@@ -298,29 +404,31 @@ TEST_CASE("The model gives the same samples on every compiler (golden hashes)") 
     // report's body and wider, longer gas, the tamer ring, the lower, broader transients, the new
     // thump, both leads (decided 26 and 30) and the first barrel at the press (decided 29). The
     // thump-led ones again in A2's round 3 (decided 37): its report by energy, 2 dB over its thump,
-    // and its level re-set for the budget; the crack-led ones didn't move.
+    // and its level re-set for the budget; the crack-led ones didn't move. All again for decided
+    // 45, the owner hearing a click on the guns: the mechanism off in every mix, so no lead before
+    // an open bolt's shot, and the crack rising from nothing over 0.4 ms x s.
     // Each action's test gun: its every table, every mix and variant, built at 900 a minute,
     // crack-led and thump-led.
     const std::uint64_t tables[kGunLeads][kGunActions] = {
         {
-            15427242711850645770ull, // closed-bolt
-            2032198745787994216ull,  // open-bolt
-            15144996848437879689ull, // blowback
-            11844307371711042807ull, // gas (its own events)
-            204089888755248574ull,   // delayed-blowback
-            137916785424301908ull,   // recoil
-            7244333602791326647ull,  // loader
-            11350791303782774716ull, // rotary (every optional line)
+            17320468722315488780ull, // closed-bolt
+            18331685073431522766ull, // open-bolt
+            4594018062229834921ull,  // blowback
+            2373644970450890531ull,  // gas (its own events)
+            17672343144889517360ull, // delayed-blowback
+            6090001511293299356ull,  // recoil
+            7443040953817408958ull,  // loader
+            8643413793182458588ull,  // rotary (every optional line)
         },
         {
-            15119953540582272895ull, // closed-bolt
-            11497491758360338557ull, // open-bolt
-            2512388580465102989ull,  // blowback
-            6799750468321396769ull,  // gas (its own events)
-            11029835674153539036ull, // delayed-blowback
-            11410036029503893300ull, // recoil
-            16729842441963436392ull, // loader
-            2842875822900535451ull,  // rotary (every optional line)
+            17481862023158995521ull, // closed-bolt
+            10650028569142716711ull, // open-bolt
+            18092076624001585394ull, // blowback
+            10359228720391341404ull, // gas (its own events)
+            8249134319828708986ull,  // delayed-blowback
+            10727195194984912218ull, // recoil
+            1140046202811164990ull,  // loader
+            16118807712882367874ull, // rotary (every optional line)
         },
     };
     for (int l = 0; l < kGunLeads; ++l) {
