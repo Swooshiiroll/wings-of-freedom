@@ -154,11 +154,10 @@ inline constexpr int kControlsRows = static_cast<int>(kActions) + 2;
 
 // Controller: the pad, its options, the flying actions with their buttons, then reset and back.
 // Rumble joins the options with the rumble itself (phase 4).
-inline constexpr std::array<Action, 14> kPadActions{
-    Action::Guns,           Action::Cannons,       Action::Heavy,      Action::SwitchHeavy,
-    Action::TightTurn,      Action::NextTarget,    Action::ZoomIn,     Action::ZoomOut,
-    Action::AimForgiveness, Action::AutoTargeting, Action::Extinguish, Action::Sos,
-    Action::NextWave,       Action::RadarRange};
+inline constexpr std::array<Action, 12> kPadActions{
+    Action::Guns,       Action::Cannons,    Action::Heavy,    Action::SwitchHeavy,
+    Action::TightTurn,  Action::NextTarget, Action::ZoomIn,   Action::ZoomOut,
+    Action::Extinguish, Action::Sos,        Action::NextWave, Action::RadarRange};
 // The stick layout's row sits just below the pad's (#399).
 enum ControllerRow : int {
     kPadRow,

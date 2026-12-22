@@ -377,7 +377,7 @@ TEST_CASE("The slip ball rests centred, thrown off going down and sloshing in a 
     CHECK(ball_place(s) == -1.0f);
 }
 
-TEST_CASE("A held button takes the message strip in red, with its bar; a refusal is red too") {
+TEST_CASE("A held button takes the message strip in red, with its bar; a notice isn't red") {
     MessageInput in;
     in.edge_countdown_s = 5.0f;
     in.hold_name = "SOS";
@@ -388,12 +388,11 @@ TEST_CASE("A held button takes the message strip in red, with its bar; a refusal
     CHECK(held.hold == doctest::Approx(0.6f));
 
     MessageInput said;
-    said.notice = "TARGETING AID OFF";
+    said.notice = "ZOOM: FAR";
     said.notice_s = 1.0f;
-    said.notice_warns = true;
-    const Message no = panel_message(said);
-    CHECK(no.tone == Tone::Warning);
-    CHECK(no.hold < 0.0f);
+    const Message zoom = panel_message(said);
+    CHECK(zoom.tone == Tone::Notice);
+    CHECK(zoom.hold < 0.0f);
 }
 
 TEST_CASE("With a pad's button given for a key, the strip's offers name the button") {

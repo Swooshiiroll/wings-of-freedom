@@ -6,6 +6,10 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+## [0.1.1-3] - 2026-12-22
+
+- Your aiming settings no longer change by accident during a game: the buttons for Aiming Tolerance (G, D-pad Left) and Target Assistance (H, D-pad Right, which also switched the Targeting Aid) are gone. Change all three in Options > Gameplay, which you can open mid-game. Those keys and buttons are free for you to bind.
+
 ## [0.1.1-2] - 2026-12-20
 
 - An upgrade you buy in the Hangar or the base's shop is fitted to your plane at once, with no extra press to put it on.

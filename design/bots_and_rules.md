@@ -173,10 +173,8 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     needed.
   - **Loose** and **Tight:** every player's rounds follow that rule, whatever their own Options say.
   - **User:** each player's own Options > Gameplay > Aiming Tolerance, as today.
-  - Under None, Loose or Tight, the G key (which cycles your own rule) does nothing, and its notice
-    names the host's rule (owner): **AIMING TOLERANCE: <RULE> (GAME RULE)**, where `<RULE>` is the
-    page's name for it (NONE, LOOSE or TIGHT), e.g. AIMING TOLERANCE: TIGHT (GAME RULE). AIMING, as
-    today's banner and the Options row say (owner).
+  - Under None, Loose or Tight, your own Aiming Tolerance waits in Options until a game under User.
+    (The G key, which cycled it and named the host's rule instead, went with #433.)
   - This puts the players' aim rule in the lobby, which `multiplayer.md` had left to each player
     (owner, 2026-12-12); User keeps that as the default.
   - **Bots' rounds** follow the Enemy Aiming Tolerance, as every AI pilot's do today, the SOS
@@ -452,7 +450,7 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 ### Aim rule names
 
 - **Forgiving becomes Loose, Strict becomes Tight, everywhere** (owner): Options > Gameplay's
-  Aiming Tolerance, the G key's notice, the game rules. Options' third choice for your own aim
+  Aiming Tolerance, the game rules. Options' third choice for your own aim
   stays AUTO-AIM; the enemy's Auto-aim goes (above).
 - `settings.txt` and `--height-rule` read the old names too, so nothing kept breaks, and files are
   written with the new names (owner).
