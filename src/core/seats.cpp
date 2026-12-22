@@ -47,14 +47,18 @@ void park(Body& b) noexcept {
     b.damage.going_down = false;
 }
 
-void add_hurt(Seat& seat, int by, float amount) {
-    for (auto& [who, much] : seat.hurt_by) {
-        if (who == by) {
-            much += amount;
-            return;
-        }
+// A hit on a seat's plane: by a body, or flak (any `by` below 0, kept as -2). One that does no
+// damage doesn't count (#423).
+void note_hit(Seat& seat, int by, float amount) noexcept {
+    if (amount > 0.0f) {
+        seat.last_hit = by < 0 ? -2 : by;
     }
-    seat.hurt_by.emplace_back(by, amount);
+}
+
+// A new life's hits: nothing has hit it, and it hasn't been sent down.
+void clear_hits(Seat& seat) noexcept {
+    seat.last_hit = -1;
+    seat.downed_by = kNotDown;
 }
 
 void say(World& w, EventKind kind, int who, float damage = 0.0f) {
@@ -251,11 +255,19 @@ void landed(World& w, const Rules& rules, int s) {
     seat.score = fresh(seat.score);
     seat.score.chain = chain;
     seat.score.chain_s = chain_s;
-    seat.hurt_by.clear();
+    clear_hits(seat);
+}
+
+// Damage has sent the seat's plane down: the last hit so far is what did it, and later hits on the
+// falling plane don't change that (owner, 2026-12-21, #423). Once a life.
+void note_sent_down(Seat& seat, const Body& b) noexcept {
+    if (seat.downed_by == kNotDown && b.damage.going_down) {
+        seat.downed_by = seat.last_hit;
+    }
 }
 
 // Seat `s` has crashed: its unbanked points are lost unless the Penalty keeps them, and a teamkill
-// is counted (and paid for by the Penalty rule) when a teammate did its plane the most damage.
+// is counted (and paid for by the Penalty rule) when a teammate's hit sent its plane down (#423).
 // Under Penalty None a teamkill costs nobody anything (#423). The Life Rule says when it's back
 // (seats_tick).
 void crashed(World& w, const Rules& /*rules*/, int s) {
@@ -266,14 +278,10 @@ void crashed(World& w, const Rules& /*rules*/, int s) {
     seat.timer_s = g.life == LifeRule::TimeDelay ? static_cast<float>(g.delay_s) : 0.0f;
     ++seat.deaths;
     add_sortie(seat.tally, seat.score, Payout{});
-    int top = -1;
-    float most = 0.0f;
-    for (const auto& [who, much] : seat.hurt_by) {
-        if (much > most) {
-            most = much;
-            top = who;
-        }
-    }
+    // What sent it down: a body, -2 flak, or -1 nothing (no hit, or not sent down by damage: it
+    // flew into the ground, or ran dry, still flyable).
+    note_sent_down(seat, b);
+    const int top = seat.downed_by == kNotDown ? -1 : seat.downed_by;
     const int killer = seat_of(w, top);
     // (Leaving the game sends a plane down: that's nobody's teamkill.)
     const bool teamkill = killer >= 0 && killer != s && !seat.leaving;
@@ -317,7 +325,7 @@ void crashed(World& w, const Rules& /*rules*/, int s) {
         seat.score.chain = chain;
         seat.score.chain_s = chain_s;
     }
-    seat.hurt_by.clear();
+    clear_hits(seat);
     if (g.multiplier == MultiplierRule::Persistent && !seat.leaving && !seat.bot && !forgiven) {
         // A player shot down resets everyone's (owner); leaving isn't that, nor is a bot down, nor
         // a teamkill under Penalty None.
@@ -333,7 +341,7 @@ void lift_off(World& w, const Rules& rules, int s, TakeOff kind) {
     seat.state = SeatState::Flying; // first: an escort meeting this take-off counts it as flying
     take_off(w, rules, s, kind);
     seat.go_now = false;
-    seat.hurt_by.clear();
+    clear_hits(seat);
 }
 
 } // namespace
@@ -445,8 +453,8 @@ void leave_seat(World& w, const Rules& rules, int s) {
     Seat& seat = w.seats[at(s)];
     Body& b = w.bodies[at(s)];
     if (seat.state == SeatState::Flying && b.outcome == Outcome::Flying) {
-        seat.leaving = true;  // it goes down, and the seat empties when it has crashed
-        seat.hurt_by.clear(); // nobody's teamkill
+        seat.leaving = true; // it goes down, and the seat empties when it has crashed
+        clear_hits(seat);    // nobody's teamkill
         if (!b.damage.going_down) {
             break_part(b, Part::Cockpit, plane_of(rules, b).damage);
         }
@@ -579,7 +587,7 @@ void note_hurt(World& w, int body, int by, float amount) {
         return;
     }
     if (const int s = seat_of(w, body); s >= 0) {
-        add_hurt(w.seats[at(s)], by < 0 ? -2 : by, amount);
+        note_hit(w.seats[at(s)], by, amount); // a collision is a hit (#423)
         return;
     }
     if (const int s = seat_of(w, by); s >= 0) {
@@ -608,7 +616,13 @@ void seats_tick(World& w, const Rules& rules) {
     for (const Event& e : w.events) {
         if ((e.kind == EventKind::RoundHitPlane || e.kind == EventKind::BlastHitPlane) &&
             seat_of(w, e.who) >= 0) {
-            add_hurt(w.seats[at(e.who)], e.by < 0 ? -2 : e.by, e.damage);
+            note_hit(w.seats[at(e.who)], e.by, e.damage);
+        }
+    }
+    // A plane damage sent down this tick: with this tick's hits in, its last one is what did it.
+    for (int s = 0; s < static_cast<int>(w.seats.size()); ++s) {
+        if (w.seats[at(s)].state == SeatState::Flying) {
+            note_sent_down(w.seats[at(s)], w.bodies[at(s)]);
         }
     }
     score_seats(w, rules);
