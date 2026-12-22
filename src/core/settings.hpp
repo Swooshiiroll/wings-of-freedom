@@ -32,18 +32,16 @@ enum class Action : std::uint8_t {
     Cannons, // 20 mm and up
     Heavy,
     SwitchHeavy,
-    NextWave,       // call the next wave, once it can be
-    NextTarget,     // the gauge's lock to the next further out; held, the one nearest the nose
-    AimForgiveness, // cycle your gun aim
-    AutoTargeting,  // cycle auto-targeting; held, the targeting aid on or off
-    Extinguish,     // the fire extinguisher (design/damage.md)
-    ZoomIn,         // the play area closer
+    NextWave,   // call the next wave, once it can be
+    NextTarget, // the gauge's lock to the next further out; held, the one nearest the nose
+    Extinguish, // the fire extinguisher (design/damage.md)
+    ZoomIn,     // the play area closer
     ZoomOut,
     Sos,        // open a closed runway and call the escort (design/base.md)
     TightTurn,  // held with a turn: turn tighter
     RadarRange, // the jet's radar: its next range (design/jet_panel.md)
 };
-inline constexpr std::size_t kActions = 20;
+inline constexpr std::size_t kActions = 18;
 [[nodiscard]] const char* action_name(Action a) noexcept; // "Turn left"
 
 inline constexpr int kNoKey = 0;
@@ -67,7 +65,7 @@ inline constexpr int kKeySlots = 2;
 
 // Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle (left and right), Z guns, X heavy,
 // C switch heavy, F extinguisher, N next wave, T next target, = and - (and the keypad's + and -)
-// zoom, V the radar's range, A cannons, G aim forgiveness, H auto-targeting.
+// zoom, V the radar's range, A cannons.
 [[nodiscard]] KeyBindings default_keys() noexcept;
 
 // Esc and F1-F12 belong to the menus and developer tools.
