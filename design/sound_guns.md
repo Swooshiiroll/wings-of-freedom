@@ -1273,7 +1273,13 @@ step 0.
 | # | Question | The owner's answer | In this spec |
 |---|---|---|---|
 | 39 | Your guns' loudness against your engine in ARCADE (eight Brownings about 14 dB over it, decided 35) | "The guns are louder than the engines". Of four mixes over a Merlin at full throttle (guns as built, or 4, 8 or 12 dB down), the third: 8 dB down. | How loud your guns play; ARCADE and SIMULATION. |
-| 40 | The same in SIMULATION (about 5 dB over the engine) | Decided 24 stands: as loud as your engine. `sim_own_guns` 1.0 didn't give that, since the limiter came after it; 4 dB down does. To be confirmed by ear. | How loud your guns play; ARCADE and SIMULATION. |
+| 40 | The same in SIMULATION (about 5 dB over the engine) | Decided 24 stands: as loud as your engine. `sim_own_guns` 1.0 didn't give that, since the limiter came after it; 4 dB down does. Heard in v0.1.2-pre.9 and left there (41). | How loud your guns play; ARCADE and SIMULATION. |
+
+### After the test build v0.1.2-pre.9 (2026-12-22): your guns turned down
+
+| # | Question | The owner's answer | In this spec |
+|---|---|---|---|
+| 41 | Step B's sounds as played in v0.1.2-pre.9: the 17 new guns, every fit, and your guns' levels in both modes (39 and 40) | Approved: "I am quite happy with the sounds so far". No change asked for to any gun, plane or gunner. | Step B. |
 
 ## Still unconfirmed
 
