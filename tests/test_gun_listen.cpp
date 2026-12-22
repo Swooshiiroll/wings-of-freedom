@@ -1044,7 +1044,8 @@ TEST_CASE("A voice playing follows its plane, merged as it goes far and apart as
     int merges = 0;
     bool was = false;
     for (int t = 0; t < 600; ++t) {
-        a.bodies[static_cast<std::size_t>(foe)].x = 1000.0f + 700.0f * std::sin(0.02f * t);
+        a.bodies[static_cast<std::size_t>(foe)].x =
+            1000.0f + 700.0f * std::sin(0.02f * static_cast<float>(t));
         a.fire(foe);
         a.frame(++tick);
         starts += a.count(K::Start);

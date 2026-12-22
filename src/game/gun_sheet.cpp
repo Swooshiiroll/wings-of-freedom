@@ -847,8 +847,9 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
                                   own_guns_heard(HearMode::Simulation, Cockpit::Closed, params),
                                   p}};
         for (int k = 0; k < others; ++k) {
-            v.push_back(outside_voice(busy_theirs, busy.count, 100.0f + 60.0f * k,
-                                      0.8f + 0.05f * static_cast<float>(k)));
+            const auto n = static_cast<float>(k);
+            v.push_back(
+                outside_voice(busy_theirs, busy.count, 100.0f + 60.0f * n, 0.8f + 0.05f * n));
         }
         return v;
     };
