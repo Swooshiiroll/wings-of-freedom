@@ -201,6 +201,9 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     - every engine it has is destroyed, by hits or a fire. It counts the moment the last engine
       dies, though a player's plane glides and may still land. A landing clears it;
     - its tank runs dry while it's leaking from a holed fuselage.
+    - A tank that ran dry with no leak is a plain glide, the pilot's own doing. After that only a
+      fall (a wing, the tail or the pilot) sends the plane down. A hole in the empty tank or a hit
+      on the stopped engine doesn't (owner).
   - Any hit counts: rounds, bomb and rocket blasts, and collisions. A hit that does no damage
     doesn't (owner).
   - A collision comes after the tick's rounds and blasts, as it does in the game.

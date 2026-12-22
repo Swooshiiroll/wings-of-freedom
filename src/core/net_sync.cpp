@@ -613,6 +613,7 @@ Snapshot make_snapshot(const World& w, int you, std::uint32_t ack, std::uint32_t
         Seat copy = seat;
         copy.last_hit = -1; // the teamkill rule's hits stay the host's (#423)
         copy.sent_down_by = kNotDown;
+        copy.ran_dry = false;
         s.seats.push_back(std::move(copy));
     }
     s.own = w.bodies[static_cast<std::size_t>(you)];
