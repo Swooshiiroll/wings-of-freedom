@@ -1661,9 +1661,10 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      35100.0f},
-    // Mitsubishi A6M5 Model 52, Japanese Navy carrier fighter, 1943 (design/planes/a6m5.md): two 20
-    // mm
-    // Type 99 Mark 2 in the wings, two synchronised 7.7 mm Type 97.
+    // Mitsubishi A6M5 Model 52, Japanese Navy carrier fighter, 1943 (design/planes/a6m5.md): the
+    // Navy's top speed at 6,000 m and its ceiling, the US climb at sea level, the stall as measured
+    // in the US with the flaps down, brought up to its loaded weight. Two 20 mm Type 99 Mark 2 in
+    // the wings, two synchronised 7.7 mm Type 97. Its racks are the bombs upgrade.
     {"a6m5",
      "Mitsubishi A6M5 Zero",
      Nation::Japan,

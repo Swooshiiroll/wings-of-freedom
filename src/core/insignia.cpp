@@ -1228,7 +1228,14 @@ InsigniaSet jp_plain(ModelId id) {
     }
     // ---- Mitsubishi A6M5 Zero ----
     case ModelId::A6M5: {
-        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        // 1943, on dark green: 0.80 m on the sides and 1.17 m on the wing tops with a 75 mm white
+        // border, measured on photos of 030; 1.17 m under the wings without one.
+        InsigniaSet s;
+        s.push_back(put(bordered_hinomaru(2.95f, 3.33f), Surface::WingTop, Sides::Both, 9.3f, 4.35f,
+                        0.22f));
+        s.push_back(put(hinomaru(2.95f), Surface::WingUnder, Sides::Both, 9.3f, 4.35f, -0.39f));
+        s.push_back(
+            put(bordered_hinomaru(2.02f, 2.4f), Surface::Side, Sides::Both, 1.2f, -1.35f, 0.0f));
         return s;
     }
     // ---- Nakajima Ki-84-I ----

@@ -1023,9 +1023,101 @@ std::vector<Block> ki61_model() {
 
 // ==== Mitsubishi A6M5 Zero (`a6m5`) ====
 
-// PLACEHOLDER: the A2N3 stands in until this plane's own model is built.
+// The Mitsubishi A6M5 Zero (design/planes/a6m5.md), the Navy's Model 52 of 1943, from its reference
+// drawing at 1.3 ft per u: a big pointed spinner on the Sakae 21's round cowling, the oil cooler
+// under it and three of its separate exhaust stubs a side, the long framed canopy running down to a
+// thin rear body, the 11 m wing with its short rounded tips and the Mark 2 cannon's long barrels, a
+// tall rounded fin and the tail cone ending in a point behind it. The Navy's dark green over grey,
+// the grey low on the body from the wing's root to the tail (Mitsubishi's line), a black cowling
+// and a bare metal spinner; plain (#289), no national insignia. 27.8 u across, 23.0 u long, 6.1 u
+// from the oil cooler to the fin top, its gear up.
 std::vector<Block> a6m5_model() {
-    return a2n3_model();
+    std::vector<Block> m;
+    constexpr Rgb8 kTop = kJpNavyGreen;
+    constexpr Rgb8 kUnder = kJpNavyGrey;
+    // The spinner, the cowling with its rounded lip, the engine's face in it, the
+    // cowl flaps, and the oil cooler under them.
+    m.push_back(taper_y(10.1f, 0.64f, -0.64f, 0.64f, 11.51f, 0.24f, -0.24f, 0.24f, kSpinnerColour,
+                        Part::Engine));
+    constexpr Section kLip{1.15f, -1.08f, 1.12f};
+    constexpr Section kCowlFront{1.52f, -1.46f, 1.54f};
+    constexpr Section kCowlBack{1.53f, -1.56f, 1.66f};
+    round_cowl3(m, 9.35f, kCowlFront, 10.1f, kLip, kJpBlack, kJpBlack, kJpBlack);
+    round_cowl3(m, 8.0f, kCowlBack, 9.35f, kCowlFront, kJpBlack, kJpBlack, kJpBlack);
+    round_cowl3(m, 7.38f, {1.48f, -1.55f, 1.45f}, 8.0f, {1.48f, -1.55f, 1.45f}, kJpBlack, kJpBlack,
+                kJpBlack);
+    m.push_back(
+        paint(box(-0.95f, 0.95f, 10.06f, 10.16f, -0.95f, 0.95f, kEngineFace, Part::Engine)));
+    m.push_back(
+        taper_y(6.33f, 0.42f, -1.62f, -1.45f, 8.0f, 0.42f, -1.95f, -1.45f, kUnder, Part::Engine));
+    // The gap behind the cowl flaps, which sets the black cowling off from the green.
+    m.push_back(paint(box(-1.5f, 1.5f, 7.34f, 7.42f, -1.61f, 1.29f, kDark, Part::Engine)));
+    // The fuselage under the canopy, the rear body in two and the tail cone, green over grey: the
+    // cut runs straight from the wing root's back to the tail's end.
+    constexpr Section kFront{1.46f, -1.58f, 1.25f};
+    constexpr Section kBack{1.38f, -1.54f, 1.25f};
+    constexpr Section kRear{0.96f, -1.11f, 1.15f};
+    constexpr Section kConeFront{0.5f, -0.57f, 0.72f};
+    constexpr Section kConeEnd{0.06f, -0.22f, 0.02f};
+    two_colour(m, 0.0f, 1.1f, kBack, -1.15f, 7.38f, kFront, -1.15f, kTop, kUnder, Part::Fuselage);
+    two_colour(m, 0.0f, -4.6f, kRear, -0.72f, 1.1f, kBack, -1.15f, kTop, kUnder, Part::Tail);
+    two_colour(m, 0.0f, -9.1f, kConeFront, -0.3f, -4.6f, kRear, -0.72f, kTop, kUnder, Part::Tail);
+    two_colour(m, 0.0f, -11.51f, kConeEnd, -0.1f, -9.1f, kConeFront, -0.3f, kTop, kUnder,
+               Part::Tail);
+    // The deck from the cowling to the windscreen, and the spine behind the canopy: the tail's, as
+    // the body under it, so it goes with a lost tail.
+    m.push_back(
+        taper_y(5.5f, 0.95f, 1.25f, 1.78f, 8.0f, 0.95f, 1.25f, 1.58f, kTop, Part::Fuselage));
+    m.push_back(taper_y(-4.6f, 0.5f, 1.1f, 1.21f, 0.2f, 0.75f, 1.2f, 1.52f, kTop, Part::Tail));
+    // The sloping windscreen, the hood and the long rear glass falling to the spine, their sides
+    // leaning in, and the pilot's head.
+    m.push_back(bevel(4.53f, 0.92f, 0.42f, 1.25f, 2.55f, 5.92f, 0.85f, 0.55f, 1.25f, 1.77f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(2.72f, 0.92f, 0.42f, 1.25f, 2.47f, 4.53f, 0.92f, 0.42f, 1.25f, 2.55f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(-0.33f, 0.45f, 0.3f, 1.25f, 1.5f, 2.72f, 0.9f, 0.42f, 1.25f, 2.46f, kGlass,
+                      Part::Cockpit));
+    m.push_back(box(-0.38f, 0.38f, 2.95f, 3.75f, 1.25f, 2.3f, kLeather, Part::Cockpit));
+    // The fin and rudder in three steps to the rounded top, and the rudder's foot down to the end
+    // of the cone.
+    for (const Profile& yz :
+         {Profile{{{-10.86f, 0.5f}, {-6.15f, 0.95f}, {-7.48f, 2.8f}, {-10.31f, 2.8f}}},
+          Profile{{{-10.31f, 2.8f}, {-7.48f, 2.8f}, {-8.16f, 3.65f}, {-9.99f, 3.65f}}},
+          Profile{{{-9.99f, 3.65f}, {-8.16f, 3.65f}, {-8.75f, 4.12f}, {-9.5f, 4.12f}}},
+          Profile{{{-11.43f, -0.05f}, {-9.3f, -0.3f}, {-9.3f, 0.65f}, {-10.86f, 0.5f}}}}) {
+        m.push_back(profile(0.2f, yz, kTop, Part::Tail));
+    }
+    // The wing with 6 degrees of dihedral, straight-tapered to x 12, its rounded tip in two; the
+    // tailplane and its rounded tip.
+    constexpr std::array<WingStation, 5> kWing{{{1.3f, 0.62f, 7.1f, -1.42f, -0.42f},
+                                                {7.0f, 1.63f, 6.67f, -0.7f, 0.06f},
+                                                {12.0f, 2.49f, 6.28f, -0.02f, 0.41f},
+                                                {13.1f, 3.04f, 5.91f, 0.2f, 0.46f},
+                                                {13.88f, 4.05f, 5.05f, 0.3f, 0.44f}}};
+    constexpr std::array<WingStation, 3> kTailplane{{{0.4f, -9.14f, -5.2f, 0.24f, 0.54f},
+                                                     {5.2f, -8.55f, -6.83f, 0.26f, 0.52f},
+                                                     {5.94f, -8.05f, -7.45f, 0.28f, 0.5f}}};
+    for (const float side : {-1.0f, 1.0f}) {
+        const Part wing = wing_part(side);
+        for (std::size_t i = 0; i + 1 < kWing.size(); ++i) {
+            plated_panel(m, side, kWing[i], kWing[i + 1], kTop, kUnder, wing);
+        }
+        for (std::size_t i = 0; i + 1 < kTailplane.size(); ++i) {
+            plated_panel(m, side, kTailplane[i], kTailplane[i + 1], kTop, kUnder, Part::Tail);
+        }
+        // The trough of the 7.7 mm gun in the cowling's top.
+        m.push_back(
+            paint(side_box(side, 0.47f, 0.63f, 8.8f, 9.4f, 1.4f, 1.6f, kDark, Part::Engine)));
+        // The Type 99 Mark 2's long barrel, and the exhaust stubs behind the cowl flaps.
+        m.push_back(paint(side_box(side, 4.88f, 5.04f, 6.7f, 8.24f, -0.64f, -0.48f, kDark, wing)));
+        for (const auto& [in, low] :
+             {std::array<float, 2>{1.16f, 0.8f}, std::array<float, 2>{1.44f, 0.1f},
+              std::array<float, 2>{1.38f, -0.62f}}) {
+            m.push_back(paint(side_box(side, in, in + 0.24f, 6.95f, 7.62f, low, low + 0.32f, kDark,
+                                       Part::Engine)));
+        }
+    }
+    return m;
 }
 
 // ==== end of a6m5 ====
