@@ -6,7 +6,8 @@
 //   WingsOfFreedom [--seed N] [--window WxH] [--shot FILE.png] [--ticks N] [--heading DEG]
 //                  [--height U] [--pitch DEG] [--throttle PCT] [--at X,Y] [--overlay]
 //                  [--height-rule loose|tight|auto] [--targets] [--wave N] [--fire] [--bomb]
-//                  [--nation us|de|uk] [--plane ID] [--sprite-sheet FILE.png] [--sprite-scale PCT]
+//                  [--nation us|de|uk|jp] [--plane ID] [--sprite-sheet FILE.png] [--sprite-scale
+//                  PCT]
 //                  [--version]
 //     --seed N        developer tool: the ground from seed N (decimal, or 0x hex)
 //     --window WxH    developer tool: open the window at W x H
@@ -120,14 +121,14 @@
 //                     numbers.txt has the engine measures (design/sound_engine_model.md,
 //                     Validation): the firing line looked for near --ref-mark (else the pulse),
 //                     and with --ref-cylinders N (firing events a cycle) the comb
-//     --nation us|de|uk  skip the nation screen
+//     --nation us|de|uk|jp  skip the nation screen
 //     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a, p40b,
 //                     p40e, f4f4, p38f (US), ar65, he51b, bf109b, bf109e3, bf110c, bf109f4,
 //                     fw190a3, ju87d, bf109g6, fw190a8, fw190f8, fw190d9 (Germany), fury1,
 //                     gauntlet2, gladiator1, hurricane1, spitfire1, beaufighter1, hurricane2c,
 //                     spitfire5b, typhoon1b, spitfire9, mosquito6, tempest5 (UK), p47d, f6f3, p51b,
 //                     f4u1d, p51d (US, 1943-45), a2n, ki10, a5m4, ki27b, a6m2,
-//                     ki43, ki44, ki45, ki61, a6m5, ki84, n1k2 (Japan, only with --plane for now)
+//                     ki43, ki44, ki45, ki61, a6m5, ki84, n1k2 (Japan)
 //     --version       print the version and exit
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
@@ -331,7 +332,7 @@ struct Options {
     float wrecks_s = -1.0f;       // --wrecks AGE: a crash site in each look, AGE seconds old
     bool has_wreck_plane = false; // --wreck-plane ID: whose crash sites --wrecks lays
     PlaneId wreck_plane = PlaneId::P26A;
-    bool has_nation = false;    // --nation us|de|uk: skip the nation screen
+    bool has_nation = false;    // --nation us|de|uk|jp: skip the nation screen
     bool has_plane = false;     // --plane ID: the fighter, without the hangar
     bool show_hangar = false;   // --menu hangar: --shot the hangar
     bool show_front = false;    // --menu title|single|modes|slots: --shot those screens
@@ -862,10 +863,13 @@ int parse_options(int argc, char** argv, Options& out) {
             }
         } else if (std::strcmp(argv[i], "--nation") == 0 && has_value) {
             const std::string n = argv[++i];
-            out.has_nation = n == "us" || n == "de" || n == "uk";
-            out.nation = n == "de" ? Nation::Germany : n == "uk" ? Nation::UK : Nation::US;
+            out.has_nation = n == "us" || n == "de" || n == "uk" || n == "jp";
+            out.nation = n == "de"   ? Nation::Germany
+                         : n == "uk" ? Nation::UK
+                         : n == "jp" ? Nation::Japan
+                                     : Nation::US;
             if (!out.has_nation) {
-                std::fprintf(stderr, "--nation takes us, de or uk\n");
+                std::fprintf(stderr, "--nation takes us, de, uk or jp\n");
                 return 2;
             }
             if (!playable(out.nation)) {
@@ -919,7 +923,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--password P] [--menu pause|options|audio|controls|controller|gameplay] "
                          "[--fire] [--bomb] "
                          "[--wrecks AGE] [--wreck-plane ID] "
-                         "[--nation us|de|uk] [--plane ID] [--fits LIST] [--points N] "
+                         "[--nation us|de|uk|jp] [--plane ID] [--fits LIST] [--points N] "
                          "[--unlock-all] "
                          "[--units nation|imperial|metric] [--zoom close|medium|far] "
                          "[--auto-target off|slight|hard] "
@@ -1504,9 +1508,9 @@ std::vector<SlotInfo> sample_slots() {
         s.points = points;
         return s;
     };
-    return {row("My campaign", "0.2.0", "2026-12-05 14:32", {4500, 1200, 0}),
-            row("Hardcore UK", "0.1.0", "2026-11-30 21:10", {0, 0, 9000}),
-            row("Test", "0.2.1", "2026-12-07 10:02", {300, 0, 0})};
+    return {row("My campaign", "0.2.0", "2026-12-05 14:32", {4500, 1200, 0, 800}),
+            row("Hardcore UK", "0.1.0", "2026-11-30 21:10", {0, 0, 9000, 0}),
+            row("Test", "0.2.1", "2026-12-07 10:02", {300, 0, 0, 0})};
 }
 
 void save_settings(const Settings& s, const std::string& path) {
@@ -4999,7 +5003,7 @@ int main(int argc, char** argv) {
             training_sprites();
             last = SDL_GetTicksNS();
         };
-        // A plane flown with --plane may be of a nation with no line yet (Japan's A2N3): the title
+        // A plane flown with --plane may be of a nation with no line: the title
         // and the hangar go back to the nation in the settings, as there's no line to show.
         const auto to_playable_nation = [&]() {
             if (!playable(nation)) {

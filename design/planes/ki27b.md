@@ -264,8 +264,8 @@ The tanks and the bombs used the same racks. The game lets both be fitted, as on
 - **The national insignia:** four plain hinomaru of 2.4 u, on the top and underside of each wing. None on
   the fuselage.
 - **The propeller:** two blades (`core/wreck.hpp`). The hub is bare metal.
-- **The engine sound is provisional:** its row in `core/engine_sound.cpp` borrows the Mercury's family,
-  at 2,600 rpm. `wof-sound` has still to settle it.
+- **The engine sound:** researched by `wof-sound`, every engine step (`design/sound_engines.md`, Japan's
+  engines); the owner hasn't listened yet.
 
 ## What the game can't show
 
@@ -301,7 +301,7 @@ confirmation is pending on each:
 
 1. **The grey-green, by eye,** on this model: the owner's.
 2. **An issue** for the plane.
-3. **The engine sound:** a provisional row for now (`wof-sound`).
+3. **The engine sound:** done (`design/sound_engines.md`); the owner is still to listen.
 
 ## Sources
 

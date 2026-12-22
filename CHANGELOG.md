@@ -5,6 +5,12 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Japan, a fourth nation** (design/japan.md): twelve fighters, the A2N3 (1933) to the N1K2-J (1945), each
+  with its model, markings, researched figures, upgrades and armour by zone (design/ladders). It has its
+  hangar tab, its progress in the saves (`jp`), five new engine sound families (Kotobuki, Sakae, Sakae
+  with stacks, Ha-109, Homare), its flak guns and its bomb. An Allied pilot's Escalation run, and
+  training, now meet Germany or Japan, and the game rules tick Japan (`kEnemyJapan`). `--nation jp`.
+
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

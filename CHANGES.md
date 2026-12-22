@@ -6,6 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- Japan joins the war: twelve fighters to fly, from the A2N3 biplane to the Zero, the Hayate and the Shiden Kai, each with its own upgrades and engine sound. Flying for the US or the UK, you now meet Germany or Japan; choose which in a new save's Rules.
 - Sound is on its way: Options > Audio now opens, with Master, Effects and Music volumes, Mute, and Quiet in Background (silent while you're in another window). Test builds also have a Sound Board there to try the first test sounds; the game's own sounds come next.
 - Engines: every plane now sounds like its real engine, synthesized (19 engine types, from the Kestrel to the jet). Yours hums steadily under the fight and follows your throttle; other planes sweep past by distance with Doppler, and twins and bombers throb. An engine upgrade that swaps the engine changes the sound.
 - Options > Audio has a Sound Mode: Arcade (open air, every sound clear) or Simulation (heard from the cockpit: the outside muffled through the canopy, less in an open cockpit, and your engine loud).

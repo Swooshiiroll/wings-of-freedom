@@ -118,7 +118,7 @@ TEST_CASE("Every fighter's armour comes by zone from its ladder, each zone with 
                         CHECK(b->covers == a->covers);
                     }
                     CHECK(a->factory == (plane == PlaneId::P40E || plane == PlaneId::F4F4 ||
-                                         plane == PlaneId::P38F) *
+                                         plane == PlaneId::P38F || plane == PlaneId::Ki44) *
                                             (s == 0));
                 }
                 CHECK(nones == 1);
@@ -135,7 +135,7 @@ TEST_CASE("Every fighter's armour comes by zone from its ladder, each zone with 
             }
         }
     }
-    CHECK(fighters == 36);
+    CHECK(fighters == 48);
     CHECK(gross_lb(PlaneId::P40E) == doctest::Approx(8280.0f));
     CHECK(armour_steps(PlaneId::F22A, FitPart::ArmourPilot) == 0); // the secret plane takes none
 }
@@ -440,6 +440,10 @@ TEST_CASE("An old save's armour step becomes its kit, owned and fitted (owner, Q
         for (const PlaneId plane : fighter_line(nation)) {
             CAPTURE(std::string(plane_type(plane).id));
             Outfit kit;
+            if (nation == Nation::Japan) { // never had an armour step to convert
+                CHECK_FALSE(old_armour(plane, kit));
+                continue;
+            }
             CHECK(old_armour(plane, kit) == !factory_armour(plane));
             if (!factory_armour(plane)) {
                 CHECK((armour_zones(plane, kit) & zone_bit(FitPart::ArmourPilot)) != 0);

@@ -345,7 +345,7 @@ TEST_CASE("With auto-leveling off, a stall still drops the nose") {
 
 TEST_CASE("Held tight, a turn is half as fast again, banks harder and bleeds speed") {
     const Rules r;
-    for (const Nation nation : {Nation::US, Nation::Germany}) {
+    for (const Nation nation : {Nation::US, Nation::Germany, Nation::Japan}) {
         for (const PlaneId id : fighter_line(nation)) {
             const PlaneRules& plane = r.planes[static_cast<std::size_t>(id)];
             InputCommand plain;

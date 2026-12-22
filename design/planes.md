@@ -858,12 +858,12 @@ Their game values (from the scale):
 ### Japan's first fighter: the A2N3 (awaiting the owner)
 
 **Approved by the contributor, 2026-12-22; the owner's confirmation pending.** Its research, sources
-and open questions are in `design/planes/a2n.md`. It flies only with `--plane a2n`: Japan has no
-line yet, so it can't be chosen and is never the enemy.
+and open questions are in `design/planes/a2n.md`. Since then Japan has its whole line of twelve
+(`design/japan.md`), and this is its first step.
 
 | | Nakajima A2N3 (`a2n`) |
 |---|---|
-| Nation, line step | Japan, none yet (proposed: 1) |
+| Nation, line step | Japan, 1 |
 | In service | 1933 |
 | Top speed | 182 mph at 3,000 m |
 | Climb | 1,900 ft/min (est., from 3,000 m in 5 min 45 s) |
@@ -953,6 +953,9 @@ Blast radius and damage scale with the cube root of the bomb's weight. A 100 lb 
 | **UK machine gun:** Vickers .303 on an AA mounting [30] | 450-500 rounds/min [29], 475 used | 3,000 ft (est., as the MG 34); 180 u | rifle rounds, 1 | 20 |
 | **UK light:** QF 2-pounder pom-pom (40 mm), high-velocity round | 96-98 rounds/min on controlled fire, 115 automatic [31], 96 used | ~5,100 ft (1,700 yd effective [31]); 240 u | 15 a hit (est.) | 30 |
 | **UK heavy:** QF 3-inch 20 cwt | 16-18 rounds/min [32], 17 used | 16,000 ft effective [32]; 400 u | timed bursts: 15 u, 13 damage (est.) | 45 |
+| **Japanese machine gun:** 13 mm Type 93 (the Army's Type Ho) | 450 rounds/min [131] | 3,300 ft (1,000 m effective [131]); 180 u | heavy rounds, 2.5 | 20 |
+| **Japanese light:** 20 mm Type 98 | 120 rounds/min [132] | 3,500 ft (est., as the Flak 30: 12,000 ft is its maximum [132]); 240 u | 8 a hit | 30 |
+| **Japanese heavy:** 75 mm Type 88 | 15-20 rounds/min [133], 18 used as for the 8.8 | 23,800 ft (7,250 m effective [133]); 400 u | timed bursts: 15 u, 13 damage (est.) | 45 |
 
 - **Light guns** fire aimed streams: deadly low, useless above their reach.
 - **Heavy guns** fire timed bursts that scatter more the higher you are (`flight.md`).
@@ -1033,6 +1036,29 @@ The owner's answers (2026-12-04):
 4. **Its slow shell:** kept at the heavy guns' 400 u/s, not scaled to its real 2,000 ft/s (about
    290 u/s).
 5. **The Vickers' rate:** 475, the middle of 450-500.
+
+#### Japan's guns (awaiting the owner)
+
+Chosen for the contributor, 2026-12-22, and made the same way as the UK's; the owner's
+confirmation is pending. They are Japan's row in `flak.cpp`.
+
+| | 13 mm Type 93 | 20 mm Type 98 | 75 mm Type 88 |
+|---|---|---|---|
+| `rpm` | 450 | 120 | 18 |
+| `damage` | 2.5 | 8 | 13 (at the burst's centre) |
+| `reach_u` (height) | 66 | 70 | 476 |
+| `range_u` (across) | 180 | 240 | 400 |
+| `hp` | 20 | 30 | 45 |
+| `speed_u_s` | 380 | 340 | 400 |
+| `burst_u` | 0 | 0 | 15 |
+
+- **13 mm Type 93:** the Hotchkiss built under licence. Its heavy round hits as the US .50's, at a little
+  less rate, but it reaches only 66 u, a little over a rifle-calibre gun's 60.
+- **20 mm Type 98:** the Army's light gun of 1938. The rate and the round are the Flak 30's class, so
+  it takes the Flak 30's hit and reach.
+- **75 mm Type 88:** the Army's standard heavy gun from 1928. Its 14.4 lb (6.5 kg) shell lies between
+  the US M3's 12.8 lb and the 20 cwt's 16 lb, which share one burst, so it takes theirs. It reaches
+  higher than the UK's (320 u) and lower than the 8.8 (520) and the M3 (560).
 
 ## Height: the 65,000 ft ceiling and each plane's own
 
@@ -1340,6 +1366,9 @@ open list for the other nations and the later eras.
 128. [Joe Baugher: Boeing P-12](https://www.joebaugher.com/usaf_fighters/p12.html) (the P-12E's initial climb, 1,920 ft/min; `planes/p12e.md` [2])
 129. [All-Aero: Boeing 266 / P-26 / 281 Peashooter](https://all-aero.com/2024/01/05/boeing-266-p-26-281-peashooter/) (the P-26A's 500 rounds a .30; `planes/p26a.md` [10])
 130. [Joe Baugher: Curtiss P-36A](https://www.joebaugher.com/usaf_fighters/p36_1.html) (3,400 ft/min initial; `planes/p36a.md` [2])
+131. [Wikipedia: Type 93 heavy machine gun](https://en.wikipedia.org/wiki/Type_93_heavy_machine_gun) (its range from NavWeaps)
+132. [Lone Sentry: Intelligence Bulletin, September 1943, Type 98 AA/AT gun](https://www.lonesentry.com/articles/jp_type98/)
+133. [Wikipedia: Type 88 75 mm AA gun](https://en.wikipedia.org/wiki/Type_88_75_mm_AA_gun)
 
 ## The secret plane: F-22A Raptor
 

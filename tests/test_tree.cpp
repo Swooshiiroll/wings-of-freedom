@@ -39,7 +39,7 @@ Event down(int who) {
 
 TEST_CASE("Flaps cut the stall speed of the planes that came without them, at any speed") {
     const Rules r;
-    for (const Nation nation : {Nation::US, Nation::Germany}) {
+    for (const Nation nation : {Nation::US, Nation::Germany, Nation::Japan}) {
         const FighterLine tree = fighter_line(nation);
         for (std::size_t step = 0; step < tree.size(); ++step) {
             const PlaneId id = tree[step];
@@ -209,7 +209,7 @@ TEST_CASE("A plane falling over the south edge isn't home") {
 
 TEST_CASE("Each fit changes what it says, on every fighter") {
     const Rules r;
-    for (const Nation nation : {Nation::US, Nation::Germany, Nation::UK}) {
+    for (const Nation nation : {Nation::US, Nation::Germany, Nation::UK, Nation::Japan}) {
         for (const PlaneId id : fighter_line(nation)) {
             CAPTURE(std::string(plane_type(id).id));
             const auto fit = [&](FitPart part, int step) {

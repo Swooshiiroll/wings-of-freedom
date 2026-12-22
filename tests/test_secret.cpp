@@ -51,7 +51,7 @@ TEST_CASE("The F-22 is outside both trees, so no enemy flies it") {
     const PlaneType& t = plane_type(PlaneId::F22A);
     CHECK(t.secret);
     CHECK(t.nation == Nation::US);
-    for (const Nation n : {Nation::US, Nation::Germany}) {
+    for (const Nation n : kRosterNations) {
         for (const PlaneId id : fighter_line(n)) {
             CHECK_FALSE(plane_type(id).secret);
         }

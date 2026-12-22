@@ -280,7 +280,8 @@ inline constexpr bool kBombersInGame = false;
 [[nodiscard]] std::span<const PlaneId> bomber_line(Nation n) noexcept;
 
 // The nations in the order of the plane screen's tabs.
-inline constexpr std::array<Nation, 3> kRosterNations{Nation::US, Nation::Germany, Nation::UK};
+inline constexpr std::array<Nation, 4> kRosterNations{Nation::US, Nation::Germany, Nation::UK,
+                                                      Nation::Japan};
 // The Allies (US, UK, USSR) against the Axis (Germany, Italy, Japan).
 enum class Alliance : std::uint8_t { Allied, Axis };
 [[nodiscard]] Alliance alliance_of(Nation n) noexcept;
@@ -300,7 +301,8 @@ struct Foes {
 
 // A nation's bombers: the early one the first raids bring, and the later one that takes over
 // (design/flight.md, Bombers). US: B-6A, then B-10B. Germany: Do 23G, then He 111B-2. UK: Heyford,
-// then Blenheim I.
+// then Blenheim I. Japan has none yet, so it would send Germany's, its ally's: it needs its own
+// before bombers come back (kBombersInGame).
 struct Bombers {
     PlaneId early = PlaneId::Do23G;
     PlaneId later = PlaneId::He111B2;

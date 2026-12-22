@@ -316,7 +316,7 @@ TEST_CASE("F is the extinguisher, and the controls page has a row for it") {
 
 TEST_CASE("Every fighter can dive its fire out from 500 u, even with the engine gone") {
     const Rules r = sure_rules();
-    for (const Nation nation : {Nation::US, Nation::Germany}) {
+    for (const Nation nation : {Nation::US, Nation::Germany, Nation::Japan}) {
         for (const PlaneId id : fighter_line(nation)) {
             for (const bool dead : {false, true}) {
                 World w;

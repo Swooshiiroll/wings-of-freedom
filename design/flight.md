@@ -895,7 +895,7 @@ from the same sides and in the same count, taking one of the 6 places.
   bf109f4, fw190a3, ju87d, fury1, gauntlet2, gladiator1, hurricane1, spitfire1, beaufighter1,
   hurricane2c, spitfire5b, p47d, f6f3, p51b, f4u1d, p51d, bf109g6, fw190a8, fw190f8, fw190d9,
   typhoon1b, spitfire9, mosquito6, tempest5) flies it at once, without the hangar;
-  `--nation us|de|uk` sets the nation.
+  `--nation us|de|uk|jp` sets the nation.
 - `--fits LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
 - **`tuning.txt` format:** the file starts with `format = 9`. A file of an older format is renamed
   `tuning-format<N>.txt` (a file with no format line is format 1) and the defaults are written, so

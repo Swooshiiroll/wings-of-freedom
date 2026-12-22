@@ -22,6 +22,9 @@ constexpr Rgb8 kUkBody{198, 160, 84};  // the pre-war buff yellow
 constexpr Rgb8 kUkTail{172, 138, 72};  // the sheet-steel tail, a shade darker
 constexpr Rgb8 kUkBand{96, 170, 108};  // the light green body band
 constexpr Rgb8 kUkNose{184, 54, 42};   // the red band round the nose
+constexpr Rgb8 kJpBody{142, 148, 146}; // the Navy's light grey
+constexpr Rgb8 kJpGreen{58, 104, 70};  // the nose band and the tail struts
+constexpr Rgb8 kJpBand{66, 96, 150};   // the blue band round the body
 
 // A block along y from y0 to y1, with a different cross-section at each end: at y0 it spans x
 // -w0..w0 and z b0..t0, at y1 x -w1..w1 and z b1..t1.
@@ -153,6 +156,28 @@ std::vector<Block> uk_bomb() {
     return m;
 }
 
+// The Japanese Navy's Type 97 No. 6 land bomb (60 kg): a plain cylinder with a short rounded cast
+// nose and a long tail cone, four fins braced by one square set of struts. Grey, with a green band
+// on the nose, a blue one round the body and green struts (design/bomb_effects.md).
+std::vector<Block> jp_bomb() {
+    std::vector<Block> m;
+    constexpr float kR = 0.80f;
+    constexpr float kFin = 1.05f;
+    constexpr float kThick = 0.14f;
+    plate(m, -kFin, kFin, -3.0f, -1.7f, -0.08f, 0.08f, kJpBody);
+    plate(m, -0.08f, 0.08f, -3.0f, -1.7f, -kFin, kFin, kJpBody);
+    plate(m, -kFin - kThick, -kFin, -2.8f, -2.4f, -kFin - kThick, kFin + kThick, kJpGreen);
+    plate(m, kFin, kFin + kThick, -2.8f, -2.4f, -kFin - kThick, kFin + kThick, kJpGreen);
+    plate(m, -kFin, kFin, -2.8f, -2.4f, kFin, kFin + kThick, kJpGreen);
+    plate(m, -kFin, kFin, -2.8f, -2.4f, -kFin - kThick, -kFin, kJpGreen);
+    round_piece(m, -2.9f, 0.16f, -0.6f, kR, kJpBody); // the long tail cone
+    round_piece(m, -0.6f, kR, 2.0f, kR, kJpBody);     // the body
+    round_piece(m, 0.3f, kR + 0.02f, 0.7f, kR + 0.02f, kJpBand);
+    round_piece(m, 2.0f, kR, 2.5f, 0.64f, kJpGreen); // the short nose, in two steps
+    round_piece(m, 2.5f, 0.64f, 3.0f, 0.16f, kJpBody);
+    return m;
+}
+
 } // namespace
 
 float bomb_px_at(float weight_lb, float px_100lb, float min_px, float scale) noexcept {
@@ -170,6 +195,9 @@ std::vector<Block> bomb_model(Nation nation, float weight_lb, float px_100lb) {
         break;
     case Nation::UK:
         model = uk_bomb();
+        break;
+    case Nation::Japan:
+        model = jp_bomb();
         break;
     default:
         model = us_bomb();

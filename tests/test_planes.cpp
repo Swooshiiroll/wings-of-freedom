@@ -601,7 +601,7 @@ TEST_CASE("The UK's first three fighters carry the owner's approved figures (#25
     }
 }
 
-TEST_CASE("The A2N3 carries its proposed figures, and only --plane flies it for now") {
+TEST_CASE("The A2N3 carries its proposed figures, the first of Japan's line") {
     // design/planes/a2n.md: approved by the contributor, 2026-12-22; the owner's confirmation is
     // pending.
     PlaneId found = PlaneId::P26A;
@@ -653,10 +653,9 @@ TEST_CASE("The A2N3 carries its proposed figures, and only --plane flies it for 
     CHECK(f.max_level_u_s == doctest::Approx(117.0f).epsilon(0.01));
     CHECK(f.turn_rate_deg_s == doctest::Approx(133.0f).epsilon(0.01));
     CHECK(f.tank_s == doctest::Approx(800.0f).epsilon(0.01));
-    // In no line yet, so it has no step, and no paint looks. Its fits are researched, two steps
-    // each.
-    CHECK(line_step(PlaneId::A2N3) == -1);
-    CHECK_FALSE(has_looks(PlaneId::A2N3));
+    // The first of its line. Its fits are researched, two steps each.
+    CHECK(line_step(PlaneId::A2N3) == 0);
+    CHECK(has_looks(PlaneId::A2N3));
     for (const FitPart part :
          {FitPart::Engine, FitPart::Guns, FitPart::Fuel, FitPart::Bombs, FitPart::Flaps}) {
         CHECK(ladder_steps(PlaneId::A2N3, part) == 2);

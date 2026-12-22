@@ -211,9 +211,8 @@ biplanes (`fury1.md`).
 - **`size` 1.0 and the guns at ±0.45 u** fit the model: it is within 3 % of the P-12E and the Fury I
   in span, and the guns sit on the two on the cowl top.
 - **The propeller:** two blades (`core/wreck.hpp`).
-- **The engine sound is provisional:** the row in `core/engine_sound.cpp` borrows the Wasp family
-  (nine cylinders, about 22 litres against the Kotobuki's 24), at 2,100 rpm and direct drive (both
-  est.). `wof-sound` has still to settle it.
+- **The engine sound:** researched by `wof-sound`, every engine step (`design/sound_engines.md`, Japan's
+  engines); the owner hasn't listened yet.
 
 ## Open questions
 
@@ -240,7 +239,7 @@ are open.** 14 is built. 15 is `wof-sound`'s.
 13. **The outer wings' rise:** 4.2° as drawn (proposed) or the published 5°.
 14. **The gun readout** (built): `gun_label` (`core/units.hpp`) shows "7.7" for a Japanese
     rifle-calibre gun in metric. In imperial it stays ".30".
-15. **The engine sound:** a provisional row for now (The model as built, above).
+15. **The engine sound:** done (`design/sound_engines.md`); the owner is still to listen.
 
 ## Sources
 

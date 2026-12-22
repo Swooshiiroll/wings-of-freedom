@@ -1779,8 +1779,12 @@ constexpr std::array<PlaneId, 12> kUkLine{
     PlaneId::Fury1,     PlaneId::Gauntlet2,    PlaneId::Gladiator1,  PlaneId::Hurricane1,
     PlaneId::Spitfire1, PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b,
     PlaneId::Typhoon1b, PlaneId::Spitfire9,    PlaneId::Mosquito6,   PlaneId::Tempest5};
+// Japan's (design/japan.md): the owner's confirmation is pending.
+constexpr std::array<PlaneId, 12> kJapaneseLine{
+    PlaneId::A2N3, PlaneId::Ki10, PlaneId::A5M4, PlaneId::Ki27b, PlaneId::A6M2, PlaneId::Ki43,
+    PlaneId::Ki45, PlaneId::Ki44, PlaneId::Ki61, PlaneId::A6M5,  PlaneId::Ki84, PlaneId::N1K2};
 static_assert(kUsLine.size() <= kMaxLine && kGermanLine.size() <= kMaxLine &&
-              kUkLine.size() <= kMaxLine);
+              kUkLine.size() <= kMaxLine && kJapaneseLine.size() <= kMaxLine);
 constexpr std::array<PlaneId, 2> kUsBombers{PlaneId::B6A, PlaneId::B10B};
 constexpr std::array<PlaneId, 2> kGermanBombers{PlaneId::Do23G, PlaneId::He111B2};
 constexpr std::array<PlaneId, 2> kUkBombers{PlaneId::Heyford, PlaneId::Blenheim1};
@@ -1891,9 +1895,9 @@ bool find_plane(std::string_view id, PlaneId& out) noexcept {
 }
 
 Bombers bombers_of(Nation n) noexcept {
-    return n == Nation::Germany ? Bombers{PlaneId::Do23G, PlaneId::He111B2}
-           : n == Nation::UK    ? Bombers{PlaneId::Heyford, PlaneId::Blenheim1}
-                                : Bombers{PlaneId::B6A, PlaneId::B10B};
+    return n == Nation::Germany || n == Nation::Japan ? Bombers{PlaneId::Do23G, PlaneId::He111B2}
+           : n == Nation::UK ? Bombers{PlaneId::Heyford, PlaneId::Blenheim1}
+                             : Bombers{PlaneId::B6A, PlaneId::B10B};
 }
 
 FighterLine fighter_line(Nation n) noexcept {
@@ -1904,8 +1908,9 @@ FighterLine fighter_line(Nation n) noexcept {
         return kGermanLine;
     case Nation::UK:
         return kUkLine;
-    case Nation::Italy:
     case Nation::Japan:
+        return kJapaneseLine;
+    case Nation::Italy:
     case Nation::USSR:
         break;
     }

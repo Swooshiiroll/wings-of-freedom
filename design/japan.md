@@ -496,7 +496,7 @@ plane gets its own GitHub issue: the owner's to say, for all of them.
 - **2 to 10 and 13:** as the contributor approved. **14:** built, and now "12.7" joins it.
 - **11, guns upgrade:** two wing guns.
 - **12, the A4N1's fits:** they count as R. If the A4N1 becomes a step, it stops lending them.
-- **15, sound:** provisional; `wof-sound`'s.
+- **15, sound:** done by `wof-sound` (`sound_engines.md`, Japan's engines); the owner is still to listen.
 
 Corrections: none to the row.
 
@@ -736,6 +736,19 @@ raises the figure, which flatters the Ki-44.
 **If it's used,** leave the Ki-27b and Ki-43-I at 90% (wing 36, fuselage 54, tail 27) for fairness, and try
 it in a test build first.
 
+## In the game
+
+Switched on, 2026-12-22 (the owner's confirmation pending):
+
+- **The hangar, saves and menus:** Japan is the fourth nation tab. A save keeps its points and planes
+  under `jp`, and a save from before starts Japan fresh, with the A2N3.
+- **Who it fights:** as Axis, a Japanese pilot meets the US and the UK. An Allied pilot now meets
+  Germany or Japan at random, unless one is unticked in the rules (`bots_and_rules.md`). Multiplayer
+  still fights Germany alone unless Japan is ticked.
+- **Flak and bomb:** its own (`planes.md`, Japan's guns; `bomb_effects.md`, Japan's bomb).
+- **Over the same European farmland,** until the Pacific map.
+- **No bombers yet:** bombers are out of the game for now (#283). Japan needs its own before they return.
+
 ## Left for the owner
 
 1. **Confirm the line:** the twelve planes, their order and their figures.
@@ -752,3 +765,5 @@ it in a test build first.
 10. **Issues** for the line, and which release it belongs to.
 11. **Lower health for the lightly built planes:** keep one health for every fighter (as now), or use the
     suggested numbers above?
+12. **Germany and Japan as an Allied pilot's enemies,** at random by default, in old saves too?
+13. **The flak guns and the bomb** above.

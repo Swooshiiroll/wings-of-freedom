@@ -54,7 +54,7 @@ A blocky original model, baked by the same baker as the planes and the raised bu
   bomb falling at 44 degrees shows about 18 degrees nose-down. It leaves the plane nose-forward and
   tips over as gravity bends its path. Poses are baked on first use and cached.
 - **Nation:** the dropping plane's. Heavier bombs are bigger, not different. A nation without its
-  own bomb yet (Italy, Japan, the USSR) drops the US one.
+  own bomb yet (Italy, the USSR) drops the US one.
 - **Smooth fall** (#324): a bomb and its shadow are drawn partway between the simulation's ticks,
   as the planes are (`bomb_between`, `core/weapons.hpp`). Drawn at the tick itself, a bomb jumped
   ahead of the view, which glides between ticks, by up to a tick's flight (about 6 px at 400 mph),
@@ -100,6 +100,19 @@ mock-up on `--bomb-sheet` for the owner's approval, in the same sizes and poses 
     https://ww2data.blogspot.com/2016/12/british-explosive-ordnance-general.html
   - Yellow to green in late 1940 (a collectors' forum, not official):
     https://www.bocn.co.uk/threads/what-colour-raf-bombs-in-1940-1942.109632/
+
+### Japan's bomb (awaiting the owner)
+
+The Navy's Type 97 No. 6 land bomb (60 kg), the size the Zero carried. Chosen for the
+contributor, 2026-12-22, on `--bomb-sheet` like the others; the owner's confirmation is pending.
+
+- **Shape:** a tube body with a cast nose welded on, a long tail cone, and four fins braced by a
+  single set of box struts. About 40 in long (its diameter wasn't found, so the width is est.).
+- **Colour:** grey overall, a green band on the nose, green tail struts and a blue band round the body.
+  Its two thin red lines along the sides are too fine to draw at this size.
+- **Every Japanese plane drops it,** the Army's too: heavier bombs are bigger, not different.
+- **Source:** https://bulletpicker.com/bomb_-60-kg-land_-type-97-no_-.html (from TM 9-1985-4, 1953, and
+  OP 1667, 1946).
 
 ## The blast
 
