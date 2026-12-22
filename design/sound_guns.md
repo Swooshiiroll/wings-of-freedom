@@ -256,6 +256,10 @@ where any exist (Recordings).
 - **Where the gun sits changes the cockpit mix** (`GunSpec`: mount and `side_u`):
   - **Cowl and hub guns** (|side_u| up to 1.5 u on a single-engined plane) are right ahead of
     you: loud mechanism, full thump.
+  - **A synchronised gun is one of these wherever its `side_u`** (decided 42): it fires through the
+    propeller, so it's right ahead. The Fw 190s' wing-root MG 151/20s then sound the same on every
+    version. The A-3's and A-8's are one entry at 0 u; the F-8's and D-9's are two, 2.3 u out, and
+    had the wing mix.
   - **Nose guns on twins** (the P-38's, Bf 110's, Beaufighter's and Mosquito's, some under the
     floor) are the same.
   - **Wing guns** fire out in the open air a few metres away: more report, less mechanism, the
@@ -829,10 +833,14 @@ None of these is read by any simulation decision, so no result, hash or AI choic
     them or lose a round;
   - your own gunner's on the newest snapshot's tick: his aim is the host's, so his rounds come with
     the snapshots, a few at once after a lost one;
-  - the others' on the tick shown (`ClientSync::shown`), in step C;
+  - the others' on the tick shown (`ClientSync::shown`), in step C: late snapshots hold their guns
+    with their planes, and the caught-up rounds come as a quick rattle (Early shots);
   - in a game on this PC, or a host's, all on the world's tick.
   - A clock that starts again or changes (a battle joined, left or begun afresh) is a new count:
     the voice stops, and nothing fired before is played.
+- **Your engine's revs run on your own ticks too** (decided 43, step C), its sound and the rev
+  counter's needle alike. They followed the tick shown, so they stood still while snapshots were
+  late. The other planes' stay on the tick shown.
 
 ## How it's heard (decided 1, 6, 9)
 
@@ -844,7 +852,7 @@ None of these is read by any simulation decision, so no result, hash or AI choic
 | **Your gunner** (Q6) | `sound.own_gunner` 0.7 of your guns' loudness, from behind, the gunner mix | the same, with your engine's muffle |
 | **Hits on you** | 1.0, unmuffled | the same, plus the airframe's thud |
 | **Your hits on others** | 0.7, unmuffled, no falloff | the same |
-| **Others' guns** | the outside rule: falloff, pan, Doppler | the same, and `outside_muffle` (canopy 1,200 Hz −6 dB; open cockpit 3,000 Hz −3 dB) |
+| **Others' guns** (step C) | `sound.other_guns` 1.0 (start) of your guns' loudness, then the outside rule: falloff, pan, Doppler | the same, and `outside_muffle` (canopy 1,200 Hz −6 dB; open cockpit 3,000 Hz −3 dB) |
 | **Others on others** | the outside rule | the same, with `outside_muffle` |
 | **Near misses** | 0.6 at the hit radius, r^(−3/4) | the same, with `outside_muffle` |
 | **The click** | 0.25, unmuffled | the same |
@@ -856,6 +864,11 @@ None of these is read by any simulation decision, so no result, hash or AI choic
 - **The levels still to come** (others' guns in step C, hits in D, near misses and the click in E)
   were set against your guns at 1.0. Each is set again against your guns as they now play, and put
   to the owner, in its own step.
+- **Others' guns are a share of yours** (step C): `sound.other_guns`, start 1.0, times your guns'
+  gain in the Sound Mode (`own_guns` in ARCADE, `sim_own_guns` in SIMULATION from your cockpit;
+  from the camera `own_guns` in both, as it's open air). So the same guns right beside you are as
+  loud as your own before the distance and the canopy, as this spec first set them, and they follow
+  if your guns' level moves. The owner picks the share by ear.
 
 ### Distance, Doppler and pan
 
@@ -866,11 +879,21 @@ None of these is read by any simulation decision, so no result, hash or AI choic
   - and the barrel clocks run at the Doppler ratio too, so an approaching plane's rhythm
     quickens, as it really would.
 - **No propagation delay,** as no sound has one today.
-- **Far away, a slot's barrels merge:** beyond 1,500 u *nc*, into one stream at the slot's
-  rate. Each barrel's rhythm is inaudible there, and it saves playheads.
-- **A distance low-pass is new** (air dulls a far gun to a thud). Q8.
-- **The nearest firing planes are heard:** `sound.gun_voices` (start 8) of them besides your
-  own, the loudest by heard gain, like `sound.engine_voices`.
+- **Far away, a slot's barrels merge:** beyond `sound.gun_merge_u` (start 1,500 u *nc*), into one
+  stream at the slot's rate. Each barrel's rhythm is inaudible there, and it saves playheads. The
+  count stays exact across the change.
+- **A distance low-pass is new** (air dulls a far gun to a thud, Q8): open up to `falloff_u`, then
+  falling evenly by octaves to `sound.gun_far_hz` (start 1,500 Hz) at `range_u`. It stacks with
+  `outside_muffle` (`stack_muffles`).
+- **The nearest firing planes are heard:** `sound.gun_voices` (start 8, at most 16) of them besides
+  your own, the loudest by heard gain, like `sound.engine_voices`: a plane already heard ranks
+  2 dB louder (`kKeepHeard`), and a new one starts only from −48 dB (`kStartGain`).
+- **Every plane but yours is an "other":** fighters, bombers and their gunners, teammates and bots.
+  One plane's fixed guns and gunners share its one voice, all in the outside mix.
+- **From the camera** (you're down, or watching a teammate) every plane that fires is heard from
+  there, the one the view follows too, at full loudness and with no Doppler, as its engine is.
+- **A plane first seen counts from then:** none of the rounds it fired before are played. The same
+  goes for a body that becomes another plane or fit, and for a battle begun afresh.
 
 ### The Guns type volume
 
@@ -903,7 +926,8 @@ The spec:
    - The mixer stores its free effects slots in a relaxed atomic after each chunk.
    - Each tick there's room, the engine listener restarts its nearest dropped engine, one a
      tick. Another plane's engine comes back as soon as there's room (#407).
-   - Gun voices and hit streams do the same, after engines.
+   - Gun voices and hit streams do the same, after engines: a dropped plane's guns start again with
+     its next rounds once there's room and no dropped engine is waiting.
    - This is step C's. **In step B,** an engine told its voice is gone lets it go: your own starts
      again at once; another plane's stays silent until it's heard afresh (it had gone out of range,
      been out-ranked or stopped). With no word of room yet, trying again each frame would only have
@@ -1092,10 +1116,28 @@ what to listen for.
     gun's figures, the guns that fire and their mixes, the drive and ceiling, and one shot's
     waveform (scaled to its peak). `--board-sound browning-303 --board-as hurricane1:0` opens it
     on a fit (`:gunner` for a gunner).
-- **C. Others' guns and gunners:** F1 for every plane; Doppler, distance and muffles; the
-  nearest N; the voice limit's way back. Sheet: `gun-<id>-flyby.wav` (a plane firing as it passes
-  40 u off, with Doppler, as the engines' fly-by). **Hear:** a dogfight's guns around you; a
-  bomber's gunners; an engine dropped and coming back.
+- **C. Others' guns and gunners** (`wof-sound`):
+  - F1 for every plane, with Doppler (its barrel clocks too), distance, the air low-pass, muffles
+    and the far merge (Distance, Doppler and pan);
+  - the nearest N, and the voice limit's way back for engines and guns (The voice limit, 3);
+  - `sound.other_guns`, `gun_voices`, `gun_merge_u` and `gun_far_hz` (tuning format 62);
+  - the synchronised guns' cockpit mix (decided 42) and your engine's revs on your own ticks
+    (decided 43);
+  - the board: the fly-by key on a GUNS row flies that gun, or the plane picked, past you firing;
+    and a bomber's gunners join the planes to pick from.
+
+  Sheet, each as played (its share, distance and Doppler), firing as it passes 40 u off, as the
+  engines' fly-by:
+  - `gun-<id>-flyby.wav`, one gun of each type;
+  - `gun-<plane>-<step>-flyby.wav` for step A's five fits, and `-flyby-sim`, heard through a closed
+    canopy;
+  - `gun-<bomber>-gunners-flyby.wav` for each bomber with gunners.
+
+  `numbers.txt` also gives eight Brownings of another plane at 100, 400, 1,000 and 2,000 u against
+  your own and against your engine, in both modes. The owner picks `other_guns` from mixes.
+
+  **Hear:** a dogfight's guns around you; a bomber's gunners; how loud others' guns are against
+  yours; an engine dropped and coming back.
 - **D. Hits:** the hit model and bank, the construction table, armour, hit streams and the
   levels. Sheet: `hit-<calibre>-<surface>.wav` for all 36 pairs, and `hit-armour-ping.wav`.
   **Hear:** hits on you by part (a Hurricane's fuselage rips; its engine clangs; its armour
@@ -1280,6 +1322,8 @@ step 0.
 | # | Question | The owner's answer | In this spec |
 |---|---|---|---|
 | 41 | Step B's sounds as played in v0.1.2-pre.9: the 17 new guns, every fit, and your guns' levels in both modes (39 and 40) | Approved: "I am quite happy with the sounds so far". No change asked for to any gun, plane or gunner. | Step B. |
+| 42 | The Fw 190s' inner (wing-root) guns, which differ in SIMULATION between the A-3/A-8 (the cowl mix) and the F-8/D-9 (the wing mix) | The same on every version. The cowl mix, by their synchronising: they fire through the propeller, and it's how the A-8 sounded in the approved build. | The calibre's weight; step C. |
+| 43 | In a joined game your engine's revs pause while snapshots are late | Fix it with step C. | Multiplayer; step C. |
 
 ## Still unconfirmed
 
