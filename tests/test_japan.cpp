@@ -1813,6 +1813,160 @@ TEST_CASE("Hits on the Ki-84-I follow its model, its engine all ahead of the pil
 
 // ==== Kawanishi N1K2-J (`n1k2`) ====
 
-// PLACEHOLDER
+TEST_CASE("The N1K2-J is its real size, with an oval cowling, a broad low wing that rises to the "
+          "tips and a round-topped fin") {
+    // design/planes/n1k2.md, from its handling manual: 11.990 m across, 9.346 m long, the fin top
+    // 1.900 m above the thrust line (z 0) and the tailplane 4.500 m across, at 0.39624 m per u.
+    constexpr float kMetres = 0.39624f;
+    const std::vector<Block> m = airframe_model(ModelId::N1K2);
+    float left = 0.0f;
+    float right = 0.0f;
+    float nose = 0.0f;
+    float rear = 0.0f;
+    float top = 0.0f;
+    float bottom = 0.0f;
+    float tailplane = 0.0f;
+    float cowl_low = 0.0f; // the cowling's height at y 8, and how wide it is there and at its top
+    float cowl_high = 0.0f;
+    float cowl_half = 0.0f;
+    float cowl_flat = 100.0f;
+    float root_top = -100.0f; // the wing's top at the root and near the tip
+    float tip_top = -100.0f;
+    float root_chord_back = 100.0f;
+    float root_chord_front = -100.0f;
+    float muzzle = -100.0f;
+    int barrels = 0;
+    for (const Block& b : m) {
+        const bool wing = b.part == Part::LeftWing || b.part == Part::RightWing;
+        const bool barrel = wing && b.colour == Rgb8{44, 44, 42};
+        barrels += barrel ? 1 : 0;
+        for (const Vec3& c : b.corners) {
+            left = std::min(left, c.x);
+            right = std::max(right, c.x);
+            nose = std::max(nose, c.y);
+            rear = std::min(rear, c.y);
+            top = std::max(top, c.z);
+            bottom = std::min(bottom, c.z);
+            if (b.part == Part::Tail) {
+                tailplane = std::max(tailplane, std::abs(c.x));
+            }
+            if (b.part == Part::Engine && c.y == doctest::Approx(8.0f)) {
+                cowl_low = std::min(cowl_low, c.z);
+                cowl_high = std::max(cowl_high, c.z);
+                cowl_half = std::max(cowl_half, std::abs(c.x));
+                if (c.z > 1.9f) {
+                    cowl_flat = std::min(cowl_flat, std::abs(c.x));
+                }
+            }
+            if (barrel) {
+                muzzle = std::max(muzzle, c.y);
+                // Two a wing, at the guns' places in core/planes.cpp.
+                CHECK(std::min(std::abs(std::abs(c.x) - 5.68f), std::abs(std::abs(c.x) - 6.45f)) <
+                      0.16f);
+            } else if (wing && !b.detail) {
+                if (std::abs(c.x) == doctest::Approx(1.6f)) {
+                    root_top = std::max(root_top, c.z);
+                    root_chord_back = std::min(root_chord_back, c.y);
+                    root_chord_front = std::max(root_chord_front, c.y);
+                } else if (std::abs(c.x) == doctest::Approx(13.5f)) {
+                    tip_top = std::max(tip_top, c.z);
+                }
+            }
+        }
+    }
+    CHECK((right - left) * kMetres == doctest::Approx(11.990f).epsilon(0.01));
+    CHECK((nose - rear) * kMetres == doctest::Approx(9.346f).epsilon(0.01));
+    CHECK(top * kMetres == doctest::Approx(1.900f).epsilon(0.01));
+    CHECK(top - bottom == doctest::Approx(6.8f).epsilon(0.02)); // the oil cooler to the fin top
+    CHECK(2.0f * tailplane * kMetres == doctest::Approx(4.500f).epsilon(0.01));
+    CHECK(right == doctest::Approx(-left));
+    CHECK(model_cells(ModelId::N1K2) == 1);
+    // The cowling's corners are cut off, and it's deeper than it's wide.
+    CHECK(cowl_flat < 0.6f * cowl_half);
+    CHECK(cowl_high - cowl_low > 2.0f * cowl_half);
+    // The wing: 2.700 m of chord at the root (the manual's, on the middle line), rising outward,
+    // and four cannon standing out of it.
+    CHECK((root_chord_front - root_chord_back) * kMetres == doctest::Approx(2.6f).epsilon(0.03));
+    CHECK(tip_top > root_top + 0.6f);
+    CHECK(barrels == 4);
+    CHECK(muzzle > root_chord_front + 0.9f);
+    // Both sides alike: every block has its mirror image.
+    for (const Block& b : m) {
+        const bool mirrored = std::any_of(m.begin(), m.end(), [&](const Block& o) {
+            return o.colour == b.colour && o.detail == b.detail &&
+                   std::all_of(b.corners.begin(), b.corners.end(), [&](const Vec3& c) {
+                       return std::any_of(o.corners.begin(), o.corners.end(), [&](const Vec3& q) {
+                           return std::abs(q.x + c.x) < 0.001f && std::abs(q.y - c.y) < 0.001f &&
+                                  std::abs(q.z - c.z) < 0.001f;
+                       });
+                   });
+        });
+        CHECK(mirrored);
+    }
+    // Hits follow the model.
+    const WingShape& wings = wing_shape(ModelId::N1K2);
+    CHECK(wings.span == doctest::Approx(15.13f));
+    CHECK(wings.back == doctest::Approx(0.43f));
+    CHECK(wings.front == doctest::Approx(7.9f));      // the cannon's muzzles
+    CHECK(wings.engine_out == doctest::Approx(0.0f)); // one engine, in the nose
+    const BodyShape& body = body_shape(ModelId::N1K2);
+    CHECK(body.nose == doctest::Approx(11.79f)); // the spinner
+    CHECK(body.rear == doctest::Approx(-11.79f));
+    CHECK(body.tail_front == doctest::Approx(0.5f));
+    REQUIRE_FALSE(body.engine.empty());
+    REQUIRE_FALSE(body.cockpit.empty());
+}
+
+TEST_CASE("The N1K2-J is dark green over bare metal, a white border on its fuselage discs alone") {
+    constexpr Rgb8 kGreen{70, 77, 68};
+    constexpr Rgb8 kMetal{182, 186, 192};
+    const std::vector<Block> m = airframe_model(ModelId::N1K2);
+    int metal_wing = 0;
+    int spinners = 0;
+    for (const Block& b : m) {
+        const bool wing = b.part == Part::LeftWing || b.part == Part::RightWing;
+        spinners += b.spinner ? 1 : 0;
+        CHECK((!b.spinner || b.colour == kGreen)); // no other colour on the nose
+        if (b.colour == kMetal) {
+            CHECK(b.detail); // the metal is a coat under the green structure, never on top of it
+            metal_wing += wing ? 1 : 0;
+            for (const Vec3& c : b.corners) {
+                CHECK(c.z < 0.95f); // the tailplane's underside is the highest of it
+            }
+        } else if (!b.detail && b.part != Part::Cockpit && b.colour != Rgb8{44, 44, 42}) {
+            CHECK(b.colour == kGreen);
+        }
+    }
+    CHECK(spinners == 1);
+    CHECK(metal_wing == 10); // under all five panels of each wing
+    // The hinomaru (design/planes/n1k2.md): 1.07 m on the wings, top and bottom, with no border;
+    // 0.90 m on the fuselage sides in a 75 mm white one.
+    const insignia::InsigniaSet set = insignia::plain_insignia(ModelId::N1K2);
+    REQUIRE(set.size() == 3u);
+    int bordered = 0;
+    for (const insignia::Insignia& i : set) {
+        CHECK(i.sides == insignia::Sides::Both);
+        float red = 0.0f;
+        float white = 0.0f;
+        for (const insignia::Piece& p : i.mark.pieces) {
+            CHECK((p.colour == insignia::kJpRed || p.colour == insignia::kJpWhite));
+            float& reach = p.colour == insignia::kJpRed ? red : white;
+            for (const insignia::Point& q : p.outline) {
+                reach = std::max(reach, 2.0f * std::hypot(q.a, q.b) * 0.39624f);
+            }
+        }
+        if (i.on == insignia::Surface::Side) {
+            ++bordered;
+            CHECK(red == doctest::Approx(0.90f).epsilon(0.05));
+            CHECK(white == doctest::Approx(1.05f).epsilon(0.05));
+        } else {
+            CHECK(red == doctest::Approx(1.07f).epsilon(0.05));
+            CHECK(white == 0.0f);
+        }
+    }
+    CHECK(bordered == 1);
+    std::vector<Block> laid = m;
+    CHECK(insignia::lay(laid, set) == 0); // every one found its surface
+}
 
 // ==== end of n1k2 ====

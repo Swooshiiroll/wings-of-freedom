@@ -1251,7 +1251,13 @@ InsigniaSet jp_plain(ModelId id) {
     }
     // ---- Kawanishi N1K2-J ----
     case ModelId::N1K2: {
-        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        // The fuselage discs alone with the 75 mm white border; none on the wings, as on both
+        // restored aircraft (design/japan.md).
+        InsigniaSet s;
+        s.push_back(put(hinomaru(2.7f), Surface::WingTop, Sides::Both, 10.5f, 4.1f, -0.09f));
+        s.push_back(put(hinomaru(2.7f), Surface::WingUnder, Sides::Both, 10.5f, 4.1f, -0.62f));
+        s.push_back(
+            put(bordered_hinomaru(2.27f, 2.65f), Surface::Side, Sides::Both, 1.14f, -4.5f, 0.25f));
         return s;
     }
     default:

@@ -1275,9 +1275,187 @@ std::vector<Block> ki84_model() {
 
 // ==== Kawanishi N1K2-J (`n1k2`) ====
 
-// PLACEHOLDER: the A2N3 stands in until this plane's own model is built.
+namespace {
+
+// One end of a stretch of the N1K2-J's cowling, an octagon seen from ahead: `half` wide from `lo`
+// up to `hi`, its corners cut back to `flat` at the `bottom` and the `top`, and bare metal below
+// `cut` (between `bottom` and `lo`).
+struct ShidenRing {
+    float half = 0.0f;
+    float flat = 0.0f;
+    float bottom = 0.0f;
+    float cut = 0.0f;
+    float lo = 0.0f;
+    float hi = 0.0f;
+    float top = 0.0f;
+};
+
+// The cowling from ring a at y0 to ring b at y1, dark green above the cut and bare metal under it.
+// As round_nose(), but taller than it's wide: the middle band is the structure, the corners cut
+// off above and below it are paint.
+void shiden_cowl(std::vector<Block>& m, float y0, const ShidenRing& a, float y1,
+                 const ShidenRing& b) {
+    const auto at_cut = [](const ShidenRing& r) {
+        return r.half - (r.half - r.flat) * (r.lo - r.cut) / (r.lo - r.bottom);
+    };
+    m.push_back(
+        taper_y(y0, a.half, a.lo, a.hi, y1, b.half, b.lo, b.hi, kJpNavyGreen, Part::Engine));
+    m.push_back(paint(bevel(y0, a.half, a.flat, a.hi, a.top, y1, b.half, b.flat, b.hi, b.top,
+                            kJpNavyGreen, Part::Engine)));
+    m.push_back(paint(bevel(y0, at_cut(a), a.half, a.cut, a.lo, y1, at_cut(b), b.half, b.cut, b.lo,
+                            kJpNavyGreen, Part::Engine)));
+    m.push_back(paint(bevel(y0, a.flat, at_cut(a), a.bottom, a.cut, y1, b.flat, at_cut(b), b.bottom,
+                            b.cut, kSilver, Part::Engine)));
+}
+
+// The N1K2-J's bare-metal undersides: a coat under the panels between `stations`, running across
+// their joints and stopping short of the edges and the two ends. plated_panel() leaves a gap in the
+// coat at each joint, which showed as dark green bars across the metal.
+template <std::size_t N>
+void shiden_underside(std::vector<Block>& m, float side, const std::array<WingStation, N>& stations,
+                      Part part) {
+    const auto point = [](const WingStation& s, bool front) {
+        return PlanPoint{s.x, front ? s.front - kUnderInset : s.back + kUnderInset,
+                         s.bottom - kCoat, s.bottom};
+    };
+    for (std::size_t i = 0; i + 1 < N; ++i) {
+        WingStation a = stations[i];
+        WingStation b = stations[i + 1];
+        const float in = kUnderInset / (b.x - a.x);
+        if (i == 0) {
+            a = station_between(stations[i], stations[i + 1], in);
+        }
+        if (i + 2 == N) {
+            b = station_between(stations[i], stations[i + 1], 1.0f - in);
+        }
+        m.push_back(paint(
+            plan_block(side, {{point(a, false), point(b, false), point(b, true), point(a, true)}},
+                       kSilver, part)));
+    }
+}
+
+} // namespace
+
+// The Kawanishi N1K2-J Shiden Kai of 1945, the Navy's land-based interceptor "George 21"
+// (design/planes/n1k2.md), from its reference drawing at 1.3 ft per u: the Homare's oval cowling,
+// deeper than it's wide, behind a pointed spinner, with the oil cooler under it; the glazed hood
+// high on a deep fuselage that tapers all the way to the tail; the low wing, broad at the root,
+// rising 5.4 degrees (as the three-view draws it) to its rounded tips, with four 20 mm cannon
+// standing out of it; the tailplane high on the tail cone, and the early type's broad, round-topped
+// fin with the rudder's foot under the tail. The Navy's dark green over bare metal, which starts
+// low on the body and comes up the tail cone's sides under the tailplane; plain, with no national
+// insignia, and the game's red spinner (dark green in play). 30.3 u across, 23.6 u long, 6.7 u from
+// the belly to the fin top.
 std::vector<Block> n1k2_model() {
-    return a2n3_model();
+    std::vector<Block> m;
+    constexpr Rgb8 kGreen = kJpNavyGreen;
+    constexpr Rgb8 kMetal = kSilver;
+    // The spinner, the engine's dark face, and the cowling from its lip back, an octagon that
+    // squares off into the fuselage.
+    m.push_back(taper_y(10.24f, 0.75f, -0.75f, 0.75f, 11.79f, 0.24f, -0.24f, 0.24f, kSpinnerColour,
+                        Part::Engine));
+    m.push_back(paint(box(-0.92f, 0.92f, 10.17f, 10.24f, -0.85f, 1.05f, kDark, Part::Engine)));
+    constexpr ShidenRing kLip{1.28f, 0.62f, -1.22f, -1.0f, -0.45f, 0.65f, 1.48f};
+    constexpr ShidenRing kLipBack{1.54f, 0.73f, -1.62f, -1.0f, -0.6f, 0.75f, 1.68f};
+    constexpr ShidenRing kCowlMid{1.68f, 0.8f, -1.84f, -1.0f, -0.65f, 0.85f, 2.0f};
+    constexpr ShidenRing kCowlBack{1.69f, 1.69f, -1.87f, -1.3f, -0.9f, 1.2f, 2.12f};
+    shiden_cowl(m, 9.7f, kLipBack, 10.17f, kLip);
+    shiden_cowl(m, 8.0f, kCowlMid, 9.7f, kLipBack);
+    shiden_cowl(m, 6.0f, kCowlBack, 8.0f, kCowlMid);
+    m.push_back(paint(box(-0.5f, 0.5f, 6.2f, 7.87f, -2.02f, -1.84f, kMetal, Part::Engine)));
+    // The fuselage ahead of the cockpit, the cockpit bay (its sill low, under the glass), the body
+    // behind it in two and the tail cone, green above a line low on their sides.
+    constexpr Section kFirewall{1.69f, -1.87f, 2.12f};
+    constexpr Section kDash{1.69f, -1.85f, 2.18f};
+    constexpr Section kSillFront{1.69f, -1.85f, 1.85f};
+    constexpr Section kSillBack{1.65f, -1.77f, 1.95f};
+    constexpr Section kSpine{1.65f, -1.77f, 2.07f};
+    constexpr Section kRearA{1.37f, -1.54f, 2.0f};
+    constexpr Section kRearB{0.95f, -1.12f, 1.8f};
+    constexpr Section kCone{0.43f, -0.7f, 1.62f};
+    constexpr Section kEnd{0.2f, -0.5f, 1.45f};
+    two_colour(m, 0.0f, 4.4f, kDash, -1.26f, 6.0f, kFirewall, -1.3f, kGreen, kMetal,
+               Part::Fuselage);
+    two_colour(m, 0.0f, 0.5f, kSillBack, -1.16f, 4.4f, kSillFront, -1.26f, kGreen, kMetal,
+               Part::Fuselage);
+    two_colour(m, 0.0f, -2.5f, kRearA, -1.08f, 0.5f, kSpine, -1.16f, kGreen, kMetal, Part::Tail);
+    two_colour(m, 0.0f, -6.2f, kRearB, -0.98f, -2.5f, kRearA, -1.08f, kGreen, kMetal, Part::Tail);
+    // The tail cone in three, the metal coming up its sides to the tailplane.
+    constexpr float kRise = -7.3f;
+    constexpr float kRisen = -7.6f;
+    constexpr float kUnderTail = 0.8f;
+    const Section rise = section_at(-9.13f, kCone, -6.2f, kRearB, kRise);
+    const Section risen = section_at(-9.13f, kCone, -6.2f, kRearB, kRisen);
+    two_colour(m, 0.0f, kRise, rise, -0.95f, -6.2f, kRearB, -0.98f, kGreen, kMetal, Part::Tail);
+    two_colour(m, 0.0f, kRisen, risen, kUnderTail, kRise, rise, -0.95f, kGreen, kMetal, Part::Tail);
+    two_colour(m, 0.0f, -9.13f, kCone, kUnderTail, kRisen, risen, kUnderTail, kGreen, kMetal,
+               Part::Tail);
+    // The tail's end all green, the metal's edge a little ahead of the drawn one: from behind and
+    // above, metal here was a stray pale pixel beside the rudder.
+    m.push_back(section_taper(-10.45f, kEnd, -9.13f, kCone, kGreen, Part::Tail));
+    // The windscreen and the sliding hood, their sides leaning in to the roof, the glazing behind
+    // running down onto the spine, and the pilot's head.
+    m.push_back(bevel(3.35f, 0.88f, 0.42f, 1.85f, 2.99f, 4.5f, 0.7f, 0.42f, 1.85f, 2.2f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(1.4f, 0.9f, 0.42f, 1.84f, 2.86f, 3.35f, 0.88f, 0.42f, 1.85f, 3.01f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(-0.44f, 0.2f, 0.12f, 2.02f, 2.12f, 1.4f, 0.85f, 0.42f, 1.84f, 2.84f, kGlass,
+                      Part::Cockpit));
+    m.push_back(box(-0.35f, 0.35f, 2.0f, 2.8f, 1.85f, 2.8f, kLeather, Part::Cockpit));
+    // The fin and rudder in three steps to the round top, and the rudder's foot under the tail.
+    fin_steps(m, 0.2f,
+              {{{{-11.72f, 1.3f}, {-7.5f, 1.72f}, {-8.35f, 3.0f}, {-11.54f, 3.0f}}},
+               {{{-11.55f, 2.9f}, {-8.3f, 2.9f}, {-9.06f, 4.25f}, {-11.2f, 4.25f}}},
+               {{{-11.25f, 4.15f}, {-9.0f, 4.15f}, {-9.75f, 4.82f}, {-10.65f, 4.82f}}},
+               {{{-11.4f, -0.12f}, {-10.25f, -0.52f}, {-10.25f, 1.5f}, {-11.79f, 1.3f}}}},
+              kGreen);
+    // The wing: three panels rising to the tip and thinning outward, and the tip in two; and the
+    // tailplane, the same way.
+    constexpr std::array<WingStation, 6> kWing{{{1.6f, 0.43f, 6.93f, -1.73f, -0.65f},
+                                                {6.0f, 1.19f, 6.49f, -1.09f, -0.35f},
+                                                {10.5f, 1.97f, 6.17f, -0.62f, -0.09f},
+                                                {13.5f, 2.49f, 5.97f, -0.23f, 0.1f},
+                                                {14.55f, 3.1f, 5.48f, -0.14f, 0.13f},
+                                                {15.13f, 3.95f, 4.87f, -0.04f, 0.08f}}};
+    constexpr std::array<WingStation, 4> kTailplane{{{0.3f, -11.02f, -7.38f, 0.79f, 1.24f},
+                                                     {2.7f, -10.8f, -8.18f, 0.85f, 1.16f},
+                                                     {4.8f, -10.58f, -8.87f, 0.91f, 1.1f},
+                                                     {5.68f, -10.2f, -9.65f, 0.95f, 1.05f}}};
+    constexpr WingStation kTailTip{4.5f, -10.61f, -8.76f, 0.91f, 1.1f};
+    for (const float side : {-1.0f, 1.0f}) {
+        const Part wing = wing_part(side);
+        for (std::size_t i = 0; i + 1 < kWing.size(); ++i) {
+            m.push_back(plain_panel(side, kWing[i], kWing[i + 1], kGreen, wing));
+        }
+        shiden_underside(m, side, kWing, wing);
+        // The tailplane's tip starts inside its outer panel, so on its own it shows at every
+        // heading.
+        m.push_back(plain_panel(side, kTailplane[0], kTailplane[1], kGreen, Part::Tail));
+        m.push_back(plain_panel(side, kTailplane[1], kTailplane[2], kGreen, Part::Tail));
+        m.push_back(plain_panel(side, kTailTip, kTailplane[3], kGreen, Part::Tail));
+        shiden_underside(m, side, kTailplane, Part::Tail);
+        // The cannon barrels, gun metal, 0.3 u square (as the Hurricane IIc's), the outer one
+        // higher with the wing's rise. The wing's, and gone with it.
+        for (const auto& [x, z] :
+             {std::array<float, 2>{5.68f, -0.78f}, std::array<float, 2>{6.45f, -0.7f}}) {
+            m.push_back(side_box(side, x - 0.15f, x + 0.15f, 6.3f, 7.9f, z - 0.15f, z + 0.15f,
+                                 kDark, wing));
+        }
+        // The long fillet behind the wing's root, and the exhausts down the cowling's side.
+        const auto fillet = [side](float bottom, float top, Rgb8 colour) {
+            return plan_block(side,
+                              {{{1.3f, -2.6f, bottom, top},
+                                {1.4f, -2.6f, bottom, top},
+                                {2.42f, 0.6f, bottom, top},
+                                {1.3f, 0.6f, bottom, top}}},
+                              colour, Part::Fuselage);
+        };
+        m.push_back(fillet(-1.7f, -1.15f, kGreen));
+        m.push_back(paint(fillet(-1.7f - kCoat, -1.7f, kMetal)));
+        m.push_back(
+            paint(side_box(side, 1.4f, 1.82f, 7.2f, 7.65f, -0.55f, 1.1f, kDark, Part::Engine)));
+    }
+    return m;
 }
 
 // ==== end of n1k2 ====

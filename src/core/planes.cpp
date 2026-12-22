@@ -1726,9 +1726,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      36100.0f},
-    // Kawanishi N1K2-J, Japanese Navy land-based fighter, 1945 (design/planes/n1k2.md): four 20 mm
-    // Type
-    // 99 Mark 2 in the wings. Its speed and climb are its handling manual's approximate values.
+    // Kawanishi N1K2-J Shiden Kai, Japanese Navy land-based interceptor, 1945
+    // (design/planes/n1k2.md): its handling manual's approximate top speed at 19,700 ft (330 knots)
+    // and climb to 9,800 ft in 2 min 50 s; the stall and turn are (est.), from the N1K1-J's stall
+    // and a turn sum. Four belt-fed 20 mm Type 99 Mark 2 in the wings, 200 rounds the inner and 250
+    // the outer.
     {"n1k2",
      "Kawanishi N1K2-J Shiden Kai",
      Nation::Japan,
