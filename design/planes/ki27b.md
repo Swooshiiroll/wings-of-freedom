@@ -3,14 +3,19 @@
 Researched 2026-12-22 by the `wof-plane` research dispatch. There is **no GitHub issue for it yet**.
 **Proposed as step 4 of a Japanese line,** beside the P-40B, Bf 109E-3 and Hurricane I.
 
-**Everything here is proposed.** A contributor chose the line; the repo's owner has confirmed none of
-it, and the contributor hasn't seen these figures yet. Nothing is built. **(est.)** marks an estimate.
+**Approved by the contributor's reviewer, 2026-12-22; the owner's confirmation pending.** That covers
+the variant, the reference drawing, the paint and the stats below, as `design/japan.md` settles them.
+**The upgrades are a direction only** and aren't built. **(est.)** marks an estimate.
+
+**Built so far** (2026-12-22): the model, the stats and the insignia. It flies only with
+`--plane ki27b`. Japan's fighter line is still empty, so Japan can't be chosen, isn't in the hangar and
+is never the enemy.
 
 ## The variant
 
 - **The type:** a single-seat low-wing monoplane with a nine-cylinder radial, fixed gear in spats and
   a closed canopy [A][C]. First flown 15 October 1936, adopted in December 1937 [B][C].
-- **The one proposed: the Ki-27b (Ki-27 Otsu), year 1939,** when it went into production [C];
+- **The one built: the Ki-27b (Ki-27 Otsu), year 1939,** when it went into production [C];
   it was in service from March 1939 [G]. 1,492 were built [A].
 
 | | Behind the sliding hood | Under the wing | Built |
@@ -59,7 +64,7 @@ Why the Ki-27b:
 | Japanese Army trial, 1937 | 468 km/h at 4,000 m [F] | | the second prototype |
 | **Soviet trial, 1939-40** | **444 km/h (276 mph)** [D] | 395 km/h (245 mph) [D] | a captured Ki-27a, worn and repaired, with a lighter I-16 propeller and the ring oil cooler taken out |
 
-No American (TAIC) figure was found. The Japanese figure is proposed: it is the service aircraft on
+No American (TAIC) figure was found. The Japanese figure is the one used: it is the service aircraft on
 its own propeller, and the Army's trial agrees with it to 2 km/h.
 
 **The turn: two trials, two kinds of turn.**
@@ -79,12 +84,12 @@ its own propeller, and the Army's trial agrees with it to 2 km/h.
   or 1.1 to 1.2 times the sum, and the same step on 10.7 is 12 to 13 s. The P-40B doesn't follow it:
   18.3 by the sum, 18 in the game.
 
-## Proposed game values
+## Game values (built; the owner's confirmation pending)
 
-For `core/planes.cpp`, at the scale in `design/planes.md` (speed 0.641 u/s per mph, turn × 4.44, climb
+In `core/planes.cpp`, at the scale in `design/planes.md` (speed 0.641 u/s per mph, turn × 4.44, climb
 0.00636 u/s per ft/min, tank 266.67 s per hour). The second column is empty: it's a new plane.
 
-| Field | Before | Researched | Proposed | Game value from the scale |
+| Field | Before | Researched | Built | Game value from the scale |
 |---|---|---|---|---|
 | id, name | | | `ki27b`, "Nakajima Ki-27b" | |
 | nation, role, year | | in production from 1939 [C][G] | Japan, Fighter, **1939** | |
@@ -98,7 +103,7 @@ For `core/planes.cpp`, at the scale in `design/planes.md` (speed 0.641 u/s per m
 | guns | | 2 × 7.7 mm, 500 rounds each [A][B] | 2 × Rifle, **850** rpm, **500** rounds, side **-0.95** and **+0.95** (est.), Fixed, 1 barrel | 28 rounds a second |
 | `bomb_lb`, `bombs` | | 4 × 25 kg racks [A][C] | **0, 0**, the bombs as the upgrade | |
 | HP | | | engine 40, each wing 40, fuselage 60, tail 30 (as the other fighters) | |
-| `model` | | | a new `ModelId` | |
+| `model` | | | `ModelId::Ki27` | |
 | `cruise_mph`, `raid_top_ft` | | | 0, 0 (bombers only) | |
 | `size` | | span 11.31 m | **1.0** (28.54 u across, the P-36A's 28.7) | |
 | `ceiling_ft` | | 32,940 measured [D]; 40,190 [I][J][N] | **32,900** | 658 u |
@@ -138,13 +143,13 @@ For `core/planes.cpp`, at the scale in `design/planes.md` (speed 0.641 u/s per m
 - **In play** it's a turn fighter that can't run or chase, and must hold its aim for a long time. On
   speed and guns it is nearer a step 3 plane.
 
-## Colours (proposed)
+## Colours (built; the owner's confirmation pending)
 
 Plain, as every fighter (#289): no unit colours, no numbers, no white tail band.
 
 | Where | Colour | RGB | Basis |
 |---|---|---|---|
-| Whole airframe: wings, fuselage, cowling, tail, spats | Army grey-green (*hairyokushoku*, Army colour 1), one colour above and below | {195, 205, 193} | below |
+| Whole airframe: wings, fuselage, cowling, tail, spats | Army grey-green (*hairyokushoku*, Army colour 1), one colour above and below | {177, 196, 177}, `kJpArmyGreyGreen` | below |
 | Hub | bare metal | {182, 186, 192} | photos; the game's `kSilver` |
 | Tyres, engine face, exhausts, gun sight, tail skid | dark | `kDark` | photos |
 | Canopy | glass | `kGlass` | |
@@ -152,20 +157,24 @@ Plain, as every fighter (#289): no unit colours, no numbers, no white tail band.
 - **That it was grey-green is solid.** Army documents say the type was factory-painted in colour 1 [Q],
   and a study of Nomonhan markings has all its Ki-27s "pale light gray with a faint greenish tint",
   taken for white at a distance [O]. Not bare metal.
-- **The shade is disputed.** Two measured candidates:
+- **The shade is disputed.** The review chose **{177, 196, 177} for every Army plane of the line**: a
+  published rendering of the Army's colour standard, and clearly not silver on screen
+  (`design/japan.md`, Paint and insignia). This spec first proposed {195, 205, 193}, converted from the
+  same chip: numerically a little nearer, but close to white and to silver in play. The two measured
+  candidates behind it:
 
 | | Munsell | RGB (converted here) | For | Against |
 |---|---|---|---|---|
-| **The Army's colour standard (proposed)** | 10GY 8/1 to 8/2 [R] | {195, 205, 193} | matches well-kept paint on an Army camera [R], the "almost white" of the witnesses [O], and the photos below | not measured on a Ki-27 |
+| **The Army's colour standard (the one used)** | 10GY 8/1 to 8/2 [R] | {195, 205, 193}; built as {177, 196, 177} | matches well-kept paint on an Army camera [R], the "almost white" of the witnesses [O], and the photos below | not measured on a Ki-27 |
 | The Tachiarai survivor | 2.5GY 6.8/1.3 [Q] | {170, 171, 157} | the only sample from a Ki-27 | it lay in Hakata Bay from 1945 to 1996 [B]; old samples darken and yellow [S] |
 
 - **A rough check on the photos:** beside the white tail band the paint reflects about 0.65 to 0.8
-  times as much as the white. The standard's colour fits that; the survivor's is too dark. Period
-  film makes this soft.
+  times as much as the white. The standard's colour fits that; the survivor's is too dark. The shade
+  as built is between them. Period film makes this soft.
 - **The cowling** was the airframe's colour (the Nomonhan photo). The dark or red ones were unit or
   leader's marks. No black panel ahead of the windscreen shows in any photo.
 - **The propeller** is bare metal in front, dark behind in some photos.
-- The other Army planes of the line should share whichever grey-green is chosen.
+- **The owner's eye is wanted** on the shade, on this model (`design/japan.md`).
 
 ### National insignia and hub (#294)
 
@@ -184,18 +193,18 @@ The hinomaru: a plain red disc with **no white border**, in **four places, all o
 - **Yellow bands on the wing's leading edge** are in none of the photos. They're a later recognition
   mark and don't apply to 1939.
 - **The red:** the Army's own hinomaru red was a separate chip, 5-2, about {187, 76, 64} [P]. It's
-  slightly lighter and more orange than the Navy's 5-1, the game's `kJpRed` {172, 58, 59}. Proposed:
-  one red for the whole nation, `kJpRed`, unless the owner wants the Army's own.
+  slightly lighter and more orange than the Navy's 5-1, the game's `kJpRed` {172, 58, 59}. The whole
+  nation has one red, `kJpRed` (`design/japan.md`).
 - **The hub** is bare metal: the plane has no spinner.
 
-## Upgrades (proposals, not built)
+## Upgrades (the direction, not built)
 
 R is a real fit of the type or a close variant, F a field mod (`aircraft_tree.md`). The bomb sight, fire
 suppression and ammo boxes are the same on every plane.
 
 | Row | Name (as in the hangar) | R/F | Source or reasoning |
 |---|---|---|---|
-| Guns | **12.7 MM HO-103 FOR ONE 7.7** | R | "Later models" had one of each [A][J]. `Calibre::Heavy` fits. Free-firing 900 rpm (983 in the source it cites), **400 synchronised** [V]; that last figure is disputed there. Rounds not found: 250 (est.) |
+| Guns | **12.7 MM HO-103 FOR ONE 7.7** | R | "Later models" had one of each [A][J]. `Calibre::Heavy` fits. **675 rpm synchronised (est.)**, the whole line's figure (`design/japan.md`, Guns), and 250 rounds (est.). Published: 900 free-firing and 400 synchronised [V], which that page itself disputes |
 | Engine | **980 HP HA-25 (KI-43)** | F | No stronger engine was fitted to the type. This is the Ki-43-I's [W]. *Alternative (R):* the lightened Ki-27 Kai of 1940, two built, only 295 mph [A][C] |
 | Fuel | **2 x 130 L DROP TANKS** | R | Its own [A][C][D]; about 80% more fuel, against the game's +40-50% |
 | Armour | **SEAT ARMOUR PLATE** | F | None fitted to the type |
@@ -211,10 +220,13 @@ The tanks and the bombs used the same racks. The game lets both be fitted, as on
 
 - **Traced from** one three-view on Wikimedia Commons [T], upright and straight on in all three views,
   at exactly 1.3 ft per u, `scale 26`, `half 15` (so `--views-scale 26 --views-half 15`).
-- **Size:** span 28.54 u, length 19.00 u, 8.16 u from the wheels to the mast top, level. The planned
-  wing blocks come to 18.60 m² against the published 18.56.
+- **Size:** span 28.54 u, length 19.00 u from the hub to the rudder, 8.16 u from the wheels to the mast
+  top, level. The planned wing blocks come to 18.60 m² against the published 18.56.
 - **One thing changed:** the source draws the Ki-27a's plain fairing behind the hood. The drawing makes
   it glass, from the photos and both cutaways.
+- **One correction from the review:** the tailplane starts at x 0.10, not 0.30. The tail cone is only
+  0.10 u half wide at its end, so the first plan left a slit of up to 0.2 u each side. The source closes
+  it.
 - **Origin:** x 0 on the centreline, y 0 at the middle of the length, z 0 on the thrust line.
 
 | View | How far to trust it |
@@ -229,6 +241,32 @@ The tanks and the bombs used the same racks. The game lets both be fitted, as on
 - **The gear is Part Fuselage,** as the Ju 87D's and He 51B's, so it stays when a wing goes.
 - **Left out:** the aerial mast and wire, the pitot, the flare tubes and the propeller's blades.
 
+## The model as built
+
+`ki27b_model()` in `core/models_jp.inc`, from the approved block list.
+
+| | Real | Built |
+|---|---|---|
+| Span | 11.31 m (37.1 ft) | 28.50 u (37.05 ft): -0.1% |
+| Length | 7.53 m (24.7 ft) | 19.00 u (24.70 ft) from the hub to the rudder; the skid reaches 0.15 u further, +0.8% |
+| Height, level | 3.25 m (10.66 ft), to the mast top | 8.06 u (10.48 ft) to the fin top, without the mast: -1.7% |
+
+- **47 blocks,** one sprite cell. The outlines agree with the reference in all three views.
+- **One change from the approved plan:** the hub's tip is 0.28 u half wide, not 0.14. With the finer tip
+  the hub vanished from the sprite at headings 90 and 270; at 0.28 it shows at every heading, pitch and
+  bank tried. The source's hub is that wide to about y 9.2 and narrows only at its very tip.
+- **The tips and the last wing stations** are a little thicker than the real wing, so they don't vanish
+  edge-on.
+- **Hit zones** (they follow the blocks): the wings reach 14.25 u a side, from y 0.84 to 6.22; the body
+  runs from y -9.65 (the skid) to 9.50, its tail from -1.09 back.
+- **`size` 1.0 and the guns at ±0.95 u** fit the model: it is within 1% of the P-36A in span, and the
+  guns are inside the cowling's opening.
+- **The national insignia:** four plain hinomaru of 2.4 u, on the top and underside of each wing. None on
+  the fuselage.
+- **The propeller:** two blades (`core/wreck.hpp`). The hub is bare metal.
+- **The engine sound is provisional:** its row in `core/engine_sound.cpp` borrows the Mercury's family,
+  at 2,600 rpm. `wof-sound` has still to settle it.
+
 ## What the game can't show
 
 - **Weak in a dive.** Captured pilots said they kept steep dives short because the wings vibrated and
@@ -240,21 +278,30 @@ The tanks and the bombs used the same racks. The game lets both be fitted, as on
 
 ## Open questions
 
-1. **The plane:** is the Ki-27b right for step 4, given its speed and guns, and should it have an issue?
-2. **The turn:** 12 s (proposed, the trial's usual figure) or 11 s (its best).
-3. **The top speed:** 292 mph (proposed) or the 276 measured on the captured one.
-4. **Climb:** 3,300 (est.) or 3,050, the published mean.
-5. **Stall:** 65 mph (est.), flaps counted.
-6. **Ceiling:** 32,900 ft measured (proposed) or the 40,200 often printed.
-7. **Bombs:** none as built and the racks as the upgrade (proposed, as its opponents), or 4 × 25 kg from
-   the start, as the A2N3 has its own. Then the bombs row would show as Factory.
-8. **The grey-green:** the Army standard's pale {195, 205, 193} (proposed) or the survivor's
-   {170, 171, 157}. It should be the same on every Army plane of the line.
-9. **The red:** `kJpRed` for the whole nation (proposed) or a separate Army red.
-10. **The white tail band:** left off as a combat-zone mark (proposed).
-11. **The engine upgrade:** the Ki-43's engine (F, proposed) or the Ki-27 Kai (R, hardly faster).
-12. **The Ho-103's synchronised rate and rounds,** to be the same across the line.
-13. **The guns' place,** ±0.95 u (est.).
+**Settled by the contributor's reviewer, 2026-12-22** (`design/japan.md`, Ki-27b); the owner's
+confirmation is pending on each:
+
+| Question | Settled as |
+|---|---|
+| The plane | right for step 4, and weak in guns |
+| Turn | 12 s, the trial's usual figure |
+| Top speed | 292 mph, the service figure, not the captured one's 276 |
+| Climb | 3,300 ft/min (est.) |
+| Stall | 65 mph (est.), flaps counted |
+| Ceiling | 32,900 ft, measured |
+| Bombs | the upgrade, none from the start |
+| Grey-green | {177, 196, 177}, on every Army plane of the line |
+| Red | `kJpRed` for the whole nation |
+| White tail band | off |
+| Engine upgrade | the Ki-43's Ha-25 (F) |
+| The Ho-103 | 675 rpm synchronised, 250 rounds (est.) |
+| The guns' place | ±0.95 u (est.) |
+
+**Still open:**
+
+1. **The grey-green, by eye,** on this model: the owner's.
+2. **An issue** for the plane.
+3. **The engine sound:** a provisional row for now (`wof-sound`).
 
 ## Sources
 

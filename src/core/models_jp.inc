@@ -239,9 +239,97 @@ std::vector<Block> a5m4_model() {
 
 // ==== Nakajima Ki-27b (`ki27b`) ====
 
-// PLACEHOLDER: the A2N3 stands in until this plane's own model is built.
+// The Nakajima Ki-27b of 1939, the Army's Type 97 fighter, Otsu (design/planes/ki27b.md), from its
+// reference drawing at 1.3 ft per u: a nine-cylinder radial in a round cowling behind a bare hub, a
+// slim body, the canopy glass to its point for an all-round view, a low wing with a straight
+// leading edge, a trailing edge swept forward to round tips and 7 degrees of dihedral, and the
+// fixed gear in big round spats. The Army's grey-green all over; its hinomaru are core/insignia's.
+// 28.5 u across, 19.0 u long, 8.1 u from the wheels to the fin top.
 std::vector<Block> ki27b_model() {
-    return a2n3_model();
+    std::vector<Block> m;
+    constexpr Rgb8 kBody = kJpArmyGreyGreen;
+    // The hub, blunt as traced but for its very tip (a finer one vanishes from the sprite seen from
+    // the side), the engine's face, the cowling and its rounded lip.
+    m.push_back(taper_y(8.54f, 0.3f, -0.3f, 0.3f, 9.5f, 0.28f, -0.28f, 0.28f, kSpinnerColour,
+                        Part::Engine));
+    m.push_back(box(-0.99f, 0.99f, 8.45f, 8.62f, -0.99f, 0.99f, kEngineFace, Part::Engine));
+    round_nose(m, 8.04f, 1.61f, 8.54f, 1.36f, 0.0f, kBody);
+    round_nose(m, 6.99f, 1.61f, 8.04f, 1.61f, 0.0f, kBody);
+    // The body: the bay behind the cowling, to the windscreen, under the canopy, the rear body and
+    // the tail cone.
+    constexpr Section kCowlBack{1.52f, -1.61f, 1.6f};   // y 6.99
+    constexpr Section kWingFront{1.2f, -1.6f, 1.59f};   // y 5.58
+    constexpr Section kScreen{1.1f, -1.56f, 1.36f};     // y 4.0
+    constexpr Section kSeat{1.1f, -1.56f, 1.3f};        // y 4.0, under the canopy
+    constexpr Section kGlassEnd{0.94f, -1.33f, 1.36f};  // y -1.09
+    constexpr Section kRearFront{0.94f, -1.33f, 1.37f}; // y -1.09
+    constexpr Section kFinFront{0.58f, -0.91f, 0.97f};  // y -5.06
+    constexpr Section kConeEnd{0.1f, -0.25f, 0.83f};    // y -9.35
+    m.push_back(section_taper(5.58f, kWingFront, 6.99f, kCowlBack, kBody, Part::Fuselage));
+    m.push_back(section_taper(4.0f, kScreen, 5.58f, kWingFront, kBody, Part::Fuselage));
+    m.push_back(section_taper(-1.09f, kGlassEnd, 4.0f, kSeat, kBody, Part::Fuselage));
+    m.push_back(section_taper(-5.06f, kFinFront, -1.09f, kRearFront, kBody, Part::Tail));
+    m.push_back(section_taper(-9.35f, kConeEnd, -5.06f, kFinFront, kBody, Part::Tail));
+    // The canopy, all glass: the windscreen, the sliding hood, and the glazing behind it to its
+    // point. The telescopic sight through the windscreen.
+    m.push_back(
+        taper_y(4.36f, 0.55f, 1.3f, 2.33f, 5.05f, 0.45f, 1.4f, 1.6f, kGlass, Part::Cockpit));
+    m.push_back(
+        taper_y(2.43f, 0.55f, 1.28f, 2.29f, 4.36f, 0.55f, 1.28f, 2.35f, kGlass, Part::Cockpit));
+    m.push_back(
+        taper_y(-1.05f, 0.1f, 1.32f, 1.42f, 2.43f, 0.55f, 1.3f, 2.29f, kGlass, Part::Cockpit));
+    m.push_back(paint(box(-0.1f, 0.1f, 4.65f, 5.5f, 1.72f, 1.92f, kDark, Part::Fuselage)));
+    // The fin, the round rudder in two pieces, and the tail skid.
+    m.push_back(profile(0.2f, {{{-8.1f, 0.83f}, {-5.35f, 0.97f}, {-7.36f, 3.33f}, {-8.1f, 3.78f}}},
+                        kBody, Part::Tail));
+    m.push_back(profile(0.19f, {{{-9.33f, 2.3f}, {-8.1f, 2.3f}, {-8.1f, 3.78f}, {-8.8f, 3.42f}}},
+                        kBody, Part::Tail));
+    m.push_back(profile(0.19f, {{{-9.5f, 0.83f}, {-8.1f, 0.83f}, {-8.1f, 2.3f}, {-9.33f, 2.3f}}},
+                        kBody, Part::Tail));
+    m.push_back(lean(0.0f, -8.75f, -0.4f, 0.0f, -9.55f, -0.62f, 0.1f, 0.1f, kDark, Part::Tail));
+    // The wing's stations, at its real thickness but for the last two, a little thicker so the tips
+    // don't vanish edge-on; the tailplane's.
+    constexpr std::array<WingStation, 5> kWing{{{1.0f, 0.84f, 6.22f, -1.47f, -0.65f},
+                                                {7.0f, 1.9f, 6.2f, -0.6f, -0.05f},
+                                                {12.0f, 2.8f, 6.17f, 0.11f, 0.47f},
+                                                {13.4f, 3.47f, 6.05f, 0.29f, 0.59f},
+                                                {14.25f, 4.65f, 5.35f, 0.43f, 0.63f}}};
+    constexpr std::array<WingStation, 3> kTailplane{{{0.1f, -9.41f, -7.04f, -0.12f, 0.12f},
+                                                     {3.6f, -9.13f, -7.4f, -0.12f, 0.12f},
+                                                     {4.98f, -8.55f, -8.05f, -0.12f, 0.12f}}};
+    for (const float side : {-1.0f, 1.0f}) {
+        for (std::size_t i = 0; i + 1 < kWing.size(); ++i) {
+            m.push_back(plain_panel(side, kWing[i], kWing[i + 1], kBody, wing_part(side)));
+        }
+        for (std::size_t i = 0; i + 1 < kTailplane.size(); ++i) {
+            m.push_back(plain_panel(side, kTailplane[i], kTailplane[i + 1], kBody, Part::Tail));
+        }
+        // The fillet behind the wing root, and the exhaust under the body.
+        m.push_back(plan_block(side,
+                               {{{0.9f, -1.09f, -1.42f, -0.95f},
+                                 {1.35f, 0.1f, -1.42f, -0.95f},
+                                 {1.92f, 1.0f, -1.42f, -0.95f},
+                                 {0.9f, 1.0f, -1.42f, -0.95f}}},
+                               kBody, Part::Fuselage));
+        m.push_back(paint(
+            side_box(side, 0.75f, 1.05f, 6.35f, 6.85f, -1.78f, -1.35f, kDark, Part::Fuselage)));
+        // The fixed gear: the leg from its fairing under the wing, the spat round the wheel in two
+        // pieces, and the wheel under it.
+        const auto gear = [&](float in, float out, const Profile& yz, Rgb8 colour) {
+            m.push_back(side_blade(side * in, side * out, yz, colour, Part::Fuselage));
+        };
+        gear(3.42f, 4.08f, {{{4.7f, -0.85f}, {5.35f, -1.5f}, {6.05f, -1.5f}, {6.02f, -0.85f}}},
+             kBody);
+        m.push_back(
+            side_box(side, 3.59f, 3.91f, 5.35f, 6.1f, -2.45f, -1.5f, kBody, Part::Fuselage));
+        gear(3.44f, 4.06f, {{{4.65f, -3.25f}, {6.97f, -3.25f}, {6.25f, -2.45f}, {5.3f, -2.45f}}},
+             kBody);
+        gear(3.44f, 4.06f, {{{5.3f, -3.85f}, {6.8f, -3.93f}, {6.97f, -3.25f}, {4.65f, -3.25f}}},
+             kBody);
+        gear(3.62f, 3.86f, {{{5.72f, -4.28f}, {6.35f, -4.28f}, {6.65f, -3.85f}, {5.42f, -3.85f}}},
+             kDark);
+    }
+    return m;
 }
 
 // ==== end of ki27b ====

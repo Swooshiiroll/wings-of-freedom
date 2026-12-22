@@ -1176,8 +1176,11 @@ InsigniaSet jp_plain(ModelId id) {
     }
     // ---- Nakajima Ki-27b ----
     case ModelId::Ki27: {
-        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
-        s.pop_back();                // none on the fuselage
+        // 1939: four plain hinomaru, all on the wing, 0.95 m: the tops measured on a photo from
+        // above, the undersides the same (est.). The Army had none on the fuselage yet.
+        InsigniaSet s;
+        s.push_back(put(hinomaru(2.4f), Surface::WingTop, Sides::Both, 11.2f, 4.4f, 0.41f));
+        s.push_back(put(hinomaru(2.4f), Surface::WingUnder, Sides::Both, 11.2f, 4.4f, 0.0f));
         return s;
     }
     // ---- Mitsubishi A6M2 Zero ----

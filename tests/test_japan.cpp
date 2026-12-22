@@ -5,6 +5,7 @@
 #include "core/hitbox.hpp"
 #include "core/insignia.hpp"
 #include "core/planes.hpp"
+#include "core/raster.hpp"
 
 #include <doctest/doctest.h>
 
@@ -266,7 +267,193 @@ TEST_CASE("The A5M4 wears six plain hinomaru: 0.89 m on and under the wings, 0.7
 
 // ==== Nakajima Ki-27b (`ki27b`) ====
 
-// PLACEHOLDER
+TEST_CASE(
+    "The Ki-27b is its real size, with fixed spatted gear and glass to the canopy's point, in "
+    "the Army's grey-green") {
+    // design/planes/ki27b.md: 11.31 m (37 ft 1 1/4 in) across, 7.53 m (24 ft 8 1/2 in) long and
+    // 3.25 m (10 ft 8 in) high with its mast, which the model leaves off, at 1.3 ft per u.
+    const std::vector<Block> m = airframe_model(ModelId::Ki27);
+    constexpr Rgb8 kGreyGreen{177, 196, 177};
+    float span = 0.0f;
+    float nose = -100.0f;
+    float tail = 100.0f;
+    float top = -100.0f;
+    float bottom = 100.0f;
+    float wheels = 0.0f; // the lowest point's distance out, and its part
+    Part lowest = Part::Tail;
+    float glass_back = 0.0f; // the canopy's ends
+    float glass_front = 0.0f;
+    float root_front = 0.0f; // the right wing's leading edge at the body and near the tip
+    float tip_front = 0.0f;
+    float root_top = -100.0f; // its top there
+    float tip_top = -100.0f;
+    float root_chord = 0.0f;
+    int left = 0;
+    int right = 0;
+    for (const Block& b : m) {
+        left += b.part == Part::LeftWing ? 1 : 0;
+        right += b.part == Part::RightWing ? 1 : 0;
+        if (!b.detail && b.colour == kCanopyGlassColour) {
+            CHECK(b.part == Part::Cockpit);
+        }
+        // One colour above and below: a wing or tail block is the grey-green, but the dark skid.
+        if (!b.detail &&
+            (b.part == Part::LeftWing || b.part == Part::RightWing || b.part == Part::Tail)) {
+            CHECK(b.colour == kGreyGreen);
+        }
+        float back_at_root = 100.0f;
+        for (const Vec3& c : b.corners) {
+            span = std::max(span, std::abs(c.x));
+            nose = std::max(nose, c.y);
+            tail = std::min(tail, c.y);
+            top = std::max(top, c.z);
+            if (c.z < bottom) {
+                bottom = c.z;
+                wheels = std::abs(c.x);
+                lowest = b.part;
+            }
+            if (b.part == Part::Cockpit) {
+                glass_back = std::min(glass_back, c.y);
+                glass_front = std::max(glass_front, c.y);
+            }
+            if (b.part == Part::RightWing && std::abs(c.x - 1.0f) < 0.01f) {
+                root_front = std::max(root_front, c.y);
+                root_top = std::max(root_top, c.z);
+                back_at_root = std::min(back_at_root, c.y);
+                root_chord = root_front - back_at_root;
+            }
+            if (b.part == Part::RightWing && std::abs(c.x - 12.0f) < 0.01f) {
+                tip_front = std::max(tip_front, c.y);
+                tip_top = std::max(tip_top, c.z);
+            }
+        }
+    }
+    CHECK(span * 2.0f * 1.3f == doctest::Approx(37.1f).epsilon(0.01));
+    CHECK((nose - tail) * 1.3f == doctest::Approx(24.7f).epsilon(0.01));
+    CHECK((top - bottom) * 1.3f == doctest::Approx(10.66f).epsilon(0.02));
+    CHECK(model_cells(ModelId::Ki27) == 1);
+    CHECK(left == right);
+    CHECK(left == 4);
+    // The wheels hang well out under the wings, far below the body.
+    CHECK(bottom == doctest::Approx(-4.28f));
+    CHECK(wheels > 3.0f);
+    CHECK(lowest == Part::Fuselage); // the gear stays when a wing goes
+    // The canopy's glass runs back behind the wing: the Ki-27b's all-round view (the Ki-27a's ended
+    // in metal behind the hood).
+    CHECK(glass_front > 5.0f);
+    CHECK(glass_back < -1.0f);
+    // The leading edge is straight across; the tips are raised.
+    CHECK(tip_front == doctest::Approx(root_front).epsilon(0.01));
+    CHECK(root_chord > 5.0f);
+    CHECK(tip_top > root_top + 1.0f);
+}
+
+TEST_CASE("The Ki-27b is the same left and right") {
+    const std::vector<Block> m = airframe_model(ModelId::Ki27);
+    const auto has = [&](const Vec3& at, Rgb8 colour) {
+        return std::any_of(m.begin(), m.end(), [&](const Block& b) {
+            return b.colour == colour &&
+                   std::any_of(b.corners.begin(), b.corners.end(), [&](const Vec3& c) {
+                       return std::abs(c.x + at.x) < 0.001f && std::abs(c.y - at.y) < 0.001f &&
+                              std::abs(c.z - at.z) < 0.001f;
+                   });
+        });
+    };
+    for (const Block& b : m) {
+        for (const Vec3& c : b.corners) {
+            CAPTURE(c.x);
+            CAPTURE(c.y);
+            CAPTURE(c.z);
+            CHECK(has(c, b.colour));
+        }
+    }
+}
+
+TEST_CASE("The Ki-27b's tailplane meets its thin tail cone: no gap at the root") {
+    const std::vector<Block> m = airframe_model(ModelId::Ki27);
+    float root = 100.0f;
+    for (const Block& b : m) {
+        if (b.part != Part::Tail || b.detail) {
+            continue;
+        }
+        float out = 0.0f;
+        float in = 100.0f;
+        for (const Vec3& c : b.corners) {
+            out = std::max(out, c.x);
+            in = std::min(in, c.x);
+        }
+        if (out > 3.0f) {
+            root = std::min(root, in);
+        }
+    }
+    CHECK(root <= 0.1f + 0.001f); // the cone is 0.1 u half wide at its end
+}
+
+TEST_CASE("The Ki-27b's small bare hub shows at every heading, pitch and bank") {
+    std::vector<Block> hub;
+    for (const Block& b : airframe_model(ModelId::Ki27)) {
+        if (b.spinner) {
+            CHECK(b.colour == Rgb8{182, 186, 192}); // bare metal: it has no spinner
+            hub.push_back(b);
+        }
+    }
+    REQUIRE(hub.size() == 1);
+    for (int h = 0; h < 32; ++h) {
+        for (const float pitch : {-40.0f, 0.0f, 40.0f}) {
+            for (const float bank : {-60.0f, -30.0f, 0.0f, 30.0f, 60.0f}) {
+                CAPTURE(h);
+                CAPTURE(pitch);
+                CAPTURE(bank);
+                const Sprite s = render_model(
+                    hub, Pose{static_cast<float>(h) * 11.25f, pitch, bank}, 48, 48, 24.0f, 24.0f);
+                CHECK(std::any_of(s.block.begin(), s.block.end(),
+                                  [](auto block) { return block >= 0; }));
+            }
+        }
+    }
+}
+
+TEST_CASE("The Ki-27b wears four plain hinomaru, all on its wing") {
+    const insignia::InsigniaSet set = insignia::plain_insignia(ModelId::Ki27);
+    REQUIRE(set.size() == 2);
+    for (const insignia::Insignia& i : set) {
+        CHECK((i.on == insignia::Surface::WingTop || i.on == insignia::Surface::WingUnder));
+        CHECK(i.sides == insignia::Sides::Both);
+        REQUIRE(i.mark.pieces.size() == 1); // no white border
+        CHECK(i.mark.pieces[0].colour == insignia::kJpRed);
+        float r = 0.0f;
+        for (const insignia::Point& p : i.mark.pieces[0].outline) {
+            r = std::max(r, std::hypot(p.a, p.b));
+        }
+        CHECK(r * 2.0f == doctest::Approx(2.4f).epsilon(0.05)); // 0.95 m
+    }
+    // Every one of them found the wing, and none reaches the body, the tail or past the tip.
+    std::vector<Block> m = airframe_model(ModelId::Ki27);
+    const std::size_t plain = m.size();
+    CHECK(insignia::lay(m, set) == 0);
+    REQUIRE(m.size() > plain);
+    for (std::size_t i = plain; i < m.size(); ++i) {
+        CHECK((m[i].part == Part::LeftWing || m[i].part == Part::RightWing));
+        for (const Vec3& c : m[i].corners) {
+            CHECK(std::abs(c.x) > 9.5f);
+            CHECK(std::abs(c.x) < 13.0f);
+        }
+    }
+}
+
+TEST_CASE("The Ki-27b's hit shapes follow its model") {
+    const WingShape& wings = wing_shape(ModelId::Ki27);
+    CHECK(wings.span == doctest::Approx(14.25f));
+    CHECK(wings.back == doctest::Approx(0.84f));
+    CHECK(wings.front == doctest::Approx(6.22f));
+    CHECK(wings.engine_out == doctest::Approx(0.0f)); // one engine, in the nose
+    const BodyShape& body = body_shape(ModelId::Ki27);
+    CHECK(body.nose == doctest::Approx(9.5f));   // the hub
+    CHECK(body.rear == doctest::Approx(-9.65f)); // the skid, just past the rudder
+    CHECK(body.tail_front == doctest::Approx(-1.09f));
+    REQUIRE_FALSE(body.engine.empty());
+    REQUIRE_FALSE(body.cockpit.empty());
+}
 
 // ==== end of ki27b ====
 

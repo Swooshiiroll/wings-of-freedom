@@ -1464,9 +1464,10 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      32150.0f},
-    // Nakajima Ki-27b, Japanese Army fighter, 1939 (design/planes/ki27b.md): two synchronised 7.7
-    // mm
-    // Type 89.
+    // Nakajima Ki-27b (Army Type 97 fighter, Otsu), 1939 (design/planes/ki27b.md): the Japanese
+    // service figures, the full circle and the ceiling measured in the Soviet trial of a captured
+    // one; the climb is raised from the published mean, the stall counts its factory flaps (est.).
+    // Two synchronised 7.7 mm Type 89 low beside the engine, their place (est.).
     {"ki27b",
      "Nakajima Ki-27b",
      Nation::Japan,
