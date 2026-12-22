@@ -227,8 +227,9 @@ where any exist (Recordings).
   | BK 3,7 | 295 kg | 780 Hz |
 
   The weights are G&W's (S14).
-- **The mechanism is heard only close:** your own guns, a gunner on your own plane, and others'
-  guns passing within about 50 u. From farther away only the report carries.
+- **The mechanism is heard only close:** your own guns and a gunner on your own plane. Others' guns
+  are the report only; a trace of theirs within about 50 u was meant but isn't built (step C's
+  open questions, 4).
 
 ### The calibre's weight
 
@@ -799,9 +800,14 @@ None of these is read by any simulation decision, so no result, hash or AI choic
   - **On a client the others' come from their rounds** (as built, step C; this spec first said the
     snapshots carry every plane's `fired`, but only your own plane comes with its guns). Each
     snapshot brings the rounds fired since the last, each once, with its owner, gun slot (E2) and
-    tick, so they are counted from those (`RoundCounts`): every round once, late and lost snapshots
-    or not. One that hits something within about 2 ticks of being fired (point-blank) is never
-    sent, so it isn't heard.
+    tick, so they are counted from those (`RoundCounts`), none twice. Two kinds are missed, and
+    neither is drawn either:
+    - one that hits something within about 2 ticks of being fired (point-blank), as it's never
+      sent;
+    - one whose snapshots are both lost. The host sends each round in two, so one lost snapshot
+      costs nothing. With two in a row lost out of every seven, a test heard 98 of 115 rounds.
+  - This holds at the default `net.snapshot_hz`, 30. At 5 a second some rounds arrive too old to
+    play (`kGunJumpTicks`).
   - A drop (a respawn, a reconciliation) counts as 0. A jump over a tick's possible rounds is
     capped.
   - A plane's gun voice starts on its first budget. It stops 2 s after its last shot's tail, or
@@ -901,6 +907,8 @@ None of these is read by any simulation decision, so no result, hash or AI choic
   your own, the loudest by heard gain, like `sound.engine_voices`: a plane already heard ranks
   2 dB louder (`kKeepHeard`), and a new one starts only from −48 dB (`kStartGain`).
 - **Every plane but yours is an "other":** fighters, bombers and their gunners, teammates and bots.
+  Bombers are out of the game for now (#283), so in flight it's the fighters' rear gunners (the
+  Bf 110's, the Ju 87's) that are heard; bombers' play on the board and the sheet until they're back.
   One plane's fixed guns and gunners share its one voice, all in the outside mix.
 - **From the camera** (you're down, or watching a teammate) every plane that fires is heard from
   there, the one the view follows too, at full loudness and with no Doppler, as its engine is.
@@ -992,7 +1000,8 @@ The spec:
 - **A 16-plane dogfight** (your guns plus the 8 nearest firing, 8 hit streams, near misses):
   - worst case about 3% of one core, every voice at the busiest fits;
   - typically 1-1.5%;
-  - the far level of detail (merged barrels) cuts the far voices by their barrel count.
+  - the far level of detail (merged barrels) was meant to cut the far voices by their barrel count.
+    As built it saves nothing (below).
 - **Budget: 3% of a core** in that case. With the engines' measured 2.8% (singles) to 5.3%
   (twins), the audio stays under 9%.
 - **Measured on the sheet (step B), with the limiter and body:**
@@ -1037,8 +1046,8 @@ come back when there's room. Q11 asks for 48.
 - **As built (step B):**
   - the tables come to **7.1 MB**: 30 gun types and rates (each gun type at its sheet rate, and
     every rate a plane flies one at), built in 85-110 ms at load;
-  - a gun voice is **9,432 bytes** (its limiter over half of it), so the pool of 24 is
-    about 0.23 MB.
+  - a gun voice is **9,832 bytes** since step C (9,432 in B; its limiter over half of it), so the
+    pool of 24 is about 0.24 MB.
 
 ## Determinism and tests
 
@@ -1213,9 +1222,9 @@ what to listen for.
    recommendation.
 2. **Doppler on the rhythm.** The pitch carries it; an approaching plane's rhythm can't quicken
    without shots before their rounds, or every burst starting late. **Recommended: leave it.**
-3. **Others' shots in a joined game.** Counted from their rounds, which misses only point-blank
-   ones; or a count for each plane in the snapshots, with a protocol bump. **Recommended: leave
-   it.**
+3. **Others' shots in a joined game.** Counted from their rounds, which misses point-blank ones and
+   those lost with two snapshots in a row on a bad connection (F1); or a count for each plane in
+   the snapshots, with a protocol bump. **Recommended: leave it.**
 4. **A trace of mechanism on close passes.** **Recommended: only if a close pass sounds bare.**
 5. **The far merge.** It saves nothing, and past 1,500 u it turns eight guns' churn into one steady
    38 Hz stream. **Recommended: turn it off,** so far guns keep their churn.

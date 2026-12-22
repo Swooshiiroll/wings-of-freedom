@@ -37,8 +37,9 @@ them under its version (see CLAUDE.md, "Releasing").
   `--sound-sheet` renders all 22 guns and every fighter's fits. `draft-gun-burst` is gone. Tuning
   format 61 (`sound.own_guns`, `sim_own_guns`, `own_gunner`, `gun_level_spread`, `gun_detune`,
   `gun_start_ms`, `gun_drive_db`, `gun_ceiling_db`, `gun_attack_ms`, `gun_release_ms`).
-  **Step C, others' guns:** every other plane that fires is heard, fighters, bombers' gunners,
-  teammates and bots, the 8 nearest at once (`sound.gun_voices`; `core/gun_listen`, `OtherGuns`):
+  **Step C, others' guns:** every other plane that fires is heard, fighters and their rear gunners,
+  teammates and bots (bombers' gunners too, once bombers are back in the game, #283), the 8
+  nearest at once (`sound.gun_voices`; `core/gun_listen`, `OtherGuns`):
   one voice a plane in the outside mix, at a share of your guns' loudness (`other_guns`), by
   distance with pan and Doppler, dulled by the air (`gun_far_hz`) and in SIMULATION by your canopy,
   its barrels merged far off (`gun_merge_u`). In a joined game they're counted from the rounds the

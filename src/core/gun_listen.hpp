@@ -248,8 +248,9 @@ struct GunScene {
 // no other's guns (core/net_sync.hpp, OtherBody: their GunState::fired stays 0). It brings their
 // rounds, each once, with whose it is, from which gun slot, and the tick it was fired
 // (Round::owner, gun and born): so they're counted here as they come due, as `fired` would have it.
-// One that hit something before the snapshot it would have come in (within about two ticks: at
-// point-blank range) is never seen, here or on the screen.
+// Never seen, here or on the screen: one that hit something before the snapshot it would have come
+// in (within about two ticks: at point-blank range), and one whose two snapshots (the host sends
+// each round twice) were both lost.
 class RoundCounts {
   public:
     // The rounds that have come due since the last call, by the tick `shown`: each body's (of

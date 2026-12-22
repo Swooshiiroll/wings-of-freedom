@@ -126,8 +126,12 @@ struct Pair {
         if (const auto f = host.flak(w)) {
             down.send(now, 8, encode(*f));
         }
-        if (HostSync::snapshot_tick(w.tick, 30.0f) && !lose(false)) {
-            down.send(now, delay(false), encode(host.snapshot(w, 1)));
+        if (HostSync::snapshot_tick(w.tick, 30.0f)) {
+            // Made whether or not it gets there: what the host sends twice goes by those made.
+            const auto snapshot = encode(host.snapshot(w, 1));
+            if (!lose(false)) {
+                down.send(now, delay(false), snapshot);
+            }
         }
         for (const auto& m : down.arrived(now)) {
             switch (msg_kind(m)) {
