@@ -88,18 +88,6 @@ struct PulseLine {
 [[nodiscard]] double band_share_db(const std::vector<std::int16_t>& samples, double lo_hz,
                                    double hi_hz);
 
-// A listening copy of a sound at another loudness (#408 decided 34: thump-led renders at their
-// crack-led twins' loudness, so a side-by-side isn't won by the louder): the samples scaled so the
-// whole sound's RMS is rms_db (dBFS), unless that would put its peak over ceiling_db (dBFS): then
-// scaled only so its peak is ceiling_db (rounded down to a whole sample value, never over it).
-struct LevelMatch {
-    std::vector<std::int16_t> samples;
-    double gain_db = 0.0;  // the gain applied
-    double short_db = 0.0; // how far under rms_db the ceiling left it (0: matched)
-};
-[[nodiscard]] LevelMatch level_matched(const std::vector<std::int16_t>& samples, double rms_db,
-                                       double ceiling_db);
-
 // One shot's centre (#408; design/sound_guns.md, Validation: the report centres in the energies'
 // order): its spectrum's power-weighted middle above 20 Hz, as sound_numbers' centre, over one
 // 4,096-sample frame placed so the shot, starting at sample `at`, sits where the window is near 1.

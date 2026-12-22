@@ -793,6 +793,16 @@ None of these is read by any simulation decision, so no result, hash or AI choic
   play a hit the host didn't count. Q16.
 - **Your own guns play from your predicted plane,** so they're immediate. Others' guns are
   `kBehindTicks` behind, as their planes are.
+- **Each gun's rounds are counted on the clock its plane moves by** (`GunClocks`, as built in step
+  B):
+  - your plane's guns on your own ticks (`ClientSync::sequence`), so late snapshots never silence
+    them or lose a round;
+  - your own gunner's on the newest snapshot's tick: his aim is the host's, so his rounds come with
+    the snapshots, a few at once after a lost one;
+  - the others' on the tick shown (`ClientSync::shown`), in step C;
+  - in a game on this PC, or a host's, all on the world's tick.
+  - A clock that starts again or changes (a battle joined, left or begun afresh) is a new count:
+    the voice stops, and nothing fired before is played.
 
 ## How it's heard (decided 1, 6, 9)
 
@@ -860,6 +870,10 @@ The spec:
    - Each tick there's room, the engine listener restarts its nearest dropped engine, one a
      tick. Another plane's engine comes back as soon as there's room (#407).
    - Gun voices and hit streams do the same, after engines.
+   - This is step C's. **In step B,** an engine told its voice is gone lets it go: your own starts
+     again at once; another plane's stays silent until it's heard afresh (it had gone out of range,
+     been out-ranked or stopped). With no word of room yet, trying again each frame would only have
+     it refused or dropped each frame.
 4. **The cap.** In a 16-plane fight this phase adds up to about 17 voices (Cost, Voices). Raising
    `sound.voice_cap` from 32 to 48 is Q11.
 
@@ -869,7 +883,7 @@ The spec:
   - `pick_slot` compares heard gain: the voice's own gain × its type's volume (the ramp's
     target, after the square curve). Master and Effects are left out, as they scale every effect
     alike.
-  - A type at 0 is the first to go.
+  - A type at 0 is the first to go, even before a voice that can still be heard fading out.
   - And the main thread doesn't start a voice whose type is at 0. It starts its loops (engines,
     guns) when the type comes back up.
 - **So a muted type takes no slots.**

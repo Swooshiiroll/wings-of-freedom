@@ -7690,10 +7690,23 @@ int main(int argc, char** argv) {
                 engine_sounds.stop(sound_out);
             }
             // Your guns (#408): your plane's rounds each tick, from the world as it stands (each
-            // GunState::fired difference), heard from your cockpit; none at a Guns volume of 0.
-            gun_sounds.update(sound_out, world.bodies, tuning.rules, listener, tuning.sound,
-                              settings.sound_mode, static_cast<std::uint32_t>(world.tick),
-                              settings.guns_volume);
+            // GunState::fired difference), heard from your cockpit; none at a Guns volume of 0. In
+            // a joined game your plane flies on its own ticks, ahead of the world shown, so its
+            // rounds are counted on those (your gunner's on the host's news it comes with): late
+            // snapshots never silence them. The planes and the clocks both as the link has them
+            // now: a snapshot can be in before the tick that copies it into `world`.
+            if (mp_join && joined) {
+                const ClientSync& sync = join_link.sync();
+                gun_sounds.update(sound_out, sync.world().bodies, tuning.rules, listener,
+                                  tuning.sound, settings.sound_mode,
+                                  GunClocks::client(sync.sequence(), sync.newest(), sync.shown()),
+                                  settings.guns_volume);
+            } else {
+                gun_sounds.update(sound_out, world.bodies, tuning.rules, listener, tuning.sound,
+                                  settings.sound_mode,
+                                  GunClocks::world(static_cast<std::uint32_t>(world.tick)),
+                                  settings.guns_volume);
+            }
             draw_scene(renderer, xf, world, shown, drawn, you, sprites, bomb_sprites, effects,
                        tuning, marker && !opening, scene_alpha);
             if (overlay) {

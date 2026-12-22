@@ -51,9 +51,14 @@ std::int16_t GunLimiter::next(std::int32_t x) noexcept {
     const std::int64_t driven = (std::int64_t{x} * drive_) >> 16;
     const std::int64_t ax = driven < 0 ? -driven : driven;
     const auto need = static_cast<std::int32_t>(ax > ceiling_ ? (ceiling_ << 24) / ax : kQ24);
-    // The running minimum over the last look + 1 needs: drop the older ones no lower than this,
-    // add this, and let the oldest go once it's out of the window.
+    // The running minimum over the last look + 1 needs: let the oldest go once it's out of the
+    // window (first, so there's always room for this one: the arrays hold a whole window), drop
+    // the older ones no lower than this, and add this.
     constexpr int kCap = kMaxGunLook + 1;
+    while (min_count_ > 0 && min_at_[static_cast<std::size_t>(min_head_)] < n_ - look_) {
+        min_head_ = (min_head_ + 1) % kCap;
+        --min_count_;
+    }
     while (min_count_ > 0) {
         const int back = (min_head_ + min_count_ - 1) % kCap;
         if (min_gain_[static_cast<std::size_t>(back)] < need) {
@@ -65,10 +70,6 @@ std::int16_t GunLimiter::next(std::int32_t x) noexcept {
     min_at_[static_cast<std::size_t>(at)] = n_;
     min_gain_[static_cast<std::size_t>(at)] = need;
     ++min_count_;
-    while (min_at_[static_cast<std::size_t>(min_head_)] < n_ - look_) {
-        min_head_ = (min_head_ + 1) % kCap;
-        --min_count_;
-    }
     const std::int64_t least = min_gain_[static_cast<std::size_t>(min_head_)];
     // Back up towards unity over the release, never over the least needed.
     std::int64_t r = released_;

@@ -144,13 +144,39 @@ struct GunVoiceAction {
     std::array<int, kMaxGunSlots> rounds{};
 };
 
+// The clocks the guns' rounds are counted on, in ticks: each gun's is the one its `fired` moves by
+// (design/sound_guns.md, Multiplayer). In a game on this PC, and a host's, that's the world's tick
+// for all. In a player's game, joined to a host's:
+// - your plane flies on at once, a tick of its own each time (ClientSync::sequence), so its guns
+//   never wait for the host's news;
+// - your gunner's aim is the host's, so its rounds come with the snapshots, a few at once after a
+//   late or lost one: the newest snapshot's tick (ClientSync::newest);
+// - the others are shown where the host had them (World::tick, ClientSync::shown), which late
+//   snapshots stand still and then move on two at a time.
+struct GunClocks {
+    std::uint32_t own = 0;    // your plane's guns
+    std::uint32_t gunner = 0; // your own gunner
+    std::uint32_t shown = 0;  // the others', as shown (for build plan C: nothing reads it yet)
+    bool joined = false;      // a joined game's clocks, not the world's
+
+    [[nodiscard]] static constexpr GunClocks world(std::uint32_t tick) noexcept {
+        return {tick, tick, tick, false};
+    }
+    [[nodiscard]] static constexpr GunClocks client(std::uint32_t sequence, std::uint32_t newest,
+                                                    std::uint32_t shown) noexcept {
+        return {sequence, newest, shown, true};
+    }
+};
+
 class GunListen {
   public:
     // This frame's changes, appended to `out`: `bodies` the world's as the view draws them,
-    // `listener` your plane and the view's, the world's `tick`, and whether guns may start
-    // (`allowed`: the Guns volume over 0).
+    // `listener` your plane and the view's, `clocks` what the rounds are counted on, and whether
+    // guns may start (`allowed`: the Guns volume over 0). A clock that starts again (a new battle)
+    // or changes (a game joined or left) is a new count: the voice stops, and rounds fired before
+    // it are never played, all at once or late.
     void plan(std::span<const Body> bodies, const Rules& rules, const Listener& listener,
-              const SoundParams& p, std::uint32_t tick, bool allowed,
+              const SoundParams& p, const GunClocks& clocks, bool allowed,
               std::vector<GunVoiceAction>& out);
     // No flight (the title, the hangar): the voice stops, and the rounds are counted afresh.
     void stop_all(std::vector<GunVoiceAction>& out);
@@ -161,13 +187,13 @@ class GunListen {
 
   private:
     bool on_ = false;
-    bool seen_ = false; // `fired_` holds the counts at `tick_`
+    bool seen_ = false; // `fired_` holds the counts at `clocks_`
     int body_ = -1;
     GunFit fit_;
     HearMode mode_ = HearMode::Arcade;
     std::array<int, kMaxGunSlots> fired_{};
-    std::uint32_t tick_ = 0;
-    std::uint32_t last_rounds_ = 0;
+    GunClocks clocks_;
+    std::uint32_t last_rounds_ = 0; // by your plane's clock
     VoiceParams sent_;
 };
 

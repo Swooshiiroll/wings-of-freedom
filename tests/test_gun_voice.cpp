@@ -495,6 +495,34 @@ TEST_CASE("The limiter (decided 35): never over its ceiling, a quiet sound throu
     CHECK(lim.gain_q24() > (1 << 24) * 99 / 100);
 }
 
+TEST_CASE("The limiter at its longest look-ahead: a peak falling away for longer than the window, "
+          "each sample needing less than the last, stays under the ceiling") {
+    GunSoundParams p;
+    p.drive_cdb = 0;
+    p.ceiling_cdb = -1200;
+    p.attack_us = 1'000'000; // held to the longest
+    p.release_ms = 1;        // the gain back up as fast as the needs let it
+    GunLimiter lim;
+    lim.set(p);
+    REQUIRE(lim.look() == kMaxGunLook);
+    const std::int64_t ceiling = (std::int64_t{32767} * gain_of_cdb(-1200)) >> 16;
+    // Many windows' worth, over the ceiling throughout, so each need is above the last and none
+    // leaves the running minimum before it's out of the window.
+    std::int64_t x = 40'000'000;
+    std::int64_t top = 0;
+    for (int i = 0; i < 16 * kMaxGunLook; ++i) {
+        top = std::max<std::int64_t>(top, std::abs(lim.next(static_cast<std::int32_t>(x))));
+        x -= x / 700 + 1;
+        REQUIRE(x > ceiling);
+    }
+    // And the quiet after.
+    for (int i = 0; i < 2 * kMaxGunLook; ++i) {
+        top = std::max<std::int64_t>(top, std::abs(lim.next(0)));
+    }
+    CHECK(top <= ceiling);
+    CHECK(top > ceiling * 9 / 10);
+}
+
 TEST_CASE("The voice's limiter holds eight Brownings and four Hispanos under its ceiling") {
     const GunSoundParams p; // the default: driven 9 dB into -3 dBFS
     const std::int64_t ceiling = (std::int64_t{32767} * gain_of_cdb(p.ceiling_cdb)) >> 16;

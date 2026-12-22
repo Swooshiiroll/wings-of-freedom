@@ -908,20 +908,36 @@ TEST_CASE("Thinning waiting commands drops plays and stale settings, never a sta
     CHECK(types[1].values[0] == 0);
     CHECK(types[2].kind == Kind::Mute);
 
-    // However many wait, a start (an engine model's too, #419), a stop, stop all and a bank all
-    // stay, in order.
+    // However many wait, a start (an engine model's, #419, and a plane's guns', #408, too), a gun
+    // voice's rounds (each frame's are new ones: one dropped would be shots never heard), a stop,
+    // stop all and a bank all stay, in order.
+    const std::array<Kind, 7> kept{Kind::Start, Kind::StartEngine, Kind::StartGuns, Kind::Fire,
+                                   Kind::Stop,  Kind::StopAll,     Kind::Bank};
     std::vector<MixerCommand> keepers;
     for (int i = 0; i < 10000; ++i) {
-        keepers.push_back(cmd(i % 5 == 0   ? Kind::Start
-                              : i % 5 == 1 ? Kind::Stop
-                              : i % 5 == 2 ? Kind::StopAll
-                              : i % 5 == 3 ? Kind::StartEngine
-                                           : Kind::Bank,
-                              static_cast<std::uint16_t>(i % 256), i));
+        keepers.push_back(cmd(kept[static_cast<std::size_t>(i) % kept.size()],
+                              static_cast<std::uint16_t>(i % 4), i));
     }
     thin_commands(keepers);
     REQUIRE(keepers.size() == 10000);
-    CHECK(keepers[9999].values[0] == 9999);
+    for (int i = 0; i < 10000; ++i) {
+        const MixerCommand& c = keepers[static_cast<std::size_t>(i)];
+        REQUIRE(c.kind == kept[static_cast<std::size_t>(i) % kept.size()]);
+        REQUIRE(c.values[0] == i);
+    }
+    // A gun voice's settings still thin round its rounds: only the latest stays.
+    std::vector<MixerCommand> guns{
+        cmd(Kind::StartGuns, 7, 1), cmd(Kind::Fire, 7, 2), cmd(Kind::Set, 7, 3),
+        cmd(Kind::Fire, 7, 4),      cmd(Kind::Set, 7, 5),  cmd(Kind::Fire, 7, 6),
+    };
+    thin_commands(guns);
+    REQUIRE(guns.size() == 5);
+    CHECK(guns[0].kind == Kind::StartGuns);
+    CHECK(guns[1].values[0] == 2);
+    CHECK(guns[2].values[0] == 4);
+    CHECK(guns[3].kind == Kind::Set);
+    CHECK(guns[3].values[0] == 5);
+    CHECK(guns[4].values[0] == 6);
     std::vector<MixerCommand> none;
     thin_commands(none);
     CHECK(none.empty());
@@ -1201,6 +1217,22 @@ TEST_CASE("The drop order is by heard gain: a voice's gain times its type's volu
     CHECK(half.play(dc.data(), n, at(0.25f)).valid());
     CHECK_FALSE(half.playing(g3)); // 0.8 x 0.25 = 0.2: the quietest as heard
     CHECK(half.playing(h));
+    // A type at 0 is the first to go, before an older voice still heard fading out; that one goes
+    // next, before any still playing.
+    Mixer both(3, 1);
+    const VoiceId fading = both.play(dc.data(), n, at(1.0f));
+    const VoiceId muted = both.play(dc.data(), n, at(1.0f), of_kind(SoundKind::Engines));
+    const VoiceId quiet = both.play(dc.data(), n, at(0.1f));
+    both.set_volume(Volume::Engines, 0);
+    both.stop(fading);
+    CHECK(both.play(dc.data(), n, at(0.5f)).valid());
+    CHECK(both.playing(fading));
+    CHECK_FALSE(both.playing(muted));
+    CHECK(both.take_dropped() == muted);
+    CHECK(both.play(dc.data(), n, at(0.5f)).valid());
+    CHECK_FALSE(both.playing(fading));
+    CHECK_FALSE(both.take_dropped().valid()); // it had been let go already
+    CHECK(both.playing(quiet));
 }
 
 TEST_CASE("The pause fade applies the share once: at 100 and every type at 100 the mix is the "

@@ -88,7 +88,8 @@ class GunLimiter {
     std::int64_t release_ = 0; // Q30: the share of the way back to unity a sample
     std::int64_t n_ = 0;       // samples in
     std::array<std::int32_t, kMaxGunLook + 1> delay_{}; // the driven sound, look + 1 deep
-    // The running minimum: (sample, gain) pairs, their gains rising, the oldest first.
+    // The running minimum: (sample, gain) pairs, their gains rising, the oldest first: at most one
+    // for each sample of the window, look + 1 (every need above the last).
     std::array<std::int64_t, kMaxGunLook + 1> min_at_{};
     std::array<std::int32_t, kMaxGunLook + 1> min_gain_{};
     int min_head_ = 0;

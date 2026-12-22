@@ -228,7 +228,8 @@ int new_rounds(int before, int now, float rpm, int ticks) noexcept {
     // The most a tick fires: core/weapons.cpp fires while a tick's 1/60 s has run the wait out.
     const auto per_tick = static_cast<int>(std::ceil(std::max(0.0f, rpm) / 3600.0f));
     const std::int64_t cap = std::int64_t{ticks} * std::max(1, per_tick) + 1;
-    return static_cast<int>(std::min<std::int64_t>(now - before, cap));
+    // (in 64 bits: a host's counts can be anything)
+    return static_cast<int>(std::min(std::int64_t{now} - before, cap));
 }
 
 VoiceParams own_guns_heard(HearMode mode, Cockpit cockpit, const SoundParams& p) noexcept {
@@ -269,7 +270,7 @@ void GunListen::stop_all(std::vector<GunVoiceAction>& out) {
 }
 
 void GunListen::plan(std::span<const Body> bodies, const Rules& rules, const Listener& listener,
-                     const SoundParams& p, std::uint32_t tick, bool allowed,
+                     const SoundParams& p, const GunClocks& clocks, bool allowed,
                      std::vector<GunVoiceAction>& out) {
     const Ear ear = ear_of(bodies, listener, p);
     const auto count = static_cast<int>(bodies.size());
@@ -284,36 +285,43 @@ void GunListen::plan(std::span<const Body> bodies, const Rules& rules, const Lis
     for (int s = 0; s < fit.count; ++s) {
         now[static_cast<std::size_t>(s)] = b.loadout.guns[static_cast<std::size_t>(s)].fired;
     }
-    // Another plane, another fit or another Sound Mode: the voice stops (the next rounds start it
-    // afresh), and a new plane's rounds count from now.
-    const bool other = body_ != listener.you || !(fit == fit_);
+    // Another plane, another fit, another clock (or the same started again) or another Sound Mode:
+    // the voice stops (the next rounds start it afresh), and a new plane's or clock's rounds count
+    // from now.
+    const bool other = body_ != listener.you || !(fit == fit_) || clocks_.joined != clocks.joined ||
+                       clocks.own < clocks_.own || clocks.gunner < clocks_.gunner;
     if (on_ && (other || mode_ != listener.mode)) {
         GunVoiceAction a;
         a.kind = GunVoiceAction::Kind::Stop;
         out.push_back(a);
         on_ = false;
     }
-    if (!seen_ || other || tick < tick_) {
+    if (!seen_ || other) {
         fired_ = now;
-        tick_ = tick;
+        clocks_ = clocks;
         seen_ = true;
     }
     body_ = listener.you;
     fit_ = fit;
     mode_ = listener.mode;
 
+    // Each slot's rounds since its clock last moved: your guns' by your plane's, your gunner's by
+    // its own.
     std::array<int, kMaxGunSlots> rounds{};
     bool any = false;
-    if (tick > tick_) {
-        const auto ticks = static_cast<int>(std::min<std::uint32_t>(tick - tick_, 600));
-        for (int s = 0; s < fit.count; ++s) {
-            const auto i = static_cast<std::size_t>(s);
-            rounds[i] = new_rounds(fired_[i], now[i], plane.guns[i].rpm, ticks);
-            any = any || rounds[i] > 0;
+    for (int s = 0; s < fit.count; ++s) {
+        const auto i = static_cast<std::size_t>(s);
+        const std::uint32_t passed =
+            fit.slot[i].gunner ? clocks.gunner - clocks_.gunner : clocks.own - clocks_.own;
+        if (passed == 0) {
+            continue; // within the same tick: counted once it moves on
         }
-        fired_ = now;
-        tick_ = tick;
+        rounds[i] = new_rounds(fired_[i], now[i], plane.guns[i].rpm,
+                               static_cast<int>(std::min<std::uint32_t>(passed, 600)));
+        fired_[i] = now[i];
+        any = any || rounds[i] > 0;
     }
+    clocks_ = clocks;
     const VoiceParams heard = own_guns_heard(
         listener.mode, cockpit_of(static_cast<PlaneId>(std::min<int>(b.type, kPlaneTypes - 1))), p);
     if (any && allowed) {
@@ -335,9 +343,10 @@ void GunListen::plan(std::span<const Body> bodies, const Rules& rules, const Lis
         a.kind = GunVoiceAction::Kind::Fire;
         a.rounds = rounds;
         out.push_back(a);
-        last_rounds_ = tick;
+        last_rounds_ = clocks.own;
     }
-    if (on_ && (!allowed || tick - last_rounds_ > static_cast<std::uint32_t>(kGunStopTicks))) {
+    if (on_ &&
+        (!allowed || clocks.own - last_rounds_ > static_cast<std::uint32_t>(kGunStopTicks))) {
         GunVoiceAction a;
         a.kind = GunVoiceAction::Kind::Stop;
         out.push_back(a);

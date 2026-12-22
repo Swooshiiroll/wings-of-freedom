@@ -332,17 +332,29 @@ void EngineListen::forget(int slot) noexcept {
     }
 }
 
+void EngineListen::dropped(int slot) noexcept {
+    if (slot < 0 || slot >= kEngineSlots) {
+        return;
+    }
+    Voice& v = voices_[static_cast<std::size_t>(slot)];
+    if (v.keep) {
+        v = Voice{};
+    } else {
+        v.cut = v.on;
+    }
+}
+
 void EngineListen::stop_all(std::vector<EngineAction>& out) {
     for (std::size_t s = 0; s < voices_.size(); ++s) {
         Voice& v = voices_[s];
-        if (v.on) {
+        if (v.on && !v.cut) {
             EngineAction a;
             a.kind = EngineAction::Kind::Stop;
             a.slot = static_cast<int>(s);
             a.body = v.body;
             out.push_back(a);
-            v = Voice{};
         }
+        v = Voice{};
     }
 }
 
@@ -396,18 +408,20 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
                        recipes.generation[static_cast<std::size_t>(key)] == v.generation;
             }
             // Stopped (not out-ranked or out of range): heard spinning down.
-            if (!keep && same && v.model && !engine_running(b) && turning(v.revs)) {
+            if (!keep && same && !v.cut && v.model && !engine_running(b) && turning(v.revs)) {
                 heard_.push_back(v.body);
                 keep = true;
             }
         }
         keep = keep && same;
         if (!keep) {
-            EngineAction a;
-            a.kind = EngineAction::Kind::Stop;
-            a.slot = static_cast<int>(s);
-            a.body = v.body;
-            out.push_back(a);
+            if (!v.cut) {
+                EngineAction a;
+                a.kind = EngineAction::Kind::Stop;
+                a.slot = static_cast<int>(s);
+                a.body = v.body;
+                out.push_back(a);
+            }
             v = Voice{};
         }
     }
@@ -418,6 +432,9 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
         auto slot = std::find_if(voices_.begin(), voices_.end(),
                                  [body](const Voice& v) { return v.on && v.body == body; });
         const bool fresh = slot == voices_.end();
+        if (!fresh && slot->cut) {
+            continue; // its voice was dropped: silent until it's heard afresh
+        }
         EngineSound engine;
         int key = -1;
         bool model = false;
@@ -474,6 +491,7 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
             slot->engine = engine;
             slot->recipe = key;
             slot->model = model;
+            slot->keep = own;
             if (model) {
                 const auto f = static_cast<std::size_t>(engine.family);
                 a.model = true;

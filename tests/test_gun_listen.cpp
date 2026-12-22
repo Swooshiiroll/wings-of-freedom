@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -202,6 +203,13 @@ TEST_CASE("A slot's new rounds: the fired difference, none for a drop, capped at
     CHECK(new_rounds(0, 50, 1150.0f, 10) == 11);
     // Past 3,600 a minute more than one a tick: the M61A2's 6,000, two.
     CHECK(new_rounds(0, 50, 6000.0f, 1) == 3);
+    // A host's counts can be anything: the widest jump is capped like any other, the widest drop
+    // nothing.
+    constexpr int kLeast = std::numeric_limits<int>::min();
+    constexpr int kMost = std::numeric_limits<int>::max();
+    CHECK(new_rounds(kLeast, kMost, 1150.0f, 1) == 2);
+    CHECK(new_rounds(-5, kMost, 1150.0f, 1) == 2);
+    CHECK(new_rounds(kMost, kLeast, 1150.0f, 1) == 0);
 }
 
 TEST_CASE("The guns' numbers from the tuning are the voice's defaults") {
@@ -264,7 +272,8 @@ TEST_CASE("Your gun voice: started on your first rounds, fed each tick's, stoppe
     const auto frame = [&](std::uint32_t tick, bool allowed = true, int eye = 0,
                            HearMode mode = HearMode::Arcade) {
         out.clear();
-        listen.plan(bodies, rules, listener_of(bodies, eye, 0, mode), p, tick, allowed, out);
+        listen.plan(bodies, rules, listener_of(bodies, eye, 0, mode), p, GunClocks::world(tick),
+                    allowed, out);
         return out;
     };
     const auto kinds = [&]() {
@@ -344,4 +353,137 @@ TEST_CASE("Your gun voice: started on your first rounds, fed each tick's, stoppe
     listen.stop_all(stop);
     REQUIRE(stop.size() == 1);
     CHECK(stop[0].kind == K::Stop);
+}
+
+TEST_CASE(
+    "In a joined game your guns run on your plane's own clock, however late the others' news: "
+    "every round once, none in a burst, on the change of clock too") {
+    Rules rules;
+    std::vector<Body> bodies{flying(PlaneId::Hurricane1)};
+    const SoundParams p;
+    GunListen listen;
+    using K = GunVoiceAction::Kind;
+    int heard = 0;
+    int most = 0; // the most rounds a frame
+    int stops = 0;
+    const auto frame = [&](const GunClocks& clocks) {
+        std::vector<GunVoiceAction> out;
+        listen.plan(bodies, rules, listener_of(bodies, 0), p, clocks, true, out);
+        for (const GunVoiceAction& a : out) {
+            stops += a.kind == K::Stop ? 1 : 0;
+            if (a.kind == K::Fire) {
+                heard += a.rounds[0];
+                most = std::max(most, a.rounds[0]);
+            }
+        }
+        return out;
+    };
+    int& fired = bodies[0].loadout.guns[0].fired;
+    // Joining a battle: the count starts at what your plane has fired (a rejoin's keeps it).
+    fired = 40;
+    std::uint32_t own = 1;
+    std::uint32_t shown = 5000;
+    CHECK(frame(GunClocks::client(own, shown + 6, shown)).empty());
+    // A round every other tick while the time shown moves on, stands still for 30 ticks (late
+    // snapshots), then catches up two at a time.
+    int rounds = 0;
+    for (int t = 0; t < 120; ++t) {
+        ++own;
+        shown += t < 30 ? 1u : t < 60 ? 0u : t < 90 ? 2u : 1u;
+        if (t % 2 == 0) {
+            ++fired;
+            ++rounds;
+        }
+        (void)frame(GunClocks::client(own, shown + 6, shown));
+        CHECK(heard == rounds); // each as it's fired
+    }
+    CHECK(most == 1);
+    CHECK(stops == 0);
+    CHECK(listen.on());
+
+    // The battle over, back on the world's tick (far ahead of your own count): the voice stops,
+    // and what was fired between isn't played.
+    fired += 25;
+    std::vector<GunVoiceAction> out = frame(GunClocks::world(shown));
+    REQUIRE(out.size() == 1);
+    CHECK(out[0].kind == K::Stop);
+    CHECK(heard == rounds);
+    // The next round starts it again.
+    ++fired;
+    out = frame(GunClocks::world(shown + 1));
+    REQUIRE(out.size() == 2);
+    CHECK(out[0].kind == K::Start);
+    CHECK(out[1].rounds[0] == 1);
+    // Into another battle: your count starts again from the bottom, and so does the voice; then
+    // every round again.
+    fired += 25;
+    out = frame(GunClocks::client(1, 6, 0));
+    REQUIRE(out.size() == 1);
+    CHECK(out[0].kind == K::Stop);
+    ++fired;
+    out = frame(GunClocks::client(2, 6, 0));
+    REQUIRE(out.size() == 2);
+    CHECK(out[1].rounds[0] == 1);
+    // The host's battle started afresh under the same join (your count goes back): the same.
+    fired = 3;
+    out = frame(GunClocks::client(1, 6, 0));
+    REQUIRE(out.size() == 1);
+    CHECK(out[0].kind == K::Stop);
+    ++fired;
+    out = frame(GunClocks::client(2, 6, 0));
+    REQUIRE(out.size() == 2);
+    CHECK(out[1].rounds[0] == 1);
+}
+
+TEST_CASE(
+    "In a joined game your gunner's rounds come with the host's snapshots, a few at once after "
+    "a lost one, and every one is heard") {
+    Rules rules;
+    std::vector<Body> bodies{flying(PlaneId::Bf110C)};
+    const PlaneRules& plane = plane_of(rules, bodies[0]);
+    const GunFit fit = gun_fit_of(plane_type(PlaneId::Bf110C));
+    int gunner = -1;
+    for (int s = 0; s < fit.count; ++s) {
+        gunner = fit.slot[static_cast<std::size_t>(s)].gunner ? s : gunner;
+    }
+    REQUIRE(gunner > 0);
+    const auto g = static_cast<std::size_t>(gunner);
+    rules.planes[static_cast<std::size_t>(PlaneId::Bf110C)].guns[g] =
+        plane_type(PlaneId::Bf110C).guns[g]; // the gunner aboard (his fit)
+    rules.planes[static_cast<std::size_t>(PlaneId::Bf110C)].gun_count = fit.count;
+    REQUIRE(gun_fit_of(plane) == fit);
+    const SoundParams p;
+    GunListen listen;
+    std::array<int, kMaxGunSlots> heard{};
+    std::uint32_t own = 0;
+    std::uint32_t newest = 1000;
+    const auto frame = [&]() {
+        std::vector<GunVoiceAction> out;
+        listen.plan(bodies, rules, listener_of(bodies, 0), p,
+                    GunClocks::client(++own, newest, newest - 6), true, out);
+        for (const GunVoiceAction& a : out) {
+            for (std::size_t s = 0; s < heard.size() && a.kind == GunVoiceAction::Kind::Fire; ++s) {
+                heard[s] += a.rounds[s];
+            }
+        }
+    };
+    frame();
+    int sent = 0; // the gunner's, by the host's tick: 1,000 a minute
+    int yours = 0;
+    for (int t = 1; t <= 240; ++t) {
+        // Your own front gun, a round every third tick, at once.
+        if (t % 3 == 0) {
+            ++bodies[0].loadout.guns[0].fired;
+            ++yours;
+        }
+        // A snapshot every other tick, the ones from 100 to 116 lost.
+        if (t % 2 == 0 && (t < 100 || t > 116)) {
+            newest = 1000u + static_cast<std::uint32_t>(t);
+            sent = t * 1000 / 3600;
+            bodies[0].loadout.guns[g].fired = sent;
+        }
+        frame();
+        CHECK(heard[g] == sent);
+        CHECK(heard[0] == yours);
+    }
 }

@@ -38,7 +38,7 @@ void GunSounds::run(Audio& audio) {
 
 void GunSounds::update(Audio* audio, std::span<const Body> bodies, const Rules& rules,
                        const Listener& listener, const SoundParams& p, SoundMode mode,
-                       std::uint32_t tick, int guns_volume) {
+                       const GunClocks& clocks, int guns_volume) {
     if (audio == nullptr || !audio->live()) {
         return;
     }
@@ -50,7 +50,8 @@ void GunSounds::update(Audio* audio, std::span<const Body> bodies, const Rules& 
     }
     Listener heard_by = listener;
     heard_by.mode = mode == SoundMode::Simulation ? HearMode::Simulation : HearMode::Arcade;
-    listen_.plan(bodies, rules, heard_by, p, tick, guns_volume > 0 && audio->has_guns(), actions_);
+    listen_.plan(bodies, rules, heard_by, p, clocks, guns_volume > 0 && audio->has_guns(),
+                 actions_);
     run(*audio);
 }
 

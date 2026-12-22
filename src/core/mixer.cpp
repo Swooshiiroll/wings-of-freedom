@@ -239,21 +239,27 @@ Mixer::Slot* Mixer::pick_slot(const VoiceParams& params, const PlayOptions& how)
             return &slots_[i];
         }
     }
-    // Every voice is busy: the quietest as heard goes (one fading out first, a type at 0 next),
-    // the oldest of equals, never a kept one; unless the new one would be the quietest and isn't
-    // kept itself.
+    // Every voice is busy: the quietest as heard goes, the oldest of equals, never a kept one;
+    // unless the new one would be the quietest and isn't kept itself. One heard at nothing (its
+    // type at 0, or its own gain) goes first of all (#408, Type volumes in the drop order), then
+    // one fading out, which its holder has let go of already.
     Slot* pick = nullptr;
     std::int64_t quietest = 0;
+    bool pick_fading = false;
     for (std::size_t i = from; i < to; ++i) {
         Slot& s = slots_[i];
         if (s.keep && !s.stopping) {
             continue;
         }
-        const std::int64_t a = s.stopping ? 0 : heard_gain(s.gain, s.kind);
-        if (pick == nullptr || a < quietest ||
-            (a == quietest && static_cast<std::int32_t>(s.serial - pick->serial) < 0)) {
+        const std::int64_t heard = heard_gain(s.gain, s.kind);
+        const std::int64_t a = s.stopping ? 0 : heard;
+        const bool fading = s.stopping && heard > 0; // still heard, for now
+        if (pick == nullptr || a < quietest || (a == quietest && pick_fading && !fading) ||
+            (a == quietest && fading == pick_fading &&
+             static_cast<std::int32_t>(s.serial - pick->serial) < 0)) {
             pick = &s;
             quietest = a;
+            pick_fading = fading;
         }
     }
     if (pick == nullptr) {

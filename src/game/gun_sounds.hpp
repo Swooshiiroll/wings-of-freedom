@@ -28,11 +28,12 @@ class GunSounds {
 
     // Once a frame while a flight shows, as EngineSounds::update (game/engine_sounds.hpp): `bodies`
     // as the view draws them, `listener` your plane and the view's, `mode` Options > Audio's Sound
-    // Mode, the world's `tick`, and the Guns volume (`guns_volume`, 0 to 100: at 0 no gun voice
-    // starts, and one playing stops).
+    // Mode, the `clocks` the rounds are counted on (core/gun_listen.hpp: in a joined game your
+    // plane's own, not the world's), and the Guns volume (`guns_volume`, 0 to 100: at 0 no gun
+    // voice starts, and one playing stops).
     void update(Audio* audio, std::span<const Body> bodies, const Rules& rules,
-                const Listener& listener, const SoundParams& p, SoundMode mode, std::uint32_t tick,
-                int guns_volume);
+                const Listener& listener, const SoundParams& p, SoundMode mode,
+                const GunClocks& clocks, int guns_volume);
     // No flight under the screen (the title, the hangar, the save slots): your guns stop.
     void stop(Audio* audio);
 
