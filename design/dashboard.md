@@ -196,9 +196,8 @@ big dial in the middle of the panel, under your plane.
   it's down or gone; then the closest one takes its place (owner, 2026-11-29). **T** (rebindable)
   steps to the next one further out, and from the farthest back round to the closest; held 1 s,
   it jumps to the one nearest your nose (owner, 2026-12-19, #396: the first lock was the one
-  nearest the nose, T stepped outwards from the nose, and its hold took the closest). **H** cycles
-  auto-targeting, and held 1 s turns the aid on or off; with the aid off a press changes nothing
-  and says TARGETING AID OFF in red (owner, 2026-12-09).
+  nearest the nose, T stepped outwards from the nose, and its hold took the closest). The aid and
+  auto-targeting change only in Options > Gameplay (H did both until #433).
 - **On screen:** corner brackets round it; when it's off screen, its edge arrow is white.
 - **Height chevrons** (#394, owner 2026-12-18; `src/core/height_aid.*`): shadows alone made it
   hard to judge your height against another plane, so the aid marks it.

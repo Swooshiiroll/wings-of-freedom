@@ -68,16 +68,4 @@ struct HoldTimer {
 // show what you touched last.
 [[nodiscard]] bool pad_touched(const PadState& pad, std::uint32_t pressed) noexcept;
 
-// The aim and auto-targeting buttons: each changes your settings and says so on the strip.
-struct SettingNotice {
-    std::string text;
-    bool refused = false; // shown in red
-};
-// The aim button: your next aim rule. Under a host's Player Aiming Tolerance (`forced`, #361) it
-// changes nothing and says the game's rule by its page's name: AIMING TOLERANCE: none (GAME RULE).
-[[nodiscard]] SettingNotice cycle_aim(Settings& s, std::optional<HeightRule> forced = {});
-// Changes nothing while the targeting aid is off.
-[[nodiscard]] SettingNotice cycle_auto_targeting(Settings& s);
-[[nodiscard]] SettingNotice toggle_targeting_aid(Settings& s);
-
 } // namespace wof
