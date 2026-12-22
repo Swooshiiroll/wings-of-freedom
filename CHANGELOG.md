@@ -100,6 +100,20 @@ them under its version (see CLAUDE.md, "Releasing").
   speed. Peaks held to -6 dBFS (the pops halved); the loudness and brightness guards are tests;
   a busy scene costs about 2.8% of a core (5.3% all twins).
 
+## [0.1.1-3] - 2026-12-21
+
+- **Teamkill Penalty None costs the victim nothing** (#423; owner, 2026-12-21, "the killed party
+  still loses their points when they shouldnt"). Under the game rules' Penalty None, a player
+  shot down by a teammate or a bot used to lose their unbanked points as in any crash, as the
+  design said, though the page's hint read "no points lost". Now they keep their unbanked points
+  and their multiplier, as on a landing (owner). Under Timed its timer runs on while they're down,
+  and the multiplier still carries on only while a player is in the air. The guilty party loses
+  nothing, the teamkill is still counted, and under Persistent the death resets nobody's
+  multiplier. 1:1 and +1:-1 are unchanged, and a plane down with no teammate to blame loses all
+  as before. The hint reads "None: the victim keeps their points and multiplier, and the guilty
+  party loses none." The host decides, so `kNetProtocol` stays (`core/seats`, `crashed`;
+  `core/game_rules`).
+
 ## [0.1.1-2] - 2026-12-20
 
 - **A bought upgrade is fitted at once** (#414; owner, 2026-12-20, "upgrades should be immediately
