@@ -978,8 +978,8 @@ void a6m2_tour(std::vector<Block>& m) {
         a6m2_on_top(m, kA6m2Tailplane, a6m2_corners(d), kA6m2WingDab, kZeroOliveGrey, Part::Tail);
     }
     for (const A6m2DabPair& pair : kA6m2BodyDabs) {
-        const auto* l = std::find_if(kA6m2Sides.begin(), kA6m2Sides.end(),
-                                     [&pair](const A6m2Length& k) { return pair.port.a > k.back; });
+        const auto l = std::find_if(kA6m2Sides.begin(), kA6m2Sides.end(),
+                                    [&pair](const A6m2Length& k) { return pair.port.a > k.back; });
         const auto across = [l](float y, float at0, float at1) {
             return at0 + (at1 - at0) * (y - l->back) / (l->front - l->back);
         };
