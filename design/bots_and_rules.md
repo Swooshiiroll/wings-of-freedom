@@ -198,21 +198,28 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   teamkill.
 - **Penalty** (owner):
   - Hint: *1:1: the guilty party is docked the points the victim lost. +1:-1: the victim keeps
-    their points, and takes up to the points they would have lost from the guilty party. None: no
-    points lost.*
+    their points, and takes up to the points they would have lost from the guilty party. None: the
+    victim keeps their points and multiplier, and the guilty party loses none.*
   - **1:1:** the victim loses their unbanked points, as in any crash. The guilty player loses the
     same amount from their unbanked points, down to 0.
   - **+1:-1:** the victim keeps their unbanked points, **and** takes up to the same amount from the
     guilty player's unbanked points (owner). Example: the victim had 400, the guilty player 300.
     The victim ends with 700, the guilty player with 0.
-  - **None:** the victim loses their unbanked points as in any crash; nothing else moves.
+  - **None:** a teamkill costs nobody anything (owner, 2026-12-21, #423; it was "the victim loses
+    their unbanked points as in any crash" until v0.1.1-3).
+    - **The victim keeps their unbanked points and their multiplier,** as on a landing. Under
+      Timed its timer runs on while they're down, and, as on a landing, the multiplier carries on
+      only while a player is in the air.
+    - **The guilty party loses nothing.** The teamkill is still counted.
+    - **Under Persistent** the victim's death resets nobody's multiplier.
   - Only unbanked points move; banked points never do (owner, as today's penalty).
   - It replaces today's penalty (the downed plane's kill value).
 - **Bots** (owner): a bot shooting down a player, or a player shooting down a bot, is counted on
   the scoreboard as a teamkill, but no points move.
   - A player downed by a bot keeps or loses their own unbanked points as the Penalty says for a
-    victim (lost under 1:1 and None, kept under +1:-1), but nothing is taken from a bot or paid by
-    one. A bot downing a bot is counted, and nothing more (owner).
+    victim (lost under 1:1; kept under +1:-1; kept with their multiplier under None, #423), but
+    nothing is taken from a bot or paid by one. A bot downing a bot is counted, and nothing more
+    (owner).
 
 ### Spawning and base
 
@@ -373,7 +380,8 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     - a bot in the air doesn't keep it going (owner).
   - **Being shot down** resets your own multiplier under Timed and Per Wave, as today (you lose
     your unbanked points too; owner). Under Persistent it resets everyone's (owner). A **bot** shot
-    down resets nobody's (owner).
+    down resets nobody's (owner), and neither does a teamkill under Penalty None: the victim keeps
+    their multiplier and points (Teamkills; owner, 2026-12-21, #423).
   - While no player is in the air, kills (bots' kills, or a falling player's rounds) pay at x1 and
     don't build anyone's multiplier (owner).
   - The steps stay as today: x1, x1.5, x2 … up to x4.

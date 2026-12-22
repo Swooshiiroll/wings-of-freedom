@@ -6,6 +6,10 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+## [0.1.1-3] - 2026-12-21
+
+- With the teamkill Penalty set to None, a player shot down by a teammate (or a bot) now keeps their unbanked points and their multiplier, and nobody loses anything for it.
+
 ## [0.1.1-2] - 2026-12-20
 
 - An upgrade you buy in the Hangar or the base's shop is fitted to your plane at once, with no extra press to put it on.

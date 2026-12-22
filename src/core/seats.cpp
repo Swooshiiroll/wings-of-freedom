@@ -255,8 +255,8 @@ void landed(World& w, const Rules& rules, int s) {
 }
 
 // Seat `s` has crashed: its unbanked points are lost, and a teamkill is counted (and paid for by
-// the Penalty rule) when a teammate did its plane the most damage. The Life Rule says when it's
-// back (seats_tick).
+// the Penalty rule) when a teammate did its plane the most damage. Under Penalty None a teamkill
+// costs nobody anything (#423). The Life Rule says when it's back (seats_tick).
 void crashed(World& w, const Rules& /*rules*/, int s) {
     Seat& seat = w.seats[at(s)];
     const Body& b = w.bodies[at(s)];
@@ -276,12 +276,12 @@ void crashed(World& w, const Rules& /*rules*/, int s) {
     const int killer = seat_of(w, top);
     // (Leaving the game sends a plane down: that's nobody's teamkill.)
     const bool teamkill = killer >= 0 && killer != s && !seat.leaving;
-    int kept = 0; // the victim's unbanked points carried into the next life (+1:-1)
+    int kept = 0; // the victim's unbanked points carried into the next life (+1:-1 and None)
     if (teamkill && (seat.bot || w.seats[at(killer)].bot)) {
         // A bot's teamkill, or a bot's down (owner): counted, but nothing taken from a bot or
         // paid by one; a player downed by a bot loses or keeps their own as a victim does.
         ++w.seats[at(killer)].teamkills;
-        if (!seat.bot && g.penalty == Penalty::PlusMinus) {
+        if (!seat.bot && g.penalty != Penalty::OneOne) {
             kept = seat.score.points;
         }
     } else if (teamkill) {
@@ -299,16 +299,27 @@ void crashed(World& w, const Rules& /*rules*/, int s) {
             kept = lost + taken;
             break;
         }
-        case Penalty::None:
+        case Penalty::None: // nothing moves: the victim keeps theirs (owner, 2026-12-21, #423)
+            kept = lost;
             break;
         }
     }
     w.events.push_back(Event{EventKind::PlayerDown, s, top, b.x, b.y, b.z, teamkill ? 1.0f : 0.0f});
-    seat.score = fresh(seat.score); // your own multiplier resets (Timed and Per Wave)
+    // Under Penalty None a player teamkilled (by a teammate or a bot) keeps their multiplier too,
+    // as on a landing, and resets nobody's under Persistent (owner, 2026-12-21, #423).
+    const bool forgiven = teamkill && !seat.bot && g.penalty == Penalty::None;
+    const int chain = seat.score.chain;
+    const float chain_s = seat.score.chain_s;
+    seat.score = fresh(seat.score); // otherwise your own multiplier resets (Timed and Per Wave)
     seat.score.points = kept;
+    if (forgiven) {
+        seat.score.chain = chain;
+        seat.score.chain_s = chain_s;
+    }
     seat.hurt_by.clear();
-    if (g.multiplier == MultiplierRule::Persistent && !seat.leaving && !seat.bot) {
-        // A player shot down resets everyone's (owner); leaving isn't that, nor is a bot down.
+    if (g.multiplier == MultiplierRule::Persistent && !seat.leaving && !seat.bot && !forgiven) {
+        // A player shot down resets everyone's (owner); leaving isn't that, nor is a bot down, nor
+        // a teamkill under Penalty None.
         reset_chains(w);
     }
     if (seat.leaving) {
