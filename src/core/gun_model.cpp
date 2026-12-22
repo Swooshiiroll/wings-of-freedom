@@ -34,7 +34,7 @@ constexpr std::int64_t kMinKnockMhz = 40'000;
 // by its energy, not its peak): the RMS it would have over kLevelSamples (10 ms). The .303's
 // report is at kReportLevel (sample units); the mix's dB set the mechanism and thump against it.
 // kReportLevel puts a four-Hispano fit, the loudest of the step's guns together, at about -3 dBFS
-// peak (The level budget in ARCADE).
+// peak: the voice's own level, undriven, before own_guns or sim_own_guns turns it down.
 constexpr std::int64_t kReportLevel = 2'131;
 constexpr std::int64_t kLevelSamples = kSampleRate / 100;
 // Thump-led (GunLead::Thump, the default since decided 37), the thump and the mechanism are brought

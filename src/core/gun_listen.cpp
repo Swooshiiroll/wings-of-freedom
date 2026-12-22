@@ -242,10 +242,8 @@ VoiceParams own_guns_heard(HearMode mode, Cockpit cockpit, const SoundParams& p)
 std::array<GunSlotPlay, kMaxGunSlots> own_slots(const GunFit& fit, HearMode mode,
                                                 const SoundParams& p) noexcept {
     std::array<GunSlotPlay, kMaxGunSlots> slots{};
-    const float voice =
-        std::clamp(mode == HearMode::Simulation ? p.sim_own_guns : p.own_guns, 0.0f, 2.0f);
-    // Your gunner at own_gunner, the voice's gain under it.
-    const float gunner = voice > 0.0f ? std::clamp(p.own_gunner, 0.0f, 2.0f) / voice : 0.0f;
+    // Your gunner is a share of your guns: the mode's own gain (own_guns_heard) turns both down.
+    const std::int32_t gunner = to_q16(p.own_gunner, 0.0f, 2.0f);
     for (int s = 0; s < std::clamp(fit.count, 0, kMaxGunSlots); ++s) {
         const GunFitSlot& f = fit.slot[static_cast<std::size_t>(s)];
         GunSlotPlay& play = slots[static_cast<std::size_t>(s)];
@@ -254,7 +252,7 @@ std::array<GunSlotPlay, kMaxGunSlots> own_slots(const GunFit& fit, HearMode mode
                                                   : GunMix::Close;
         play.rpm = f.rpm;
         play.guns = f.guns;
-        play.gain = f.gunner ? to_q16(gunner, 0.0f, 4.0f) : kUnity;
+        play.gain = f.gunner ? gunner : kUnity;
     }
     return slots;
 }

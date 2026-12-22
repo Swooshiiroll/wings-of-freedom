@@ -474,7 +474,7 @@ constexpr std::array<FloatKey, 324> kFloats = {{
      "sound.engine_highcut", [](Tuning& t) -> float& { return t.sound.engine_highcut; }, 0.125f,
      8.0f},
     {"Your own guns (#408): their loudness in ARCADE, unmuffled, and in SIMULATION, through your "
-     "cockpit; your own gunner's",
+     "cockpit; your own gunner's, as a share of theirs in either",
      "sound.own_guns", [](Tuning& t) -> float& { return t.sound.own_guns; }, 0.0f, 2.0f},
     {nullptr, "sound.sim_own_guns", [](Tuning& t) -> float& { return t.sound.sim_own_guns; }, 0.0f,
      2.0f},

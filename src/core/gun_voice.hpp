@@ -33,8 +33,9 @@ namespace wof {
 //   (kGunBody, est.) rung by everything the voice plays, so overlapping tails thicken into one
 //   roar.
 // - The limiter (decided 35; The gun voice's limiter): the voice is driven drive_cdb into a
-//   look-ahead peak limiter that holds it under ceiling_cdb, so eight Brownings sit well over your
-//   engine bed without clipping while four Hispanos stay at the level budget.
+//   look-ahead peak limiter that holds it under ceiling_cdb, so eight Brownings' roar is raised
+//   without clipping while four Hispanos' peaks stay at the ceiling. That's the voice's own level:
+//   your guns are turned down after it (own_guns, sim_own_guns).
 //
 // Plain fixed-size data: it allocates nothing and takes no lock, so the audio thread runs it
 // (src/game/CLAUDE.md). Integer only, seeded by the plane and the slot, never the clock, and the

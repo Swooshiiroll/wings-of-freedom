@@ -122,7 +122,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   on voices, the intensity distances and hold time) are (start) values in the tuning file.
   - **Where:** `SoundParams` with `sound.*` keys, and `MusicParams` with `music.*` keys.
   - **Changing one:** bumps `kTuningFormat`.
-  - **The sound keys (#210, format 54; #407, formats 55, 56, 57 and 58; #408, format 60):**
+  - **The sound keys (#210, format 54; #407, formats 55, 56, 57 and 58; #408, formats 60 and 61):**
 
     | Key | Start | What |
     |---|---|---|
@@ -147,9 +147,9 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.sim_own_open_cockpit_hz` | 4500 | ... through an open cockpit: lighter still, its bark getting through (100 to 20000 Hz) |
     | `sound.engine_highcut` | 1 | Every engine's high-cut together (format 58, owner 2026-12-19; Engine high-cut): each engine recipe's `highcut` and each engine spec's `highcut` (#419, decided 50 and 52) times this. 2 is an octave brighter, 0.5 an octave duller (0.125 to 8; no cut goes past 20,000 Hz, so 8 is about as with none) |
     | `sound.engine_voices` | 8 | Other planes' engines heard at once, the nearest first, with your own on top (0 to 32; #407) |
-    | `sound.own_guns` | 1 | Your own guns in ARCADE, close and unmuffled (0 to 2; #408, as all below: design/sound_guns.md) |
-    | `sound.sim_own_guns` | 1 | Your own guns in SIMULATION, through your cockpit as your engine is, and as loud as it (0 to 2) |
-    | `sound.own_gunner` | 0.7 | Your own rear gunner's, in both (-3 dB; 0 to 2) |
+    | `sound.own_guns` | 0.4 | Your own guns in ARCADE, close and unmuffled: eight Brownings about 6 dB over your engine at full throttle (-8 dB; 1 until format 61; 0 to 2; #408, as all below: design/sound_guns.md, How loud your guns play) |
+    | `sound.sim_own_guns` | 0.63 | Your own guns in SIMULATION, through your cockpit as your engine is: eight Brownings about level with it (-4 dB; 1 until format 61; 0 to 2) |
+    | `sound.own_gunner` | 0.7 | Your own rear gunner, as a share of your guns' loudness in both, wherever that's set (-3 dB; 0 to 2) |
     | `sound.gun_level_spread` | 0.5 | The share of the real level spread between guns that's kept: at 0.5 a 57 mm is 13 dB over a .303, not 26 (0 to 2) |
     | `sound.gun_detune` | 0.02 | An entry's other barrels run up to this share faster or slower than its rate, so they churn (0 to 0.25) |
     | `sound.gun_start_ms` | 25 | Each barrel's first shot comes up to this late, but the burst's first (0 to 500 ms) |

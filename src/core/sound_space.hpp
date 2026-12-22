@@ -63,11 +63,13 @@ struct SoundParams {
     // others', the sound board). 1: as each recipe has it; 2: an octave higher, brighter; 0.5: an
     // octave lower, duller; 0.125 to 8, and no cut goes past 20,000 Hz (8 is about as with none).
     float engine_highcut = 1.0f;
-    // Your own guns (#408, design/sound_guns.md, ARCADE and SIMULATION): in ARCADE the loudest
-    // thing when you fire, unmuffled (own_guns); in SIMULATION through your cockpit as your engine
-    // is, as loud as it (sim_own_guns, decided 24); your own gunner, from behind, at own_gunner.
-    float own_guns = 1.0f;
-    float sim_own_guns = 1.0f;
+    // Your own guns (#408, design/sound_guns.md, How loud your guns play), each a gain on the gun
+    // voice after its limiter: in ARCADE unmuffled, over your engine without burying it (own_guns,
+    // -8 dB: eight Brownings about 6 dB over the bed, decided 39); in SIMULATION through your
+    // cockpit as your engine is, about level with it (sim_own_guns, -4 dB, decided 24 and 40).
+    // Your own gunner, from behind, is a share of your guns' loudness in both (own_gunner, -3 dB).
+    float own_guns = 0.4f;
+    float sim_own_guns = 0.63f;
     float own_gunner = 0.7f;
     // The gun model and voice (core/gun_model.hpp, core/gun_voice.hpp; GunSoundParams): the share
     // of the real level spread between guns the reports and thumps keep (0.5: a 57 mm 13 dB over a

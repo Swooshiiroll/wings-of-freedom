@@ -288,8 +288,8 @@ TEST_CASE("The sound.* tuning keys set SoundParams, kept within their ranges") {
 
 TEST_CASE("The guns' tuning keys (#408) set SoundParams, kept within their ranges") {
     const SoundParams d;
-    CHECK(d.own_guns == doctest::Approx(1.0f));
-    CHECK(d.sim_own_guns == doctest::Approx(1.0f));
+    CHECK(d.own_guns == doctest::Approx(0.4f));      // decided 39
+    CHECK(d.sim_own_guns == doctest::Approx(0.63f)); // decided 40
     CHECK(d.own_gunner == doctest::Approx(0.7f));
     CHECK(d.gun_level_spread == doctest::Approx(0.5f));
     CHECK(d.gun_detune == doctest::Approx(0.02f));

@@ -360,8 +360,8 @@ Q16 multiplies, the sine table, xorshift noise and the synth's `Svf`.
   - **Crack-led** (`GunLead::Crack`): each part by its energy (its RMS over 10 ms). The report
     carries the most energy and the thump sits under it, as loud as the mix's dB say. In the
     close mix, the report's energy is about 5 dB over the rest's.
-  - **Each lead's level is set by the level budget:** four Hispanos peak at −3 dBFS in the close
-    mix. Thump-led's comes from the .303's mechanism peak (`kThumpLedPeak`), crack-led's from its
+  - **Each lead's level is set by its loudest fit:** four Hispanos peak at −3 dBFS in the close
+    mix, before the voice's drive and the mode's gain. Thump-led's comes from the .303's mechanism peak (`kThumpLedPeak`), crack-led's from its
     report level (`kReportLevel`).
 - **The report is rendered at 4 times the rate and filtered down,** so a sub-millisecond pulse
   doesn't alias.
@@ -484,8 +484,8 @@ and WB 81 pods reach it (step B's sheet): in 3 s, 43 of 1,020 shots lose the end
 
 ### The gun voice's limiter (decided 35)
 
-Thump-led, eight Brownings sat only 3.4 dB over your engine bed, where the level budget is
-12-18 dB. Raising the voice would clip its peaks, so the voice has a limiter of its own: it
+Thump-led, eight Brownings sat only 3.4 dB over your engine bed, where the level budget was then
+12-18 dB (4-8 dB since decided 39). Raising the voice would clip its peaks, so the voice has a limiter of its own: it
 raises the roar and holds the peaks.
 
 - **The drive:** the voice's sum (its shots and its body) is multiplied by `sound.gun_drive_db`
@@ -518,12 +518,42 @@ deepest cut in brackets):
 | 12 dB | +14.8 dB (10.2) | +16.4 dB (12.4) | +13.3 dB (13.8) | +14.0 dB (9.5) |
 | 15 dB | +15.5 dB (13.2) | +16.8 dB (15.4) | +14.4 dB (16.8) | +14.8 dB (12.5) |
 
-- **Why 9 dB:** it puts eight Brownings inside the 12-18 dB band with about 7 dB of limiting at the
+- **Why 9 dB:** it put eight Brownings inside the 12-18 dB band of the time with about 7 dB of limiting at the
   peaks. Past it, 3 dB more drive buys the Hurricane 1 dB or less and costs 3 dB more limiting,
   which flattens each shot's attack against the roar. The middle of the band (15 dB) would take
   12-13 dB of drive. The keys reload live: the owner's ear decides.
-- **The eight-Brownings guard** (Validation) is now a real one: the sheet fails if they sit
-  outside 12-18 dB.
+- **These are the voice's own levels,** before `own_guns` or `sim_own_guns` turns it down (decided
+  39). The drive sets the guns' character, how dense the roar is; those two set how loud it plays.
+
+**How loud your guns play** (decided 39 and 40; the voice's level × the mode's gain, eight
+Brownings against your engine at full throttle, its level reckoned as in design/sound_engine_model.md):
+
+| Mode | Gain | Your engine | Eight Brownings while firing | Over the engine |
+|---|---|---|---|---|
+| ARCADE | `sound.own_guns` 0.4 (−8 dB) | −27.5 dBFS RMS | −21.7 dBFS RMS | about 6 dB |
+| SIMULATION | `sound.sim_own_guns` 0.63 (−4 dB) | −19.5 dBFS RMS | −18.7 dBFS RMS | about 1 dB: level |
+
+- **The gain comes after the limiter,** so all the guns come down together and none changes its
+  character or its place against the others.
+- **At half throttle** the engine is about 6 dB quieter, so the guns stand out by that much more.
+- **Your gunner is a share of your guns:** `sound.own_gunner` 0.7 (−3 dB) times the mode's gain,
+  in both modes, so each of the gunner's shots stays a bit under your own guns' wherever they're set.
+- **Plane by plane it differs,** as measured on the sheet's renders against each plane's own engine
+  model at full throttle (firing RMS; the P-47D's engine is quieter and its guns louder). The
+  Bf 110C is against one of its two engines, so against both it's about 3 dB lower (est.):
+
+  | Guns | ARCADE | SIMULATION |
+  |---|---|---|
+  | Hurricane I, 8 × .303 | +6 dB | +1 dB |
+  | Spitfire Vb, 4 × 20 mm | +6 dB | +1 dB |
+  | P-51D, 6 × .50 | +8 dB | +4 dB |
+  | Fw 190A-8 | +8 dB | +5 dB |
+  | P-47D, 8 × .50 | +11 dB | +7 dB |
+  | Bf 110C | +7 dB | +5 dB |
+  | Bf 110C's rear gunner, one MG 15 | −7 dB | −12 dB |
+
+- **The guards** (Validation) hold eight Brownings, as played, 4-8 dB over the engine in ARCADE and
+  within 3 dB of it in SIMULATION.
 
 ## Hits
 
@@ -810,8 +840,8 @@ None of these is read by any simulation decision, so no result, hash or AI choic
 
 | Sound | ARCADE | SIMULATION |
 |---|---|---|
-| **Your guns** (decided 9) | `sound.own_guns` 1.0: the loudest thing when you fire, 8 dB over your engine bed (0.4). The close mix: punchy, full report. Unmuffled. | Through your cockpit, as your engine is: the same muffle (`own_engine_muffle`: 2,000 Hz closed canopy, 4,500 Hz open cockpit). The cockpit mix: thump and mechanism up, report down ("a deep thump and rattle", `design/sound.md`). `sound.sim_own_guns` 1.0 (Q15). |
-| **Your gunner** (Q6) | `sound.own_gunner` 0.7, from behind, the gunner mix | the same, with your engine's muffle |
+| **Your guns** (decided 9, 39, 40) | `sound.own_guns` 0.4: over your engine when you fire, by about 6 dB for eight Brownings, without burying it. The close mix: punchy, full report. Unmuffled. | Through your cockpit, as your engine is: the same muffle (`own_engine_muffle`: 2,000 Hz closed canopy, 4,500 Hz open cockpit). The cockpit mix: thump and mechanism up, report down ("a deep thump and rattle", `design/sound.md`). `sound.sim_own_guns` 0.63: about level with your engine (Q15). |
+| **Your gunner** (Q6) | `sound.own_gunner` 0.7 of your guns' loudness, from behind, the gunner mix | the same, with your engine's muffle |
 | **Hits on you** | 1.0, unmuffled | the same, plus the airframe's thud |
 | **Your hits on others** | 0.7, unmuffled, no falloff | the same |
 | **Others' guns** | the outside rule: falloff, pan, Doppler | the same, and `outside_muffle` (canopy 1,200 Hz −6 dB; open cockpit 3,000 Hz −3 dB) |
@@ -819,9 +849,13 @@ None of these is read by any simulation decision, so no result, hash or AI choic
 | **Near misses** | 0.6 at the hit radius, r^(−3/4) | the same, with `outside_muffle` |
 | **The click** | 0.25, unmuffled | the same |
 
-- **The level budget in ARCADE:** your loudest fit (the 57 mm, or four Hispanos) peaks about
-  −3 dBFS. An eight-Browning burst sits about −12 dBFS RMS (est.), about 15 dB over your engine
-  bed (−19.5 dBFS RMS × 0.4). The sheet checks both (Validation).
+- **The level budget:** a gun voice peaks at −3 dBFS at most (its limiter), and the mode's gain
+  turns it down from there: in ARCADE the loudest fits peak about −11 dBFS. How loud your guns sit
+  against your engine: "How loud your guns play" (The gun voice's limiter). The sheet checks both
+  (Validation).
+- **The levels still to come** (others' guns in step C, hits in D, near misses and the click in E)
+  were set against your guns at 1.0. Each is set again against your guns as they now play, and put
+  to the owner, in its own step.
 
 ### Distance, Doppler and pan
 
@@ -1082,7 +1116,8 @@ what to listen for.
   the pulse spectrum's peak near it instead);
 - the report centres fall in the energy order above;
 - the loudest ARCADE fit peaks under −1 dBFS;
-- an eight-Browning burst is 12-18 dB over your engine bed's RMS;
+- an eight-Browning burst, as played, is 4-8 dB over your engine's RMS in ARCADE and within 3 dB of
+  it in SIMULATION (decided 39 and 40; until then 12-18 dB, ARCADE only);
 - the busiest fit's voice costs under 0.4% of a core.
 
 ## Open questions
@@ -1180,7 +1215,7 @@ They stay below for their reasoning.
 | 6 | Your hits on others? | Always clear, as feedback, at a set level a bit under hits on your own plane, whatever the distance. | `sound.your_hits` 0.7 against `sound.hits_on_you` 1.0 (−3 dB). No falloff, no Doppler, never muffled. |
 | 7 | Extras, yes? | An empty-gun click, and near misses (rounds cracking or whizzing past your plane). | The click (F3); near misses (F2) by Whitham's N-wave with a close whizz (Q9, Q10). |
 | 8 | Extras, no? | Rounds hitting the ground. | None. Ground targets: Q14. |
-| 9 | Your own guns? | In ARCADE: full and punchy, the loudest thing when you fire, over your engine. In SIMULATION: heard through the cockpit, as the engine is. | ARCADE: 1.0, the close mix, 8 dB over the bed. SIMULATION: your engine's muffle and the cockpit mix by installation. Level: Q15. |
+| 9 | Your own guns? | In ARCADE: full and punchy, the loudest thing when you fire, over your engine. In SIMULATION: heard through the cockpit, as the engine is. | ARCADE: the close mix, 1.0, 8 dB over the bed (0.4 since decided 39). SIMULATION: your engine's muffle and the cockpit mix by installation. Level: Q15. |
 
 ### Round 3 (2026-12-20): the spec's open questions
 
@@ -1204,7 +1239,7 @@ game has.
 | 21 | Q12 The shot event | Derive shots from `fired`: E1-E3 only. | The events. |
 | 22 | Q13 Game data | Fix the rates in their own gameplay issue (a: P-36A wing .30s 1,200; b: Bf 109B wing MG 17s 1,200; c: one Lewis rate, 700 if both are Mk IIIs; d: the MG 131 kept at 750, noted as synchronised; e: the Yugoslav Fury's wing guns as Browning .303s). | Guns in the game. |
 | 23 | Q14 Hits on ground targets | Left for #409. | Out of scope. |
-| 24 | Q15 Your guns in SIMULATION | As loud as your engine (`sim_own_guns` 1.0). | ARCADE and SIMULATION. |
+| 24 | Q15 Your guns in SIMULATION | As loud as your engine (`sim_own_guns` 1.0; 0.63 since decided 40, to make it so). | ARCADE and SIMULATION. |
 | 25 | Q16 Late hits in multiplayer | Accepted; no prediction. | Multiplayer. |
 
 The owner confirmed the design by answering every question (2026-12-20). Building starts from
@@ -1228,10 +1263,17 @@ step 0.
 | # | Question | The owner's answer | In this spec |
 |---|---|---|---|
 | 34 | Crack-led or thump-led | Not picked yet: level-match them first. Thump-led came out about 2.5 dB quieter by RMS, which biases a side-by-side, so the sheet adds listening copies of the thump-led renders at the crack-led ones' loudness. The model, its levels and its guards are unchanged. | Step A2. |
-| 35 | The level budget (decided 27): eight Brownings 5.9 dB over the bed crack-led, 3.4 thump-led | A limiter on the gun voice in step B, so the roar sits 12-18 dB over the bed without clipping. | Levels; step B. |
+| 35 | The level budget (decided 27): eight Brownings 5.9 dB over the bed crack-led, 3.4 thump-led | A limiter on the gun voice in step B, so the roar sits 12-18 dB over the bed without clipping. | Levels; step B. As played it's 4-8 dB since decided 39. |
 | 36 | The first barrel on the trigger (decided 29) | As built: the plane's first gun's first barrel fires at the press; an open-bolt gun's bolt is heard from the press and its shot about 3 ms later. | The gun voice. |
 | 37 | Crack-led or thump-led, heard at equal loudness | "Add more crack", on thump-led: keep thump-led's weight and raise its crack over it, a balance between the two. | Step A2. |
 | 38 | The five guns and five fits, thump-led with more crack (report 2 dB over the thump by energy, `kThumpCrackCdb` 200) | Approved: "Good, go on to B". | Step B. |
+
+### After step B (2026-12-21): the test build v0.1.2-pre.8
+
+| # | Question | The owner's answer | In this spec |
+|---|---|---|---|
+| 39 | Your guns' loudness against your engine in ARCADE (eight Brownings about 14 dB over it, decided 35) | "The guns are louder than the engines". Of four mixes over a Merlin at full throttle (guns as built, or 4, 8 or 12 dB down), the third: 8 dB down. | How loud your guns play; ARCADE and SIMULATION. |
+| 40 | The same in SIMULATION (about 5 dB over the engine) | Decided 24 stands: as loud as your engine. `sim_own_guns` 1.0 didn't give that, since the limiter came after it; 4 dB down does. To be confirmed by ear. | How loud your guns play; ARCADE and SIMULATION. |
 
 ## Still unconfirmed
 

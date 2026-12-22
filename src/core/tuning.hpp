@@ -168,7 +168,10 @@ struct Tuning {
 // the gun model's and voice's numbers (sound.gun_level_spread, gun_detune, gun_start_ms) and the
 // gun voice's limiter (gun_drive_db, gun_ceiling_db, gun_attack_ms, gun_release_ms); and the
 // effects' voice cap raised from 32 to 48 (sound.voice_cap, decided 20).
-inline constexpr int kTuningFormat = 60;
+// 61 (#408): your own guns turned down against your engine (decided 39 and 40): sound.own_guns
+// from 1 to 0.4, sim_own_guns from 1 to 0.63; and own_gunner is now a share of them, not a
+// loudness of its own.
+inline constexpr int kTuningFormat = 61;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

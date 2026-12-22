@@ -2,9 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -229,8 +229,8 @@ TEST_CASE("The guns' numbers from the tuning are the voice's defaults") {
     CHECK(g.level_spread == kUnity / 4);
 }
 
-TEST_CASE("Your guns as heard: ARCADE close and loud, SIMULATION each slot's cockpit mix, muffled; "
-          "your gunner the gunner's mix at 0.7") {
+TEST_CASE("Your guns as heard: ARCADE close and open, SIMULATION each slot's cockpit mix, muffled; "
+          "your gunner the gunner's mix, own_gunner of your guns wherever they're set") {
     const SoundParams p;
     const GunFit hurricane = gun_fit_of(plane_type(PlaneId::Hurricane1));
     const auto arcade = own_slots(hurricane, HearMode::Arcade, p);
@@ -248,10 +248,35 @@ TEST_CASE("Your guns as heard: ARCADE close and loud, SIMULATION each slot's coc
     with_gunner.count = 2;
     with_gunner.slot[0] = {GunType::Mg17, 2, 1200, GunMix::Cowl, false};
     with_gunner.slot[1] = {GunType::Mg15, 1, 1000, GunMix::Gunner, true};
-    for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
-        const auto slots = own_slots(with_gunner, mode, p);
-        CHECK(slots[1].mix == GunMix::Gunner);
-        CHECK(std::abs(slots[1].gain - kUnity * 7 / 10) <= 1);
+    // The mode's gain is the whole voice's (own_guns_heard), so your gunner's slot is the same
+    // share of your guns' in both modes, at the defaults and wherever your guns are set, off too.
+    const auto gunner_at = [&](const SoundParams& q, float share) {
+        for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
+            CAPTURE(mode == HearMode::Simulation);
+            const auto slots = own_slots(with_gunner, mode, q);
+            CHECK(slots[1].mix == GunMix::Gunner);
+            CHECK(std::abs(static_cast<float>(slots[1].gain) -
+                           share * static_cast<float>(kUnity)) <= 1.0f);
+            CHECK(slots[0].gain == kUnity);
+        }
+    };
+    CHECK(p.own_gunner == doctest::Approx(0.7f));
+    gunner_at(p, 0.7f);
+    for (const float guns : {0.0f, 0.1f, 0.4f, 1.0f, 2.0f}) {
+        for (const float sim_guns : {0.0f, 0.25f, 0.63f, 1.0f, 2.0f}) {
+            CAPTURE(guns);
+            CAPTURE(sim_guns);
+            SoundParams q;
+            q.own_guns = guns;
+            q.sim_own_guns = sim_guns;
+            gunner_at(q, 0.7f);
+            q.own_gunner = 0.0f;
+            gunner_at(q, 0.0f);
+            q.own_gunner = 5.0f; // held to 2
+            gunner_at(q, 2.0f);
+            CHECK(own_guns_heard(HearMode::Arcade, Cockpit::Closed, q).gain == guns);
+            CHECK(own_guns_heard(HearMode::Simulation, Cockpit::Closed, q).gain == sim_guns);
+        }
     }
     CHECK(own_slots(with_gunner, HearMode::Simulation, p)[0].mix == GunMix::Cowl);
     const VoiceParams a = own_guns_heard(HearMode::Arcade, Cockpit::Closed, p);

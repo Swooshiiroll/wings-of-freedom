@@ -31,7 +31,7 @@ struct Rules; // core/world.hpp
 // - Heard only from your cockpit (ear_of: the view on your own plane, flying). ARCADE: the close
 //   mix, own_guns loud, unmuffled. SIMULATION: each slot's cockpit mix by where it sits
 //   (cockpit_mix), sim_own_guns loud, through your cockpit as your engine is (own_engine_muffle).
-//   Your gunner, in both: the gunner mix, own_gunner / own_guns of your guns' loudness.
+//   Your gunner, in both: the gunner mix, own_gunner of your guns' loudness, wherever that's set.
 // - The voice starts on the first rounds, kept (PlayOptions::keep: never dropped for another), and
 //   stops kGunStopTicks after the last; a change of plane, fit or Sound Mode stops it, the next
 //   rounds starting it afresh. With the Guns volume at 0 none starts (design/sound_guns.md, Type
@@ -119,7 +119,8 @@ struct GunTableSet {
                                          const SoundParams& p) noexcept;
 // A fit's slots as the voice plays them in `mode`, their tables left for the front end to fill
 // (GunSlotPlay::tables null): ARCADE's close mix for your fixed guns, SIMULATION's cockpit mixes;
-// your gunner the gunner mix in both, at own_gunner / own_guns of your guns.
+// your gunner the gunner mix in both, at own_gunner, his share of your guns' loudness (the mode's
+// gain, own_guns_heard, is the whole voice's).
 [[nodiscard]] std::array<GunSlotPlay, kMaxGunSlots> own_slots(const GunFit& fit, HearMode mode,
                                                               const SoundParams& p) noexcept;
 

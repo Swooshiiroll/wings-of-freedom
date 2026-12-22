@@ -43,11 +43,15 @@ constexpr int kTimings = 3;
 constexpr double kMaxPulseError = 0.02;
 constexpr double kMaxFitPeakDb = -1.0;
 constexpr double kMaxCostPercent = 0.4;
-// Your engine's bed in ARCADE, as the spec reckons it (-19.5 dBFS RMS at own_engine 0.4), and how
-// far over it an eight-Browning burst sits (12-18 dB, decided 35: a guard since the limiter).
+// Your engine at full throttle, as the spec reckons it (How loud your guns play): ARCADE's bed
+// (own_engine 0.4) and SIMULATION's (sim_own_engine 1.0), dBFS RMS; and where an eight-Browning
+// burst sits against it as played, its voice at the mode's gain (own_guns, sim_own_guns): 4-8 dB
+// over the bed (decided 39), and within 3 dB either way of SIMULATION's (decided 40).
 constexpr double kBedDb = -27.5;
-constexpr double kOverBedLow = 12.0;
-constexpr double kOverBedHigh = 18.0;
+constexpr double kSimEngineDb = -19.5;
+constexpr double kOverBedLow = 4.0;
+constexpr double kOverBedHigh = 8.0;
+constexpr double kSimLevelWithin = 3.0;
 // Report centres are held to the energies' order between guns whose energies differ by more than
 // this share (closer ones, the rifle-calibre guns' 3.0-3.3 kJ, may fall either way).
 constexpr double kOrderTie = 0.10;
@@ -63,6 +67,13 @@ constexpr std::array<GunType, 5> kNamedGuns{GunType::Browning303, GunType::Mg17,
 std::string fixed(double v, int places) {
     char buf[32];
     std::snprintf(buf, sizeof buf, "%.*f", places, v);
+    return buf;
+}
+
+// Decibels with their sign: "+5.8 dB".
+std::string signed_db(double db) {
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%+.1f dB", db);
     return buf;
 }
 
@@ -489,7 +500,8 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
                        fixed(a.percent, 4) + "% of a core\n";
             saved(save_sound(folder, name, says + "  (ARCADE)", a.samples, an));
             // SIMULATION: each slot's cockpit mix, through your own engine's canopy muffle (a
-            // low-pass, as the mixer's), at sim_own_guns 1.0 (decided 24).
+            // low-pass, as the mixer's), at the voice's own level as ARCADE's is: the game turns
+            // each down by its mode's gain (the guards below).
             GunVoiceStats ss;
             std::vector<std::int16_t> s = render_gun_voice(sim, fit.count, name, kGunFitSamples,
                                                            kGunFitSamples + kTail, false, p, &ss);
@@ -520,11 +532,12 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
         }
     }
 
-    // ---- The limiter's drive (sound.gun_drive_db, decided 35): how loud the fits sit by it ----
+    // ---- The limiter's drive (sound.gun_drive_db, decided 35): how loud the voice is by it ----
     numbers += "\nthe limiter's drive (sound.gun_drive_db; the default " +
                fixed(p.drive_cdb / 100.0, 1) + " dB, ceiling " + fixed(p.ceiling_cdb / 100.0, 1) +
-               " dBFS): each fit's RMS while firing over your engine's bed (" + fixed(kBedDb, 1) +
-               " dBFS), and the limiter's most\n";
+               " dBFS): the voice's own level, before own_guns turns it down: each fit's RMS while "
+               "firing over your engine's bed (" +
+               fixed(kBedDb, 1) + " dBFS), and the limiter's most\n";
     numbers += "  " + pad_to("drive", 8);
     for (const SweepFit& f : sweep) {
         numbers += pad_to(f.id, 22);
@@ -547,7 +560,9 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
     }
 
     // ---- The measures (design/sound_guns.md, Validation) ----
-    numbers += "\ngun measures (thump-led, the default: decided 37; #408 build plan B)\n";
+    numbers +=
+        "\ngun measures (thump-led, the default: decided 37; #408 build plan B; the voice's own "
+        "level, as the WAVs)\n";
     numbers += "  " + pad_to("gun", 14) + pad_to("energy", 11) + pad_to("action", 18) +
                pad_to("report", 9) + pad_to("ring", 9) + pad_to("knock", 9) +
                pad_to("game rate", 20) + pad_to("pulse", 20) + pad_to("peak", 12) +
@@ -618,8 +633,20 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
     }
     const bool peak_ok = loudest != nullptr && loudest->peak < kMaxFitPeakDb;
     const bool cost_ok = costliest != nullptr && costliest->cost < kMaxCostPercent;
-    const double over_bed = hurricane != nullptr ? hurricane->firing_rms - kBedDb : 0.0;
+    // Eight Brownings as played: the voice's level at the mode's gain (the -sim render has been
+    // through the canopy already), against your engine in that mode.
+    const auto gain_db = [&params](HearMode mode) {
+        const double gain = own_guns_heard(mode, cockpit_of(PlaneId::Hurricane1), params).gain;
+        return 20.0 * std::log10(std::max(gain, 1e-6));
+    };
+    const double arcade_gain = gain_db(HearMode::Arcade);
+    const double sim_gain = gain_db(HearMode::Simulation);
+    const double over_bed =
+        hurricane != nullptr ? hurricane->firing_rms + arcade_gain - kBedDb : 0.0;
+    const double over_sim =
+        hurricane != nullptr ? hurricane->sim_firing_rms + sim_gain - kSimEngineDb : 0.0;
     const bool bed_ok = hurricane != nullptr && over_bed >= kOverBedLow && over_bed <= kOverBedHigh;
+    const bool sim_ok = hurricane != nullptr && std::abs(over_sim) <= kSimLevelWithin;
     numbers += "guns' guards (#408 build plan B, thump-led)\n";
     numbers += std::string("  each gun's pulse within 2% of its game rate: ") +
                (pulse_ok ? "pass" : "FAIL") + " (furthest " + worst_pulse_id + ", " +
@@ -633,12 +660,19 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
                (loudest != nullptr ? " (" + loudest->id + ", " + fixed(loudest->peak, 1) + " dBFS)"
                                    : std::string()) +
                "\n";
-    numbers += std::string("  eight Brownings 12-18 dB over your engine's bed (") +
-               fixed(kBedDb, 1) + " dBFS RMS) while firing: " + (bed_ok ? "pass" : "FAIL") +
-               " (hurricane1-0, " + fixed(over_bed, 1) + " dB" +
+    numbers += "  eight Brownings as played in ARCADE (the voice at own_guns, " +
+               signed_db(arcade_gain) + ") " + fixed(kOverBedLow, 0) + "-" +
+               fixed(kOverBedHigh, 0) + " dB over your engine's bed (" + fixed(kBedDb, 1) +
+               " dBFS RMS) while firing: " + (bed_ok ? "pass" : "FAIL") + " (hurricane1-0, " +
+               signed_db(over_bed) +
                (hurricane != nullptr ? ", limiter " + fixed(hurricane->limit_db, 1) + " dB at most"
                                      : std::string()) +
                ")\n";
+    numbers += "  eight Brownings as played in SIMULATION (the voice at sim_own_guns, " +
+               signed_db(sim_gain) + ") within " + fixed(kSimLevelWithin, 0) +
+               " dB of your engine there (" + fixed(kSimEngineDb, 1) +
+               " dBFS RMS) while firing: " + (sim_ok ? "pass" : "FAIL") + " (hurricane1-0, " +
+               signed_db(over_sim) + ")\n";
     numbers += std::string("  the costliest fit's voice under 0.4% of a core (timed, this "
                            "machine): ") +
                (cost_ok ? "pass" : "OVER") +
@@ -650,14 +684,14 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
                "\n";
     numbers += std::string("  (not a guard) every fit fired exactly its rounds: ") +
                (counts_ok ? "yes" : "NO") + "\n";
-    if (!(pulse_ok && order_ok && peak_ok && bed_ok)) {
+    if (!(pulse_ok && order_ok && peak_ok && bed_ok && sim_ok)) {
         result = 1;
     }
-    SDL_Log(
-        "gun sheet: %zu guns, %zu fits; pulse %s, order %s, peak %s, over the bed %s (%.1f dB), "
-        "cost %s",
-        guns.size(), fits.size(), pulse_ok ? "pass" : "FAIL", order_ok ? "pass" : "FAIL",
-        peak_ok ? "pass" : "FAIL", bed_ok ? "pass" : "FAIL", over_bed, cost_ok ? "pass" : "OVER");
+    SDL_Log("gun sheet: %zu guns, %zu fits; pulse %s, order %s, peak %s, as played against your "
+            "engine: ARCADE %s (%+.1f dB), SIMULATION %s (%+.1f dB); cost %s",
+            guns.size(), fits.size(), pulse_ok ? "pass" : "FAIL", order_ok ? "pass" : "FAIL",
+            peak_ok ? "pass" : "FAIL", bed_ok ? "pass" : "FAIL", over_bed, sim_ok ? "pass" : "FAIL",
+            over_sim, cost_ok ? "pass" : "OVER");
     return result;
 }
 
