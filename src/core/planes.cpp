@@ -1433,9 +1433,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      32800.0f},
-    // Mitsubishi A5M4, Japanese Navy carrier fighter, 1938 (design/planes/a5m4.md): two
-    // synchronised
-    // 7.7 mm Type 97.
+    // Mitsubishi A5M4, Japanese Navy carrier fighter, 1938, the Type 96 No. 4 with the Kotobuki 41
+    // (design/planes/a5m4.md, design/japan.md): two synchronised 7.7 mm guns on the cowling, no
+    // bombs. Speed, climb and ceiling are the published ones (Francillon's 235 knots at 3,000 m).
+    // Est.: the stall from its wing loading, flaps counted; the turn from trials of its sister, the
+    // Ki-33, and the weaker A5M2b (15 s); the endurance on its internal fuel.
     {"a5m4",
      "Mitsubishi A5M4",
      Nation::Japan,

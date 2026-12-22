@@ -1166,7 +1166,12 @@ InsigniaSet jp_plain(ModelId id) {
     }
     // ---- Mitsubishi A5M4 ----
     case ModelId::A5M: {
-        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        // Six plain hinomaru: 0.70 m on the fuselage sides, measured on a photo and two profiles;
+        // 0.89 m on and under the wings, est. from two photos and the profiles.
+        InsigniaSet s;
+        s.push_back(put(hinomaru(2.25f), Surface::WingTop, Sides::Both, 11.1f, 4.65f, 0.07f));
+        s.push_back(put(hinomaru(2.25f), Surface::WingUnder, Sides::Both, 11.1f, 4.65f, -0.29f));
+        s.push_back(put(hinomaru(1.77f), Surface::Side, Sides::Both, 1.08f, 0.75f, 0.2f));
         return s;
     }
     // ---- Nakajima Ki-27b ----

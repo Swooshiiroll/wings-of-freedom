@@ -136,9 +136,103 @@ std::vector<Block> ki10_model() {
 
 // ==== Mitsubishi A5M4 (`a5m4`) ====
 
-// PLACEHOLDER: the A2N3 stands in until this plane's own model is built.
+// The Mitsubishi A5M4 of 1938, the Navy's Type 96 No. 4 carrier fighter (design/planes/a5m4.md),
+// from its reference drawing at 1.3 ft per u, traced from the Japanese three-view of the type: the
+// Kotobuki 41 in a round black cowling with a bare hub, the open cockpit behind a tall windscreen
+// and a telescopic sight, the headrest running back as a spine to the fin, the elliptical wing flat
+// to the gear and rising from there, and the big teardrop spats. Silver, with the whole tail in the
+// Navy's safety red; no belly tank (an upgrade). 27.76 u across, 19.1 u long, 8.1 u from the wheels
+// to the rudder's top.
 std::vector<Block> a5m4_model() {
-    return a2n3_model();
+    std::vector<Block> m;
+    constexpr Rgb8 kBody = kJpSilver;
+    constexpr Rgb8 kRed = insignia::kJpRed;
+    // The hub, the engine's face, and the cowling with its lip rounded in.
+    m.push_back(taper_y(8.77f, 0.38f, -0.38f, 0.38f, 9.55f, 0.14f, -0.14f, 0.14f, kSpinnerColour,
+                        Part::Engine));
+    m.push_back(box(-0.9f, 0.9f, 8.77f, 8.86f, -0.9f, 0.9f, kEngineFace, Part::Engine));
+    round_nose(m, 8.45f, 1.64f, 8.77f, 1.27f, 0.0f, kJpBlack);
+    round_nose(m, 6.98f, 1.52f, 8.45f, 1.67f, 0.0f, kJpBlack);
+    // The fuselage: behind the cowling to the cockpit, the waist, the rear body, and the tail cone,
+    // red from y -5.4 back.
+    constexpr Section kFirewall{1.44f, -1.45f, 1.25f}; // y 6.98
+    constexpr Section kSeat{1.2f, -1.33f, 1.3f};       // y 2.6
+    constexpr Section kWaist{1.0f, -1.11f, 1.13f};     // y -0.6
+    constexpr Section kRear{0.6f, -0.76f, 0.66f};      // y -5.4
+    constexpr Section kEnd{0.08f, -0.17f, 0.0f};       // y -9.55
+    m.push_back(section_taper(2.6f, kSeat, 6.98f, kFirewall, kBody, Part::Fuselage));
+    m.push_back(section_taper(-0.6f, kWaist, 2.6f, kSeat, kBody, Part::Fuselage));
+    m.push_back(section_taper(-5.4f, kRear, -0.6f, kWaist, kBody, Part::Tail));
+    m.push_back(section_taper(-9.55f, kEnd, -5.4f, kRear, kRed, Part::Tail));
+    // The gun deck ahead of the cockpit; the headrest and the spine behind it, wider than the real
+    // one (half 0.33) so it holds a pixel.
+    m.push_back(
+        taper_y(4.4f, 0.92f, 1.25f, 1.6f, 6.98f, 0.92f, 1.25f, 1.46f, kBody, Part::Fuselage));
+    m.push_back(
+        taper_y(2.3f, 0.55f, 1.25f, 2.32f, 2.93f, 0.42f, 1.25f, 1.95f, kBody, Part::Fuselage));
+    m.push_back(
+        taper_y(-0.6f, 0.45f, 1.05f, 1.87f, 2.3f, 0.55f, 1.2f, 2.32f, kBody, Part::Fuselage));
+    m.push_back(taper_y(-4.4f, 0.3f, 0.7f, 1.28f, -0.6f, 0.45f, 1.05f, 1.87f, kBody, Part::Tail));
+    // The open cockpit's well, the windscreen, the pilot's head, and the sight through the screen.
+    m.push_back(paint(box(-0.7f, 0.7f, 2.95f, 4.1f, 1.24f, 1.29f, kDark, Part::Cockpit)));
+    m.push_back(
+        taper_y(4.1f, 0.55f, 1.25f, 2.38f, 5.35f, 0.42f, 1.55f, 1.66f, kGlass, Part::Cockpit));
+    m.push_back(box(-0.4f, 0.4f, 3.15f, 3.9f, 1.25f, 2.2f, kLeather, Part::Cockpit));
+    m.push_back(paint(box(-0.08f, 0.08f, 4.7f, 6.43f, 1.77f, 1.9f, kDark, Part::Fuselage)));
+    // The fin on its silver foot, the round rudder in two pieces, both down into the tail cone, and
+    // the fixed tailwheel.
+    m.push_back(profile(0.2f, {{{-5.8f, 0.55f}, {-4.4f, 0.7f}, {-4.4f, 1.28f}, {-5.8f, 1.6f}}},
+                        kBody, Part::Tail));
+    m.push_back(profile(0.2f, {{{-8.25f, 0.15f}, {-5.8f, 0.5f}, {-5.8f, 1.6f}, {-7.7f, 3.45f}}},
+                        kRed, Part::Tail));
+    m.push_back(profile(0.19f, {{{-9.39f, 1.9f}, {-7.96f, 1.9f}, {-7.7f, 3.45f}, {-8.6f, 3.27f}}},
+                        kRed, Part::Tail));
+    m.push_back(profile(0.19f, {{{-9.1f, 0.05f}, {-8.25f, 0.15f}, {-7.96f, 1.9f}, {-9.39f, 1.9f}}},
+                        kRed, Part::Tail));
+    m.push_back(paint(box(-0.1f, 0.1f, -8.75f, -8.35f, -1.03f, -0.28f, kDark, Part::Tail)));
+    // The wing: flat to x 3.5, then its underside rising 8.4 degrees and its top 4.2 to the
+    // elliptical tip. The tailplane and its round tip.
+    constexpr std::array<WingStation, 5> kWing{{{1.0f, 1.53f, 6.64f, -1.35f, -0.6f},
+                                                {3.5f, 1.53f, 6.64f, -1.35f, -0.6f},
+                                                {8.6f, 2.2f, 6.35f, -0.63f, -0.15f},
+                                                {12.3f, 3.43f, 5.81f, -0.12f, 0.18f},
+                                                {13.88f, 4.7f, 5.25f, 0.1f, 0.3f}}};
+    constexpr std::array<WingStation, 3> kTailplane{{{0.1f, -8.5f, -6.08f, -0.26f, 0.04f},
+                                                     {3.5f, -8.2f, -6.3f, -0.26f, 0.04f},
+                                                     {5.0f, -7.3f, -6.85f, -0.24f, 0.02f}}};
+    for (const float side : {-1.0f, 1.0f}) {
+        for (std::size_t i = 0; i + 1 < kWing.size(); ++i) {
+            m.push_back(plain_panel(side, kWing[i], kWing[i + 1], kBody, wing_part(side)));
+        }
+        for (std::size_t i = 0; i + 1 < kTailplane.size(); ++i) {
+            m.push_back(plain_panel(side, kTailplane[i], kTailplane[i + 1], kRed, Part::Tail));
+        }
+        // The fillet behind the wing's root, and the exhaust under the cowling's back edge.
+        m.push_back(plan_block(side,
+                               {{{1.0f, 0.35f, -1.25f, -0.7f},
+                                 {2.0f, 1.5f, -1.25f, -0.7f},
+                                 {2.0f, 1.6f, -1.25f, -0.7f},
+                                 {1.0f, 1.6f, -1.25f, -0.7f}}},
+                               kBody, Part::Fuselage));
+        m.push_back(
+            paint(side_box(side, 0.85f, 1.15f, 6.75f, 7.45f, -1.52f, -1.1f, kDark, Part::Engine)));
+        // The fixed gear: the leg in its fairing, the teardrop spat in two pieces, the wheel.
+        m.push_back(
+            side_blade(side * 2.95f, side * 3.33f,
+                       {{{5.58f, -2.77f}, {6.28f, -2.77f}, {6.28f, -1.35f}, {5.32f, -1.35f}}},
+                       kBody, Part::Fuselage));
+        m.push_back(side_blade(side * 2.85f, side * 3.43f,
+                               {{{5.3f, -2.77f}, {6.75f, -2.8f}, {7.27f, -3.65f}, {6.9f, -4.22f}}},
+                               kBody, Part::Fuselage));
+        m.push_back(side_blade(side * 2.85f, side * 3.43f,
+                               {{{5.3f, -2.77f}, {6.9f, -4.22f}, {5.3f, -4.12f}, {4.12f, -3.4f}}},
+                               kBody, Part::Fuselage));
+        m.push_back(
+            side_blade(side * 2.99f, side * 3.31f,
+                       {{{5.45f, -4.12f}, {6.82f, -4.18f}, {6.5f, -4.62f}, {5.75f, -4.62f}}}, kDark,
+                       Part::Fuselage));
+    }
+    return m;
 }
 
 // ==== end of a5m4 ====
