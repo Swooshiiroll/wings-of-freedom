@@ -658,8 +658,9 @@ TEST_CASE("A level-matched copy (#408 decided 34): at the RMS asked for, or at t
     // A quiet tone brought up 6 dB: matched, with room under the ceiling.
     std::vector<std::int16_t> tone(4800);
     for (std::size_t i = 0; i < tone.size(); ++i) {
+        const double turns = 440.0 * static_cast<double>(i) / 48000.0;
         tone[i] = static_cast<std::int16_t>(
-            std::lround(2000.0 * std::sin(2.0 * 3.14159265358979323846 * 440.0 * i / 48000.0)));
+            std::lround(2000.0 * std::sin(2.0 * 3.14159265358979323846 * turns)));
     }
     const double tone_rms = rms_of(tone);
     const LevelMatch up = level_matched(tone, tone_rms + 6.0, -1.0);

@@ -1320,7 +1320,7 @@ int save_sound_sheet(const char* dir) {
     if (game::save_engine_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
-    // The gun model's renders (#408, build plan A): the five named guns and five fits.
+    // The gun model's renders (#408): the 22 guns and every fighter's fits.
     if (game::save_gun_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }

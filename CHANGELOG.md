@@ -17,8 +17,8 @@ them under its version (see CLAUDE.md, "Releasing").
   action), as integer-only tables per gun type and rate (`core/gun_model`, pinned by golden
   hashes on MSVC and clang): a muzzle report whose pitch falls and length grows with the cube
   root of its energy, its action's cycle (bolt, feed, slam) with a receiver ring, and the thump
-  into the airframe, in five mixes (close, cowl, wing, gunner, outside). `GunPlayer` plays a
-  plane's guns at exactly the game's rate, its barrels slightly apart. Specs in
+  into the airframe, in five mixes (close, cowl, wing, gunner, outside). The gun voice plays
+  a plane's guns at exactly the game's rate, its barrels slightly apart. Specs in
   `assets/sound/guns/` (`core/gun_spec`, mistakes by line) for the Browning .303, MG 17,
   .50 Browning, MG 151/20 and Hispano II; `--sound-sheet` renders them and five planes' fits.
   Each shot is thump-led: a heavy thud with its crack 2 dB over it (the owner's pick by ear).
