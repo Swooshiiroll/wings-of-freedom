@@ -130,7 +130,8 @@ bool factory_fit(PlaneId plane, FitPart part, int step) noexcept {
 
 bool takes_flaps(PlaneId plane) noexcept {
     return plane == PlaneId::P12E || plane == PlaneId::P26A || plane == PlaneId::Ar65E ||
-           plane == PlaneId::He51B || plane == PlaneId::Fury1 || plane == PlaneId::Gauntlet2;
+           plane == PlaneId::He51B || plane == PlaneId::Fury1 || plane == PlaneId::Gauntlet2 ||
+           plane == PlaneId::A2N3 || plane == PlaneId::Ki10;
 }
 
 bool takes_rear_gunner(PlaneId plane) noexcept {

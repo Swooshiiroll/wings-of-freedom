@@ -413,17 +413,19 @@ Real figures stay real. The levers used are the sub-variant, the real gun fits a
   is the upgrade.
 - **Ki-61-I (131, rivals 156 to 347): stays the Otsu,** whose figures these are. The Hei's MG 151/20s
   (243) are the upgrade.
-- **Factory armour is allowed.** `ki84.md` and `n1k2.md` say every plane buys its armour; the code gives
-  a factory kit to the P-40E, F4F-4, P-38F and many later ones.
+- **Factory armour follows the owner's rule for the other nations.** The P-40E, F4F-4 and P-38F of 1942 come with
+  their kit fitted; none of the fighters of 1943-45 does (owner, 2026-12-07): the real kit is a fit to buy, and
+  weighs nothing, being in the plane's figures. So the Ki-44-II of 1942 has its kit, and the three after it buy theirs.
 
-| Plane | Factory armour | Factory sealed tanks |
+| Plane | Real factory kit | In the game |
 |---|---|---|
-| Ki-44-II | 13 mm behind the head and back | yes |
-| Ki-61-I | seat and head plates; the radiator plate too, from No. 514 | yes |
-| Ki-84-I | 13 mm plate and armour glass | yes |
-| N1K2-J | armoured windscreen only, as the Mosquito's | no: a US examination said they didn't seal |
-| Ki-43-I | none | yes, light ones against 7.7 mm. One source against three: **doubtful** |
-| all others | none | no |
+| Ki-44-II | 13 mm behind the head and back; sealed tanks | fitted and free |
+| Ki-61-I | seat and head plates; the radiator plate, from No. 514; sealed tanks | to buy, weightless |
+| Ki-84-I | 13 mm plate and armour glass; sealed tanks | to buy, weightless |
+| N1K2-J | armoured windscreen; a US examination said its tanks didn't seal | to buy, weightless, as the Mosquito's |
+| all others, the Ki-43-I too | none | field plates, and later variants' kits |
+
+One source gives the Ki-43-I light sealed tanks and three don't, so they're its upgrade, not factory-fitted.
 
 ## Balance
 
@@ -460,23 +462,23 @@ Top speed (mph) / climb (ft/min) / full circle (s) / damage a second. The rivals
 
 ## Upgrades: the direction for each plane
 
-Nothing here is built. R is a real fit of the type or a close variant, F a field mod. The bomb sight,
+Built from `design/ladders/<id>.md`, which hold the final names and figures. R is a real fit of the type or a close variant, F a field mod. The bomb sight,
 fire suppression and ammunition boxes are as on every plane. **"Factory"** needs nothing bought.
 
 | Plane | Guns (damage a second) | Engine | Fuel | Armour | Bombs | Flaps |
 |---|---|---|---|---|---|---|
 | A2N3 | + 2 wing 7.7 mm, F (57) | 730 hp Hikari, A4N1, R | wing tanks, A4N1, R | seat plate, F | 2 × 60 kg, A4N1, R | F |
 | Ki-10-II | + 2 wing 7.7 mm, F (57) | 950 hp Ha-9-II Otsu, Kai, R | belly tank, F | seat plate, F | 2 × 30 kg, F | F |
-| A5M4 | 1: + 2 wing 7.7 mm, F (57). 2: 2 wing 20 mm, A5M1a, R (167) | 745 hp Ha-1a, Ki-33, R | 160 L drop tank, R | seat plate, F | 1: 2 × 30 kg, R. 2: 2 × 60 kg, F | Factory |
+| A5M4 | 1: + 2 wing 7.7 mm, F (57). 2: 2 wing 20 mm, A5M1a, R (167) | boosted Kotobuki 41, F | 160 L drop tank, R | seat plate, F | 1: 2 × 30 kg, R. 2: 2 × 60 kg, F | Factory |
 | Ki-27b | 12.7 mm for one 7.7, R (42) | 980 hp Ha-25, F | 2 × 130 L drop tanks, R | seat plate, F | 4 × 25 kg, R | Factory |
-| A6M2 | 100-round drums, R (167, for longer) | 1,130 hp Sakae 21, A6M3, R | 330 L drop tank, R | seat plate, F | 2 × 60 kg, R | Factory |
-| Ki-43-I | 1: 2 × 12.7 mm, Hei, R (56). 2: 2 × 20 mm Ho-5, III prototypes, R (149) | 1,150 hp Ha-115, II, R | 2 × 200 L drop tanks, R | 13 mm seat plate, II, R | 1: 2 × 30 kg, R. 2: 2 × 250 kg, II, R | Factory |
-| Ki-45 | 2 × 20 mm Ho-5 in the nose, F (253) | 2 × 1,500 hp Ha-112-II, planned, R | 2 × 200 L drop tanks, R | 17 mm plate, R; sealed tanks, R | 2 × 250 kg, R | Factory |
-| Ki-44-II | 4 × 12.7 mm, Hei, R (131) | 1: thrust stacks, late Hei, R. 2: 2,000 hp Ha-145, Ki-44-III, R | 2 × 130 L drop tanks, R | Factory | 2 × 100 kg, R | Factory |
-| Ki-61-I | 2 wing MG 151/20, Hei, R (243) | 1,500 hp Ha-140, Ki-61-II, R | 2 × 200 L drop tanks, R | Factory | 1: 2 × 100 kg, R. 2: 2 × 250 kg, R | Factory |
-| A6M5 | 1: belt-fed 20 mm, 125 rounds, 52a, R (162). 2: + 13.2 mm in each wing, no 7.7s, 52c, R (200) | 1,500 hp Kinsei 62, A6M8 prototypes, R | 320 L belly tank, R | seat plate and glass, 52c, R | 1: 2 × 60 kg, R. 2: 1 × 250 kg, R | Factory |
-| Ki-84-I | 4 × 20 mm, Otsu, R (349) | Ha-45-21 at full boost, R | 2 × 200 L drop tanks, R | Factory | 2 × 250 kg, R | Factory |
-| N1K2-J | + 2 × 13 mm in the nose, N1K3-J, R (about 317) | Homare 21 at full rating (400 mph), then Homare 23, R | 400 L drop tank, R | windscreen Factory; seat plate, F | 2 × 250 kg, N1K2-Ja, R | Factory |
+| A6M2 | 100-round drums, R (167, for longer) | 1,130 hp Sakae 21, A6M3, R | 330 L drop tank, R | seat plate, F | 1: 2 × 60 kg, R. 2: 1 × 250 kg, R | Factory |
+| Ki-43-I | 1: 2 × 12.7 mm, Hei, R (56). 2: 2 × 20 mm Ho-5, III prototypes, R (149) | 1: 1,150 hp Ha-115, II, R. 2: 1,190 hp Ha-115-II, III, R | 2 × 200 L drop tanks, R | 13 mm seat plate, II, R; sealed tanks | 1: 2 × 30 kg, R. 2: 2 × 250 kg, II, R | Factory |
+| Ki-45 | 2 × 20 mm Ho-5 in the nose, F (253) | 1: thrust stacks, R. 2: 2 × 1,500 hp Ha-112-II, planned, R | 2 × 200 L drop tanks, R | 17 mm plate, R; sealed tanks, R | 1: 2 × 50 kg, R. 2: 2 × 250 kg, R | Factory |
+| Ki-44-II | 4 × 12.7 mm, Hei, R (131) | 1: thrust stacks, late Hei, R. 2: 2,000 hp Ha-145, Ki-44-III, R | 2 × 130 L drop tanks, R | Factory | 1: 2 × 100 kg, R. 2: 1 × 250 kg, R | Factory |
+| Ki-61-I | 2 wing MG 151/20, Hei, R (243) | 1,500 hp Ha-140, Ki-61-II, R | 1: 200 L fuselage tank, Ko, R. 2: 2 × 200 L drop tanks, R | the real kit, R | 1: 2 × 100 kg, R. 2: 2 × 250 kg, R | Factory |
+| A6M5 | 1: belt-fed 20 mm, 125 rounds, 52a, R (162). 2: a 13.2 mm for one 7.7, 52b, R (172). 3: + 13.2 mm in each wing, no 7.7s, 52c, R (200) | 1,540 hp Kinsei 62, A6M8 prototypes, R | 320 L belly tank, R | seat plate and glass, 52c, R | 1: 2 × 60 kg, R. 2: 1 × 250 kg, R | Factory |
+| Ki-84-I | 4 × 20 mm, Otsu, R (349) | Ha-45-21 at full boost, R | 2 × 200 L drop tanks, R | the real kit, R | 2 × 250 kg, R | Factory |
+| N1K2-J | + 2 × 13 mm in the nose, N1K3-J, R (about 317) | Homare 21 at full rating (400 mph), then Homare 23, R | 400 L drop tank, R | the real windscreen, R; sealed tanks, N1K3-J, R | 1: 4 × 60 kg, R. 2: 2 × 250 kg, N1K2-Ja, R | Factory |
 
 - The Ki-45 also has its **REAR GUNNER** row.
 - The N1K2-J with nose guns has six guns and the code holds four, so each wing's cannon pair up as one
@@ -521,8 +523,9 @@ Corrections: the climb.
 - **5, bombs from the start:** no.
 - **6, red tail:** the whole tail, as the photos show, though the A2N3's is fin and rudder only.
 - **7, guns upgrade:** wing 7.7s first, then the 20 mm pair at 520 rounds a minute, 60 rounds (est.).
-- **8, engine upgrade:** the Ki-33 counts as a close variant. The engine alone gives about 283 mph
-  (est., half the Ki-33's gain), since the Ki-33 was also 200 kg lighter.
+- **8, engine upgrade:** its own Kotobuki 41 boosted, F, as the Ar 65E's and He 51B's engines are. The
+  Ki-33's Ha-1a is no stronger than the Kotobuki 41, and the Ka-14 prototypes' heavier Hikari has no
+  printed performance (`design/ladders/a5m4.md`).
 - **9, sound:** `wof-sound`'s.
 
 Corrections: turn, bombs, and its comparison table.
@@ -575,7 +578,7 @@ Corrections: turn, ceiling, rounds.
 - **8, bombs from the start:** none.
 - **9, the plane:** right for step 6 as history, and the weakest there.
 
-Corrections: name; the finish, with its reasons; sealed tanks as factory-fitted, marked doubtful.
+Corrections: name; the finish, with its reasons; sealed tanks as an upgrade, not factory-fitted.
 
 ### Ki-45 (`ki45`, now step 7)
 

@@ -23,7 +23,11 @@ my @planes = (
     ['bf109g6', 'Bf109G6'], ['fw190a8', 'Fw190A8'], ['fw190f8', 'Fw190F8'], ['fw190d9', 'Fw190D9'],
     ['typhoon1b', 'Typhoon1b'], ['spitfire9', 'Spitfire9'], ['mosquito6', 'Mosquito6'],
     ['tempest5', 'Tempest5'], ['p47d', 'P47D'], ['f6f3', 'F6F3'], ['p51b', 'P51B'], ['f4u1d', 'F4U1D'],
-    ['p51d', 'P51D']);
+    ['p51d', 'P51D'],
+    # Japan's (design/japan.md).
+    ['a2n', 'A2N3'], ['ki10', 'Ki10'], ['a5m4', 'A5M4'], ['ki27b', 'Ki27b'],
+    ['a6m2', 'A6M2'], ['ki43', 'Ki43'], ['ki45', 'Ki45'], ['ki44', 'Ki44'],
+    ['ki61', 'Ki61'], ['a6m5', 'A6M5'], ['ki84', 'Ki84'], ['n1k2', 'N1K2']);
 my %enum = map { $_->[0] => $_->[1] } @planes;
 # The researched parts, as the fitting screen numbers them (core/fit_data.hpp).
 my %part = ('ENGINE' => 0, 'GUNS' => 1, 'FUEL' => 2, 'BOMBS' => 4, 'WING FLAPS' => 5);
