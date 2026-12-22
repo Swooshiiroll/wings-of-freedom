@@ -3,6 +3,15 @@
 A pixel-art isometric air-combat game: fly strike missions behind enemy lines, solo or in co-op. Built with C++20, SDL3 3.4.18 and CMake (tests: doctest). Two people work on it: the owner, who decides and tests, and
 Claude, who implements.
 
+> **Reminder for the owner, 2026-12-22: #438 conflicts with `main`.** Tell the owner about this at the start of a
+> session, for as long as #438 is open. Japan (#437) added six guns, so "22 guns" became "28 guns" on lines #438 also changes:
+>
+> - `CHANGES.md`, the "Your guns have sound" line: keep #438's lines, with 28 in place of 22.
+> - `src/game/main.cpp`, two comments (`--sound-sheet`'s help, and "The gun model's renders"): keep #438's wording, with 28.
+>
+> Only text clashes, but run `tools/dev.sh check` and `tools/dev.sh test` after bringing `main` in. Remove this note in
+> #438, or once it's merged.
+
 - Repo: https://github.com/Swooshiiroll/wings-of-freedom
 - Board: https://github.com/users/Swooshiiroll/projects/5
 - Workflow page: https://claude.ai/artifact/TvBohXytmXAzz5gBharuo3
