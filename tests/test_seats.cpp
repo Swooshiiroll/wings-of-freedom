@@ -5,8 +5,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 #include <vector>
 
+#include "core/damage.hpp"
 #include "core/radar.hpp"
 #include "core/world.hpp"
 
@@ -460,9 +462,16 @@ TEST_CASE(
 
 namespace {
 
-// A round from body `by` hitting seat `s`'s plane, for seats_tick to read.
+// A round from body `by` hitting seat `s`'s plane.
 [[nodiscard]] Event round_hit(int s, int by, float damage) {
     return Event{EventKind::RoundHitPlane, s, by, 0.0f, 0.0f, 0.0f, damage};
+}
+
+// One tick's seats as step() runs them: the rounds' and blasts' hits, then the rest.
+void hits(World& w, const Rules& r, std::vector<Event> events) {
+    w.events = std::move(events);
+    seats_hits(w, r);
+    seats_tick(w, r);
 }
 
 } // namespace
@@ -474,63 +483,160 @@ TEST_CASE("A teamkill goes by the hit that sent the plane down, not the most dam
         Rules r;
         World w = game(r, 2);
         const int e = enemy(w, r, 3000.0f);
-        w.events = {round_hit(0, e, 60.0f)};
-        seats_tick(w, r);
+        hits(w, r, {round_hit(0, e, 60.0f)});
         CHECK(w.seats[0].last_hit == e);
-        CHECK(w.seats[0].downed_by == kNotDown);
-        w.events = {round_hit(0, 1, 5.0f)};
+        CHECK(w.seats[0].sent_down_by == kNotDown);
         w.bodies[0].damage.going_down = true;
-        seats_tick(w, r);
-        CHECK(w.seats[0].downed_by == 1);
-        w.events = {round_hit(0, e, 60.0f)};
-        seats_tick(w, r);
+        hits(w, r, {round_hit(0, 1, 5.0f)});
+        CHECK(w.seats[0].sent_down_by == 1);
+        hits(w, r, {round_hit(0, e, 60.0f)});
         CHECK(w.seats[0].last_hit == e);
-        CHECK(w.seats[0].downed_by == 1); // hits on a falling plane don't count
-        w.events.clear();
+        CHECK(w.seats[0].sent_down_by == 1); // hits on a falling plane don't count
         w.bodies[0].outcome = Outcome::ShotDown;
-        seats_tick(w, r);
+        hits(w, r, {});
         CHECK(w.seats[1].teamkills == 1);
         CHECK(w.seats[0].last_hit == -1); // a new life's hits
-        CHECK(w.seats[0].downed_by == kNotDown);
+        CHECK(w.seats[0].sent_down_by == kNotDown);
     }
     // The other way round: the teammate did the most damage, but flak sent it down: nobody's.
     {
         Rules r;
         World w = game(r, 2);
-        w.events = {round_hit(0, 1, 60.0f)};
-        seats_tick(w, r);
-        w.events = {Event{EventKind::BlastHitPlane, 0, -1, 0.0f, 0.0f, 0.0f, 5.0f}};
+        hits(w, r, {round_hit(0, 1, 60.0f)});
         w.bodies[0].damage.going_down = true;
-        seats_tick(w, r);
-        CHECK(w.seats[0].downed_by == -2);
-        w.events = {round_hit(0, 1, 60.0f)}; // the teammate shoots the falling plane
-        seats_tick(w, r);
-        w.events.clear();
+        hits(w, r, {Event{EventKind::BlastHitPlane, 0, -5, 0.0f, 0.0f, 0.0f, 5.0f}}); // gun 3
+        CHECK(w.seats[0].sent_down_by == -2);
+        hits(w, r, {round_hit(0, 1, 60.0f)}); // the teammate shoots the falling plane
         w.bodies[0].outcome = Outcome::ShotDown;
-        seats_tick(w, r);
+        hits(w, r, {});
         CHECK(w.seats[1].teamkills == 0);
         CHECK(w.seats[0].deaths == 1);
+    }
+    // A teammate's bomb blast that sends it down: theirs.
+    {
+        Rules r;
+        World w = game(r, 2);
+        w.bodies[0].damage.going_down = true;
+        hits(w, r, {Event{EventKind::BlastHitPlane, 0, 1, 0.0f, 0.0f, 0.0f, 30.0f}});
+        CHECK(w.seats[0].sent_down_by == 1);
+        w.bodies[0].outcome = Outcome::ShotDown;
+        hits(w, r, {});
+        CHECK(w.seats[1].teamkills == 1);
     }
     // Hit by a teammate but still flyable, then into the ground: a plain crash, nobody's.
     {
         Rules r;
         World w = game(r, 2);
-        w.events = {round_hit(0, 1, 60.0f)};
-        seats_tick(w, r);
-        w.events.clear();
+        hits(w, r, {round_hit(0, 1, 60.0f)});
         w.bodies[0].outcome = Outcome::Crashed;
-        seats_tick(w, r);
+        hits(w, r, {});
         CHECK(w.seats[1].teamkills == 0);
         CHECK(w.seats[0].deaths == 1);
     }
-    // A hit that does no damage takes no blame.
+    // A hit that does no damage takes no blame (owner).
     {
         Rules r;
         World w = game(r, 2);
-        w.events = {round_hit(0, 1, 0.0f)};
-        seats_tick(w, r);
+        hits(w, r, {round_hit(0, 1, 0.0f)});
         CHECK(w.seats[0].last_hit == -1);
     }
+}
+
+TEST_CASE("A dead engine sends a plane down as it dies, though it glides and may land (#423)") {
+    // The teammate's round kills the engine; the plane glides (it isn't falling), an enemy hits it,
+    // and it glides into the ground: the teammate's teamkill.
+    {
+        Rules r;
+        World w = game(r, 2);
+        const int e = enemy(w, r, 3000.0f);
+        w.bodies[0].damage.engine = 0.0f;
+        hits(w, r, {round_hit(0, 1, 10.0f)});
+        CHECK_FALSE(w.bodies[0].damage.going_down);
+        CHECK(w.seats[0].sent_down_by == 1);
+        hits(w, r, {round_hit(0, e, 10.0f)});
+        CHECK(w.seats[0].sent_down_by == 1);
+        w.bodies[0].outcome = Outcome::Crashed;
+        hits(w, r, {});
+        CHECK(w.seats[1].teamkills == 1);
+    }
+    // Glided home and landed: nothing happens, and the next life starts clean.
+    {
+        Rules r;
+        World w = game(r, 2);
+        w.bodies[0].damage.engine = 0.0f;
+        hits(w, r, {round_hit(0, 1, 10.0f)});
+        REQUIRE(w.seats[0].sent_down_by == 1);
+        w.bodies[0].outcome = Outcome::ReturnedHome;
+        hits(w, r, {});
+        CHECK(w.seats[0].state == SeatState::AtBase);
+        CHECK(w.seats[0].sent_down_by == kNotDown);
+        CHECK(w.seats[0].last_hit == -1);
+        CHECK(w.seats[0].deaths == 0);
+        CHECK(w.seats[1].teamkills == 0);
+    }
+}
+
+TEST_CASE("A tank run dry while leaking sends the plane down; dry without a leak doesn't (#423)") {
+    for (const bool leaking : {true, false}) {
+        CAPTURE(leaking);
+        Rules r;
+        World w = game(r, 2);
+        hits(w, r, {round_hit(0, 1, 10.0f)});
+        if (leaking) {
+            w.bodies[0].damage.fuselage *= 0.5f; // holed: it leaks
+        }
+        w.bodies[0].fuel = 0.0f;
+        hits(w, r, {});
+        CHECK(w.seats[0].sent_down_by == (leaking ? 1 : kNotDown));
+        w.bodies[0].outcome = Outcome::Crashed;
+        hits(w, r, {});
+        CHECK(w.seats[1].teamkills == (leaking ? 1 : 0));
+    }
+}
+
+TEST_CASE("A collision counts after the tick's rounds; a second blow changes nothing (#423)") {
+    Rules r;
+    World w = game(r, 2);
+    const int e = enemy(w, r, 3000.0f);
+    w.events = {round_hit(0, e, 5.0f)}; // an enemy nicks it, earlier in the tick
+    seats_hits(w, r);
+    CHECK(w.seats[0].sent_down_by == kNotDown);
+    w.bodies[0].damage.going_down = true; // then the teammate's ram breaks its tail
+    note_hurt(w, r, 0, 1, 40.0f);
+    CHECK(w.seats[0].sent_down_by == 1);
+    note_hurt(w, r, 0, e, 40.0f); // a second blow on the falling plane
+    CHECK(w.seats[0].sent_down_by == 1);
+    w.events.clear();
+    seats_tick(w, r);
+    CHECK(w.seats[0].sent_down_by == 1);
+}
+
+TEST_CASE("A teammate's ram that sends a plane down is their teamkill, through step() (#423)") {
+    Rules r;
+    World w = game(r, 2);
+    w.bodies[1].x = w.bodies[0].x;
+    w.bodies[1].y = w.bodies[0].y + 2.0f;
+    w.bodies[1].z = w.bodies[0].z;
+    fly(w, r, kTickSeconds);
+    REQUIRE(has_event(w, EventKind::Collision));
+    const auto down = [&](int s) {
+        const Damage& m = w.bodies[static_cast<std::size_t>(s)].damage;
+        return m.going_down || engines_lost(m);
+    };
+    const bool down0 = down(0);
+    const bool down1 = down(1);
+    REQUIRE((down0 || down1));
+    CHECK(w.seats[0].sent_down_by == (down0 ? 1 : kNotDown));
+    CHECK(w.seats[1].sent_down_by == (down1 ? 0 : kNotDown));
+    // Each plane the ram sent down hits the ground (one with a dead engine glides for minutes).
+    for (int s = 0; s < 2; ++s) {
+        if (down(s)) {
+            w.bodies[static_cast<std::size_t>(s)].outcome = Outcome::Crashed;
+        }
+    }
+    fly(w, r, kTickSeconds);
+    CHECK(w.seats[1].teamkills == (down0 ? 1 : 0));
+    CHECK(w.seats[0].teamkills == (down1 ? 1 : 0));
 }
 
 TEST_CASE("Teammates show on the radar") {

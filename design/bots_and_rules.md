@@ -196,13 +196,19 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 - **What a teamkill is** (owner, 2026-12-21, #423; until v0.1.1-3 it went by the most damage in
   that life): a plane that **damage sent down** when the **last hit before that** was a
   teammate's.
+  - **Sent down by damage** (owner) means any of these:
+    - it's falling: a wing or the tail off, or the pilot killed;
+    - every engine it has is destroyed, by hits or a fire. It counts the moment the last engine
+      dies, though a player's plane glides and may still land. A landing clears it;
+    - its tank runs dry while it's leaking from a holed fuselage.
   - Any hit counts: rounds, bomb and rocket blasts, and collisions. A hit that does no damage
-    doesn't.
-  - Hits on a plane already falling don't count. An enemy shooting a plane a teammate sent down
+    doesn't (owner).
+  - A collision comes after the tick's rounds and blasts, as it does in the game.
+  - Hits on a plane already sent down don't count. An enemy shooting a plane a teammate sent down
     doesn't take the teamkill away, and a teammate shooting one an enemy or flak sent down doesn't
     make one.
-  - A plane that wasn't sent down by damage is nobody's teamkill: one flown into the ground, or
-    run dry, while still flyable.
+  - A plane that wasn't sent down by damage is nobody's teamkill: one flown into the ground while
+    still flyable, or run dry without a leak.
   - The one rule covers the scoreboard's count and every Penalty. An enemy's kill still counts
     for whoever did it the most damage.
   - Leaving the game is nobody's teamkill.

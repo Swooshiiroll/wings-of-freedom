@@ -17,7 +17,7 @@ changes the game adds a line under Unreleased.
 ## [0.1.1-3] - 2026-12-21
 
 - With the teamkill Penalty set to None, a player shot down by a teammate (or a bot) now keeps their unbanked points and their multiplier, and the one who downed them loses nothing.
-- A teamkill now goes by the hit that sent the plane down: it counts only when a teammate's shot, bomb or collision was the last hit before the plane went down. A plane a teammate only nicked, which then flies into the ground, is no longer anyone's teamkill.
+- A teamkill now goes by the hit that sent the plane down: it counts only when a teammate's shot, bomb or collision was the last hit before the plane started going down (a wing or the tail off, the pilot killed, the engine destroyed, or the tank run dry while leaking). A plane a teammate only nicked, which then flies into the ground, is no longer anyone's teamkill.
 
 ## [0.1.1-2] - 2026-12-20
 
