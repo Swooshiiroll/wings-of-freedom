@@ -5,7 +5,7 @@ all its armour are field mods. The Ki-43-I is a line plane; it lends its engine 
 decided so.
 
 **Status:** the direction (`design/japan.md`, Upgrades) is approved by the contributor's reviewer; the owner's
-confirmation pending. The figures below are researched to it. Nothing here is built.
+confirmation pending. The figures below are researched to it. Built, 2026-12-22.
 
 ## Ladders
 

@@ -320,7 +320,7 @@ the Ki-44 and Ki-61. Its spinner is metal and theirs are brown, and its wing dis
 ones beside them; the outlines must do the rest. The two Zeros stay as their specs have them: olive-grey
 with plain discs, and dark green with white-ringed ones.
 
-**The dark green {50, 63, 51} over metal** is kept for a look (#290).
+**The dark green {50, 63, 51} over metal** is its Ace look's (#290, `looks/jp.md`).
 
 ### Turn times
 
@@ -734,6 +734,9 @@ raises the figure, which flatters the Ki-44.
 **What to watch in playtests:**
 
 - **It counts lightness twice.** Most of these planes already have no factory armour or sealed tanks.
+- **Collisions.** In a mid-air collision the plane with less health left breaks. Undamaged, a player's
+  standard fighter has 210 and an enemy's 195, so the player's wins. The Ki-27b, Ki-43, Ki-61 and Ki-84
+  (193), A6M2 and N1K2-J (184.5) and A6M5 (176) now lose to one. The A5M4 (201.5) and Ki-45 still win.
 - **It isn't only Japan.** By the same measure other nations' heavy fighters should gain, the P-47D most.
 
 ## In the game
@@ -745,6 +748,7 @@ Switched on, 2026-12-22 (the owner's confirmation pending):
 - **Who it fights:** as Axis, a Japanese pilot meets the US and the UK. An Allied pilot now meets
   Germany or Japan at random, unless one is unticked in the rules (`bots_and_rules.md`). Multiplayer
   still fights Germany alone unless Japan is ticked.
+- **Paint looks:** an Ace and a Tour Complete for each (`looks/jp.md`).
 - **Flak and bomb:** its own (`planes.md`, Japan's guns; `bomb_effects.md`, Japan's bomb).
 - **Over the same European farmland,** until the Pacific map.
 - **No bombers yet:** bombers are out of the game for now (#283). Japan needs its own before they return.

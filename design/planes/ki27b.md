@@ -102,7 +102,7 @@ In `core/planes.cpp`, at the scale in `design/planes.md` (speed 0.641 u/s per mp
 | `engines` | | 1 | 1 | |
 | guns | | 2 × 7.7 mm, 500 rounds each [A][B] | 2 × Rifle, **850** rpm, **500** rounds, side **-0.95** and **+0.95** (est.), Fixed, 1 barrel | 28 rounds a second |
 | `bomb_lb`, `bombs` | | 4 × 25 kg racks [A][C] | **0, 0**, the bombs as the upgrade | |
-| HP | | | engine 40, each wing 36, fuselage 54, tail 27: 90% of a fighter's (`design/japan.md`, Health; the owner agreed, 2026-12-22) | |
+| HP | | | engine 40, each wing 36, fuselage 54, tail 27: 90% of a fighter's (`design/japan.md`, Health; the owner agreed to less, 2026-12-22, the figure is the contributor's reviewer's) | |
 | `model` | | | `ModelId::Ki27` | |
 | `cruise_mph`, `raid_top_ft` | | | 0, 0 (bombers only) | |
 | `size` | | span 11.31 m | **1.0** (28.54 u across, the P-36A's 28.7) | |

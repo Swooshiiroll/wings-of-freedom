@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <ostream>
 #include <string_view>
 #include <tuple>
@@ -49,6 +50,29 @@ constexpr std::array<Expected, 12> kLine{{
 }};
 
 } // namespace
+
+TEST_CASE("Japan's looks are a coat of paint: each keeps its plane's outline at game size") {
+    for (const Expected& e : kLine) {
+        CAPTURE(plane_type(e.plane).name);
+        const ModelId id = plane_type(e.plane).model;
+        const std::vector<Block> plain = airframe_model(id);
+        for (const Look look : {Look::Ace, Look::Tour}) {
+            CAPTURE(static_cast<int>(look));
+            const std::vector<Block> m = airframe_model(id, look);
+            for (int h = 0; h < 8; ++h) {
+                CAPTURE(h);
+                const Pose pose{45.0f * static_cast<float>(h), 0.0f, 0.0f};
+                const Sprite a = render_model(plain, pose, 96, 96, 48.0f, 48.0f);
+                const Sprite b = render_model(m, pose, 96, 96, 48.0f, 48.0f);
+                int differ = 0;
+                for (std::size_t i = 0; i < a.block.size(); ++i) {
+                    differ += (a.block[i] >= 0) != (b.block[i] >= 0) ? 1 : 0;
+                }
+                CHECK(differ <= 12); // a pixel here and there, where a patch stands off the skin
+            }
+        }
+    }
+}
 
 TEST_CASE("Japan's looks have their approved names and years") {
     for (const Expected& e : kLine) {

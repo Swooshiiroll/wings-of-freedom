@@ -554,8 +554,8 @@ Checked on 2026-12-22 with a scratch render, outside the repo: each look painted
 merged model at these places and drawn by the game's own baker at game size, eight headings, level,
 beside plain. In most headings all 24 looks can be told from their plain look and from each other on
 their plane; from dead ahead or astern the ones that are only bands (Ki-10 Ace, A6M5) show little
-more than a spinner or the yellow leading edges. It was a rough test, not the build: the builder
-still judges the real sprites.
+more than a spinner or the yellow leading edges. It was a rough test, before the build; the
+built sprites were looked at too.
 
 - **A2N3 Tour and plain:** apart in seven of eight headings, by the red tailplane.
 - **Ki-10 Ace and plain:** the weakest of the 24. The red band shows from the side and behind, the
@@ -601,7 +601,8 @@ All 24 follow the places and colours above. Where they differ:
 - **Mottles:** each keeps its cover near the figure given, seen from above. The A6M2 Tour is about 67% green
   (60 asked), the Ki-44 Ace 62% (65), the Ki-45 Ace 37 to 44% (45), the Ki-61 Ace about 84% (75), and the
   Ki-84 Ace 55% green, 23% brown and 22% metal (50, 25, 25). Where the paint covers most of a plane it's laid
-  whole, with what shows between it dabbed on top. The Ki-44's metal slivers and the Ki-84's patches run up to 2.2 u.
+  whole, with what shows between it dabbed on top. The Ki-44's metal slivers run up to
+  2.2 u and the Ki-84's patches to 2.4 × 1.1 u; the A6M2 Tour's and Ki-45 Ace's dabs to about 1.7 × 1.0 u.
 - **The heaviest,** in blocks without insignia: the Ki-45 Ace 211 (its plain model 98), the Ki-61 Ace 148
   (75), the Ki-84 Ace 142 (72) and the A6M2 Tour 132 (51).
 - **A2N3 Ace:** the wing's last brown starts at the lower wing's tip panel (x 8.7).
@@ -609,6 +610,7 @@ All 24 follow the places and colours above. Where they differ:
 - **Ki-44 Tour:** the red doors' places are from a three-view. **Ki-44, both:** the whole swept wing root is yellow.
 - **Ki-61 Ace:** the white band's edging is the hinomaru red; the radiator stays bare metal.
 - **A6M5 Ace:** the slashes sit 0.1 u further forward, or they'd merge in the level side view.
+  **A6M5, both:** the yellow edges stop at x 7.0.
 
 ## Left for the owner
 

@@ -888,7 +888,8 @@ speed, an 800 s tank at full throttle, and fighter HP (engine 40, each wing 40, 
 ### Damage (`flight.md`, Damage, per plane)
 
 - **Fighters:** engine 40, each wing 40, fuselage 60, tail 30 HP (enemies'
-  engines 25). The pilot has 3 wounds of 5 damage each.
+  engines 25). The pilot has 3 wounds of 5 damage each. **Nine of Japan's fighters** have 80 to 95% of
+  that in the wings, fuselage and tail (`japan.md`, Health).
 - **Bombers:**
   - **two engines, 60 HP each.** Losing one roughly halves the power (the twin-engine rule). Each
     smokes on its own.

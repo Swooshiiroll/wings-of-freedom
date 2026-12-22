@@ -1375,9 +1375,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      0.0f,
      41600.0f}, // its service ceiling, ft (Wright Field, D-15-NA 44-15342)
     // Japan's (design/japan.md). The nine built lighter than their rivals have less health than
-    // other
-    // fighters, in the wings, body and tail: 80 to 95% (design/japan.md, Health; the owner agreed,
-    // 2026-12-22). Their engines have a fighter's.
+    // other fighters, in the wings, body and tail: 80 to 95% (design/japan.md, Health; the owner
+    // agreed to less, 2026-12-22). Their engines have a fighter's.
     // Nakajima A2N3, the Japanese Navy's Type 90 Model 3 carrier fighter, 1933 (biplane): two
     // synchronised 7.7 mm Vickers on top of the nose, two 30 kg bombs under the lower wing. Its
     // figures are proposed (design/planes/a2n.md): the owner's confirmation is pending.

@@ -23,9 +23,9 @@ crosses of its air force in the plane's year, **at their real size and in their 
   they were built with, and every bomber keeps its red spinners.
 - **Each plain look has its real spinner** (below), and the Gladiator its silver-grey struts,
   cabane and legs and its natural metal cowling.
-- **Foreign looks** (#290, later) wear their own air force's insignia: the AVG's Chinese sun, No.
+- **Foreign looks** (#290) wear their own air force's insignia: the AVG's Chinese sun, No.
   112 Squadron's and the FAA Hellcat's RAF sets, the Legion Condor's Spanish saltire roundels. The
-  marks are built and tested; the looks will supply their own sets.
+  looks supply their own sets.
 
 ## Colours
 
@@ -160,7 +160,7 @@ owner's confirmation pending (`japan.md`, Paint and insignia).
   (every pattern), `tail_flag`, `reich_stripes`, `hinomaru`, `roc_sun` and `spanish_roundel`.
 - **Sets:** a plane's insignia are data, an `InsigniaSet`: each mark with its surface (a wing's top
   or underside, a side of the body, the fin both faces, one face of the fin, a twin's outer fin),
-  its sides and its centre. `plain_insignia(id)` gives each fighter's; the #290 looks will supply
+  its sides and its centre. `plain_insignia(id)` gives each fighter's; the #290 looks supply
   their own.
 - **Laying, one way for every nation:** the mark is laid on the model's own surface, found by
   looking at the model from outside along the surface's outward direction. Each piece is cut to

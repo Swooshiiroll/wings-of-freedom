@@ -2387,6 +2387,7 @@ TEST_CASE("The Typhoon Ib, Spitfire IX, Mosquito FB.VI and Tempest V carry the o
         CHECK(f.tank_s == doctest::Approx(tank).epsilon(0.005));
     }
 }
+
 TEST_CASE(
     "Japan's lightly built planes have less health, but not in their engines (design/japan.md)") {
     struct Row {
