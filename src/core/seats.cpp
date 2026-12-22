@@ -58,7 +58,31 @@ void note_hit(Seat& seat, int by, float amount) noexcept {
 // A new life's hits: nothing has hit it, and it hasn't been sent down.
 void clear_hits(Seat& seat) noexcept {
     seat.last_hit = -1;
-    seat.downed_by = kNotDown;
+    seat.sent_down_by = kNotDown;
+}
+
+// Damage has sent the seat's plane down (owner, 2026-12-21, #423): it's falling (a wing or the
+// tail off, the pilot killed), every engine it has is destroyed (it glides, and may still land),
+// or its tank has run dry while leaking. The last hit so far is what did it, and later hits on it
+// don't change that. Once a life; a landing or a take-off clears it.
+void note_sent_down(Seat& seat, const Body& b, const Rules& rules) noexcept {
+    if (seat.sent_down_by != kNotDown) {
+        return;
+    }
+    const bool dry_leaking =
+        b.fuel <= 0.0f && part_health(b, Part::Fuselage, plane_of(rules, b).damage) < 1.0f;
+    if (b.damage.going_down || engines_lost(b.damage) || dry_leaking) {
+        seat.sent_down_by = seat.last_hit;
+    }
+}
+
+// Every flying seat's plane that damage has sent down so far this tick.
+void note_all_sent_down(World& w, const Rules& rules) noexcept {
+    for (int s = 0; s < static_cast<int>(w.seats.size()); ++s) {
+        if (w.seats[at(s)].state == SeatState::Flying) {
+            note_sent_down(w.seats[at(s)], w.bodies[at(s)], rules);
+        }
+    }
 }
 
 void say(World& w, EventKind kind, int who, float damage = 0.0f) {
@@ -258,14 +282,6 @@ void landed(World& w, const Rules& rules, int s) {
     clear_hits(seat);
 }
 
-// Damage has sent the seat's plane down: the last hit so far is what did it, and later hits on the
-// falling plane don't change that (owner, 2026-12-21, #423). Once a life.
-void note_sent_down(Seat& seat, const Body& b) noexcept {
-    if (seat.downed_by == kNotDown && b.damage.going_down) {
-        seat.downed_by = seat.last_hit;
-    }
-}
-
 // Seat `s` has crashed: its unbanked points are lost unless the Penalty keeps them, and a teamkill
 // is counted (and paid for by the Penalty rule) when a teammate's hit sent its plane down (#423).
 // Under Penalty None a teamkill costs nobody anything (#423). The Life Rule says when it's back
@@ -278,10 +294,10 @@ void crashed(World& w, const Rules& /*rules*/, int s) {
     seat.timer_s = g.life == LifeRule::TimeDelay ? static_cast<float>(g.delay_s) : 0.0f;
     ++seat.deaths;
     add_sortie(seat.tally, seat.score, Payout{});
-    // What sent it down: a body, -2 flak, or -1 nothing (no hit, or not sent down by damage: it
-    // flew into the ground, or ran dry, still flyable).
-    note_sent_down(seat, b);
-    const int top = seat.downed_by == kNotDown ? -1 : seat.downed_by;
+    // What sent it down (seats_hits, note_hurt and seats_tick fix it): a body, -2 flak, or -1
+    // nothing (no hit, or not sent down by damage: flown into the ground, or run dry without a
+    // leak, still flyable).
+    const int top = seat.sent_down_by == kNotDown ? -1 : seat.sent_down_by;
     const int killer = seat_of(w, top);
     // (Leaving the game sends a plane down: that's nobody's teamkill.)
     const bool teamkill = killer >= 0 && killer != s && !seat.leaving;
@@ -582,12 +598,18 @@ void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> comma
     }
 }
 
-void note_hurt(World& w, int body, int by, float amount) {
+void note_hurt(World& w, const Rules& rules, int body, int by, float amount) {
     if (!seated(w) || amount <= 0.0f) {
         return;
     }
     if (const int s = seat_of(w, body); s >= 0) {
-        note_hit(w.seats[at(s)], by, amount); // a collision is a hit (#423)
+        // A collision is a hit, after the tick's rounds and blasts (seats_hits): if the blow sent
+        // the plane down, it did; one on a plane already sent down changes nothing (#423).
+        Seat& seat = w.seats[at(s)];
+        note_hit(seat, by, amount);
+        if (seat.state == SeatState::Flying) {
+            note_sent_down(seat, w.bodies[at(s)], rules);
+        }
         return;
     }
     if (const int s = seat_of(w, by); s >= 0) {
@@ -597,6 +619,19 @@ void note_hurt(World& w, int body, int by, float amount) {
             }
         }
     }
+}
+
+void seats_hits(World& w, const Rules& rules) {
+    if (!seated(w) || w.match.over) {
+        return;
+    }
+    for (const Event& e : w.events) {
+        if ((e.kind == EventKind::RoundHitPlane || e.kind == EventKind::BlastHitPlane) &&
+            seat_of(w, e.who) >= 0) {
+            note_hit(w.seats[at(e.who)], e.by, e.damage);
+        }
+    }
+    note_all_sent_down(w, rules);
 }
 
 // The points of this tick's events, for seats_tick (and the tests).
@@ -613,18 +648,9 @@ void seats_tick(World& w, const Rules& rules) {
     if (w.match.over) {
         return;
     }
-    for (const Event& e : w.events) {
-        if ((e.kind == EventKind::RoundHitPlane || e.kind == EventKind::BlastHitPlane) &&
-            seat_of(w, e.who) >= 0) {
-            note_hit(w.seats[at(e.who)], e.by, e.damage);
-        }
-    }
-    // A plane damage sent down this tick: with this tick's hits in, its last one is what did it.
-    for (int s = 0; s < static_cast<int>(w.seats.size()); ++s) {
-        if (w.seats[at(s)].state == SeatState::Flying) {
-            note_sent_down(w.seats[at(s)], w.bodies[at(s)]);
-        }
-    }
+    // A plane sent down since the hits were in (seats_hits, note_hurt): by a fire that burned out
+    // its engine, or a leaking tank run dry. Its last hit did it (#423).
+    note_all_sent_down(w, rules);
     score_seats(w, rules);
     // Not while the co-op opening plays: a late joiner takes off once it's over.
     const bool join_now =

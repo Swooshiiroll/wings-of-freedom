@@ -293,8 +293,8 @@ void collide(World& w, const Rules& rules) {
                 const float loss = before - total_hp(p);
                 return downed && !was_falling ? std::max(loss, before) : loss;
             };
-            note_hurt(w, ia, jb, lost(a, ta, fell_a));
-            note_hurt(w, jb, ia, lost(b, tb, fell_b));
+            note_hurt(w, rules, ia, jb, lost(a, ta, fell_a));
+            note_hurt(w, rules, jb, ia, lost(b, tb, fell_b));
             w.events.push_back(
                 Event{EventKind::Collision, broken,
                       broken == static_cast<int>(i) ? static_cast<int>(j) : static_cast<int>(i),
@@ -551,6 +551,7 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
         fly_body(world, rules, i, cmd);
     }
     move_projectiles(world, rules);
+    seats_hits(world, rules); // the rounds' and blasts' hits, before the collisions' (#423)
     collide(world, rules);
     provoke_attackers(world, rules);
     // Engine fires, after this tick's hits: players' extinguishers come in with their commands.

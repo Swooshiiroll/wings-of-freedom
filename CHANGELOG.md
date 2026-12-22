@@ -22,11 +22,17 @@ them under its version (see CLAUDE.md, "Releasing").
   bullet was a teammate"). It went by whoever did the plane the most damage in that life, so a
   player nicked once by a teammate who then flew into the ground counted as teamkilled. Now a
   teamkill is a plane that damage sent down when the last hit before that was a teammate's
-  (rounds, blasts and collisions; owner). Hits on a falling plane don't count, and a plane flown
-  into the ground or run dry while still flyable is nobody's. It's the one rule for the
+  (rounds, blasts and collisions; a hit doing no damage doesn't count; owner). Sent down means
+  falling (a wing or the tail off, the pilot killed), every engine destroyed (from the moment the
+  last one dies, though a player's plane glides and may still land, which clears it), or the tank
+  run dry while leaking (owner). Hits on a plane already sent down don't count, and a plane flown
+  into the ground still flyable, or run dry without a leak, is nobody's. It's the one rule for the
   scoreboard's count and every Penalty; an enemy's kill still goes by the most damage. Each seat
-  keeps `last_hit`, fixed into `downed_by` when damage first sends the plane down, in place of
-  `hurt_by`; both stay on the host (`core/seats`; `PlayerDown`'s `by` is now what sent it down).
+  keeps `last_hit`, fixed into `sent_down_by` when damage first sends the plane down, in place of
+  `hurt_by`; both stay on the host. The tick's round and blast hits are taken before the
+  collisions (`seats_hits`, run by `step()` after the projectiles move), so a ram comes after
+  them as it does in the game (`core/seats`; `core/damage`'s `engines_lost`; `PlayerDown`'s `by`
+  is now what sent it down).
 
 ## [0.1.1-2] - 2026-12-20
 

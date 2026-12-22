@@ -47,7 +47,7 @@ enum class TakeOff : std::uint8_t {
     Join,    // a late joiner's first
 };
 
-// A seat's plane not sent down by damage in this life (Seat::downed_by, #423).
+// A seat's plane not sent down by damage in this life (Seat::sent_down_by, #423).
 inline constexpr int kNotDown = -3;
 
 struct Seat {
@@ -67,12 +67,13 @@ struct Seat {
     int deaths = 0;
     int teamkills = 0;
     // The teamkill rule (owner, 2026-12-21, #423): the hit that sent the plane down decides.
-    // `last_hit` is what hit this plane last since it took off (a round, a blast or a collision):
-    // the body, -2 for flak, -1 for nothing. When damage first sends the plane down, it's kept in
-    // `downed_by`, and later hits on the falling plane don't count. A plane that wasn't sent down
-    // (it flew into the ground or ran dry still flyable) keeps kNotDown: nobody's teamkill.
+    // `last_hit` is what last hit this plane, doing damage, since it took off (a round, a blast or
+    // a collision): the body, -2 for flak, -1 for nothing. When damage first sends the plane down
+    // (it falls, every engine is destroyed, or the tank runs dry while leaking), it's kept in
+    // `sent_down_by`, and later hits don't count. A plane never sent down (flown into the ground,
+    // or run dry without a leak, still flyable) keeps kNotDown: nobody's teamkill.
     int last_hit = -1;
-    int downed_by = kNotDown;
+    int sent_down_by = kNotDown;
     // A bot's seat (#361 step 3; design/bots_and_rules.md, Bots): an AI teammate flies it, and
     // the rules for players leave it out where the spec says (it's never paid, keeps nobody's
     // multiplier going, and doesn't keep the game going). The rest is the host's alone, never
@@ -164,10 +165,14 @@ void request_take_off(World& w, int s) noexcept;
 // votes at once, yes if it or the caller is low, else no, which ends the call (SosRefused). A
 // bot's call that came to nothing waits bots.sos_retry_s before its next.
 void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> commands);
+// The tick's round and blast hits on the seats' planes, for the teamkill rule (the hit that sent
+// the plane down decides, #423). step() runs it after the projectiles move and before collide(),
+// so a collision (note_hurt) comes after them, as it did.
+void seats_hits(World& w, const Rules& rules);
 // A collision's damage, `amount` of hit points lost by body `body` to body `by`: a player's is a
-// hit for the teamkill rule (the hit that sent the plane down decides, #423), and an enemy's
-// counts against the player who rammed it (its kill goes by damage done).
-void note_hurt(World& w, int body, int by, float amount);
+// hit for the teamkill rule (#423), and an enemy's counts against the player who rammed it (its
+// kill goes by damage done).
+void note_hurt(World& w, const Rules& rules, int body, int by, float amount);
 // This tick's points from its events (seats_tick runs it): every kill and flak gun pays by the
 // Points rule (#361), at x1 and building no multiplier while no player is in the air; the kill
 // counts for its `by`; the escort's kills go into the SOS's pot.
