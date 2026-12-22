@@ -1421,6 +1421,7 @@ TEST_CASE("The Ki-61 is its real size, with its belly radiator, high spine and l
     CHECK(ki61_box(*lowest).lo.z < -1.8f);
     const WingShape& wings = wing_shape(ModelId::Ki61);
     CHECK(all.hi.y - wings.front > 5.0f);
+    CHECK(model_cells(ModelId::Ki61) == 2); // one clips its wingtips at the smallest size
     // The pilot's head is under the hood.
     const Ki61Box glass = ki61_reach(m, [](const Block& b) {
         return b.part == Part::Cockpit && !b.detail && b.colour.b > b.colour.r;
@@ -1621,8 +1622,9 @@ TEST_CASE("The A6M5 is its real size: the 11 m wing with rounded tips, separate 
                 tip_top = std::abs(c.x - 13.88f) < 0.01f ? std::max(tip_top, c.z) : tip_top;
             }
         }
-        // A lost tail leaves nothing hanging: what the fuselage keeps ends at the wing's back edge.
-        CHECK((b.part != Part::Fuselage || from.y > 1.0f));
+        // A lost tail leaves nothing hanging: what the fuselage keeps ends behind the side's
+        // disc, body and spine together.
+        CHECK((b.part != Part::Fuselage || from.y > -2.81f));
         if (b.colour == kGrey && (b.part == Part::Fuselage || b.part == Part::Tail)) {
             // Low on the body and under the tailplane, never up the sides.
             CHECK((to.z < 0.0f || std::max(-from.x, to.x) > 1.5f));
@@ -1671,6 +1673,9 @@ TEST_CASE("The A6M5 is its real size: the 11 m wing with rounded tips, separate 
     CHECK(body.rear == doctest::Approx(-11.51f));
     REQUIRE_FALSE(body.engine.empty());
     REQUIRE_FALSE(body.cockpit.empty());
+    // From the side, rounds can strike the middle of the body, between the cockpit and the tail.
+    CHECK(body.tail_front == doctest::Approx(-2.8f));
+    CHECK(body.cockpit.front().back - body.tail_front > 1.5f);
 }
 
 TEST_CASE("The A6M5's hinomaru: white borders on the wing tops and the sides, none underneath") {

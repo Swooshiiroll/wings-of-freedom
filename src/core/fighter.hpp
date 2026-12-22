@@ -231,11 +231,11 @@ inline constexpr Rgb8 kPilotColour{98, 68, 42};
 
 // A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22, the
 // Hurricanes, the Bf 110C, the Ju 87D, the P-38F, the Beaufighter, the Typhoon, the Mosquito, the
-// Tempest, the P-47D, the F6F-3 and the F4U-1D at their true sizes (the Hurricane's rounded
-// wingtips reach 16.1 u from its middle, past what a fighter's cell holds at the smallest sizes, a
-// quarter and 3/8; the Ju 87D's 17.4 u, the Bf 110C's 20.5 u, the P-38F's 20 u, the Typhoon's
-// 16.0 u, the Mosquito's 20.8 u, the Tempest's 15.8 u, the P-47D's 16.5 u, the F6F-3's 16.5 u and
-// the F4U-1D's 15.8 u).
+// Tempest, the P-47D, the F6F-3, the F4U-1D, the A6M2, the Ki-45 and the Ki-61 at their true sizes
+// (the Hurricane's rounded wingtips reach 16.1 u from its middle, past what a fighter's cell holds
+// at the smallest sizes, a quarter and 3/8; the Ju 87D's 17.4 u, the Bf 110C's 20.5 u, the P-38F's
+// 20 u, the Typhoon's 16.0 u, the Mosquito's 20.8 u, the Tempest's 15.8 u, the P-47D's 16.5 u, the
+// F6F-3's 16.5 u and the F4U-1D's 15.8 u).
 [[nodiscard]] constexpr int model_cells(ModelId id) noexcept {
     return id == ModelId::B6 || id == ModelId::Do23 || id == ModelId::B10 || id == ModelId::He111 ||
                    id == ModelId::Heyford || id == ModelId::Blenheim || id == ModelId::F22 ||
@@ -243,7 +243,7 @@ inline constexpr Rgb8 kPilotColour{98, 68, 42};
                    id == ModelId::P38 || id == ModelId::Beaufighter || id == ModelId::Hurricane2c ||
                    id == ModelId::Typhoon || id == ModelId::Mosquito || id == ModelId::Tempest5 ||
                    id == ModelId::P47 || id == ModelId::Hellcat || id == ModelId::Corsair ||
-                   id == ModelId::A6M2 || id == ModelId::Ki45
+                   id == ModelId::A6M2 || id == ModelId::Ki45 || id == ModelId::Ki61
                ? 2
                : 1;
 }

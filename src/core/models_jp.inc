@@ -1223,23 +1223,30 @@ std::vector<Block> a6m5_model() {
         taper_y(6.33f, 0.42f, -1.62f, -1.45f, 8.0f, 0.42f, -1.95f, -1.45f, kUnder, Part::Engine));
     // The gap behind the cowl flaps, which sets the black cowling off from the green.
     m.push_back(paint(box(-1.5f, 1.5f, 7.34f, 7.42f, -1.61f, 1.29f, kDark, Part::Engine)));
-    // The fuselage under the canopy, the rear body in two and the tail cone, green over grey: the
-    // cut runs straight from the wing root's back to the tail's end.
+    // The fuselage under the canopy, the rear body in three and the tail cone, green over grey: the
+    // cut runs straight from the wing root's back to the tail's end. The tail starts behind the
+    // side's disc, so rounds from the side can strike the middle of the body too.
     constexpr Section kFront{1.46f, -1.58f, 1.25f};
     constexpr Section kBack{1.38f, -1.54f, 1.25f};
+    constexpr Section kTailFront{1.093f, -1.246f, 1.182f};
     constexpr Section kRear{0.96f, -1.11f, 1.15f};
     constexpr Section kConeFront{0.5f, -0.57f, 0.72f};
     constexpr Section kConeEnd{0.06f, -0.22f, 0.02f};
     two_colour(m, 0.0f, 1.1f, kBack, -1.15f, 7.38f, kFront, -1.15f, kTop, kUnder, Part::Fuselage);
-    two_colour(m, 0.0f, -4.6f, kRear, -0.72f, 1.1f, kBack, -1.15f, kTop, kUnder, Part::Tail);
+    two_colour(m, 0.0f, -2.8f, kTailFront, -0.856f, 1.1f, kBack, -1.15f, kTop, kUnder,
+               Part::Fuselage);
+    two_colour(m, 0.0f, -4.6f, kRear, -0.72f, -2.8f, kTailFront, -0.856f, kTop, kUnder, Part::Tail);
     two_colour(m, 0.0f, -9.1f, kConeFront, -0.3f, -4.6f, kRear, -0.72f, kTop, kUnder, Part::Tail);
     two_colour(m, 0.0f, -11.51f, kConeEnd, -0.1f, -9.1f, kConeFront, -0.3f, kTop, kUnder,
                Part::Tail);
-    // The deck from the cowling to the windscreen, and the spine behind the canopy: the tail's, as
-    // the body under it, so it goes with a lost tail.
+    // The deck from the cowling to the windscreen, and the spine behind the canopy, split where
+    // the body under it is, so its back goes with a lost tail.
     m.push_back(
         taper_y(5.5f, 0.95f, 1.25f, 1.78f, 8.0f, 0.95f, 1.25f, 1.58f, kTop, Part::Fuselage));
-    m.push_back(taper_y(-4.6f, 0.5f, 1.1f, 1.21f, 0.2f, 0.75f, 1.2f, 1.52f, kTop, Part::Tail));
+    m.push_back(
+        taper_y(-2.8f, 0.594f, 1.1375f, 1.326f, 0.2f, 0.75f, 1.2f, 1.52f, kTop, Part::Fuselage));
+    m.push_back(
+        taper_y(-4.6f, 0.5f, 1.1f, 1.21f, -2.8f, 0.594f, 1.1375f, 1.326f, kTop, Part::Tail));
     // The sloping windscreen, the hood and the long rear glass falling to the spine, their sides
     // leaning in, and the pilot's head.
     m.push_back(bevel(4.53f, 0.92f, 0.42f, 1.25f, 2.55f, 5.92f, 0.85f, 0.55f, 1.25f, 1.77f, kGlass,
