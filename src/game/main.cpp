@@ -7205,10 +7205,16 @@ int main(int argc, char** argv) {
                 }
                 // A network battle goes on while you're in the Hangar (at base, or a late
                 // joiner's): the host flies everyone's commands (its own neutral), a
-                // player's game keeps up with the host's.
+                // player's game keeps up with the host's. In real time: the clock runs on from
+                // where these ticks were counted, so the frame's drawing and present() go into the
+                // next frame's ticks, as in flight. (Restarted after present() instead, the battle
+                // lost that time every frame and ran slow for everyone, #424.)
+                bool battle_timed = false;
                 if ((mp_host && host_link.in_game()) || (mp_join && joined)) {
                     const Uint64 bg_now = SDL_GetTicksNS();
                     const int due = step.advance(static_cast<std::int64_t>(bg_now - last));
+                    last = bg_now;
+                    battle_timed = true;
                     for (int t = 0; t < due; ++t) {
                         previous = world.bodies;
                         // The co-op opening's clock goes on in here too: it never holds the world.
@@ -7241,7 +7247,9 @@ int main(int argc, char** argv) {
                     }
                 }
                 present();
-                last = SDL_GetTicksNS();
+                if (!battle_timed) {
+                    last = SDL_GetTicksNS(); // nothing flies under these screens
+                }
                 continue;
             }
 

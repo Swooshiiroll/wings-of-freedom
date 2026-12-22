@@ -14,6 +14,10 @@ changes the game adds a line under Unreleased.
 - The rev counter now reads each engine's own revs: the needle follows the throttle, idling at the first notch up and reaching the last tick at full throttle on every plane, the Sabre's Typhoon and Tempest and the radials included.
 - A new engine sound for the Merlin, Daimler-Benz, BMW 801 and Double Wasp planes (Spitfires, Hurricanes, Mosquitoes, Mustangs, the Bf 109E, F and G, the Bf 110 and He 111, the radial Fw 190s, Hellcats, Corsairs and the P-47). It's built from each engine's own firing, exhaust and propeller, so every plane has its own voice, and its revs move with the rev counter. Chopping the throttle pops and crackles, and so does throttling back at speed or in a dive. The other planes keep their engine sounds for now.
 
+## [0.1.1-3] - 2026-12-21
+
+- Multiplayer no longer slows down while someone is in the Hangar: the battle keeps going at full speed, whether the host or another player is in there.
+
 ## [0.1.1-2] - 2026-12-20
 
 - An upgrade you buy in the Hangar or the base's shop is fitted to your plane at once, with no extra press to put it on.
