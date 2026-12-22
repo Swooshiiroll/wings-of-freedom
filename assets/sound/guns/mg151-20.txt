@@ -1,0 +1,14 @@
+gun 1
+# The MG 151/20 (#408; design/sound_guns.md, The guns in the game): the Luftwaffe's 20 mm, through
+# the Bf 109F's and G's hub and in the Fw 190s' wing roots, 700 rounds a minute. A quick, even
+# "bang-bang", lighter and higher than the Hispano.
+name MG 151/20
+calibre cannon20
+# 105 g at 725 m/s, its shells' average (S4, S14): 27.6 kJ.
+energy 27.6
+# Short recoil, an open bolt (S4).
+action open-bolt
+# G&W (S14): its ring at 1,490 Hz.
+weight 42
+# 1.3 x its shell's momentum (105 g x 725 m/s).
+impulse 99

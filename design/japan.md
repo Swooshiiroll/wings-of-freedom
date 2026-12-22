@@ -230,7 +230,7 @@ computer's pilots aim with `guns[0]`'s round.
 - **Short names:** add " Zero", " Hayabusa", " Toryu", " Shoki", " Hien", " Hayate" and " Shiden Kai"
   to `model_name`'s nicknames.
 - **Two sprite cells:** the Ki-45, the A6M2 and the Ki-61 (both 30.3 u across).
-- **`kNetProtocol`** (`core/net_msg.hpp`) is 14 for all twelve: no build with 14 has gone out.
+- **`kNetProtocol`** (`core/net_msg.hpp`) is 15 for all twelve and the rules' tick: 14 is #408's gun slots.
 
 ## Decisions for the whole line
 
@@ -749,6 +749,7 @@ Switched on, 2026-12-22 (the owner's confirmation pending):
   Germany or Japan at random, unless one is unticked in the rules (`bots_and_rules.md`). Multiplayer
   still fights Germany alone unless Japan is ticked.
 - **Paint looks:** an Ace and a Tour Complete for each (`looks/jp.md`).
+- **Gun sounds:** every gun has its real one, six of them new (`sound_guns.md`, Japan's guns).
 - **Flak and bomb:** its own (`planes.md`, Japan's guns; `bomb_effects.md`, Japan's bomb).
 - **Over the same European farmland,** until the Pacific map.
 - **No bombers yet:** bombers are out of the game for now (#283). Japan needs its own before they return.

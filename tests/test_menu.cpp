@@ -161,7 +161,15 @@ TEST_CASE("Audio: volumes step by 10 and stop at the ends; mute and quiet flip (
     CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
     CHECK(s.engines_volume == 90);
     CHECK(s.effects_volume == 70); // its own setting, not Effects'
-    for (const int coming : {kAudioGuns, kAudioExplosions, kAudioWindCues}) {
+    // Guns steps like Engines now its sounds have landed (#408).
+    press(m, s, MenuInput::Down);
+    REQUIRE(audio_item(m, m.row) == kAudioGuns);
+    CHECK_FALSE(audio_coming(kAudioGuns));
+    CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
+    CHECK(s.guns_volume == 90);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(s.guns_volume == 100);
+    for (const int coming : {kAudioExplosions, kAudioWindCues}) {
         press(m, s, MenuInput::Down);
         REQUIRE(audio_item(m, m.row) == coming); // the cursor still lands on it
         CHECK(audio_volume(coming));

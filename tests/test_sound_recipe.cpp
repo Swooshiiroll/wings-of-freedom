@@ -555,17 +555,18 @@ TEST_CASE("Every recipe in assets/sound reads cleanly") {
         }
         ++read;
     }
-    // The board's drafts are typed already, ready for when #408 and #409 ungrey their rows.
+    // The board's draft is typed already, ready for when #409 ungreys its row (#408's gun draft
+    // went at its build step B, the guns playing from their own model).
     const auto kind_of = [&dir](const char* file) {
         std::ifstream in(dir / file, std::ios::binary);
         std::stringstream s;
         s << in.rdbuf();
         return parse_recipe(s.str()).recipe.kind;
     };
-    CHECK(kind_of("draft-gun-burst.txt") == SoundKind::Guns);
     CHECK(kind_of("draft-explosion.txt") == SoundKind::Explosions);
-    // S1's: a test sound for each wave and shape, two drafts and the default engine, a loop.
-    CHECK(read >= 11);
+    CHECK_FALSE(std::filesystem::exists(dir / "draft-gun-burst.txt"));
+    // S1's: a test sound for each wave and shape, a draft and the default engine, a loop.
+    CHECK(read >= 10);
     // Each engine family's (core/engine_sound.hpp) and engine-default.
     CHECK(engines == kEngineFamilies + 1);
 }

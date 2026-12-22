@@ -63,8 +63,30 @@ struct SoundParams {
     // others', the sound board). 1: as each recipe has it; 2: an octave higher, brighter; 0.5: an
     // octave lower, duller; 0.125 to 8, and no cut goes past 20,000 Hz (8 is about as with none).
     float engine_highcut = 1.0f;
-    // Effects playing at once, at most; past it the quietest (and so the farthest) go first.
-    int voice_cap = 32;
+    // Your own guns (#408, design/sound_guns.md, How loud your guns play), each a gain on the gun
+    // voice after its limiter: in ARCADE unmuffled, over your engine without burying it (own_guns,
+    // -8 dB: eight Brownings about 6 dB over the bed, decided 39); in SIMULATION through your
+    // cockpit as your engine is, about level with it (sim_own_guns, -4 dB, decided 24 and 40).
+    // Your own gunner, from behind, is a share of your guns' loudness in both (own_gunner, -3 dB).
+    float own_guns = 0.4f;
+    float sim_own_guns = 0.63f;
+    float own_gunner = 0.7f;
+    // The gun model and voice (core/gun_model.hpp, core/gun_voice.hpp; GunSoundParams): the share
+    // of the real level spread between guns the reports and thumps keep (0.5: a 57 mm 13 dB over a
+    // .303, not 26); a slot's other barrels up to this share faster or slower; each barrel's first
+    // shot up to this late (ms). And the voice's limiter (decided 35): driven this many dB into a
+    // look-ahead peak limiter held under this ceiling (dBFS), its gain coming down over this look-
+    // ahead (ms) and back up over this release (ms). All est., set by ear.
+    float gun_level_spread = 0.5f;
+    float gun_detune = 0.02f;
+    float gun_start_ms = 25.0f;
+    float gun_drive_db = 9.0f;
+    float gun_ceiling_db = -3.0f;
+    float gun_attack_ms = 1.0f;
+    float gun_release_ms = 40.0f;
+    // Effects playing at once, at most; past it the quietest (and so the farthest) go first (#408
+    // decided 20: 48, room for the guns and hits).
+    int voice_cap = 48;
     // Other planes' engines heard at once (#407): the nearest, so the loudest, this many (up to
     // core/engine_listen.hpp's kMaxEngineVoices), with your own on top.
     int engine_voices = 8;

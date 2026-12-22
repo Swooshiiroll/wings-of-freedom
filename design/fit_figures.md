@@ -20,9 +20,11 @@ listed, for the POWER line. A blank figure leaves the plane's own.
 - **Cost:** a measured cost (owner, 2026-12-07: only measured ones), as shares of the plane's speed
   and climb, on a fuel or gun fit.
 - **Bombs:** `N x LB`, or `none`.
-- **Guns:** the pilot's guns, `;` between entries. Each entry is `Calibre rpm rounds side`, then
-  `xN` for N barrels (1 when left out) and `tracer` for every round a tracer. A side of `±S` is two
-  entries, at -S and S. A rear gunner's gun is kept as the plane has it.
+- **Guns:** the pilot's guns, `;` between entries. Each entry is `Calibre rpm rounds side gun`,
+  then `xN` for N barrels (1 when left out), `tracer` for every round a tracer and `sync` for a gun
+  firing through the propeller. `gun` is the real gun's id, for its sound only (#408,
+  `design/sound_guns.md`, The gun types): `browning-303`, `mg151-20` and so on. A side of `±S` is
+  two entries, at -S and S. A rear gunner's gun is kept as the plane has it.
 
 ## ENGINE
 
@@ -447,80 +449,80 @@ charged.
 
 | Plane | Step | Guns | Cost |
 |---|---|---|---|
-| p26a | 1 | Rifle 1000 500 -1; Heavy 600 200 1 | |
-| he51b | 1 | Rifle 1000 500 ±0.4; Rifle 1000 500 0 | |
-| p12e | 1 | Rifle 1000 600 -0.35; Heavy 600 200 0.35 | |
-| ar65 | 1 | Rifle 1000 500 ±0.5; Rifle 1000 500 0 | |
-| p36a | 1 | Rifle 1000 500 -0.4; Heavy 600 200 0.4; Rifle 1000 500 ±4 | |
-| p36a | 2 | Rifle 1000 500 -0.4; Heavy 600 200 0.4; Rifle 2000 1000 ±4 x2 | |
-| p36a | 3 | Heavy 1200 400 0 x2; Rifle 2000 1000 ±4 x2 | |
-| p36a | 4 | Rifle 1000 500 -0.4; Heavy 600 200 0.4; Cannon23 400 60 ±4 | speed 0.847 |
-| bf109b | 1 | Rifle 1000 500 ±0.27; Rifle 1000 500 0 | |
-| bf109b | 2 | Rifle 1000 500 ±0.27; Rifle 1000 420 ±4 | |
-| bf109b | 3 | Rifle 3000 1500 0 x3; Rifle 1000 420 ±4 | |
-| fury1 | 1 | Rifle 850 600 ±0.5; Rifle 1000 500 ±4 | |
-| gauntlet2 | 1 | Rifle 850 600 ±1; Rifle 1600 194 ±4 x2 | |
-| gladiator1 | 1 | Rifle 850 600 ±1.1; Rifle 950 96 ±4.84 | |
-| gladiator1 | 2 | Rifle 1000 600 ±1.1; Rifle 1150 400 ±4.84 | |
-| gladiator1 | 3 | Rifle 1000 425 ±1.1; Rifle 2300 850 ±4.84 x2 | |
-| hurricane1 | 1 | Cannon20 650 90 ±4.72; Cannon20 650 90 ±6.3 | |
-| spitfire1 | 1 | Cannon20 650 60 ±5.4 | |
-| spitfire1 | 2 | Cannon20 650 60 ±5.4; Rifle 2300 700 ±8.7 x2 | |
-| bf109e3 | 1 | Rifle 2000 2000 0 x2; Cannon20 520 60 0; Cannon20 520 60 ±5.38 | |
-| bf109f4 | 1 | Cannon20 700 200 0; Rifle 2000 1000 0 x2; Cannon20 700 135 ±4.8 | |
-| fw190a3 | 1 | Rifle 2000 1800 0 x2; Cannon20 1400 500 0 x2; Cannon20 700 125 ±6.2 | |
-| fw190a3 | 2 | Rifle 2000 1800 0 x2; Cannon20 1400 500 0 x2; Cannon20 1400 290 ±5 x2 | |
-| bf110c | 1 | Rifle 4800 4000 0 x4; Cannon20 1060 360 0 x2; Cannon30L 245 60 0 | |
-| bf110c | 2 | Rifle 2400 2000 ±0.4 x2; Cannon20 1400 750 0 x2 | |
-| bf110c | 3 | Rifle 4800 4000 0 x4; Cannon20 1060 360 0 x2; Cannon20 1400 400 0 x2 | |
-| bf110c | 4 | Rifle 2400 2000 ±0.4 x2; Cannon37 160 72 0 | |
-| bf110c | 5 | Cannon20 1060 360 0 x2; Cannon30 1300 255 0 x2 | |
-| ju87d | 1 | Rifle 2400 2000 0 x2; Rifle 9000 1500 ±6.5 x6 | |
-| ju87d | 2 | Cannon20 700 500 ±5 | |
-| ju87d | 3 | Cannon37 160 12 ±6 | |
-| p40b | 1 | Heavy 600 380 ±0.35; Heavy 1600 500 ±5.3 x2 | |
-| f4f4 | 1 | Heavy 1600 860 ±5.3 x2 | |
-| p38f | 1 | Cannon20 650 150 0; Heavy 1700 1000 ±0.56 x2; Cannon20 650 150 0 | |
-| beaufighter1 | 1 | Cannon20 1300 480 ±1.13 x2; Rifle 4600 4000 13.74 x4; Rifle 2300 2000 -13.36 x2 | |
-| hurricane2c | 1 | Rifle 3450 990 ±4.7 x3; Rifle 3450 990 ±6.3 x3 | |
-| hurricane2c | 2 | Cannon40 100 15 ±4.72; Rifle 1150 334 ±5.45 tracer | |
-| spitfire5b | 1 | Cannon20 650 120 ±5.2; Rifle 2300 700 ±9.1 x2 | |
-| spitfire5b | 2 | Cannon20 650 120 ±5.2; Cannon20 650 120 ±5.9 | |
-| bf109g6 | 1 | Cannon20 700 200 0; Heavy 1500 600 0 x2; Cannon20 700 135 ±4.8 | speed 0.988 |
-| bf109g6 | 2 | Cannon30 650 65 0; Heavy 750 300 ±0.27 | |
-| bf109g6 | 3 | Cannon20 700 200 0; Heavy 1500 600 0 x2; Cannon30 650 45 ±4.8 | speed 0.988 |
-| bf109g6 | 4 | Cannon30 650 65 0; Heavy 1500 600 0 x2; Cannon30 650 45 ±5.4 | |
-| fw190a8 | 1 | Heavy 1500 950 0 x2; Cannon20 1400 500 0 x2; Cannon20 1400 290 ±5.87 x2 | |
-| fw190a8 | 2 | Heavy 1500 950 0 x2; Cannon20 1400 500 0 x2; Cannon30 650 55 ±5.87 | |
-| fw190f8 | 1 | Heavy 1500 950 0 x2; Cannon20 1400 500 0 x2; Cannon20 1400 290 ±5 x2 | |
-| fw190d9 | 1 | Cannon20 700 250 ±2.35; Cannon30 650 55 ±6.2 | |
-| fw190d9 | 2 | Cannon20 700 250 0; Cannon20 700 250 ±2.35 | |
-| typhoon1b | 1 | Rifle 3450 1500 ±6.4 x3; Rifle 3450 1500 ±8.4 x3 | |
-| spitfire9 | 1 | Cannon20 650 120 ±5.6; Heavy 800 250 ±5.2 | |
-| mosquito6 | 1 | Cannon20 1300 350 ±0.55 x2; Rifle 2300 1400 ±0.48 x2 | |
-| mosquito6 | 2 | Cannon57 55 25 0; Rifle 2300 1000 ±0.48 x2 | |
-| tempest5 | 1 | Cannon20 750 200 ±6.3; Cannon20 750 200 ±7 | |
-| f6f3 | 1 | Cannon20 1300 400 ±6.17 x2 | |
-| f6f3 | 2 | Cannon20 650 225 ±5.93; Heavy 1600 800 ±6.64 x2 | |
-| p51b | 1 | Cannon20 650 125 ±5.22; Cannon20 650 125 ±5.67 | |
-| f4u1d | 1 | Cannon20 650 231 ±6.72; Cannon20 650 231 ±7.16 | |
-| p51d | 1 | Heavy 800 500 ±5.19; Heavy 800 500 ±6.11 | |
-| a2n | 1 | Rifle 850 500 ±0.45; Rifle 850 500 ±4 | |
-| ki10 | 1 | Rifle 850 450 ±0.45; Rifle 850 450 ±4 | |
-| a5m4 | 1 | Rifle 850 500 ±0.4; Rifle 850 500 ±4 | |
-| a5m4 | 2 | Cannon20 520 60 ±4.5; Rifle 850 500 ±0.4 | |
-| ki27b | 1 | Heavy 675 250 -0.95; Rifle 850 500 0.95 | |
-| a6m2 | 1 | Cannon20 520 100 ±4.9; Rifle 850 700 ±0.62 | |
-| ki43 | 1 | Heavy 675 270 ±0.55 | |
-| ki43 | 2 | Cannon20 560 60 ±0.55 | |
-| ki45 | 1 | Cannon20 750 150 ±0.36; Cannon20 400 100 0.45 | |
-| ki44 | 1 | Heavy 900 250 ±4.53; Heavy 675 250 ±0.61 | |
-| ki61 | 1 | Cannon20 700 120 ±5.84; Heavy 675 250 ±0.46 | |
-| a6m5 | 1 | Cannon20 500 125 ±4.96; Rifle 850 700 ±0.55 | |
-| a6m5 | 2 | Cannon20 500 125 ±4.96; Heavy 600 240 0.55; Rifle 850 700 -0.55 | |
-| a6m5 | 3 | Cannon20 500 125 ±4.96; Heavy 800 240 ±5.95 | |
-| ki84 | 1 | Cannon20 750 150 ±5.02; Cannon20 560 150 ±0.65 | |
-| n1k2 | 1 | Cannon20 1000 450 ±6.07 x2; Heavy 600 240 ±0.65 | |
+| p26a | 1 | Rifle 1000 500 -1 browning-30 sync; Heavy 600 200 1 browning-50 sync | |
+| he51b | 1 | Rifle 1000 500 ±0.4 mg17 sync; Rifle 1000 500 0 mg17 sync | |
+| p12e | 1 | Rifle 1000 600 -0.35 browning-30 sync; Heavy 600 200 0.35 browning-50 sync | |
+| ar65 | 1 | Rifle 1000 500 ±0.5 mg17 sync; Rifle 1000 500 0 mg17 sync | |
+| p36a | 1 | Rifle 1000 500 -0.4 browning-30 sync; Heavy 600 200 0.4 browning-50 sync; Rifle 1000 500 ±4 browning-30 | |
+| p36a | 2 | Rifle 1000 500 -0.4 browning-30 sync; Heavy 600 200 0.4 browning-50 sync; Rifle 2000 1000 ±4 browning-30 x2 | |
+| p36a | 3 | Heavy 1200 400 0 browning-50 x2 sync; Rifle 2000 1000 ±4 browning-30 x2 | |
+| p36a | 4 | Rifle 1000 500 -0.4 browning-30 sync; Heavy 600 200 0.4 browning-50 sync; Cannon23 400 60 ±4 madsen-23 | speed 0.847 |
+| bf109b | 1 | Rifle 1000 500 ±0.27 mg17 sync; Rifle 1000 500 0 mg17 | |
+| bf109b | 2 | Rifle 1000 500 ±0.27 mg17 sync; Rifle 1000 420 ±4 mg17 | |
+| bf109b | 3 | Rifle 3000 1500 0 mg17 x3 sync; Rifle 1000 420 ±4 mg17 | |
+| fury1 | 1 | Rifle 850 600 ±0.5 vickers-303 sync; Rifle 1000 500 ±4 browning-303 | |
+| gauntlet2 | 1 | Rifle 850 600 ±1 vickers-303 sync; Rifle 1600 194 ±4 lewis-303 x2 | |
+| gladiator1 | 1 | Rifle 850 600 ±1.1 vickers-303 sync; Rifle 950 96 ±4.84 vickers-k | |
+| gladiator1 | 2 | Rifle 1000 600 ±1.1 browning-303 sync; Rifle 1150 400 ±4.84 browning-303 | |
+| gladiator1 | 3 | Rifle 1000 425 ±1.1 browning-303 sync; Rifle 2300 850 ±4.84 browning-303 x2 | |
+| hurricane1 | 1 | Cannon20 650 90 ±4.72 hispano-ii; Cannon20 650 90 ±6.3 hispano-ii | |
+| spitfire1 | 1 | Cannon20 650 60 ±5.4 hispano-ii | |
+| spitfire1 | 2 | Cannon20 650 60 ±5.4 hispano-ii; Rifle 2300 700 ±8.7 browning-303 x2 | |
+| bf109e3 | 1 | Rifle 2000 2000 0 mg17 x2 sync; Cannon20 520 60 0 mg-ff; Cannon20 520 60 ±5.38 mg-ff | |
+| bf109f4 | 1 | Cannon20 700 200 0 mg151-20; Rifle 2000 1000 0 mg17 x2 sync; Cannon20 700 135 ±4.8 mg151-20 | |
+| fw190a3 | 1 | Rifle 2000 1800 0 mg17 x2 sync; Cannon20 1400 500 0 mg151-20 x2 sync; Cannon20 700 125 ±6.2 mg151-20 | |
+| fw190a3 | 2 | Rifle 2000 1800 0 mg17 x2 sync; Cannon20 1400 500 0 mg151-20 x2 sync; Cannon20 1400 290 ±5 mg151-20 x2 | |
+| bf110c | 1 | Rifle 4800 4000 0 mg17 x4; Cannon20 1060 360 0 mg-ff x2; Cannon30L 245 60 0 mk101 | |
+| bf110c | 2 | Rifle 2400 2000 ±0.4 mg17 x2; Cannon20 1400 750 0 mg151-20 x2 | |
+| bf110c | 3 | Rifle 4800 4000 0 mg17 x4; Cannon20 1060 360 0 mg-ff x2; Cannon20 1400 400 0 mg151-20 x2 | |
+| bf110c | 4 | Rifle 2400 2000 ±0.4 mg17 x2; Cannon37 160 72 0 bk37 | |
+| bf110c | 5 | Cannon20 1060 360 0 mg-ff x2; Cannon30 1300 255 0 mk108 x2 | |
+| ju87d | 1 | Rifle 2400 2000 0 mg17 x2; Rifle 9000 1500 ±6.5 mg81 x6 | |
+| ju87d | 2 | Cannon20 700 500 ±5 mg151-20 | |
+| ju87d | 3 | Cannon37 160 12 ±6 bk37 | |
+| p40b | 1 | Heavy 600 380 ±0.35 browning-50 sync; Heavy 1600 500 ±5.3 browning-50 x2 | |
+| f4f4 | 1 | Heavy 1600 860 ±5.3 browning-50 x2 | |
+| p38f | 1 | Cannon20 650 150 0 an-m2-20; Heavy 1700 1000 ±0.56 browning-50 x2; Cannon20 650 150 0 an-m2-20 | |
+| beaufighter1 | 1 | Cannon20 1300 480 ±1.13 hispano-ii x2; Rifle 4600 4000 13.74 browning-303 x4; Rifle 2300 2000 -13.36 browning-303 x2 | |
+| hurricane2c | 1 | Rifle 3450 990 ±4.7 browning-303 x3; Rifle 3450 990 ±6.3 browning-303 x3 | |
+| hurricane2c | 2 | Cannon40 100 15 ±4.72 vickers-s; Rifle 1150 334 ±5.45 browning-303 tracer | |
+| spitfire5b | 1 | Cannon20 650 120 ±5.2 hispano-ii; Rifle 2300 700 ±9.1 browning-303 x2 | |
+| spitfire5b | 2 | Cannon20 650 120 ±5.2 hispano-ii; Cannon20 650 120 ±5.9 hispano-ii | |
+| bf109g6 | 1 | Cannon20 700 200 0 mg151-20; Heavy 1500 600 0 mg131 x2 sync; Cannon20 700 135 ±4.8 mg151-20 | speed 0.988 |
+| bf109g6 | 2 | Cannon30 650 65 0 mk108; Heavy 750 300 ±0.27 mg131 sync | |
+| bf109g6 | 3 | Cannon20 700 200 0 mg151-20; Heavy 1500 600 0 mg131 x2 sync; Cannon30 650 45 ±4.8 mk108 | speed 0.988 |
+| bf109g6 | 4 | Cannon30 650 65 0 mk108; Heavy 1500 600 0 mg131 x2 sync; Cannon30 650 45 ±5.4 mk108 | |
+| fw190a8 | 1 | Heavy 1500 950 0 mg131 x2 sync; Cannon20 1400 500 0 mg151-20 x2 sync; Cannon20 1400 290 ±5.87 mg151-20 x2 | |
+| fw190a8 | 2 | Heavy 1500 950 0 mg131 x2 sync; Cannon20 1400 500 0 mg151-20 x2 sync; Cannon30 650 55 ±5.87 mk108 | |
+| fw190f8 | 1 | Heavy 1500 950 0 mg131 x2 sync; Cannon20 1400 500 0 mg151-20 x2 sync; Cannon20 1400 290 ±5 mg151-20 x2 | |
+| fw190d9 | 1 | Cannon20 700 250 ±2.35 mg151-20 sync; Cannon30 650 55 ±6.2 mk108 | |
+| fw190d9 | 2 | Cannon20 700 250 0 mg151-20; Cannon20 700 250 ±2.35 mg151-20 sync | |
+| typhoon1b | 1 | Rifle 3450 1500 ±6.4 browning-303 x3; Rifle 3450 1500 ±8.4 browning-303 x3 | |
+| spitfire9 | 1 | Cannon20 650 120 ±5.6 hispano-ii; Heavy 800 250 ±5.2 browning-50 | |
+| mosquito6 | 1 | Cannon20 1300 350 ±0.55 hispano-ii x2; Rifle 2300 1400 ±0.48 browning-303 x2 | |
+| mosquito6 | 2 | Cannon57 55 25 0 molins-57; Rifle 2300 1000 ±0.48 browning-303 x2 | |
+| tempest5 | 1 | Cannon20 750 200 ±6.3 hispano-v; Cannon20 750 200 ±7 hispano-v | |
+| f6f3 | 1 | Cannon20 1300 400 ±6.17 an-m2-20 x2 | |
+| f6f3 | 2 | Cannon20 650 225 ±5.93 an-m2-20; Heavy 1600 800 ±6.64 browning-50 x2 | |
+| p51b | 1 | Cannon20 650 125 ±5.22 an-m2-20; Cannon20 650 125 ±5.67 an-m2-20 | |
+| f4u1d | 1 | Cannon20 650 231 ±6.72 an-m2-20; Cannon20 650 231 ±7.16 an-m2-20 | |
+| p51d | 1 | Heavy 800 500 ±5.19 browning-50; Heavy 800 500 ±6.11 browning-50 | |
+| a2n | 1 | Rifle 850 500 ±0.45 vickers-303 sync; Rifle 850 500 ±4 vickers-303 | |
+| ki10 | 1 | Rifle 850 450 ±0.45 type89 sync; Rifle 850 450 ±4 type89 | |
+| a5m4 | 1 | Rifle 850 500 ±0.4 vickers-303 sync; Rifle 850 500 ±4 vickers-303 | |
+| a5m4 | 2 | Cannon20 520 60 ±4.5 mg-ff; Rifle 850 500 ±0.4 vickers-303 sync | |
+| ki27b | 1 | Heavy 675 250 -0.95 ho103 sync; Rifle 850 500 0.95 type89 sync | |
+| a6m2 | 1 | Cannon20 520 100 ±4.9 mg-ff; Rifle 850 700 ±0.62 vickers-303 sync | |
+| ki43 | 1 | Heavy 675 270 ±0.55 ho103 sync | |
+| ki43 | 2 | Cannon20 560 60 ±0.55 ho5 sync | |
+| ki45 | 1 | Cannon20 750 150 ±0.36 ho5; Cannon20 400 100 0.45 ho3 | |
+| ki44 | 1 | Heavy 900 250 ±4.53 ho103; Heavy 675 250 ±0.61 ho103 sync | |
+| ki61 | 1 | Cannon20 700 120 ±5.84 mg151-20; Heavy 675 250 ±0.46 ho103 sync | |
+| a6m5 | 1 | Cannon20 500 125 ±4.96 type99-2; Rifle 850 700 ±0.55 vickers-303 sync | |
+| a6m5 | 2 | Cannon20 500 125 ±4.96 type99-2; Heavy 600 240 0.55 type3-13 sync; Rifle 850 700 -0.55 vickers-303 sync | |
+| a6m5 | 3 | Cannon20 500 125 ±4.96 type99-2; Heavy 800 240 ±5.95 type3-13 | |
+| ki84 | 1 | Cannon20 750 150 ±5.02 ho5; Cannon20 560 150 ±0.65 ho5 sync | |
+| n1k2 | 1 | Cannon20 1000 450 ±6.07 type99-2 x2; Heavy 600 240 ±0.65 type3-13 sync | |
 
 Places the research doesn't give are est.: the P-36A's wing guns at ±4 u (today's wing-gun place),
 the Madsens under the wings there too, the Hurricane I's cannon at the IIc's places. The Bf 110C's

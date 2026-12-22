@@ -290,8 +290,6 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     if (m.page == MenuPage::Audio) {
         const int item = audio_item(m, m.row);
         switch (item) { // a type whose sounds haven't landed says when they come, muted or not
-        case kAudioGuns:
-            return "Gunfire and hits: coming with the guns";
         case kAudioExplosions:
             return "Bombs, blasts and flak: coming with the explosions";
         case kAudioWindCues:
@@ -309,6 +307,8 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
             return "Every sound effect: each type below is a share of it";
         case kAudioEngines:
             return "Every engine: yours and the other planes'";
+        case kAudioGuns:
+            return "Your guns: other planes' and hits come next";
         case kAudioMusic:
             return "The music: coming after the effects";
         case kAudioMode:

@@ -108,11 +108,17 @@
 //                     exits. Options, Audio opens it in the game too. --board-sound NAME picks a
 //                     sound on it, --board-as ID[:STEP] plays an engine's as that plane and engine
 //                     step, and --board-mode arcade|simulation hears it in that Sound Mode (#407);
-//                     with --shot, one it can't pick saves no shot (exit code 1)
+//                     with --shot, one it can't pick saves no shot (exit code 1). Its GUNS rows
+//                     (#408) fire a gun type while G (the pad's LT) is held, alone or (Q/E) as a
+//                     plane's fit: --board-sound GUN-ID picks one, and --board-as
+//                     ID[:STEP|:gunner] plays that plane's fit or its rear gunner
 //     --sound-sheet DIR  developer tool: render every recipe in assets/sound/ (custom/sound/
 //                     overrides) into DIR as NAME.wav (48 kHz mono 16-bit; a loop its length's
 //                     preview) and NAME.png (waveform and spectrum), with numbers.txt (length,
-//                     peak, RMS, pitch for each) and exit; needs no window and plays nothing
+//                     peak, RMS, pitch for each) and exit; needs no window and plays nothing. It
+//                     also renders the engine model's specs (model-*.wav) and the gun model's
+//                     22 guns and every fighter's fit at every GUNS step, ARCADE and SIMULATION
+//                     (gun-*.wav, #408), with their measures and guards
 //     --ref-sheet DIR developer tool: picture every *.wav in DIR (48 kHz mono 16-bit, a real
 //                     recording to match a recipe against) as NAME.png like the sound sheet's,
 //                     with numbers.txt, and exit; --ref-from S and --ref-len S picture a stretch
@@ -133,11 +139,10 @@
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
 // Shift/Ctrl throttle up/down, Z guns, A cannons, X bombs (hold to ripple), C switch heavy weapon,
-// T next target further out (held: the one nearest the nose), G aim forgiveness, H auto-targeting
-// (held: the aid), F and P held 1 s for the extinguisher and SOS, Esc the pause menu. Pads:
-// design/controller.md. Developer keys: F1 overlay, F11 fullscreen; in Training only, F4 bomb
-// marker, F5/F6 take hits, F7 repair, the number pad damages single parts (9 starts a fire). When
-// a run ends, Enter or R starts a new one.
+// T next target further out (held: the one nearest the nose), F and P held 1 s for the extinguisher
+// and SOS, Esc the pause menu. Pads: design/controller.md. Developer keys: F1 overlay, F11
+// fullscreen; in Training only, F4 bomb marker, F5/F6 take hits, F7 repair, the number pad damages
+// single parts (9 starts a fire). When a run ends, Enter or R starts a new one.
 // The tuning file (tuning.txt next to the executable) is reloaded when it changes, and so are the
 // sound recipes (assets/sound/, custom/sound/).
 
@@ -234,6 +239,8 @@
 #include "game/game_dir.hpp"
 #include "game/gamepad.hpp"
 #include "game/ground_view.hpp"
+#include "game/gun_sheet.hpp"
+#include "game/gun_sounds.hpp"
 #include "game/hangar_view.hpp"
 #include "game/menu_view.hpp"
 #include "game/mp_view.hpp"
@@ -1255,9 +1262,10 @@ int save_crash_sheet(const char* out_path) {
 
 // --sound-sheet: renders every recipe beside the game (assets/sound/, custom/sound/ taking a
 // name's place) into `dir`: NAME.wav, NAME.png (its waveform and spectrum) and numbers.txt, a line
-// for each (core/sound_sheet.hpp), then the engine model's renders (game/engine_sheet.hpp, #419).
-// Plays nothing. A recipe or engine spec with mistakes is listed by line and left out. 0 if every
-// recipe and spec was good and every file saved, as the process's exit code.
+// for each (core/sound_sheet.hpp), then the engine model's renders (game/engine_sheet.hpp, #419)
+// and the gun model's (game/gun_sheet.hpp, #408). Plays nothing. A recipe, engine spec or gun spec
+// with mistakes is listed by line and left out. 0 if every recipe and spec was good, the gun
+// guards held and every file saved, as the process's exit code.
 int save_sound_sheet(const char* dir) {
     const char* base = SDL_GetBasePath();
     game::SoundLibrary library(base != nullptr ? base : "");
@@ -1315,6 +1323,10 @@ int save_sound_sheet(const char* dir) {
     // The engine model's renders (#419, step 2): the Merlins' specs at idle, cruise, full, N1's
     // run-up and a chop.
     if (game::save_engine_models(base != nullptr ? base : "", folder, numbers) != 0) {
+        result = 1;
+    }
+    // The gun model's renders (#408): the 22 guns and every fighter's fits.
+    if (game::save_gun_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
     const std::string numbers_path = folder + "numbers.txt";
@@ -2885,6 +2897,8 @@ int main(int argc, char** argv) {
         // draws the board). No device: the game runs silent.
         const bool sound_wanted = !tool_mode || opts.sound_board;
         game::SoundLibrary sound_library(exe_dir);
+        // The guns' shot tables at the tuning's level spread (#408), built as the library loads.
+        sound_library.set_gun_params(gun_params_of(tuning.sound));
         if (sound_wanted) {
             sound_library.load();
         } else {
@@ -2943,6 +2957,9 @@ int main(int argc, char** argv) {
         // The engines in flight (#407, design/sound.md, Engines in flight): every plane's, heard
         // from the plane the view follows; none with no flight under the screen.
         game::EngineSounds engine_sounds;
+        // Your guns in flight (#408 build plan B, design/sound_guns.md): your plane's shots, heard
+        // from your cockpit; none with no flight under the screen.
+        game::GunSounds gun_sounds;
         // The world's sounds pause while the game does (a menu holding the battle, or a
         // singleplayer world waiting under the base panel or the end screens), and resume after
         // (Audio::pause_effects, sent only as it changes).
@@ -4968,11 +4985,9 @@ int main(int argc, char** argv) {
         std::array<bool, kActions> tapped{}; // pressed since the last tick
         struct Holds {
             HoldTimer target;
-            HoldTimer auto_aim;
             HoldTimer extinguish;
             HoldTimer sos;
         } holds;
-        std::string refused; // the banner that's shown in red
         bool overlay = opts.overlay;
         game::DashboardView dashboard(renderer, base_path != nullptr ? base_path : "");
 
@@ -6214,12 +6229,6 @@ int main(int argc, char** argv) {
             end_run();
         }
 
-        const auto say = [&](const SettingNotice& n) {
-            apply_menu(MenuAction::SettingsChanged);
-            banner = n.text;
-            banner_s = 2.0f;
-            refused = n.refused ? n.text : std::string{};
-        };
         const auto press = [&](Action a) {
             if (!intro_live(intro)) {
                 return; // the run's opening: no key or button does anything yet (#233)
@@ -6250,11 +6259,7 @@ int main(int argc, char** argv) {
             case Action::NextWave:
                 next_pressed = true;
                 break;
-            case Action::AimForgiveness:
-                say(cycle_aim(settings, forced_player_rule(world.match.rules))); // (#361)
-                break;
             case Action::NextTarget: // a tap or a hold: the tick's timers decide
-            case Action::AutoTargeting:
             case Action::Extinguish:
             case Action::Sos:
                 tapped[static_cast<std::size_t>(a)] = true;
@@ -6637,7 +6642,8 @@ int main(int argc, char** argv) {
                     if (board_open) {
                         // The sound board (#210): the d-pad, A and B as ever, X the fly-by (and
                         // Y the muffle, below); LB and RB an engine's plane, as Q and E (#407);
-                        // RT its Sound Mode as a plane, as C; LT does nothing there.
+                        // RT its Sound Mode as a plane, as C; LT held fires a GUNS row's gun, as G
+                        // (#408: read each frame where the board's updated).
                         if (k == NavKey::Clear) {
                             on_event(game_key(SDL_SCANCODE_F));
                         } else if (k == NavKey::PrevPage || k == NavKey::NextPage) {
@@ -7020,6 +7026,8 @@ int main(int argc, char** argv) {
             // The sound (#210): the recipes re-read as they change and handed to the audio
             // thread; the sound board's fly-by and clock.
             if (sound_wanted && !shot_mode) {
+                // The guns' tables built again if the tuning's level spread changed (#408).
+                sound_library.set_gun_params(gun_params_of(tuning.sound));
                 (void)sound_library.watch();
             }
             if (sound_out != nullptr) {
@@ -7047,8 +7055,11 @@ int main(int argc, char** argv) {
                 sound_out->update(sound_library);
             }
             if (board_open) {
+                // G held, or the pad's LT, fires a GUNS row's gun (#408); not in a shot.
+                const bool trigger = !shot_mode && (SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_G] ||
+                                                    pad_now.down(PadButton::LeftTrigger));
                 sound_board.update(nav_dt, sound_out, sound_library, tuning.sound, tuning.rules,
-                                   tuning.revs);
+                                   tuning.revs, trigger);
             }
 
             // Join's saved servers (#388): each asked every kServerAskS at its IP and port (a host
@@ -7153,8 +7164,10 @@ int main(int argc, char** argv) {
 
             if (at_front || in_hangar) {
                 playing = false;
-                // No flight under these screens: no engines (#407), and nothing held.
+                // No flight under these screens: no engines (#407) or guns (#408), and nothing
+                // held.
                 engine_sounds.stop(sound_out);
+                gun_sounds.stop(sound_out);
                 hold_effects(false);
                 SDL_SetRenderTarget(renderer, screen.target);
                 if (at_front && opts.show_mp) {
@@ -7367,13 +7380,6 @@ int main(int argc, char** argv) {
                     const auto target = holds.target.update(down(Action::NextTarget), kTickSeconds);
                     target_pressed = target_pressed || target.tap;
                     sighted_pressed = target.hold;
-                    const auto aiming =
-                        holds.auto_aim.update(down(Action::AutoTargeting), kTickSeconds);
-                    if (aiming.tap) {
-                        say(cycle_auto_targeting(settings));
-                    } else if (aiming.hold) {
-                        say(toggle_targeting_aid(settings));
-                    }
                     extinguish_pressed =
                         holds.extinguish.update(down(Action::Extinguish), kTickSeconds).hold;
                     sos_pressed = holds.sos.update(down(Action::Sos), kTickSeconds).hold;
@@ -7663,9 +7669,33 @@ int main(int argc, char** argv) {
             hold_effects(held_still || waiting);
             const Listener listener{static_cast<int>(you), static_cast<int>(eye_body), xf,
                                     static_cast<float>(area.w)};
-            engine_sounds.update(sound_out, sound_library, drawn, tuning.rules, listener,
-                                 tuning.sound, settings.sound_mode,
-                                 static_cast<std::uint32_t>(world.tick), tuning.revs);
+            // A type volume at 0 takes no voices (#408, design/sound_guns.md, Type volumes in the
+            // drop order): the engines stop, and start again as it comes back up.
+            if (settings.engines_volume > 0) {
+                engine_sounds.update(sound_out, sound_library, drawn, tuning.rules, listener,
+                                     tuning.sound, settings.sound_mode,
+                                     static_cast<std::uint32_t>(world.tick), tuning.revs);
+            } else {
+                engine_sounds.stop(sound_out);
+            }
+            // Your guns (#408): your plane's rounds each tick, from the world as it stands (each
+            // GunState::fired difference), heard from your cockpit; none at a Guns volume of 0. In
+            // a joined game your plane flies on its own ticks, ahead of the world shown, so its
+            // rounds are counted on those (your gunner's on the host's news it comes with): late
+            // snapshots never silence them. The planes and the clocks both as the link has them
+            // now: a snapshot can be in before the tick that copies it into `world`.
+            if (mp_join && joined) {
+                const ClientSync& sync = join_link.sync();
+                gun_sounds.update(sound_out, sync.world().bodies, tuning.rules, listener,
+                                  tuning.sound, settings.sound_mode,
+                                  GunClocks::client(sync.sequence(), sync.newest(), sync.shown()),
+                                  settings.guns_volume);
+            } else {
+                gun_sounds.update(sound_out, world.bodies, tuning.rules, listener, tuning.sound,
+                                  settings.sound_mode,
+                                  GunClocks::world(static_cast<std::uint32_t>(world.tick)),
+                                  settings.guns_volume);
+            }
             draw_scene(renderer, xf, world, shown, drawn, you, sprites, bomb_sprites, effects,
                        tuning, marker && !opening, scene_alpha);
             if (overlay) {
@@ -7824,7 +7854,6 @@ int main(int argc, char** argv) {
             }
             said.notice = banner;
             said.notice_s = banner_s;
-            said.notice_warns = !refused.empty() && banner == refused;
             said.status =
                 training
                     ? std::string("TRAINING RANGE")
@@ -7870,7 +7899,6 @@ int main(int argc, char** argv) {
                     runway_shut(world.base) &&
                         (sos_available(world, static_cast<int>(you)) || confirming));
             filling(holds.target, "SIGHTED TARGET", true);
-            filling(holds.auto_aim, "TARGETING AID", true);
             if (shot_mode) {
                 said.hold_name = opts.hold_name;
                 said.hold_share = opts.hold_share;

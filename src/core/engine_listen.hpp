@@ -241,6 +241,9 @@ struct EngineAction {
     EngineRow row;
     int engines = 1;
     std::array<std::uint32_t, 2> seeds{};
+    // Start: your own engine from your cockpit (the bed), kept (#408, design/sound_guns.md, The
+    // voice limit: PlayOptions::keep, your own engine never cut).
+    bool keep = false;
 };
 
 // The engines' voices from frame to frame: one for each body heard, in a fixed set of slots.
@@ -255,6 +258,8 @@ class EngineListen {
         VoiceParams sent;   // the settings last sent
         bool model = false; // on the engine model (EngineRecipes::on_model)
         EngineRevs revs;    // its plane's revs, followed while it's heard (cosmetic, decided 26)
+        bool keep = false;  // started kept: your own engine (EngineAction::keep)
+        bool cut = false;   // its voice is gone (dropped): silent, and sent nothing
     };
 
     EngineListen();
@@ -279,12 +284,17 @@ class EngineListen {
     void stop_all(std::vector<EngineAction>& out);
     // A Start the front end couldn't carry out (no voice came of it: game/audio's start_engine
     // before its bank has the family's build, or every handle out): `slot` is let go with no Stop,
-    // so the next plan starts it again if its plane is still heard. A Start the audio thread
-    // refuses (the mixer's: the effects bus full of louder voices, or every engine-model voice in
-    // use with none fading out) has a valid voice on the main thread, so nothing calls this and
-    // it isn't started again: that engine stays silent while it's heard, as it always has on a
-    // recipe.
+    // so the next plan starts it again if its plane is still heard.
     void forget(int slot) noexcept;
+    // `slot`'s voice is gone, by the audio thread's notice (#408, design/sound_guns.md, The voice
+    // limit; game/audio's Audio::ended): ended to make room for another, or refused as it started
+    // (the effects bus full of louder voices, or every engine-model voice in use with none fading
+    // out). Nothing more is sent for it, no Stop either. Your own engine, never cut, is started
+    // again by the next plan. Another plane's stays silent while it's still heard, and is started
+    // again once it's heard afresh (it had gone out of range or been out-ranked, or its engine had
+    // stopped) or its engine, recipe or spec changes: with the bus still full it'd only be refused
+    // or dropped again, frame after frame. Coming back as soon as there's room is build plan C's.
+    void dropped(int slot) noexcept;
 
     [[nodiscard]] std::span<const Voice> voices() const noexcept { return voices_; }
 

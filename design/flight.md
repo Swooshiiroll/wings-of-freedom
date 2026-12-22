@@ -139,8 +139,6 @@ flies the plane too (`controller.md`, its layout there).
 | Switch heavy weapon | C |
 | Fire extinguisher (`damage.md`) | F, held 1 s |
 | SOS (`base.md`) | P, held 1 s |
-| Cycle Aiming Tolerance, your gun aim (below) | G |
-| Cycle Target Assistance; held 1 s, the Targeting Aid on or off | H |
 | Zoom the play area in / out | + / - |
 | Next wave (once it's offered; see Waves) | N |
 | Next target, further out; held 1 s, the one nearest the nose (the targeting gauge, `dashboard.md`) | T |
@@ -348,8 +346,9 @@ every plane in view, near or far (#418), marking where you are against it, flat 
 inside your height rule's margin. It was shadows only, with no height markers, until then.
 
 Under auto-aim, a round's climb is set when it's fired, toward the nearest plane or drone in the
-cone. Its hit is then tested with the forgiving band. **G** cycles your rule (`--height-rule
-loose|tight|auto` sets it for one run; forgiving and strict, the old names, still read, #361).
+cone. Its hit is then tested with the forgiving band. Options > Gameplay > Aiming Tolerance is your
+rule (the G key cycled it until #433; `--height-rule loose|tight|auto` sets it for one run;
+forgiving and strict, the old names, still read, #361).
 
 ### Bombs
 

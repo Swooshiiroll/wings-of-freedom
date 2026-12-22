@@ -25,6 +25,14 @@
 using namespace wof;
 
 namespace {
+// A gun as the simulation sees it: without its sound's type and synchronised mark (#408), which
+// test_weapons and test_fit_data check.
+GunSpec sim(GunSpec g) {
+    g.type = GunSpec{}.type;
+    g.synced = false;
+    return g;
+}
+
 // Flies a plane level at full throttle for long enough to settle at its top speed.
 float settled_top_speed(const PlaneRules& pr) {
     Body b = start_body(pr.flight, 0.0f, 0.0f, 0.0f);
@@ -931,7 +939,7 @@ TEST_CASE("Germany's fighters of 1939-42 carry the owner's approved figures (#24
         int barrels = 0;
         for (int g = 0; g < t.gun_count; ++g) {
             CAPTURE(g);
-            CHECK(t.guns[static_cast<std::size_t>(g)] == a.guns[static_cast<std::size_t>(g)]);
+            CHECK(sim(t.guns[static_cast<std::size_t>(g)]) == a.guns[static_cast<std::size_t>(g)]);
             barrels += t.guns[static_cast<std::size_t>(g)].barrels;
         }
         CHECK(barrels == a.barrels);
@@ -1067,7 +1075,7 @@ TEST_CASE("The Beaufighter I, Hurricane IIc and Spitfire Vb carry the owner's ap
         REQUIRE(t.gun_count == 4);
         for (int g = 0; g < t.gun_count; ++g) {
             CAPTURE(g);
-            CHECK(t.guns[static_cast<std::size_t>(g)] == a.guns[static_cast<std::size_t>(g)]);
+            CHECK(sim(t.guns[static_cast<std::size_t>(g)]) == a.guns[static_cast<std::size_t>(g)]);
         }
         // In the air: every round, no bombs, its engines and HP, no gunners; the hangar counts
         // every barrel.
@@ -1212,7 +1220,7 @@ TEST_CASE("The P-47D, F6F-3 and P-51B carry the owner's approved figures (#247)"
         REQUIRE(t.gun_count == 4);
         for (int g = 0; g < t.gun_count; ++g) {
             CAPTURE(g);
-            CHECK(t.guns[static_cast<std::size_t>(g)] == a.guns[static_cast<std::size_t>(g)]);
+            CHECK(sim(t.guns[static_cast<std::size_t>(g)]) == a.guns[static_cast<std::size_t>(g)]);
         }
         // In the air: every round, no bombs, one engine, no gunners; the hangar counts every
         // barrel; its game values from the scale.
@@ -1338,7 +1346,7 @@ TEST_CASE("The F4U-1D and P-51D carry the owner's approved figures (#247)") {
         REQUIRE(t.gun_count == 4);
         for (int g = 0; g < t.gun_count; ++g) {
             CAPTURE(g);
-            CHECK(t.guns[static_cast<std::size_t>(g)] == a.guns[static_cast<std::size_t>(g)]);
+            CHECK(sim(t.guns[static_cast<std::size_t>(g)]) == a.guns[static_cast<std::size_t>(g)]);
         }
         // In the air: every round, no bombs, one engine, no gunners; the hangar counts six .50s;
         // its game values from the scale, and the Corsair's braked dive.
@@ -1469,15 +1477,15 @@ TEST_CASE("The UK's bombers carry the owner's approved figures (#250)") {
     REQUIRE(heyford.gun_count == 3);
     const std::array<Mount, 3> mounts{Mount::Nose, Mount::Dorsal, Mount::Ventral};
     for (int g = 0; g < 3; ++g) {
-        CHECK(heyford.guns[static_cast<std::size_t>(g)] ==
+        CHECK(sim(heyford.guns[static_cast<std::size_t>(g)]) ==
               GunSpec{Calibre::Rifle, 700.0f, 582, 0.0f, mounts[static_cast<std::size_t>(g)], 1});
     }
     // The Blenheim I's Vickers K in the dorsal turret, and the pilot's fixed Browning in the port
     // wing, carried as data only.
     const PlaneType& blenheim = plane_type(PlaneId::Blenheim1);
     REQUIRE(blenheim.gun_count == 2);
-    CHECK(blenheim.guns[0] == GunSpec{Calibre::Rifle, 1140.0f, 400, -9.5f, Mount::Fixed, 1});
-    CHECK(blenheim.guns[1] == GunSpec{Calibre::Rifle, 950.0f, 400, 0.0f, Mount::Dorsal, 1});
+    CHECK(sim(blenheim.guns[0]) == GunSpec{Calibre::Rifle, 1140.0f, 400, -9.5f, Mount::Fixed, 1});
+    CHECK(sim(blenheim.guns[1]) == GunSpec{Calibre::Rifle, 950.0f, 400, 0.0f, Mount::Dorsal, 1});
     // The UK's raiders: the Heyford first, the Blenheim I later.
     CHECK(bombers_of(Nation::UK) == Bombers{PlaneId::Heyford, PlaneId::Blenheim1});
     CHECK(bomber_line(Nation::UK).size() == 2);
@@ -1590,10 +1598,10 @@ TEST_CASE("The Bf 110C and Ju 87D carry the owner's approved figures (#246)") {
     // operator's MG 15 aft. The hangar counts 4 x 7.92 mm and 2 x 20 mm.
     const PlaneType& bf110 = plane_type(PlaneId::Bf110C);
     REQUIRE(bf110.gun_count == 4);
-    CHECK(bf110.guns[0] == GunSpec{Calibre::Rifle, 2400.0f, 2000, -0.4f, Mount::Fixed, 2});
-    CHECK(bf110.guns[1] == GunSpec{Calibre::Rifle, 2400.0f, 2000, 0.4f, Mount::Fixed, 2});
-    CHECK(bf110.guns[2] == GunSpec{Calibre::Cannon20, 1060.0f, 360, 0.0f, Mount::Fixed, 2});
-    CHECK(bf110.guns[3] == GunSpec{Calibre::Rifle, 1000.0f, 750, 0.0f, Mount::Dorsal, 1});
+    CHECK(sim(bf110.guns[0]) == GunSpec{Calibre::Rifle, 2400.0f, 2000, -0.4f, Mount::Fixed, 2});
+    CHECK(sim(bf110.guns[1]) == GunSpec{Calibre::Rifle, 2400.0f, 2000, 0.4f, Mount::Fixed, 2});
+    CHECK(sim(bf110.guns[2]) == GunSpec{Calibre::Cannon20, 1060.0f, 360, 0.0f, Mount::Fixed, 2});
+    CHECK(sim(bf110.guns[3]) == GunSpec{Calibre::Rifle, 1000.0f, 750, 0.0f, Mount::Dorsal, 1});
     const Rules rules;
     const PlaneRules& bf110_rules = rules.planes[static_cast<std::size_t>(PlaneId::Bf110C)];
     const auto rifle = static_cast<std::size_t>(Calibre::Rifle);
@@ -1611,9 +1619,9 @@ TEST_CASE("The Bf 110C and Ju 87D carry the owner's approved figures (#246)") {
     // radio operator's MG 81Z, a twin gun, 3,000 rounds a minute for the pair and 2,000 rounds.
     const PlaneType& ju87 = plane_type(PlaneId::Ju87D);
     REQUIRE(ju87.gun_count == 3);
-    CHECK(ju87.guns[0] == GunSpec{Calibre::Rifle, 1200.0f, 1000, -5.0f, Mount::Fixed, 1});
-    CHECK(ju87.guns[1] == GunSpec{Calibre::Rifle, 1200.0f, 1000, 5.0f, Mount::Fixed, 1});
-    CHECK(ju87.guns[2] == GunSpec{Calibre::Rifle, 3000.0f, 2000, 0.0f, Mount::Dorsal, 2});
+    CHECK(sim(ju87.guns[0]) == GunSpec{Calibre::Rifle, 1200.0f, 1000, -5.0f, Mount::Fixed, 1});
+    CHECK(sim(ju87.guns[1]) == GunSpec{Calibre::Rifle, 1200.0f, 1000, 5.0f, Mount::Fixed, 1});
+    CHECK(sim(ju87.guns[2]) == GunSpec{Calibre::Rifle, 3000.0f, 2000, 0.0f, Mount::Dorsal, 2});
     const PlaneRules& ju87_rules = rules.planes[static_cast<std::size_t>(PlaneId::Ju87D)];
     CHECK(pilot_guns(ju87_rules)[rifle] == 2);
     const Body ju = new_plane(rules, PlaneId::Ju87D, 0.0f, 0.0f, 0.0f);
@@ -1858,7 +1866,7 @@ TEST_CASE("The US fighters of 1940-42 carry the owner's approved figures (#246)"
         REQUIRE(t.gun_count == a.gun_count);
         for (int g = 0; g < t.gun_count; ++g) {
             CAPTURE(g);
-            CHECK(t.guns[static_cast<std::size_t>(g)] == a.guns[static_cast<std::size_t>(g)]);
+            CHECK(sim(t.guns[static_cast<std::size_t>(g)]) == a.guns[static_cast<std::size_t>(g)]);
         }
         const PlaneRules& pr = rules.planes[static_cast<std::size_t>(a.id)];
         CHECK(pilot_guns(pr) == a.barrels);
@@ -2116,7 +2124,7 @@ TEST_CASE("Germany's fighters of 1943-45, batch 1, carry the owner's approved fi
         int barrels = 0;
         for (int g = 0; g < t.gun_count; ++g) {
             CAPTURE(g);
-            CHECK(t.guns[static_cast<std::size_t>(g)] == a.guns[static_cast<std::size_t>(g)]);
+            CHECK(sim(t.guns[static_cast<std::size_t>(g)]) == a.guns[static_cast<std::size_t>(g)]);
             barrels += t.guns[static_cast<std::size_t>(g)].barrels;
         }
         CHECK(barrels == a.barrels);
@@ -2170,10 +2178,10 @@ TEST_CASE("The Fw 190D-9 carries the owner's approved figures (#247, batch 2)") 
     CHECK_FALSE(t.secret);
     CHECK(line_step(PlaneId::Fw190D9) == 11); // the German line's last (#247)
     REQUIRE(t.gun_count == 4);
-    CHECK(t.guns[0] == GunSpec{Calibre::Heavy, 750.0f, 475, -0.33f, Mount::Fixed, 1});
-    CHECK(t.guns[1] == GunSpec{Calibre::Heavy, 750.0f, 475, 0.33f, Mount::Fixed, 1});
-    CHECK(t.guns[2] == GunSpec{Calibre::Cannon20, 700.0f, 250, -2.35f, Mount::Fixed, 1});
-    CHECK(t.guns[3] == GunSpec{Calibre::Cannon20, 700.0f, 250, 2.35f, Mount::Fixed, 1});
+    CHECK(sim(t.guns[0]) == GunSpec{Calibre::Heavy, 750.0f, 475, -0.33f, Mount::Fixed, 1});
+    CHECK(sim(t.guns[1]) == GunSpec{Calibre::Heavy, 750.0f, 475, 0.33f, Mount::Fixed, 1});
+    CHECK(sim(t.guns[2]) == GunSpec{Calibre::Cannon20, 700.0f, 250, -2.35f, Mount::Fixed, 1});
+    CHECK(sim(t.guns[3]) == GunSpec{Calibre::Cannon20, 700.0f, 250, 2.35f, Mount::Fixed, 1});
     const Rules rules;
     const Body b = new_plane(rules, PlaneId::Fw190D9, 0.0f, 0.0f, 0.0f);
     CHECK(rounds_left(b, plane_of(rules, b), Calibre::Heavy) == 950);
@@ -2344,7 +2352,7 @@ TEST_CASE("The Typhoon Ib, Spitfire IX, Mosquito FB.VI and Tempest V carry the o
         REQUIRE(t.gun_count == 4);
         for (int g = 0; g < t.gun_count; ++g) {
             CAPTURE(g);
-            CHECK(t.guns[static_cast<std::size_t>(g)] == a.guns[static_cast<std::size_t>(g)]);
+            CHECK(sim(t.guns[static_cast<std::size_t>(g)]) == a.guns[static_cast<std::size_t>(g)]);
         }
         // In the air: every round, its bombs as built, its engines and HP, no gunners; the hangar
         // counts every barrel.

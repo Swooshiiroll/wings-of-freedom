@@ -1,0 +1,14 @@
+gun 1
+# The MG 81 and MG 81Z (#408; design/sound_guns.md, The guns in the game): the Ju 87D's rear
+# gunner's twin MG 81Z (3,000 rounds a minute the pair) and its WB 81 pods at GUNS 1, twelve guns
+# at 1,500 each. Very fast and light: a twin's a ripping buzz, the pods a sheet of sound.
+name MG 81
+calibre rifle
+# 10.8 g at 745 m/s (S12, S14): 3.00 kJ.
+energy 3.0
+# Recoil with a gas boost, an open bolt (S12).
+action open-bolt
+# G&W (S14): 6.3 kg, its ring at 2,800 Hz.
+weight 6.3
+# 1.3 x its bullet's momentum (10.8 g x 745 m/s).
+impulse 10.5

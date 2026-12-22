@@ -365,3 +365,36 @@ TEST_CASE("Japan's twelve have their researched ladders (design/japan.md), step 
     CHECK(armour_step(PlaneId::Ki84, FitPart::ArmourPilot, 1)->weight_lb == 0.0f);
     CHECK(fit_name(PlaneId::N1K2, FitPart::ArmourPilot, 1) == "ARMOURED SCREEN");
 }
+
+TEST_CASE("Every fit's guns name their real gun, and a fitted plane keeps it (#408)") {
+    // The researched fits' gun ids (design/fit_figures.md), each of its own calibre.
+    for (const LadderStep& f : all_fits()) {
+        for (const FitGun& g : fit_guns(f)) {
+            CAPTURE(std::string(plane_type(f.plane).id));
+            CAPTURE(f.step);
+            CAPTURE(std::string(gun_type_id(g.type)));
+            const bool rifle = g.type == GunType::Browning303 || g.type == GunType::Vickers303 ||
+                               g.type == GunType::Lewis303 || g.type == GunType::VickersK ||
+                               g.type == GunType::Browning30 || g.type == GunType::Mg17 ||
+                               g.type == GunType::Mg15 || g.type == GunType::Mg81 ||
+                               g.type == GunType::Type89;
+            CHECK(rifle == (g.calibre == Calibre::Rifle));
+        }
+    }
+    // A fitted plane's guns carry the fit's: the Bf 110C's BK 3.7 (GUNS 4) after its MG 17s.
+    const PlaneType bk = fitted_type(PlaneId::Bf110C, outfit_with(FitPart::Guns, 4));
+    CHECK(bk.guns[0].type == GunType::Mg17);
+    CHECK(bk.guns[2].type == GunType::Bk37);
+    CHECK(bk.guns[3].type == GunType::Mg15); // the rear gunner's, kept as the plane has it
+    // And whether they fire through the propeller: the Fw 190A-8's cowl and root guns do, its
+    // outer cannons don't (GUNS 1).
+    const PlaneType a8 = fitted_type(PlaneId::Fw190A8, outfit_with(FitPart::Guns, 1));
+    CHECK(a8.guns[0].type == GunType::Mg131);
+    CHECK(a8.guns[0].synced);
+    CHECK(a8.guns[1].synced);
+    CHECK_FALSE(a8.guns[2].synced);
+    // The Fury's Yugoslav wing guns sound as Browning .303s (Q13e).
+    const PlaneType fury = fitted_type(PlaneId::Fury1, outfit_with(FitPart::Guns, 1));
+    CHECK(fury.guns[0].type == GunType::Vickers303);
+    CHECK(fury.guns[2].type == GunType::Browning303);
+}

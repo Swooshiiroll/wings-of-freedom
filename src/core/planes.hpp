@@ -45,6 +45,44 @@ inline constexpr int kCalibres = 9;
 // Where a gun is: fixed, firing along the nose (the pilot's), or a gunner's position.
 enum class Mount : std::uint8_t { Fixed, Nose, Dorsal, Ventral };
 
+// The real gun a gun entry stands for, for its sound only (#408, design/sound_guns.md, The gun
+// types): a Rifle entry could be a Vickers, a Lewis, a Browning or an MG 17. Nothing in the
+// simulation reads it.
+enum class GunType : std::uint8_t {
+    Browning303, // Browning .303 Mk II
+    Vickers303,  // Vickers .303 (aircraft)
+    Lewis303,    // Lewis (aircraft)
+    VickersK,    // Vickers K (VGO)
+    Browning30,  // .30 Browning M2
+    Browning50,  // .50 Browning AN/M2
+    Mg17,
+    Mg15,
+    Mg81,  // MG 81 and MG 81Z
+    Mg131, // MG 131
+    MgFf,  // MG FF and FF/M
+    Mg151_20,
+    HispanoII,
+    HispanoV,
+    AnM2_20, // US M1 and AN/M2 20 mm
+    Madsen23,
+    Mk108,
+    Mk101,
+    Bk37,     // BK 3,7
+    VickersS, // Vickers S 40 mm
+    Molins57, // Molins 6-pdr
+    M61a2,
+    // Japan's (design/sound_guns.md, Japan's guns).
+    Type89,   // the Army's 7.7 mm Type 89 (fixed)
+    Ho103,    // 12.7 mm Ho-103
+    Type3_13, // 13.2 mm Type 3
+    Type99_2, // 20 mm Type 99 Mark 2
+    Ho5,      // 20 mm Ho-5
+    Ho3,      // 20 mm Ho-3
+};
+inline constexpr int kGunTypes = 28;
+// Its id, which names its sound's spec file: "browning-303", "mg151-20" ... "m61a2".
+[[nodiscard]] const char* gun_type_id(GunType t) noexcept;
+
 struct GunSpec {
     Calibre calibre = Calibre::Rifle;
     float rpm = 1000.0f; // real rounds per minute
@@ -55,6 +93,10 @@ struct GunSpec {
     // rate and rounds of one gun (owner, #250). Only the hangar's count reads it.
     int barrels = 1;
     bool tracer = false; // every round a tracer (the Hurricane IID's aiming Brownings)
+    // The sound's: the real gun, and whether it fired through the propeller (a cowl gun timed to
+    // miss the blades, #408). The simulation never reads them.
+    GunType type = GunType::Browning303;
+    bool synced = false;
 
     friend constexpr bool operator==(const GunSpec&, const GunSpec&) = default;
 };

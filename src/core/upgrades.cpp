@@ -485,8 +485,9 @@ PlaneType fitted_type(PlaneId plane, const Outfit& l) noexcept {
             int n = 0;
             for (const FitGun& g : guns) {
                 if (n < kMaxGuns) {
-                    out[static_cast<std::size_t>(n++)] = {
-                        g.calibre, g.rpm, g.rounds, g.side_u, Mount::Fixed, g.barrels, g.tracer};
+                    out[static_cast<std::size_t>(n++)] = {g.calibre, g.rpm,        g.rounds,
+                                                          g.side_u,  Mount::Fixed, g.barrels,
+                                                          g.tracer,  g.type,       g.synced};
                 }
             }
             for (int g = 0; g < std::min(t.gun_count, kMaxGuns); ++g) {

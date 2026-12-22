@@ -1,0 +1,15 @@
+gun 1
+# The 12.7 mm Ho-103 (design/sound_guns.md, Japan's guns; no plane here carries it yet): the
+# Japanese Army's heavy machine gun, a Browning made smaller and faster for a shorter round, 900
+# rounds a minute in the wings of the Ki-44 and Ki-61, 675 (est.) through the propeller. The .50's
+# chug at a quicker beat, lighter and higher.
+name HO-103 12.7 MM
+calibre heavy
+# 34.2 g at 765 m/s (S14): 10.0 kJ, three fifths of the .50's.
+energy 10.0
+# Short recoil, a closed bolt: the .50 Browning's (S2, J4).
+action closed-bolt
+# G&W (S14; J4 the same): its ring at 1,820 Hz.
+weight 23
+# 1.3 x its bullet's momentum (34.2 g x 765 m/s).
+impulse 34

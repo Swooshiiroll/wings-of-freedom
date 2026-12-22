@@ -134,27 +134,4 @@ std::optional<float> HoldTimer::share() const noexcept {
     return std::min(1.0f, held_s / kHoldS);
 }
 
-SettingNotice cycle_aim(Settings& s, std::optional<HeightRule> forced) {
-    if (forced) { // the page's name for it: None (auto-aim), Loose or Tight
-        const char* rule = *forced == HeightRule::AutoAim ? "none" : height_rule_name(*forced);
-        return {std::string("AIMING TOLERANCE: ") + rule + " (GAME RULE)", true};
-    }
-    s.your_aim = static_cast<HeightRule>((static_cast<int>(s.your_aim) + 1) % kHeightRules);
-    return {std::string("AIMING TOLERANCE: ") + height_rule_name(s.your_aim), false};
-}
-
-SettingNotice cycle_auto_targeting(Settings& s) {
-    if (!s.targeting) {
-        return {"TARGETING AID OFF", true};
-    }
-    s.auto_targeting =
-        static_cast<AutoTargeting>((static_cast<int>(s.auto_targeting) + 1) % kAutoTargetings);
-    return {std::string("TARGET ASSISTANCE: ") + auto_targeting_name(s.auto_targeting), false};
-}
-
-SettingNotice toggle_targeting_aid(Settings& s) {
-    s.targeting = !s.targeting;
-    return {s.targeting ? "TARGETING AID: ON" : "TARGETING AID: OFF", false};
-}
-
 } // namespace wof

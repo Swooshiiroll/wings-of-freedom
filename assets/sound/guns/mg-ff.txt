@@ -1,0 +1,14 @@
+gun 1
+# The MG FF and MG FF/M (#408 decided 32; design/sound_guns.md, The guns in the game): the Bf
+# 109E-3's wing cannon, the Fw 190A-3's outer pair and the Bf 110C's nose pair, 520 rounds a minute
+# (530 on the Bf 110). A blowback 20 mm on a heavy bolt: slow, thudding, lighter than the MG 151/20.
+name MG FF
+calibre cannon20
+# The MG FF's 134 g at 600 m/s (S7, [cal 2]): 24.1 kJ (the FF/M's 104 g at 640 m/s is 21.3 kJ).
+energy 24.1
+# Advanced primer ignition blowback: the heavy bolt fires as it closes (S7).
+action blowback
+# 26.3 kg (S7).
+weight 26.3
+# 1.3 x its shell's momentum (134 g x 600 m/s).
+impulse 105
