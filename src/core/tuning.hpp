@@ -146,7 +146,10 @@ struct Tuning {
 // tail (bots.tail_deg).
 // 53 (#394): the targeting aid's height chevrons reach the ends of a plane's sides at
 // look.height_aid_full_u apart.
-inline constexpr int kTuningFormat = 53;
+// 54 (#429, v0.1.1-3; 60 on main): the machine guns hit harder, the owner's balance tune:
+// calibre.rifle.damage 3.5 (was 1) and calibre.heavy.damage 6 (was 2.5); GUNS fits stay priced
+// and ordered at the old damage (price.priced_rifle_damage, priced_heavy_damage).
+inline constexpr int kTuningFormat = 54;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

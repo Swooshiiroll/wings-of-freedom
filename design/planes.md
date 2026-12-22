@@ -873,14 +873,21 @@ Their game values (from the scale):
 
 | Calibre | Damage per hit | Round speed (game) | Life |
 |---|---|---|---|
-| Rifle calibre (.30 cal, 7.62, 7.7, 7.92 mm) | 1 | 360 u/s + the plane's | 0.8 s |
-| Heavy machine gun (.50 cal, 12.7 mm) | 2.5 | 380 u/s + the plane's | 0.9 s |
+| Rifle calibre (.30 cal, 7.62, 7.7, 7.92 mm) | 3.5 (was 1, #429) | 360 u/s + the plane's | 0.8 s |
+| Heavy machine gun (.50 cal, 12.7 mm) | 6 (was 2.5, #429) | 380 u/s + the plane's | 0.9 s |
 | 20 mm cannon | 8 | 340 u/s + the plane's | 0.8 s |
 | 40 mm (Vickers S, #246) | 18 | 221 u/s + the plane's | 1.0 s |
 | 23 mm (Madsen, #265, est.) | 9 | 283 u/s + the plane's | 0.8 s |
 | 30 mm MK 108 (#265) | 13 | 196 u/s + the plane's | 1.0 s |
 | 30 mm MK 101 (#265) | 11 | 356 u/s + the plane's | 0.8 s |
 | 37 mm BK 3,7 (#265) | 14 | 314 u/s + the plane's | 0.8 s |
+
+- **The machine guns hit harder** (owner's balance tune, 2026-12-21, #429, v0.1.1-3): the rifle
+  calibre 3.5 and the .50 6, from 1 and 2.5. The cannons keep the weight rule. Eight .303s now
+  out-fire four 20 mm in a fight.
+- **The shop doesn't follow it** (owner, #429): GUNS fits are still priced and ordered by their
+  fire at the old 1 and 2.5 (`price.priced_rifle_damage`, `priced_heavy_damage`), so no price or
+  ladder moved.
 | 57 mm Molins (#265) | 23 | 346 u/s + the plane's | 0.8 s |
 
 The four calibres of #265 came with the researched fit ladders (`calibres.md`, owner
@@ -953,7 +960,8 @@ Their game values (`FlakStats`, `core/flak.hpp`):
 - **Range across and HP:** by kind, the same for every nation.
 - **Round speed:** by kind and calibre (rifle rounds 360, cannon 340, heavy shells 400), not the
   real muzzle velocity.
-- **Machine-gun hits:** by calibre (Guns by calibre). The .303 is rifle calibre: 1.
+- **Machine-gun hits:** by calibre (Guns by calibre). The .303 is rifle calibre: 1. The flak's
+  own `damage` stayed 1 when the planes' rifle calibre went to 3.5 (#429).
 - **Light-cannon hits (est.):** the 37 mm's 14 is the 20 mm's 8 scaled by the cube root of the
   shell's weight (0.61 kg against about 0.12 kg), the rule the bombs use. That is inferred: the
   table doesn't say how 14 was made. The pom-pom's 0.82 kg high-velocity shell gives

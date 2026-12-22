@@ -126,6 +126,12 @@ float pilot_fire(const PlaneType& t, const WeaponParams& w) noexcept {
     return fire;
 }
 
+WeaponParams priced_weapons(WeaponParams w, const Prices& p) noexcept {
+    w.calibres[static_cast<std::size_t>(Calibre::Rifle)].damage = p.priced_rifle_damage;
+    w.calibres[static_cast<std::size_t>(Calibre::Heavy)].damage = p.priced_heavy_damage;
+    return w;
+}
+
 float fit_gain(PlaneId plane, FitPart part, int step, const WeaponParams& w) noexcept {
     if (step <= 0 || find_step(plane, part, step) == nullptr) {
         return 0.0f;
@@ -174,9 +180,10 @@ int fit_price(PlaneId plane, FitPart part, int step, const Prices& p,
         return 0;
     }
     // A researched part (owner, 2026-12-07): its base price for each of its set gains, never
-    // under the floor.
+    // under the floor. Guns at the machine guns' priced damage (#429).
+    const WeaponParams at = priced_weapons(w, p);
     const auto by_gain = [&](int base, float unit) {
-        const float gain = fit_gain(plane, part, step, w);
+        const float gain = fit_gain(plane, part, step, at);
         const float raw = unit > 0.0f ? static_cast<float>(base) * gain / unit : 0.0f;
         return hundreds(std::max(raw, static_cast<float>(base) * p.fit_floor));
     };
@@ -231,8 +238,9 @@ LadderOrder ladder_order(PlaneId plane, FitPart part) noexcept {
         return o; // a generic part: its steps already go up
     }
     // Least to most benefit (owner, 2026-12-07), at the default calibres so the order never moves
-    // with the tuning; a tie goes to the higher ceiling, then the research's order.
-    const WeaponParams standard;
+    // with the tuning, and the machine guns at their priced damage (#429), so the owner's balance
+    // tune didn't move it either; a tie goes to the higher ceiling, then the research's order.
+    const WeaponParams standard = priced_weapons(WeaponParams{}, Prices{});
     std::array<float, kMaxSteps> gain{};
     std::array<float, kMaxSteps> ceiling{};
     for (int s = 1; s < o.count; ++s) {

@@ -28,9 +28,9 @@ inline constexpr int kHeightRules = 3;
 [[nodiscard]] const char* height_rule_name(HeightRule r) noexcept;
 bool parse_height_rule(std::string_view text, HeightRule& out) noexcept;
 
-// What a round of each calibre does (design/planes.md, Guns by calibre). Damage keeps the real
-// calibres' proportions; speed and life are game values (real muzzle velocities would make rounds
-// near instant).
+// What a round of each calibre does (design/planes.md, Guns by calibre). The cannons' damage keeps
+// the real calibres' proportions, and the machine guns' is the owner's balance tune (#429); speed
+// and life are game values (real muzzle velocities would make rounds near instant).
 struct CalibreParams {
     float damage = 1.0f;
     float speed_u_s = 360.0f; // on top of the plane's own speed
@@ -48,8 +48,10 @@ struct WeaponParams {
     // shot's weight; a slow round (1,870 ft/s against the Hispano's 2,880), strong against the
     // ground, hard to hit a plane with.
     std::array<CalibreParams, kCalibres> calibres{{
-        {1.0f, 360.0f, 0.8f},
-        {2.5f, 380.0f, 0.9f},
+        // The machine guns hit harder (owner's balance tune, #429, v0.1.1-3): 3.5 and 6, from 1
+        // and 2.5.
+        {3.5f, 360.0f, 0.8f},
+        {6.0f, 380.0f, 0.9f},
         {8.0f, 340.0f, 0.8f},
         {18.0f, 221.0f, 1.0f},
         // #265 (design/calibres.md): damage by the cube root of the shell's weight against the 20

@@ -2279,19 +2279,21 @@ TEST_CASE("One Seasoned bot wins most fights against one wave-3 enemy (a measure
 
 TEST_CASE("Against a wave-7 enemy, each skill wins as many duels as the one below (a measure)") {
     // A He 51B of wave 7's skill (the best an enemy gets), 30 seeds; a win is shooting it down
-    // within 20 s, so the skills show in how soon (every one wins every duel given 2 minutes).
-    // Built (MSVC): Rookie 8, Seasoned 21, Veteran 26, Ace 29; their times to win average 22.8,
-    // 18.3, 15.5 and 15.0 s.
+    // within 13 s, so the skills show in how soon (every one wins every duel given 2 minutes).
+    // Built (MSVC) at 20 s: Rookie 8, Seasoned 21, Veteran 26, Ace 29; times to win 22.8, 18.3,
+    // 15.5 and 15.0 s. #429's harder-hitting machine guns cut every time (13.1, 11.3, 10.4 and
+    // 10.5 s), so every skill won all 30 within 20 s; at 13 s: 15, 24, 27 and 27 (the Veteran's and
+    // the Ace's nearest times to 13 s are 0.37 s or more away).
     std::array<int, kBotSkills> wins{};
     for (int s = 0; s < kBotSkills; ++s) {
         float total = 0.0f;
         for (std::uint64_t seed = 1; seed <= 30; ++seed) {
             const Duel d = duel(static_cast<BotSkill>(s), seed, 120.0f, PlaneId::He51B, 7);
-            wins[static_cast<std::size_t>(s)] += d.result > 0 && d.t_s <= 20.0f ? 1 : 0;
+            wins[static_cast<std::size_t>(s)] += d.result > 0 && d.t_s <= 13.0f ? 1 : 0;
             total += d.result > 0 ? d.t_s : 120.0f;
         }
         MESSAGE(std::string(bot_skill_name(static_cast<BotSkill>(s)))
-                << ": " << wins[static_cast<std::size_t>(s)] << " of 30 within 20 s, on average in "
+                << ": " << wins[static_cast<std::size_t>(s)] << " of 30 within 13 s, on average in "
                 << total / 30.0f << " s");
     }
     for (std::size_t s = 1; s < wins.size(); ++s) {

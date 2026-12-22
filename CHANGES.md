@@ -6,6 +6,10 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+## [0.1.1-3] - 2026-12-21
+
+- Machine guns hit harder: a .30, .303 or 7.92 mm round now does 3.5 damage (was 1), and a .50 or 13 mm round 6 (was 2.5). This goes for the enemy's guns too. Gun upgrades cost the same as before.
+
 ## [0.1.1-2] - 2026-12-20
 
 - An upgrade you buy in the Hangar or the base's shop is fitted to your plane at once, with no extra press to put it on.
