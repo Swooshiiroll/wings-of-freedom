@@ -26,7 +26,9 @@ them under its version (see CLAUDE.md, "Releasing").
   falling (a wing or the tail off, the pilot killed), every engine destroyed (from the moment the
   last one dies, though a player's plane glides and may still land, which clears it), or the tank
   run dry while leaking (owner). Hits on a plane already sent down don't count, and a plane flown
-  into the ground still flyable, or run dry without a leak, is nobody's. It's the one rule for the
+  into the ground still flyable, or run dry without a leak, is nobody's. Once a tank has run dry
+  with no leak, only a fall sends the plane down, not a later hole or a hit on its stopped engine
+  (owner; `Seat::ran_dry`). It's the one rule for the
   scoreboard's count and every Penalty; an enemy's kill still goes by the most damage. Each seat
   keeps `last_hit`, fixed into `sent_down_by` when damage first sends the plane down, in place of
   `hurt_by`; both stay on the host. The tick's round and blast hits are taken before the

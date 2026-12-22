@@ -594,6 +594,34 @@ TEST_CASE("A tank run dry while leaking sends the plane down; dry without a leak
     }
 }
 
+TEST_CASE(
+    "Gliding dry with no leak, only a fall sends the plane down, not a hole or engine (#423)") {
+    // Dry with no leak, then a teammate holes its tank, or destroys its stopped engine: still a
+    // plain crash (owner). Or takes a wing: that sends it down, and it's theirs.
+    for (int how = 0; how < 3; ++how) {
+        CAPTURE(how);
+        Rules r;
+        World w = game(r, 2);
+        w.bodies[0].fuel = 0.0f;
+        hits(w, r, {});
+        CHECK(w.seats[0].ran_dry);
+        CHECK(w.seats[0].sent_down_by == kNotDown);
+        if (how == 0) {
+            w.bodies[0].damage.fuselage *= 0.5f;
+        } else if (how == 1) {
+            w.bodies[0].damage.engine = 0.0f;
+        } else {
+            w.bodies[0].damage.going_down = true;
+        }
+        hits(w, r, {round_hit(0, 1, 10.0f)});
+        CHECK(w.seats[0].sent_down_by == (how == 2 ? 1 : kNotDown));
+        w.bodies[0].outcome = Outcome::Crashed;
+        hits(w, r, {});
+        CHECK(w.seats[1].teamkills == (how == 2 ? 1 : 0));
+        CHECK_FALSE(w.seats[0].ran_dry); // a new life's tank
+    }
+}
+
 TEST_CASE("A collision counts after the tick's rounds; a second blow changes nothing (#423)") {
     Rules r;
     World w = game(r, 2);
@@ -623,20 +651,18 @@ TEST_CASE("A teammate's ram that sends a plane down is their teamkill, through s
         const Damage& m = w.bodies[static_cast<std::size_t>(s)].damage;
         return m.going_down || engines_lost(m);
     };
-    const bool down0 = down(0);
-    const bool down1 = down(1);
-    REQUIRE((down0 || down1));
-    CHECK(w.seats[0].sent_down_by == (down0 ? 1 : kNotDown));
-    CHECK(w.seats[1].sent_down_by == (down1 ? 0 : kNotDown));
-    // Each plane the ram sent down hits the ground (one with a dead engine glides for minutes).
-    for (int s = 0; s < 2; ++s) {
-        if (down(s)) {
-            w.bodies[static_cast<std::size_t>(s)].outcome = Outcome::Crashed;
-        }
+    // Nose into tail with equal totals: both planes break, and each is sent down by the other.
+    REQUIRE(down(0));
+    REQUIRE(down(1));
+    CHECK(w.seats[0].sent_down_by == 1);
+    CHECK(w.seats[1].sent_down_by == 0);
+    // Both hit the ground (the one with a dead engine glides for minutes).
+    for (Body& b : std::span(w.bodies).first(2)) {
+        b.outcome = Outcome::Crashed;
     }
     fly(w, r, kTickSeconds);
-    CHECK(w.seats[1].teamkills == (down0 ? 1 : 0));
-    CHECK(w.seats[0].teamkills == (down1 ? 1 : 0));
+    CHECK(w.seats[1].teamkills == 1);
+    CHECK(w.seats[0].teamkills == 1);
 }
 
 TEST_CASE("Teammates show on the radar") {

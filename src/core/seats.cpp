@@ -55,23 +55,29 @@ void note_hit(Seat& seat, int by, float amount) noexcept {
     }
 }
 
-// A new life's hits: nothing has hit it, and it hasn't been sent down.
+// A new life's hits: nothing has hit it, it hasn't been sent down, and its tank isn't dry.
 void clear_hits(Seat& seat) noexcept {
     seat.last_hit = -1;
     seat.sent_down_by = kNotDown;
+    seat.ran_dry = false;
 }
 
 // Damage has sent the seat's plane down (owner, 2026-12-21, #423): it's falling (a wing or the
 // tail off, the pilot killed), every engine it has is destroyed (it glides, and may still land),
-// or its tank has run dry while leaking. The last hit so far is what did it, and later hits on it
-// don't change that. Once a life; a landing or a take-off clears it.
+// or its tank ran dry while leaking. The last hit so far is what did it, and later hits on it
+// don't change that. Once a life; a landing or a take-off clears it. A tank that ran dry with no
+// leak is a plain glide: after that only a fall sends it down (owner).
 void note_sent_down(Seat& seat, const Body& b, const Rules& rules) noexcept {
     if (seat.sent_down_by != kNotDown) {
         return;
     }
-    const bool dry_leaking =
-        b.fuel <= 0.0f && part_health(b, Part::Fuselage, plane_of(rules, b).damage) < 1.0f;
-    if (b.damage.going_down || engines_lost(b.damage) || dry_leaking) {
+    if (b.fuel <= 0.0f && !seat.ran_dry &&
+        part_health(b, Part::Fuselage, plane_of(rules, b).damage) >= 1.0f) {
+        seat.ran_dry = true; // dry with no leak: its own doing
+    }
+    const bool dry_leaking = b.fuel <= 0.0f && !seat.ran_dry;
+    const bool engines = engines_lost(b.damage) && !seat.ran_dry;
+    if (b.damage.going_down || engines || dry_leaking) {
         seat.sent_down_by = seat.last_hit;
     }
 }
@@ -649,7 +655,8 @@ void seats_tick(World& w, const Rules& rules) {
         return;
     }
     // A plane sent down since the hits were in (seats_hits, note_hurt): by a fire that burned out
-    // its engine, or a leaking tank run dry. Its last hit did it (#423).
+    // its engine or took a wing, the pilot or the fuselage. Its last hit did it (#423). (A leaking
+    // tank runs dry in fly_body, before seats_hits, which catches it.)
     note_all_sent_down(w, rules);
     score_seats(w, rules);
     // Not while the co-op opening plays: a late joiner takes off once it's over.

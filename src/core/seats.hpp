@@ -74,6 +74,9 @@ struct Seat {
     // or run dry without a leak, still flyable) keeps kNotDown: nobody's teamkill.
     int last_hit = -1;
     int sent_down_by = kNotDown;
+    // The tank ran dry with no leak in this life: a plain glide, its own doing. From then on only
+    // a fall (a wing, the tail or the pilot) sends it down, not a hole or a dead engine (owner).
+    bool ran_dry = false;
     // A bot's seat (#361 step 3; design/bots_and_rules.md, Bots): an AI teammate flies it, and
     // the rules for players leave it out where the spec says (it's never paid, keeps nobody's
     // multiplier going, and doesn't keep the game going). The rest is the host's alone, never
@@ -167,7 +170,7 @@ void request_take_off(World& w, int s) noexcept;
 void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> commands);
 // The tick's round and blast hits on the seats' planes, for the teamkill rule (the hit that sent
 // the plane down decides, #423). step() runs it after the projectiles move and before collide(),
-// so a collision (note_hurt) comes after them, as it did.
+// so a collision (note_hurt) comes after them, as in the game.
 void seats_hits(World& w, const Rules& rules);
 // A collision's damage, `amount` of hit points lost by body `body` to body `by`: a player's is a
 // hit for the teamkill rule (#423), and an enemy's counts against the player who rammed it (its
