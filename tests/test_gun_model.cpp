@@ -385,3 +385,62 @@ TEST_CASE("The guards (design/sound_guns.md, Validation) on every shipped gun: i
         }
     }
 }
+
+TEST_CASE("Japan's guns (design/sound_guns.md, Japan's guns): each on its beat at every rate their "
+          "fighters fire them at, wing, nose, drum and belt, each shot sounded once") {
+    // The rates design/japan.md gives: the guard above holds only each gun's sheet rate. The
+    // Ho-103's, Ho-5's and Type 3's second is through the propeller (est.), the Type 99 Mark 2's
+    // belt-fed.
+    struct Fired {
+        const char* id;
+        std::int32_t rpm;
+    };
+    constexpr Fired kFired[] = {
+        {"type89", 850},   {"ho103", 900},    {"ho103", 675}, {"type3-13", 800}, {"type3-13", 600},
+        {"type99-2", 480}, {"type99-2", 500}, {"ho5", 750},   {"ho5", 560},      {"ho3", 400}};
+    GunSoundParams dry;
+    dry.body = false;
+    dry.drive_cdb = 0;
+    dry.ceiling_cdb = 0;
+    for (const Fired& f : kFired) {
+        const std::string id = f.id;
+        CAPTURE(id);
+        CAPTURE(f.rpm);
+        const GunTables t = build_gun_tables(shipped_spec(id), id, f.rpm);
+        const std::array<GunSlotPlay, kMaxGunSlots> one{{{&t, GunMix::Close, f.rpm, 1}}};
+        GunVoiceStats stats;
+        const std::vector<std::int16_t> s =
+            render_gun_voice(one, 1, id, kGunBurstSamples, kGunBurstSamples + kMaxGunTableSamples,
+                             false, dry, &stats);
+        const double rate = f.rpm / 60.0;
+        const double pulse = shot_rate_hz(
+            std::vector<std::int16_t>(s.begin() + kRate / 10, s.begin() + kGunBurstSamples),
+            rate * 0.5, 60.0);
+        CAPTURE(pulse);
+        CHECK(std::abs(pulse / rate - 1.0) < 0.02);
+        CHECK(stats.shots == stats.rounds);
+        CHECK(stats.shots >= static_cast<std::int64_t>(rate * 1.5) - 1);
+    }
+}
+
+TEST_CASE("Japan's guns are told apart by their figures (design/sound_guns.md, Japan's guns): each "
+          "report between the guns its energy sits between") {
+    const auto centre = [](const char* id) { return report_mhz_of(shipped_spec(id)); };
+    // The Type 89 under the Vickers .303 it copies; the Ho-103 between the MG 131 and the Type 3,
+    // the Navy's Browning just over the .50's.
+    CHECK(centre("type89") < centre("vickers-303"));
+    CHECK(centre("ho103") < centre("mg131"));
+    CHECK(centre("type3-13") < centre("ho103"));
+    CHECK(centre("type3-13") > centre("browning-50"));
+    // The cannon: the Ho-5 beside the MG FF, then the Type 99 Mark 2, then the Ho-3 over the
+    // Hispano.
+    CHECK(centre("ho5") < centre("browning-50"));
+    CHECK(centre("type99-2") < centre("ho5"));
+    CHECK(centre("ho3") < centre("type99-2"));
+    CHECK(centre("ho3") > centre("hispano-ii"));
+    // The two that share a size and nearly a report, the Ho-5 and MG FF, by their actions: a
+    // Browning's four events against a blowback's heavy bolt.
+    std::array<GunEvent, kMaxGunEvents> e{};
+    CHECK(gun_events(shipped_spec("ho5"), e) == 4);
+    CHECK(gun_events(shipped_spec("mg-ff"), e) == 2);
+}

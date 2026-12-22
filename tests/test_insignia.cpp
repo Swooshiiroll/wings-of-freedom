@@ -19,13 +19,13 @@ using namespace wof::insignia;
 
 namespace {
 
-enum class Line { Us, De, Uk }; // whose air force
+enum class Line { Us, De, Uk, Jp }; // whose air force
 struct Fighter {
     ModelId id;
     Line nation;
 };
-// The 36 fighters (design/aircraft_roster.md).
-constexpr std::array<Fighter, 36> kFighters{{
+// The four lines' 48 fighters (design/aircraft_roster.md, design/japan.md).
+constexpr std::array<Fighter, 48> kFighters{{
     {ModelId::P26, Line::Us},         {ModelId::P12, Line::Us},
     {ModelId::P36, Line::Us},         {ModelId::P40, Line::Us},
     {ModelId::P40E, Line::Us},        {ModelId::Wildcat, Line::Us},
@@ -44,6 +44,12 @@ constexpr std::array<Fighter, 36> kFighters{{
     {ModelId::Hurricane2c, Line::Uk}, {ModelId::Spitfire5b, Line::Uk},
     {ModelId::Typhoon, Line::Uk},     {ModelId::Spitfire9, Line::Uk},
     {ModelId::Mosquito, Line::Uk},    {ModelId::Tempest5, Line::Uk},
+    {ModelId::A2N, Line::Jp},         {ModelId::Ki10, Line::Jp},
+    {ModelId::A5M, Line::Jp},         {ModelId::Ki27, Line::Jp},
+    {ModelId::A6M2, Line::Jp},        {ModelId::Ki43, Line::Jp},
+    {ModelId::Ki44, Line::Jp},        {ModelId::Ki45, Line::Jp},
+    {ModelId::Ki61, Line::Jp},        {ModelId::A6M5, Line::Jp},
+    {ModelId::Ki84, Line::Jp},        {ModelId::N1K2, Line::Jp},
 }};
 // The bombers (out of the game for now) and the secret F-22: no insignia.
 constexpr std::array<ModelId, 7> kUnmarked{ModelId::B6,    ModelId::Do23,    ModelId::B10,
@@ -60,6 +66,8 @@ std::vector<Rgb8> palette(const Fighter& f) {
         return {kUsBlue, kUsRed, kUsWhite};
     case Line::De:
         return {kDeBlack, kDeWhite, kDeRed};
+    case Line::Jp:
+        return {kJpRed, kJpWhite};
     case Line::Uk:
         break;
     }
@@ -203,6 +211,9 @@ TEST_CASE("Every fighter's insignia are laid whole, as paint plates in its natio
             CHECK(has_colour(marks, colours[2]));
             CHECK(has_colour(marks, colours[1]));
             break;
+        case Line::Jp:
+            CHECK(has_colour(marks, kJpRed)); // the red disc, with a white border on some
+            break;
         }
         // The damage wireframe doesn't see them.
         CHECK(top_wireframe(flown).size() == top_wireframe(airframe_model(f.id)).size());
@@ -309,7 +320,7 @@ TEST_CASE("Each insignia lies on its surface: wing tops seen from above, undersi
 }
 
 TEST_CASE("Where each nation's insignia go: the US layouts by year, Germany's six places and fin, "
-          "the RAF's four") {
+          "the RAF's four, Japan's six") {
     for (const Fighter& f : kFighters) {
         CAPTURE(static_cast<int>(f.id));
         int tops = 0;
@@ -340,6 +351,13 @@ TEST_CASE("Where each nation's insignia go: the US layouts by year, Germany's si
             CHECK((tops == 0 && unders == 0 && sides == 0 && fins == 2)); // 1933: the tail only
         } else if (f.nation == Line::De) {
             CHECK((tops == 1 && unders == 1 && sides == 1 && fins == 1));
+        } else if (f.nation == Line::Jp) {
+            // Both wings and both sides, none on the tail; the Army's Ki-10, Ki-27, Ki-43 and
+            // Ki-45 none on the fuselage either (design/japan.md).
+            const bool wings_only = id == ModelId::Ki10 || id == ModelId::Ki27 ||
+                                    id == ModelId::Ki43 || id == ModelId::Ki45;
+            CHECK((tops == 1 && unders == 1 && sides == (wings_only ? 0 : 1) && fins == 0 &&
+                   !left_only));
         } else if (id == ModelId::Mosquito) {
             CHECK((tops == 1 && unders == 0 && sides == 1 && fins == 1)); // not a day fighter
         } else if (id == ModelId::Gauntlet || id == ModelId::Gladiator) {
@@ -716,6 +734,46 @@ TEST_CASE("Real size, nothing enlarged: the marks are the researched sizes") {
     CHECK(seac.pieces[1].colour == kSeacLightBlue);
 }
 
+TEST_CASE("The A2N3's hinomaru: six plain red discs with no border, at their real sizes") {
+    // design/planes/a2n.md: 1.0 m on the top of the upper wing, 0.87 m under the lower one and
+    // 0.70 m on the fuselage sides, at 0.39624 m per u.
+    const Mark disc = hinomaru(2.0f);
+    REQUIRE_FALSE(disc.pieces.empty());
+    float reach = 0.0f;
+    for (const Piece& p : disc.pieces) {
+        CHECK(p.colour == kJpRed); // nothing round it: no white border
+        CHECK(p.layer == 0);
+        for (const Point& q : p.outline) {
+            reach = std::max(reach, std::hypot(q.a, q.b));
+        }
+    }
+    CHECK(reach == doctest::Approx(1.0f).epsilon(0.05));
+    CHECK(mirrored(disc, false));
+    // Three marks, each on both sides.
+    const InsigniaSet set = plain_insignia(ModelId::A2N);
+    REQUIRE(set.size() == 3u);
+    for (const Insignia& i : set) {
+        CHECK(i.sides == Sides::Both);
+        float half = 0.0f;
+        for (const Piece& p : i.mark.pieces) {
+            for (const Point& q : p.outline) {
+                half = std::max(half, std::hypot(q.a, q.b));
+            }
+        }
+        const float metres = i.on == Surface::WingTop     ? 1.0f
+                             : i.on == Surface::WingUnder ? 0.87f
+                                                          : 0.70f;
+        CHECK(2.0f * half * 0.39624f == doctest::Approx(metres).epsilon(0.05));
+        if (i.on == Surface::WingTop) {
+            CHECK(i.at.z > 2.5f); // the upper wing
+        } else if (i.on == Surface::WingUnder) {
+            CHECK(i.at.z < 0.0f); // the lower one, not the upper's underside
+        }
+    }
+    std::vector<Block> m = airframe_model(ModelId::A2N);
+    CHECK(lay(m, set) == 0); // every one found its surface
+}
+
 TEST_CASE("Each fighter's real spinner on its plain look; the bombers and the F-22 keep the red") {
     constexpr Rgb8 kSilver{182, 186, 192};
     constexpr Rgb8 kPolished{226, 229, 232};
@@ -730,7 +788,7 @@ TEST_CASE("Each fighter's real spinner on its plain look; the bombers and the F-
         ModelId id;
         Rgb8 colour;
     };
-    constexpr std::array<Spinner, 36> kSpinners{{
+    constexpr std::array<Spinner, 37> kSpinners{{
         {ModelId::P12, kSilver},       {ModelId::P26, kSilver},
         {ModelId::P36, kSilver},       {ModelId::P40, kOliveDrab},
         {ModelId::P40E, kOliveDrab},   {ModelId::Wildcat, kSilver},
@@ -749,6 +807,7 @@ TEST_CASE("Each fighter's real spinner on its plain look; the bombers and the F-
         {ModelId::Hurricane2c, kSky},  {ModelId::Spitfire5b, kSky},
         {ModelId::Typhoon, kSky},      {ModelId::Spitfire9, kSky},
         {ModelId::Tempest5, kSky},     {ModelId::Mosquito, kOceanGrey},
+        {ModelId::A2N, kSilver},
     }};
     for (const Spinner& s : kSpinners) {
         CAPTURE(static_cast<int>(s.id));
@@ -797,7 +856,7 @@ TEST_CASE(
 }
 
 TEST_CASE("Insignia change no hit zone, size or wireframe: each plate lies within the block under "
-          "it, for all 43 models") {
+          "it, for every model") {
     for (int i = 0; i < kModels; ++i) {
         const auto id = static_cast<ModelId>(i);
         CAPTURE(i);

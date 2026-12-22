@@ -61,6 +61,9 @@ enum class WreckLook : std::uint8_t {
     case PlaneId::Do23G:
     case PlaneId::Fury1:      // the Watts wooden
     case PlaneId::Gladiator1: // the Mk I's Watts wooden
+    case PlaneId::A2N3:       // the fixed-pitch metal two-blade
+    case PlaneId::Ki27b:
+    case PlaneId::Ki43:
         return 2;
     case PlaneId::P36A:
     case PlaneId::B10B:
@@ -89,6 +92,13 @@ enum class WreckLook : std::uint8_t {
     case PlaneId::Mosquito6:
     case PlaneId::F6F3:
     case PlaneId::F4U1D:
+    case PlaneId::Ki10:
+    case PlaneId::A5M4:
+    case PlaneId::A6M2:
+    case PlaneId::Ki44:
+    case PlaneId::Ki45:
+    case PlaneId::Ki61:
+    case PlaneId::A6M5:
         return 3;
     case PlaneId::Heyford: // the Mk IA's
     case PlaneId::Spitfire9:
@@ -96,6 +106,8 @@ enum class WreckLook : std::uint8_t {
     case PlaneId::P47D:
     case PlaneId::P51B:
     case PlaneId::P51D:
+    case PlaneId::Ki84:
+    case PlaneId::N1K2:
         return 4;
     }
     return 2;

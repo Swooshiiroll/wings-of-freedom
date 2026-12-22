@@ -15,6 +15,7 @@
 #include "core/hitbox.hpp"
 #include "core/iso.hpp"
 #include "core/score.hpp"
+#include "core/upgrades.hpp"
 #include "core/waves.hpp"
 #include "core/world.hpp"
 
@@ -441,6 +442,8 @@ TEST_CASE("Every stock and fitted gun names a real gun, for its sound (#408)") {
         switch (t) {
         case GunType::Browning50:
         case GunType::Mg131:
+        case GunType::Ho103:
+        case GunType::Type3_13:
             return Calibre::Heavy;
         case GunType::MgFf:
         case GunType::Mg151_20:
@@ -448,6 +451,9 @@ TEST_CASE("Every stock and fitted gun names a real gun, for its sound (#408)") {
         case GunType::HispanoV:
         case GunType::AnM2_20:
         case GunType::M61a2:
+        case GunType::Type99_2:
+        case GunType::Ho5:
+        case GunType::Ho3:
             return Calibre::Cannon20;
         case GunType::Madsen23:
             return Calibre::Cannon23;
@@ -778,7 +784,10 @@ TEST_CASE("From a side, a fighter is hit where the round crosses it: engine, pil
           PlaneId::He51B,      PlaneId::Bf109B,     PlaneId::Fury1,       PlaneId::Gauntlet2,
           PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1,   PlaneId::Bf109E3,
           PlaneId::Bf109F4,    PlaneId::Fw190A3,    PlaneId::Ju87D,       PlaneId::P40B,
-          PlaneId::P40E,       PlaneId::F4F4,       PlaneId::Hurricane2c, PlaneId::Spitfire5b}) {
+          PlaneId::P40E,       PlaneId::F4F4,       PlaneId::Hurricane2c, PlaneId::Spitfire5b,
+          PlaneId::A2N3,       PlaneId::Ki10,       PlaneId::A5M4,        PlaneId::Ki27b,
+          PlaneId::A6M2,       PlaneId::Ki43,       PlaneId::Ki44,        PlaneId::Ki61,
+          PlaneId::A6M5,       PlaneId::Ki84,       PlaneId::N1K2}) {
         CAPTURE(plane_type(id).name);
         const Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f); // heading north
         const BodyShape& s = body_shape(plane_type(id).model);
@@ -806,8 +815,8 @@ TEST_CASE("From a side, a fighter is hit where the round crosses it: engine, pil
 
 TEST_CASE("From a side, a twin's near engine is in the way while that wing stands") {
     const Rules r;
-    // A bomber, and the Bf 110C twin fighter (#246).
-    for (const PlaneId id : {PlaneId::He111B2, PlaneId::Bf110C}) {
+    // A bomber, the Bf 110C twin fighter (#246) and Japan's Ki-45.
+    for (const PlaneId id : {PlaneId::He111B2, PlaneId::Bf110C, PlaneId::Ki45}) {
         CAPTURE(plane_type(id).name);
         Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f);
         const BodyShape& s = body_shape(plane_type(b.type).model);
@@ -1075,4 +1084,67 @@ TEST_CASE("A new tracer is never drawn behind where it was fired from (#324)") {
     const Round before = round_between(now, 0.0f);
     CHECK(std::abs(before.y - (b.y + r.weapon.muzzle_u)) < 0.01f);
     CHECK(before.y < now.y);
+}
+
+TEST_CASE("Japan's fighters name their real guns, and which fire through the propeller") {
+    struct Row {
+        PlaneId plane;
+        std::vector<std::pair<GunType, bool>> guns; // the type, and synced
+    };
+    const std::pair vickers{GunType::Vickers303, true};
+    const std::pair type89{GunType::Type89, true};
+    const std::pair ho103_wing{GunType::Ho103, false};
+    const std::pair ho103_nose{GunType::Ho103, true};
+    const std::pair type99_1{GunType::MgFf, false};
+    const std::pair type99_2{GunType::Type99_2, false};
+    const std::pair ho5{GunType::Ho5, false};
+    for (const Row& row :
+         {Row{PlaneId::A2N3, {vickers, vickers}}, Row{PlaneId::Ki10, {type89, type89}},
+          Row{PlaneId::A5M4, {vickers, vickers}}, Row{PlaneId::Ki27b, {type89, type89}},
+          Row{PlaneId::A6M2, {type99_1, type99_1, vickers, vickers}},
+          Row{PlaneId::Ki43, {ho103_nose, type89}},
+          Row{PlaneId::Ki45,
+              {ho103_wing, ho103_wing, {GunType::Ho3, false}, {GunType::Mg15, false}}},
+          Row{PlaneId::Ki44, {ho103_wing, ho103_wing, type89, type89}},
+          Row{PlaneId::Ki61, {ho103_wing, ho103_wing, ho103_nose, ho103_nose}},
+          Row{PlaneId::A6M5, {type99_2, type99_2, vickers, vickers}},
+          Row{PlaneId::Ki84, {ho5, ho5, ho103_nose, ho103_nose}},
+          Row{PlaneId::N1K2, {type99_2, type99_2, type99_2, type99_2}}}) {
+        const PlaneType& t = plane_type(row.plane);
+        CAPTURE(std::string(t.id));
+        REQUIRE(static_cast<std::size_t>(t.gun_count) == row.guns.size());
+        for (std::size_t g = 0; g < row.guns.size(); ++g) {
+            CAPTURE(g);
+            CHECK(t.guns[g].type == row.guns[g].first);
+            CHECK(t.guns[g].synced == row.guns[g].second);
+        }
+    }
+    // And their gun upgrades: the entry each fit changes.
+    struct Fit {
+        PlaneId plane;
+        int step;
+        std::size_t gun;
+        GunType type;
+        bool synced;
+    };
+    for (const Fit& f : {Fit{PlaneId::A2N3, 1, 2, GunType::Vickers303, false},
+                         Fit{PlaneId::Ki10, 1, 2, GunType::Type89, false},
+                         Fit{PlaneId::A5M4, 2, 0, GunType::MgFf, false},
+                         Fit{PlaneId::Ki27b, 1, 0, GunType::Ho103, true},
+                         Fit{PlaneId::Ki43, 2, 0, GunType::Ho5, true},
+                         Fit{PlaneId::Ki45, 1, 0, GunType::Ho5, false},
+                         Fit{PlaneId::Ki45, 1, 2, GunType::Ho3, false},
+                         Fit{PlaneId::Ki44, 1, 2, GunType::Ho103, true},
+                         Fit{PlaneId::Ki61, 1, 0, GunType::Mg151_20, false},
+                         Fit{PlaneId::A6M5, 2, 2, GunType::Type3_13, true},
+                         Fit{PlaneId::A6M5, 3, 2, GunType::Type3_13, false},
+                         Fit{PlaneId::Ki84, 1, 2, GunType::Ho5, true},
+                         Fit{PlaneId::N1K2, 1, 0, GunType::Type99_2, false},
+                         Fit{PlaneId::N1K2, 1, 2, GunType::Type3_13, true}}) {
+        const PlaneType t = fitted_type(f.plane, outfit_with(FitPart::Guns, f.step));
+        CAPTURE(std::string(t.id));
+        CAPTURE(f.step);
+        CHECK(t.guns[f.gun].type == f.type);
+        CHECK(t.guns[f.gun].synced == f.synced);
+    }
 }

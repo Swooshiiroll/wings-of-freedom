@@ -82,9 +82,10 @@ Canvas bomb_sheet(float px_100lb, float min_px) {
         Nation nation;
         const char* title;
     };
-    constexpr std::array<NationSpec, 3> kNations = {{{Nation::US, "US: AN-M STYLE"},
+    constexpr std::array<NationSpec, 4> kNations = {{{Nation::US, "US: AN-M STYLE"},
                                                      {Nation::Germany, "GERMANY: SC STYLE"},
-                                                     {Nation::UK, "UK: 250 LB GP STYLE"}}};
+                                                     {Nation::UK, "UK: 250 LB GP STYLE"},
+                                                     {Nation::Japan, "JAPAN: TYPE 97 STYLE"}}};
     const int nations = static_cast<int>(kNations.size());
     const int columns = static_cast<int>(kPoses.size());
     const int block_w = columns * kCell;

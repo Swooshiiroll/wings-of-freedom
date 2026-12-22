@@ -141,3 +141,7 @@ TEST_CASE("German looks: every fighter's Experte and Tour Complete look, named, 
 TEST_CASE("UK looks: every fighter's Ace and Tour Complete look, named, dated, paint only (#290)") {
     check_line(Nation::UK);
 }
+
+TEST_CASE("Japan's looks: every fighter's Ace and Tour Complete look, named, dated, paint only") {
+    check_line(Nation::Japan);
+}

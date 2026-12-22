@@ -9,7 +9,7 @@
 
 ## At a glance
 
-- **22 real gun types** in the game, from the Vickers .303 to the M61A2, each at the rate its
+- **28 real gun types** in the game (22, and Japan's six), from the Vickers .303 to the M61A2, each at the rate its
   data gives (Guns in the game).
 - **A small gun model**, not recipes. Each gun type has a spec file of real figures: muzzle
   energy, action, cycle and weight. At load, the spec builds a few shot tables, the way the
@@ -24,6 +24,8 @@
 - **Most of it is derived in the front end** from what the simulation already sends. The main
   session adds three things: a gun-type id on the gun data, the gun's slot on each round, and the
   slot on the hit event. These are data only, with a protocol bump. No per-shot event.
+- **Japan's guns** (asked for by the contributor, 2026-12-22): six more types, which
+  Japan's twelve fighters carry (Japan's guns, at the end).
 - **The carried notes are settled:**
   - your own sounds are kept and never dropped;
   - the mixer tells the main thread about each voice it drops, so a dropped voice can come back;
@@ -1357,3 +1359,103 @@ step 0.
   - `core/fit_data.cpp`: the generated gun and armour fits;
   - `core/weapons.cpp`, `core/gunners.cpp`, `core/net_sync.cpp`, `core/net_play.cpp`,
     `core/mixer.cpp`: how rounds, hits, snapshots and voices work today.
+
+## Japan's guns
+
+> **Status: asked for by the contributor, 2026-12-22; the owner's and the contributor's ears
+> pending.** Nothing here is the owner's decision. The Japanese fighters
+> (`design/japan.md`) carry them, stock and fitted. Nothing above changes: every earlier gun keeps its
+> figures, its spec and, sample for sample, its sheet WAVs.
+
+### The six new types
+
+They make 28 gun types in all. *Game* is the rate `design/japan.md` gives one gun. The rates
+marked est. are the ones through the propeller.
+
+| Id | Gun | Calibre | Game rate | Velocity | Projectile | Weight | Action | Sources |
+|---|---|---|---|---|---|---|---|---|
+| `type89` | 7.7 mm Type 89 fixed (Army) | Rifle | 850 synchronised | 810 m/s | 10.5 g | 12.7 kg | recoil, closed bolt | S14 J1 |
+| `ho103` | 12.7 mm Ho-103 (Army) | Heavy | 900 wing; 675 synchronised (est.) | 765 m/s | 34.2 g | 23 kg | short recoil, closed bolt | S14 J4 |
+| `type3-13` | 13.2 mm Type 3 (Navy) | Heavy | 800 wing; 600 synchronised (est.) | 795 m/s | 49.5 g | 28 kg | short recoil, closed bolt | S14 J5 |
+| `type99-2` | 20 mm Type 99 Mark 2 (Navy) | Cannon20 | 480 drum; 500 belt | 750 m/s | 128 g | 37 kg | API blowback | S14 J7 |
+| `ho5` | 20 mm Ho-5 (Army) | Cannon20 | 750 wing; 560 synchronised (est.) | 715 m/s | 96 g | 37 kg | short recoil, closed bolt | S14 J9 J10 |
+| `ho3` | 20 mm Ho-3 (Army) | Cannon20 | 400 | 805 m/s | 144 g | 45 kg | gas, open bolt | S14 J11 J12 |
+
+What the model makes of them (the sheet, thump-led):
+
+| Gun | E (kJ) | Report centre (Hz) | Ring (Hz) | Knock (Hz) | Meant to sound like |
+|---|---|---|---|---|---|
+| `type89` | 3.4 | 1,535 | 2,216 | 117 | the Vickers .303's steady rattle, a touch heavier |
+| `ho103` | 10.0 | 1,071 | 1,818 | 88 | the .50's chug at a quicker beat, lighter and higher |
+| `type3-13` | 15.6 | 924 | 1,703 | 80 | nearly the .50 Browning: a pounding chug |
+| `type99-2` | 36.0 | 699 | 1,552 | 64 | the MG FF's slow thud, half as much again behind each shell |
+| `ho5` | 24.5 | 795 | 1,552 | 69 | a fast, hard hammering, nearer a heavy machine gun than a Hispano |
+| `ho3` | 46.7 | 641 | 1,454 | 61 | a big, deep, unhurried boom |
+
+### The guns that share a type here
+
+A Japanese gun uses a type already here when it's a copy of that gun, with its energy and impulse
+within about a tenth, at the same game rate.
+
+| Gun | Type | Why |
+|---|---|---|
+| 7.7 mm Type 97 (Navy), and the Navy's earlier Vickers | `vickers-303` | the same Vickers firing the same .303: 3.0-3.2 kJ against 3.1 (S14 J2) |
+| 7.92 mm Type 98 flexible | `mg15` | the MG 15 built under licence: 3.0-3.2 kJ against 3.1, 1,000 a minute (S14 J3) |
+| 20 mm Type 99 Mark 1 | `mg-ff` | the same Oerlikon FF: 128 g at 600 m/s is 23.0 kJ against 24.1, 520 a minute (J7 J8 J13) |
+| 13 mm Type 2 flexible | `mg131` | a copy of the MG 131, with the same figures in S14 (J6). No fighter in the line needs it |
+
+The Type 89 isn't shared: its longer round gives a tenth more energy than the .303.
+
+### Who carries which
+
+(S) is through the propeller.
+
+| Plane | Guns as built | Gun upgrades |
+|---|---|---|
+| A2N | 2 × `vickers-303` 850 (S) | + 2 wing `vickers-303` 850 |
+| Ki-10 | 2 × `type89` 850 (S) | + 2 wing `type89` 850 |
+| A5M4 | 2 × `vickers-303` 850 (S) | + 2 wing `vickers-303` 850; or + 2 wing `mg-ff` 520 |
+| Ki-27b | 2 × `type89` 850 (S) | one becomes `ho103` 675 (S) |
+| A6M2 | 2 wing `mg-ff` 520, 2 × `vickers-303` 850 (S) | the same guns, bigger drums |
+| Ki-43 | `ho103` 675 (S), `type89` 850 (S) | 2 × `ho103` 675 (S); then 2 × `ho5` 560 (S) |
+| Ki-45 | 2 × `ho103` 900, `ho3` 400, `mg15` 1,000 dorsal | the nose pair becomes `ho5` 750 |
+| Ki-44 | 2 wing `ho103` 900, 2 × `type89` 850 (S) | the nose pair becomes `ho103` 675 (S) |
+| Ki-61 | 2 wing `ho103` 900, 2 × `ho103` 675 (S) | the wing pair becomes `mg151-20` 700 |
+| A6M5 | 2 wing `type99-2` 480, 2 × `vickers-303` 850 (S) | `type99-2` at 500; then one nose gun becomes `type3-13` 600 (S); then + 2 wing `type3-13` 800, no 7.7 mm |
+| Ki-84 | 2 wing `ho5` 750, 2 × `ho103` 675 (S) | the nose pair becomes `ho5` 560 (S) |
+| N1K2-J | 4 wing `type99-2` 500 | + 2 nose `type3-13` 600 (S) |
+
+- **Their second rates** are held to their beat by their own test (`tests/test_gun_model.cpp`).
+- **Memory and load:** 36 types and rates in place of 30, 8.4 MB in place of 7.1, built in 56-59 ms
+  in place of 51 on the machine that measured both. The planes' second
+  rates since make it 40; not measured again.
+- **Left for later:** Japan's twelve have no rows yet in Construction by part, which the hits' sounds need.
+
+### Still unconfirmed about them
+
+- **The synchronised rates** (675, 600 and 560) are three quarters of the free ones (est.). J4 has
+  400 for the Ho-103, disputed there, and J9 has 500 for the Ho-5.
+- **The Type 3's figures** are so near the .50 Browning's that the two may not be told apart by ear.
+  Its weight is 28 kg (J5) or 31 (S14), its bullet 49.5 g (S14) or 52 (J5).
+- **The Ho-3's weight:** 45 kg (S14) or 33 (J11, J12). The lighter would ring at about 1,610 Hz, not
+  1,454. Its action is gas in J11 and J12; English Wikipedia says short recoil.
+- **The Type 99 Mark 1's velocity:** 525 m/s in S14, near 600 everywhere else.
+- **No recording was measured** for any of them.
+
+### Sources for them
+
+J1-J13 are this section's own. Wikipedia pages were read on 2026-12-22.
+
+- **J1** Wikipedia: [Type 89 machine gun](https://en.wikipedia.org/wiki/Type_89_machine_gun) and [八九式固定機関銃](https://ja.wikipedia.org/wiki/八九式固定機関銃): a Vickers Class E built under licence for the 7.7 x 58 mm round; 820 m/s; 12.7 kg; 700-900 a minute.
+- **J2** Wikipedia: [九七式七粍七固定機銃](https://ja.wikipedia.org/wiki/九七式七粍七固定機銃): the Navy's Vickers, firing the .303 round; 745 m/s; 900 a minute, 600-700 synchronised.
+- **J3** Wikipedia: [Type 98/Type 1 machine gun](https://en.wikipedia.org/wiki/Type_98/Type_1_machine_gun): the MG 15 built under licence; 7.2 kg; about 750 m/s; 1,000 a minute.
+- **J4** Wikipedia: [Ho-103 machine gun](https://en.wikipedia.org/wiki/Ho-103_machine_gun): from the Browning; recoil; 23 kg; 780 m/s; 900 a minute.
+- **J5** Wikipedia: [三式十三粍固定機銃](https://ja.wikipedia.org/wiki/三式十三粍固定機銃): from the Browning, for the 13.2 mm Hotchkiss round; the Navy's 1944 figures of 800 a minute, 800 m/s, 28 kg and 52 g; 600-700 synchronised.
+- **J6** Wikipedia: [二式十三粍旋回機銃](https://ja.wikipedia.org/wiki/二式十三粍旋回機銃): the MG 131 copied as a flexible gun; 750 m/s; 900 a minute.
+- **J7** Wikipedia: [九九式二〇ミリ機銃](https://ja.wikipedia.org/wiki/九九式二〇ミリ機銃): the Oerlikon FF and FFL built under licence; API blowback; Mark 1 600 m/s, 520 a minute; Mark 2 750 m/s, 480 from the drum (37 kg), 500 from the belt (38 kg).
+- **J8** US Catalog of Enemy Ordnance Materiel (1945), archived: [Model 99 Mark 1](https://web.archive.org/web/2011/http://www.lonesentry.com/ordnance/20-mm-aircraft-automatic-cannon-model-99-mk-1-flexible.html) (1,930 ft/s, 510 a minute) and [Type 99 Mark II](https://web.archive.org/web/20100526090655/http://www.lonesentry.com/ordnance/20-mm-aircraft-cannon-type-99-mk-ii.html) (400-500 a minute, est.).
+- **J9** Wikipedia: [Ho-5 cannon](https://en.wikipedia.org/wiki/Ho-5_cannon): short recoil; 37 kg; 735-750 m/s; 750 a minute, 500 synchronised.
+- **J10** The same US catalogue, archived: [Ho 5, Browning principle](https://web.archive.org/web/20110525112801/http://www.lonesentry.com/ordnance/20-mm-aircraft-cannon-ho-5-browning-principle.html): grown from the Army's 12.7 mm copy of the .50; recoil; 2,304-2,430 ft/s.
+- **J11** Wikipedia: [ホ3 (機関砲)](https://ja.wikipedia.org/wiki/ホ3_(機関砲)): gas; 400 a minute; 800 m/s; 32.6 kg.
+- **J12** The same US catalogue, archived: [Modified Model 97](https://web.archive.org/web/20100526090655/http://www.lonesentry.com/ordnance/20-mm-aircraft-machine-gun-mod-type-97.html): gas, the sear holding the piston back; 74 lb; 300 a minute (est.).
+- **J13** [A. Williams and E. Gustin, WWII fighter gun effectiveness](https://web.archive.org/web/2015/http://www.quarryhs.co.uk/WW2guneffect.htm), archived: the 20 x 72RB round's 128 g at 600 m/s.

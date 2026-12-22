@@ -1,0 +1,30 @@
+# The Nakajima Sakae family, the Army's Ha-25, with a collector ring (design/sound_engines.md, 21.
+# Sakae; asked for by the contributor, 2026-12-22): one generic sound for the A6M2's Sakae 12 and
+# the Ki-43-I's Ha-25, and the Ki-45's Mitsubishi Ha-102 with them: as big (28.0 L against 27.9),
+# as fast (2,700 rpm) and firing in the same order. Set by numbers alone (nobody has listened yet).
+# Each plane plays it at its own rated rpm and prop (decided 33). A small two-row fourteen, 2 L a
+# cylinder: lighter and quicker than a Twin Wasp.
+name SAKAE
+layout radial 2 14
+# Both engines' manuals' order: rear 3, front 4, rear 5, front 6 and so on. The front row is 1 to 7
+# here, the rear 8 to 14.
+order 10 4 12 6 14 1 9 3 11 5 13 7 8 2
+rpm idle 500
+# A collector ring with one outlet low on each side of the cowling (photographs of all three planes).
+# Each side takes the cylinders on it: numbered clockwise from the cockpit, the front row from the
+# bottom and the rear from the top, as the Homare's (est. here).
+outlets groups left 1 2 3 4 12 13 14 right 5 6 7 8 9 10 11
+pulse rise 0.4 decay 0.95 dip 0.55
+stub 0.45 q 1.2 level -4.5
+formant 240 1.3 -5
+formant 385 2.5 -6.5
+formant 1050 2 -7.5
+direct -40
+flow 0.21
+jitter 0.1 timing 0.1 wander 0.008 1.2
+# The rows' alternate firings a little apart in size: a quiet half-rate voice.
+trim 1 -1 1 -1 1 -1 1 -1 1 -1 1 -1 1 -1
+afterfire 0.4
+# Its high-cut, at the top (decided 52): the tuning's sound.engine_highcut scales it as every engine
+# recipe's.
+highcut 20000

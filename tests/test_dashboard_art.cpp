@@ -648,7 +648,7 @@ TEST_CASE("On a twin with its engines out on its wings, the diagram's engine goe
     constexpr float kRight = 0.8f;
     for (const ModelId model :
          {ModelId::B6, ModelId::Do23, ModelId::B10, ModelId::He111, ModelId::Heyford,
-          ModelId::Blenheim, ModelId::Bf110, ModelId::P38, ModelId::Beaufighter}) {
+          ModelId::Blenheim, ModelId::Bf110, ModelId::P38, ModelId::Beaufighter, ModelId::Ki45}) {
         CAPTURE(static_cast<int>(model));
         PanelState s;
         s.model = model;

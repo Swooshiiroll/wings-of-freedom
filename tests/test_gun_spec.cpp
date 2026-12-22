@@ -319,6 +319,15 @@ TEST_CASE("Every gun type's shipped spec reads cleanly, with the figures the spe
         {"molins-57", "MOLINS 57 MM", Calibre::Cannon57, 1'138'000, GunAction::Loader, 350'000,
          3'300'000},
         {"m61a2", "M61A2", Calibre::Cannon20, 55'100, GunAction::Rotary, 92'000, 137'000},
+        // Japan's guns (design/sound_guns.md, Japan's guns).
+        {"type89", "TYPE 89 7.7 MM", Calibre::Rifle, 3400, GunAction::ClosedBolt, 12'700, 11'100},
+        {"ho103", "HO-103 12.7 MM", Calibre::Heavy, 10'000, GunAction::ClosedBolt, 23'000, 34'000},
+        {"type3-13", "TYPE 3 13.2 MM", Calibre::Heavy, 15'600, GunAction::ClosedBolt, 28'000,
+         51'200},
+        {"type99-2", "TYPE 99 MK 2 20 MM", Calibre::Cannon20, 36'000, GunAction::Blowback, 37'000,
+         125'000},
+        {"ho5", "HO-5 20 MM", Calibre::Cannon20, 24'500, GunAction::ClosedBolt, 37'000, 89'200},
+        {"ho3", "HO-3 20 MM", Calibre::Cannon20, 46'700, GunAction::Gas, 45'000, 151'000},
     };
     REQUIRE(std::size(kShipped) == static_cast<std::size_t>(kGunTypes));
     for (std::size_t i = 0; i < std::size(kShipped); ++i) {

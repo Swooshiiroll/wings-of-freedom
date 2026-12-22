@@ -211,20 +211,39 @@ inline constexpr Rgb8 kPilotColour{98, 68, 42};
 [[nodiscard]] std::vector<Block> f4u1d_model();
 [[nodiscard]] std::vector<Block> p51d_model();
 
+// Japan's first fighter, built from its reference drawing at 1.3 ft per u (design/planes/a2n.md):
+// the Navy's Nakajima A2N3 biplane in silver with a black engine ring and struts and the red fin
+// and rudder of the safety finish, plain, with no national insignia.
+[[nodiscard]] std::vector<Block> a2n3_model();
+// The rest of Japan's fighters (design/japan.md, core/models_jp.inc), each from its own reference
+// drawing at 1.3 ft per u.
+[[nodiscard]] std::vector<Block> ki10_model();
+[[nodiscard]] std::vector<Block> a5m4_model();
+[[nodiscard]] std::vector<Block> ki27b_model();
+[[nodiscard]] std::vector<Block> a6m2_model();
+[[nodiscard]] std::vector<Block> ki43_model();
+[[nodiscard]] std::vector<Block> ki44_model();
+[[nodiscard]] std::vector<Block> ki45_model();
+[[nodiscard]] std::vector<Block> ki61_model();
+[[nodiscard]] std::vector<Block> a6m5_model();
+[[nodiscard]] std::vector<Block> ki84_model();
+[[nodiscard]] std::vector<Block> n1k2_model();
+
 // A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22, the
 // Hurricanes, the Bf 110C, the Ju 87D, the P-38F, the Beaufighter, the Typhoon, the Mosquito, the
-// Tempest, the P-47D, the F6F-3 and the F4U-1D at their true sizes (the Hurricane's rounded
-// wingtips reach 16.1 u from its middle, past what a fighter's cell holds at the smallest sizes, a
-// quarter and 3/8; the Ju 87D's 17.4 u, the Bf 110C's 20.5 u, the P-38F's 20 u, the Typhoon's
-// 16.0 u, the Mosquito's 20.8 u, the Tempest's 15.8 u, the P-47D's 16.5 u, the F6F-3's 16.5 u and
-// the F4U-1D's 15.8 u).
+// Tempest, the P-47D, the F6F-3, the F4U-1D, the A6M2, the Ki-45 and the Ki-61 at their true sizes
+// (the Hurricane's rounded wingtips reach 16.1 u from its middle, past what a fighter's cell holds
+// at the smallest sizes, a quarter and 3/8; the Ju 87D's 17.4 u, the Bf 110C's 20.5 u, the P-38F's
+// 20 u, the Typhoon's 16.0 u, the Mosquito's 20.8 u, the Tempest's 15.8 u, the P-47D's 16.5 u, the
+// F6F-3's 16.5 u and the F4U-1D's 15.8 u).
 [[nodiscard]] constexpr int model_cells(ModelId id) noexcept {
     return id == ModelId::B6 || id == ModelId::Do23 || id == ModelId::B10 || id == ModelId::He111 ||
                    id == ModelId::Heyford || id == ModelId::Blenheim || id == ModelId::F22 ||
                    id == ModelId::Hurricane || id == ModelId::Bf110 || id == ModelId::Ju87 ||
                    id == ModelId::P38 || id == ModelId::Beaufighter || id == ModelId::Hurricane2c ||
                    id == ModelId::Typhoon || id == ModelId::Mosquito || id == ModelId::Tempest5 ||
-                   id == ModelId::P47 || id == ModelId::Hellcat || id == ModelId::Corsair
+                   id == ModelId::P47 || id == ModelId::Hellcat || id == ModelId::Corsair ||
+                   id == ModelId::A6M2 || id == ModelId::Ki45 || id == ModelId::Ki61
                ? 2
                : 1;
 }

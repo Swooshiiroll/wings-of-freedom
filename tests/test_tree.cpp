@@ -39,7 +39,7 @@ Event down(int who) {
 
 TEST_CASE("Flaps cut the stall speed of the planes that came without them, at any speed") {
     const Rules r;
-    for (const Nation nation : {Nation::US, Nation::Germany}) {
+    for (const Nation nation : {Nation::US, Nation::Germany, Nation::Japan}) {
         const FighterLine tree = fighter_line(nation);
         for (std::size_t step = 0; step < tree.size(); ++step) {
             const PlaneId id = tree[step];
@@ -209,7 +209,7 @@ TEST_CASE("A plane falling over the south edge isn't home") {
 
 TEST_CASE("Each fit changes what it says, on every fighter") {
     const Rules r;
-    for (const Nation nation : {Nation::US, Nation::Germany, Nation::UK}) {
+    for (const Nation nation : {Nation::US, Nation::Germany, Nation::UK, Nation::Japan}) {
         for (const PlaneId id : fighter_line(nation)) {
             CAPTURE(std::string(plane_type(id).id));
             const auto fit = [&](FitPart part, int step) {
@@ -580,11 +580,12 @@ TEST_CASE("The rear gunner is a part, on the planes that carried one (#246)") {
         return fit_plane(id, o, r.flight, r.damage, r.scale, r.upgrade);
     };
     const Outfit gunner = outfit_with(FitPart::Gunner, 1);
-    // Its own part, shown only on planes that carried a rear gunner: the Bf 110C and the Ju 87D.
+    // Its own part, shown only on planes that carried a rear gunner: the Bf 110C, the Ju 87D and
+    // Japan's Ki-45.
     for (int i = 0; i < kPlaneTypes; ++i) {
         const auto id = static_cast<PlaneId>(i);
         CAPTURE(std::string(plane_type(id).id));
-        const bool carried = id == PlaneId::Bf110C || id == PlaneId::Ju87D;
+        const bool carried = id == PlaneId::Bf110C || id == PlaneId::Ju87D || id == PlaneId::Ki45;
         CHECK(takes_rear_gunner(id) == carried);
         CHECK(fit_parts(id) == (carried ? 10 : 9)); // the fitting screen's parts (#262)
         CHECK(ladder_steps(id, FitPart::Gunner) == (carried ? 2 : 1));
@@ -596,7 +597,7 @@ TEST_CASE("The rear gunner is a part, on the planes that carried one (#246)") {
     const Prices p;
     CHECK(fit_price(PlaneId::Bf110C, FitPart::Gunner, 1, p, r.weapon) == p.guns);
 
-    for (const PlaneId id : {PlaneId::Bf110C, PlaneId::Ju87D}) {
+    for (const PlaneId id : {PlaneId::Bf110C, PlaneId::Ju87D, PlaneId::Ki45}) {
         CAPTURE(std::string(plane_type(id).id));
         const PlaneType& t = plane_type(id);
         // Silent without it: its gun isn't carried, so it never fires and takes no hits.

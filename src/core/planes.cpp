@@ -1379,6 +1379,396 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      41600.0f}, // its service ceiling, ft (Wright Field, D-15-NA 44-15342)
+    // Japan's (design/japan.md). The nine built lighter than their rivals have less health than
+    // other fighters, in the wings, body and tail: 80 to 95% (design/japan.md, Health; the owner
+    // agreed to less, 2026-12-22). Their engines have a fighter's.
+    // Nakajima A2N3, the Japanese Navy's Type 90 Model 3 carrier fighter, 1933 (biplane): two
+    // synchronised 7.7 mm Vickers on top of the nose, two 30 kg bombs under the lower wing. Its
+    // figures are proposed (design/planes/a2n.md): the owner's confirmation is pending.
+    {"a2n",
+     "Nakajima A2N3",
+     Nation::Japan,
+     Role::Fighter,
+     1933,
+     182.0f,
+     1900.0f, // est.: from 3,000 m in 5 min 45 s
+     60.0f,   // est.: a little under what its wing loading suggests
+     12.0f,   // est.
+     3.0f,
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 850.0f, 500, -0.45f, Mount::Fixed, 1, false, GunType::Vickers303,
+        true}, // 500 rounds est.
+       {Calibre::Rifle, 850.0f, 500, 0.45f, Mount::Fixed, 1, false, GunType::Vickers303, true}}},
+     2,
+     66.0f,
+     2,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::A2N,
+     0.0f,
+     1.0f,
+     0.0f,
+     29500.0f}, // its service ceiling, ft
+    // --- Japan's, from the Ki-10 (design/japan.md) ---
+    // Kawasaki Ki-10-II, Japanese Army biplane fighter, 1937 (design/planes/ki10.md): two
+    // synchronised 7.7 mm Type 89 on the nose. The turn from the 17 s a captured one was measured
+    // at, 8% overweight (est.); the climb below the published mean, which that trial contradicts.
+    {"ki10",
+     "Kawasaki Ki-10-II",
+     Nation::Japan,
+     Role::Fighter,
+     1937,
+     249.0f,
+     2600.0f, // est.
+     63.0f,   // est.
+     15.0f,   // est.
+     3.2f,    // est.
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 850.0f, 450, -0.45f, Mount::Fixed, 1, false, GunType::Type89, true},
+       {Calibre::Rifle, 850.0f, 450, 0.45f, Mount::Fixed, 1, false, GunType::Type89, true}}},
+     2,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Ki10,
+     0.0f,
+     1.0f,
+     0.0f,
+     32800.0f},
+    // Mitsubishi A5M4, Japanese Navy carrier fighter, 1938, the Type 96 No. 4 with the Kotobuki 41
+    // (design/planes/a5m4.md, design/japan.md): two synchronised 7.7 mm guns on the cowling, no
+    // bombs. Speed, climb and ceiling are the published ones (Francillon's 235 knots at 3,000 m).
+    // Est.: the stall from its wing loading, flaps counted; the turn from trials of its sister, the
+    // Ki-33, and the weaker A5M2b (15 s); the endurance on its internal fuel.
+    {"a5m4",
+     "Mitsubishi A5M4",
+     Nation::Japan,
+     Role::Fighter,
+     1938,
+     270.0f,
+     2790.0f,
+     63.0f, // est.
+     14.0f, // est.
+     2.7f,  // est.
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 850.0f, 500, -0.4f, Mount::Fixed, 1, false, GunType::Vickers303, true},
+       {Calibre::Rifle, 850.0f, 500, 0.4f, Mount::Fixed, 1, false, GunType::Vickers303, true}}},
+     2,
+     0.0f,
+     0,
+     40.0f,
+     38.0f,
+     57.0f,
+     28.5f,
+     ModelId::A5M,
+     0.0f,
+     1.0f,
+     0.0f,
+     32150.0f},
+    // Nakajima Ki-27b (Army Type 97 fighter, Otsu), 1939 (design/planes/ki27b.md): the Japanese
+    // service figures, the full circle and the ceiling measured in the Soviet trial of a captured
+    // one; the climb is raised from the published mean, the stall counts its factory flaps (est.).
+    // Two synchronised 7.7 mm Type 89 low beside the engine, their place (est.).
+    {"ki27b",
+     "Nakajima Ki-27b",
+     Nation::Japan,
+     Role::Fighter,
+     1939,
+     292.0f,
+     3300.0f, // est.
+     65.0f,   // est.
+     12.0f,
+     1.8f, // est.
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 850.0f, 500, -0.95f, Mount::Fixed, 1, false, GunType::Type89, true},
+       {Calibre::Rifle, 850.0f, 500, 0.95f, Mount::Fixed, 1, false, GunType::Type89, true}}},
+     2,
+     0.0f,
+     0,
+     40.0f,
+     36.0f,
+     54.0f,
+     27.0f,
+     ModelId::Ki27,
+     0.0f,
+     1.0f,
+     0.0f,
+     32900.0f},
+    // Mitsubishi A6M2 Model 21, Japanese Navy carrier fighter, late 1940 (design/planes/a6m2.md):
+    // two 20 mm Type 99 Mark 1 in the wings with a 60-round drum each, two synchronised 7.7 mm
+    // Type 97 on the cowling. The Navy's top speed; a captured one's stall (flaps down) and
+    // ceiling; the climb and the turn are est.
+    {"a6m2",
+     "Mitsubishi A6M2 Zero",
+     Nation::Japan,
+     Role::Fighter,
+     1940,
+     331.0f,
+     3000.0f, // est.
+     69.0f,
+     14.0f, // est.
+     5.5f,
+     60.0f,
+     1,
+     {{{Calibre::Cannon20, 520.0f, 60, -4.9f, Mount::Fixed, 1, false, GunType::MgFf, false},
+       {Calibre::Cannon20, 520.0f, 60, 4.9f, Mount::Fixed, 1, false, GunType::MgFf, false},
+       {Calibre::Rifle, 850.0f, 700, -0.62f, Mount::Fixed, 1, false, GunType::Vickers303, true},
+       {Calibre::Rifle, 850.0f, 700, 0.62f, Mount::Fixed, 1, false, GunType::Vickers303, true}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     34.0f,
+     51.0f,
+     25.5f,
+     ModelId::A6M2,
+     0.0f,
+     1.0f,
+     0.0f,
+     38500.0f},
+    // Nakajima Ki-43-I Otsu, Japanese Army fighter, 1941 (design/planes/ki43.md): one 12.7 mm
+    // Ho-103 on the left (its synchronised rate est.) and one 7.7 mm Type 89, both in the nose.
+    {"ki43",
+     "Nakajima Ki-43-I Hayabusa",
+     Nation::Japan,
+     Role::Fighter,
+     1941,
+     308.0f,
+     3200.0f, // est.
+     61.0f,   // est.
+     13.0f,   // est.
+     5.1f,    // est.
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 675.0f, 270, -0.55f, Mount::Fixed, 1, false, GunType::Ho103, true},
+       {Calibre::Rifle, 850.0f, 500, 0.55f, Mount::Fixed, 1, false, GunType::Type89, true}}},
+     2,
+     0.0f,
+     0,
+     40.0f,
+     36.0f,
+     54.0f,
+     27.0f,
+     ModelId::Ki43,
+     0.0f,
+     1.0f,
+     0.0f,
+     38500.0f},
+    // Nakajima Ki-44-II Ko, the Japanese Army's interceptor, 1942 (design/planes/ki44.md): 605 km/h
+    // at 5,200 m and 20 m/s by the published tables; two free-firing 12.7 mm Ho-103 in the wings,
+    // outside the propeller, and two synchronised 7.7 mm Type 89 in the nose. No turning trial is
+    // known: 19 s is from sums of 17 to 20. The endurance is its range over cruise. The stall
+    // counts its factory butterfly flaps.
+    {"ki44",
+     "Nakajima Ki-44-II Shoki",
+     Nation::Japan,
+     Role::Fighter,
+     1942,
+     376.0f,
+     3940.0f,
+     93.0f,
+     19.0f, // est.
+     2.3f,  // est.
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 900.0f, 250, -4.53f, Mount::Fixed, 1, false, GunType::Ho103, false},
+       {Calibre::Heavy, 900.0f, 250, 4.53f, Mount::Fixed, 1, false, GunType::Ho103, false},
+       {Calibre::Rifle, 850.0f, 500, -0.61f, Mount::Fixed, 1, false, GunType::Type89, true},
+       {Calibre::Rifle, 850.0f, 500, 0.61f, Mount::Fixed, 1, false, GunType::Type89, true}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Ki44,
+     0.0f,
+     1.0f,
+     0.0f,
+     36745.0f},
+    // Kawasaki Ki-45 KAI Ko, Japanese Army twin fighter, 1942 (design/planes/ki45.md): two 12.7 mm
+    // Ho-103 in the nose, a 20 mm Ho-3 in the belly, and the observer's 7.92 mm Type 98 aft (its
+    // real arc, from the US report on a captured one). Speed and ceiling as History of War and
+    // Airpages give them, the climb at sea level from the US sheet; the stall, turn and endurance
+    // are estimates. Hit size by its area, and 90% of a fighter's HP times that, each engine a
+    // fighter's.
+    {"ki45",
+     "Kawasaki Ki-45 KAI Toryu",
+     Nation::Japan,
+     Role::Fighter,
+     1942,
+     340.0f,
+     2500.0f,
+     78.0f, // est.
+     20.0f, // est.
+     4.7f,  // est.
+     60.0f,
+     2,
+     {{{Calibre::Heavy, 900.0f, 250, -0.36f, Mount::Fixed, 1, false, GunType::Ho103, false},
+       {Calibre::Heavy, 900.0f, 250, 0.36f, Mount::Fixed, 1, false, GunType::Ho103, false},
+       {Calibre::Cannon20, 400.0f, 100, 0.45f, Mount::Fixed, 1, false, GunType::Ho3, false},
+       {Calibre::Rifle, 1000.0f, 1050, 0.0f, Mount::Dorsal, 1, false, GunType::Mg15, false}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     45.0f,
+     67.5f,
+     33.75f,
+     ModelId::Ki45,
+     0.0f,
+     1.25f,
+     0.0f,
+     35200.0f,
+     false,
+     false,
+     PanelKind::PreWar,
+     0.0f,
+     90.0f,
+     80.0f,
+     20.0f},
+    // Kawasaki Ki-61-I Otsu Hien, Japanese Army fighter, 1943 (Ha-40, 1,175 hp): the variant with
+    // four 12.7 mm Ho-103s, two in the wings and two on the nose synchronised at three quarters of
+    // their free rate (est.), 250 rounds each (design/planes/ki61.md). 590 km/h and 3.65 h from the
+    // Otsu's own table; climb and ceiling from the US data sheet 154A; stall est. from the US Navy
+    // trial, at full weight with the flaps down; no turn time was found, so that is est. too.
+    {"ki61",
+     "Kawasaki Ki-61-I Hien",
+     Nation::Japan,
+     Role::Fighter,
+     1943,
+     367.0f,
+     2440.0f,
+     76.0f, // est.
+     18.0f, // est.
+     3.65f,
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 900.0f, 250, -5.84f, Mount::Fixed, 1, false, GunType::Ho103, false},
+       {Calibre::Heavy, 900.0f, 250, 5.84f, Mount::Fixed, 1, false, GunType::Ho103, false},
+       {Calibre::Heavy, 675.0f, 250, -0.46f, Mount::Fixed, 1, false, GunType::Ho103, true},
+       {Calibre::Heavy, 675.0f, 250, 0.46f, Mount::Fixed, 1, false, GunType::Ho103, true}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     36.0f,
+     54.0f,
+     27.0f,
+     ModelId::Ki61,
+     0.0f,
+     1.0f,
+     0.0f,
+     35100.0f},
+    // Mitsubishi A6M5 Model 52, Japanese Navy carrier fighter, 1943 (design/planes/a6m5.md): the
+    // Navy's top speed at 6,000 m and its ceiling, the US climb at sea level, the stall as measured
+    // in the US with the flaps down, brought up to its loaded weight. Two 20 mm Type 99 Mark 2 in
+    // the wings, two synchronised 7.7 mm Type 97. Its racks are the bombs upgrade.
+    {"a6m5",
+     "Mitsubishi A6M5 Zero",
+     Nation::Japan,
+     Role::Fighter,
+     1943,
+     351.0f,
+     3140.0f,
+     71.0f,
+     15.0f, // est.
+     5.5f,  // est.
+     60.0f,
+     1,
+     {{{Calibre::Cannon20, 480.0f, 100, -4.96f, Mount::Fixed, 1, false, GunType::Type99_2, false},
+       {Calibre::Cannon20, 480.0f, 100, 4.96f, Mount::Fixed, 1, false, GunType::Type99_2, false},
+       {Calibre::Rifle, 850.0f, 700, -0.55f, Mount::Fixed, 1, false, GunType::Vickers303, true},
+       {Calibre::Rifle, 850.0f, 700, 0.55f, Mount::Fixed, 1, false, GunType::Vickers303, true}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     32.0f,
+     48.0f,
+     24.0f,
+     ModelId::A6M5,
+     0.0f,
+     1.0f,
+     0.0f,
+     38500.0f},
+    // Nakajima Ki-84-I Ko Hayate, the Japanese Army's Type 4 fighter, 1944 (design/planes/ki84.md,
+    // design/japan.md): two 20 mm Ho-5 in the wings, two synchronised 12.7 mm Ho-103 over the
+    // engine. Speed, turn and ceiling are its Army manual's, the stall a US measurement brought to
+    // its loaded weight; the climb, the endurance and the Ho-103's rate are est. The owner's
+    // confirmation is pending.
+    {"ki84",
+     "Nakajima Ki-84-I Hayate",
+     Nation::Japan,
+     Role::Fighter,
+     1944,
+     388.0f,
+     3000.0f, // est.
+     92.0f,
+     18.5f,
+     3.1f, // est.
+     60.0f,
+     1,
+     {{{Calibre::Cannon20, 750.0f, 150, -5.02f, Mount::Fixed, 1, false, GunType::Ho5, false},
+       {Calibre::Cannon20, 750.0f, 150, 5.02f, Mount::Fixed, 1, false, GunType::Ho5, false},
+       {Calibre::Heavy, 675.0f, 350, -0.65f, Mount::Fixed, 1, false, GunType::Ho103, true},
+       {Calibre::Heavy, 675.0f, 350, 0.65f, Mount::Fixed, 1, false, GunType::Ho103, true}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     36.0f,
+     54.0f,
+     27.0f,
+     ModelId::Ki84,
+     0.0f,
+     1.0f,
+     0.0f,
+     36100.0f},
+    // Kawanishi N1K2-J Shiden Kai, Japanese Navy land-based interceptor, 1945
+    // (design/planes/n1k2.md): its handling manual's approximate top speed at 19,700 ft (330 knots)
+    // and climb to 9,800 ft in 2 min 50 s; the stall and turn are (est.), from the N1K1-J's stall
+    // and a turn sum. Four belt-fed 20 mm Type 99 Mark 2 in the wings, 200 rounds the inner and 250
+    // the outer.
+    {"n1k2",
+     "Kawanishi N1K2-J Shiden Kai",
+     Nation::Japan,
+     Role::Fighter,
+     1945,
+     380.0f,
+     3470.0f,
+     90.0f, // est.
+     18.0f, // est.
+     3.5f,
+     60.0f,
+     1,
+     {{{Calibre::Cannon20, 500.0f, 200, -5.68f, Mount::Fixed, 1, false, GunType::Type99_2, false},
+       {Calibre::Cannon20, 500.0f, 200, 5.68f, Mount::Fixed, 1, false, GunType::Type99_2, false},
+       {Calibre::Cannon20, 500.0f, 250, -6.45f, Mount::Fixed, 1, false, GunType::Type99_2, false},
+       {Calibre::Cannon20, 500.0f, 250, 6.45f, Mount::Fixed, 1, false, GunType::Type99_2, false}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     34.0f,
+     51.0f,
+     25.5f,
+     ModelId::N1K2,
+     0.0f,
+     1.0f,
+     0.0f,
+     35300.0f},
+    // --- end of Japan's ---
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.
@@ -1399,8 +1789,12 @@ constexpr std::array<PlaneId, 12> kUkLine{
     PlaneId::Fury1,     PlaneId::Gauntlet2,    PlaneId::Gladiator1,  PlaneId::Hurricane1,
     PlaneId::Spitfire1, PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b,
     PlaneId::Typhoon1b, PlaneId::Spitfire9,    PlaneId::Mosquito6,   PlaneId::Tempest5};
+// Japan's (design/japan.md): the owner's confirmation is pending.
+constexpr std::array<PlaneId, 12> kJapaneseLine{
+    PlaneId::A2N3, PlaneId::Ki10, PlaneId::A5M4, PlaneId::Ki27b, PlaneId::A6M2, PlaneId::Ki43,
+    PlaneId::Ki45, PlaneId::Ki44, PlaneId::Ki61, PlaneId::A6M5,  PlaneId::Ki84, PlaneId::N1K2};
 static_assert(kUsLine.size() <= kMaxLine && kGermanLine.size() <= kMaxLine &&
-              kUkLine.size() <= kMaxLine);
+              kUkLine.size() <= kMaxLine && kJapaneseLine.size() <= kMaxLine);
 constexpr std::array<PlaneId, 2> kUsBombers{PlaneId::B6A, PlaneId::B10B};
 constexpr std::array<PlaneId, 2> kGermanBombers{PlaneId::Do23G, PlaneId::He111B2};
 constexpr std::array<PlaneId, 2> kUkBombers{PlaneId::Heyford, PlaneId::Blenheim1};
@@ -1512,6 +1906,18 @@ const char* gun_type_id(GunType t) noexcept {
         return "molins-57";
     case GunType::M61a2:
         return "m61a2";
+    case GunType::Type89:
+        return "type89";
+    case GunType::Ho103:
+        return "ho103";
+    case GunType::Type3_13:
+        return "type3-13";
+    case GunType::Type99_2:
+        return "type99-2";
+    case GunType::Ho5:
+        return "ho5";
+    case GunType::Ho3:
+        return "ho3";
     }
     return "?";
 }
@@ -1530,8 +1936,11 @@ std::string_view model_name(PlaneId id) noexcept {
     for (const std::string_view nickname :
          {std::string_view{" Warhawk"}, std::string_view{" Wildcat"},
           std::string_view{" Lightning"}, std::string_view{" Thunderbolt"},
-          std::string_view{" Hellcat"}, std::string_view{" Mustang"},
-          std::string_view{" Corsair"}}) {
+          std::string_view{" Hellcat"}, std::string_view{" Mustang"}, std::string_view{" Corsair"},
+          // Japan's (design/japan.md).
+          std::string_view{" Zero"}, std::string_view{" Hayabusa"}, std::string_view{" Toryu"},
+          std::string_view{" Shoki"}, std::string_view{" Hien"}, std::string_view{" Hayate"},
+          std::string_view{" Shiden Kai"}}) {
         if (name.ends_with(nickname)) {
             name.remove_suffix(nickname.size());
         }
@@ -1558,9 +1967,9 @@ bool find_plane(std::string_view id, PlaneId& out) noexcept {
 }
 
 Bombers bombers_of(Nation n) noexcept {
-    return n == Nation::Germany ? Bombers{PlaneId::Do23G, PlaneId::He111B2}
-           : n == Nation::UK    ? Bombers{PlaneId::Heyford, PlaneId::Blenheim1}
-                                : Bombers{PlaneId::B6A, PlaneId::B10B};
+    return n == Nation::Germany || n == Nation::Japan ? Bombers{PlaneId::Do23G, PlaneId::He111B2}
+           : n == Nation::UK ? Bombers{PlaneId::Heyford, PlaneId::Blenheim1}
+                             : Bombers{PlaneId::B6A, PlaneId::B10B};
 }
 
 FighterLine fighter_line(Nation n) noexcept {
@@ -1571,8 +1980,9 @@ FighterLine fighter_line(Nation n) noexcept {
         return kGermanLine;
     case Nation::UK:
         return kUkLine;
-    case Nation::Italy:
     case Nation::Japan:
+        return kJapaneseLine;
+    case Nation::Italy:
     case Nation::USSR:
         break;
     }

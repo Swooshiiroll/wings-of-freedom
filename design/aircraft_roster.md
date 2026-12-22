@@ -20,7 +20,7 @@ biplanes to the last piston fighters of 1945, with Britain as a third nation.
   - **Jets and the Me 163 rocket plane** (Me 262, He 162, Meteor, P-59, F-80, F-86): they are 2 to 3
     times faster, so the scale and the map must grow first (`planes.md`, Open questions). They
     come with the Korea era.
-  - **Italy, Japan and the USSR** (v0.3, `planes.md`).
+  - **Italy and the USSR** (v0.3, `planes.md`). Japan has its line now: `japan.md`.
   - **Flying the bombers** (the enemy's raiders only).
 - **Not changed:** how a plane flies, its upgrades (`aircraft_tree.md`), damage, the base
   (`base.md`), the secret F-22.
@@ -98,7 +98,8 @@ first page is five planes, its last two).
   extended): early waves bring its early planes, later waves its later ones, mixed between the two
   nearest steps. `wave.tier_every` was set to 4 for three steps, and is 3 (start) since the lines grew (#246).
 - **Escalation's enemy nation: random from the other side** (owner, 2026-12-04). A US or UK pilot
-  meets Germany; a German pilot meets the US or the UK (once the UK is in), picked at random when a
+  meets Germany, or Japan since it flies (`japan.md`; the owner's confirmation pending); an Axis pilot
+  meets the US or the UK, picked at random when a
   run starts and kept for that run. This follows the Allies against the Axis (`planes.md`).
   **Missions** (later) set their own enemy; only Escalation is in scope now (owner).
 - **A pilot sees planes of any year**, as before: a P-51D can meet an Ar 65 in wave 1. Matching the
@@ -125,8 +126,8 @@ first page is five planes, its last two).
   random from the whole line) or **any plane of the enemy nation's line by name**, where today it
   offers one of their three.
 - **Training's enemy nation:** a new **Their nation** row (owner, 2026-12-04), shown only to a
-  German pilot once the UK is in: the US, the UK or Mixed. Flying a US or UK plane it is always
-  Germany. (Today the enemy is simply the other nation from your plane: `training.md`.)
+  German pilot once the UK is in: the US, the UK or Mixed. Since Japan flies, an Allied pilot has it
+  too: Germany, Japan or Mixed (the owner's confirmation pending). (Today the enemy is simply the other nation from your plane: `training.md`.)
 - **Training's bombers** (owner, 2026-12-04; hidden while bombers are out, #283): a **Their bomber** row, like the fighters': **Mixed**
   (default) or any of that nation's bombers by name. (Today skill picks the early or the later
   type.)

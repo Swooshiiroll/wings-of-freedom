@@ -5,6 +5,15 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Japan, a fourth nation** (design/japan.md): twelve fighters, the A2N3 (1933) to the N1K2-J (1945), each
+  with its model, markings, researched figures, upgrades and armour by zone (design/ladders). It has its
+  hangar tab, its progress in the saves (`jp`), five new engine sound families (Kotobuki, Sakae, Sakae
+  with stacks, Ha-109, Homare), its flak guns and its bomb. An Allied pilot's Escalation run, and
+  training, now meet Germany or Japan, and the game rules tick Japan (`kEnemyJapan`). `--nation jp`.
+  Nine of the twelve have 80 to 95% of a fighter's health in the wings, body and tail, being built lighter.
+  Each has an Ace and a Tour Complete look (design/looks/jp.md, `core/looks_jp.inc`), and its guns have
+  their real sounds, six of them new (design/sound_guns.md, Japan's guns). Network protocol 15.
+
 - **Sound S2.2, guns, step 0: the guns' data for their sound** (#408, design/sound_guns.md, The
   events). Every stock and fitted gun names its real gun (`GunType`, 22 of them, from the
   Browning .303 to the M61A2; `gun_type_id` gives each sound's id) and whether it fires through
