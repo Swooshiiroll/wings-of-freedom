@@ -442,7 +442,8 @@ TEST_CASE(
     w.match.rules.penalty = Penalty::OneOne;
     w.seats[0].score.points = 100; // the victim's unbanked points, lost
     w.seats[1].score.points = 150;
-    w.seats[0].hurt_by = {{-2, 10.0f}, {1, 40.0f}};
+    w.seats[0].last_hit = 1; // the teammate's hit sent it down
+    w.bodies[0].damage.going_down = true;
     w.bodies[0].outcome = Outcome::ShotDown;
     fly(w, r, kTickSeconds);
     CHECK(w.seats[1].teamkills == 1);
@@ -455,6 +456,81 @@ TEST_CASE(
         teamkill = teamkill || (e.kind == EventKind::PlayerDown && e.by == 1 && e.damage > 0.5f);
     }
     CHECK(teamkill);
+}
+
+namespace {
+
+// A round from body `by` hitting seat `s`'s plane, for seats_tick to read.
+[[nodiscard]] Event round_hit(int s, int by, float damage) {
+    return Event{EventKind::RoundHitPlane, s, by, 0.0f, 0.0f, 0.0f, damage};
+}
+
+} // namespace
+
+TEST_CASE("A teamkill goes by the hit that sent the plane down, not the most damage (#423)") {
+    // The teammate's round sends it down after an enemy did more; the enemy then shoots the
+    // falling plane: the teammate's teamkill.
+    {
+        Rules r;
+        World w = game(r, 2);
+        const int e = enemy(w, r, 3000.0f);
+        w.events = {round_hit(0, e, 60.0f)};
+        seats_tick(w, r);
+        CHECK(w.seats[0].last_hit == e);
+        CHECK(w.seats[0].downed_by == kNotDown);
+        w.events = {round_hit(0, 1, 5.0f)};
+        w.bodies[0].damage.going_down = true;
+        seats_tick(w, r);
+        CHECK(w.seats[0].downed_by == 1);
+        w.events = {round_hit(0, e, 60.0f)};
+        seats_tick(w, r);
+        CHECK(w.seats[0].last_hit == e);
+        CHECK(w.seats[0].downed_by == 1); // hits on a falling plane don't count
+        w.events.clear();
+        w.bodies[0].outcome = Outcome::ShotDown;
+        seats_tick(w, r);
+        CHECK(w.seats[1].teamkills == 1);
+        CHECK(w.seats[0].last_hit == -1); // a new life's hits
+        CHECK(w.seats[0].downed_by == kNotDown);
+    }
+    // The other way round: the teammate did the most damage, but flak sent it down: nobody's.
+    {
+        Rules r;
+        World w = game(r, 2);
+        w.events = {round_hit(0, 1, 60.0f)};
+        seats_tick(w, r);
+        w.events = {Event{EventKind::BlastHitPlane, 0, -1, 0.0f, 0.0f, 0.0f, 5.0f}};
+        w.bodies[0].damage.going_down = true;
+        seats_tick(w, r);
+        CHECK(w.seats[0].downed_by == -2);
+        w.events = {round_hit(0, 1, 60.0f)}; // the teammate shoots the falling plane
+        seats_tick(w, r);
+        w.events.clear();
+        w.bodies[0].outcome = Outcome::ShotDown;
+        seats_tick(w, r);
+        CHECK(w.seats[1].teamkills == 0);
+        CHECK(w.seats[0].deaths == 1);
+    }
+    // Hit by a teammate but still flyable, then into the ground: a plain crash, nobody's.
+    {
+        Rules r;
+        World w = game(r, 2);
+        w.events = {round_hit(0, 1, 60.0f)};
+        seats_tick(w, r);
+        w.events.clear();
+        w.bodies[0].outcome = Outcome::Crashed;
+        seats_tick(w, r);
+        CHECK(w.seats[1].teamkills == 0);
+        CHECK(w.seats[0].deaths == 1);
+    }
+    // A hit that does no damage takes no blame.
+    {
+        Rules r;
+        World w = game(r, 2);
+        w.events = {round_hit(0, 1, 0.0f)};
+        seats_tick(w, r);
+        CHECK(w.seats[0].last_hit == -1);
+    }
 }
 
 TEST_CASE("Teammates show on the radar") {
@@ -490,7 +566,7 @@ TEST_CASE("A late joiner takes off once the wave is cleared") {
 TEST_CASE("A player leaving in the air goes down, and the seat empties once crashed") {
     Rules r;
     World w = game(r, 2);
-    w.seats[1].hurt_by = {{0, 50.0f}}; // a teammate hurt it earlier
+    w.seats[1].last_hit = 0; // a teammate hit it earlier
     leave_seat(w, r, 1);
     CHECK(w.bodies[1].damage.going_down);
     for (int t = 0; t < 120 * kTicksPerSecond && w.seats[1].state != SeatState::Empty; ++t) {
@@ -507,7 +583,8 @@ TEST_CASE("A teamkill's penalty takes no one below nothing") {
     w.match.rules.penalty = Penalty::OneOne;
     w.seats[0].score.points = 100;
     w.seats[1].score.points = 30;
-    w.seats[0].hurt_by = {{1, 40.0f}};
+    w.seats[0].last_hit = 1;
+    w.bodies[0].damage.going_down = true;
     w.bodies[0].outcome = Outcome::ShotDown;
     fly(w, r, kTickSeconds);
     CHECK(w.seats[1].teamkills == 1);
@@ -616,8 +693,7 @@ TEST_CASE("A ram counts as damage: the rammer gets the enemy, and the enemy is o
     REQUIRE(has_event(w, EventKind::Collision));
     const Pilot& p = w.pilots.back();
     CHECK(p.damage_by[0] > 0.0f);
-    const auto& hurt = w.seats[0].hurt_by;
-    CHECK(std::any_of(hurt.begin(), hurt.end(), [e](const auto& h) { return h.first == e; }));
+    CHECK(w.seats[0].last_hit == e); // a hit for the teamkill rule (#423)
 }
 
 TEST_CASE("Teammates colliding (friendly fire on) each count against the other") {
@@ -628,13 +704,8 @@ TEST_CASE("Teammates colliding (friendly fire on) each count against the other")
     w.bodies[1].z = w.bodies[0].z;
     fly(w, r, kTickSeconds);
     REQUIRE(has_event(w, EventKind::Collision));
-    const auto against = [&](int s, int by) {
-        const auto& hurt = w.seats[static_cast<std::size_t>(s)].hurt_by;
-        return std::any_of(hurt.begin(), hurt.end(),
-                           [by](const auto& h) { return h.first == by && h.second > 0.0f; });
-    };
-    CHECK(against(0, 1));
-    CHECK(against(1, 0));
+    CHECK(w.seats[0].last_hit == 1); // each a hit on the other (#423)
+    CHECK(w.seats[1].last_hit == 0);
 }
 
 TEST_CASE("Each player's rounds judge height by their own aim rule") {

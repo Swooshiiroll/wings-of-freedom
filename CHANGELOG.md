@@ -18,6 +18,15 @@ them under its version (see CLAUDE.md, "Releasing").
   as before. The hint reads "None: the victim keeps their points and multiplier, and the guilty
   party loses none." The host decides, so `kNetProtocol` stays (`core/seats`, `crashed`;
   `core/game_rules`).
+- **A teamkill goes by the hit that sent the plane down** (#423; owner, 2026-12-21, "If the last
+  bullet was a teammate"). It went by whoever did the plane the most damage in that life, so a
+  player nicked once by a teammate who then flew into the ground counted as teamkilled. Now a
+  teamkill is a plane that damage sent down when the last hit before that was a teammate's
+  (rounds, blasts and collisions; owner). Hits on a falling plane don't count, and a plane flown
+  into the ground or run dry while still flyable is nobody's. It's the one rule for the
+  scoreboard's count and every Penalty; an enemy's kill still goes by the most damage. Each seat
+  keeps `last_hit`, fixed into `downed_by` when damage first sends the plane down, in place of
+  `hurt_by`; both stay on the host (`core/seats`; `PlayerDown`'s `by` is now what sent it down).
 
 ## [0.1.1-2] - 2026-12-20
 

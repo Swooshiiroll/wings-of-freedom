@@ -1,6 +1,7 @@
 #include "core/game_rules.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -181,7 +182,8 @@ TEST_CASE("Penalty +1:-1: the victim keeps theirs and takes as much again from t
     w.seats[0].score.chain = 3;
     w.seats[0].score.chain_s = 10.0f;
     w.seats[1].score.points = 300;
-    w.seats[0].hurt_by = {{1, 40.0f}};
+    w.seats[0].last_hit = 1; // the teammate's hit sent it down
+    w.bodies[0].damage.going_down = true;
     w.bodies[0].outcome = Outcome::ShotDown;
     fly(w, r, kTickSeconds);
     CHECK(w.seats[1].teamkills == 1);
@@ -205,7 +207,8 @@ TEST_CASE("Penalty None: a teammate's teamkill costs the victim nothing, and nob
         w.seats[1].score.points = 300;
         w.seats[2].score.chain = 2;
         w.seats[2].score.chain_s = window;
-        w.seats[0].hurt_by = {{1, 40.0f}};
+        w.seats[0].last_hit = 1; // the teammate's hit sent it down
+        w.bodies[0].damage.going_down = true;
         w.bodies[0].outcome = Outcome::ShotDown;
         fly(w, r, kTickSeconds);
         REQUIRE(w.seats[0].state == SeatState::Down);
@@ -227,9 +230,10 @@ TEST_CASE("Penalty None: a teammate's teamkill costs the victim nothing, and nob
 }
 
 TEST_CASE("Penalty None: a plane down with no teammate to blame loses all, as before (#423)") {
-    // An enemy's kill (nothing recorded), the plane's own bomb, and flak that did more than a
-    // teammate: nobody's teamkill.
-    for (int how = 0; how < 3; ++how) {
+    // Sent down with nothing recorded, by the plane's own bomb, or by flak's hit after a
+    // teammate's; or a teammate's hit last, but still flyable and into the ground: nobody's
+    // teamkill (the hit that sent it down decides, #423).
+    for (int how = 0; how < 4; ++how) {
         CAPTURE(how);
         Rules r;
         World w = game(r, 2);
@@ -238,12 +242,9 @@ TEST_CASE("Penalty None: a plane down with no teammate to blame loses all, as be
         w.seats[0].score.points = 400;
         w.seats[0].score.chain = 3;
         w.seats[1].score.chain = 2;
-        if (how == 1) {
-            w.seats[0].hurt_by = {{0, 40.0f}};
-        } else if (how == 2) {
-            w.seats[0].hurt_by = {{-2, 40.0f}, {1, 10.0f}};
-        }
-        w.bodies[0].outcome = Outcome::ShotDown;
+        w.seats[0].last_hit = std::array{-1, 0, -2, 1}[static_cast<std::size_t>(how)];
+        w.bodies[0].damage.going_down = how != 3;
+        w.bodies[0].outcome = how == 3 ? Outcome::Crashed : Outcome::ShotDown;
         fly(w, r, kTickSeconds);
         CHECK(w.seats[0].score.points == 0);
         CHECK(w.seats[0].score.chain == 0);

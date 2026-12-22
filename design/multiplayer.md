@@ -199,8 +199,9 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
   value** off your unbanked sortie points, down to 0.
   - Now the game rules' **Penalty** (1:1, +1:-1, None): `bots_and_rules.md`, Teamkills. Under
     None a teamkill costs nobody anything: the victim keeps their points and multiplier (#423).
-  - A teamkill is a player going down when a teammate did their plane the most damage in that life
-    (collisions count).
+  - A teamkill is a player whose plane damage sent down when the last hit before that was a
+    teammate's (rounds, blasts and collisions count; #423, `bots_and_rules.md`, Teamkills). Until
+    v0.1.1-3 it went by who did the plane the most damage in that life.
   - It counts as a death for them, and as a kill for nobody.
 
 ### Versus free-for-all (phase 3)

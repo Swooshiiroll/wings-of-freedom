@@ -285,8 +285,9 @@ void collide(World& w, const Rules& rules) {
             w.touching.push_back(pair);
             blame_collision(a, ran_a, fell_a);
             blame_collision(b, ran_b, fell_b);
-            // Multiplayer: what each lost, against the other (kills and teamkills go by damage). A
-            // plane the blow sends down counts as all it had: a broken cockpit costs no hit points.
+            // Multiplayer: what each lost, against the other (kills go by damage; a teamkill by the
+            // hit that sent the plane down, #423). A plane the blow sends down counts as all it
+            // had: a broken cockpit costs no hit points.
             const auto lost = [](const Body& p, float before, bool was_falling) {
                 const bool downed = p.outcome != Outcome::Flying || p.damage.going_down;
                 const float loss = before - total_hp(p);

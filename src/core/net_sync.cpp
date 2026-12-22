@@ -611,7 +611,8 @@ Snapshot make_snapshot(const World& w, int you, std::uint32_t ack, std::uint32_t
     s.seats.reserve(w.seats.size());
     for (const Seat& seat : w.seats) {
         Seat copy = seat;
-        copy.hurt_by.clear();
+        copy.last_hit = -1; // the teamkill rule's hits stay the host's (#423)
+        copy.downed_by = kNotDown;
         s.seats.push_back(std::move(copy));
     }
     s.own = w.bodies[static_cast<std::size_t>(you)];

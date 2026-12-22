@@ -487,7 +487,8 @@ TEST_CASE("A bot's teamkill is counted, but no points move to or from a bot") {
         w.seats[0].score.points = 400;
         w.seats[0].score.chain = 3;
         w.seats[2].score.chain = 2;
-        w.seats[0].hurt_by = {{1, 40.0f}};
+        w.seats[0].last_hit = 1; // the bot's hit sent it down
+        w.bodies[0].damage.going_down = true;
         w.bodies[0].outcome = Outcome::ShotDown;
         std::vector<InputCommand> cmds(3);
         step(w, cmds, r);
@@ -501,7 +502,8 @@ TEST_CASE("A bot's teamkill is counted, but no points move to or from a bot") {
         v.seats[1].bot = true;
         v.match.rules.penalty = p;
         v.seats[0].score.points = 300;
-        v.seats[1].hurt_by = {{0, 40.0f}};
+        v.seats[1].last_hit = 0;
+        v.bodies[1].damage.going_down = true;
         v.bodies[1].outcome = Outcome::ShotDown;
         step(v, cmds, r);
         CHECK(v.seats[0].teamkills == 1);
