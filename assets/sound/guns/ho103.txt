@@ -1,5 +1,5 @@
 gun 1
-# The 12.7 mm Ho-103 (design/sound_guns.md, Japan's guns; no plane here carries it yet): the
+# The 12.7 mm Ho-103 (design/sound_guns.md, Japan's guns): the
 # Japanese Army's heavy machine gun, a Browning made smaller and faster for a shorter round, 900
 # rounds a minute in the wings of the Ki-44 and Ki-61, 675 (est.) through the propeller. The .50's
 # chug at a quicker beat, lighter and higher.

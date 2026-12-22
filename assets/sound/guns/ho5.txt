@@ -1,5 +1,5 @@
 gun 1
-# The 20 mm Ho-5 (design/sound_guns.md, Japan's guns; no plane here carries it yet): the Japanese
+# The 20 mm Ho-5 (design/sound_guns.md, Japan's guns): the Japanese
 # Army's Browning grown to 20 mm, 750 rounds a minute in the Ki-84's wings, 560 (est.) through the
 # propeller. A light shell at a quick beat: a fast, hard hammering, nearer a heavy machine gun than
 # a Hispano.

@@ -15,6 +15,7 @@
 #include "core/hitbox.hpp"
 #include "core/iso.hpp"
 #include "core/score.hpp"
+#include "core/upgrades.hpp"
 #include "core/waves.hpp"
 #include "core/world.hpp"
 
@@ -1117,5 +1118,33 @@ TEST_CASE("Japan's fighters name their real guns, and which fire through the pro
             CHECK(t.guns[g].type == row.guns[g].first);
             CHECK(t.guns[g].synced == row.guns[g].second);
         }
+    }
+    // And their gun upgrades: the entry each fit changes.
+    struct Fit {
+        PlaneId plane;
+        int step;
+        std::size_t gun;
+        GunType type;
+        bool synced;
+    };
+    for (const Fit& f : {Fit{PlaneId::A2N3, 1, 2, GunType::Vickers303, false},
+                         Fit{PlaneId::Ki10, 1, 2, GunType::Type89, false},
+                         Fit{PlaneId::A5M4, 2, 0, GunType::MgFf, false},
+                         Fit{PlaneId::Ki27b, 1, 0, GunType::Ho103, true},
+                         Fit{PlaneId::Ki43, 2, 0, GunType::Ho5, true},
+                         Fit{PlaneId::Ki45, 1, 0, GunType::Ho5, false},
+                         Fit{PlaneId::Ki45, 1, 2, GunType::Ho3, false},
+                         Fit{PlaneId::Ki44, 1, 2, GunType::Ho103, true},
+                         Fit{PlaneId::Ki61, 1, 0, GunType::Mg151_20, false},
+                         Fit{PlaneId::A6M5, 2, 2, GunType::Type3_13, true},
+                         Fit{PlaneId::A6M5, 3, 2, GunType::Type3_13, false},
+                         Fit{PlaneId::Ki84, 1, 2, GunType::Ho5, true},
+                         Fit{PlaneId::N1K2, 1, 0, GunType::Type99_2, false},
+                         Fit{PlaneId::N1K2, 1, 2, GunType::Type3_13, true}}) {
+        const PlaneType t = fitted_type(f.plane, outfit_with(FitPart::Guns, f.step));
+        CAPTURE(std::string(t.id));
+        CAPTURE(f.step);
+        CHECK(t.guns[f.gun].type == f.type);
+        CHECK(t.guns[f.gun].synced == f.synced);
     }
 }

@@ -771,3 +771,4 @@ Switched on, 2026-12-22 (the owner's confirmation pending):
 11. ~~Lower health for the lightly built planes~~ **Settled:** the owner agreed, 2026-12-22 (Health, above).
 12. **Germany and Japan as an Allied pilot's enemies,** at random by default, in old saves too?
 13. **The flak guns and the bomb** above.
+14. **The sounds, by ear:** the five engine families and the six new guns. Nobody has approved them yet.

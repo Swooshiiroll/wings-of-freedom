@@ -9,7 +9,7 @@
 
 ## At a glance
 
-- **22 real gun types** in the game, from the Vickers .303 to the M61A2, each at the rate its
+- **28 real gun types** in the game (22, and Japan's six), from the Vickers .303 to the M61A2, each at the rate its
   data gives (Guns in the game).
 - **A small gun model**, not recipes. Each gun type has a spec file of real figures: muzzle
   energy, action, cycle and weight. At load, the spec builds a few shot tables, the way the
@@ -1370,7 +1370,7 @@ step 0.
 ### The six new types
 
 They make 28 gun types in all. *Game* is the rate `design/japan.md` gives one gun. The rates
-through the propeller are estimates.
+marked est. are the ones through the propeller.
 
 | Id | Gun | Calibre | Game rate | Velocity | Projectile | Weight | Action | Sources |
 |---|---|---|---|---|---|---|---|---|
@@ -1406,7 +1406,7 @@ within about a tenth, at the same game rate.
 
 The Type 89 isn't shared: its longer round gives a tenth more energy than the .303.
 
-### Who will carry which
+### Who carries which
 
 (S) is through the propeller.
 
@@ -1421,14 +1421,15 @@ The Type 89 isn't shared: its longer round gives a tenth more energy than the .3
 | Ki-45 | 2 × `ho103` 900, `ho3` 400, `mg15` 1,000 dorsal | the nose pair becomes `ho5` 750 |
 | Ki-44 | 2 wing `ho103` 900, 2 × `type89` 850 (S) | the nose pair becomes `ho103` 675 (S) |
 | Ki-61 | 2 wing `ho103` 900, 2 × `ho103` 675 (S) | the wing pair becomes `mg151-20` 700 |
-| A6M5 | 2 wing `type99-2` 480, 2 × `vickers-303` 850 (S) | `type99-2` at 500; then + 2 wing `type3-13` 800, no 7.7 mm |
+| A6M5 | 2 wing `type99-2` 480, 2 × `vickers-303` 850 (S) | `type99-2` at 500; then one nose gun becomes `type3-13` 600 (S); then + 2 wing `type3-13` 800, no 7.7 mm |
 | Ki-84 | 2 wing `ho5` 750, 2 × `ho103` 675 (S) | the nose pair becomes `ho5` 560 (S) |
 | N1K2-J | 4 wing `type99-2` 500 | + 2 nose `type3-13` 600 (S) |
 
-- **Their second rates** are held to their beat by their own test (`tests/test_gun_model.cpp`),
-  since no fit's tables are built at them yet.
+- **Their second rates** are held to their beat by their own test (`tests/test_gun_model.cpp`).
 - **Memory and load:** 36 types and rates in place of 30, 8.4 MB in place of 7.1, built in 56-59 ms
-  in place of 51 on the machine that measured both. The planes' second rates will add a little.
+  in place of 51 on the machine that measured both. The planes' second
+  rates since make it 40; not measured again.
+- **Left for later:** Japan's twelve have no rows yet in Construction by part, which the hits' sounds need.
 
 ### Still unconfirmed about them
 

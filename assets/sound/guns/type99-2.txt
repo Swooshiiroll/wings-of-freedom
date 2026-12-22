@@ -1,5 +1,5 @@
 gun 1
-# The 20 mm Type 99 Mark 2 (design/sound_guns.md, Japan's guns; no plane here carries it yet): the
+# The 20 mm Type 99 Mark 2 (design/sound_guns.md, Japan's guns): the
 # Oerlikon FFL built in Japan, the later Zeros' and the N1K2-J's wing cannon, 480 rounds a minute
 # from a drum, 500 from a belt. The MG FF's slow, thudding blowback with half as much again behind
 # each shell.

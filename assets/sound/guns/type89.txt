@@ -1,5 +1,5 @@
 gun 1
-# The 7.7 mm Type 89 fixed (design/sound_guns.md, Japan's guns; no plane here carries it yet): the
+# The 7.7 mm Type 89 fixed (design/sound_guns.md, Japan's guns): the
 # Japanese Army's licence-built Vickers for its own longer 7.7 mm round, synchronised on the noses
 # of the Ki-10, Ki-27, Ki-43 and Ki-44 at 850 rounds a minute. The Vickers .303's steady rattle, its
 # report a touch heavier.

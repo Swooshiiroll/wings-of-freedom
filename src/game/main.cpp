@@ -117,7 +117,7 @@
 //                     preview) and NAME.png (waveform and spectrum), with numbers.txt (length,
 //                     peak, RMS, pitch for each) and exit; needs no window and plays nothing. It
 //                     also renders the engine model's specs (model-*.wav) and the gun model's
-//                     22 guns and every fighter's fit at every GUNS step, ARCADE and SIMULATION
+//                     28 guns and every fighter's fit at every GUNS step, ARCADE and SIMULATION
 //                     (gun-*.wav, #408), with their measures and guards
 //     --ref-sheet DIR developer tool: picture every *.wav in DIR (48 kHz mono 16-bit, a real
 //                     recording to match a recipe against) as NAME.png like the sound sheet's,
@@ -1325,7 +1325,7 @@ int save_sound_sheet(const char* dir) {
     if (game::save_engine_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
-    // The gun model's renders (#408): the 22 guns and every fighter's fits.
+    // The gun model's renders (#408): the 28 guns and every fighter's fits.
     if (game::save_gun_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }

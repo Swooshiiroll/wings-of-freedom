@@ -1,5 +1,5 @@
 gun 1
-# The 20 mm Ho-3 (design/sound_guns.md, Japan's guns; no plane here carries it yet): an anti-tank
+# The 20 mm Ho-3 (design/sound_guns.md, Japan's guns): an anti-tank
 # rifle made automatic, one under the Ki-45's belly, 400 rounds a minute from its drums. Nearly a
 # Hispano's punch at three fifths of its beat: a big, deep, unhurried boom.
 name HO-3 20 MM

@@ -1,5 +1,5 @@
 gun 1
-# The 13.2 mm Type 3 (design/sound_guns.md, Japan's guns; no plane here carries it yet): the
+# The 13.2 mm Type 3 (design/sound_guns.md, Japan's guns): the
 # Japanese Navy's .50 Browning in the 13.2 mm Hotchkiss calibre, 800 rounds a minute in the A6M5c's
 # wings, 600 (est.) through the N1K3-J's propeller. Its figures are nearly the .50's, so it sounds
 # nearly the same: a pounding chug.

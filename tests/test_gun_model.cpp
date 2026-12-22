@@ -388,9 +388,9 @@ TEST_CASE("The guards (design/sound_guns.md, Validation) on every shipped gun: i
 
 TEST_CASE("Japan's guns (design/sound_guns.md, Japan's guns): each on its beat at every rate their "
           "fighters fire them at, wing, nose, drum and belt, each shot sounded once") {
-    // The rates design/japan.md gives (its planes aren't in the game yet, so no fit's tables are
-    // built at them): the guard above holds only each gun's sheet rate. The Ho-103's, Ho-5's and
-    // Type 3's second is through the propeller (est.), the Type 99 Mark 2's belt-fed.
+    // The rates design/japan.md gives: the guard above holds only each gun's sheet rate. The
+    // Ho-103's, Ho-5's and Type 3's second is through the propeller (est.), the Type 99 Mark 2's
+    // belt-fed.
     struct Fired {
         const char* id;
         std::int32_t rpm;
