@@ -459,7 +459,264 @@ TEST_CASE("The Ki-27b's hit shapes follow its model") {
 
 // ==== Mitsubishi A6M2 Zero (`a6m2`) ====
 
-// PLACEHOLDER
+namespace a6m2_test {
+
+constexpr Rgb8 kOliveGrey{144, 136, 111};
+constexpr Rgb8 kCowlBlack{65, 65, 64};
+constexpr Rgb8 kDarkMetal{44, 44, 42};
+
+// How far the corners of the blocks `wanted` picks reach along each axis.
+struct Extent {
+    Vec3 lo{1000.0f, 1000.0f, 1000.0f};
+    Vec3 hi{-1000.0f, -1000.0f, -1000.0f};
+    int blocks = 0;
+};
+
+template <typename Wanted> Extent extent_of(const std::vector<Block>& m, Wanted wanted) {
+    Extent e;
+    for (const Block& b : m) {
+        if (!wanted(b)) {
+            continue;
+        }
+        ++e.blocks;
+        for (const Vec3& c : b.corners) {
+            e.lo = {std::min(e.lo.x, c.x), std::min(e.lo.y, c.y), std::min(e.lo.z, c.z)};
+            e.hi = {std::max(e.hi.x, c.x), std::max(e.hi.y, c.y), std::max(e.hi.z, c.z)};
+        }
+    }
+    return e;
+}
+
+bool wing(const Block& b) {
+    return b.part == Part::LeftWing || b.part == Part::RightWing;
+}
+
+// The wing's chord `out` u from the middle, on the right.
+float chord_at(const std::vector<Block>& m, float out) {
+    for (const Block& b : m) {
+        if (b.part != Part::RightWing || b.detail) {
+            continue;
+        }
+        const Extent e = extent_of({b}, [](const Block&) { return true; });
+        if (out < e.lo.x || out > e.hi.x) {
+            continue;
+        }
+        const float t = (out - e.lo.x) / (e.hi.x - e.lo.x);
+        std::array<float, 2> lo{1000.0f, 1000.0f};
+        std::array<float, 2> hi{-1000.0f, -1000.0f};
+        for (const Vec3& c : b.corners) {
+            const std::size_t end = std::abs(c.x - e.lo.x) < std::abs(c.x - e.hi.x) ? 0 : 1;
+            lo[end] = std::min(lo[end], c.y);
+            hi[end] = std::max(hi[end], c.y);
+        }
+        return (hi[0] - lo[0]) * (1.0f - t) + (hi[1] - lo[1]) * t;
+    }
+    return 0.0f;
+}
+
+} // namespace a6m2_test
+
+TEST_CASE("The A6M2 is its real size, with the Model 21's 12 m wing and long rounded tips") {
+    using namespace a6m2_test;
+    // design/planes/a6m2.md: 12.0 m (39 ft 4 in) across and 9.06 m (29 ft 9 in) long, 22.44 m2 of
+    // wing, at 1.3 ft per u; 6.1 u from the oil cooler to the fin top with the gear up.
+    const std::vector<Block> m = airframe_model(ModelId::A6M2);
+    const Extent all = extent_of(m, [](const Block&) { return true; });
+    CHECK((all.hi.x - all.lo.x) * 1.3f == doctest::Approx(39.37f).epsilon(0.01));
+    CHECK((all.hi.y - all.lo.y) * 1.3f == doctest::Approx(29.72f).epsilon(0.01));
+    CHECK(all.hi.z - all.lo.z == doctest::Approx(6.1f).epsilon(0.02));
+    CHECK(model_cells(ModelId::A6M2) == 2); // the tips' corners reach past one cell's circle
+    // The wing's area, through the body too: the straight panels' chords, then the tips'.
+    float half = 1.2f * chord_at(m, 1.21f);
+    for (float x = 1.21f; x < 15.13f; x += 0.01f) {
+        half += 0.01f * chord_at(m, x);
+    }
+    CHECK(2.0f * half * 0.39624f * 0.39624f == doctest::Approx(22.44f).epsilon(0.02));
+    // Straight-tapered to x 13, then rounded over the last 2.1 u (0.85 m) in three steps.
+    CHECK(chord_at(m, 13.0f) == doctest::Approx(3.55f).epsilon(0.02));
+    CHECK(chord_at(m, 14.1f) == doctest::Approx(2.8f).epsilon(0.02));
+    CHECK(chord_at(m, 14.8f) == doctest::Approx(1.81f).epsilon(0.02));
+    CHECK(chord_at(m, 15.13f) < 0.8f);
+    // Its dihedral: the tip rises well above the root's top.
+    const Extent root = extent_of(m, [](const Block& b) {
+        const Extent e = extent_of({b}, wing);
+        return e.blocks == 1 && !b.detail && std::max(e.hi.x, -e.lo.x) < 7.1f;
+    });
+    const Extent tip = extent_of(m, [](const Block& b) {
+        const Extent e = extent_of({b}, wing);
+        return e.blocks == 1 && !b.detail && std::max(e.hi.x, -e.lo.x) > 15.0f;
+    });
+    CHECK(root.blocks == 2);
+    CHECK(tip.blocks == 2);
+    CHECK(tip.hi.z > root.hi.z + 0.4f);
+    CHECK(tip.lo.z > root.lo.z + 1.5f);
+    CHECK(root.lo.z == doctest::Approx(-1.42f)); // a low wing
+}
+
+TEST_CASE("The A6M2's one-piece black cowling, its two exhaust pipes and its closed tail") {
+    using namespace a6m2_test;
+    const std::vector<Block> m = airframe_model(ModelId::A6M2);
+    // The black is the cowling and nothing else: one closed drum from the firewall to the lip, with
+    // no ring of stubs or gap in it (the A6M5's has them).
+    const auto black = [](const Block& b) { return b.colour == kCowlBlack; };
+    const Extent cowl = extent_of(m, black);
+    CHECK(cowl.blocks == 6); // two lengths, each its middle band and two chamfers
+    CHECK(cowl.lo.y == doctest::Approx(7.78f));
+    CHECK(cowl.hi.y == doctest::Approx(10.1f));
+    CHECK(cowl.hi.x == doctest::Approx(1.46f));
+    std::vector<std::array<float, 2>> lengths;
+    for (const Block& b : m) {
+        if (black(b)) {
+            CHECK(b.part == Part::Engine);
+        }
+        if (black(b) && !b.detail) {
+            const Extent e = extent_of({b}, black);
+            lengths.push_back({e.lo.y, e.hi.y});
+        }
+    }
+    REQUIRE(lengths.size() == 2u);
+    CHECK(lengths[0][1] == doctest::Approx(lengths[1][0])); // end to end
+    // One exhaust pipe a side, low at the cowling's back, and no engine hits behind the cowling.
+    int left = 0;
+    int right = 0;
+    for (const Block& b : m) {
+        const Extent e = extent_of({b}, [](const Block&) { return true; });
+        if (b.colour == kDarkMetal && b.part == Part::Fuselage && e.hi.z < 0.0f) {
+            (e.lo.x > 0.0f ? right : left) += 1;
+            CHECK(b.detail);
+            CHECK(e.lo.y < 7.78f); // out behind the cowling
+            CHECK(e.hi.y > 7.78f);
+            CHECK(e.hi.z < -1.0f);
+        }
+        if (b.part == Part::Engine) {
+            CHECK(e.lo.y >= 7.77f);
+        }
+    }
+    CHECK(left == 1);
+    CHECK(right == 1);
+    // They stand clear of the round belly behind the cowling, so they show from either side.
+    std::vector<Block> bare = m;
+    std::erase_if(bare, [](const Block& b) {
+        return b.colour == kDarkMetal && b.part == Part::Fuselage && b.corners[0].z < 0.0f;
+    });
+    CHECK(bare.size() + 2 == m.size());
+    for (const float out : {-1.15f, 1.15f}) {
+        const Vec3 edge{out, 7.6f, -1.35f};
+        for (const Block& b : bare) {
+            const Extent e = extent_of({b}, [](const Block&) { return true; });
+            if (edge.y < e.lo.y || edge.y > e.hi.y || edge.z < e.lo.z || edge.z > e.hi.z) {
+                continue;
+            }
+            // How wide this block is at the pipe's height, by its sloping side.
+            float low = 0.0f;
+            float high = 0.0f;
+            for (const Vec3& c : b.corners) {
+                float& at = c.z < (e.lo.z + e.hi.z) * 0.5f ? low : high;
+                at = std::max(at, std::abs(c.x));
+            }
+            const float share = (edge.z - e.lo.z) / (e.hi.z - e.lo.z);
+            CHECK(low + (high - low) * share < std::abs(out));
+        }
+    }
+    // The rudder's base closes the notch between it and the tail cone: something of the fin's
+    // thickness stands at y -10.6 all the way from the cone to the rudder.
+    for (const float z : {-0.05f, 0.2f, 0.5f, 0.74f}) {
+        CAPTURE(z);
+        bool solid = false;
+        for (const Block& b : m) {
+            if (b.part != Part::Tail || b.detail || std::abs(b.corners[0].x) > 0.21f) {
+                continue;
+            }
+            // The profile's four corners in the side view, and whether (-10.6, z) is inside them.
+            int over = 0;
+            int under = 0;
+            for (std::size_t i = 0; i < 4; ++i) {
+                const Vec3 p = b.corners[i];
+                const Vec3 q = b.corners[(i + 1) % 4];
+                const float turn = (q.y - p.y) * (z - p.z) - (q.z - p.z) * (-10.6f - p.y);
+                over += turn >= 0.0f ? 1 : 0;
+                under += turn <= 0.0f ? 1 : 0;
+            }
+            solid = solid || over == 4 || under == 4;
+        }
+        CHECK(solid);
+    }
+}
+
+TEST_CASE("The A6M2 is olive-grey all over, the same on both sides, and hits follow it") {
+    using namespace a6m2_test;
+    const std::vector<Block> m = airframe_model(ModelId::A6M2);
+    for (const Block& b : m) {
+        const bool other = b.colour == kCowlBlack || b.spinner || b.colour == kDarkMetal ||
+                           b.part == Part::Cockpit;
+        CHECK((other || b.colour == kOliveGrey)); // no second colour, no band, no yellow
+    }
+    // Every block has its mirror image, of the same colour, on the other side.
+    for (const Block& b : m) {
+        const Extent e = extent_of({b}, [](const Block&) { return true; });
+        const bool matched = std::any_of(m.begin(), m.end(), [&](const Block& o) {
+            const Extent f = extent_of({o}, [](const Block&) { return true; });
+            return o.colour == b.colour && o.detail == b.detail &&
+                   std::abs(f.lo.x + e.hi.x) < 0.001f && std::abs(f.hi.x + e.lo.x) < 0.001f &&
+                   std::abs(f.lo.y - e.lo.y) < 0.001f && std::abs(f.hi.y - e.hi.y) < 0.001f &&
+                   std::abs(f.lo.z - e.lo.z) < 0.001f && std::abs(f.hi.z - e.hi.z) < 0.001f;
+        });
+        CHECK(matched);
+    }
+    const WingShape& wings = wing_shape(ModelId::A6M2);
+    CHECK(wings.span == doctest::Approx(15.14f));
+    CHECK(wings.back == doctest::Approx(0.68f));
+    CHECK(wings.front == doctest::Approx(7.12f));
+    CHECK(wings.engine_out == doctest::Approx(0.0f)); // one engine, in the nose
+    const BodyShape& body = body_shape(ModelId::A6M2);
+    CHECK(body.nose == doctest::Approx(11.43f));  // the spinner's tip
+    CHECK(body.rear == doctest::Approx(-11.42f)); // the tail cone's point
+    REQUIRE_FALSE(body.engine.empty());
+    REQUIRE_FALSE(body.cockpit.empty());
+    // The guns sit where its row puts them: the troughs on the cowling, the ports on the wing.
+    const PlaneType& type = plane_type(PlaneId::A6M2);
+    REQUIRE(type.gun_count == 4);
+    for (int i = 0; i < type.gun_count; ++i) {
+        const float side = type.guns[static_cast<std::size_t>(i)].side_u;
+        CAPTURE(side);
+        CHECK(std::any_of(m.begin(), m.end(), [&](const Block& b) {
+            const Extent e = extent_of({b}, [](const Block&) { return true; });
+            return b.colour == kDarkMetal && b.detail && side > e.lo.x && side < e.hi.x &&
+                   e.hi.x - e.lo.x < 0.3f && (std::abs(side) > 1.0f ? wing(b) : e.lo.z > 1.0f);
+        }));
+    }
+}
+
+TEST_CASE("The A6M2's hinomaru: six plain red discs, 0.90 m on the wings and 0.75 m on the body") {
+    using namespace a6m2_test;
+    const insignia::InsigniaSet set = insignia::plain_insignia(ModelId::A6M2);
+    REQUIRE(set.size() == 3u); // each on both sides, none on the tail
+    int tops = 0;
+    int unders = 0;
+    for (const insignia::Insignia& i : set) {
+        CHECK(i.sides == insignia::Sides::Both);
+        float half = 0.0f;
+        for (const insignia::Piece& p : i.mark.pieces) {
+            CHECK(p.colour == insignia::kJpRed); // no white border before mid-1942
+            for (const insignia::Point& q : p.outline) {
+                half = std::max(half, std::hypot(q.a, q.b));
+            }
+        }
+        const bool on_body = i.on == insignia::Surface::Side;
+        CHECK(2.0f * half * 0.39624f == doctest::Approx(on_body ? 0.75f : 0.90f).epsilon(0.05));
+        tops += i.on == insignia::Surface::WingTop ? 1 : 0;
+        unders += i.on == insignia::Surface::WingUnder ? 1 : 0;
+        if (on_body) {
+            CHECK(i.at.y + half < 0.1f); // just behind the fuselage's joint
+        } else {
+            CHECK(i.at.x + half < 13.5f); // inboard of the fold
+        }
+    }
+    CHECK(tops == 1);
+    CHECK(unders == 1);
+    std::vector<Block> m = airframe_model(ModelId::A6M2);
+    CHECK(insignia::lay(m, set) == 0); // every one found its surface
+}
 
 // ==== end of a6m2 ====
 

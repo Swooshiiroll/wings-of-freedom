@@ -1494,9 +1494,10 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      32900.0f},
-    // Mitsubishi A6M2 Model 21, Japanese Navy carrier fighter, 1940 (design/planes/a6m2.md): two 20
-    // mm
-    // Type 99 Mark 1 in the wings, two synchronised 7.7 mm Type 97.
+    // Mitsubishi A6M2 Model 21, Japanese Navy carrier fighter, late 1940 (design/planes/a6m2.md):
+    // two 20 mm Type 99 Mark 1 in the wings with a 60-round drum each, two synchronised 7.7 mm
+    // Type 97 on the cowling. The Navy's top speed; a captured one's stall (flaps down) and
+    // ceiling; the climb and the turn are est.
     {"a6m2",
      "Mitsubishi A6M2 Zero",
      Nation::Japan,

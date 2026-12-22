@@ -1185,7 +1185,12 @@ InsigniaSet jp_plain(ModelId id) {
     }
     // ---- Mitsubishi A6M2 Zero ----
     case ModelId::A6M2: {
-        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
+        // 1940-42, Mitsubishi-built: plain discs, 0.90 m on the wings (their place est.) and 0.75 m
+        // on the fuselage, just behind its joint.
+        InsigniaSet s;
+        s.push_back(put(hinomaru(2.27f), Surface::WingTop, Sides::Both, 11.4f, 4.4f, 0.25f));
+        s.push_back(put(hinomaru(2.27f), Surface::WingUnder, Sides::Both, 11.4f, 4.4f, -0.2f));
+        s.push_back(put(hinomaru(1.89f), Surface::Side, Sides::Both, 1.22f, -0.9f, 0.0f));
         return s;
     }
     // ---- Nakajima Ki-43-I ----
