@@ -659,9 +659,176 @@ std::vector<Block> ki44_model() {
 
 // ==== Kawasaki Ki-45 KAI (`ki45`) ====
 
-// PLACEHOLDER: the A2N3 stands in until this plane's own model is built.
+namespace {
+
+// A stretch of the Ki-45's oval body from section a at y0 to b at y1: a keel narrowing to its
+// underside, a straight waist (the structure, so the damage wireframe sees one block) and shoulders
+// leaning in to its top. The shares are the traced front view's.
+void ki45_body(std::vector<Block>& m, float y0, Section a, float y1, Section b, Part part) {
+    constexpr float kKeel = 0.27f; // the keel's and shoulders' shares of the height
+    constexpr float kShoulder = 0.76f;
+    constexpr float kUnder = 0.45f; // the underside's and top's shares of the width
+    constexpr float kTop = 0.8f;
+    m.push_back(taper_y(y0, a.half, up(a, kKeel), up(a, kShoulder), y1, b.half, up(b, kKeel),
+                        up(b, kShoulder), kJpArmyGreyGreen, part));
+    m.push_back(
+        paint(bevel(y0, a.half * kUnder, a.half, a.bottom, up(a, kKeel), y1, b.half * kUnder,
+                    b.half, b.bottom, up(b, kKeel), kJpArmyGreyGreen, part)));
+    m.push_back(paint(bevel(y0, a.half, a.half * kTop, up(a, kShoulder), a.top, y1, b.half,
+                            b.half * kTop, up(b, kShoulder), b.top, kJpArmyGreyGreen, part)));
+}
+
+// A round piece of the Ki-45's engine on `side` (round_nose, for an engine out on a wing).
+void ki45_round(std::vector<Block>& m, float side, float at, float y0, float r0, float y1, float r1,
+                float z, Rgb8 colour, bool detail) {
+    std::vector<Block> ring;
+    round_nose(ring, y0, r0, y1, r1, z, colour);
+    for (Block b : ring) {
+        b.part = engine_of(side);
+        b.detail = b.detail || detail;
+        m.push_back(moved(b, at));
+    }
+}
+
+} // namespace
+
+// The Kawasaki Ki-45 KAI Ko Toryu (design/planes/ki45.md), the Army's twin-engined fighter of 1942,
+// from its reference drawing at 1.3 ft per u: a long slim oval body with two 12.7 mm guns on top of
+// its round nose and the belly cannon's slot low to starboard, one long canopy, glass over the
+// pilot and the gunner and painted between them, open at the back over the gunner's 7.92 mm; the
+// tapered wing with rounded tips rising 5.3 degrees; two round-cowled Ha-102s far ahead of it,
+// their nacelles running under it with the gear up; a tall rounded fin and a tapered tailplane. The
+// factory finish, the Army's grey-green all over (#289), with dark brown spinners; its insignia,
+// discs on the wings only, is laid on by core/insignia. 37.9 u across, 26.8 u long, 7.8 u from the
+// oil coolers to the fin top.
 std::vector<Block> ki45_model() {
-    return a2n3_model();
+    std::vector<Block> m;
+    constexpr Rgb8 kBody = kJpArmyGreyGreen;
+    // The body from the nose tip (the landing light in it) to the tail cone.
+    constexpr Section kTip{0.28f, -0.3f, 0.35f};
+    constexpr Section kNose{0.55f, -0.68f, 0.92f};
+    constexpr Section kFore{0.91f, -1.17f, 1.43f};
+    constexpr Section kWindscreen{1.14f, -1.45f, 1.63f};
+    constexpr Section kMiddle{1.23f, -1.7f, 1.45f};
+    constexpr Section kRear{1.22f, -1.66f, 1.46f};
+    constexpr Section kAft{0.97f, -1.18f, 1.44f};
+    constexpr Section kCone{0.55f, -0.34f, 1.4f};
+    constexpr Section kEnd{0.12f, 0.3f, 1.0f};
+    m.push_back(section_taper(12.65f, kNose, 13.37f, kTip, kBody, Part::Fuselage));
+    ki45_body(m, 11.1f, kFore, 12.65f, kNose, Part::Fuselage);
+    ki45_body(m, 9.0f, kWindscreen, 11.1f, kFore, Part::Fuselage);
+    ki45_body(m, -0.5f, kMiddle, 9.0f, kMiddle, Part::Fuselage);
+    ki45_body(m, -5.0f, kAft, -0.5f, kRear, Part::Fuselage);
+    ki45_body(m, -10.0f, kCone, -5.0f, kAft, Part::Tail);
+    m.push_back(section_taper(-13.37f, kEnd, -10.0f, kCone, kBody, Part::Tail));
+    m.push_back(paint(box(-0.2f, 0.2f, 13.3f, 13.42f, -0.2f, 0.2f, kGlass, Part::Fuselage)));
+    // The canopy: the windscreen and the pilot's glass, the painted spine with two small windows a
+    // side, the gunner's glass and the hood over him, open behind.
+    m.push_back(bevel(9.0f, 0.95f, 0.5f, 1.45f, 2.42f, 10.1f, 0.5f, 0.45f, 1.45f, 1.63f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(7.2f, 0.98f, 0.5f, 1.45f, 2.42f, 9.0f, 0.98f, 0.5f, 1.45f, 2.42f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(2.96f, 0.98f, 0.5f, 1.45f, 2.42f, 7.2f, 0.98f, 0.5f, 1.45f, 2.42f, kBody,
+                      Part::Fuselage));
+    for (const float window : {3.1f, 6.3f}) {
+        m.push_back(paint(bevel(window, 0.92f, 0.65f, 1.65f, 2.2f, window + 0.5f, 0.92f, 0.65f,
+                                1.65f, 2.2f, kGlass, Part::Fuselage)));
+    }
+    m.push_back(bevel(1.58f, 0.98f, 0.5f, 1.45f, 2.42f, 2.96f, 0.98f, 0.5f, 1.45f, 2.42f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(0.22f, 0.62f, 0.45f, 1.75f, 2.02f, 1.58f, 0.98f, 0.5f, 1.45f, 2.42f, kGlass,
+                      Part::Cockpit));
+    // The gunner's open end and his Type 98; the two Ho-103s on the nose, and the Ho-3's slot under
+    // the starboard side of the belly.
+    m.push_back(paint(box(-0.8f, 0.8f, -0.5f, 0.6f, 1.46f, 1.52f, kDark, Part::Fuselage)));
+    m.push_back(paint(box(-0.08f, 0.08f, -1.4f, 1.3f, 1.54f, 1.7f, kDark, Part::Fuselage)));
+    for (const float side : {-1.0f, 1.0f}) {
+        m.push_back(
+            paint(side_box(side, 0.28f, 0.44f, 12.2f, 13.1f, 0.71f, 0.87f, kDark, Part::Fuselage)));
+    }
+    m.push_back(paint(box(0.27f, 0.63f, 4.5f, 8.5f, -1.8f, -1.62f, kDark, Part::Fuselage)));
+    // The fin and its rounded tip, and the rudder in two steps down to the tail light.
+    for (const Profile& yz :
+         {Profile{{{-11.25f, 1.2f}, {-8.35f, 1.4f}, {-10.15f, 4.85f}, {-11.15f, 4.85f}}},
+          Profile{{{-12.35f, 4.85f}, {-10.15f, 4.85f}, {-10.85f, 5.27f}, {-11.85f, 5.27f}}},
+          Profile{{{-12.95f, 3.1f}, {-11.2f, 3.1f}, {-11.15f, 4.85f}, {-12.35f, 4.85f}}},
+          Profile{{{-13.15f, 1.0f}, {-11.27f, 1.0f}, {-11.2f, 3.1f}, {-12.95f, 3.1f}}}}) {
+        m.push_back(profile(0.2f, yz, kBody, Part::Tail));
+    }
+    // The wing's stations from inside the body to its rounded tip, about its real thickness, and
+    // the tailplane's.
+    constexpr std::array<WingStation, 8> kWing{{{1.0f, 0.71f, 8.27f, -1.06f, 0.05f},
+                                                {5.02f, 1.57f, 8.05f, -0.61f, 0.33f},
+                                                {9.0f, 2.4f, 7.84f, -0.12f, 0.58f},
+                                                {12.2f, 3.13f, 7.64f, 0.2f, 0.85f},
+                                                {15.4f, 3.86f, 7.44f, 0.58f, 1.08f},
+                                                {17.5f, 4.46f, 7.26f, 0.8f, 1.25f},
+                                                {18.5f, 5.2f, 7.02f, 0.91f, 1.31f},
+                                                {18.95f, 5.85f, 6.5f, 1.0f, 1.3f}}};
+    constexpr std::array<WingStation, 5> kTailplane{{{0.15f, -12.46f, -8.6f, 0.85f, 1.25f},
+                                                     {3.05f, -12.4f, -9.3f, 0.85f, 1.25f},
+                                                     {5.2f, -12.2f, -10.06f, 0.85f, 1.25f},
+                                                     {6.1f, -11.95f, -10.6f, 0.85f, 1.25f},
+                                                     {6.57f, -11.5f, -11.05f, 0.85f, 1.25f}}};
+    constexpr float kThrust = -0.7f;
+    for (const float side : {-1.0f, 1.0f}) {
+        const Part engine = engine_of(side);
+        for (std::size_t i = 0; i + 1 < kWing.size(); ++i) {
+            m.push_back(plain_panel(side, kWing[i], kWing[i + 1], kBody, wing_part(side)));
+        }
+        for (std::size_t i = 0; i + 1 < kTailplane.size(); ++i) {
+            m.push_back(plain_panel(side, kTailplane[i], kTailplane[i + 1], kBody, Part::Tail));
+        }
+        // The fillet behind the wing's root.
+        m.push_back(plan_block(side,
+                               {{{1.0f, -0.45f, -0.6f, -0.2f},
+                                 {1.2f, -0.45f, -0.6f, -0.2f},
+                                 {2.0f, 0.95f, -0.6f, -0.2f},
+                                 {1.0f, 0.95f, -0.6f, -0.2f}}},
+                               kBody, Part::Fuselage));
+        // The Ha-102: its spinner, fuller toward its back (the painted sleeve; one block is the
+        // spinner, so the damage diagram draws it and a crash puts the propeller on it), the
+        // cowling's rounded lip with the engine's dark face in it, the cowling, the exhausts and
+        // the oil cooler under it.
+        const float at = side * 5.02f;
+        m.push_back(moved(taper_y(10.87f, 0.57f, kThrust - 0.57f, kThrust + 0.57f, 12.42f, 0.12f,
+                                  kThrust - 0.12f, kThrust + 0.12f, kSpinnerColour, engine),
+                          at));
+        m.push_back(
+            moved(paint(taper_y(10.87f, 0.58f, kThrust - 0.58f, kThrust + 0.58f, 11.85f, 0.37f,
+                                kThrust - 0.37f, kThrust + 0.37f, kJpPropBrown, engine)),
+                  at));
+        ki45_round(m, side, at, 10.9f, 0.88f, 11.0f, 0.88f, kThrust, kEngineFace, true);
+        ki45_round(m, side, at, 10.3f, 1.38f, 10.94f, 0.95f, kThrust, kBody, false);
+        ki45_round(m, side, at, 8.3f, 1.45f, 10.3f, 1.45f, kThrust, kBody, false);
+        for (const float face : {-1.0f, 1.0f}) {
+            m.push_back(moved(
+                paint(side_box(face, 1.35f, 1.62f, 8.2f, 8.75f, -1.7f, -1.35f, kDark, engine)),
+                at));
+        }
+        m.push_back(moved(paint(box(-0.5f, 0.5f, 8.0f, 9.3f, -2.5f, -2.1f, kBody, engine)), at));
+        m.push_back(
+            moved(paint(box(-0.42f, 0.42f, 9.3f, 9.35f, -2.44f, -2.16f, kDark, engine)), at));
+        // The nacelle: over the wing, fading out by mid-chord, and under it, the closed gear bay
+        // running back to its tail.
+        m.push_back(moved(
+            section_taper(6.3f, {0.92f, -0.6f, 0.52f}, 8.3f, {1.38f, -0.6f, 0.7f}, kBody, engine),
+            at));
+        m.push_back(moved(
+            section_taper(3.85f, {0.3f, -0.45f, 0.3f}, 6.3f, {0.92f, -0.6f, 0.52f}, kBody, engine),
+            at));
+        m.push_back(moved(
+            section_taper(6.3f, {1.0f, -2.1f, -0.5f}, 8.3f, {1.38f, -2.12f, -0.6f}, kBody, engine),
+            at));
+        m.push_back(moved(
+            section_taper(3.83f, {0.9f, -2.08f, -0.4f}, 6.3f, {1.0f, -2.1f, -0.5f}, kBody, engine),
+            at));
+        m.push_back(moved(section_taper(1.65f, {0.35f, -0.95f, -0.42f}, 3.83f,
+                                        {0.9f, -2.08f, -0.4f}, kBody, engine),
+                          at));
+    }
+    hang_engines(m);
+    return m;
 }
 
 // ==== end of ki45 ====

@@ -1977,9 +1977,9 @@ TEST_CASE("Every plane with its engines out on its wings loses an engine with a 
         }
         CHECK(hung == out_on_wings);
     }
-    // The B-10B, He 111B-2, B-6A, Do 23G, Heyford, Blenheim I, Bf 110C, P-38F, Beaufighter I and
-    // Mosquito FB.VI.
-    CHECK(twins == 10);
+    // The B-10B, He 111B-2, B-6A, Do 23G, Heyford, Blenheim I, Bf 110C, P-38F, Beaufighter I,
+    // Mosquito FB.VI and Ki-45.
+    CHECK(twins == 11);
 }
 
 TEST_CASE("Germany's fighters of 1943-45, batch 1, carry the owner's approved figures (#247)") {

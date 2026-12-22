@@ -728,8 +728,8 @@ TEST_CASE("From a side, a fighter is hit where the round crosses it: engine, pil
 
 TEST_CASE("From a side, a twin's near engine is in the way while that wing stands") {
     const Rules r;
-    // A bomber, and the Bf 110C twin fighter (#246).
-    for (const PlaneId id : {PlaneId::He111B2, PlaneId::Bf110C}) {
+    // A bomber, the Bf 110C twin fighter (#246) and Japan's Ki-45.
+    for (const PlaneId id : {PlaneId::He111B2, PlaneId::Bf110C, PlaneId::Ki45}) {
         CAPTURE(plane_type(id).name);
         Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f);
         const BodyShape& s = body_shape(plane_type(b.type).model);

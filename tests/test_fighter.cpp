@@ -19,8 +19,8 @@ using namespace wof;
 namespace {
 constexpr int kCell = 48;
 constexpr float kOrigin = 24.0f;
-// The single-engined fighters (the twins, the Bf 110C, P-38F, Beaufighter and Mosquito, have their
-// own tests, below).
+// The single-engined fighters (the twins, the Bf 110C, P-38F, Beaufighter, Mosquito and Ki-45, have
+// their own tests, below).
 constexpr std::array<ModelId, 43> kFighterModels{
     ModelId::P26, ModelId::He51, ModelId::P12, ModelId::Ar65, ModelId::P36, ModelId::Bf109,
     ModelId::Fury, ModelId::Gauntlet, ModelId::Gladiator, ModelId::Hurricane, ModelId::Spitfire,
@@ -2825,9 +2825,10 @@ TEST_CASE("Hits on the F4U-1D and P-51D follow their models, their engine all ah
 namespace {
 // The twins with their engines out on their wings: a lost wing takes its engine with it (owner,
 // 2026-12-05). The F-22's are in its body.
-constexpr std::array<ModelId, 10> kWingEngineTwins{
-    ModelId::B6,       ModelId::Do23,  ModelId::B10, ModelId::He111,       ModelId::Heyford,
-    ModelId::Blenheim, ModelId::Bf110, ModelId::P38, ModelId::Beaufighter, ModelId::Mosquito};
+constexpr std::array<ModelId, 11> kWingEngineTwins{
+    ModelId::B6,          ModelId::Do23,     ModelId::B10,   ModelId::He111,
+    ModelId::Heyford,     ModelId::Blenheim, ModelId::Bf110, ModelId::P38,
+    ModelId::Beaufighter, ModelId::Mosquito, ModelId::Ki45};
 
 [[nodiscard]] bool wing_engines(ModelId id) noexcept {
     return std::find(kWingEngineTwins.begin(), kWingEngineTwins.end(), id) !=
@@ -3804,7 +3805,8 @@ TEST_CASE("No fighter wears an ID mark: plain in its period finish, with its rea
         }
         // Its spinners: one on each nose, two on the twins, none in the game's red any more.
         const bool twin = f.id == ModelId::P38 || f.id == ModelId::Beaufighter ||
-                          f.id == ModelId::Mosquito || f.id == ModelId::Bf110;
+                          f.id == ModelId::Mosquito || f.id == ModelId::Bf110 ||
+                          f.id == ModelId::Ki45;
         CHECK(spinners == (twin ? 2 : 1));
         for (const Block& b : airframe) {
             CHECK((!b.spinner || b.colour != kSpinnerColour));

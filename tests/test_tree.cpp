@@ -580,7 +580,8 @@ TEST_CASE("The rear gunner is a part, on the planes that carried one (#246)") {
         return fit_plane(id, o, r.flight, r.damage, r.scale, r.upgrade);
     };
     const Outfit gunner = outfit_with(FitPart::Gunner, 1);
-    // Its own part, shown only on planes that carried a rear gunner: the Bf 110C and the Ju 87D.
+    // Its own part, shown only on planes that carried a rear gunner: the Bf 110C, the Ju 87D and
+    // Japan's Ki-45.
     for (int i = 0; i < kPlaneTypes; ++i) {
         const auto id = static_cast<PlaneId>(i);
         CAPTURE(std::string(plane_type(id).id));
@@ -596,7 +597,7 @@ TEST_CASE("The rear gunner is a part, on the planes that carried one (#246)") {
     const Prices p;
     CHECK(fit_price(PlaneId::Bf110C, FitPart::Gunner, 1, p, r.weapon) == p.guns);
 
-    for (const PlaneId id : {PlaneId::Bf110C, PlaneId::Ju87D}) {
+    for (const PlaneId id : {PlaneId::Bf110C, PlaneId::Ju87D, PlaneId::Ki45}) {
         CAPTURE(std::string(plane_type(id).id));
         const PlaneType& t = plane_type(id);
         // Silent without it: its gun isn't carried, so it never fires and takes no hits.

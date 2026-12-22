@@ -922,7 +922,286 @@ TEST_CASE("The Ki-44-II's hinomaru: six plain red discs with no border, at their
 
 // ==== Kawasaki Ki-45 KAI (`ki45`) ====
 
-// PLACEHOLDER
+namespace {
+
+constexpr Rgb8 kKi45Paint{177, 196, 177}; // the Army's grey-green
+constexpr Rgb8 kKi45Spinner{79, 58, 53};  // the propellers' dark brown
+constexpr int kKi45Cell = 96;             // a double sprite cell at full size
+constexpr float kKi45Mid = kKi45Cell * 0.5f;
+
+struct Ki45Box {
+    Vec3 lo{100.0f, 100.0f, 100.0f};
+    Vec3 hi{-100.0f, -100.0f, -100.0f};
+};
+void ki45_grow(Ki45Box& e, const Block& b) {
+    for (const Vec3& c : b.corners) {
+        e.lo = {std::min(e.lo.x, c.x), std::min(e.lo.y, c.y), std::min(e.lo.z, c.z)};
+        e.hi = {std::max(e.hi.x, c.x), std::max(e.hi.y, c.y), std::max(e.hi.z, c.z)};
+    }
+}
+Ki45Box ki45_box(const Block& b) {
+    Ki45Box e;
+    ki45_grow(e, b);
+    return e;
+}
+
+// How many separate pieces a sprite's plane is in: pixels touching by a side or a corner are one.
+int ki45_pieces(const Sprite& s) {
+    std::vector<bool> seen(s.block.size(), false);
+    int pieces = 0;
+    for (int y = 0; y < s.h; ++y) {
+        for (int x = 0; x < s.w; ++x) {
+            const auto fresh = [&](int u, int v) {
+                return u >= 0 && v >= 0 && u < s.w && v < s.h && s.block_at(u, v) >= 0 &&
+                       !seen[static_cast<std::size_t>(v * s.w + u)];
+            };
+            if (!fresh(x, y)) {
+                continue;
+            }
+            ++pieces;
+            std::vector<std::array<int, 2>> todo{{x, y}};
+            seen[static_cast<std::size_t>(y * s.w + x)] = true;
+            while (!todo.empty()) {
+                const auto [u, v] = todo.back();
+                todo.pop_back();
+                for (int dv = -1; dv <= 1; ++dv) {
+                    for (int du = -1; du <= 1; ++du) {
+                        if (fresh(u + du, v + dv)) {
+                            seen[static_cast<std::size_t>((v + dv) * s.w + u + du)] = true;
+                            todo.push_back({u + du, v + dv});
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return pieces;
+}
+
+} // namespace
+
+TEST_CASE("The Ki-45 is its real size at 1.3 ft per u, and the same on both sides") {
+    // design/planes/ki45.md: 15.02 m (49 ft 3 in) across and 10.60 m (34 ft 9 in) long; 7.8 u from
+    // the oil coolers to the fin top, level with the gear up.
+    const std::vector<Block> m = airframe_model(ModelId::Ki45);
+    Ki45Box all;
+    for (const Block& b : m) {
+        ki45_grow(all, b);
+    }
+    CHECK((all.hi.x - all.lo.x) * 0.39624f == doctest::Approx(15.02f).epsilon(0.01));
+    CHECK((all.hi.y - all.lo.y) * 0.39624f == doctest::Approx(10.6f).epsilon(0.01));
+    CHECK(all.hi.z - all.lo.z == doctest::Approx(7.77f).epsilon(0.02));
+    // Every block has its mirror image, a wing's or an engine's on the other side's part, but the
+    // belly cannon's slot, which is to starboard.
+    const auto other = [](Part p) {
+        switch (p) {
+        case Part::LeftWing:
+            return Part::RightWing;
+        case Part::RightWing:
+            return Part::LeftWing;
+        case Part::Engine:
+            return Part::Engine2;
+        case Part::Engine2:
+            return Part::Engine;
+        default:
+            return p;
+        }
+    };
+    int alone = 0;
+    for (const Block& b : m) {
+        const Ki45Box e = ki45_box(b);
+        const bool mirrored = std::any_of(m.begin(), m.end(), [&](const Block& o) {
+            const Ki45Box f = ki45_box(o);
+            const auto near = [](float p, float q) { return std::abs(p - q) < 0.001f; };
+            return o.part == other(b.part) && o.colour == b.colour && o.spinner == b.spinner &&
+                   near(f.lo.x, -e.hi.x) && near(f.hi.x, -e.lo.x) && near(f.lo.y, e.lo.y) &&
+                   near(f.hi.y, e.hi.y) && near(f.lo.z, e.lo.z) && near(f.hi.z, e.hi.z);
+        });
+        if (!mirrored) {
+            ++alone;
+            CHECK(b.detail);
+            CHECK(e.lo.x > 0.0f);
+            CHECK(e.hi.x < 1.0f);
+            CHECK(e.hi.z < -1.5f);
+        }
+    }
+    CHECK(alone == 1);
+}
+
+TEST_CASE("The Ki-45 takes double cells, fits them at every size, and never breaks up edge-on") {
+    REQUIRE(model_cells(ModelId::Ki45) == 2);
+    for (const int step : {2, 4, 8, 12}) {
+        CAPTURE(step);
+        const int cell = 12 * step;
+        const float scale = static_cast<float>(step) / 8.0f;
+        const std::vector<Block> m = scaled_model(plane_model(ModelId::Ki45), scale);
+        const auto mid = static_cast<float>(cell);
+        for (int h = 0; h < 32; h += 3) {
+            for (int p = -40; p <= 40; p += 40) {
+                for (const float bank : {-30.0f, 0.0f, 30.0f}) {
+                    const Sprite s = render_model(
+                        m, Pose{static_cast<float>(h) * 11.25f, static_cast<float>(p), bank},
+                        cell * 2, cell * 2, mid, mid, kAllParts, {}, {}, Drawn{.scale = scale});
+                    int outside = 0;
+                    for (int y = 0; y < s.h; ++y) {
+                        for (int x = 0; x < s.w; ++x) {
+                            const bool in = x >= cell / 2 && x < cell / 2 + cell && y >= cell / 2 &&
+                                            y < cell / 2 + cell;
+                            outside += !in && s.block_at(x, y) != -1 ? 1 : 0;
+                        }
+                    }
+                    CAPTURE(h);
+                    CAPTURE(p);
+                    REQUIRE(outside == 0);
+                }
+            }
+        }
+    }
+    // Its long thin wing is nearly edge-on heading about north or south with the nose 30 degrees
+    // down or up: no panel of it may drop out between two others.
+    const std::vector<Block> m = plane_model(ModelId::Ki45);
+    for (const int h : {0, 1, 2, 14, 15, 16, 17, 18, 30, 31}) {
+        for (int p = -40; p <= 40; p += 10) {
+            CAPTURE(h);
+            CAPTURE(p);
+            CHECK(ki45_pieces(render_model(
+                      m, Pose{static_cast<float>(h) * 11.25f, static_cast<float>(p), 0.0f},
+                      kKi45Cell, kKi45Cell, kKi45Mid, kKi45Mid)) == 1);
+        }
+    }
+}
+
+TEST_CASE("The Ki-45's engines are out on its wings, and hits follow its model") {
+    const std::vector<Block> m = airframe_model(ModelId::Ki45);
+    Ki45Box body_box; // all but the wings and the engines
+    Ki45Box left;
+    Ki45Box right;
+    std::vector<Block> hubs;
+    for (const Block& b : m) {
+        if (b.part == Part::Engine || b.part == Part::Engine2) {
+            ki45_grow(b.part == Part::Engine ? left : right, b);
+            CHECK(b.mount == (b.part == Part::Engine ? Part::LeftWing : Part::RightWing));
+            if (b.spinner) {
+                hubs.push_back(b);
+            }
+        } else {
+            CHECK_FALSE(b.spinner);
+            if (b.part != Part::LeftWing && b.part != Part::RightWing) {
+                ki45_grow(body_box, b);
+            }
+        }
+    }
+    CHECK(left.hi.x < -3.0f); // Engine on the left, Engine2 on the right
+    CHECK(right.lo.x > 3.0f);
+    REQUIRE(hubs.size() == 2u); // one spinner on each
+    // Traced: 3.98 m between them, their tips a little short of the nose.
+    CHECK(ki45_box(hubs[1]).hi.x + ki45_box(hubs[1]).lo.x ==
+          doctest::Approx(3.98f / 0.39624f).epsilon(0.01));
+    CHECK(ki45_box(hubs[1]).hi.y == doctest::Approx(12.42f));
+
+    const WingShape& wings = wing_shape(ModelId::Ki45);
+    CHECK(wings.span == doctest::Approx(18.95f));
+    CHECK(wings.engine_in == doctest::Approx(right.lo.x));
+    CHECK(wings.engine_out == doctest::Approx(right.hi.x));
+    CHECK(wings.engine_in > 3.0f);
+    CHECK(wings.engine_out < 7.0f);
+    const BodyShape& body = body_shape(ModelId::Ki45);
+    CHECK(body.engine.empty()); // none in the nose
+    CHECK(body.nose == doctest::Approx(body_box.hi.y));
+    CHECK(body.rear == doctest::Approx(body_box.lo.y));
+    CHECK(body.tail_front == doctest::Approx(-5.0f));
+    CHECK(body.nacelle.front == doctest::Approx(12.42f));
+    CHECK(body.nacelle.back == doctest::Approx(1.65f));
+    // The pilot's glass and the gunner's, with the painted spine between them.
+    REQUIRE_FALSE(body.cockpit.empty());
+    const auto manned = [&body](float y) {
+        return std::any_of(body.cockpit.begin(), body.cockpit.end(),
+                           [y](const Stretch& c) { return y >= c.back && y <= c.front; });
+    };
+    CHECK(manned(8.5f));
+    CHECK(manned(2.0f));
+    CHECK_FALSE(manned(5.0f));
+
+    // The nose points along the heading, and the pitch shows.
+    const auto nose = [&hubs](float heading, float pitch) {
+        const Sprite s = render_model(hubs, Pose{heading, pitch, 0.0f}, kKi45Cell, kKi45Cell,
+                                      kKi45Mid, kKi45Mid);
+        float x_sum = 0.0f;
+        float y_sum = 0.0f;
+        int n = 0;
+        for (int y = 0; y < s.h; ++y) {
+            for (int x = 0; x < s.w; ++x) {
+                if (s.block_at(x, y) >= 0) {
+                    x_sum += static_cast<float>(x);
+                    y_sum += static_cast<float>(y);
+                    ++n;
+                }
+            }
+        }
+        REQUIRE(n > 0);
+        return std::array<float, 2>{x_sum / static_cast<float>(n) - kKi45Mid,
+                                    y_sum / static_cast<float>(n) - kKi45Mid};
+    };
+    CHECK(nose(90.0f, 0.0f)[0] > 6.0f);
+    CHECK(nose(270.0f, 0.0f)[0] < -6.0f);
+    CHECK(nose(0.0f, 0.0f)[1] < -3.0f);
+    CHECK(nose(180.0f, 0.0f)[1] > 3.0f);
+    CHECK(nose(0.0f, 40.0f)[1] < nose(0.0f, 0.0f)[1] - 3.0f);
+}
+
+TEST_CASE("The Ki-45 wears plain grey-green with brown spinners and red discs on its wings only") {
+    const std::vector<Block> m = airframe_model(ModelId::Ki45);
+    int glass = 0;
+    for (const Block& b : m) {
+        CAPTURE(b.colour.r);
+        CAPTURE(b.colour.g);
+        CAPTURE(b.colour.b);
+        glass += b.part == Part::Cockpit ? 1 : 0;
+        if (b.spinner) {
+            CHECK(b.colour == kKi45Spinner);
+        } else if (b.part == Part::LeftWing || b.part == Part::RightWing || b.part == Part::Tail) {
+            CHECK(b.colour == kKi45Paint); // one colour above and below, the tail too
+        } else {
+            const int most = std::max({b.colour.r, b.colour.g, b.colour.b});
+            const bool dark = most < 90; // the glass, the guns, the engines' insides
+            CHECK((b.colour == kKi45Paint || dark));
+        }
+    }
+    CHECK(glass == 4);
+    // Everything added is a wing disc's: on both wings, 1.3 m across, nothing on the body or tail.
+    const std::vector<Block> flown = plane_model(ModelId::Ki45);
+    REQUIRE(flown.size() > m.size());
+    Ki45Box disc;
+    bool on_left = false;
+    for (std::size_t i = m.size(); i < flown.size(); ++i) {
+        CHECK(flown[i].plate);
+        CHECK(flown[i].colour == insignia::kJpRed);
+        CHECK((flown[i].part == Part::LeftWing || flown[i].part == Part::RightWing));
+        on_left = on_left || flown[i].part == Part::LeftWing;
+        if (flown[i].part == Part::RightWing) {
+            ki45_grow(disc, flown[i]);
+        }
+    }
+    CHECK(on_left);
+    CHECK(disc.hi.y - disc.lo.y == doctest::Approx(1.3f / 0.39624f).epsilon(0.03));
+    CHECK((disc.hi.x + disc.lo.x) * 0.5f == doctest::Approx(11.6f).epsilon(0.02));
+}
+
+TEST_CASE("The Ki-45's fin stands on its tail cone, with no slit under it") {
+    // The review of its drawing (2026-12-22): the fin's rear foot reaches down into the cone.
+    const std::vector<Block> m = airframe_model(ModelId::Ki45);
+    const Sprite side = render_ortho(m, OrthoView::Side, 720, 360, 360.0f, 180.0f, 24.0f);
+    for (float y = -13.0f; y <= -8.6f; y += 0.1f) {
+        CAPTURE(y);
+        // Down from inside the fin and rudder to inside the cone, all plane.
+        const int x = static_cast<int>(std::lround(360.0f - y * 24.0f));
+        bool open = false;
+        for (float z = 1.45f; z >= 0.8f; z -= 0.04f) {
+            open = open || side.block_at(x, static_cast<int>(std::lround(180.0f - z * 24.0f))) < 0;
+        }
+        CHECK_FALSE(open);
+    }
+}
 
 // ==== end of ki45 ====
 

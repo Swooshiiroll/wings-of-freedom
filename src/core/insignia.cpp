@@ -1211,8 +1211,11 @@ InsigniaSet jp_plain(ModelId id) {
     }
     // ---- Kawasaki Ki-45 KAI ----
     case ModelId::Ki45: {
-        InsigniaSet s = a2n_plain(); // PLACEHOLDER, with its model
-        s.pop_back();                // none on the fuselage
+        // Wings only, top and underside, plain: 1.3 m (est., off two photos of the Ko). The Army
+        // left the fuselage bare until late 1942.
+        InsigniaSet s;
+        s.push_back(put(hinomaru(3.3f), Surface::WingTop, Sides::Both, 11.6f, 5.5f, 0.79f));
+        s.push_back(put(hinomaru(3.3f), Surface::WingUnder, Sides::Both, 11.6f, 5.5f, 0.16f));
         return s;
     }
     // ---- Kawasaki Ki-61-I ----
