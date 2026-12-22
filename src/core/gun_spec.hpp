@@ -46,7 +46,8 @@ namespace wof {
 //                              open-bolt, blowback, gas, delayed-blowback, recoil, loader or
 //                              rotary. No mix has the mechanism since decided 45
 //                              (core/gun_model.hpp, kGunMixLevels), so this, `event`, `weight`
-//                              and `ring` change nothing you hear until one does again
+//                              and `ring` change nothing you hear until one does again, but that
+//                              `rotary` has a shorter table (gun_table_ms)
 //   event -0.06 3200 -2 2      optional: a mechanism event, in place of the action's: its phase (a
 //                              share of the cycle, -0.5 to 1; 0 is the shot), the pitch its metal
 //                              transient is band-passed at (Hz, 100-12000), its level (dB, -40 to

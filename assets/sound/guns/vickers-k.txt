@@ -1,7 +1,7 @@
 gun 1
 # The Vickers K (VGO) (#408; design/sound_guns.md, The guns in the game): the Gladiator's wing guns
 # at GUNS 1 and the Blenheim's dorsal gunner, 950 rounds a minute (950-1,200 real). A gas gun on an
-# open bolt, fast and rattling, its 100-round pan stepping round.
+# open bolt, fast and rattling.
 name VICKERS K
 calibre rifle
 # 11.3 g at 760 m/s (S10): 3.26 kJ.

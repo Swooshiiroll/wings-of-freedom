@@ -281,7 +281,7 @@ where any exist (Recordings).
 | A usual fit's shots a second | 8 guns: 153 | 2 synchronised: 33; Bf 110's 4: 80 | 6: 80; 8: 107 | hub: 12; 4: 47 | 4: 43 |
 | Muzzle energy | 3.0 kJ | 3.2 kJ | 16.8 kJ | 27.6 kJ | 50.3 kJ |
 | Report | 1,600 Hz, light and sharp | 1,570 Hz, a touch heavier | 900 Hz, heavy | 765 Hz, solid | 625 Hz, big, deep, with an edge |
-| Action | short recoil, open bolt *nc* | recoil, closed bolt | short recoil, closed bolt, long heavy bolt | short recoil, open bolt | delayed blowback, heavy bolt |
+| Action (not heard since decided 45) | short recoil, open bolt *nc* | recoil, closed bolt | short recoil, closed bolt, long heavy bolt | short recoil, open bolt | delayed blowback, heavy bolt |
 | Meant to be heard as | a fast, light rattle; eight make a high, tearing buzz | like the Browning, drier; on the cowl, right in front, in the prop's lilting stutter (Q7) | a pounding chug, each shot clear at 13 a second; six or eight make a deep, ripping roar | a quick, even "bang-bang", lighter and higher than the Hispano | a slow, heavy boom at 11 a second; the airframe shakes with each |
 
 ## The gun model (recommended) or recipes
@@ -376,7 +376,8 @@ Q16 multiplies, the sine table, xorshift noise and the synth's `Svf`.
       crack-led.
   - **Crack-led** (`GunLead::Crack`): each part by its energy (its RMS over 10 ms). The report
     carries the most energy and the thump sits under it, as loud as the mix's dB say. In the
-    close mix, the report's energy is about 5 dB over the rest's.
+    close mix, the report's energy is about 6 dB over the thump's (about 5 over the thump and
+    mechanism together, before decided 45).
   - **Each lead's level is set by its loudest fit:** four Hispanos peak at −3 dBFS in the close
     mix, before the voice's drive and the mode's gain. Thump-led's comes from the peak the .303's
     mechanism would have (`kThumpLedPeak`: now only what the thump is set from), crack-led's from
@@ -529,12 +530,15 @@ deepest cut in brackets):
 
 | Drive | Hurricane I, 8 × .303 | Ju 87D, 2 × MG 17 + WB 81 pods (12 × MG 81) | Typhoon IB, 4 × Hispano | Mosquito VI at GUNS 2, 57 mm + 4 × .303 |
 |---|---|---|---|---|
-| 0 dB | +6.5 dB (0) | +11.5 dB (0.4) | +8.3 dB (1.8) | +4.1 dB (0) |
-| 3 dB | +9.4 dB (1.2) | +13.8 dB (3.4) | +10.1 dB (4.8) | +7.1 dB (0.5) |
-| 6 dB | +12.1 dB (4.2) | +15.1 dB (6.4) | +11.2 dB (7.8) | +9.8 dB (3.5) |
-| **9 dB (start)** | **+13.8 dB (7.2)** | **+15.8 dB (9.4)** | **+12.2 dB (10.8)** | **+12.3 dB (6.5)** |
-| 12 dB | +14.8 dB (10.2) | +16.4 dB (12.4) | +13.3 dB (13.8) | +14.0 dB (9.5) |
-| 15 dB | +15.5 dB (13.2) | +16.8 dB (15.4) | +14.4 dB (16.8) | +14.8 dB (12.5) |
+| 0 dB | +6.4 dB (0) | +11.5 dB (2.1) | +8.3 dB (1.3) | +4.1 dB (0) |
+| 3 dB | +9.4 dB (0.5) | +13.9 dB (5.1) | +10.1 dB (4.3) | +7.1 dB (1.1) |
+| 6 dB | +12.1 dB (3.5) | +15.1 dB (8.1) | +11.2 dB (7.3) | +9.7 dB (4.1) |
+| **9 dB (start)** | **+13.8 dB (6.5)** | **+15.8 dB (11.1)** | **+12.1 dB (10.3)** | **+12.3 dB (7.1)** |
+| 12 dB | +14.8 dB (9.5) | +16.3 dB (14.1) | +13.1 dB (13.3) | +13.9 dB (10.1) |
+| 15 dB | +15.6 dB (12.5) | +16.8 dB (17.1) | +14.2 dB (16.3) | +14.8 dB (13.1) |
+
+Measured again after decided 45: the levels are within 0.2 dB of before, the limiter's cuts within
+1.7 dB.
 
 - **Why 9 dB:** it put eight Brownings inside the 12-18 dB band of the time with about 7 dB of limiting at the
   peaks. Past it, 3 dB more drive buys the Hurricane 1 dB or less and costs 3 dB more limiting,
@@ -548,7 +552,7 @@ Brownings against your engine at full throttle, its level reckoned as in design/
 
 | Mode | Gain | Your engine | Eight Brownings while firing | Over the engine |
 |---|---|---|---|---|
-| ARCADE | `sound.own_guns` 0.4 (−8 dB) | −27.5 dBFS RMS | −21.7 dBFS RMS | about 6 dB |
+| ARCADE | `sound.own_guns` 0.4 (−8 dB) | −27.5 dBFS RMS | −21.6 dBFS RMS | about 6 dB |
 | SIMULATION | `sound.sim_own_guns` 0.63 (−4 dB) | −19.5 dBFS RMS | −18.7 dBFS RMS | about 1 dB: level |
 
 - **The gain comes after the limiter,** so all the guns come down together and none changes its
@@ -1056,7 +1060,7 @@ come back when there's room. Q11 asks for 48.
 - **Gun voices** come from a pool set aside when the mixer is made (`kGunVoices`, start 24), as
   engine models do: playhead state and the body's resonators, about 1 KB each.
 - **As built (step B):**
-  - the tables come to **7.1 MB**: 30 gun types and rates (each gun type at its sheet rate, and
+  - the tables come to **7.0 MB** (7.1 in step B): 30 gun types and rates (each gun type at its sheet rate, and
     every rate a plane flies one at), built in 85-110 ms at load. Since decided 45 a gun's tables
     are the same at every rate, so 8 of the 30 repeat another; they're kept (decided 31), as the
     mechanism would need them again;
@@ -1195,7 +1199,7 @@ what to listen for.
 
     | | Your own | 100 u | 400 u | 1,000 u | 2,000 u |
     |---|---|---|---|---|---|
-    | ARCADE | −21.7 dBFS | −3 / +3 dB | −7 / −1 dB | −12 / −6 dB | −16 / −10 dB |
+    | ARCADE | −21.6 dBFS | −3 / +3 dB | −7 / −1 dB | −12 / −6 dB | −16 / −10 dB |
     | SIMULATION, closed canopy | −18.7 dBFS | −10 / −9 dB | −14 / −13 dB | −19 / −18 dB | −23 / −22 dB |
     | SIMULATION, open cockpit | −18.3 dBFS | −6 / −5 dB | −10 / −9 dB | −15 / −14 dB | −19 / −18 dB |
 

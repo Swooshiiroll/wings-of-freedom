@@ -65,17 +65,18 @@ inline constexpr GunMixTable kGunMixLevels{{
     {0, kGunMixOff, kGunMixOff}, // outside
 }};
 // Whether any mix of `mixes` has the mechanism: if none does, it isn't rendered, and what sets it
-// (a spec's action, events, weight and ring) changes nothing you hear.
+// (a spec's action, events, weight and ring) changes nothing you hear, but that a rotary gun's
+// tables are shorter (core/gun_spec.hpp, gun_table_ms).
 [[nodiscard]] bool mechanism_heard(const GunMixTable& mixes = kGunMixLevels) noexcept;
 
 // How a shot's parts are balanced (decided 30 and 37; design/sound_guns.md, The shot tables): each
 // part (the report, the mechanism, the thump) is brought to its level before the mix's dB apply.
 //   Crack: each by its energy (a short sound is heard by its energy). The report leads, about
-//     5 dB over the thump in the close mix; the reference.
+//     6 dB over the thump in the close mix; the reference.
 //   Thump (the owner's pick, decided 37: "thump-led + crack"): the thump and the mechanism by
 //     their peaks, the thump lifted 3 dB more, for the thump's weight; the report by its energy,
 //     2 dB over the thump's as the close mix hears it, for its crack. So every gun's report has
-//     about 2 dB more energy than its thump, its peak well over it.
+//     about 2 dB more energy than its thump.
 enum class GunLead : std::uint8_t { Crack, Thump };
 inline constexpr int kGunLeads = 2;
 [[nodiscard]] const char* lead_word(GunLead lead) noexcept; // "crack", "thump"

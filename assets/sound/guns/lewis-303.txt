@@ -1,7 +1,7 @@
 gun 1
 # The Lewis (aircraft) (#408; design/sound_guns.md, The guns in the game): under the Gladiator's
 # wings and in the Gauntlet's at 800 rounds a minute, and the Heyford's three gunners' at 700. A
-# gas gun on an open bolt, its pan stepping round with each shot.
+# gas gun on an open bolt.
 name LEWIS .303
 calibre rifle
 # 11.3 g at 744 m/s (S9): 3.13 kJ.

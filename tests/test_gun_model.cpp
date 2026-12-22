@@ -375,7 +375,7 @@ TEST_CASE("Crack-led and thump-led (decided 30 and 37): the same report; thump-l
             CHECK(band_share_db(tq, 0.0, 200.0) > band_share_db(cq, 0.0, 200.0) + 1.0);
         }
         // The close mix less its report (the outside table: close has it at 0 dB too) is the
-        // thump. Crack-led, the report has about 5 dB more energy; thump-led, about 2 dB more
+        // thump. Crack-led, the report has about 6 dB more energy; thump-led, about 2 dB more
         // (kThumpCrackCdb), the same for every gun; both with the report's peak on top.
         const auto rest_of = [](const std::vector<std::int16_t>& close,
                                 const std::vector<std::int16_t>& report) {

@@ -16,7 +16,7 @@ them under its version (see CLAUDE.md, "Releasing").
   **Step A, the gun model:** each gun is built from its real figures (muzzle energy, weight,
   action), as integer-only tables per gun type and rate (`core/gun_model`, pinned by golden
   hashes on MSVC and clang): a muzzle report whose pitch falls and length grows with the cube
-  root of its energy, its action's cycle (bolt, feed, slam) with a receiver ring, and the thump
+  root of its energy, its action's cycle (bolt, feed, slam; not heard since step C), and the thump
   into the airframe, in five mixes (close, cowl, wing, gunner, outside). The gun voice plays
   a plane's guns at exactly the game's rate, its barrels slightly apart. Specs in
   `assets/sound/guns/` (`core/gun_spec`, mistakes by line) for the Browning .303, MG 17,
