@@ -291,7 +291,18 @@ TEST_CASE(
                                                           {PlaneId::Spitfire9, 43400.0f},
                                                           {PlaneId::Mosquito6, 33000.0f},
                                                           {PlaneId::Tempest5, 34000.0f},
-                                                          {PlaneId::A2N3, 29500.0f}}) {
+                                                          {PlaneId::A2N3, 29500.0f},
+                                                          {PlaneId::Ki10, 32800.0f},
+                                                          {PlaneId::A5M4, 32150.0f},
+                                                          {PlaneId::Ki27b, 32900.0f},
+                                                          {PlaneId::A6M2, 38500.0f},
+                                                          {PlaneId::Ki43, 38500.0f},
+                                                          {PlaneId::Ki44, 36745.0f},
+                                                          {PlaneId::Ki45, 35200.0f},
+                                                          {PlaneId::Ki61, 35100.0f},
+                                                          {PlaneId::A6M5, 38500.0f},
+                                                          {PlaneId::Ki84, 36100.0f},
+                                                          {PlaneId::N1K2, 35300.0f}}) {
         const std::string key(plane_type(id).id);
         CAPTURE(key);
         CHECK(plane_type(id).ceiling_ft == doctest::Approx(feet));
@@ -303,6 +314,62 @@ TEST_CASE(
     high.ceiling_ft = 90000.0f;
     CHECK(derive_flight(high, rules.flight, rules.scale).ceiling_u ==
           doctest::Approx(rules.flight.ceiling_u));
+}
+
+TEST_CASE("Japan's other eleven fighters carry their reviewed figures (design/japan.md)") {
+    struct Row {
+        PlaneId id;
+        const char* name; // short
+        int year;
+        float mph;
+        float fpm;
+        float stall;
+        float turn_s;
+        float hours;
+        float ceiling;
+        float damage_s; // its fixed guns'
+    };
+    const Rules r;
+    for (const Row& row : std::initializer_list<Row>{
+             {PlaneId::Ki10, "Ki-10-II", 1937, 249.0f, 2600.0f, 63.0f, 15.0f, 3.2f, 32800.0f,
+              28.3f},
+             {PlaneId::A5M4, "A5M4", 1938, 270.0f, 2790.0f, 63.0f, 14.0f, 2.7f, 32150.0f, 28.3f},
+             {PlaneId::Ki27b, "Ki-27b", 1939, 292.0f, 3300.0f, 65.0f, 12.0f, 1.8f, 32900.0f, 28.3f},
+             {PlaneId::A6M2, "A6M2", 1940, 331.0f, 3000.0f, 69.0f, 14.0f, 5.5f, 38500.0f, 167.0f},
+             {PlaneId::Ki43, "Ki-43-I", 1941, 308.0f, 3200.0f, 61.0f, 13.0f, 5.1f, 38500.0f, 42.3f},
+             {PlaneId::Ki44, "Ki-44-II", 1942, 376.0f, 3940.0f, 93.0f, 19.0f, 2.3f, 36745.0f,
+              103.3f},
+             {PlaneId::Ki45, "Ki-45 KAI", 1942, 340.0f, 2500.0f, 78.0f, 20.0f, 4.7f, 35200.0f,
+              128.3f},
+             {PlaneId::Ki61, "Ki-61-I", 1943, 367.0f, 2440.0f, 76.0f, 18.0f, 3.65f, 35100.0f,
+              131.2f},
+             {PlaneId::A6M5, "A6M5", 1943, 351.0f, 3140.0f, 71.0f, 15.0f, 5.5f, 38500.0f, 156.3f},
+             {PlaneId::Ki84, "Ki-84-I", 1944, 388.0f, 3000.0f, 92.0f, 18.5f, 3.1f, 36100.0f,
+              256.2f},
+             {PlaneId::N1K2, "N1K2-J", 1945, 380.0f, 3470.0f, 90.0f, 18.0f, 3.5f, 35300.0f, 266.7f},
+         }) {
+        const PlaneType& t = plane_type(row.id);
+        CAPTURE(std::string(t.name));
+        CHECK(model_name(row.id) == row.name);
+        CHECK(t.nation == Nation::Japan);
+        CHECK(t.year == row.year);
+        CHECK(t.top_mph == doctest::Approx(row.mph));
+        CHECK(t.climb_fpm == doctest::Approx(row.fpm));
+        CHECK(t.stall_mph == doctest::Approx(row.stall));
+        CHECK(t.turn_s == doctest::Approx(row.turn_s));
+        CHECK(t.endurance_h == doctest::Approx(row.hours));
+        CHECK(t.ceiling_ft == doctest::Approx(row.ceiling));
+        CHECK(t.bombs == 0); // only the A2N3 has them from the start
+        float damage = 0.0f;
+        for (int g = 0; g < t.gun_count; ++g) {
+            const GunSpec& gun = t.guns[static_cast<std::size_t>(g)];
+            if (gun.mount == Mount::Fixed) {
+                const float hit = r.weapon.calibres[static_cast<std::size_t>(gun.calibre)].damage;
+                damage += gun.rpm / 60.0f * hit;
+            }
+        }
+        CHECK(damage == doctest::Approx(row.damage_s).epsilon(0.01));
+    }
 }
 
 TEST_CASE("Climbing 30,000 ft takes about two minutes in a fighter, longer in a bomber") {
@@ -434,6 +501,8 @@ TEST_CASE("Guns are named by nation and units: .303 on British planes, 7.9 in me
     CHECK(std::string(gun_label(Calibre::Heavy, Nation::Germany, UnitSystem::Metric)) == "13");
     CHECK(std::string(gun_label(Calibre::Heavy, Nation::Germany, UnitSystem::Imperial)) == ".50");
     CHECK(std::string(gun_label(Calibre::Heavy, Nation::US, UnitSystem::Metric)) == ".50");
+    CHECK(std::string(gun_label(Calibre::Heavy, Nation::Japan, UnitSystem::Metric)) == "12.7");
+    CHECK(std::string(gun_label(Calibre::Heavy, Nation::Japan, UnitSystem::Imperial)) == ".50");
     CHECK(GunSpec{}.barrels == 1); // one gun an entry, unless it stands for a pair
 }
 

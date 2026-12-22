@@ -1404,17 +1404,19 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      0.0f,
      29500.0f}, // its service ceiling, ft
     // --- Japan's, from the Ki-10 (design/japan.md) ---
-    // Kawasaki Ki-10-II.
+    // Kawasaki Ki-10-II, Japanese Army biplane fighter, 1937 (design/planes/ki10.md): two
+    // synchronised
+    // 7.7 mm Type 89.
     {"ki10",
      "Kawasaki Ki-10-II",
      Nation::Japan,
      Role::Fighter,
      1937,
      249.0f,
-     3280.0f,
-     63.0f, // est.
-     15.0f, // est.
-     3.2f,  // est.
+     2600.0f, // est.
+     63.0f,   // est.
+     15.0f,   // est.
+     3.2f,    // est.
      60.0f,
      1,
      {{{Calibre::Rifle, 850.0f, 450, -0.45f, Mount::Fixed, 1},
@@ -1431,7 +1433,9 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      32800.0f},
-    // Mitsubishi A5M4.
+    // Mitsubishi A5M4, Japanese Navy carrier fighter, 1938 (design/planes/a5m4.md): two
+    // synchronised
+    // 7.7 mm Type 97.
     {"a5m4",
      "Mitsubishi A5M4",
      Nation::Japan,
@@ -1440,15 +1444,15 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      270.0f,
      2790.0f,
      63.0f, // est.
-     13.0f, // est.
+     14.0f, // est.
      2.7f,  // est.
      60.0f,
      1,
      {{{Calibre::Rifle, 850.0f, 500, -0.4f, Mount::Fixed, 1},
        {Calibre::Rifle, 850.0f, 500, 0.4f, Mount::Fixed, 1}}},
      2,
-     66.0f,
-     2,
+     0.0f,
+     0,
      40.0f,
      40.0f,
      60.0f,
@@ -1458,7 +1462,9 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      32150.0f},
-    // Nakajima Ki-27b.
+    // Nakajima Ki-27b, Japanese Army fighter, 1939 (design/planes/ki27b.md): two synchronised 7.7
+    // mm
+    // Type 89.
     {"ki27b",
      "Nakajima Ki-27b",
      Nation::Japan,
@@ -1485,7 +1491,9 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      32900.0f},
-    // Mitsubishi A6M2 Zero.
+    // Mitsubishi A6M2 Model 21, Japanese Navy carrier fighter, 1940 (design/planes/a6m2.md): two 20
+    // mm
+    // Type 99 Mark 1 in the wings, two synchronised 7.7 mm Type 97.
     {"a6m2",
      "Mitsubishi A6M2 Zero",
      Nation::Japan,
@@ -1494,14 +1502,14 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      331.0f,
      3000.0f, // est.
      69.0f,
-     15.0f, // est.
+     14.0f, // est.
      5.5f,
      60.0f,
      1,
-     {{{Calibre::Rifle, 850.0f, 500, -0.62f, Mount::Fixed, 1},
-       {Calibre::Rifle, 850.0f, 500, 0.62f, Mount::Fixed, 1},
-       {Calibre::Cannon20, 520.0f, 60, -4.9f, Mount::Fixed, 1},
-       {Calibre::Cannon20, 520.0f, 60, 4.9f, Mount::Fixed, 1}}},
+     {{{Calibre::Cannon20, 520.0f, 60, -4.9f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 520.0f, 60, 4.9f, Mount::Fixed, 1},
+       {Calibre::Rifle, 850.0f, 700, -0.62f, Mount::Fixed, 1},
+       {Calibre::Rifle, 850.0f, 700, 0.62f, Mount::Fixed, 1}}},
      4,
      0.0f,
      0,
@@ -1513,10 +1521,12 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      0.0f,
      1.0f,
      0.0f,
-     32800.0f},
-    // Nakajima Ki-43-I.
+     38500.0f},
+    // Nakajima Ki-43-I Otsu, Japanese Army fighter, 1941 (design/planes/ki43.md): one 12.7 mm
+    // Ho-103
+    // (its synchronised rate est.) and one 7.7 mm Type 89, both in the nose.
     {"ki43",
-     "Nakajima Ki-43-I",
+     "Nakajima Ki-43-I Hayabusa",
      Nation::Japan,
      Role::Fighter,
      1941,
@@ -1541,9 +1551,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      38500.0f},
-    // Nakajima Ki-44-II.
+    // Nakajima Ki-44-II Ko, Japanese Army interceptor, 1942 (design/planes/ki44.md): two 12.7 mm
+    // Ho-103
+    // in the wings, two synchronised 7.7 mm Type 89.
     {"ki44",
-     "Nakajima Ki-44-II",
+     "Nakajima Ki-44-II Shoki",
      Nation::Japan,
      Role::Fighter,
      1942,
@@ -1554,10 +1566,10 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      2.3f,  // est.
      60.0f,
      1,
-     {{{Calibre::Rifle, 850.0f, 500, -0.61f, Mount::Fixed, 1},
-       {Calibre::Rifle, 850.0f, 500, 0.61f, Mount::Fixed, 1},
-       {Calibre::Heavy, 900.0f, 250, -4.53f, Mount::Fixed, 1},
-       {Calibre::Heavy, 900.0f, 250, 4.53f, Mount::Fixed, 1}}},
+     {{{Calibre::Heavy, 900.0f, 250, -4.53f, Mount::Fixed, 1},
+       {Calibre::Heavy, 900.0f, 250, 4.53f, Mount::Fixed, 1},
+       {Calibre::Rifle, 850.0f, 500, -0.61f, Mount::Fixed, 1},
+       {Calibre::Rifle, 850.0f, 500, 0.61f, Mount::Fixed, 1}}},
      4,
      0.0f,
      0,
@@ -1570,9 +1582,12 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      36745.0f},
-    // Kawasaki Ki-45 KAI.
+    // Kawasaki Ki-45 KAI Ko, Japanese Army twin fighter, 1942 (design/planes/ki45.md): two 12.7 mm
+    // Ho-103 in the nose, a 20 mm Ho-3 in the belly, and the observer's 7.92 mm Type 98 aft (its
+    // real
+    // arc). Hit size by its area, and a fighter's HP times that, each engine a fighter's.
     {"ki45",
-     "Kawasaki Ki-45 KAI",
+     "Kawasaki Ki-45 KAI Toryu",
      Nation::Japan,
      Role::Fighter,
      1942,
@@ -1606,9 +1621,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      90.0f,
      80.0f,
      20.0f},
-    // Kawasaki Ki-61-I.
+    // Kawasaki Ki-61-I Otsu, Japanese Army fighter, 1943 (design/planes/ki61.md): four 12.7 mm
+    // Ho-103,
+    // two in the wings and two synchronised (their rate est.).
     {"ki61",
-     "Kawasaki Ki-61-I",
+     "Kawasaki Ki-61-I Hien",
      Nation::Japan,
      Role::Fighter,
      1943,
@@ -1616,13 +1633,13 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      2440.0f,
      76.0f, // est.
      18.0f, // est.
-     3.6f,
+     3.65f,
      60.0f,
      1,
-     {{{Calibre::Heavy, 600.0f, 250, -0.46f, Mount::Fixed, 1},
-       {Calibre::Heavy, 600.0f, 250, 0.46f, Mount::Fixed, 1},
-       {Calibre::Heavy, 900.0f, 250, -5.84f, Mount::Fixed, 1},
-       {Calibre::Heavy, 900.0f, 250, 5.84f, Mount::Fixed, 1}}},
+     {{{Calibre::Heavy, 900.0f, 250, -5.84f, Mount::Fixed, 1},
+       {Calibre::Heavy, 900.0f, 250, 5.84f, Mount::Fixed, 1},
+       {Calibre::Heavy, 675.0f, 250, -0.46f, Mount::Fixed, 1},
+       {Calibre::Heavy, 675.0f, 250, 0.46f, Mount::Fixed, 1}}},
      4,
      0.0f,
      0,
@@ -1635,7 +1652,9 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      35100.0f},
-    // Mitsubishi A6M5 Zero.
+    // Mitsubishi A6M5 Model 52, Japanese Navy carrier fighter, 1943 (design/planes/a6m5.md): two 20
+    // mm
+    // Type 99 Mark 2 in the wings, two synchronised 7.7 mm Type 97.
     {"a6m5",
      "Mitsubishi A6M5 Zero",
      Nation::Japan,
@@ -1653,8 +1672,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
        {Calibre::Rifle, 850.0f, 700, -0.55f, Mount::Fixed, 1},
        {Calibre::Rifle, 850.0f, 700, 0.55f, Mount::Fixed, 1}}},
      4,
-     132.0f,
-     2,
+     0.0f,
+     0,
      40.0f,
      40.0f,
      60.0f,
@@ -1664,23 +1683,25 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      38500.0f},
-    // Nakajima Ki-84-I.
+    // Nakajima Ki-84-I Ko, Japanese Army fighter, 1944 (design/planes/ki84.md): two 20 mm Ho-5 in
+    // the
+    // wings, two synchronised 12.7 mm Ho-103 (their rate est.).
     {"ki84",
-     "Nakajima Ki-84-I",
+     "Nakajima Ki-84-I Hayate",
      Nation::Japan,
      Role::Fighter,
      1944,
      388.0f,
      3000.0f, // est.
-     90.0f,
+     92.0f,
      18.5f,
      3.1f, // est.
      60.0f,
      1,
-     {{{Calibre::Heavy, 750.0f, 350, -0.65f, Mount::Fixed, 1},
-       {Calibre::Heavy, 750.0f, 350, 0.65f, Mount::Fixed, 1},
-       {Calibre::Cannon20, 750.0f, 150, -5.02f, Mount::Fixed, 1},
-       {Calibre::Cannon20, 750.0f, 150, 5.02f, Mount::Fixed, 1}}},
+     {{{Calibre::Cannon20, 750.0f, 150, -5.02f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 750.0f, 150, 5.02f, Mount::Fixed, 1},
+       {Calibre::Heavy, 675.0f, 350, -0.65f, Mount::Fixed, 1},
+       {Calibre::Heavy, 675.0f, 350, 0.65f, Mount::Fixed, 1}}},
      4,
      0.0f,
      0,
@@ -1693,16 +1714,18 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      36100.0f},
-    // Kawanishi N1K2-J.
+    // Kawanishi N1K2-J, Japanese Navy land-based fighter, 1945 (design/planes/n1k2.md): four 20 mm
+    // Type
+    // 99 Mark 2 in the wings. Its speed and climb are its handling manual's approximate values.
     {"n1k2",
-     "Kawanishi N1K2-J",
+     "Kawanishi N1K2-J Shiden Kai",
      Nation::Japan,
      Role::Fighter,
      1945,
-     369.0f,
-     2900.0f, // est.
-     90.0f,   // est.
-     18.0f,   // est.
+     380.0f,
+     3470.0f,
+     90.0f, // est.
+     18.0f, // est.
      3.5f,
      60.0f,
      1,
@@ -1824,8 +1847,11 @@ std::string_view model_name(PlaneId id) noexcept {
     for (const std::string_view nickname :
          {std::string_view{" Warhawk"}, std::string_view{" Wildcat"},
           std::string_view{" Lightning"}, std::string_view{" Thunderbolt"},
-          std::string_view{" Hellcat"}, std::string_view{" Mustang"},
-          std::string_view{" Corsair"}}) {
+          std::string_view{" Hellcat"}, std::string_view{" Mustang"}, std::string_view{" Corsair"},
+          // Japan's (design/japan.md).
+          std::string_view{" Zero"}, std::string_view{" Hayabusa"}, std::string_view{" Toryu"},
+          std::string_view{" Shoki"}, std::string_view{" Hien"}, std::string_view{" Hayate"},
+          std::string_view{" Shiden Kai"}}) {
         if (name.ends_with(nickname)) {
             name.remove_suffix(nickname.size());
         }

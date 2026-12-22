@@ -31,10 +31,16 @@ enum class UnitSystem : std::uint8_t { Imperial, Metric };
 // A gun's calibre as the dashboard and hangar name it: the rifle calibre is ".303" on British
 // guns (owner, #250) and in millimetres in metric, "7.7" on British and Japanese guns (Japan's were
 // licence-built Vickers, design/planes/a2n.md); the German 13 mm MG 131 reads "13" in metric, as
-// their 7.92 mm guns read "7.9" (owner, #247 X4); the others as calibre_name.
+// their 7.92 mm guns read "7.9" (owner, #247 X4), and Japan's 12.7 mm
+// Ho-103 reads "12.7" (design/japan.md); the others as calibre_name.
 [[nodiscard]] inline const char* gun_label(Calibre c, Nation n, UnitSystem s) noexcept {
-    if (c == Calibre::Heavy && n == Nation::Germany && s == UnitSystem::Metric) {
-        return "13";
+    if (c == Calibre::Heavy && s == UnitSystem::Metric) {
+        if (n == Nation::Germany) {
+            return "13";
+        }
+        if (n == Nation::Japan) {
+            return "12.7";
+        }
     }
     if (c != Calibre::Rifle) {
         return calibre_name(c);
