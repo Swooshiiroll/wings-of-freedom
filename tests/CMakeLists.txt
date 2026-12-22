@@ -43,6 +43,7 @@ add_executable(wof_tests
   test_raster.cpp
   test_looks.cpp
   test_looks_de.cpp
+  test_looks_jp.cpp
   test_looks_uk.cpp
   test_looks_us.cpp
   test_unlocks.cpp

@@ -1,14 +1,14 @@
 # The Japan line's unlockable looks
 
 **Status: approved by the contributor's reviewer, 2026-12-22; the owner's confirmation pending.**
-Nothing here is built yet. What the review decided is under Decisions, and what only the owner can
+**Built,** 2026-12-22 (As built, below). What the review decided is under Decisions, and what only the owner can
 settle is under Left for the owner.
 
 Two looks for each of Japan's twelve fighters: an **Ace** look (kills in one sortie) and a **Tour Complete** look
 (a wave cleared in one run), as `design/paint_unlocks.md` sets them out. The plain looks, their
 colours and their marks are in `design/planes/<id>.md` and `design/insignia.md`.
 
-- **Code, when it's built:** `src/core/looks_jp.inc`, with tests in `tests/test_looks_jp.cpp` and
+- **Code:** `src/core/looks_jp.inc`, with tests in `tests/test_looks_jp.cpp` and
   the shared checks in `tests/test_looks.cpp`.
 - **Paint only.** A look recolours the plain airframe's blocks and adds paint blocks; it never
   moves, adds or removes structure.
@@ -594,9 +594,25 @@ The reviewer's, 2026-12-22, on the questions this document first asked:
    the Ki-27: the 2020 sheet gives him these marks.
 8. **Captured and foreign-marked aircraft:** left out.
 
+## As built
+
+All 24 follow the places and colours above. Where they differ:
+
+- **Mottles:** each keeps its cover near the figure given, seen from above. The A6M2 Tour is about 67% green
+  (60 asked), the Ki-44 Ace 62% (65), the Ki-45 Ace 37 to 44% (45), the Ki-61 Ace about 84% (75), and the
+  Ki-84 Ace 55% green, 23% brown and 22% metal (50, 25, 25). Where the paint covers most of a plane it's laid
+  whole, with what shows between it dabbed on top. The Ki-44's metal slivers and the Ki-84's patches run up to 2.2 u.
+- **The heaviest,** in blocks without insignia: the Ki-45 Ace 211 (its plain model 98), the Ki-61 Ace 148
+  (75), the Ki-84 Ace 142 (72) and the A6M2 Tour 132 (51).
+- **A2N3 Ace:** the wing's last brown starts at the lower wing's tip panel (x 8.7).
+- **Ki-27b Tour:** each inner wing joint bends once, the others run straight.
+- **Ki-44 Tour:** the red doors' places are from a three-view. **Ki-44, both:** the whole swept wing root is yellow.
+- **Ki-61 Ace:** the white band's edging is the hinomaru red; the radiator stays bare metal.
+- **A6M5 Ace:** the slashes sit 0.1 u further forward, or they'd merge in the level side view.
+
 ## Left for the owner
 
-1. **Confirm the 24 looks and their names.** Nothing is built before that.
+1. **Confirm the 24 looks and their names,** as built.
 2. **The Ki-43's Ace** is a commander who isn't known as an ace. If an Ace look should be an ace's,
    Anabuki is the spare.
 3. **The A6M5's Ace** rests on one decal sheet and is near the N1K2's. The spare is the 203rd's two

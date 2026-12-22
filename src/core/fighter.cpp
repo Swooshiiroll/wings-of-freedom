@@ -5406,16 +5406,18 @@ Rgb8 plain_spinner(ModelId id) {
 #include "core/looks_de.inc"
 #include "core/looks_uk.inc"
 #include "core/looks_us.inc"
+// After the UK's, whose paint helpers it uses.
+#include "core/looks_jp.inc"
 
 bool paint_look(ModelId id, Look look, std::vector<Block>& m) {
-    return look != Look::Plain &&
-           (paint_look_us(id, look, m) || paint_look_de(id, look, m) || paint_look_uk(id, look, m));
+    return look != Look::Plain && (paint_look_us(id, look, m) || paint_look_de(id, look, m) ||
+                                   paint_look_uk(id, look, m) || paint_look_jp(id, look, m));
 }
 
 insignia::InsigniaSet look_insignia(ModelId id, Look look) {
     if (look != Look::Plain) {
-        for (auto set :
-             {look_insignia_us(id, look), look_insignia_de(id, look), look_insignia_uk(id, look)}) {
+        for (auto set : {look_insignia_us(id, look), look_insignia_de(id, look),
+                         look_insignia_uk(id, look), look_insignia_jp(id, look)}) {
             if (set) {
                 return *set;
             }
@@ -5433,7 +5435,8 @@ LookInfo look_info(PlaneId id, Look look) noexcept {
     if (!has_looks(id)) {
         return {};
     }
-    for (auto info : {look_info_us(id, look), look_info_de(id, look), look_info_uk(id, look)}) {
+    for (auto info : {look_info_us(id, look), look_info_de(id, look), look_info_uk(id, look),
+                      look_info_jp(id, look)}) {
         if (info) {
             return *info;
         }
@@ -5442,7 +5445,7 @@ LookInfo look_info(PlaneId id, Look look) noexcept {
 }
 
 bool has_looks(PlaneId id) noexcept {
-    return line_step(id) >= 0; // the fighters of the three lines, not the bombers or the F-22
+    return line_step(id) >= 0; // the fighters of the lines, not the bombers or the F-22
 }
 
 std::vector<Block> airframe_model(ModelId id, Look look) {
