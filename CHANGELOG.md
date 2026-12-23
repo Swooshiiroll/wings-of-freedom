@@ -240,7 +240,7 @@ them under its version (see CLAUDE.md, "Releasing").
   speed. Peaks held to -6 dBFS (the pops halved); the loudness and brightness guards are tests;
   a busy scene costs about 2.8% of a core (5.3% all twins).
 
-## [0.1.1-3] - 2026-12-22
+## [0.1.1-3] - 2026-12-23
 
 - **Copy and paste in the text boxes** (#456; owner, 2026-12-23): save slots' and co-op saves'
   names, the pilot name, Join's address, both password boxes, the port, ADD IP, and a saved

@@ -26,7 +26,7 @@ changes the game adds a line under Unreleased.
 - In a multiplayer game you've joined, your engine's sound and rev counter no longer stop for a moment when the connection lags.
 - In a multiplayer game you've joined, your own crash now always leaves its wreck and fire. Now and then it left nothing.
 
-## [0.1.1-3] - 2026-12-22
+## [0.1.1-3] - 2026-12-23
 
 - You can copy and paste in the text boxes: save names, your pilot name, server names and addresses, the IP list's addresses, passwords and the port. Ctrl+V pastes, Ctrl+C copies the box, Ctrl+X cuts it, and Ctrl+A highlights it so the next thing you type or paste replaces it. Passwords can be pasted in but not copied out.
 - Multiplayer no longer slows down while someone is in the Hangar: the battle keeps going at full speed, whether the host or another player is in there.
