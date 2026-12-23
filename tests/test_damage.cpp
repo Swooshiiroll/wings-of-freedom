@@ -544,8 +544,8 @@ TEST_CASE("Another plane's rounds do their calibre's damage to the parts they hi
         step(w, std::vector<InputCommand>{fire, InputCommand{}}, r);
         for (const Event& e : w.events) {
             if (e.kind == EventKind::RoundHitPlane) {
-                // A .30 does 1, a .50 2.5 (design/planes.md).
-                CHECK((e.damage == doctest::Approx(1.0f) || e.damage == doctest::Approx(2.5f)));
+                // A .30 does 3.5, a .50 6 (design/planes.md; #429).
+                CHECK((e.damage == doctest::Approx(3.5f) || e.damage == doctest::Approx(6.0f)));
                 dealt += e.damage;
             }
         }
