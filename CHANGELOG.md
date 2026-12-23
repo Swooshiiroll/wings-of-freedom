@@ -46,6 +46,24 @@ them under its version (see CLAUDE.md, "Releasing").
   collisions (`seats_hits`, run by `step()` after the projectiles move), so a ram comes after
   them as it does in the game (`core/seats`; `core/damage`'s `engines_lost`; `PlayerDown`'s `by`
   is now what sent it down).
+- **Combined fire** (#444; owner, 2026-12-22: "allow both guns and cannons to fire on the same button
+  or trigger pull"). A setting, off by default, on both of the Controls page's tabs: while it's on,
+  either fire button, key or pad, fires every machine gun and cannon. It's above Fire guns on the
+  Controller tab, whose list of jobs then reads ALL GUNS for both buttons, and below the keys on the
+  Keyboard tab. The resets leave it alone. Saved as `combined_fire` in `settings.txt`
+  (`core/controls`, `combine_fire`; `core/menu`; `core/settings`). Bombs, the rear gunner, enemies
+  and bots don't change, and `kNetProtocol` stays: the command already carries both flags.
+- **Mouse buttons as bindable keys** (#445; owner, 2026-12-22). The Keyboard tab takes the left,
+  right, middle and two side buttons (LMB, RMB, MMB, MB4, MB5) for any action, in either slot. None
+  are bound at first.
+  - **As keys:** they're held, tapped, moved, cleared, reset and saved the same way. A slot waiting
+    for a key takes any mouse button, so a click on another row no longer cancels the wait; Esc
+    does.
+  - **Between the menus and flight:** a click that closes a menu isn't a flight input until it's let
+    go (`PadGate`, the pad's). While you fly with one bound the pointer stays inside the window,
+    hidden, so a click can't land on another window and pause.
+  - **Codes:** 512 to 516, past SDL's scancodes (`core/settings`, `mouse_code`). v0.1.1 to v0.1.1-2
+    don't read them: that action has its default key there.
 - **No button changes how you aim** (#433; owner, 2026-12-22: in multiplayer testing "the target
   assistance and aim tolerances would randomly change during our games"). The Aiming tolerance
   button (G, D-pad Left) and the Target assistance / aid button (H, D-pad Right; held 1 s, the
