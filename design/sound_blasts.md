@@ -1,8 +1,10 @@
 # Sound S2.3 and S2.4a: bombs, crashes, flak, dying engines and wounds (#409, #410)
 
 > **Status: confirmed by the owner (2026-12-23). Steps 0 to 3 are built, and the owner approved the
-> bombs, the crashes, the flak and the hurt and dying engines (decided 16 to 18 and 23 to 25). Step
-> 5 isn't built yet.** The owner asked for
+> bombs, the crashes and the flak (decided 16 to 18). Step 4 is built and approved (decided 23 to
+> 25), but for two sounds changed since, which wait for the owner's ear: the howls with their crackle
+> fixed, and a badly hurt engine's coughs with the heavier backfires. Step 5 isn't built yet.** The
+> owner asked for
 > "an engine dying sound, crashing, bomb explosions, as well as sounds muffling when the pilot is
 > hit", and answered four rounds of questions (Decided, at the end). It ships in **v0.1.2**.
 > The audio engine is `design/sound.md`, the guns and hits `design/sound_guns.md`, the engines
@@ -741,6 +743,6 @@ How the 500 lb blast compares (each a sound's share of its energy by band, dB):
 | 20 | Bombs, crashes and flak at their busiest cost 1.4% of a core, not the 1% estimated | **Accepted** ("Yes to all") |
 | 21 | Leaving the battle area: the sounds stop at once | **Fade over a second,** as after a crash ("Yes to all") |
 | 22 | A collision that breaks both planes names only one of them | **Take the nearest plane as the other,** as built ("Yes to all") |
-| 23 | Hurt and dying engines, as recorded for step 4 | **Approved** ("They're good"): running rough, shot out, burnt out, the howls, the F-22 and their levels stay as built |
+| 23 | Hurt and dying engines, as recorded for step 4 | **Approved** ("They're good"): running rough, shot out, burnt out, the howls, the F-22 and their levels stay as built. The howls were made again after this, their crackle fixed ("The twin ends up peaking and causing audio crackles"): waiting for the owner |
 | 24 | A sputtering engine | **More backfiring** ("Should add more backfiring when the engine sputters"), and of the two strengths made, **the heavier** ("I prefer B") |
 | 25 | The propeller on a dead engine | **The slow whoosh** ("Slow prop when gliding"), not a real one's faster flutter |
