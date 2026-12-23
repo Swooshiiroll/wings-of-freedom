@@ -1102,12 +1102,15 @@ The spec:
 | The near-miss stream; the click | 1 + rarely 1 |
 | Blasts, crashes, flak bursts and heavy flak guns, your own crash (kept) among them; falling bombs (#409) | 12 + 6 |
 | Light flak guns (#409) | 4 |
-| **Total** | **about 51** |
+| Gliding (#410): the wind and your propeller, once your engine has given back its voice | 1, or 2 as it dies |
+| **Total** | **about 52** |
 
 - **It's past the 48** (Q11, decided 20) in the very busiest fight. Without near misses and the
-  click, which aren't built yet, it's 49. Crashes and flak's bursts share the blasts' 12
-  (design/sound_blasts.md, The mix); the light flak guns are 4 more. Wind and the cues (#410) will
-  add about 4 *est.*: some 55 with everything.
+  click, which aren't built yet, it's 49, and 50 as you glide (51 for the few seconds your engine
+  takes to die). Crashes and flak's bursts share the blasts' 12 (design/sound_blasts.md, The mix);
+  the light flak guns are 4 more. Falling planes' winds take the places the 8 engines leave, so they
+  add none. The cues and the rest of the wind (#410) will add about 3 *est.*: some 55 with
+  everything.
 - **What a higher cap would cost** (measured with every built voice above playing, this machine):
   5.8% of a core at 48, and 6.1% at 56 with six more voices; 7.3% and 7.8% with every other plane a
   twin. The cost is the sounds that play, not the cap: 64 costs what 56 does. It stays 48 until the

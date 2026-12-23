@@ -8,12 +8,14 @@ add_executable(wof
   effects.cpp
   engine_sheet.cpp
   engine_sounds.cpp
+  glide_sounds.cpp
   ground_view.cpp
   gun_sheet.cpp
   gun_sounds.cpp
   blast_sheet.cpp
   blast_sounds.cpp
   crash_sound_sheet.cpp
+  fault_sheet.cpp
   flak_sheet.cpp
   sheet_flight.cpp
   hit_sheet.cpp

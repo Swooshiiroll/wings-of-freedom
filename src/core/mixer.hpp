@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/crash_model.hpp"
+#include "core/engine_fault.hpp"
 #include "core/engine_model.hpp"
 #include "core/gun_voice.hpp"
 #include "core/hit_voice.hpp"
@@ -211,9 +212,12 @@ struct VoiceParams {
     // plane's engine (core/engine_sound.hpp, engine_tune; its number of engines read at the start).
     float rpm = 1.0f;
     EngineTune engine;
-    // An engine-model voice's engines (#419, Mixer::play_engine; ignored by every other voice):
-    // each one's inputs (core/engine_model.hpp: its rpm and load from its revs, a dive's overrun,
-    // whether it fires, its airspeed, the high-cut's scale), the left or only one first.
+    // (An engine's recipe plays them too for its faults alone, #410: each one's `faults`, its
+    // crank's `rpm` for its knock, and one stopped for good, rpm 0 with no fault, silent; once it
+    // has had a fault. Without one they're ignored.) An engine-model voice's engines (#419,
+    // Mixer::play_engine; ignored by every other voice): each one's inputs (core/engine_model.hpp:
+    // its rpm and load from its revs, a dive's overrun, whether it fires, its airspeed, the
+    // high-cut's scale), the left or only one first.
     std::array<EngineInputs, 2> model{};
 
     friend constexpr bool operator==(const VoiceParams&, const VoiceParams&) = default;
@@ -426,6 +430,7 @@ class Mixer {
         Bus bus = Bus::Effects;
         SoundKind kind = SoundKind::None; // None on the music bus
         std::uint32_t serial = 0;
+        std::uint32_t seed = 0; // PlayOptions::seed
         const std::int16_t* samples = nullptr;
         const void* owner = nullptr;
         std::int32_t length = 0;
@@ -438,6 +443,13 @@ class Mixer {
         Ramp plain; // going off: the plain sound's share against the filtered (Q16)
         Svf muffle;
         ContinuousVoice synth;
+        // An engine recipe's faults (#410): whether it has any, each engine's, how far each crank
+        // turns a sample, those dead, and where in a fault's block it is.
+        bool hurt = false;
+        std::array<EngineFault, kMaxEngines> faults{};
+        std::array<std::int64_t, kMaxEngines> turns{};
+        std::uint32_t dead = 0;
+        int fault_at = 0;
         int run = -1;   // an engine-model voice's engines (runs_); -1 for any other
         int gun = -1;   // a gun voice's (guns_); -1 for any other
         int hit = -1;   // a hit stream's (hits_); -1 for any other
@@ -503,6 +515,8 @@ class Mixer {
     void apply(Slot& s, const VoiceParams& params, bool glide) noexcept;
     [[nodiscard]] Slot* find(VoiceId id) noexcept;
     [[nodiscard]] const Slot* find(VoiceId id) const noexcept;
+    // An engine recipe's faults, as `p` has them (VoiceParams::model).
+    static void apply_faults(Slot& s, const VoiceParams& p) noexcept;
     void mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept;
     // The next `frames` frames (at most kMixChunk) of the whole mix, however loud, into wide_.
     void mix_wide(int frames) noexcept;

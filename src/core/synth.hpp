@@ -128,6 +128,8 @@ class Svf {
     std::int32_t mhz_ = 0;
 };
 
+class EngineFault; // core/engine_fault.hpp
+
 // Plays a recipe block by block: a continuous sound as the game plays it, or a one-shot as render
 // makes it. It copies the recipe's voices (the first kMaxRecipeVoices), so the recipe needn't
 // outlive it, and nothing it does allocates or locks.
@@ -174,6 +176,14 @@ class ContinuousVoice {
 
     // The next `count` samples into `out`.
     void render(std::int16_t* out, int count) noexcept;
+    // The same with its engines hurt (#410): `faults` a fault for each (kMaxEngines), `turns` how
+    // far each one's crank turns in a sample (of its cycle, 2^32: two turns). A recipe has no
+    // single firings, so its engines drop out for a moment and waver, each on its own, and what
+    // their faults add goes on top. `dead` (a bit for each) is silent: a twin's that has gone.
+    // Counted into blocks by `at`, which it moves on (kFaultBlock).
+    void render_hurt(std::int16_t* out, int count, std::array<EngineFault, kMaxEngines>& faults,
+                     const std::array<std::int64_t, kMaxEngines>& turns, std::uint32_t dead,
+                     int& at) noexcept;
 
   private:
     static constexpr std::int64_t kNever = std::numeric_limits<std::int64_t>::max();
@@ -213,6 +223,8 @@ class ContinuousVoice {
     };
 
     std::int32_t sample(VoiceState& s, std::int64_t ratio, std::int64_t rpm) noexcept;
+    // The high-cut on the engines' sum, if the recipe has one.
+    [[nodiscard]] std::int64_t cut(std::int64_t sum) noexcept;
     void tune_voices() noexcept;
 
     std::array<VoiceState, kMaxRecipeVoices * kMaxEngines> voices_{};

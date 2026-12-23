@@ -192,6 +192,7 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
     } else if (s.crash >= 0) {
         crashes_[static_cast<std::size_t>(s.crash)].voice.heard(pitch);
     } else if (s.continuous) {
+        apply_faults(s, p);
         if (glide) {
             s.synth.set_pitch(pitch);
             s.synth.set_rpm(to_q16(p.rpm, 0.125f, 8.0f));
@@ -226,6 +227,26 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
         } else if (s.plain.target == 0) {
             s.plain.jump(s.plain.value()); // off before it was fully on: held till it's open
         }
+    }
+}
+
+void Mixer::apply_faults(Slot& s, const VoiceParams& p) noexcept {
+    const bool any = p.model[0].faults.any() || p.model[1].faults.any();
+    if (!s.hurt && !any && p.model[0].firing && p.model[1].firing) {
+        return; // whole, as nearly every one is
+    }
+    if (!s.hurt) {
+        s.hurt = true;
+        for (std::size_t e = 0; e < s.faults.size(); ++e) {
+            s.faults[e].start(s.seed * 2 + static_cast<std::uint32_t>(e));
+        }
+    }
+    s.dead = 0;
+    for (std::size_t e = 0; e < s.faults.size(); ++e) {
+        const EngineInputs& in = p.model[e];
+        s.faults[e].set(in.faults, in.firing);
+        s.turns[e] = std::int64_t{std::max(0, in.rpm)} * kUnity / 5'760'000;
+        s.dead |= !in.firing && !in.faults.any() ? 1u << e : 0u;
     }
 }
 
@@ -330,6 +351,7 @@ VoiceId Mixer::start_slot(bool continuous, const VoiceParams& params,
         ++next_serial_; // 0 is no voice
     }
     pick->serial = next_serial_;
+    pick->seed = how.seed;
     apply(*pick, params, false);
     return {static_cast<std::uint32_t>(pick - slots_.data()), pick->serial};
 }
@@ -709,7 +731,11 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
     } else if (gun != nullptr) {
         gun->render(gun_buf_.data(), frames);
     } else if (s.continuous) {
-        s.synth.render(synth_buf_.data(), frames);
+        if (s.hurt) {
+            s.synth.render_hurt(synth_buf_.data(), frames, s.faults, s.turns, s.dead, s.fault_at);
+        } else {
+            s.synth.render(synth_buf_.data(), frames);
+        }
     }
     for (int i = 0; i < frames; ++i) {
         std::int32_t x = 0;

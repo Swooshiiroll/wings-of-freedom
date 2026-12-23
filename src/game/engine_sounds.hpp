@@ -28,7 +28,8 @@ namespace wof::game {
 // it does nothing at all.
 class EngineSounds {
   public:
-    EngineSounds();
+    // `pauses`: they hold with the effects as the game pauses. The sound board's play on.
+    explicit EngineSounds(bool pauses = true);
 
     // Once a frame while a flight shows (the battle, the training range, the run's opening, a
     // network game): `bodies` as the view draws them, `listener` your plane and the plane the view
@@ -46,6 +47,9 @@ class EngineSounds {
                 const RevsClocks& clocks, const RevsParams& revs);
     // Whether an engine waits for room: the guns' way back (GunSounds::update) comes after.
     [[nodiscard]] bool waiting() const noexcept { return listen_.waiting(); }
+    // Other planes' engines heard: the falling planes' winds take what's left of their places
+    // (GlideSounds::update).
+    [[nodiscard]] int others() const noexcept { return listen_.others(); }
     // No flight under the screen (the title, the hangar, the save slots): every engine stops.
     void stop(Audio* audio);
 
@@ -53,6 +57,7 @@ class EngineSounds {
     void read_recipes(const SoundLibrary& library);
     void run(Audio& audio);
 
+    bool pauses_ = true;
     EngineListen listen_;
     std::vector<EngineAction> actions_;
     std::array<Voice, kEngineSlots> voices_{};

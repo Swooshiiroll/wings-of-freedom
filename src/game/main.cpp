@@ -250,10 +250,12 @@
 #include "game/effects.hpp"
 #include "game/engine_sheet.hpp"
 #include "game/engine_sounds.hpp"
+#include "game/fault_sheet.hpp"
 #include "game/flak_sheet.hpp"
 #include "game/front_view.hpp"
 #include "game/game_dir.hpp"
 #include "game/gamepad.hpp"
+#include "game/glide_sounds.hpp"
 #include "game/ground_view.hpp"
 #include "game/gun_sheet.hpp"
 #include "game/gun_sounds.hpp"
@@ -1375,6 +1377,10 @@ int save_sound_sheet(const char* dir) {
     }
     // The flak's (#409 step 3): each nation's heavy bursts and light guns, and a barrage.
     if (game::save_flak_models(base != nullptr ? base : "", folder, numbers) != 0) {
+        result = 1;
+    }
+    // The hurt engines' (#410): rough, dying by cause, gliding, going down, and the jet's.
+    if (game::save_fault_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
     const std::string numbers_path = folder + "numbers.txt";
@@ -3009,6 +3015,8 @@ int main(int argc, char** argv) {
         // The engines in flight (#407, design/sound.md, Engines in flight): every plane's, heard
         // from the plane the view follows; none with no flight under the screen.
         game::EngineSounds engine_sounds;
+        // A plane with no engine left (#410): the wind over it, and its propeller turning in it.
+        game::GlideSounds glide_sounds;
         // The guns in flight (#408 build plans B and C, design/sound_guns.md): your plane's shots,
         // heard from your cockpit, and every other's, from there or the camera; none with no
         // flight under the screen.
@@ -7237,6 +7245,7 @@ int main(int argc, char** argv) {
                 // No flight under these screens: no engines (#407) or guns (#408), and nothing
                 // held.
                 engine_sounds.stop(sound_out);
+                glide_sounds.stop(sound_out);
                 gun_sounds.stop(sound_out);
                 hit_sounds.stop(sound_out);
                 blast_sounds.stop(sound_out);
@@ -7774,6 +7783,11 @@ int main(int argc, char** argv) {
             } else {
                 engine_sounds.stop(sound_out);
             }
+            // And gliding or falling with none (#410): the wind at the Wind & Cues volume, your
+            // propeller at the Engines'.
+            glide_sounds.update(sound_out, drawn, tuning.rules, listener, tuning.sound,
+                                settings.sound_mode, own_tick, settings.engines_volume,
+                                settings.wind_cues_volume, engine_sounds.others());
             // Your guns (#408): your plane's rounds each tick, from the world as it stands (each
             // GunState::fired difference), heard from your cockpit; every other firing plane's by
             // where the view draws it; none at a Guns volume of 0. In a joined game your gunner's

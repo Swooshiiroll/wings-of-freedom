@@ -1,0 +1,32 @@
+sound 1
+# The wind over a plane with no engine (#410; design/sound_blasts.md, Gliding, and Falling planes): a
+# broad, dry rush with slow gusts in it and no note, never a whistle. Written at 200 mph right
+# there; the game plays it louder and brighter the faster the plane goes (core/glide_listen.hpp),
+# through your cockpit in SIMULATION, where an open one lets in more of it.
+loop
+kind wind-cues              # its type: Options > Audio's Wind & Cues volume
+length 4.0                  # the preview (--sound-sheet's WAV, the board's picture)
+voice noise                 # the body of it
+  pitch 24000
+  filter lowpass 620 track 0.7
+  filter highpass 90
+  bark 1.3 width 0.5 depth 0.28 rise 0.5
+  rough 0.6
+  envelope attack 0.8 release 0.5
+  gain 0.62
+voice noise                 # the air tearing past the canopy and the wires' edge, no tone in it
+  pitch 24000
+  filter lowpass 2300 track 0.7
+  filter highpass 700 track 0.7
+  bark 2.1 width 0.5 depth 0.4 rise 0.5
+  rough 0.7
+  envelope attack 1.0 release 0.5
+  gain 0.2
+voice noise                 # and buffeting, low
+  pitch 5000
+  filter lowpass 150
+  filter highpass 38
+  bark 3.4 width 0.45 depth 0.6 rise 0.5
+  rough 0.8
+  envelope attack 0.8 release 0.5
+  gain 0.5

@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/engine_fault.hpp"
 #include "core/engine_spec.hpp"
 #include "core/synth.hpp"
 
@@ -79,6 +80,11 @@ struct EngineInputs {
     // EngineTune::highcut), gliding there over kGlideSamples. A spec with no `highcut` line cuts
     // nothing, as a recipe without one.
     std::int32_t highcut = kUnity;
+    // What's wrong with it (#410, core/engine_fault.hpp): firings missed, a knock, the last of its
+    // fuel, and how it dies. Dying, its `rpm` and `load` are what it had as it stopped (not
+    // `firing` any more), and the fault takes them down from there. With none it plays exactly as
+    // without.
+    EngineFaults faults{};
 
     friend constexpr bool operator==(const EngineInputs&, const EngineInputs&) = default;
 };
@@ -225,7 +231,8 @@ class EngineModel {
     // moves any more (its filters may hold their last bit, -2 of 32,767 at most): a voice playing
     // it can go. Not a wait for exact silence, which a two-pole filter may never reach.
     [[nodiscard]] bool silent() const noexcept {
-        return rpm_ == 0 && inc_ == 0 && target_.rpm <= 0 && active_ == 0 && pop_count_ == 0;
+        return rpm_ == 0 && inc_ == 0 && (target_.rpm <= 0 || fault_.over()) && active_ == 0 &&
+               pop_count_ == 0 && (!fault_.on() || fault_.over());
     }
 
   private:
@@ -244,6 +251,10 @@ class EngineModel {
     void begin(std::uint32_t seed, const EngineInputs& in) noexcept;
     // The high-cut's cutoff (milli-Hz) at a scale (Q16): the spec's times it.
     [[nodiscard]] std::int32_t highcut_at(std::int64_t scale) const noexcept;
+    // Whether its cylinders fire: as the input says, but dying, as long as the fault lets them.
+    [[nodiscard]] bool firing() const noexcept {
+        return hurt_ && fault_.ending() ? fault_.fires() : target_.firing;
+    }
     void control() noexcept;
     void build_pulse() noexcept;
     void build_prop() noexcept;
@@ -256,6 +267,8 @@ class EngineModel {
 
     EngineBuild b_;
     EngineInputs target_;
+    EngineFault fault_;
+    bool hurt_ = false; // it has a fault, or the last of one still sounds
     std::uint32_t rng_ = 1;
     std::uint32_t noise_rng_ = 1;
     std::int64_t now_ = 0;

@@ -1,8 +1,8 @@
 # Sound S2.3 and S2.4a: bombs, crashes, flak, dying engines and wounds (#409, #410)
 
 > **Status: confirmed by the owner (2026-12-23). Steps 0 to 3 are built, and the owner approved the
-> bombs, the crashes and the flak (decided 16 to 18). Steps 4 and 5 aren't built yet.** The owner
-> asked for
+> bombs, the crashes and the flak (decided 16 to 18). Step 4 is built and waits for the owner's ear.
+> Step 5 isn't built yet.** The owner asked for
 > "an engine dying sound, crashing, bomb explosions, as well as sounds muffling when the pilot is
 > hit", and answered four rounds of questions (Decided, at the end). It ships in **v0.1.2**.
 > The audio engine is `design/sound.md`, the guns and hits `design/sound_guns.md`, the engines
@@ -448,6 +448,87 @@ below is a **(start)** value for the owner's ear.
   - **Where ours differs:** a deeper whump and a harder top close by, as the spec asks. No recording
     of a real flak shell bursting was among the free ones.
 - **To listen:** the sound board's FLAK rows, and `--sound-sheet`'s `flak-` WAVs.
+
+### Step 4 as built
+
+Engines running rough, dying by their cause, gliding and howling down (#410). Every number below is
+a **(start)** value for the owner's ear.
+
+- **How a hurt engine is made** (`core/engine_fault.*`): on the engine model each firing is played
+  or missed by itself, and the crank slows and stops. On a recipe the same faults are short dropouts
+  (10 to 35 ms, 14 dB down) and a pitch that wavers by up to 5%. The knock, the grinding, the bangs
+  and the stop are the same noise on both, with no note in it.
+- **Running rough,** by the engine's own health, in every plane and each engine of a twin:
+  - **Misfires** from a third of its health gone: about 1 firing in 130 at first, 1 in 26 at half
+    its health, 1 in 8 at a quarter, and 1 in 4 when it's nearly dead (`sound.engine_miss`).
+  - **The knock** (`sound.engine_knock`) from two thirds gone: a dry tock from the metal once a
+    turn, 9 dB louder by the end.
+  - **Coughs** over the last quarter or so of its health: it cuts out for 70 to 190 ms, about once a
+    second at worst.
+  - **Limp mode needs nothing of its own.** Only an engine with a third of its health or less burns,
+    and nothing mends it in the air, so by its health it stays rough. That matters because a joined
+    game isn't told of another plane's limp mode.
+- **Dying:**
+  - **Shot out** (`sound.shot_out_s`, 1.2 s): a bang, 4 dB over the running engine; it stops firing
+    within 0.15 s; the metal grinds as the revs fall, something breaks loose, and it stops dead with
+    a clunk.
+  - **Burnt out** (`sound.burnt_out_s`, 0.8 s): the knock comes faster and harder, up to five times
+    a turn, and it seizes with a clunk.
+  - **Out of fuel** (`sound.sputter_s`, 3 s): yours cuts out more and longer over its last three
+    seconds of fuel, by the game's own burn at your throttle and any leak, then fades in 0.9 s.
+  - **Tank ruptured, and any other plane out of fuel:** it sputters for 3 s from when the power
+    goes, catches twice, and fades.
+  - **The F-22's jet:** shot out, three deep thumps and a falling whine in 2.2 s; out of fuel, it
+    spools down in 4 s. Hurt, it flutters, with no knock.
+- **How it's known** (`core/engine_listen.*`): from what every plane's state already carries, frame
+  by frame. The game writes down why an engine stopped only if the plane isn't already falling, and
+  an enemy falls on the tick its engine goes. So the cause is worked out: no health left is shot
+  out, or burnt out if the fire took the last of it; health left is the fuel.
+  - **In a joined game** a death is heard once, when the news of it comes. News more than half a
+    second late, an engine first seen dead, and a second game's clock play none.
+- **Gliding** (`core/glide_listen.*`, `game/glide_sounds.*`), two new recipes:
+  - **The wind** (`glide-wind`, `sound.glide_wind`): a broad rush with slow gusts and no note, 9 dB
+    louder at twice the airspeed. It starts about 6 dB under the engine it follows in ARCADE and 13
+    in SIMULATION, and sinks as you slow.
+  - **The propeller** (`glide-prop`, `sound.glide_prop`, `glide_prop_rpm`): one soft whoosh for each
+    blade, no two alike, by your plane's own blades and airspeed: 6.5 a second at 200 mph with three
+    blades. Only while an engine is just out of fuel; a seized one stands still.
+  - **In SIMULATION** both come through your cockpit, so an open one lets in 3 dB more and brighter.
+  - **From the camera** you hear the wind of the plane it follows.
+- **Falling:**
+  - **A good engine** races from its rated revs to 25% over (`sound.howl_over`) as the plane nears
+    its dive limit, at full load, and stops at the ground. Its propeller's own beat makes most of
+    the howl. The faster it turns the louder the model makes it, so half of that is taken off, and
+    your crash stays the loudest.
+  - **A dead one** leaves the wind, by distance.
+  - **Its place:** a falling plane already heard is never put out by a nearer one. The winds of
+    others falling take only the places the 8 engines leave.
+- **The simulation, the saves, the messages and the tachometer** are as they were. A racing engine
+  shows 0 on the tachometer, as a stopped one does.
+- **Volumes:** engines and the propeller are under Engines; the wind is under Wind & Cues. At 0 the
+  wind never starts.
+- **Voices:** gliding adds the wind and the propeller and gives back your engine: 1 more, and 2 for
+  the few seconds your engine takes to die. So the busiest fight now asks for 50 of the 48, and 51
+  at worst (`design/sound_guns.md`, Voices in a 16-plane dogfight).
+- **Cost:** a whole engine costs what it did (nine on the model 2.8% of a core). In a hard fight,
+  two of nine nearly dead and two dying, 0.7% more; all nine nearly dead at once 1.6% more. The
+  glide's wind and propeller 0.9%, and another falling plane's wind 0.5%, in the place of an engine
+  that costs 0.3 to 0.7%.
+- **No clicks, no ticks, no held note:** the hits' limits, held by a unit test for every death and
+  the knock, and by the sheet for the finished mixes. A hurt engine's peaks are eased under full
+  scale.
+- **Tuning** (format 70): `sound.engine_miss`, `engine_knock`, `shot_out_s`, `burnt_out_s`,
+  `sputter_s`, `howl_over`, `glide_prop`, `glide_prop_rpm` and `glide_wind`.
+- **Against the recordings:**
+  - **A small propeller plane sputtering** (Recordings) cuts out for 0.1 to 0.4 s, about 15 dB down,
+    and comes straight back, some of them half a second apart. Ours cut for 0.1 to 0.2 s, 15 to 30
+    dB down.
+  - **A propeller turning on a dead engine:** no free recording was found, so it goes by the spec's
+    slow whoosh and its figures. A real one on a coarse or fixed propeller turns several times
+    faster at 200 mph, some 25 to 35 blades a second *est.*: more a flutter than a whoosh.
+    `sound.glide_prop_rpm` moves it there.
+- **To listen:** `--sound-sheet`'s `hurt-` WAVs, and G on any engine on the sound board, once for
+  each trouble.
 
 ## The planes' weights
 

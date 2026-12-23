@@ -6,11 +6,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/iso.hpp"
 #include "core/mixer.hpp"
+#include "core/net_play.hpp"
+#include "core/net_sync.hpp"
+#include "core/seats.hpp"
 #include "core/upgrades.hpp"
 #include "core/world.hpp"
 
@@ -138,7 +143,20 @@ struct Rig {
     }
 };
 
-int count_kind(const std::vector<EngineAction>& out, EngineAction::Kind k, int body = -1) {
+int count_kind(const std::vector<EngineAction>& out, EngineAction::Kind k, int body = -1);
+
+// Frames a tick apart until `body`'s voice is let go; how many, or -1 within `most`.
+int until_let_go(Rig& rig, int body, int most = 600) {
+    for (int t = 1; t <= most; ++t) {
+        ++rig.tick;
+        if (count_kind(rig.frame(), EngineAction::Kind::Stop, body) > 0) {
+            return t;
+        }
+    }
+    return -1;
+}
+
+int count_kind(const std::vector<EngineAction>& out, EngineAction::Kind k, int body) {
     return static_cast<int>(std::count_if(out.begin(), out.end(), [&](const EngineAction& a) {
         return a.kind == k && (body < 0 || a.body == body);
     }));
@@ -441,10 +459,16 @@ TEST_CASE("A fly-past: its engine starts, pans left to right, swells and fades, 
     REQUIRE(count_kind(out, EngineAction::Kind::Set, 1) == 1);
     CHECK(rig.of(1).rpm == doctest::Approx(engine_share(0.5f, 0.0f)));
 
-    // Its engine shot out: its voice is let go, once.
+    // Its engine shot out: heard dying (#410), on its recipe, and then its voice is let go, once.
     rig.bodies[1].engine_on = false;
+    rig.bodies[1].damage.engine = 0.0f;
+    ++rig.tick;
     out = rig.frame();
-    CHECK(count_kind(out, EngineAction::Kind::Stop, 1) == 1);
+    CHECK(count_kind(out, EngineAction::Kind::Stop, 1) == 0);
+    REQUIRE(count_kind(out, EngineAction::Kind::Set, 1) == 1);
+    CHECK(rig.of(1).model[0].faults.end == EngineEnd::ShotOut);
+    CHECK(rig.of(1).rpm == doctest::Approx(engine_share(0.5f, 0.0f))); // from the revs it had
+    CHECK(until_let_go(rig, 1) == (1200 + kEndTailMs) * kTicksPerSecond / 1000 + 1);
     CHECK(rig.slot_of(1) < 0);
     CHECK(rig.frame().empty());
 
@@ -948,12 +972,12 @@ TEST_CASE("Sound Mode: from the camera there's no cockpit, so SIMULATION is open
     // Switching the mode while you watch changes nothing, and sends nothing.
     sim.mode = HearMode::Arcade;
     CHECK(sim.frame(1).empty());
-    // Going down (shot down, your engine stopped with it): the camera, riding down with you, open
-    // air too.
+    // Going down (shot down, your engine gone): the camera, riding down with you, open air too.
     Rig falling;
     falling.mode = HearMode::Simulation;
     falling.bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f));
     falling.bodies[0].engine_on = false;
+    falling.bodies[0].damage.engine = 0.0f;
     falling.bodies[0].damage.going_down = true;
     falling.bodies[0].damage.dive_deg = -30.0f;
     falling.bodies.push_back(flying(PlaneId::Bf109E3, 400.0f, 0.0f, 100.0f, 0.0f, 200.0f));
@@ -983,14 +1007,21 @@ TEST_CASE("Sound Mode: gliding with your engine stopped you're still in your coc
     const VoiceParams east = sim.of(1);
     const VoiceParams west = sim.of(2);
 
-    // The engine stops (out of fuel, shot out or burnt out) and you glide on: the bed stops, and
-    // nothing else is sent, as the outside stays muffled through your canopy.
+    // The engine stops, out of fuel, and you glide on: it's heard dying from your cockpit (#410),
+    // then the bed stops, and nothing else is sent, as the outside stays muffled through your
+    // canopy.
     for (Rig* rig : {&sim, &arcade}) {
         rig->bodies[0].engine_on = false;
+        rig->bodies[0].fuel = 0.0f;
     }
+    const float bed = sim.of(0).gain;
+    ++sim.tick;
     std::vector<EngineAction> out = sim.frame();
     CHECK(out.size() == 1);
-    CHECK(count_kind(out, EngineAction::Kind::Stop, 0) == 1);
+    CHECK(count_kind(out, EngineAction::Kind::Set, 0) == 1);
+    CHECK(sim.of(0).gain == bed);
+    CHECK(sim.of(0).model[0].faults.end == EngineEnd::Starved);
+    CHECK(until_let_go(sim, 0) > 60);
     const Ear ear = ear_of(sim.bodies, sim.listener(0), sim.p);
     CHECK(ear.from == HearFrom::Cockpit);
     CHECK(ear.bed == -1);
@@ -1001,9 +1032,9 @@ TEST_CASE("Sound Mode: gliding with your engine stopped you're still in your coc
     CHECK(sim.of(1).muffle_hz == 1200.0f);
     CHECK(sim.of(1).gain == doctest::Approx(0.5f * 0.5f));
     // ARCADE's glide is open air, as ever: the bed stops and the others play on as they were.
-    out = arcade.frame();
-    CHECK(out.size() == 1);
-    CHECK(count_kind(out, EngineAction::Kind::Stop, 0) == 1);
+    ++arcade.tick;
+    CHECK(arcade.frame().size() == 1);
+    CHECK(until_let_go(arcade, 0) > 60);
     CHECK(arcade.of(1).muffle_hz == kOpenHz);
     CHECK(arcade.of(1).gain == doctest::Approx(0.5f));
     CHECK(arcade.of(2).gain == doctest::Approx(1.0f / 3.0f));
@@ -1319,8 +1350,8 @@ TEST_CASE(
     CHECK(rig.frame().empty());
 }
 
-TEST_CASE("Model: a twin's two engines, the right one detuned; one shot out stops firing and spins "
-          "down while the other plays on") {
+TEST_CASE("Model: a twin's two engines, the right one detuned; one shot out dies while the other "
+          "plays on") {
     Rig rig;
     on_model(rig, {EngineFamily::Merlin});
     Body mossie = flying(PlaneId::Mosquito6, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f);
@@ -1340,18 +1371,25 @@ TEST_CASE("Model: a twin's two engines, the right one detuned; one shot out stop
     CHECK(left.firing);
     CHECK(right.firing);
     CHECK(rpm_of(right) == doctest::Approx(rpm_of(left) * (1.0 + rig.p.twin_detune)));
-    // Its right engine shot out: it stops firing and spins down; the left plays on.
+    // Its right engine shot out: it dies as one does (#410), from the revs and the throttle it had;
+    // the left plays on, whole.
     rig.bodies[0].damage.engine2 = 0.0f;
     rig.tick = 30;
     (void)rig.frame();
     CHECK_FALSE(rig.of(0).model[1].firing);
-    CHECK(rig.of(0).model[1].load == 0);
-    CHECK(rpm_of(rig.of(0).model[1]) < rpm_of(left));
-    CHECK(rpm_of(rig.of(0).model[1]) > 0.0);
+    CHECK(rig.of(0).model[1].faults.end == EngineEnd::ShotOut);
+    CHECK(rig.of(0).model[1].faults.end_ms == 1200);
+    CHECK(rig.of(0).model[1].load == right.load);
+    CHECK(rpm_of(rig.of(0).model[1]) == doctest::Approx(rpm_of(right)));
     CHECK(rig.of(0).model[0].firing);
+    CHECK(rig.of(0).model[0].faults == EngineFaults{});
+    for (rig.tick = 31; rig.tick < 300; rig.tick += 5) {
+        (void)rig.frame();
+    }
     rig.tick = 300;
     (void)rig.frame();
-    CHECK(rig.of(0).model[1].rpm == 0); // spun down
+    CHECK(rig.of(0).model[1].rpm == 0); // stopped, and silent
+    CHECK(rig.of(0).model[1].faults == EngineFaults{});
     CHECK(rpm_of(rig.of(0).model[0]) == doctest::Approx(3000.0).epsilon(0.01));
     // An unshrouded twin's row isn't.
     Rig beau;
@@ -1361,7 +1399,8 @@ TEST_CASE("Model: a twin's two engines, the right one detuned; one shot out stop
     CHECK_FALSE(start_of(beau, 0).row.shroud);
 }
 
-TEST_CASE("Model: an engine that stops is heard spinning down, firing nothing, then let go") {
+TEST_CASE("Model: an engine still running as its plane lands or crashes is heard spinning down, "
+          "firing nothing, then let go") {
     for (const bool crash : {false, true}) {
         CAPTURE(crash);
         Rig rig;
@@ -1372,13 +1411,9 @@ TEST_CASE("Model: an engine that stops is heard spinning down, firing nothing, t
         };
         (void)rig.frame();
         REQUIRE(rig.playing() == 2);
-        // The Bf 109 runs out of fuel, or crashes: its engine stops firing at once and its revs
-        // fall over about a second, heard all the while; then its voice goes.
-        if (crash) {
-            rig.bodies[1].outcome = Outcome::Crashed;
-        } else {
-            rig.bodies[1].engine_on = false;
-        }
+        // The Bf 109 lands, or crashes: its engine stops firing at once and its revs fall over
+        // about a second, heard all the while; then its voice goes.
+        rig.bodies[1].outcome = crash ? Outcome::Crashed : Outcome::ReturnedHome;
         rig.tick = 6;
         std::vector<EngineAction> out = rig.frame();
         CHECK(count_kind(out, EngineAction::Kind::Stop, 1) == 0);
@@ -1402,8 +1437,8 @@ TEST_CASE("Model: an engine that stops is heard spinning down, firing nothing, t
         CHECK(rig.slot_of(1) < 0);
         CHECK(rig.slot_of(0) >= 0); // the Spitfire plays on
     }
-    // Your own engine stops: from your cockpit, still yours (centred, at your engine's loudness),
-    // spinning down.
+    // Your own engine stops in the air: from your cockpit, still yours (centred, at your engine's
+    // loudness), dying.
     Rig rig;
     on_model(rig, {EngineFamily::Merlin2Stage});
     rig.bodies = {flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
@@ -1416,6 +1451,7 @@ TEST_CASE("Model: an engine that stops is heard spinning down, firing nothing, t
     CHECK(rig.of(0).gain == bed);
     CHECK(rig.of(0).pan == 0.0f);
     CHECK_FALSE(rig.of(0).model[0].firing);
+    CHECK(rig.of(0).model[0].faults.end == EngineEnd::Starved);
     // A body that's gone is let go at once.
     Rig gone;
     on_model(gone, {EngineFamily::Merlin2Stage});
@@ -2079,4 +2115,568 @@ TEST_CASE(
     }
     CHECK(back == 1);
     CHECK(rig.playing() == 4);
+}
+
+// ---- Hurt, dying and racing (#410) ----
+
+TEST_CASE(
+    "Rough: an engine is whole down to two thirds of its health, then misses more and more, to a "
+    "quarter; it knocks from a third, and coughs near its end") {
+    const SoundParams p;
+    DamageParams d;
+    Body b;
+    const auto at = [&](float health) {
+        b.damage.engine = d.engine_hp * health;
+        return engine_faults(b, 0, d, p, -1.0f);
+    };
+    CHECK(at(1.0f) == EngineFaults{});
+    CHECK(at(0.67f) == EngineFaults{});
+    const EngineFaults first = at(0.66f); // as the smoke starts: now and then
+    CHECK(first.miss > 0);
+    CHECK(first.miss < kUnity / 50);
+    CHECK(first.knock == 0);
+    CHECK(first.cough == 0);
+    std::int32_t last = first.miss;
+    for (float h = 0.6f; h > 0.0f; h -= 0.05f) {
+        CAPTURE(h);
+        const EngineFaults f = at(h);
+        CHECK(f.miss > last);
+        CHECK((f.knock > 0) == (h <= d.fire.ignite_share));
+        last = f.miss;
+    }
+    const EngineFaults worst = at(0.001f);
+    CHECK(worst.miss == doctest::Approx(kUnity / 4).epsilon(0.02));
+    CHECK(worst.cough > kUnity * 9 / 10);
+    CHECK(worst.knock == doctest::Approx(kUnity).epsilon(0.02));
+    // The last three seconds of fuel; and more of it than that, or not known, says nothing.
+    b.damage.engine = d.engine_hp;
+    CHECK(engine_faults(b, 0, d, p, 3.1f) == EngineFaults{});
+    CHECK(engine_faults(b, 0, d, p, 1.5f).starve == doctest::Approx(kUnity / 2).epsilon(0.01));
+    CHECK(engine_faults(b, 0, d, p, 0.0f).starve == kUnity);
+}
+
+TEST_CASE(
+    "Rough by its health alone: limp mode says nothing more, so a joined game, which isn't told of "
+    "another plane's, hears the same") {
+    for (const bool model : {false, true}) {
+        CAPTURE(model);
+        Rig host;
+        if (model) {
+            on_model(host, {EngineFamily::Db60x});
+        }
+        host.bodies = {flying(PlaneId::Spitfire1, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f),
+                       flying(PlaneId::Bf109G6, 100.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+        host.bodies[1].damage.engine = 9.0f;
+        host.bodies[1].damage.limp = true;
+        host.bodies[1].damage.put_out[0] = true;
+        Rig joined;
+        joined.recipes = host.recipes;
+        joined.recipes.recipe.fill(&joined.recipe);
+        joined.bodies = {host.bodies[0], seen_body(host.bodies[1])};
+        CHECK_FALSE(joined.bodies[1].damage.limp);
+        (void)host.frame();
+        (void)joined.frame();
+        CHECK(host.of(1).model[0].faults.miss > 0);
+        CHECK(host.of(1).model[0].faults.knock > 0);
+        CHECK(host.of(1).model[0].faults == joined.of(1).model[0].faults);
+        CHECK(host.of(0).model[0].faults == EngineFaults{}); // yours is whole
+    }
+}
+
+TEST_CASE("An engine getting worse is told as it goes, and only when there's something to tell") {
+    for (const bool model : {false, true}) {
+        CAPTURE(model);
+        Rig rig;
+        if (model) {
+            on_model(rig, {EngineFamily::Merlin});
+        }
+        rig.bodies = {flying(PlaneId::Spitfire1, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+        const float full = plane_of(rig.rules, rig.bodies[0]).damage.engine_hp;
+        (void)rig.frame();
+        std::int32_t miss = 0;
+        std::int32_t knock = 0;
+        for (const float health : {0.5f, 0.3f, 0.1f}) {
+            CAPTURE(health);
+            rig.bodies[0].damage.engine = health * full;
+            CHECK(count_kind(rig.frame(), EngineAction::Kind::Set, 0) == 1);
+            CHECK(rig.of(0).model[0].faults.miss > miss);
+            CHECK((rig.of(0).model[0].faults.knock > knock) == (health < 0.34f));
+            miss = rig.of(0).model[0].faults.miss;
+            knock = rig.of(0).model[0].faults.knock;
+            CHECK(rig.frame().empty()); // no news
+        }
+    }
+}
+
+TEST_CASE("Each engine of a twin runs rough by itself, on the model or its recipe") {
+    for (const bool model : {false, true}) {
+        CAPTURE(model);
+        Rig rig;
+        if (model) {
+            on_model(rig, {EngineFamily::Db60x});
+        }
+        rig.bodies = {flying(PlaneId::Bf110C, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+        rig.bodies[0].damage.engines = 2;
+        rig.bodies[0].damage.engine2 = 5.0f;
+        (void)rig.frame();
+        CHECK(rig.of(0).model[0].faults == EngineFaults{});
+        CHECK(rig.of(0).model[0].firing);
+        CHECK(rig.of(0).model[1].faults.miss > 0);
+        CHECK(rpm_of(rig.of(0).model[1]) > 2000.0); // (its knock's, on the recipe too)
+    }
+}
+
+TEST_CASE(
+    "Each EngineStop has its own way to die: shot out, burnt out, out of fuel, the tank ruptured; "
+    "and the jet's") {
+    struct Way {
+        EngineStop stop;
+        PlaneId plane;
+        EngineEnd end;
+        std::int32_t ms;
+    };
+    for (const Way& w : {Way{EngineStop::ShotOut, PlaneId::Bf109E3, EngineEnd::ShotOut, 1200},
+                         Way{EngineStop::BurnedOut, PlaneId::Bf109E3, EngineEnd::BurntOut, 800},
+                         Way{EngineStop::OutOfFuel, PlaneId::Bf109E3, EngineEnd::Starved, 3000},
+                         Way{EngineStop::TankRuptured, PlaneId::Bf109E3, EngineEnd::Starved, 3000},
+                         Way{EngineStop::ShotOut, PlaneId::F22A, EngineEnd::JetShotOut, 2200},
+                         Way{EngineStop::BurnedOut, PlaneId::F22A, EngineEnd::JetShotOut, 2200},
+                         Way{EngineStop::OutOfFuel, PlaneId::F22A, EngineEnd::JetStarved, 4000}}) {
+        CAPTURE(static_cast<int>(w.stop));
+        CAPTURE(static_cast<int>(w.plane));
+        Rig rig;
+        rig.bodies = {flying(PlaneId::Spitfire1, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f),
+                      flying(w.plane, 100.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+        Damage& d = rig.bodies[1].damage;
+        d.engine = 0.2f;
+        d.burning[0] = w.stop == EngineStop::BurnedOut;
+        (void)rig.frame();
+        rig.bodies[1].engine_on = false;
+        d.stopped = w.stop;
+        if (w.stop == EngineStop::ShotOut || w.stop == EngineStop::BurnedOut) {
+            d.engine = 0.0f;
+            d.burned = d.burning[0];
+        } else {
+            rig.bodies[1].fuel = 0.0f;
+            d.fuselage = w.stop == EngineStop::TankRuptured ? 0.0f : d.fuselage;
+        }
+        ++rig.tick;
+        (void)rig.frame();
+        CHECK(rig.of(1).model[0].faults.end == w.end);
+        CHECK(rig.of(1).model[0].faults.end_ms == w.ms);
+        CHECK(until_let_go(rig, 1) > 0);
+        // Once: it's never heard again.
+        for (int t = 0; t < 60; ++t) {
+            ++rig.tick;
+            CHECK(rig.frame().empty());
+        }
+    }
+    // An enemy falls the tick its engine goes (core/damage.hpp, start_engine_fall), so nothing
+    // records why: by the fire's own flag.
+    Body b;
+    b.damage.engine = 0.0f;
+    b.damage.going_down = true;
+    b.damage.fall = Fall::Engine;
+    CHECK(end_of(b, 0, false, 10.0f) == EngineEnd::ShotOut);
+    b.damage.burned = true;
+    CHECK(end_of(b, 0, false, 10.0f) == EngineEnd::BurntOut);
+    // One of a twin's, the other running on: by its own fire and what it had left.
+    Body t;
+    t.damage.engines = 2;
+    t.damage.engine2 = 0.0f;
+    t.damage.burning[1] = true;
+    CHECK(end_of(t, 1, false, 0.2f) == EngineEnd::BurntOut);
+    CHECK(end_of(t, 1, false, 12.0f) == EngineEnd::ShotOut); // burning, but a hit took the rest
+}
+
+TEST_CASE(
+    "Your own fuel is known: it coughs over the last three seconds, and then only fades; another's "
+    "sputters from when it stops") {
+    Rig rig;
+    rig.bodies = {flying(PlaneId::Spitfire1, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f),
+                  flying(PlaneId::Spitfire1, 100.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+    const PlaneRules& plane = plane_of(rig.rules, rig.bodies[0]);
+    const float second = 1.0f / plane.flight.tank_s; // at full throttle
+    CHECK(fuel_left_s(rig.bodies[0], rig.rules) == doctest::Approx(plane.flight.tank_s));
+    for (Body& b : rig.bodies) {
+        b.fuel = 5.0f * second;
+    }
+    (void)rig.frame();
+    CHECK(rig.of(0).model[0].faults == EngineFaults{});
+    for (Body& b : rig.bodies) {
+        b.fuel = 1.0f * second;
+    }
+    ++rig.tick;
+    (void)rig.frame();
+    CHECK(rig.of(0).model[0].faults.starve == doctest::Approx(kUnity * 2 / 3).epsilon(0.02));
+    CHECK(rig.of(1).model[0].faults == EngineFaults{});
+    for (Body& b : rig.bodies) {
+        b.fuel = 0.0f;
+        b.engine_on = false;
+    }
+    ++rig.tick;
+    (void)rig.frame();
+    CHECK(rig.of(0).model[0].faults.end == EngineEnd::Starved);
+    CHECK(rig.of(0).model[0].faults.end_ms == 900);
+    CHECK(rig.of(1).model[0].faults.end_ms == 3000);
+    // The F-22's jet has nothing to cough: it spools down when the fuel is gone.
+    Rig jet;
+    jet.bodies = {flying(PlaneId::F22A, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+    jet.bodies[0].fuel = 1.0f / plane_of(jet.rules, jet.bodies[0]).flight.tank_s;
+    CHECK(fuel_left_s(jet.bodies[0], jet.rules) < jet.p.sputter_s);
+    (void)jet.frame();
+    CHECK(jet.of(0).model[0].faults.starve == 0);
+    // A tank that ruptures gives no warning, yours neither.
+    Rig burst;
+    burst.bodies = {flying(PlaneId::Spitfire1, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+    (void)burst.frame();
+    burst.bodies[0].fuel = 0.0f;
+    burst.bodies[0].engine_on = false;
+    burst.bodies[0].damage.fuselage = 0.0f;
+    ++burst.tick;
+    (void)burst.frame();
+    CHECK(burst.of(0).model[0].faults.end_ms == 3000);
+    // At idle the same fuel lasts longer; leaking, less.
+    Body b = rig.bodies[0];
+    b.fuel = 0.1f;
+    const float full = fuel_left_s(b, rig.rules);
+    b.throttle = 0.0f;
+    CHECK(fuel_left_s(b, rig.rules) > 2.0f * full);
+    b.damage.fuselage = 1.0f;
+    CHECK(fuel_left_s(b, rig.rules) < full);
+}
+
+TEST_CASE(
+    "Going down with a good engine, a plane races and howls till it hits the ground, and keeps its "
+    "place among those heard") {
+    for (const bool model : {false, true}) {
+        for (const Fall fall : {Fall::Wing, Fall::Tail, Fall::Pilot}) {
+            CAPTURE(model);
+            CAPTURE(static_cast<int>(fall));
+            Rig rig;
+            if (model) {
+                on_model(rig, {EngineFamily::Db60x});
+            }
+            rig.bodies = {flying(PlaneId::Spitfire1, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f),
+                          flying(PlaneId::Bf109G6, 100.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+            rig.bodies[1].throttle = 0.4f;
+            (void)rig.frame();
+            Body& b = rig.bodies[1];
+            const FlightParams& f = plane_of(rig.rules, b).flight;
+            b.engine_on = false; // (core/damage.cpp, go_down)
+            b.damage.going_down = true;
+            b.damage.fall = fall;
+            b.speed_u_s = f.dive_limit_u_s;
+            CHECK(engines_sound(b));
+            CHECK_FALSE(engine_running(b)); // the tachometer's: 0, as ever
+            for (int t = 0; t < 240; ++t) {
+                ++rig.tick;
+                CHECK(count_kind(rig.frame(), EngineAction::Kind::Stop) == 0);
+            }
+            REQUIRE(rig.slot_of(1) >= 0);
+            if (model) {
+                CHECK(rig.of(1).model[0].firing);
+                CHECK(rig.of(1).model[0].load == kUnity);
+                CHECK(rpm_of(rig.of(1).model[0]) == doctest::Approx(1.25 * 2800.0).epsilon(0.01));
+            } else {
+                CHECK(rig.of(1).rpm == doctest::Approx(1.25f).epsilon(0.01));
+            }
+            // It hits the ground: there it stops, with no spinning down.
+            b.outcome = Outcome::ShotDown;
+            ++rig.tick;
+            CHECK(count_kind(rig.frame(), EngineAction::Kind::Stop, 1) == 1);
+        }
+    }
+    // Slower, less; and never for a plane that isn't falling.
+    const SoundParams p;
+    Body b = flying(PlaneId::Bf109G6, 0.0f, 0.0f, 100.0f, 0.0f, 1.0f);
+    const Rules rules;
+    const FlightParams& f = plane_of(rules, b).flight;
+    CHECK(race_of(b, f, p) == 0.0f);
+    b.damage.going_down = true;
+    CHECK(race_of(b, f, p) == 1.0f);
+    b.speed_u_s = 10.0f * f.dive_limit_u_s;
+    CHECK(race_of(b, f, p) == 1.25f);
+    // The nearest eight, and one falling that's heard already among them, however near the rest.
+    Rig crowd;
+    crowd.p.engine_voices = 2;
+    crowd.bodies = {flying(PlaneId::Spitfire1, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f),
+                    flying(PlaneId::Bf109E3, 300.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+    (void)crowd.frame();
+    crowd.bodies[1].engine_on = false;
+    crowd.bodies[1].damage.going_down = true;
+    for (int k = 0; k < 4; ++k) {
+        crowd.bodies.push_back(
+            flying(PlaneId::Bf109E3, 30.0f, 20.0f * static_cast<float>(k), 100.0f, 0.0f, 300.0f));
+    }
+    ++crowd.tick;
+    (void)crowd.frame();
+    CHECK(crowd.slot_of(1) >= 0);
+    CHECK(crowd.playing() == 3);
+}
+
+TEST_CASE("Going down with no engine left, a plane's is silent: none starts, and one dying dies") {
+    for (const bool fuel : {false, true}) {
+        CAPTURE(fuel);
+        Rig rig;
+        rig.bodies = {flying(PlaneId::Spitfire1, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f),
+                      flying(PlaneId::Bf109E3, 100.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+        Body& b = rig.bodies[1];
+        b.engine_on = false;
+        b.damage.going_down = true;
+        (fuel ? b.damage.engine : b.fuel) = 0.0f; // shot out, or the tank's gone
+        (void)rig.frame();                        // first seen so
+        CHECK(rig.slot_of(1) < 0);
+        CHECK_FALSE(engines_sound(b));
+    }
+}
+
+TEST_CASE("Late news: a death is heard once, when it comes; one that happened in a long gap, or in "
+          "another battle, isn't") {
+    const auto battle = [](Rig& rig) {
+        rig.joined = true;
+        rig.bodies = {flying(PlaneId::Spitfire1, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f),
+                      flying(PlaneId::Bf109E3, 100.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+    };
+    const auto kill = [](Rig& rig) {
+        rig.bodies[1].engine_on = false;
+        rig.bodies[1].damage.engine = 0.0f;
+    };
+    // The shown clock stands still and then moves on two at a time.
+    Rig late;
+    battle(late);
+    late.tick = 1000;
+    late.own = 50;
+    (void)late.frame();
+    for (int t = 0; t < 20; ++t) {
+        ++late.own;
+        (void)late.frame();
+    }
+    late.tick += 2;
+    kill(late);
+    (void)late.frame();
+    CHECK(late.of(1).model[0].faults.end == EngineEnd::ShotOut);
+    // A gap of a second: it's over by now.
+    Rig gap;
+    battle(gap);
+    gap.tick = 1000;
+    (void)gap.frame();
+    gap.tick += 60;
+    kill(gap);
+    CHECK(count_kind(gap.frame(), EngineAction::Kind::Stop, 1) == 1);
+    // A second game after the first, its clock starting again: the plane in that place was dead
+    // before you came, and dies on nobody.
+    Rig second;
+    battle(second);
+    second.tick = 9000;
+    second.own = 8000;
+    (void)second.frame();
+    second.tick = 40;
+    second.own = 3;
+    kill(second);
+    CHECK(count_kind(second.frame(), EngineAction::Kind::Stop, 1) == 1);
+    // And one that lives in it is heard, and dies in its turn.
+    battle(second);
+    second.tick = 41;
+    (void)second.frame();
+    REQUIRE(second.slot_of(1) >= 0);
+    CHECK(second.of(1).model[0].faults == EngineFaults{});
+    second.tick = 42;
+    kill(second);
+    (void)second.frame();
+    CHECK(second.of(1).model[0].faults.end == EngineEnd::ShotOut);
+    // Its voice dropped as it died: it doesn't die again when there's room.
+    Rig cut;
+    battle(cut);
+    (void)cut.frame();
+    ++cut.tick;
+    kill(cut);
+    (void)cut.frame();
+    cut.listen.dropped(cut.slot_of(1));
+    cut.on[static_cast<std::size_t>(cut.slot_of(1))] = false;
+    cut.room = 10;
+    for (int t = 0; t < 120; ++t) {
+        ++cut.tick;
+        ++cut.own;
+        CHECK(count_kind(cut.frame(), EngineAction::Kind::Start) == 0);
+    }
+}
+
+namespace {
+
+// The ends a listener has played by body: each once, as it began.
+struct Ends {
+    std::map<int, std::vector<EngineEnd>> of;
+    std::map<int, EngineEnd> last;
+
+    void take(const std::vector<EngineAction>& out) {
+        for (const EngineAction& a : out) {
+            if (a.kind == EngineAction::Kind::Stop) {
+                last[a.body] = EngineEnd::None;
+                continue;
+            }
+            const EngineEnd now = a.params.model[0].faults.end;
+            if (now != EngineEnd::None && last[a.body] != now) {
+                of[a.body].push_back(now);
+            }
+            last[a.body] = now;
+        }
+    }
+};
+
+} // namespace
+
+TEST_CASE("A joined game hears every engine's trouble as its host does, through lost and late "
+          "snapshots, and nothing of it again in a second game") {
+    // The host's battle of six players, each with its own trouble by the game's own rules, and what
+    // player 1 makes of it from the messages alone, encoded and decoded.
+    Rules rules;
+    World w;
+    for (int s = 0; s < 6; ++s) {
+        rules.add_fit(Fit{PlaneId::Spitfire1, Outfit{}});
+    }
+    start_seats(w, rules, 6, 0b111111u);
+    for (Body& b : w.bodies) {
+        b.z = 150.0f;
+    }
+    HostSync host(6);
+    ClientSync player;
+    GameStart start;
+    start.seed = 5;
+    start.occupied = 0b111111u;
+    start.rules = w.match.rules;
+    start.fits = rules.fits;
+    Rules theirs;
+    add_fits(theirs, start);
+    player.start(start, 1, theirs);
+
+    Recipe recipe = engine_recipe();
+    EngineRecipes recipes;
+    recipes.recipe.fill(&recipe);
+    SoundParams p;
+    p.range_u = 1e6f;
+    EngineListen at_host;
+    EngineListen at_player;
+    Ends host_ends;
+    Ends player_ends;
+    std::map<int, std::int32_t> rough_host;
+    std::map<int, std::int32_t> rough_player;
+    std::map<int, float> raced_host;
+    std::map<int, float> raced_player;
+    std::vector<std::pair<int, std::vector<std::uint8_t>>> on_way;
+    const auto feed = [&](ClientSync& to, int now) {
+        for (std::size_t i = 0; i < on_way.size();) {
+            if (on_way[i].first > now) {
+                ++i;
+                continue;
+            }
+            Snapshot s;
+            if (decode(on_way[i].second, s)) {
+                to.on_snapshot(s, theirs);
+            }
+            on_way.erase(on_way.begin() + static_cast<std::ptrdiff_t>(i));
+        }
+    };
+    const auto hear = [&](EngineListen& listen, const std::vector<Body>& bodies, const Rules& by,
+                          const RevsClocks& clocks, Ends& ends) {
+        Listener l;
+        l.you = 1;
+        l.eye = 1;
+        const Body& b = bodies[1];
+        l.xf = make_view(to_screen(b.x, b.y, b.z), b.z, 600.0f, 0.25f, 640, 360);
+        l.view_w = 640.0f;
+        std::vector<EngineAction> out;
+        listen.plan(bodies, by, l, recipes, p, out, clocks, RevsParams{}, 40);
+        ends.take(out);
+        return out;
+    };
+    int sent = 0;
+    const auto run = [&](ClientSync& to, int from, int until, const auto& happens) {
+        for (int t = from; t < until; ++t) {
+            happens(t);
+            host.inputs(1, to.tick(InputCommand{}, theirs));
+            step(w, host.commands(InputCommand{}), rules);
+            host.stepped(w);
+            if (HostSync::snapshot_tick(w.tick, 30.0f) && ++sent % 5 != 0) { // every fifth lost,
+                on_way.push_back(
+                    {t + 3 + (sent % 3), encode(host.snapshot(w, 1))}); // the rest late
+            }
+            feed(to, t);
+            for (const EngineAction& a :
+                 hear(at_host, w.bodies, rules,
+                      RevsClocks::world(static_cast<std::uint32_t>(w.tick)), host_ends)) {
+                rough_host[a.body] = std::max(rough_host[a.body], a.params.model[0].faults.miss);
+                raced_host[a.body] = std::max(raced_host[a.body], a.params.rpm);
+            }
+            const World& seen = to.world();
+            for (const EngineAction& a :
+                 hear(at_player, seen.bodies, theirs, RevsClocks::client(to.sequence(), to.shown()),
+                      player_ends)) {
+                rough_player[a.body] =
+                    std::max(rough_player[a.body], a.params.model[0].faults.miss);
+                raced_player[a.body] = std::max(raced_player[a.body], a.params.rpm);
+            }
+        }
+    };
+    const float full = plane_of(rules, w.bodies[0]).damage.engine_hp;
+    run(player, 0, 700, [&](int t) {
+        if (t == 100) {
+            w.bodies[4].damage.engine = 0.2f * full; // rough
+        } else if (t == 150) {
+            w.bodies[0].damage.engine = 0.0f; // shot out
+            w.bodies[0].engine_on = false;
+        } else if (t == 180) {
+            w.bodies[2].damage.engine = 1.0f; // burning, by the fire's own rules
+            w.bodies[2].damage.burning[0] = true;
+            w.bodies[2].damage.bottles = 0;
+        } else if (t == 200) {
+            w.bodies[3].fuel = 0.001f; // the last of it, by the flight's
+        } else if (t == 300) {
+            Damage& d = w.bodies[5].damage; // going down, its engine good
+            d.going_down = true;
+            d.fall = Fall::Pilot;
+            d.course_deg = w.bodies[5].heading_deg;
+            d.dive_deg = -20.0f;
+            w.bodies[5].engine_on = false;
+        }
+    });
+    const std::map<int, std::vector<EngineEnd>> all{
+        {0, {EngineEnd::ShotOut}}, {2, {EngineEnd::BurntOut}}, {3, {EngineEnd::Starved}}};
+    CHECK(host_ends.of == all);
+    CHECK(player_ends.of == all);
+    CHECK(rough_host[4] > 0);
+    CHECK(rough_player[4] == doctest::Approx(rough_host[4]).epsilon(0.02));
+    CHECK(raced_host[5] > 1.02f);
+    CHECK(raced_player[5] == doctest::Approx(raced_host[5]).epsilon(0.03));
+
+    // Joining late: the dead are silent, and none of them dies again.
+    ClientSync late;
+    late.start(start, 1, theirs);
+    on_way.clear();
+    at_player = EngineListen{};
+    player_ends = Ends{};
+    run(late, 700, 900, [](int) {});
+    CHECK(player_ends.of.empty());
+    // A second game after it, the listener as the first left it, clocks from the start: everyone
+    // whole again, then one shot out.
+    World again;
+    start_seats(again, rules, 6, 0b111111u);
+    for (Body& b : again.bodies) {
+        b.z = 150.0f;
+    }
+    w = again;
+    host = HostSync(6);
+    ClientSync second;
+    second.start(start, 1, theirs);
+    on_way.clear();
+    at_host = EngineListen{};
+    host_ends = Ends{};
+    run(second, 0, 300, [&](int t) {
+        if (t == 200) {
+            w.bodies[0].damage.engine = 0.0f;
+            w.bodies[0].engine_on = false;
+        }
+    });
+    CHECK(host_ends.of == std::map<int, std::vector<EngineEnd>>{{0, {EngineEnd::ShotOut}}});
+    CHECK(player_ends.of == host_ends.of);
 }

@@ -308,6 +308,8 @@ void EngineModel::begin(std::uint32_t seed, const EngineInputs& in) noexcept {
     now_ = 0;
     block_pos_ = 0;
     dropped_ = 0;
+    fault_.start(seed);
+    hurt_ = false;
     rpm_ = std::max(0, in.rpm);
     load_ = std::clamp(in.load, 0, kUnity);
     wander_from_ = 0;
@@ -540,10 +542,20 @@ void EngineModel::control() noexcept {
     // Load glides over a few blocks (about 40 ms), ending exactly on its target; rpm moves at once,
     // its phase step gliding over the block from exactly where the last block ended (so a stopped
     // crank's step is exactly 0, and it never creeps round to a lone firing).
-    const std::int64_t load_to = std::clamp(target_.load, 0, kUnity);
+    // A fault (#410): what it leaves of the crank's speed, the load and the firing.
+    hurt_ = target_.faults.any() || fault_.on();
+    std::int64_t load_to = std::clamp(target_.load, 0, kUnity);
+    if (hurt_) {
+        fault_.set(target_.faults, target_.firing);
+        fault_.control();
+        load_to = (load_to * fault_.work()) >> 16;
+    }
     const std::int64_t load_step = (load_to - load_) / 8;
     load_ = load_step != 0 ? load_ + load_step : load_to;
     rpm_ = std::max(0, target_.rpm);
+    if (hurt_) {
+        rpm_ = (rpm_ * fault_.turns()) >> 16;
+    }
     inc_ = inc_to_;
     // The wander: a new random target every 1 / rate seconds, an S-curve between. Each target
     // leans back against the last (half of it the other way), its spread kept at `wander` (the
@@ -569,8 +581,8 @@ void EngineModel::control() noexcept {
     // that comes to the same shape: below the table's fill point, every time). Not while nothing
     // fires (an engine spinning down): no new pulse needs it, and the last ones ring out on the
     // table they began on.
-    if (target_.firing && (pulse_rpm_ < 0 || std::abs(rpm_ - pulse_rpm_) * 100 > 3 * pulse_rpm_ ||
-                           std::abs(load_ - pulse_load_) > kUnity / 16)) {
+    if (firing() && (pulse_rpm_ < 0 || std::abs(rpm_ - pulse_rpm_) * 100 > 3 * pulse_rpm_ ||
+                     std::abs(load_ - pulse_load_) > kUnity / 16)) {
         build_pulse();
     }
     // The high-cut's scale: a new one glides there.
@@ -632,11 +644,11 @@ void EngineModel::control() noexcept {
                                                           std::clamp(target_.overrun, 0, kUnity));
     after_left_ = std::max(0, after_left_ - 1);
     // A stopped engine has nothing left to pop: any due are let go.
-    if (!target_.firing) {
+    if (!firing()) {
         after_left_ = 0;
         pop_count_ = 0;
     }
-    if (b_.afterfire > 0 && target_.firing && intensity > 0 && rpm_ > 0 && pop_count_ == 0) {
+    if (b_.afterfire > 0 && firing() && intensity > 0 && rpm_ > 0 && pop_count_ == 0) {
         const std::int64_t chance =
             (std::int64_t{b_.afterfire_mhz} * kEngineBlock * kUnity / 48'000'000 * intensity) >> 16;
         if (next_random() < chance) {
@@ -675,7 +687,7 @@ void EngineModel::fire(int event) noexcept {
     // straight line to full at full load), the cylinder's trim, and a random jitter, half as large
     // again at no load; and at low load a rare misfire (2% at none, none from a quarter load),
     // barely a pulse. A stopped engine's cylinders don't fire at all as it spins down.
-    if (target_.firing) {
+    if (firing()) {
         const std::int64_t by_load = b_.closed + (((kUnity - b_.closed) * load_) >> 16);
         const std::int64_t jitter =
             (std::int64_t{b_.jitter} * (kUnity + (kUnity - load_) / 2)) >> 16;
@@ -684,6 +696,9 @@ void EngineModel::fire(int event) noexcept {
         amp = std::max<std::int64_t>(amp, by_load / 20);
         if (load_ < kUnity / 4 && next_random() < ((kUnity / 4 - load_) * 4 * 1311) >> 16) {
             amp /= 8;
+        }
+        if (hurt_ && fault_.misses()) {
+            amp /= 12; // a stroke with no fire in it: only what it pumps
         }
         add_pulse(static_cast<std::int32_t>(amp), static_cast<std::int32_t>((amp * b_.flow) >> 16),
                   b_.event_group[e]);
@@ -819,6 +834,10 @@ std::int32_t EngineModel::sample() noexcept {
         const auto o =
             static_cast<std::int32_t>(std::clamp<std::int64_t>(out, -(1 << 24), 1 << 24));
         out = cut_[1].low(cut_[0].low(o));
+    }
+    if (hurt_) {
+        // Its knock, its grinding and its blows: the engine's own metal.
+        out = under_ceiling(out + fault_.next(inc_));
     }
     ++now_;
     return static_cast<std::int32_t>(out);

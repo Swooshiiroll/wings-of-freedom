@@ -1,0 +1,26 @@
+sound 1
+# A propeller turned by the wind, its engine out of fuel (#410; design/sound_blasts.md, Gliding): each
+# blade a soft whoosh, a few a second, no two alike, no note and no beat of an engine. Written at
+# six and a half blades a second (a three-bladed prop at 130 rpm); the game plays it at the
+# plane's own blades and airspeed (core/glide_listen.hpp).
+loop
+kind engines                # its type: Options > Audio's Engines volume
+length 3.0                  # the preview (--sound-sheet's WAV, the board's picture)
+voice noise                 # the blade's whoosh
+  pitch 24000
+  follow 0.4
+  filter lowpass 520
+  filter highpass 120
+  bark 6.5 width 0.55 depth 0.92 rise 0.4
+  rough 0.3
+  envelope attack 1.2 release 0.5
+  gain 0.75
+voice noise                 # its edge in the air, a little sharper
+  pitch 24000
+  follow 0.4
+  filter lowpass 1700
+  filter highpass 560
+  bark 6.5 width 0.4 depth 1 rise 0.38
+  rough 0.45
+  envelope attack 1.2 release 0.5
+  gain 0.24

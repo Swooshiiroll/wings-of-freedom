@@ -143,6 +143,21 @@ struct SoundParams {
     float flak_near_u = 900.0f;
     float flak_guns = 1.0f;
     int flak_voices = 4;
+    // Engines that are hurt (#410, design/sound_blasts.md, Engines): the most of its firings one
+    // misses, all but dead; how loud its metal knock is (1: as made); how long it takes to die shot
+    // out and burnt out, and how long the last of its fuel, or a ruptured tank, sputters; how far
+    // over its rated revs a falling plane's good engine races in a full dive. And gliding: how loud
+    // the propeller turning in the wind is and how fast it turns at 200 mph (rpm, as the airspeed),
+    // and how loud the wind is.
+    float engine_miss = 0.25f;
+    float engine_knock = 1.0f;
+    float shot_out_s = 1.2f;
+    float burnt_out_s = 0.8f;
+    float sputter_s = 3.0f;
+    float howl_over = 0.25f;
+    float glide_prop = 1.0f;
+    float glide_prop_rpm = 130.0f;
+    float glide_wind = 1.0f;
     int blast_voices = 12;
     int whistle_voices = 6;
     // The music's own voices on top, which effects never take (owner, 2026-12-19); past them the

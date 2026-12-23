@@ -79,7 +79,10 @@ add_executable(wof_tests
   test_mixer.cpp
   test_synth.cpp
   test_engine_sound.cpp
+  test_engine_fault.cpp
   test_engine_listen.cpp
+  test_glide_listen.cpp
+  test_hurt_flight.cpp
   test_engine_spec.cpp
   test_engine_model.cpp
   test_engine_revs.cpp

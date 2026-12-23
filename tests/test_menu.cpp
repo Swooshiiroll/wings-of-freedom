@@ -152,40 +152,35 @@ TEST_CASE("Audio: volumes step by 10 and stop at the ends; mute and quiet flip (
     REQUIRE(audio_item(m, m.row) == kAudioEffects);
     press(m, s, MenuInput::Left, 3);
     CHECK(s.effects_volume == 70);
-    // The types of effect under it (owner, 2026-12-19, #407): Engines steps like the others; the
-    // ones whose sounds haven't landed are greyed and stay put, Left, Right or Select.
+    // The types of effect under it (owner, 2026-12-19, #407) step like the others, each its own
+    // setting.
     press(m, s, MenuInput::Down);
     REQUIRE(audio_item(m, m.row) == kAudioEngines);
     CHECK(s.engines_volume == 100);
-    CHECK_FALSE(audio_coming(kAudioEngines));
     CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
     CHECK(s.engines_volume == 90);
     CHECK(s.effects_volume == 70); // its own setting, not Effects'
-    // Guns steps like Engines now its sounds have landed (#408).
     press(m, s, MenuInput::Down);
     REQUIRE(audio_item(m, m.row) == kAudioGuns);
-    CHECK_FALSE(audio_coming(kAudioGuns));
     CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
     CHECK(s.guns_volume == 90);
     CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
     CHECK(s.guns_volume == 100);
-    // Explosions too, now the bombs have landed (#409).
     press(m, s, MenuInput::Down);
     REQUIRE(audio_item(m, m.row) == kAudioExplosions);
-    CHECK_FALSE(audio_coming(kAudioExplosions));
     CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
     CHECK(s.explosions_volume == 90);
     CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
     press(m, s, MenuInput::Down);
-    REQUIRE(audio_item(m, m.row) == kAudioWindCues); // the cursor still lands on it
+    // Wind & Cues came alive last, with the glide's wind (#410).
+    REQUIRE(audio_item(m, m.row) == kAudioWindCues);
     CHECK(audio_volume(kAudioWindCues));
-    CHECK(audio_coming(kAudioWindCues));
-    CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::None);
-    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::None);
-    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
+    CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
+    CHECK(s.wind_cues_volume == 90);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(s.wind_cues_volume == 100);
     CHECK(s.guns_volume == 100);
     CHECK(s.explosions_volume == 100);
-    CHECK(s.wind_cues_volume == 100);
     press(m, s, MenuInput::Down);
     REQUIRE(audio_item(m, m.row) == kAudioMusic);
     CHECK(s.music_volume == 70); // the owner's default
