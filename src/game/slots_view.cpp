@@ -126,8 +126,11 @@ void draw_dialog(SDL_Renderer* r, const SlotList& l, const SlotLayout& s, bool c
         const SDL_FRect field{s.box_x + 24.0f, y - 3.0f, s.box_w - 48.0f, 14.0f};
         fill(r, field, {10, 14, 20, 255});
         frame(r, field, kDim);
-        const std::string shown = l.text + (caret ? "_" : " ");
-        text(r, field.x + 4.0f, y, shown, kText);
+        if (l.selected) { // Ctrl+A (#456)
+            text_selected(r, field.x + 4.0f, y, l.text, field.y + 2.0f, field.y + field.h - 2.0f);
+        } else {
+            text(r, field.x + 4.0f, y, l.text + (caret ? "_" : " "), kText);
+        }
         y += 18.0f;
         if (l.problem != NameProblem::None) {
             centred(r, s.box_x, s.box_w, y, std::string(name_problem_text(l.problem)), kBad);

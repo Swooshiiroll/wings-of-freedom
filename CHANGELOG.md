@@ -242,6 +242,17 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [0.1.1-3] - 2026-12-22
 
+- **Copy and paste in the text boxes** (#456; owner, 2026-12-23): save slots' and co-op saves'
+  names, the pilot name, Join's address, both password boxes, the port, ADD IP, and a saved
+  server's name and address (design/menus.md, Text boxes).
+  - **Keys:** Ctrl+V adds at the end, Ctrl+C copies the box and Ctrl+X cuts it. Ctrl+A highlights
+    all of it, so the next key or paste replaces it, and Backspace or Delete clears it.
+  - **Passwords** are pasted in, never copied out (owner).
+  - **A paste** is the clipboard's first line with text on it (`paste_line`), kept to what the box
+    allows; the port takes only digits, or none of it.
+  - **Code:** the highlight is one state in core (`MpFront::selected_box`, `SlotList::selected`)
+    with `mp_select_all`, `mp_copy`, `mp_paste` and `slot_select_all`. The front end reads the keys
+    by the keyboard's layout (`edit_key`; AltGr still types) and calls SDL's clipboard.
 - **The battle keeps real time while someone is in the Hangar** (#424; owner, 2026-12-21: "The
   multiplayer games lag when the host goes into the hangar (treat it like if anyone goes into
   the hangar)").

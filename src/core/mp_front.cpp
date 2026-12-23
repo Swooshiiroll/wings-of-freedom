@@ -7,6 +7,7 @@
 #include "core/planes.hpp"
 #include "core/rules_page.hpp"
 #include "core/slots.hpp"
+#include "core/text.hpp"
 
 namespace wof {
 
@@ -1185,6 +1186,7 @@ std::string lobby_hint(const MpFront& f, const LobbyView& lobby) {
 }
 
 MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
+    f.selected_box = 0;
     switch (f.page) {
     case MpPage::Name:
         if (in == MenuInput::Select) {
@@ -1355,6 +1357,7 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
 }
 
 void mp_tab(MpFront& f) noexcept {
+    f.selected_box = 0;
     if (f.page == MpPage::ServerEdit) { // on to the next line (or OK, or BACK), and round
         f.server_row =
             f.server_row == kServerName ? static_cast<int>(kServerAddress)
@@ -1379,59 +1382,90 @@ void mp_tab(MpFront& f) noexcept {
 }
 
 MpAction mp_type(MpFront& f, std::string_view text) {
+    const bool all = mp_selected(f); // highlighted: the text goes in its place
+    bool any = false;
+    MpAction done = MpAction::None;
     switch (f.page) {
     case MpPage::Name:
-        field_type(f.name, text);
+        any = field_type(f.name, text, all);
         break;
     case MpPage::CoopSaves: // a save's name, as a slot's is typed
         slot_type(f.coop, text);
         break;
     case MpPage::Password:
-        field_type(f.password, text);
+        any = field_type(f.password, text, all);
         break;
     case MpPage::Join:
-        if (f.join_focus == JoinFocus::Address && field_type(f.address, text)) {
+        if (f.join_focus == JoinFocus::Address && field_type(f.address, text, all)) {
             f.join_typed = true;
+            any = true;
         }
         break;
     case MpPage::ServerEdit:
         if (f.server_row == kServerName) {
-            field_type(f.server_name, text);
+            any = field_type(f.server_name, text, all);
         } else if (f.server_row == kServerAddress) {
-            field_type(f.server_address, text);
+            any = field_type(f.server_address, text, all);
         }
         break;
     case MpPage::Host:
         if (f.host_row == kHostPassword) {
             TextField p{FieldKind::Password, f.settings.password};
-            if (field_type(p, text)) {
-                f.settings.password = p.text;
-                return MpAction::HostSaved;
-            }
+            any = field_type(p, text, all);
+            f.settings.password = p.text;
         } else if (f.host_row == kHostPort) {
-            bool any = false;
+            int port = all ? 0 : f.settings.port;
             for (const char c : text) {
-                const int next = f.settings.port * 10 + (c - '0');
+                const int next = port * 10 + (c - '0');
                 if (c >= '0' && c <= '9' && next <= 65535) {
-                    f.settings.port = next;
+                    port = next;
                     any = true;
                 }
             }
-            if (any) {
-                return MpAction::HostSaved;
-            }
+            f.settings.port = any ? port : f.settings.port;
         }
+        done = any ? MpAction::HostSaved : MpAction::None;
         break;
     case MpPage::IpAdd:
-        field_type(f.ip_typed, text);
+        any = field_type(f.ip_typed, text, all);
         break;
     default:
         break;
     }
-    return MpAction::None;
+    if (any) {
+        f.selected_box = 0;
+    }
+    return done;
 }
 
-MpAction mp_backspace(MpFront& f) {
+namespace {
+
+// The box being typed into, by its page and, where a page has several, its row (0 for none).
+int typed_box(const MpFront& f) noexcept {
+    if (!mp_typing(f)) {
+        return 0;
+    }
+    const int row = f.page == MpPage::Host         ? f.host_row
+                    : f.page == MpPage::ServerEdit ? f.server_row
+                                                   : 0;
+    return (static_cast<int>(f.page) + 1) * 100 + row;
+}
+
+// What's in the box being typed into ("" for none).
+std::string typed_text(const MpFront& f) {
+    if (f.page == MpPage::CoopSaves) {
+        return f.coop.mode == SlotMode::Naming ? f.coop.text : std::string{};
+    }
+    if (f.page == MpPage::Host) {
+        return f.host_row == kHostPassword                      ? f.settings.password
+               : f.host_row == kHostPort && f.settings.port > 0 ? std::to_string(f.settings.port)
+                                                                : std::string{};
+    }
+    const TextField* field = mp_field(f);
+    return field != nullptr ? field->text : std::string{};
+}
+
+MpAction backspace_once(MpFront& f) {
     switch (f.page) {
     case MpPage::Name:
         field_backspace(f.name);
@@ -1472,6 +1506,50 @@ MpAction mp_backspace(MpFront& f) {
         break;
     }
     return MpAction::None;
+}
+
+} // namespace
+
+MpAction mp_backspace(MpFront& f) {
+    if (!mp_selected(f)) {
+        return backspace_once(f);
+    }
+    MpAction done = MpAction::None;
+    while (!typed_text(f).empty()) {
+        done = backspace_once(f);
+    }
+    f.selected_box = 0;
+    return done;
+}
+
+void mp_select_all(MpFront& f) {
+    if (f.page == MpPage::CoopSaves) {
+        slot_select_all(f.coop);
+    } else {
+        f.selected_box = typed_text(f).empty() ? 0 : typed_box(f);
+    }
+}
+
+bool mp_selected(const MpFront& f) noexcept {
+    if (f.page == MpPage::CoopSaves) {
+        return f.coop.mode == SlotMode::Naming && f.coop.selected;
+    }
+    return f.selected_box != 0 && f.selected_box == typed_box(f);
+}
+
+std::string mp_copy(const MpFront& f) {
+    const bool secret =
+        f.page == MpPage::Password || (f.page == MpPage::Host && f.host_row == kHostPassword);
+    return secret ? std::string{} : typed_text(f);
+}
+
+MpAction mp_paste(MpFront& f, std::string_view clipboard) {
+    const std::string_view line = paste_line(clipboard);
+    if (f.page == MpPage::Host && f.host_row == kHostPort &&
+        line.find_first_not_of("0123456789") != std::string_view::npos) {
+        return MpAction::None; // an address, say: its digits aren't a port
+    }
+    return mp_type(f, line);
 }
 
 bool mp_typing(const MpFront& f) noexcept {
@@ -1561,6 +1639,7 @@ MpScreen screen_of(MpPage p) noexcept {
 MpSample front_sample(const MpFront& f, const Lobby* lobby, int you) {
     MpSample m;
     m.version = f.version;
+    m.selected = mp_selected(f);
     m.name = f.name;
     m.name_button = f.name_button;
     m.address = f.address;
@@ -1930,6 +2009,10 @@ MpBox mp_summary_button(int view_w, int rows, bool vault) noexcept {
 
 MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const LobbyView& lobby,
                   int view_w, int view_h) {
+    if (click) {
+        f.selected_box = 0;
+        f.coop.selected = false;
+    }
     switch (f.page) {
     case MpPage::Name:
         for (int b = 0; b < 2; ++b) {

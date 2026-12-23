@@ -23,6 +23,20 @@ namespace wof {
     return s.substr(first, last - first + 1);
 }
 
+// What a paste puts in a text box (#456): the clipboard's first line with anything on it, without
+// the spaces around it.
+[[nodiscard]] inline std::string_view paste_line(std::string_view clipboard) noexcept {
+    while (!clipboard.empty()) {
+        const auto nl = clipboard.find('\n');
+        const std::string_view line = trim(clipboard.substr(0, nl));
+        if (!line.empty()) {
+            return line;
+        }
+        clipboard = nl == std::string_view::npos ? std::string_view{} : clipboard.substr(nl + 1);
+    }
+    return {};
+}
+
 // A whole decimal integer (optionally signed, within +-1e9), nothing else.
 [[nodiscard]] inline bool parse_int(std::string_view s, int& out) {
     const std::string str(trim(s));
