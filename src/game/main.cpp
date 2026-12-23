@@ -1287,7 +1287,8 @@ int save_crash_sheet(const char* out_path) {
 // for each (core/sound_sheet.hpp), then the engine model's renders (game/engine_sheet.hpp, #419),
 // the gun model's (game/gun_sheet.hpp, #408) and the hits' (game/hit_sheet.hpp). Plays nothing. A
 // recipe, engine spec or gun spec with mistakes is listed by line and left out. 0 if every recipe
-// and spec was good, the gun guards held and every file saved, as the process's exit code.
+// and spec was good, the guns' and the hits' guards held and every file saved, as the process's
+// exit code.
 int save_sound_sheet(const char* dir) {
     const char* base = SDL_GetBasePath();
     game::SoundLibrary library(base != nullptr ? base : "");

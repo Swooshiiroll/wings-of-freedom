@@ -152,8 +152,8 @@ TEST_CASE("The usual gun of each calibre is one of it") {
 }
 
 TEST_CASE(
-    "An event is a hit when a gun's round struck a plane there is, and pings where the game's "
-    "armour covers the part") {
+    "An event is a hit when a gun's round struck a plane there is, and on armour where the game's "
+    "covers the part") {
     Rules rules;
     World w;
     w.bodies = {flying(PlaneId::Hurricane1), flying(PlaneId::Bf109E3)};

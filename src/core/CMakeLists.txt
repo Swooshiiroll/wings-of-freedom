@@ -110,4 +110,8 @@ add_library(wof_core STATIC
   wreck_site.cpp)
 target_include_directories(wof_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_compile_features(wof_core PUBLIC cxx_std_20)
-target_link_libraries(wof_core PRIVATE wof_warnings)
+# The hit bank is built a calibre to a thread (core/hit_model, #408). Found for every directory, as
+# whatever links the core links it too.
+find_package(Threads REQUIRED)
+set_target_properties(Threads::Threads PROPERTIES IMPORTED_GLOBAL TRUE)
+target_link_libraries(wof_core PRIVATE wof_warnings PUBLIC Threads::Threads)

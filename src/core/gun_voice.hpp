@@ -150,9 +150,9 @@ struct ShotHead {
 
     [[nodiscard]] bool over() const noexcept { return (pos_q16 >> 16) >= length; }
 };
-// Its next `n` samples (at most kGunBlock) added to `acc`, read at `pace` (Q16, the Doppler
-// ratio: a straight line between the table's samples; at kUnity, as the table has them), and its
-// place moved on.
+// Its next `n` samples (at most kGunBlock, but any number at kUnity) added to `acc`, read at `pace`
+// (Q16, the Doppler ratio: a straight line between the table's samples; at kUnity, as the table has
+// them), and its place moved on.
 void add_shot(ShotHead& ph, std::int32_t pace, std::int32_t* acc, int n) noexcept;
 
 // The shared body: two resonances (kGunBody, kGunAir) rung by the voice's sum, under it.

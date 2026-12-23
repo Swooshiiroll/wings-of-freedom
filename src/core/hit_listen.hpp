@@ -41,9 +41,9 @@ struct Rules;
 // So a plane both you and others are hitting has two streams, heard each its own way.
 //
 // A tick's hits on a plane are spread evenly over the tick. Armour behind the part (PlaneHit::
-// armour) pings over a softer hit on its skin. A stream stops kHitStopTicks after its last hit has
-// died away; one the mixer drops comes back as a plane's guns do (design/sound_guns.md, The voice
-// limit, A way back). With the Guns volume at 0 none starts.
+// armour) is struck over a softer hit on its skin. A stream stops kHitStopTicks after its last hit
+// has died away; one the mixer drops comes back as a plane's guns do (design/sound_guns.md, The
+// voice limit, A way back). With the Guns volume at 0 none starts.
 
 // Streams: on you, on the planes you're hitting, on others.
 inline constexpr int kHitsOnYou = 0;
@@ -55,11 +55,11 @@ static_assert(kHitStreams < kHitVoices, "the mixer has a hit stream for every on
 inline constexpr int kMaxHitsATick = 12;
 // A stream stops this long after its last hit's tail (0.5 s).
 inline constexpr int kHitStopTicks = 30;
-// The skin's hit under armour's ping (hundredths of a dB).
+// The skin's hit under armour's (hundredths of a dB).
 inline constexpr std::int32_t kArmourSkinCdb = -600;
 
-// How hits on you are heard, how yours on another plane are (but for their pan, yours_heard), and
-// what's under a stream of hits on you.
+// How hits on you are heard, how yours on another plane are (but for their pan: where the view
+// draws that plane), and what's under a stream of hits on you.
 [[nodiscard]] VoiceParams hits_on_you_heard(HearMode mode, const SoundParams& p) noexcept;
 [[nodiscard]] VoiceParams your_hits_heard(HearMode mode, const SoundParams& p) noexcept;
 [[nodiscard]] HitBody hits_on_you_body(HearMode mode) noexcept;
@@ -71,7 +71,7 @@ inline constexpr std::int32_t kArmourSkinCdb = -600;
 [[nodiscard]] VoiceParams outside_hits_heard(float distance_u, HearMode mode, bool from_cockpit,
                                              const Muffle& outside, const SoundParams& p) noexcept;
 
-// One hit's shots for its stream (one, or armour's ping and the skin under it): returns how many.
+// One hit's shots for its stream (one, or armour's and the skin's under it): returns how many.
 [[nodiscard]] int hit_shots(Calibre calibre, HitSurface surface, bool armour, int variant,
                             std::int32_t pan, std::int32_t delay, std::int32_t gap,
                             std::array<HitShot, 2>& out) noexcept;

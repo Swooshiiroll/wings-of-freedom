@@ -62,7 +62,7 @@ int hit_shots(Calibre calibre, HitSurface surface, bool armour, int variant, std
     }
     out[0].surface = static_cast<std::uint8_t>(HitSurface::Armour);
     h.gain = gain_of_cdb(kArmourSkinCdb);
-    h.gap = 0; // at once, with its ping
+    h.gap = 0; // at once, with the plate's
     out[1] = h;
     return 2;
 }

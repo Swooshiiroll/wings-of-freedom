@@ -48,6 +48,7 @@ constexpr std::int32_t kThumpBodyCdb = -200;
 constexpr std::int32_t kRattleMhz = 380'000;
 constexpr std::int32_t kRattleQ = kUnity;
 constexpr std::int64_t kRattleTau = 1'200;
+constexpr std::int32_t kRattleCdb = -400;
 // The level each of the thump's parts is brought to before they're summed (any will do: the whole
 // is brought to its level after).
 constexpr std::int64_t kPartLevel = 4'096;
@@ -267,7 +268,7 @@ void render_report(std::vector<std::int64_t>& out, std::size_t from, std::int32_
 }
 
 void render_thump(std::vector<std::int64_t>& out, std::size_t from, std::int32_t knock_mhz,
-                  std::uint32_t seed, std::int32_t rattle_cdb) {
+                  std::uint32_t seed) {
     const std::size_t count = out.size() - from;
     std::vector<std::int64_t> knock(count, 0);
     std::vector<std::int64_t> body(count, 0);
@@ -312,7 +313,7 @@ void render_thump(std::vector<std::int64_t>& out, std::size_t from, std::int32_t
     }
     normalise(knock, kPartLevel);
     normalise(body, (kPartLevel * gain_of_cdb(kThumpBodyCdb)) >> 16);
-    normalise(rattle, (kPartLevel * gain_of_cdb(rattle_cdb)) >> 16);
+    normalise(rattle, (kPartLevel * gain_of_cdb(kRattleCdb)) >> 16);
     for (std::size_t i = 0; i < count; ++i) {
         out[from + i] = knock[i] + body[i] + rattle[i];
     }

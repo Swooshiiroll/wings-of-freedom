@@ -788,6 +788,45 @@ Ringing ringing(const std::vector<std::int16_t>& s, double from_s) {
     return r;
 }
 
+double lines_share(const std::vector<std::int16_t>& s, double from_s) {
+    constexpr int kLines = 5;
+    constexpr std::size_t kReach = 2; // bins either side of a line's own
+    std::vector<double> p =
+        frame_power(s, static_cast<std::ptrdiff_t>(std::lround(from_s * kSampleRate)), kSpectrumN);
+    const auto bin = [](double hz) {
+        return static_cast<std::size_t>(std::lround(hz * static_cast<double>(kSpectrumN) / kRate));
+    };
+    const std::size_t lo = bin(300.0);
+    const std::size_t hi = bin(10'000.0);
+    double all = 0.0;
+    for (std::size_t k = lo; k < hi; ++k) {
+        all += p[k];
+    }
+    double held = 0.0;
+    for (int n = 0; n < kLines; ++n) {
+        const auto first = p.begin() + static_cast<std::ptrdiff_t>(lo);
+        const auto last = p.begin() + static_cast<std::ptrdiff_t>(hi);
+        const auto at = static_cast<std::size_t>(std::max_element(first, last) - p.begin());
+        for (std::size_t k = std::max(lo, at - kReach); k <= std::min(hi - 1, at + kReach); ++k) {
+            held += p[k];
+            p[k] = 0.0;
+        }
+    }
+    return all > 0.0 ? held / all : 0.0;
+}
+
+double biggest_step(const std::vector<std::int16_t>& s) {
+    int peak = 0;
+    int step = 0;
+    int before = 0;
+    for (const std::int16_t x : s) {
+        peak = std::max(peak, std::abs(static_cast<int>(x)));
+        step = std::max(step, std::abs(x - before));
+        before = x;
+    }
+    return peak > 0 ? static_cast<double>(step) / peak : 0.0;
+}
+
 double shot_rate_hz(const std::vector<std::int16_t>& s, double lo_hz, double hi_hz) {
     constexpr std::size_t kStep = kSampleRate / 2000; // half a millisecond
     const std::size_t n = s.size() / kStep;

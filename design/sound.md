@@ -354,7 +354,8 @@ Hits; what each piece reads and sends is here.
     shooter or its gun isn't there any more, a rifle round's;
   - **its surface,** the part's in the construction table: fabric, metal, wood or an engine. Every
     plane has a row, and a test fails on one without. Every third hit on the F4U's wings is fabric;
-  - **armour,** where the game's armour covers the part: a ping, over the skin's own hit 6 dB down.
+  - **armour,** where the game's armour covers the part: a short tack off the plate with a trace of
+    its ring, over the skin's own hit 6 dB down.
 - **Whose, and so how loud** (each a share of your guns' loudness in the Sound Mode):
 
   | Hits | Level | Heard |
@@ -366,8 +367,16 @@ Hits; what each piece reads and sends is here.
   - **From the camera** every hit is heard the third way, from there.
   - **The hit that brings you down,** and those before it, are heard from your cockpit, though the
     view has left it by then.
-- **The sounds** (`core/hit_model.*`): 9 calibres x 5 surfaces x 3 variants, built as the game
-  loads, beside the guns' tables. Nothing in them starts at full height or stops short.
+- **The sounds** (`core/hit_model.*`): 9 calibres x 5 surfaces x 5 variants, built as the game
+  loads, beside the guns' tables, each calibre on a thread of its own.
+  - **Dry and real** (owner, 2026-12-23, "a little too cartoonish" of the first ones): a struck
+    plate is many modes close together, spread at random and soon dead, never a few clean notes,
+    and nothing in a hit glides in pitch. The spec's What a hit sounds like has the rest.
+  - **Five of each kind** differ in weight, brightness and length, so a burst is never one sound
+    repeated.
+  - **No clicks or ticks:** nothing in them starts at full height or stops short, and no two samples
+    running are further apart than 90% of the hit's peak. A peak that's too high is turned down
+    around it, never bent. A unit test holds every hit to it, and `--sound-sheet` too.
 - **Hit streams** (`core/hit_voice.*`): one voice for each plane struck, up to 12 hits sounding in
   it. One more takes the oldest's place, which fades over 3 ms. It ends in the guns' limiter, so
   fifty hits a second thicken instead of clipping. A tick's hits are spread evenly over the tick. A

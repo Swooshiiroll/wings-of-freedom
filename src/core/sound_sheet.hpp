@@ -104,6 +104,16 @@ struct Ringing {
 };
 [[nodiscard]] Ringing ringing(const std::vector<std::int16_t>& samples, double from_s);
 
+// How few notes a sound is made of (#408, decided 47): the share of its power from 300 Hz to 10 kHz
+// that its five strongest lines hold (59 Hz each), over the same kind of frame: about 0.1 for
+// noise, 0.16-0.41 for recordings of struck sheet metal, 0.9 for a plate of five clean modes, which
+// is a cartoon's clang. 0 when it's silent.
+[[nodiscard]] double lines_share(const std::vector<std::int16_t>& samples, double from_s);
+
+// The furthest apart two samples running are, as a share of the sound's peak: near 1 and over, it's
+// heard as a tick (#408, decided 47). 0 when it's silent.
+[[nodiscard]] double biggest_step(const std::vector<std::int16_t>& samples);
+
 // A burst's shot rate (#408; design/sound_guns.md, Validation): the shots a second its loudness
 // comes at, a gun's rate of fire, which the pulse spectrum can't give (a gun's 10-20 shots a second
 // are below its 20 Hz, and a train of shots has every harmonic). The envelope (the RMS of each

@@ -134,8 +134,8 @@ TEST_CASE("Past twelve at once the oldest fades away over 3 ms, never stopping s
     CHECK(v.stats().landed == 13);
     CHECK(v.playing() == 12);
 
-    // A minute of 60 armoured hits a second on the real bank (two sounds each): none is lost, the
-    // oldest giving way each time.
+    // Ten seconds of 60 armoured hits a second on the real bank (two sounds each): none is lost,
+    // the oldest giving way each time.
     const HitTables bank = build_hit_tables();
     HitVoice w;
     w.start(&bank, GunSoundParams{}, HitBody::Air, false);
@@ -373,5 +373,6 @@ TEST_CASE("A hit stream gives the same samples on every compiler (golden hash)")
         other.render(left.data(), nullptr, kGunTickSamples);
         add(left);
     }
-    CHECK(h.value() == 0x9765891217bc05aull);
+    // (Changed with decided 47: the bank it plays was made anew.)
+    CHECK(h.value() == 0x1abc8af24029b294ull);
 }

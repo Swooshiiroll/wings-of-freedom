@@ -19,8 +19,8 @@ namespace wof {
 // - Up to kMaxHitHeads sound at once. One more takes the oldest's place, which fades away over 3 ms
 //   (kHitFadeSamples) rather than stopping short.
 // - The body: under hits on you in SIMULATION your airframe's, as your guns have but
-// kHitBodyLiftCdb
-//   louder (the thud); under hits on others the air's; under hits on you in ARCADE none.
+//   kHitBodyLiftCdb louder (the thud); under hits on others the air's; under hits on you in ARCADE
+//   none.
 // - The two sides (`wide`): hits on you come from the side of the part they struck, so that stream
 //   has a left and a right, under one limiter. Every other stream is one sound, which the mixer
 //   pans.

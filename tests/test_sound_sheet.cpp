@@ -657,4 +657,16 @@ TEST_CASE("Ringing: a struck plate's lines stand far over noise's, and the stron
     CHECK(ringing(hiss, 0.01).db < 5.0);
     CHECK(ringing(std::vector<std::int16_t>(9600, 0), 0.01).hz == 0.0);
     CHECK(ringing(ring, 1.0).hz == 0.0); // past its end
+    // One note is all in its line; noise is in no five lines.
+    CHECK(lines_share(ring, 0.01) > 0.9);
+    CHECK(lines_share(hiss, 0.01) < 0.2);
+    CHECK(lines_share(std::vector<std::int16_t>(9600, 0), 0.01) == 0.0);
+}
+
+TEST_CASE("The biggest step between two samples, as a share of the peak: a tick's is near 1") {
+    CHECK(biggest_step({0, 500, 1000, 600, 0}) == doctest::Approx(0.6));
+    CHECK(biggest_step({1000, 900}) == doctest::Approx(1.0)); // begun at full height
+    CHECK(biggest_step({0, 1000, -1000, 0}) == doctest::Approx(2.0));
+    CHECK(biggest_step({0, 0, 0}) == 0.0);
+    CHECK(biggest_step({}) == 0.0);
 }

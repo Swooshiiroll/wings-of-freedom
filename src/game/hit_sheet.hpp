@@ -7,9 +7,9 @@ namespace wof::game {
 // --sound-sheet's hits (#408 build plan D; design/sound_guns.md, Hits, and Build plan, D): the hit
 // bank built as the game builds it (core/hit_model.hpp), played as the game plays it, through its
 // mixer, a hit stream (core/hit_voice.hpp) and its levels, into `folder`:
-// - hit-CALIBRE-SURFACE.wav, each calibre on each surface, on you in ARCADE: its three variants a
+// - hit-CALIBRE-SURFACE.wav, each calibre on each surface, on you in ARCADE: its five variants a
 //   half second apart, then a second of that calibre's usual gun at its rate, every round hitting.
-//   Armour's ping is over metal skin, as in the game; hit-armour-ping.wav is a 20 mm on the plate
+//   Armour's plate is over metal skin, as in the game; hit-armour-ping.wav is a 20 mm on the plate
 //   alone;
 // - hits-on-you-PLANE.wav and -sim (SIMULATION), the Hurricane I, Spitfire IX and Mosquito VI: your
 //   engine at full throttle, and rifle rounds, then 20 mm, on the fuselage, the engine, a wing, the

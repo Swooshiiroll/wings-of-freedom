@@ -147,7 +147,7 @@ TEST_CASE("How loud hits are: shares of your guns' in the Sound Mode; yours and 
     CHECK(hit_pan(Part::Fuselage, p) == 0);
 }
 
-TEST_CASE("A hit's shots: one, or armour's ping with the skin 6 dB under it at the same moment") {
+TEST_CASE("A hit's shots: one, or armour's plate with the skin 6 dB under it at the same moment") {
     std::array<HitShot, 2> s{};
     CHECK(hit_shots(Calibre::Cannon20, HitSurface::Fabric, false, 2, 77, 300, 200, s) == 1);
     CHECK(s[0].calibre == static_cast<int>(Calibre::Cannon20));
@@ -228,7 +228,7 @@ TEST_CASE("Hits on you: one kept stream from your cockpit, each from its part's 
     f.frame();
     CHECK(f.count(K::Stop) == 1);
     CHECK(f.first(K::Start)->under == HitBody::None);
-    // Your own plane's gunner's or guns' hits on others aren't on you, nor is flak's anyone's.
+    // A flak gun's hit on you, with no plane behind it, joins the same stream.
     f.hit(0, -2, Part::Engine);
     f.frame();
     CHECK(f.shots()[0].surface == static_cast<int>(HitSurface::Engine));
@@ -433,7 +433,7 @@ TEST_CASE("Each tick's hits are spread evenly over it, the frame's ticks one aft
     for (const HitStreamAction& a : f.out) {
         CHECK(a.count <= 8);
     }
-    // An armoured pilot's: a ping and its skin never parted.
+    // An armoured pilot's: a plate and its skin never parted.
     f.w.bodies[0].fit = static_cast<std::int8_t>(f.rules.add_fit({PlaneId::Spitfire9, Outfit{}}));
     f.rules.fitted.back().damage.armour = kArmourPilot;
     for (int k = 0; k < 9; ++k) {

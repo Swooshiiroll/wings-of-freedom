@@ -73,23 +73,66 @@ template <typename F> void each(F f) {
     }
 }
 
+// It with quiet before it: the measures' frames would hide its start in their windows.
+Samples led(const Samples& h) {
+    Samples s(4096, 0);
+    s.insert(s.end(), h.begin(), h.end());
+    return s;
+}
+
+double centre_hz(const Samples& h) {
+    return sound_numbers(led(h)).centre_hz;
+}
+
+// A cannon's: a shell or solid shot.
+bool shell(Calibre c) {
+    return c != Calibre::Rifle && c != Calibre::Heavy;
+}
+
+// How long until it has fallen 40 dB under its loudest 5 ms, ms.
+double fallen_ms(const Samples& h) {
+    constexpr std::size_t kBlock = 240;
+    std::vector<double> power;
+    for (std::size_t i = 0; i + kBlock <= h.size(); i += kBlock) {
+        const auto from = h.begin() + static_cast<std::ptrdiff_t>(i);
+        power.push_back(energy(Samples(from, from + static_cast<std::ptrdiff_t>(kBlock))));
+    }
+    const double floor = *std::max_element(power.begin(), power.end()) / 1e4;
+    std::size_t last = 0;
+    for (std::size_t i = 0; i < power.size(); ++i) {
+        last = power[i] > floor ? i : last;
+    }
+    return static_cast<double>(last + 1) * 5.0;
+}
+
+// The middle one of a kind's five hits, by `what`.
+template <typename F> double middle(Calibre c, HitSurface s, F what) {
+    std::array<double, kHitVariants> all{};
+    for (int v = 0; v < kHitVariants; ++v) {
+        all[static_cast<std::size_t>(v)] = what(hit(c, s, v));
+    }
+    std::sort(all.begin(), all.end());
+    return all[all.size() / 2];
+}
+
 } // namespace
 
-TEST_CASE("The hit bank: nine calibres on five surfaces, three variants each, every one there") {
-    CHECK(bank().sounds.size() == 135);
+TEST_CASE("The hit bank: nine calibres on five surfaces, five variants each, every one there") {
+    CHECK(bank().sounds.size() == 225);
     std::size_t samples = 0;
     each([&](Calibre c, HitSurface s, int v) {
         const Samples h = hit(c, s, v);
         CHECK(static_cast<int>(h.size()) == hit_table_ms(c, s) * 48);
-        CHECK(peak(h) > 2500);
+        CHECK(peak(h) > 2000);
         samples += h.size();
-        // Each on its own is the bank's.
-        if (v == 1) {
+        // Each on its own is the bank's, though the bank builds each calibre on a thread of its
+        // own.
+        if (v == 1 || v == 4) {
             CHECK(h == build_hit(c, s, v));
         }
     });
     CHECK(samples == bank().samples.size());
-    CHECK(samples * 2 < 6'000'000); // bytes
+    CHECK(samples * 2 < 6'000'000); // bytes: 5,966,400
     // Nothing past the ends: the audio thread asks with what the main thread sent.
     CHECK(bank().find(-1, 0, 0) == nullptr);
     CHECK(bank().find(kCalibres, 0, 0) == nullptr);
@@ -120,8 +163,8 @@ TEST_CASE("A hit's level is its energy's, at half its spread in dB, over a rifle
         const double ratio =
             static_cast<double>(hit_round(c).energy_j()) / hit_round(Calibre::Rifle).energy_j();
         const double level = 10.0 * std::log10(energy(hit(c, s, v)) / 480.0 / (1680.0 * 1680.0));
-        // Its variants' own 0, +0.7 and -0.7 dB on top.
-        constexpr std::array<double, kHitVariants> kTrim{0.0, 0.7, -0.7};
+        // Its variants' own on top: the plain one's none, the heavier ones up, the lighter down.
+        constexpr std::array<double, kHitVariants> kTrim{0.0, 2.1, -2.3, 1.1, -1.2};
         CHECK(level - 5.0 * std::log10(ratio) ==
               doctest::Approx(kTrim[static_cast<std::size_t>(v)]).epsilon(0.05));
         CHECK(peak(hit(c, s, v)) < 20'000);
@@ -136,16 +179,16 @@ TEST_CASE("A hit's level is its energy's, at half its spread in dB, over a rifle
           doctest::Approx(12.8).epsilon(0.03)); // (half of 10 log10 of 365)
 }
 
-TEST_CASE("No clicks (decided 45): every hit rises from nothing over 0.4 ms x s, and dies away "
+TEST_CASE("No clicks (decided 45): every hit rises from nothing over 0.6 ms x s, and dies away "
           "before its table ends") {
     each([&](Calibre c, HitSurface s, int v) {
         const Samples h = hit(c, s, v);
         const int top = peak(h);
         CHECK(h.front() == 0);
         CHECK(h.back() == 0);
-        // Under twice a smooth step to its peak all the way up (0.4 ms on a rifle round, 2.9 on
+        // Under twice a smooth step to its peak all the way up (0.6 ms on a rifle round, 4.3 on
         // the 57 mm): what a sound begun at full height is far over from its first sample.
-        const double up = 0.0004 * 48000.0 * std::cbrt(hit_round(c).blow_j() / 3000.0);
+        const double up = 0.0006 * 48000.0 * std::cbrt(hit_round(c).blow_j() / 3000.0);
         bool smooth = true;
         for (int i = 0; i < static_cast<int>(up); ++i) {
             const double w = i / up;
@@ -153,13 +196,25 @@ TEST_CASE("No clicks (decided 45): every hit rises from nothing over 0.4 ms x s,
                                    2.0 * top * (3.0 * w * w - 2.0 * w * w * w) + 1.0;
         }
         CHECK(smooth);
-        // Nothing cut short: where the table's last eighth begins to fade, it's 38 dB down.
+        // Nothing cut short: where the table's last eighth begins to fade, it's 35 dB down.
         const std::size_t fade = h.size() - h.size() / 8;
         int late = 0;
         for (std::size_t i = fade; i < h.size(); ++i) {
             late = std::max(late, std::abs(static_cast<int>(h[i])));
         }
-        CHECK(late < top / 80 + 2);
+        CHECK(late < top / 56 + 2);
+    });
+}
+
+TEST_CASE(
+    "No ticks (decided 47): no hit steps more than 90% of its peak from one sample to the next, "
+    "and over 6 kHz it's 12 dB and more under the whole") {
+    each([&](Calibre c, HitSurface s, int v) {
+        const Samples h = hit(c, s, v);
+        CHECK(biggest_step(h) <= 0.90);
+        // (a bullet's snap through fabric may have a little more)
+        CHECK(band_share_db(led(h), 6000.0, 24'001.0) <=
+              (s == HitSurface::Fabric && !shell(c) ? -10.0 : -12.0));
     });
 }
 
@@ -170,11 +225,8 @@ TEST_CASE("Body, not plinks (decided 26): a hit on a skin has its panel's thud, 
             CAPTURE(surface_word(s));
             CAPTURE(calibre_word(static_cast<Calibre>(c)));
             const Samples h = hit(static_cast<Calibre>(c), s, 0);
-            // (quiet before it: the frames' windows would hide its start)
-            Samples led(4096, 0);
-            led.insert(led.end(), h.begin(), h.end());
-            CHECK(band_share_db(led, 20.0, 800.0) > -6.0); // a quarter of its power and more
-            CHECK(band_share_db(led, 20.0, 200.0) > -13.0);
+            CHECK(band_share_db(led(h), 20.0, 800.0) > -6.0); // a quarter of its power and more
+            CHECK(band_share_db(led(h), 20.0, 200.0) > -13.0);
             // Its first 10 ms stand over everything from 30 ms on.
             const auto loudest = [&h](std::size_t from, std::size_t to) {
                 int top = 0;
@@ -188,41 +240,67 @@ TEST_CASE("Body, not plinks (decided 26): a hit on a skin has its panel's thud, 
     }
 }
 
-TEST_CASE("Each surface answers its own way: metal rings where fabric rips, an engine duller, "
-          "armour's ping at 2-4 kHz the longest, wood dry") {
+TEST_CASE("Dry and real, not a cartoon's clang (decided 47): a plate's energy isn't in a few clean "
+          "notes, and nothing on it chimes") {
     for (int ci = 0; ci < kCalibres; ++ci) {
         const auto c = static_cast<Calibre>(ci);
         CAPTURE(calibre_word(c));
-        for (int v = 0; v < kHitVariants; ++v) {
-            CAPTURE(v);
-            CHECK(ringing(hit(c, HitSurface::Metal, v), 0.01).db >
-                  ringing(hit(c, HitSurface::Fabric, v), 0.01).db + 1.0);
-            const Ringing ping = ringing(hit(c, HitSurface::Armour, v), 0.05);
-            CHECK(ping.hz > 2000.0);
-            CHECK(ping.hz < 4000.0);
+        const auto lines = [c](HitSurface s) {
+            return middle(c, s, [](const Samples& h) { return lines_share(h, 0.01); });
+        };
+        // Under half of what's over 300 Hz in five lines on metal, where five clean modes held 89%
+        // and recordings of struck sheet hold 16-41%; armour's trace of ring lets it have more.
+        CHECK(lines(HitSurface::Metal) <= 0.50);
+        if (c != Calibre::Cannon30) { // (the mine shell's own boom leads there, not the plate)
+            CHECK(lines(HitSurface::Armour) <= 0.65);
         }
-        CHECK(sound_numbers(hit(c, HitSurface::Engine, 0)).centre_hz <
-              sound_numbers(hit(c, HitSurface::Armour, 0)).centre_hz);
-        CHECK(hit_table_ms(c, HitSurface::Armour) > hit_table_ms(c, HitSurface::Metal));
-        CHECK(hit_table_ms(c, HitSurface::Engine) < hit_table_ms(c, HitSurface::Metal));
-        CHECK(hit_table_ms(c, HitSurface::Wood) < hit_table_ms(c, HitSurface::Metal) + 50);
+        if (!hit_round(c).solid && c != Calibre::Cannon30) {
+            CHECK(middle(c, HitSurface::Armour, fallen_ms) < 150.0); // it chimed for 300 and more
+        }
     }
 }
 
-TEST_CASE("The three variants differ, so a burst is never one sound repeated") {
-    for (int c = 0; c < kCalibres; ++c) {
-        for (int s = 0; s < kHitSurfaces; ++s) {
-            const auto calibre = static_cast<Calibre>(c);
-            const auto surface = static_cast<HitSurface>(s);
-            CHECK(hit(calibre, surface, 0) != hit(calibre, surface, 1));
-            CHECK(hit(calibre, surface, 1) != hit(calibre, surface, 2));
-            CHECK(hit(calibre, surface, 2) != hit(calibre, surface, 0));
+TEST_CASE(
+    "Each surface answers its own way: a bullet snaps through fabric where metal rings on, an "
+    "engine is the dullest and armour the brightest, wood is dry") {
+    for (int ci = 0; ci < kCalibres; ++ci) {
+        const auto c = static_cast<Calibre>(ci);
+        CAPTURE(calibre_word(c));
+        const auto centre = [c](HitSurface s) { return middle(c, s, centre_hz); };
+        const auto lasts = [c](HitSurface s) { return middle(c, s, fallen_ms); };
+        CHECK(centre(HitSurface::Engine) < centre(HitSurface::Metal));
+        CHECK(centre(HitSurface::Metal) < centre(HitSurface::Armour));
+        if (!shell(c)) {
+            CHECK(lasts(HitSurface::Fabric) < lasts(HitSurface::Metal) / 2.0);
+        }
+        if (!hit_round(c).solid) { // (its crash lasts as long on anything)
+            CHECK(lasts(HitSurface::Wood) < lasts(HitSurface::Metal));
         }
     }
-    // Their pitch, +-6%: a plate's ping (one mode the strongest in each, 2,500-3,750 Hz over the
-    // first's) moves with it.
+}
+
+TEST_CASE("The five variants differ, so a burst is never one sound repeated") {
+    for (int c = 0; c < kCalibres; ++c) {
+        for (int s = 0; s < kHitSurfaces; ++s) {
+            CAPTURE(calibre_word(static_cast<Calibre>(c)));
+            CAPTURE(surface_word(static_cast<HitSurface>(s)));
+            std::array<double, kHitVariants> centre{};
+            for (int v = 0; v < kHitVariants; ++v) {
+                const Samples h = hit(static_cast<Calibre>(c), static_cast<HitSurface>(s), v);
+                centre[static_cast<std::size_t>(v)] = centre_hz(h);
+                for (int w = 0; w < v; ++w) {
+                    CHECK(h != hit(static_cast<Calibre>(c), static_cast<HitSurface>(s), w));
+                }
+            }
+            // The second, heavier, is duller than the plain one, and the brightest and dullest of
+            // the five are well apart.
+            CHECK(centre[1] < centre[0]);
+            const auto [dull, bright] = std::minmax_element(centre.begin(), centre.end());
+            CHECK(*bright > 1.25 * *dull);
+        }
+    }
     CHECK(build_hit(Calibre::Rifle, HitSurface::Metal, 7) ==
-          build_hit(Calibre::Rifle, HitSurface::Metal, 2)); // past the last, the last
+          build_hit(Calibre::Rifle, HitSurface::Metal, 4)); // past the last, the last
 }
 
 TEST_CASE("The words for the surfaces, there and back") {
@@ -238,20 +316,22 @@ TEST_CASE("The words for the surfaces, there and back") {
 }
 
 TEST_CASE("The hits are the same samples on every compiler (golden hashes)") {
-    // One of each surface: a 20 mm, its burst and its fragments with it; and the 57 mm's crash.
+    // One of each surface: a 20 mm, its burst and its fragments with it; a bullet's; and the 57
+    // mm's crash. All seven changed with decided 47: every hit was made anew, dry and real, where
+    // the owner heard the first ones as cartoonish.
     struct Golden {
         Calibre calibre;
         HitSurface surface;
         std::uint64_t hash;
     };
     constexpr std::array<Golden, 7> kGolden{{
-        {Calibre::Cannon20, HitSurface::Fabric, 0x35395877da54790ull},
-        {Calibre::Cannon20, HitSurface::Metal, 0x17d418f1ed3223a6ull},
-        {Calibre::Cannon20, HitSurface::Engine, 0xf9120233f7276134ull},
-        {Calibre::Cannon20, HitSurface::Armour, 0x18b1c14153d9be06ull},
-        {Calibre::Cannon20, HitSurface::Wood, 0xaf9177a3f0e195a3ull},
-        {Calibre::Rifle, HitSurface::Metal, 0x16da2b809c431fa6ull},
-        {Calibre::Cannon57, HitSurface::Metal, 0x3c2796511d0137fcull},
+        {Calibre::Cannon20, HitSurface::Fabric, 0x12d91e4afec8f331ull},
+        {Calibre::Cannon20, HitSurface::Metal, 0xdf4c102783a19d43ull},
+        {Calibre::Cannon20, HitSurface::Engine, 0x561a00dd722f439ull},
+        {Calibre::Cannon20, HitSurface::Armour, 0x98aefda25a6f0a43ull},
+        {Calibre::Cannon20, HitSurface::Wood, 0xd310556f8adc5515ull},
+        {Calibre::Rifle, HitSurface::Metal, 0x78686396bd14fbd3ull},
+        {Calibre::Cannon57, HitSurface::Metal, 0x724e612ac934c531ull},
     }};
     for (const Golden& g : kGolden) {
         CAPTURE(calibre_word(g.calibre));

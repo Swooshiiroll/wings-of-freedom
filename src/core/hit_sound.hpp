@@ -66,8 +66,8 @@ struct PlaneHit {
     Part part = Part::Fuselage;
     Calibre calibre = Calibre::Rifle;
     HitSurface surface = HitSurface::Metal; // its own skin
-    // The game's armour covers the part (armour_share below 1: its damage was cut), so it pings
-    // (decided 14: field plates too).
+    // The game's armour covers the part (armour_share below 1: its damage was cut), so it's
+    // heard as plate behind the skin (decided 14: field plates too).
     bool armour = false;
 
     friend constexpr bool operator==(const PlaneHit&, const PlaneHit&) = default;

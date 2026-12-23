@@ -1415,6 +1415,43 @@ TEST_CASE(
     CHECK(pool.hits_playing() == kHitVoices);
 }
 
+TEST_CASE("A gun voice and a hit stream hold their banks: in use while they play and ring out, and "
+          "free once they're gone") {
+    const int guns = 0;
+    const int hits = 0;
+    const GunTables shots = gun_click();
+    const std::array<GunSlotPlay, kMaxGunSlots> slots{{{&shots, GunMix::Close, 1200, 1}}};
+    HitTables t;
+    t.sounds.assign(static_cast<std::size_t>(kCalibres * kHitSurfaces * kHitVariants), {0, 4800});
+    t.samples.assign(4800, 1000);
+    Mixer m(48, 4);
+    PlayOptions how = of_kind(SoundKind::Guns);
+    how.owner = &guns;
+    const VoiceId gun = m.play_guns(slots, 1, {3}, {}, at(1.0f), how);
+    how.owner = &hits;
+    const VoiceId hit = m.play_hits(&t, {}, HitBody::Air, false, at(1.0f), how);
+    REQUIRE(gun.valid());
+    REQUIRE(hit.valid());
+    m.fire(gun, {3});
+    m.hit(hit, {});
+    mix(m, 1024);
+    CHECK(m.uses(&guns));
+    CHECK(m.uses(&hits));
+    // Stopped, they still read their tables until the last shot and hit have rung out.
+    m.stop(gun);
+    m.stop(hit);
+    mix(m, 256);
+    CHECK(m.playing(gun));
+    CHECK(m.playing(hit));
+    CHECK(m.uses(&guns));
+    CHECK(m.uses(&hits));
+    mix(m, kSampleRate / 2);
+    CHECK_FALSE(m.playing(gun));
+    CHECK_FALSE(m.playing(hit));
+    CHECK_FALSE(m.uses(&guns));
+    CHECK_FALSE(m.uses(&hits));
+}
+
 TEST_CASE("Your engine, guns and hits are all kept, and a hit stream follows the Guns volume") {
     HitTables t;
     t.sounds.assign(static_cast<std::size_t>(kCalibres * kHitSurfaces * kHitVariants), {0, 48000});

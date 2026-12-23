@@ -27,8 +27,6 @@ inline constexpr std::int64_t kRiseUs = 400;
 inline constexpr std::int64_t kRefEnergyJ = 3000;
 // And its report's centre (milli-Hz): a blast's is 1,600 Hz / s.
 inline constexpr std::int64_t kRefCentreMhz = 1'600'000;
-// The panels' rattle under a thump, by energy under its knock (hundredths of a dB).
-inline constexpr std::int32_t kThumpRattleCdb = -400;
 
 // e^(-1 / tau) a sample for tau in samples (Q8, at least one sample), Q30.
 [[nodiscard]] std::int64_t decay_of(std::int64_t tau_q8) noexcept;
@@ -75,9 +73,9 @@ void rise(std::vector<std::int64_t>& x, std::size_t from, std::int64_t up) noexc
 // its end, centred at `mhz` and time-scaled by `s_q16`, at a level of its own (normalise it).
 void render_report(std::vector<std::int64_t>& out, std::size_t from, std::int32_t mhz,
                    std::int64_t s_q16, std::uint32_t seed);
-// A thump (a low knock at `knock_mhz`, the airframe's body and its panels' rattle at `rattle_cdb`)
+// A gun's thump (a low knock at `knock_mhz`, the airframe's body and its panels' rattle)
 // into `out` from `from` to its end, at a level of its own.
 void render_thump(std::vector<std::int64_t>& out, std::size_t from, std::int32_t knock_mhz,
-                  std::uint32_t seed, std::int32_t rattle_cdb = kThumpRattleCdb);
+                  std::uint32_t seed);
 
 } // namespace wof::shot

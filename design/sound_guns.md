@@ -592,11 +592,11 @@ Brownings against your engine at full throttle, its level reckoned as in design/
 
   | Surface | What answers | Meant to be heard as |
   |---|---|---|
-  | **Fabric** (doped, drum-tight) | a bullet goes through with a snap: a skin pop (a fast-decaying drum mode, 800-2,500 Hz) and a few threads, over in about 55 ms; a shell tears a ragged hole: a rough, jerky rip of noise, 100-130 ms, with no sweep in pitch | snaps and rips |
+  | **Fabric** (doped, drum-tight) | a bullet goes through with a snap: a broad crack of noise and a few threads, over in about 55 ms; a shell tears a ragged hole: a rough, jerky rip of noise with no sweep in pitch, 100-130 ms for a 20 or 23 mm, up to about 340 for the 57 mm | snaps and rips |
   | **Metal** (stressed aluminium skin, 1-2 mm) | the panel's many modes at once, densely and randomly spread (a 1.2 mm bay has some 40 a kHz), damped by its rivets and frames, blurring into noise higher up: a dry, coloured crack, not a note, 40 dB down in about 135 ms (170 for a 20 mm) | clangs and bangs |
   | **Engine** (a cast block; metal's heavier tone) | the same, lower, shorter and duller: a solid clank with a thud under it | a heavy clank |
   | **Armour** (steel plate, 6-12 mm) | a short, hard tack with a trace of ring: fewer modes than skin, but the plate is bolted down, so it doesn't chime (decided 47; until then a 0.3-0.6 s ping); a dull thud under it for cannon | a tack with a trace of ping |
-  | **Wood** (decided 12: the Mosquito's plywood) | a dry, hollow knock (300-800 Hz resonances, fast decay) and a splintering crackle | knocks and splinters |
+  | **Wood** (decided 12: the Mosquito's plywood) | a dry, hollow knock (resonances from about 210 to 800 Hz, fast decay) and a splintering crackle | knocks and splinters |
 
 - **Cannon shells burst.** HE and mine shells add a small blast, sized by their charge, and a
   rattle of fragments.
@@ -613,7 +613,8 @@ Brownings against your engine at full throttle, its level reckoned as in design/
 - **Five different hits of each kind** (three until decided 47): a plain one, one lighter and
   shorter, three duller, two of those heavier, each with its own modes and noise. Struck by hand, two
   hits in the recordings differ 1.2 to 2.3 times in brightness; these, about 1.2 to 1.4.
-- **A shell's fragments** come within 10-30 ms, thinned at random and mostly buried in its burst.
+- **A shell's fragments** come within 10-30 ms (a mine shell's spread out several times longer),
+  thinned at random and mostly buried in its burst.
 
 ### The calibres' numbers
 
@@ -1283,8 +1284,8 @@ what to listen for.
   - no change to the simulation or the network: step 0 brought all the events need.
 
   Sheet, each as played (the mixer, the limiter, the mode):
-  - `hit-<calibre>-<surface>.wav` for all 45 pairs: its three variants half a second apart, then a
-    second of that calibre's usual gun at its rate, all hitting. The armour's ping is over metal skin,
+  - `hit-<calibre>-<surface>.wav` for all 45 pairs: its five hits half a second apart, then a
+    second of that calibre's usual gun at its rate, all hitting. The armour's tack is over metal skin,
     as in the game;
   - `hit-armour-ping.wav`, a 20 mm on the plate alone;
   - `hits-on-you-<plane>.wav` and `-sim`: your engine at full throttle, and rifle rounds, then 20 mm,
@@ -1296,8 +1297,10 @@ what to listen for.
 
   `numbers.txt` gives each hit's peak, RMS, length and power by band, and each scene's hits against
   your guns and your engine. Guards: a hit peaks under −1 dBFS; the calibres rise in level in their
-  energy order on every surface; fabric rings less than metal; no more than half of a hit's energy
-  over 300 Hz is in five lines on metal, 65% on armour (decided 47); no hit passes the No ticks
+  energy order on every surface; a shell's fabric holds less in five
+  lines than its metal, and a bullet's dies sooner (about 55 ms against 140); the middle one of a
+  kind's five hits has at most half of its energy over 300 Hz in five lines on metal, 65% on armour
+  (decided 47; the MK 108 on armour left out, as its own boom leads); no hit passes the No ticks
   limits; a hit stream costs under 0.2% of a core.
 
   **Hear:** hits on you by part (a Hurricane's fuselage rips; its engine clangs; its armour
@@ -1317,20 +1320,21 @@ what to listen for.
   - **The guards:** calibres within 40% of each other in energy (0.7 dB) may fall in either order, as
     the limiter decides those; no sample steps more than twice a smooth rise to the hit's peak.
   - **`hits-yours` and `hits-others` have no engine in them;** the mixes for the levels do.
-  - **Cost:** a stream of hits on you, all its playheads busy, 0.17% of a core; the others about 0.14%.
-    The bank is 4.7 MB, built in about 115 ms at load. Everything at its absolute busiest (your guns,
-    8 others' and 7 hit streams, nine planes each firing 340 rounds a second) is 3.5%, over the 3%
-    budget; nine planes with eight Brownings and 7 planes hit 60 times a second, 2.7%.
+  - **Cost:** a stream of hits on you, all its playheads busy, 0.16% of a core; the others about 0.14%.
+    The bank is 6.0 MB, built a calibre to a thread at load: 80-115 ms on many cores, 160 on four, 330
+    on one. Everything at its absolute busiest (your guns,
+    8 others' and 7 hit streams, nine planes each firing 340 rounds a second) is 3.5%, over the
+    3% budget; nine planes with eight Brownings and 7 planes hit 60 times a second, 2.7%.
   - **At the starting levels,** RMS while they land, against your eight Brownings / your engine at full
     throttle:
 
     | Hits | ARCADE | SIMULATION |
     |---|---|---|
-    | On you, 12 rifle rounds a second | −11 to −12 / −5 to −6 dB | −7 to −10 / −6 to −9 dB |
-    | On you, five 20 mm a second | −7 to −9 / −1 to −3 dB | −4 to −5 / −3 to −4 dB |
+    | On you, 12 rifle rounds a second | −11 to −12 / −5 to −6 dB | −7 to −9 / −6 to −8 dB |
+    | On you, five 20 mm a second | −7 to −9 / −1 to −3 dB | −4 to −6 / −3 to −5 dB |
     | Yours, eight Brownings hitting | −7 / −1 dB | −6 / −5 dB |
-    | Others', 400 u off | −13 / −7 dB | −20 / −19 dB |
-    | Others', 1,200 u off | −19 / −13 dB | −26 / −25 dB |
+    | Others', 400 u off | −13 / −7 dB | −19 / −18 dB |
+    | Others', 1,200 u off | −19 / −13 dB | −25 / −24 dB |
 - **E. Near misses and the click.** Sheet:
   - `nearmiss-<calibre>-8u.wav`, `-20u.wav` and `-40u.wav`;
   - `nearmiss-<calibre>-whizz.wav`;

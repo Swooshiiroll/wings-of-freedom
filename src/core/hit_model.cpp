@@ -1,6 +1,7 @@
 #include "core/hit_model.hpp"
 
 #include <algorithm>
+#include <future>
 #include <span>
 
 #include "core/engine_model.hpp"
@@ -13,152 +14,161 @@ using namespace shot;
 
 // The rounds (design/sound_guns.md, The calibres' numbers), by Calibre.
 constexpr std::array<HitRound, kCalibres> kRounds{{
-    {108, 760, 0, false, 30},      // Rifle
-    {400, 800, 0, false, 45},      // Heavy: armour-piercing incendiary
-    {1'200, 800, 120, false, 160}, // Cannon20
-    {13'610, 570, 0, true, 330},   // Cannon40: the Vickers S's solid shot
-    {1'750, 730, 100, false, 170}, // Cannon23
-    {3'300, 505, 850, false, 280}, // Cannon30: the MK 108's mine shell
-    {3'300, 920, 200, false, 230}, // Cannon30L: the MK 101
-    {6'600, 810, 200, false, 260}, // Cannon37
-    {28'600, 892, 0, true, 390},   // Cannon57: the 6-pounder's solid shot
+    {108, 760, 0, false, 0},       // Rifle
+    {400, 800, 0, false, 0},       // Heavy: armour-piercing incendiary
+    {1'200, 800, 120, false, 88},  // Cannon20
+    {13'610, 570, 0, true, 181},   // Cannon40: the Vickers S's solid shot
+    {1'750, 730, 100, false, 93},  // Cannon23
+    {3'300, 505, 850, false, 154}, // Cannon30: the MK 108's mine shell
+    {3'300, 920, 200, false, 126}, // Cannon30L: the MK 101
+    {6'600, 810, 200, false, 143}, // Cannon37
+    {28'600, 892, 0, true, 214},   // Cannon57: the 6-pounder's solid shot
 }};
 
 // How long each table is, ms, by Calibre and HitSurface: past where the sound has died away.
 constexpr std::array<std::array<std::int16_t, kHitSurfaces>, kCalibres> kTableMs{{
     // fabric, metal, engine, armour, wood
-    {130, 200, 140, 480, 130}, // Rifle
-    {150, 230, 160, 510, 150}, // Heavy
-    {240, 290, 240, 560, 260}, // Cannon20
-    {400, 480, 420, 620, 400}, // Cannon40
-    {250, 290, 240, 560, 270}, // Cannon23
-    {360, 360, 330, 600, 370}, // Cannon30
-    {310, 330, 290, 590, 330}, // Cannon30L
-    {340, 350, 310, 600, 360}, // Cannon37
-    {480, 580, 520, 640, 480}, // Cannon57
+    {120, 170, 140, 220, 130}, // Rifle
+    {130, 190, 150, 240, 140}, // Heavy
+    {190, 240, 200, 280, 200}, // Cannon20
+    {340, 400, 360, 420, 340}, // Cannon40
+    {200, 250, 210, 290, 210}, // Cannon23
+    {320, 340, 310, 360, 320}, // Cannon30
+    {240, 280, 250, 320, 250}, // Cannon30L
+    {260, 300, 260, 340, 270}, // Cannon37
+    {420, 480, 430, 500, 420}, // Cannon57
 }};
 
 // A rifle round's hit: its energy as an RMS over 10 ms, sample units. 3 dB under the .303
 // Browning's own shot, close (2,370), so that a cannon's hit on its own, 7 to 13 dB over it, is
 // hardly held back by the stream's limiter, and a bigger round stays the louder.
 constexpr std::int64_t kHitLevel = 1'680;
-// Each variant's level (hundredths of a dB) and pitch.
-constexpr std::array<std::int32_t, kHitVariants> kVariantCdb{0, 70, -70};
-constexpr std::array<std::int64_t, kHitVariants> kVariantPitch{kUnity, kUnity * 106 / 100,
-                                                               kUnity * 94 / 100};
-// No hit peaks past this over its own level (8 dB): its sharpest samples are eased down to it, so a
-// spiky hit isn't turned down by the stream's limiter where a smooth one of the same energy isn't,
-// and a bigger round is always the louder.
+// No hit peaks past this over its own level (8 dB): it's turned down round its sharpest samples
+// (ease), so a spiky hit isn't turned down by the stream's limiter where a smooth one of the same
+// energy isn't, and a bigger round is always the louder.
 constexpr std::int64_t kCrest = kUnity * 5 / 2;
+// How far either side of a peak it's turned down (1 ms).
+constexpr std::size_t kEaseReach = kSampleRate / 1000;
 // Each part's level before the surface's dB (any will do: the whole is brought to its level after).
 constexpr std::int64_t kPart = 4'096;
-// A fragment, a splinter or a torn thread rises over this (0.4 ms), as a rifle round's hit does.
+// Each struck mode's, before its part is levelled.
+constexpr std::int64_t kStruck = 3'000;
+// A fragment, a splinter or a thread rises over this (0.4 ms).
 constexpr int kGrainRise = 19;
-
-// How slowly the slowest of a thud and of a burst x its scale die (core/shot_parts.hpp), us.
-constexpr std::int64_t kThudUs = 25'000;
+// How slowly the slowest of a burst x its scale dies (core/shot_parts.hpp), us.
 constexpr std::int64_t kBurstUs = 10'000;
+// Bursts made for each calibre, its hits taking them in turn: they're a good share of what the bank
+// costs to build, and the rest of a hit tells two with the same one apart.
+constexpr int kBursts = 3;
 
-// One mode of a ring: its pitch over the first's (thousandths), its level and how fast it dies (to
-// 1/e, for a rifle round).
-struct Mode {
-    std::int32_t ratio_permille;
-    std::int32_t cdb;
-    std::int32_t tau_us;
+// How a kind's five hits differ, as real ones do by where they land: a plain one, one lighter and
+// shorter, three duller, two of those heavier. None is sharper than the plain one: that ticked.
+struct Character {
+    std::int32_t cdb;             // its level, hundredths of a dB
+    std::int32_t bright_permille; // the tops of its impact and its plate, x
+    std::int32_t long_permille;   // how long they and its thud last, x
+    std::int32_t impact_cdb;      // and each part's level against the plain one's
+    std::int32_t thud_cdb;
+    std::int32_t trace_cdb;
+    std::int32_t burst_cdb;
 };
+constexpr std::array<Character, kHitVariants> kCharacter{{{0, 1000, 1000, 0, 0, 0, 0},
+                                                          {210, 560, 1350, -350, 450, -400, 200},
+                                                          {-230, 1000, 680, 0, -200, 0, -250},
+                                                          {110, 850, 1200, -200, -200, 300, -150},
+                                                          {-120, 440, 850, -150, 400, -800, 250}}};
 
+// A struck plate or block: modes at random spacings, so close that they run together, each struck
+// and heard by where it is, so some are all but missing, and dying by its damping (1/e in 1 / (pi x
+// its pitch x the loss)). Real sheet has some 40 a kHz, where three or five rang as a cartoon's
+// clang does. Past kDenseMhz they're noise that dies the same way.
+struct Plate {
+    std::int32_t per_khz;    // modes in 1 kHz
+    std::int32_t low_mhz;    // the lowest
+    std::int32_t corner_mhz; // the blow's own top: past it they fall away
+    std::int32_t tilt_low;   // how steeply they rise to it and fall from it (Q16 powers)
+    std::int32_t tilt_high;
+    std::int32_t loss_ppm; // the damping, x 10^-6
+    std::int32_t most_us;  // the longest any lasts (1/e)
+};
+constexpr std::int64_t kDenseMhz = 5'000'000;
+
+// Noise or modes between two pitches, dying over `tau_us` (1/e), at a level (hundredths of a dB).
+struct Band {
+    std::int32_t low_mhz;
+    std::int32_t high_mhz;
+    std::int32_t tau_us;
+    std::int32_t cdb;
+};
 // What a surface answers with.
 struct Surface {
-    // The impact: noise round this pitch (over s^(2/3)), dying over this x s^(2/3).
-    std::int32_t impact_mhz;
-    std::int32_t impact_us;
-    std::int32_t impact_cdb;
-    // The thud under it: its knock (over s^(1/2)), its panels' rattle under that.
-    std::int32_t thud_mhz;
-    std::int32_t rattle_cdb;
-    std::int32_t thud_cdb;        // for a machine gun's round
-    std::int32_t cannon_thud_cdb; // and a cannon's
-    // The ring: the first mode's pitch, falling with the size of the hit (its total energy's s) to
-    // this power (Q16), its modes dying as much slower.
-    std::int32_t ring_mhz;
-    std::int32_t ring_power;
-    std::int32_t ring_cdb;
-    std::span<const Mode> modes;
+    Band impact; // its pitches over s^(2/3), the blow's scale, and dying over as much longer
+    Band thud;   // the airframe's lowest modes, under it: its pitches over s^(1/3)
+    std::int32_t plate_cdb;
+    Plate plate;
 };
-
-// The simply-supported plate's (1, 2.5, 4, 5, 6.5): the highest gone in 70 ms, the lowest in 200.
-constexpr std::array<Mode, 5> kPlate{{{1000, 0, 28'000},
-                                      {2500, -100, 22'000},
-                                      {4000, -300, 16'000},
-                                      {5000, -400, 13'000},
-                                      {6500, -600, 10'000}}};
-// A cast block's: close together, dead in 40-100 ms.
-constexpr std::array<Mode, 5> kBlock{{{1000, 0, 14'000},
-                                      {1700, -200, 12'000},
-                                      {2600, -300, 9'000},
-                                      {3900, -600, 7'000},
-                                      {5300, -900, 5'000}}};
-// An armour plate's ping, 2.1-3.98 kHz over every calibre and variant.
-constexpr std::array<Mode, 4> kPing{
-    {{1000, 0, 75'000}, {1210, -100, 60'000}, {1390, -300, 50'000}, {1500, -400, 42'000}}};
-// A drum-tight skin's (a membrane's 1, 1.59, 2.14).
-constexpr std::array<Mode, 3> kDrum{{{1000, 0, 4'000}, {1590, -100, 3'000}, {2140, -300, 2'400}}};
-// Plywood's.
-constexpr std::array<Mode, 3> kPly{{{1000, 0, 9'000}, {1550, -100, 7'000}, {2300, -300, 5'500}}};
-// The tubes of a fabric plane's frame, a little, under its pop.
-constexpr std::array<Mode, 2> kTubes{{{1000, 0, 12'000}, {2390, -200, 9'000}}};
-constexpr std::int32_t kTubeMhz = 620'000;
-constexpr std::int32_t kTubeCdb = -1200;
-
 constexpr std::array<Surface, kHitSurfaces> kSurface{{
-    {900'000, 2'400, -200, 125'000, -500, -200, -200, 1'150'000, kUnity / 5, -100, kDrum},
-    {2'400'000, 2'200, 0, 150'000, -400, -100, 0, 460'000, kUnity / 4, 0, kPlate},
-    {1'100'000, 2'600, -200, 100'000, -700, 0, 0, 230'000, kUnity / 5, -200, kBlock},
-    {2'600'000, 1'800, -400, 110'000, -700, -900, -300, 2'500'000, kUnity / 12, 0, kPing},
-    {1'300'000, 2'200, -300, 175'000, -900, -200, -200, 330'000, kUnity / 5, 0, kPly},
+    // Fabric: a snap, over the slack of a doped skin and the frame under it.
+    {{600'000, 6'800'000, 900, 0},
+     {90'000, 420'000, 13'000, -250},
+     -250,
+     {30, 220'000, 900'000, kUnity / 4, kUnity * 13 / 10, 130'000, 9'000}},
+    // Metal: sheet, 1-2 mm.
+    {{900'000, 7'200'000, 1'000, -300},
+     {85'000, 420'000, 17'000, -250},
+     0,
+     {40, 230'000, 1'500'000, kUnity / 4, kUnity * 9 / 10, 26'000, 26'000}},
+    // Engine: a cast block, heavy and soon dead.
+    {{500'000, 5'200'000, 1'100, -300},
+     {65'000, 330'000, 18'000, 0},
+     -100,
+     {22, 200'000, 800'000, kUnity / 5, kUnity * 13 / 10, 50'000, 14'000}},
+    // Armour: thick plate, bolted down, a tack.
+    {{1'200'000, 7'000'000, 900, -200},
+     {90'000, 400'000, 12'000, -500},
+     0,
+     {14, 450'000, 2'600'000, kUnity / 2, kUnity, 24'000, 14'000}},
+    // Wood: stressed ply over balsa.
+    {{700'000, 5'400'000, 900, -200},
+     {110'000, 480'000, 12'000, -200},
+     0,
+     {18, 210'000, 800'000, kUnity / 5, kUnity * 13 / 10, 75'000, 11'000}},
 }};
-
-// Fabric's tear: noise band-passed (Q 1.2) sweeping from this pitch down to that, torn in snaps
-// this many a second at its start and its end, each dying over 1.5 ms, over a floor of this share
-// of them. Its level, a machine gun's snap and a cannon's rip.
-constexpr std::int32_t kTearQ = kUnity * 6 / 5;
-constexpr std::int64_t kTearFromMhz = 3'200'000;
-constexpr std::int64_t kTearToMhz = 700'000;
-constexpr std::int64_t kTearFast = 420;
-constexpr std::int64_t kTearSlow = 110;
-constexpr std::int64_t kTearFloor = kUnity / 3;
-constexpr std::int64_t kTearTauUs = 1'500;
-constexpr std::int32_t kTearCdb = -300;
-constexpr std::int32_t kCannonTearCdb = 100;
-// A shell's burst: over the impact by the half spread of its energy against the blow's, and this;
-// its fragments' rattle against the burst.
-constexpr std::int32_t kBurstCdb = 200;
-constexpr std::int32_t kFragmentCdb = -900;
-// Solid shot's crash: structure torn through, noise from 120 Hz to 1.8 kHz dying over this x
-// s^(1/3) (75 ms on the 57 mm), its debris, and how much more it rings.
-constexpr std::int64_t kCrashTauUs = 40'000;
-constexpr std::int32_t kCrashLowMhz = 1'800'000;
-constexpr std::int32_t kCrashHighMhz = 120'000;
-constexpr std::int32_t kCrashCdb = 100;
-constexpr std::int32_t kDebrisCdb = -600;
-constexpr std::int32_t kSolidRingCdb = 500;
-constexpr std::int64_t kSolidRingTau = kUnity * 3 / 2;
-// Wood's splinters, against its knock.
-constexpr std::int32_t kSplinterCdb = -500;
+// The trace of armour's ring under its tack: this many modes between these (over the hit's size).
+constexpr int kTraceModes = 7;
+constexpr std::int64_t kTraceLowMhz = 1'600'000;
+constexpr std::int64_t kTraceHighMhz = 4'400'000;
+constexpr std::int32_t kTraceUs = 32'000;
+constexpr std::int32_t kTraceCdb = -900;
 
 using Samples = std::vector<std::int64_t>;
 
 std::int64_t samples_of(std::int64_t us) noexcept {
     return us * kSampleRate / 1'000'000;
 }
+// How long for, in samples, Q8 (decay_of's).
+std::int64_t tau_q8(std::int64_t us) noexcept {
+    return us * kSampleRate * 256 / 1'000'000;
+}
+// A number squared, and a number's smooth step (0 to 1, Q16).
+std::int64_t squared(std::int64_t x) noexcept {
+    return (x * x) >> 16;
+}
+std::int64_t smooth(std::int64_t w) noexcept {
+    return (squared(w) * (3 * kUnity - 2 * w)) >> 16;
+}
+Svf cut_at(std::int64_t mhz) noexcept {
+    Svf f;
+    f.set_cutoff(static_cast<std::int32_t>(mhz));
+    return f;
+}
 
 // x's last `tail` samples down to nothing, a smooth step.
 void fade_out(Samples& x, std::size_t tail) noexcept {
     for (std::size_t i = 0; i < tail; ++i) {
-        const std::int64_t w =
-            static_cast<std::int64_t>(i) * kUnity / static_cast<std::int64_t>(tail);
         std::int64_t& v = x[x.size() - 1 - i];
-        v = (v * ((((w * w) >> 16) * (3 * kUnity - 2 * w)) >> 16)) >> 16;
+        v = (v * smooth(static_cast<std::int64_t>(i) * kUnity / static_cast<std::int64_t>(tail))) >>
+            16;
     }
 }
 
@@ -176,179 +186,315 @@ void add(Samples& out, Samples& part, std::int32_t cdb) {
     add_at(out, part, gain_of_cdb(std::clamp(cdb, -6000, 2400)));
 }
 
-// x's peaks eased down under `most`: as they are up to half of it, then closing on it.
-void ease(Samples& x, std::int64_t most) noexcept {
+// x's peaks eased down under `most`: as they are up to half of it, then closing on it. The sound is
+// turned down round each, for kEaseReach either side, and its wave never bent: bending it put a
+// tick's highs in (decided 47).
+void ease(Samples& x, std::int64_t most) {
     const std::int64_t knee = std::max<std::int64_t>(1, most / 2);
-    for (std::int64_t& v : x) {
-        const std::int64_t a = v < 0 ? -v : v;
+    const std::size_t n = x.size();
+    // The least gain any sample within reach needs, least[i + kEaseReach] for x[i] on (Q16); then
+    // each sample's is the mean of those within reach of it, so never more than its own needs.
+    std::vector<std::int64_t> least(n + kEaseReach, kUnity);
+    for (std::size_t i = 0; i < n; ++i) {
+        const std::int64_t a = x[i] < 0 ? -x[i] : x[i];
         if (a > knee) {
             const std::int64_t over = a - knee;
-            const std::int64_t eased = knee + over * knee / (over + knee);
-            v = v < 0 ? -eased : eased;
+            const std::int64_t need = (knee + over * knee / (over + knee)) * kUnity / a;
+            for (std::size_t k = i; k <= i + kEaseReach && k < least.size(); ++k) {
+                least[k] = std::min(least[k], need);
+            }
+        }
+    }
+    std::int64_t sum = 0;
+    for (std::size_t k = 0; k < kEaseReach; ++k) {
+        sum += least[k];
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        sum += least[i + kEaseReach];
+        x[i] = (x[i] * (sum / static_cast<std::int64_t>(kEaseReach + 1))) >> 16;
+        sum -= least[i];
+    }
+}
+
+// Struck modes, each a pitch that rises from nothing and dies away: y = 2 r cos(w) y' - r^2 y'', at
+// 16 fraction bits. Four at a time, as each one's next sample waits on its last.
+class Modes {
+  public:
+    explicit Modes(Samples& out) : out_(out) {}
+    // One at `mhz`, dying over `tau_us`, `amp` high to start with.
+    void add(std::int64_t mhz, std::int64_t tau_us, std::int64_t amp) {
+        const std::int64_t step = phase_step(mhz);
+        const std::int64_t half = sine_q31(static_cast<std::uint32_t>(step / 2)) >> 1; // sin(w/2)
+        const std::int64_t cosine = kQ30 - ((half * half) >> 29);
+        const std::int64_t r = decay_of(tau_q8(tau_us));
+        Mode& m = modes_[count_];
+        m.a1 = (r * cosine) >> 29;
+        m.a2 = (r * r) >> 30;
+        m.y1 = 0;
+        m.y2 = -amp * (sine_q31(static_cast<std::uint32_t>(step)) >> 15);
+        longest_ = std::max(longest_, tau_us * 6 * kSampleRate / 1'000'000 + 1);
+        if (++count_ == modes_.size()) {
+            finish();
+        }
+    }
+    // Those not yet in `out`.
+    void finish() {
+        const std::size_t n = std::min(out_.size(), static_cast<std::size_t>(longest_));
+        std::array<Mode, 4> m = modes_;
+        const auto next = [](Mode& x) {
+            const std::int64_t y = (x.a1 * x.y1 - x.a2 * x.y2) >> 30;
+            x.y2 = x.y1;
+            x.y1 = y;
+            return y;
+        };
+        for (std::size_t i = 0; i < n; ++i) {
+            out_[i] += (next(m[0]) + next(m[1]) + next(m[2]) + next(m[3])) >> 16;
+        }
+        modes_ = {};
+        count_ = 0;
+        longest_ = 0;
+    }
+
+  private:
+    struct Mode {
+        std::int64_t a1 = 0; // Q30
+        std::int64_t a2 = 0;
+        std::int64_t y1 = 0;
+        std::int64_t y2 = 0;
+    };
+    Samples& out_;
+    std::array<Mode, 4> modes_{};
+    std::size_t count_ = 0;
+    std::int64_t longest_ = 0; // samples
+};
+
+// How well a mode is struck, or heard, by where: 1 - u^2 (Q16), most of them well.
+std::int64_t place(std::uint32_t& rng) noexcept {
+    return kUnity - squared(xorshift(rng));
+}
+// Either way up, by chance.
+std::int64_t sign(std::uint32_t& rng) noexcept {
+    return (xorshift(rng) & 1) != 0 ? 1 : -1;
+}
+
+void render_plate(Samples& out, const Plate& p, std::int64_t longer, std::uint32_t& rng) {
+    const std::int64_t gap = 1'000'000 / p.per_khz; // milli-Hz
+    const auto level = [&p](std::int64_t mhz) {
+        return mhz < p.corner_mhz ? ratio_pow(mhz, p.corner_mhz, p.tilt_low)
+                                  : ratio_pow(p.corner_mhz, mhz, p.tilt_high);
+    };
+    // 1 / (pi x mhz x loss), and never past most_us: the two losses together.
+    const auto tau_us = [&p, longer](std::int64_t mhz) {
+        const std::int64_t t = 318'310'000'000'000LL / (mhz * p.loss_ppm / 1000);
+        return std::max<std::int64_t>(300, ((t * p.most_us / (t + p.most_us)) * longer) >> 16);
+    };
+    Modes modes(out);
+    for (std::int64_t f = p.low_mhz; f < kDenseMhz;) {
+        const std::int64_t struck = (level(f) * place(rng)) >> 16;
+        const std::int64_t heard = (struck * place(rng)) >> 16;
+        const std::int64_t own = kUnity * 6 / 10 + xorshift(rng) * 8 / 10; // its damping, x 0.6-1.4
+        const std::int64_t way = sign(rng);
+        modes.add(f, (tau_us(f) * own) >> 16, way * ((heard * kStruck) >> 16));
+        f += gap * 3 / 10 + ((gap * 14 / 10 * xorshift(rng)) >> 16);
+    }
+    modes.finish();
+    // Over them two bands of noise, each with the energy of the modes there'd be in it, and 12 dB
+    // an octave less: a blow is too soft to strike those hard.
+    for (const std::int64_t mhz : {std::int64_t{6'300'000}, std::int64_t{10'500'000}}) {
+        Resonator band;
+        band.set(static_cast<std::int32_t>(mhz), kUnity * 3 / 2);
+        const std::int64_t d = decay_of(tau_q8(tau_us(mhz)));
+        const std::int64_t count = p.per_khz * (mhz / 1'000'000) * 7 / 10;
+        const auto many =
+            static_cast<std::int64_t>(isqrt(static_cast<std::uint64_t>(count) << 16u) << 8u); // Q16
+        const std::int64_t soft = (level(mhz) * ratio_pow(kDenseMhz, mhz, 2 * kUnity)) >> 16;
+        const std::int64_t amp = (soft * many) >> 16;
+        std::int64_t env = kQ30;
+        for (std::int64_t& x : out) {
+            const std::int64_t n = band.band(static_cast<std::int32_t>((noise(rng) * env) >> 30));
+            x += (((n * kStruck) >> 15) * amp) >> 16;
+            env = (env * d) >> 30;
+            if (env < (kQ30 >> 11)) {
+                break;
+            }
         }
     }
 }
 
-// The impact: noise low-passed at 2.2 x `mhz` and high-passed at a third of it, dying over
-// `tau_us`.
-void render_impact(Samples& out, std::int64_t mhz, std::int64_t tau_us, std::uint32_t seed) {
-    std::uint32_t rng = seed;
-    Svf low;
-    low.set_cutoff(static_cast<std::int32_t>(std::min<std::int64_t>(mhz * 11 / 5, 18'000'000)));
-    Svf high;
-    high.set_cutoff(static_cast<std::int32_t>(mhz / 3));
-    const std::int64_t d = decay_of(tau_us * kSampleRate * 256 / 1'000'000);
+// What's left of a plate's ring once its bolts and backing have had the rest: a few close, uneven
+// modes, from `low` to `high`.
+void render_trace(Samples& out, std::int64_t low, std::int64_t high, std::int64_t tau_us,
+                  std::uint32_t& rng) {
+    Modes modes(out);
+    for (int k = 0; k < kTraceModes; ++k) {
+        const std::int64_t f =
+            low + (((high - low) * (k * std::int64_t{kUnity} + xorshift(rng)) / kTraceModes) >> 16);
+        const std::int64_t amp = ((kUnity / 4 + xorshift(rng) * 3 / 4) * kStruck) >> 16;
+        const std::int64_t own = kUnity * 4 / 10 + xorshift(rng) * 9 / 10;
+        modes.add(f, (tau_us * own) >> 16, amp);
+    }
+    modes.finish();
+}
+
+// Noise between `low` and `high` (24 dB an octave at the top: a blow lasts a while, so there's
+// little over 1 / that in it), dying over `tau_us`.
+void render_impact(Samples& out, std::int64_t low, std::int64_t high, std::int64_t tau_us,
+                   std::uint32_t& rng) {
+    std::array<Svf, 2> top{cut_at(std::min<std::int64_t>(high, 18'000'000)),
+                           cut_at(std::min<std::int64_t>(high, 18'000'000))};
+    Svf bottom = cut_at(std::max<std::int64_t>(low, 40'000));
+    const std::int64_t d = decay_of(tau_q8(tau_us));
     std::int64_t env = kQ30;
     for (std::int64_t& x : out) {
-        x = high.high(low.low(static_cast<std::int32_t>((noise(rng) * env) >> 30)));
+        const auto n = static_cast<std::int32_t>((noise(rng) * env) >> 30);
+        x = bottom.high(top[1].low(top[0].low(n)));
         env = (env * d) >> 30;
     }
 }
 
-// A ring: `modes` over `mhz`, their dying times x `tau_q16`, each at a level of where the plate was
-// struck (`rng`: down to 9 dB under its own). A plate struck hard starts a little sharp and settles
-// (3%, over 4 ms).
-void render_ring(Samples& out, std::span<const Mode> modes, std::int64_t mhz, std::int64_t tau_q16,
+// The airframe's thud: its lowest modes run together, with no one pitch and no glide (a knock that
+// fell in pitch was half the cartoon), and its noise under them.
+void render_thud(Samples& out, std::int64_t low, std::int64_t high, std::int64_t tau_us,
                  std::uint32_t& rng) {
-    const std::int64_t dg = decay_of(samples_of(4'000) * 256);
-    for (const Mode& m : modes) {
-        const std::int64_t at = mhz * m.ratio_permille / 1000;
-        const std::int32_t struck = -(xorshift(rng) % 900);
-        auto phase = static_cast<std::uint32_t>(xorshift(rng)) << 16u;
-        if (at >= kMaxToneMhz) {
-            continue;
-        }
-        const std::int64_t amp = gain_of_cdb(m.cdb + struck);
-        const std::int64_t step = phase_step(at);
-        const std::int64_t d =
-            decay_of(((m.tau_us * tau_q16) >> 16) * kSampleRate * 256 / 1'000'000);
-        std::int64_t env = kQ30;
-        std::int64_t sharp = kQ30;
-        for (std::int64_t& x : out) {
-            x += (((sine_q31(phase) >> 16) * env) >> 30) * amp >> 16;
-            phase += static_cast<std::uint32_t>(step + (((step * 3 / 100) * sharp) >> 30));
-            env = (env * d) >> 30;
-            sharp = (sharp * dg) >> 30;
-        }
+    constexpr int kModes = 9;
+    Modes modes(out);
+    for (int k = 0; k < kModes; ++k) {
+        // Even by octaves, moved about: low x (high / low)^((k + u) / kModes); the higher, the
+        // quieter and the sooner gone.
+        const std::int64_t w = (k * std::int64_t{kUnity} + xorshift(rng)) / kModes;
+        const std::int64_t f = (low * ratio_pow(high, low, static_cast<std::int32_t>(w))) >> 16;
+        const std::int64_t amp = (place(rng) * (kUnity - w / 2)) >> 16;
+        const std::int64_t own = kUnity * 7 / 10 + xorshift(rng) * 6 / 10;
+        const std::int64_t way = sign(rng);
+        modes.add(f, (((tau_us * own) >> 16) * (kUnity - w / 2)) >> 16,
+                  way * ((amp * kStruck) >> 16));
+    }
+    modes.finish();
+    Samples body(out.size(), 0);
+    render_impact(body, low, high * 3 / 2, tau_us * 6 / 10, rng);
+    rise(body, 0, kSampleRate / 1000);
+    normalise(out, kPart);
+    normalise(body, kPart * 7 / 10);
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        out[i] += body[i];
     }
 }
 
-// One fragment, splinter or bit of debris: noise band-passed at `mhz` (Q `q`), rising smoothly over
+// One fragment, splinter or thread: noise band-passed at `mhz` (Q 0.7), rising smoothly over
 // kGrainRise and dying over `tau` samples, `amp` high (Q16).
-void add_grain(Samples& out, std::int64_t at, std::int32_t mhz, std::int32_t q, std::int64_t tau,
-               std::int64_t amp, std::uint32_t& rng) {
+void add_grain(Samples& out, std::int64_t at, std::int32_t mhz, std::int64_t tau, std::int64_t amp,
+               std::uint32_t& rng) {
     Resonator band;
-    band.set(mhz, q);
+    band.set(mhz, kUnity * 7 / 10);
     const std::int64_t d = decay_of(tau * 256);
     std::int64_t env = kQ30;
     const auto count = static_cast<std::int64_t>(out.size()) - at;
     // (the first samples low, so the band-pass's own start is under the rise too)
     for (std::int64_t i = 0; i < std::min<std::int64_t>(count, tau * 7 + kGrainRise); ++i) {
-        const std::int64_t w = std::min<std::int64_t>(kUnity, i * kUnity / kGrainRise);
-        const std::int64_t up = (((w * w) >> 16) * (3 * kUnity - 2 * w)) >> 16;
+        const std::int64_t up = smooth(std::min<std::int64_t>(kUnity, i * kUnity / kGrainRise));
         const std::int64_t y = band.band(noise(rng));
         out[static_cast<std::size_t>(at + i)] += (((y * env) >> 30) * ((up * amp) >> 16)) >> 16;
         env = (env * d) >> 30;
     }
 }
 
-// `count` grains from `from` to `to` samples in, thinning out as they come, each at a pitch between
-// `low_mhz` and `high_mhz`, 0.6-2.6 ms long, most of them small.
-void render_grains(Samples& out, int count, std::int64_t from, std::int64_t to,
-                   std::int32_t low_mhz, std::int32_t high_mhz, std::int32_t q,
-                   std::uint32_t& rng) {
-    for (int g = 0; g < count; ++g) {
-        const std::int64_t u = xorshift(rng); // 0..65535
-        const std::int64_t late = (u * u) >> 16;
-        const std::int64_t at = from + (((to - from) * late) >> 16);
+// `count` fragments, splinters or threads: at random from `from` samples in, `mean` later on
+// average and thinning out, each at a pitch of its own between the two and about `tau_us` long,
+// most of them small and the later the smaller, so they're buried in what made them.
+struct Bits {
+    int count;
+    std::int64_t from;
+    std::int64_t mean;
+    std::int64_t low_mhz;
+    std::int64_t high_mhz;
+    std::int64_t tau_us;
+};
+void render_bits(Samples& out, const Bits& b, std::uint32_t& rng) {
+    for (int k = 0; k < b.count; ++k) {
+        const std::int64_t u = xorshift(rng);
+        const std::int64_t cube = (squared(u) * u) >> 16;
+        const std::int64_t at = b.from + ((cube * b.mean * 4) >> 16);
         const std::int64_t mhz =
-            low_mhz + ((std::int64_t{high_mhz} - low_mhz) * xorshift(rng) >> 16);
-        const std::int64_t tau = samples_of(600) + ((samples_of(2'000) * xorshift(rng)) >> 16);
-        // Smaller the later, and by chance: from 1 down to a tenth.
+            b.low_mhz + (((b.high_mhz - b.low_mhz) * squared(xorshift(rng))) >> 16);
+        const std::int64_t tau =
+            samples_of(b.tau_us / 3) + ((samples_of(b.tau_us * 2) * xorshift(rng)) >> 16);
         const std::int64_t size = xorshift(rng);
-        const std::int64_t amp =
-            (kUnity / 10 + ((size * size >> 16) * 9 / 10)) * (kUnity - late * 3 / 4) >> 16;
+        const std::int64_t most = kUnity / 12 + ((squared(size) * size) >> 16) * 11 / 12;
+        const std::int64_t amp = (most * squared(kUnity - u * 9 / 10)) >> 16;
         if (at < static_cast<std::int64_t>(out.size())) {
-            add_grain(out, at, static_cast<std::int32_t>(mhz), q, tau, amp, rng);
+            add_grain(out, at, static_cast<std::int32_t>(mhz), std::max<std::int64_t>(4, tau), amp,
+                      rng);
         }
     }
 }
 
-// Fabric tearing for `ms`.
-void render_tear(Samples& out, std::int64_t ms, std::int64_t pitch, std::uint32_t& rng) {
-    const std::int64_t length =
-        std::min<std::int64_t>(static_cast<std::int64_t>(out.size()), ms * kSampleRate / 1000);
-    const std::int64_t d = decay_of(samples_of(kTearTauUs) * 256);
-    Resonator band;
-    std::int64_t next = 0;   // the next thread's going
-    std::int64_t since = 0;  // since the last went
-    std::int64_t height = 0; // its height, and where it rose from
-    std::int64_t from = 0;   //
-    std::int64_t snap = 0;   // the snaps as they stand, Q16
-    std::int64_t dying = 0;  // Q30: the last one's fall
-    for (std::int64_t i = 0; i < length; ++i) {
-        const std::int64_t w = i * kUnity / length;
-        if (i % 32 == 0) {
-            // Down evenly by octaves: from x (to / from)^w.
-            const std::int64_t fall =
-                pow_q16(kTearToMhz * kUnity / kTearFromMhz, static_cast<std::int32_t>(w));
-            band.set(static_cast<std::int32_t>(((kTearFromMhz * fall) >> 16) * pitch >> 16),
-                     kTearQ);
+// A shell tearing a ragged hole in fabric: broad noise in jerks at random over `ms`, dark ones and
+// bright ones each at their own times, so its colour jumps about and never sweeps, as a zip's does.
+void render_rip(Samples& out, std::int64_t ms, std::int64_t bright, std::uint32_t& rng) {
+    const std::int64_t length = ms * kSampleRate / 1000;
+    const std::int64_t down = decay_of(length * 256 / 3); // the whole's
+    struct Side {
+        std::int64_t low_mhz;
+        std::int64_t high_mhz;
+    };
+    for (const Side side : {Side{280'000, 1'500'000}, Side{1'100'000, 4'000'000}}) {
+        std::array<Svf, 2> top{cut_at((side.high_mhz * bright) >> 16),
+                               cut_at((side.high_mhz * bright) >> 16)};
+        Svf bottom = cut_at(side.low_mhz);
+        std::int64_t next = 0;    // the next jerk
+        std::int64_t goal = 0;    // this one's height, Q30: it rises to it, then falls
+        std::int64_t now = 0;     // where it is
+        std::int64_t fall = kQ30; // its fall
+        std::int64_t whole = kQ30;
+        for (std::size_t i = 0; i < out.size(); ++i) {
+            if (static_cast<std::int64_t>(i) >= next) {
+                // 1.2-14 ms on, most of them soon.
+                next = static_cast<std::int64_t>(i) + 60 + ((squared(xorshift(rng)) * 620) >> 16);
+                goal = std::max(now, (kUnity / 8 + squared(xorshift(rng)) * 7 / 8) << 14);
+                fall =
+                    decay_of((samples_of(700) + ((samples_of(5'000) * xorshift(rng)) >> 16)) * 256);
+            }
+            if (now < goal) {
+                now += (goal - now) / 12 + 1;
+                if (goal - now < (goal >> 5)) {
+                    goal = 0;
+                }
+            } else {
+                now = (now * fall) >> 30;
+            }
+            const std::int64_t env = (whole * (now + (kQ30 >> 5))) >> 30;
+            whole = (whole * down) >> 30;
+            const std::int64_t n = bottom.high(top[1].low(top[0].low(noise(rng))));
+            out[i] += (n * (env >> 14)) >> 16;
         }
-        if (i >= next) {
-            const std::int64_t rate = kTearFast + (((kTearSlow - kTearFast) * w) >> 16);
-            const std::int64_t gap = kSampleRate / rate;
-            // From a third of the usual gap to nearly twice it.
-            next = i + std::max<std::int64_t>(kGrainRise,
-                                              gap / 3 + ((gap * 4 / 3 * xorshift(rng)) >> 16));
-            from = snap;
-            height = kUnity / 4 + xorshift(rng) * 3 / 4;
-            since = 0;
-            dying = kQ30;
-        }
-        if (since < kGrainRise) {
-            const std::int64_t r = since * kUnity / kGrainRise;
-            const std::int64_t up = (((r * r) >> 16) * (3 * kUnity - 2 * r)) >> 16;
-            snap = from + (((std::max(height, from) - from) * up) >> 16);
-        } else {
-            dying = (dying * d) >> 30;
-            snap = (std::max(height, from) * dying) >> 30;
-        }
-        ++since;
-        // The whole dies away: held for its first third, then down to nothing, no edge at its end.
-        const std::int64_t left = std::min<std::int64_t>(kUnity, (kUnity - w) * 3 / 2);
-        const std::int64_t env = (((left * left) >> 16) * (kTearFloor + snap)) >> 16;
-        out[static_cast<std::size_t>(i)] = (std::int64_t{band.band(noise(rng))} * env) >> 16;
     }
 }
 
-// Solid shot's crash.
+// Solid shot's crash: structure going a piece at a time, noise from 110 Hz to 2.2 kHz in lumps at
+// random heights, dying over `tau_us`.
 void render_crash(Samples& out, std::int64_t tau_us, std::uint32_t& rng) {
-    Svf low;
-    low.set_cutoff(kCrashLowMhz);
-    Svf high;
-    high.set_cutoff(kCrashHighMhz);
-    const std::int64_t d = decay_of(tau_us * kSampleRate * 256 / 1'000'000);
+    Svf top = cut_at(2'200'000);
+    Svf bottom = cut_at(110'000);
+    const std::int64_t d = decay_of(tau_q8(tau_us));
     std::int64_t env = kQ30;
-    // Lumpy, as structure goes a piece at a time: each piece 6-20 ms, at its own height.
-    std::int64_t piece = 0;
+    std::int64_t piece = 0; // samples of this one left
     std::int64_t height = kUnity;
     std::int64_t now = kUnity;
     for (std::int64_t& x : out) {
         if (piece-- == 0) {
-            piece = samples_of(6'000) + ((samples_of(14'000) * xorshift(rng)) >> 16);
-            height = kUnity / 3 + xorshift(rng) * 2 / 3;
+            piece = samples_of(2'000) + ((samples_of(22'000) * squared(xorshift(rng))) >> 16);
+            height = kUnity / 8 + squared(xorshift(rng)) * 7 / 8;
         }
         now += (height - now) >> 6; // (glides there over about 1.3 ms)
         const std::int64_t n = (noise(rng) * env) >> 30;
-        x = high.high(low.low(static_cast<std::int32_t>((n * now) >> 16)));
+        x = bottom.high(top.low(static_cast<std::int32_t>((n * now) >> 16)));
         env = (env * d) >> 30;
     }
 }
 
 // A shell's burst (core/shot_parts.hpp's report, sized by its charge), the same whatever it
-// strikes: it's most of what the bank costs to build, so it's made once for each calibre's variant.
-Samples burst_of(Calibre c, int variant) {
+// strikes.
+Samples burst_of(Calibre c, int k) {
     const HitRound& round = hit_round(c);
     if (round.filler_dg == 0) {
         return {};
@@ -357,34 +503,37 @@ Samples burst_of(Calibre c, int variant) {
     Samples burst(static_cast<std::size_t>(samples_of((kBurstUs * charge * 7) >> 16)) + 1, 0);
     render_report(burst, 0, static_cast<std::int32_t>(kRefCentreMhz * kUnity / charge), charge,
                   seed_of(0x6275727374ull ^ (static_cast<std::uint64_t>(c) << 40u) ^
-                          (static_cast<std::uint64_t>(variant) << 48u)));
+                          (static_cast<std::uint64_t>(k) << 48u)));
     return burst;
 }
 
 // One hit, `burst` its shell's (burst_of; empty for a round with no explosive).
 std::vector<std::int16_t> hit_of(Calibre c, HitSurface surface, int variant,
                                  std::int32_t level_spread, const Samples& burst) {
-    const HitRound& round = hit_round(c);
     const auto si = static_cast<std::size_t>(surface);
     if (si >= kSurface.size()) {
         return {};
     }
+    const HitRound& round = hit_round(c);
     const Surface& s = kSurface[si];
-    const auto v = static_cast<std::size_t>(variant);
+    const Character& own = kCharacter[static_cast<std::size_t>(variant)];
     const auto count = static_cast<std::size_t>(hit_table_ms(c, surface)) *
                        static_cast<std::size_t>(kSampleRate / 1000);
     const bool cannon = c != Calibre::Rifle && c != Calibre::Heavy;
-    const std::int64_t pitch = kVariantPitch[v];
-    // Each part's noise its own: by the calibre, the surface, the variant and the part.
-    const auto seed = [&](std::uint64_t part) {
-        return seed_of(0x68697473ull ^ (static_cast<std::uint64_t>(c) << 16u) ^
-                       (static_cast<std::uint64_t>(si) << 24u) ^ (std::uint64_t{v} << 32u) ^
-                       (part << 40u));
+    // Its noise, and everything that's by chance, its own.
+    std::uint32_t rng = seed_of(0x7265616cull ^ (static_cast<std::uint64_t>(c) << 32u) ^
+                                (static_cast<std::uint64_t>(si) << 40u) ^
+                                (static_cast<std::uint64_t>(variant) << 48u));
+    const auto about = [&rng](std::int64_t permille) { // x 0.92-1.08, Q16
+        return permille * kUnity / 1000 * (920 + (160 * xorshift(rng) >> 16)) / 1000;
     };
-    // The blow's scale, the burst's, and both's: how big the whole is.
+    const std::int64_t bright = about(own.bright_permille);
+    const std::int64_t longer = about(own.long_permille);
+    // The blow's scale (and to the powers the parts go by), and the whole's, its burst's with it.
     const std::int64_t blow = scale_of(round.blow_j());
-    const std::int64_t size = scale_of(round.energy_j());
+    const std::int64_t blow_13 = pow_q16(blow, kUnity / 3);
     const std::int64_t blow_23 = pow_q16(blow, kUnity * 2 / 3);
+    const std::int64_t size_13 = pow_q16(scale_of(round.energy_j()), kUnity / 3);
     Samples out(count, 0);
     // One part at a time, silent, long enough for what dies over `tau_us` to be gone (60 dB down).
     Samples part;
@@ -394,80 +543,88 @@ std::vector<std::int16_t> hit_of(Calibre c, HitSurface surface, int variant,
     const auto whole = [&]() { part.assign(count, 0); };
 
     // The impact.
-    const std::int64_t impact_us = (s.impact_us * blow_23) >> 16;
+    const std::int64_t impact_us = (((s.impact.tau_us * blow_23) >> 16) * longer) >> 16;
     fresh(impact_us);
-    render_impact(part, (s.impact_mhz * pitch) / blow_23, impact_us, seed(1));
-    add(out, part, s.impact_cdb);
+    render_impact(part, s.impact.low_mhz * bright / blow_23, s.impact.high_mhz * bright / blow_23,
+                  impact_us, rng);
+    add(out, part, s.impact.cdb + own.impact_cdb);
     // The thud under it.
-    fresh(kThudUs);
-    const std::int64_t knock = s.thud_mhz * pitch / pow_q16(blow, kUnity / 2);
-    render_thump(part, 0, static_cast<std::int32_t>(std::max<std::int64_t>(40'000, knock)), seed(2),
-                 s.rattle_cdb);
-    add(out, part, cannon ? s.cannon_thud_cdb : s.thud_cdb);
-    // The surface's ring.
-    std::uint32_t rng = seed(3);
-    const std::int64_t bigger = pow_q16(size, s.ring_power);
-    const bool rings = surface != HitSurface::Fabric && surface != HitSurface::Wood;
-    const std::int64_t slower = round.solid && rings ? (bigger * kSolidRingTau) >> 16 : bigger;
-    fresh((s.modes[0].tau_us * slower) >> 16); // (the first dies the slowest)
-    render_ring(part, s.modes, s.ring_mhz * pitch / bigger, slower, rng);
-    add(out, part, s.ring_cdb + (round.solid && rings ? kSolidRingCdb : 0));
-    if (surface == HitSurface::Fabric) {
-        fresh((kTubes[0].tau_us * bigger) >> 16);
-        render_ring(part, kTubes, kTubeMhz * pitch / bigger, bigger, rng);
-        add(out, part, kTubeCdb);
+    const std::int64_t thud_us = (((s.thud.tau_us * size_13) >> 16) * longer) >> 16;
+    fresh(thud_us);
+    render_thud(part,
+                std::max<std::int64_t>(38'000, s.thud.low_mhz * std::int64_t{kUnity} / blow_13),
+                s.thud.high_mhz * std::int64_t{kUnity} / blow_13, thud_us, rng);
+    add(out, part, s.thud.cdb + own.thud_cdb + (cannon ? 100 : 0));
+    // The plate it struck.
+    Plate plate = s.plate;
+    plate.low_mhz = static_cast<std::int32_t>(plate.low_mhz * std::int64_t{kUnity} / size_13);
+    plate.corner_mhz = static_cast<std::int32_t>(plate.corner_mhz * bright / blow_13);
+    whole();
+    render_plate(part, plate, (longer * size_13) >> 16, rng);
+    add(out, part, s.plate_cdb);
+    // The surface's own.
+    if (surface == HitSurface::Armour) {
         whole();
-        render_tear(part, round.tear_ms, pitch, rng);
-        add(out, part, cannon ? kCannonTearCdb : kTearCdb);
+        render_trace(part, kTraceLowMhz * bright / size_13,
+                     kTraceHighMhz * std::min<std::int64_t>(bright, kUnity * 5 / 4) / size_13,
+                     (kTraceUs * longer) >> 16, rng);
+        add(out, part, kTraceCdb + own.trace_cdb);
+    } else if (surface == HitSurface::Fabric && cannon) {
+        whole();
+        render_rip(part, round.rip_ms, bright, rng);
+        add(out, part, 200);
+    } else if (surface == HitSurface::Fabric) {
+        whole();
+        render_bits(part, {7, samples_of(1'500), samples_of(9'000), 600'000, 2'700'000, 600},
+                    rng); // threads
+        add(out, part, -900);
     } else if (surface == HitSurface::Wood) {
-        // Splinters: a few for a machine gun's round, a shower for a cannon's.
         whole();
-        render_grains(part, cannon ? 26 + static_cast<int>((4 * size) >> 16) : 9, kGrainRise,
-                      std::int64_t{round.tear_ms} * kSampleRate / 1000, 1'100'000, 4'200'000,
-                      kUnity * 2, rng);
-        add(out, part, kSplinterCdb + (cannon ? 200 : 0));
+        const std::int64_t mean = samples_of(cannon ? 14'000 : 8'000);
+        render_bits(part, {cannon ? 45 : 12, samples_of(1'000), mean, 500'000, 2'300'000, 800},
+                    rng);
+        add(out, part, cannon ? -300 : -500);
     }
     // A shell's burst and its fragments, or solid shot's crash and its debris.
     if (round.filler_dg > 0) {
         const std::int64_t charge = scale_of(round.burst_j());
         part.assign(burst.begin(),
                     burst.begin() + static_cast<std::ptrdiff_t>(std::min(count, burst.size())));
-        // In dB: half of 10 log10 of the energies' ratio, as a gain sqrt(sqrt(ratio)).
+        // Over the impact by the half spread of its energy against the blow's, and 3 dB. In dB:
+        // half of 10 log10 of the energies' ratio, as a gain sqrt(sqrt(ratio)).
         const std::int64_t over = ratio_pow(round.burst_j(), round.blow_j(), kUnity / 4);
-        add_at(out, part, (gain_of_cdb(kBurstCdb) * over) >> 16);
+        add_at(out, part, (gain_of_cdb(300 + own.burst_cdb) * over) >> 16);
         whole();
-        std::uint32_t frag = seed(4);
-        const bool soft = surface == HitSurface::Fabric || surface == HitSurface::Wood;
-        render_grains(part, 14 + static_cast<int>((3 * charge) >> 16), samples_of(4'000),
-                      samples_of(40'000) + ((samples_of(22'000) * charge) >> 16),
-                      soft ? 900'000 : 1'400'000, soft ? 3'000'000 : 4'600'000, kUnity * 3, frag);
-        add(out, part, kFragmentCdb + (soft ? -300 : 0));
+        render_bits(
+            part,
+            {40, samples_of(1'500), (samples_of(9'000) * charge) >> 16, 700'000, 3'600'000, 450},
+            rng);
+        add(out, part, -800 - own.burst_cdb / 2);
     }
     if (round.solid) {
-        std::uint32_t crash = seed(5);
-        const std::int64_t crash_us = (kCrashTauUs * pow_q16(blow, kUnity / 3)) >> 16;
+        const std::int64_t crash_us = (36'000 * blow_13) >> 16;
         fresh(crash_us);
-        render_crash(part, crash_us, crash);
-        add(out, part, kCrashCdb);
+        render_crash(part, crash_us, rng);
+        add(out, part, 200);
         whole();
-        render_grains(part, 24, samples_of(8'000), samples_of(150'000), 500'000, 2'600'000,
-                      kUnity * 4, crash);
-        add(out, part, kDebrisCdb);
+        render_bits(part, {40, samples_of(6'000), samples_of(40'000), 400'000, 3'200'000, 900},
+                    rng);
+        add(out, part, -900);
     }
 
     // To its level, the round's energy and its burst's, at the spread, over a rifle round's, its
-    // peaks eased; up from nothing (decided 45) and away to nothing over the table's last eighth;
-    // and what that took from its level given back.
+    // peaks eased; up from nothing over 0.6 ms x s (decided 45) and away to nothing over the
+    // table's last eighth; and what that took from its level given back.
     const std::int32_t spread = std::clamp(level_spread, 0, 2 * kUnity) / 2;
     const std::int64_t level =
         ratio_pow(round.energy_j(), hit_round(Calibre::Rifle).energy_j(), spread);
-    const std::int64_t loud = (((kHitLevel * level) >> 16) * gain_of_cdb(kVariantCdb[v])) >> 16;
+    const std::int64_t loud = (((kHitLevel * level) >> 16) * gain_of_cdb(own.cdb)) >> 16;
     const auto to_level = [&]() {
         normalise(out, loud);
         ease(out, (loud * kCrest) >> 16);
     };
     to_level();
-    rise(out, 0, rise_samples(blow));
+    rise(out, 0, rise_samples(blow) * 3 / 2);
     fade_out(out, count / 8);
     to_level();
     normalise(out, loud);
@@ -478,7 +635,6 @@ std::vector<std::int16_t> hit_of(Calibre c, HitSurface surface, int variant,
 }
 
 } // namespace
-
 const char* surface_word(HitSurface s) noexcept {
     switch (s) {
     case HitSurface::Fabric:
@@ -519,27 +675,44 @@ int hit_table_ms(Calibre c, HitSurface s) noexcept {
 std::vector<std::int16_t> build_hit(Calibre c, HitSurface surface, int variant,
                                     std::int32_t level_spread) {
     const int v = std::clamp(variant, 0, kHitVariants - 1);
-    return hit_of(c, surface, v, level_spread, burst_of(c, v));
+    return hit_of(c, surface, v, level_spread, burst_of(c, v % kBursts));
 }
 
 HitTables build_hit_tables(std::int32_t level_spread) {
     HitTables t;
     t.level_spread = level_spread;
+    std::int32_t at = 0;
     for (int c = 0; c < kCalibres; ++c) {
-        std::array<Samples, kHitVariants> bursts;
-        for (int v = 0; v < kHitVariants; ++v) {
-            bursts[static_cast<std::size_t>(v)] = burst_of(static_cast<Calibre>(c), v);
+        for (int s = 0; s < kHitSurfaces; ++s) {
+            for (int v = 0; v < kHitVariants; ++v) {
+                const int ms = hit_table_ms(static_cast<Calibre>(c), static_cast<HitSurface>(s));
+                t.sounds.push_back({at, ms * (kSampleRate / 1000)});
+                at += t.sounds.back().length;
+            }
+        }
+    }
+    t.samples.resize(static_cast<std::size_t>(at));
+    const auto build = [&t, level_spread](int c) {
+        std::array<Samples, kBursts> bursts;
+        for (int k = 0; k < kBursts; ++k) {
+            bursts[static_cast<std::size_t>(k)] = burst_of(static_cast<Calibre>(c), k);
         }
         for (int s = 0; s < kHitSurfaces; ++s) {
             for (int v = 0; v < kHitVariants; ++v) {
                 const std::vector<std::int16_t> hit =
                     hit_of(static_cast<Calibre>(c), static_cast<HitSurface>(s), v, level_spread,
-                           bursts[static_cast<std::size_t>(v)]);
-                t.sounds.push_back({static_cast<std::int32_t>(t.samples.size()),
-                                    static_cast<std::int32_t>(hit.size())});
-                t.samples.insert(t.samples.end(), hit.begin(), hit.end());
+                           bursts[static_cast<std::size_t>(v % kBursts)]);
+                std::copy(hit.begin(), hit.end(), t.samples.begin() + t.find(c, s, v)->from);
             }
         }
+    };
+    // Each calibre on a thread of its own (or here, if there's none to be had): they share nothing.
+    std::array<std::future<void>, kCalibres> built;
+    for (int c = 0; c < kCalibres; ++c) {
+        built[static_cast<std::size_t>(c)] = std::async(build, c);
+    }
+    for (std::future<void>& b : built) {
+        b.get();
     }
     return t;
 }
