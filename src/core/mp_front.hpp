@@ -298,6 +298,7 @@ MpAction mp_backspace(MpFront& f);
 // Ctrl+A highlights all of it, if there's any; a key, Tab, a click or another box drops that.
 void mp_select_all(MpFront& f);
 [[nodiscard]] bool mp_selected(const MpFront& f) noexcept;
+void mp_deselect(MpFront& f) noexcept; // for the keys that do nothing else here (Home, End...)
 // What Ctrl+C and Ctrl+X take: all of the box, or "" for none, or a password (never copied out).
 [[nodiscard]] std::string mp_copy(const MpFront& f);
 // Ctrl+V: the clipboard's line (paste_line), typed. The port takes only digits, or none of it.

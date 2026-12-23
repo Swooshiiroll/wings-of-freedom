@@ -1625,6 +1625,30 @@ TEST_CASE("Another key, Tab, a click or another box drops the highlight (#456)")
     CHECK(mp_selected(f)); // pointing doesn't
     mp_point(f, 0.0f, 0.0f, true, 1, {}, kW, kH);
     CHECK_FALSE(mp_selected(f)); // a click does
+    mp_select_all(f);
+    mp_deselect(f); // Home, End and the Page keys
+    CHECK_FALSE(mp_selected(f));
+}
+
+TEST_CASE("The mouse moving Host setup to another row drops the highlight for good (#456)") {
+    MpFront f = at_menu();
+    f.page = MpPage::Host;
+    f.host_row = kHostPassword;
+    f.settings.password = "hawk";
+    f.settings.port = 47815;
+    mp_select_all(f);
+    const MpBox own = mp_host_row(kHostPassword);
+    const MpBox port = mp_host_row(kHostPort);
+    mp_point(f, mid_x(own), mid_y(own), false, 0, {}, kW, kH);
+    CHECK(mp_selected(f)); // over its own row, it stays
+    mp_point(f, mid_x(port), mid_y(port), false, 0, {}, kW, kH);
+    REQUIRE(f.host_row == kHostPort);
+    CHECK_FALSE(mp_selected(f));
+    mp_point(f, mid_x(own), mid_y(own), false, 0, {}, kW, kH);
+    REQUIRE(f.host_row == kHostPassword);
+    CHECK_FALSE(mp_selected(f)); // back again: still gone
+    mp_backspace(f);
+    CHECK(f.settings.password == "haw"); // one star, not all of it
 }
 
 TEST_CASE("A password is pasted in, never copied out (#456, owner)") {
@@ -1693,6 +1717,9 @@ TEST_CASE(
     CHECK(mp_copy(f) == f.coop.text);
     mp_paste(f, "THURSDAY CREW");
     CHECK(f.coop.text == "THURSDAY CREW");
+    CHECK_FALSE(mp_selected(f));
+    mp_select_all(f);
+    mp_tab(f); // Tab drops it here too
     CHECK_FALSE(mp_selected(f));
     mp_select_all(f);
     mp_backspace(f);

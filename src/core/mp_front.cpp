@@ -1186,7 +1186,7 @@ std::string lobby_hint(const MpFront& f, const LobbyView& lobby) {
 }
 
 MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
-    f.selected_box = 0;
+    mp_deselect(f);
     switch (f.page) {
     case MpPage::Name:
         if (in == MenuInput::Select) {
@@ -1356,8 +1356,13 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
     return MpAction::None;
 }
 
-void mp_tab(MpFront& f) noexcept {
+void mp_deselect(MpFront& f) noexcept {
     f.selected_box = 0;
+    f.coop.selected = false;
+}
+
+void mp_tab(MpFront& f) noexcept {
+    mp_deselect(f);
     if (f.page == MpPage::ServerEdit) { // on to the next line (or OK, or BACK), and round
         f.server_row =
             f.server_row == kServerName ? static_cast<int>(kServerAddress)
@@ -2010,8 +2015,7 @@ MpBox mp_summary_button(int view_w, int rows, bool vault) noexcept {
 MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const LobbyView& lobby,
                   int view_w, int view_h) {
     if (click) {
-        f.selected_box = 0;
-        f.coop.selected = false;
+        mp_deselect(f);
     }
     switch (f.page) {
     case MpPage::Name:
@@ -2042,6 +2046,9 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
             }
             const bool was_lit = f.host_row == r;
             f.host_row = r;
+            if (!was_lit) {
+                mp_deselect(f); // off the box: coming back doesn't light it again
+            }
             if (!click) {
                 return MpAction::None;
             }

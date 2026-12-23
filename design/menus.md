@@ -28,7 +28,8 @@ TITLE ──► Singleplayer ──► SAVE SELECTION ──► SINGLEPLAYER MEN
   to it from the Singleplayer Menu (#296). Keys: Up/Down pick a row, Left/Right a button, Enter
   presses it (or makes a slot on + NEW SLOT); the buttons have no letter shortcuts (W/A/S/D move as
   in the other menus). The mouse clears what the keys lit; a click lights a slot, a button lights
-  only under the pointer, and a double click on a slot plays it. Names are typed with the keyboard. (Text boxes, below.)
+  only under the pointer, and a double click on a slot plays it. Names are typed with the keyboard
+  (Text boxes, below).
 - **Singleplayer Menu** (#310): **Campaign**, **Training**, **Hangar**, **Options** and **Quit**,
   all inside the save chosen. Quit goes to the title; Esc goes back to Save Selection.
 - **Campaign Menu:** its modes, so far **Escalation** (waves that keep growing; land at base to
@@ -105,7 +106,8 @@ moving the cursor or selecting part of it. Copy and paste (#456; owner, 2026-12-
 - **Ctrl+V** adds the clipboard's text at the end. **Ctrl+C** copies the whole box, and **Ctrl+X**
   cuts it.
 - **Ctrl+A** highlights the whole box: the next key typed or paste replaces it, and Backspace or
-  Delete clears it. Any other key, Tab, a click or another box drops the highlight.
+  Delete clears it. An arrow, Tab, Home, End, Page Up or Down, Enter, Esc, a click or moving to
+  another box drops the highlight, for good.
 - **Passwords** are pasted in but never copied out (owner): Ctrl+C and Ctrl+X do nothing there.
 - A paste is the clipboard's first line with text on it, without the spaces around it, kept to
   what the box allows, up to its length. The port takes a paste of digits only, or none of it. When
