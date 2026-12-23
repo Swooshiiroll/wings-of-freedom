@@ -110,8 +110,9 @@ whatever the enemy-aim setting or the wave, and its kills are yours, with their 
   same arc serves an enemy's or an escort's Bf 110C and Ju 87D.
 - **What it fires at:** the nearest **enemy** plane in its arc within **160 u**
   (`gunner.range_u`), in the bombers' bursts (`gunner.burst_s`, `gunner.pause_s`). Never your
-  side: your escort's planes and other players' (co-op). It holds fire rather than hit another
-  player in the way; your escort is no reason to, as your rounds pass through it.
+  side: your escort's planes and other players' (co-op). It holds fire (saving no shots up)
+  rather than hit another player in the way; your escort is no reason to, as your rounds pass
+  through it.
 - **Aim:** halfway between the enemy's first and best (`ai.aim_error_first_deg` and
   `aim_error_best_deg`, `ai.reaction_first_s` and `reaction_best_s`): off by up to **5°**, looking
   again every **0.325 s**. Worked out from those keys, with no key of its own. It leads its target
