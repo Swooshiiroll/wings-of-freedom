@@ -45,6 +45,8 @@ struct SlotList {
     SlotMode mode = SlotMode::Browse;
     Naming naming = Naming::New;
     std::string text; // the name being typed
+    bool selected =
+        false; // all of it highlighted (Ctrl+A, #456): the next key or paste replaces it
     NameProblem problem = NameProblem::None;
     int choice = 0; // a dialog's lit button: 0 the first (YES or PLAY), 1 the second (NO or BACK)
     // A problem the front end had (the game directory can't be written, a rename failed), shown
@@ -98,9 +100,13 @@ SlotAction slot_input(SlotList& l, MenuInput in);
 SlotAction slot_press(SlotList& l, int button);
 // Starts naming a new slot (Enter or a click on "+ NEW SLOT").
 void slot_begin_new(SlotList& l);
-// Typed text (UTF-8): the allowed characters are added, up to the length limit.
+// Typed text (UTF-8): the allowed characters are added, up to the length limit. They replace a
+// highlighted name; when none is allowed, it stays, highlight and all.
 void slot_type(SlotList& l, std::string_view text);
+// The last character, or all of a highlighted name.
 void slot_backspace(SlotList& l) noexcept;
+// Ctrl+A (#456): highlights the name being typed, if there's any of it.
+void slot_select_all(SlotList& l) noexcept;
 
 // --- Where things are, in view pixels, for the mouse and the drawing -------------------------
 struct SlotLayout {

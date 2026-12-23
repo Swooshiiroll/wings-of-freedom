@@ -28,7 +28,8 @@ TITLE ──► Singleplayer ──► SAVE SELECTION ──► SINGLEPLAYER MEN
   to it from the Singleplayer Menu (#296). Keys: Up/Down pick a row, Left/Right a button, Enter
   presses it (or makes a slot on + NEW SLOT); the buttons have no letter shortcuts (W/A/S/D move as
   in the other menus). The mouse clears what the keys lit; a click lights a slot, a button lights
-  only under the pointer, and a double click on a slot plays it. Names are typed with the keyboard.
+  only under the pointer, and a double click on a slot plays it. Names are typed with the keyboard
+  (Text boxes, below).
 - **Singleplayer Menu** (#310): **Campaign**, **Training**, **Hangar**, **Options** and **Quit**,
   all inside the save chosen. Quit goes to the title; Esc goes back to Save Selection.
 - **Campaign Menu:** its modes, so far **Escalation** (waves that keep growing; land at base to
@@ -94,6 +95,24 @@ highlighted plane's stats beside them. A plane's upgrades are on its **fitting s
   the smallest view, 480x270; 130 at a view 288 high), the blank lines between blocks go one at a time,
   and only if that isn't enough each unlock notice goes on one line (`paint_unlocks.md`). The window is
   as wide as the menu's panel (340 px), wider only for a long one-line notice.
+
+## Text boxes
+
+The boxes you type in: a save slot's and a co-op save's name (`saves.md`, `coop_saves.md`), and in
+Multiplayer the pilot name, Join's address, both password boxes, the port, ADD IP, and a saved
+server's name and address (`multiplayer.md`). Text goes in and comes off at the end; there's no
+moving the cursor or selecting part of it. Copy and paste (#456; owner, 2026-12-23):
+
+- **Ctrl+V** adds the clipboard's text at the end. **Ctrl+C** copies the whole box, and **Ctrl+X**
+  cuts it.
+- **Ctrl+A** highlights the whole box: the next key typed or paste replaces it, and Backspace or
+  Delete clears it. An arrow, Tab, Home, End, Page Up or Down, Enter, Esc, a click or moving to
+  another box drops the highlight, for good.
+- **Passwords** are pasted in but never copied out (owner): Ctrl+C and Ctrl+X do nothing there.
+- A paste is the clipboard's first line with text on it, without the spaces around it, kept to
+  what the box allows, up to its length. The port takes a paste of digits only, or none of it. When
+  nothing fits, the box and its highlight stay.
+- An empty box copies nothing, so the clipboard keeps what it had.
 
 ## Options
 
