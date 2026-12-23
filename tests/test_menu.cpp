@@ -279,6 +279,36 @@ TEST_CASE("Controls: select captures a key; Esc cancels, Delete clears, reserved
     CHECK(m.page == MenuPage::Options);
 }
 
+TEST_CASE("Controls: a slot waiting for a key takes a mouse button, and Reset removes it (#445)") {
+    Menu m;
+    Settings s;
+    open_menu(m);
+    m.page = MenuPage::Controls;
+    m.row = static_cast<int>(Action::Guns);
+    m.slot = 1;
+    press(m, s, MenuInput::Select);
+    REQUIRE(m.capturing);
+    CHECK(menu_key(m, mouse_code(6), s) == MenuAction::None); // no such button: still waiting
+    CHECK(m.capturing);
+    CHECK(menu_key(m, mouse_code(1), s) == MenuAction::SettingsChanged);
+    CHECK_FALSE(m.capturing);
+    CHECK(s.keys[static_cast<std::size_t>(Action::Guns)] == KeyPair{29, mouse_code(1)});
+    CHECK(menu_input(m, MenuInput::Clear, s) == MenuAction::SettingsChanged); // Delete
+    CHECK(s.keys[static_cast<std::size_t>(Action::Guns)].alt == kNoKey);
+    press(m, s, MenuInput::Select);
+    CHECK(menu_key(m, mouse_code(4), s) == MenuAction::SettingsChanged);
+    m.row = kControlsReset;
+    press(m, s, MenuInput::Select);
+    CHECK(s.keys == default_keys());
+    // Not a pad's binding: the Controller tab waits for a pad button.
+    m.page = MenuPage::Controller;
+    m.row = kPadFirstAction;
+    press(m, s, MenuInput::Select);
+    REQUIRE(m.capturing);
+    CHECK(menu_key(m, mouse_code(1), s) == MenuAction::None);
+    CHECK(m.capturing);
+}
+
 TEST_CASE("In training, the pause page has the setup and a way out") {
     Menu m;
     Settings s;
