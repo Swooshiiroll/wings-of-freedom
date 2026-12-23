@@ -50,9 +50,8 @@ namespace wof {
 // pool of kGunVoices set aside when the mixer is made (10 KB each on MSVC), its slots on a bank's
 // shot tables (core/gun_model.hpp), fed each slot's rounds as the game fires them (fire). Its pitch
 // is its Doppler ratio, kept within a half and 2, taken at once as a one-shot's (its shots read
-// faster or slower, their waves unbroken); far away each slot's barrels are merged
-// (VoiceParams::merged). Stopping it fires nothing more and lets its shots ring out; it's gone once
-// they have (GunVoice::done).
+// faster or slower, their waves unbroken). Stopping it fires nothing more and lets its shots ring
+// out; it's gone once they have (GunVoice::done).
 //
 // Two buses, effects and music, each with its own voices (the music's are kept for it: effects
 // never take them, owner 2026-12-19) and its volume; then the master volume, the mute, and the
@@ -144,9 +143,6 @@ struct VoiceParams {
     // each one's inputs (core/engine_model.hpp: its rpm and load from its revs, a dive's overrun,
     // whether it fires, its airspeed, the high-cut's scale), the left or only one first.
     std::array<EngineInputs, 2> model{};
-    // A gun voice's (#408, GunVoice::heard; ignored by every other voice): each slot's barrels as
-    // one stream of shots, for a plane far away.
-    bool merged = false;
 
     friend constexpr bool operator==(const VoiceParams&, const VoiceParams&) = default;
 };
@@ -213,9 +209,9 @@ class Mixer {
     [[nodiscard]] int engines_playing() const noexcept;
     // Starts a plane's guns (#408, core/gun_voice.hpp): a gun voice on `slots` (their tables must
     // stay put and unchanged while it plays: the bank `how.owner` names), seeded by `seeds`, with
-    // the voice's numbers `gun`, heard as `params` (gain, pan, muffle, its pitch the Doppler ratio,
-    // and merged), firing nothing until fire gives it rounds. With every gun voice busy, one
-    // ringing out goes; if none is, it isn't started (its id isn't valid).
+    // the voice's numbers `gun`, heard as `params` (gain, pan, muffle, its pitch the Doppler
+    // ratio), firing nothing until fire gives it rounds. With every gun voice busy, one ringing out
+    // goes; if none is, it isn't started (its id isn't valid).
     VoiceId play_guns(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int slot_count,
                       const std::array<std::uint32_t, kMaxGunSlots>& seeds,
                       const GunSoundParams& gun, const VoiceParams& params,

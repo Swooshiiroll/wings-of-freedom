@@ -203,7 +203,7 @@ inline constexpr float kOverrunFrom = 0.05f;
 // pan, pitch, rpm and muffle by the steps above; the engine's tune at any change; an engine-model
 // voice's inputs: each engine's rpm by kPitchStep, its load and overrun by kLoadStep (an overrun
 // coming or ending at any change, so a dive's pops stop when it does), its airspeed by 2 m/s, its
-// firing and high-cut scale at any change; a gun voice's barrels merged or not, at any change).
+// firing and high-cut scale at any change).
 inline constexpr std::int32_t kLoadStep = 655; // Q16: 1%
 [[nodiscard]] bool worth_sending(const VoiceParams& sent, const VoiceParams& now) noexcept;
 

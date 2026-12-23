@@ -73,11 +73,9 @@ struct SoundParams {
     float own_gunner = 0.7f;
     // Others' guns (#408 build plan C; design/sound_guns.md, Others' guns are a share of yours, and
     // Distance, Doppler and pan): this share of your guns' loudness (own_guns, or sim_own_guns from
-    // your cockpit in SIMULATION), then by distance as every outside sound. Beyond gun_merge_u each
-    // of a plane's gun entries is one stream of shots at its whole rate, not a barrel each. And the
-    // air dulls them (air_muffle): open up to falloff_u, gun_far_hz at range_u.
+    // your cockpit in SIMULATION), then by distance as every outside sound. And the air dulls them
+    // (air_muffle): open up to falloff_u, gun_far_hz at range_u.
     float other_guns = 1.0f;
-    float gun_merge_u = 1500.0f;
     float gun_far_hz = 1500.0f;
     // The gun model and voice (core/gun_model.hpp, core/gun_voice.hpp; GunSoundParams): the share
     // of the real level spread between guns the reports and thumps keep (0.5: a 57 mm 13 dB over a

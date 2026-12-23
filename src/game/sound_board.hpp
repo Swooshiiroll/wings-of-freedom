@@ -185,7 +185,6 @@ class SoundBoard {
     double age_s_ = 0.0;
     bool refused_ = false;
     bool gun_fly_ = false; // flown past, `fly_s_` in
-    bool merged_ = false;  // its barrels merged as last heard (far away)
 };
 
 // --ref-sheet DIR (design/sound.md, The sound board, its --ref-sheet item): every *.wav in `dir`

@@ -349,7 +349,6 @@ TEST_CASE("Your gun voice: started on your first rounds, fed each tick's, stoppe
     CHECK(out[0].voice == kOwnGuns);
     CHECK(out[0].body == 0);
     CHECK(out[0].keep);
-    CHECK_FALSE(out[0].params.merged);
     CHECK(out[0].params.pitch == 1.0f);
     CHECK(out[0].slots[0].mix == GunMix::Close);
     CHECK(out[0].seeds[0] == gun_seed(0, 0));
@@ -988,7 +987,6 @@ TEST_CASE("How others' guns are heard: a share of yours in each mode, by the dis
     CHECK(v.pan > 0.1f);
     const float pitch = v.pitch;
     CHECK(pitch > 1.1f);
-    CHECK_FALSE(v.merged);
     // SIMULATION: yours there, through your canopy.
     a.mode = HearMode::Simulation;
     v = start(20, 0);
@@ -1021,28 +1019,22 @@ TEST_CASE("How others' guns are heard: a share of yours in each mode, by the dis
     a.frame(52);
     CHECK(a.count(K::Stop, 0) == 1);
 
-    // Far away: dulled by the air, merged past gun_merge_u until it's well inside it again.
+    // Far away: dulled by the air.
     CHECK(outside_guns_heard(3000.0f, HearMode::Arcade, true, open, p).muffle_hz ==
           doctest::Approx(air_muffle(3000.0f, p).hz));
     CHECK(outside_guns_heard(3000.0f, HearMode::Simulation, true,
                              cockpit_muffle(Cockpit::Closed, p), p)
               .muffle_hz < p.canopy_hz);
-    CHECK_FALSE(outside_guns_heard(1499.0f, HearMode::Arcade, true, open, p, false).merged);
-    CHECK(outside_guns_heard(1501.0f, HearMode::Arcade, true, open, p, false).merged);
-    CHECK(outside_guns_heard(1450.0f, HearMode::Arcade, true, open, p, true).merged);
-    CHECK_FALSE(outside_guns_heard(1420.0f, HearMode::Arcade, true, open, p, true).merged);
 }
 
-TEST_CASE("A voice playing follows its plane, merged as it goes far and apart as it comes back; "
-          "Sound Mode sets it once, and starts nothing again") {
+TEST_CASE("A voice playing follows its plane far off and back; Sound Mode sets it once, and starts "
+          "nothing again") {
     Around a;
     a.add(PlaneId::Spitfire9, 0.0f);
     const int foe = a.add(PlaneId::Bf109E3, 1000.0f);
     std::uint32_t tick = 1;
     a.frame(tick);
     int starts = 0;
-    int merges = 0;
-    bool was = false;
     for (int t = 0; t < 600; ++t) {
         a.bodies[static_cast<std::size_t>(foe)].x =
             1000.0f + 700.0f * std::sin(0.02f * static_cast<float>(t));
@@ -1050,20 +1042,79 @@ TEST_CASE("A voice playing follows its plane, merged as it goes far and apart as
         a.frame(++tick);
         starts += a.count(K::Start);
         const VoiceParams& v = a.of(foe);
-        merges += v.merged != was ? 1 : 0;
-        was = v.merged;
         CHECK(v.gain ==
               doctest::Approx(0.4f * distance_gain(a.bodies[static_cast<std::size_t>(foe)].x, a.p))
                   .epsilon(0.03));
     }
     CHECK(starts == 1);
-    CHECK(merges == 4); // out and back, twice
     CHECK(a.heard[foe] == 600);
     a.mode = HearMode::Simulation;
     a.frame(tick);
     REQUIRE(a.out.size() == 1);
     CHECK(a.out[0].kind == K::Set);
     CHECK(a.frame(tick).empty());
+}
+
+TEST_CASE("Far guns keep their churn (decided 46): eight Brownings 2,000 u off fire on their own "
+          "barrels, each shot when it would close by, not in one steady beat") {
+    // Through the mixer as another plane's are, each shot one sample, the voice dry.
+    const SoundParams p;
+    const GunFit fit = gun_fit_of(plane_type(PlaneId::Hurricane1)); // 4 x 2, 2,300 a minute each
+    REQUIRE(fit.count == 4);
+    GunTables click;
+    click.rpm = 1150;
+    click.length = 1;
+    click.variants = 1;
+    click.samples.assign(kGunMixes, 20000);
+    std::array<GunSlotPlay, kMaxGunSlots> slots = outside_slots(fit);
+    std::array<std::uint32_t, kMaxGunSlots> seeds{};
+    for (int s = 0; s < fit.count; ++s) {
+        slots[static_cast<std::size_t>(s)].tables = &click;
+        seeds[static_cast<std::size_t>(s)] = gun_seed(3, s);
+    }
+    GunSoundParams dry = outside_gun_params(p);
+    dry.body = false;
+    dry.drive_cdb = 0;
+    dry.ceiling_cdb = 0;
+    dry.attack_us = 0;
+    const auto shots_from = [&](float distance_u) {
+        Mixer m(8, 2);
+        VoiceParams v = outside_guns_heard(distance_u, HearMode::Arcade, true, Muffle{}, p);
+        v.muffle_hz = kOpenHz; // (the air's low-pass would smear a click)
+        const VoiceId id = m.play_guns(slots, fit.count, seeds, dry, v);
+        REQUIRE(m.gun_voice(id) != nullptr);
+        std::vector<int> at;
+        std::vector<std::int16_t> out(static_cast<std::size_t>(2 * kGunTickSamples));
+        for (int tick = 0; tick < 240; ++tick) {
+            const auto r =
+                static_cast<int>(rounds_by_tick(2300, tick) - rounds_by_tick(2300, tick - 1));
+            m.fire(id, {r, r, r, r});
+            m.mix(out.data(), kGunTickSamples);
+            for (int i = 0; i < kGunTickSamples; ++i) {
+                if (out[static_cast<std::size_t>(2 * i)] != 0) {
+                    at.push_back(tick * kGunTickSamples + i);
+                }
+            }
+        }
+        const GunVoiceStats st = m.gun_voice(id)->stats();
+        CHECK(st.rounds == 4 * rounds_by_tick(2300, 239));
+        CHECK(st.rounds - st.shots <= 8); // (the last still waiting for their barrels)
+        return at;
+    };
+    const std::vector<int> close = shots_from(100.0f);
+    const std::vector<int> far = shots_from(2000.0f);
+    CHECK(close.size() > 450); // (616 rounds, some on the tick with another gun's)
+    CHECK(far == close);
+    CHECK(shots_from(5000.0f) == close);
+    // And they churn: over the last 3 s they fall in every twelfth of the entries' beat (1,252
+    // samples, 38 a second), where one stream an entry would keep to a few.
+    std::set<int> twelfths;
+    for (const int x : far) {
+        if (x >= kSampleRate) {
+            twelfths.insert(x % 1252 * 12 / 1252);
+        }
+    }
+    CHECK(twelfths.size() == 12);
 }
 
 TEST_CASE("Guns dropped come back with their plane's next rounds once there's room, after every "

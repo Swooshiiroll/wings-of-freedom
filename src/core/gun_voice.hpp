@@ -37,9 +37,9 @@ namespace wof {
 //   without clipping while four Hispanos' peaks stay at the ceiling. That's the voice's own level:
 //   your guns are turned down after it (own_guns, sim_own_guns).
 //
-// - Others' guns (build plan C; Distance, Doppler and pan) are heard at a Doppler ratio and, far
-//   away, merged (heard). The defaults leave every sample as it was, so your own guns' never
-//   change.
+// - Others' guns (build plan C; Distance, Doppler and pan) are heard at a Doppler ratio (heard),
+//   each barrel on its own clock however far away (decided 46). At 1, the default, every sample is
+//   as it was, so your own guns' never change.
 //
 // Plain fixed-size data: it allocates nothing and takes no lock, so the audio thread runs it
 // (src/game/CLAUDE.md). Integer only, seeded by the plane and the slot, never the clock, and the
@@ -147,22 +147,17 @@ class GunVoice {
     // No more shots: the rounds waiting are dropped and every barrel stops; the shots playing ring
     // out (done).
     void cease() noexcept;
-    // How it's heard from outside, from now (others' guns; start sets the defaults, your own's):
+    // How it's heard from outside, from now (others' guns; start sets the default, your own's):
     // `pace`, the Doppler ratio (Q16, kMinGunPace to kMaxGunPace): its shots play that much faster
     // or slower, a straight line between their samples, and its barrels' clocks run at it as far as
     // the count lets them: never ahead of the game's (a shot can't come before its round, and a
     // barrel left waiting for one fires on the tick with every other), nor more than
     // kGunLagSamples behind.
-    // `merged` (far away): each slot's barrels as one stream of shots at the slot's whole rate, on
-    // barrel 0's clock; back near, a barrel each again, spread evenly over a cycle from the
-    // stream's next shot. The rounds are the slot's all along, so the count stays exact across
-    // either change.
-    void heard(std::int32_t pace, bool merged) noexcept;
+    void heard(std::int32_t pace) noexcept;
     // The next `count` samples into `out`.
     void render(std::int16_t* out, int count) noexcept;
 
     [[nodiscard]] std::int32_t pace() const noexcept { return pace_; }
-    [[nodiscard]] bool merged() const noexcept { return merged_; }
 
     [[nodiscard]] std::int64_t position() const noexcept { return now_; }
     [[nodiscard]] GunVoiceStats stats() const noexcept;
@@ -205,8 +200,6 @@ class GunVoice {
         std::int32_t gain = kUnity;
     };
 
-    // Samples between a barrel's shots by the game's clock, Q16: its own, or the merged stream's.
-    [[nodiscard]] std::int64_t cycle_q16(const Barrel& b) const noexcept;
     void restart(int slot) noexcept;
     void shoot(Barrel& b, std::int64_t at, std::int64_t block_start) noexcept;
     void settle_block() noexcept; // at a block's end: stop late barrels, fire early ones
@@ -225,7 +218,6 @@ class GunVoice {
     int head_count_ = 0;
     std::array<std::int32_t, kGunBlock> acc_{};
     std::int32_t pace_ = kUnity;
-    bool merged_ = false;
     bool body_ = true;
     std::array<Resonator, kGunBody.size()> modes_{};
     std::array<std::int32_t, kGunBody.size()> mode_gain_{};

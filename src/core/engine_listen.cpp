@@ -282,8 +282,7 @@ bool worth_sending(const VoiceParams& sent, const VoiceParams& now) noexcept {
                 std::abs(a.overrun - b.overrun) > kLoadStep ||
                 (a.overrun == 0) != (b.overrun == 0) || std::abs(a.airspeed - b.airspeed) >= 2;
     }
-    return model || sent.engine != now.engine || sent.merged != now.merged ||
-           moved(sent.gain, now.gain, kGainStep, 0.001f) ||
+    return model || sent.engine != now.engine || moved(sent.gain, now.gain, kGainStep, 0.001f) ||
            std::abs(sent.pan - now.pan) > kPanStep ||
            moved(sent.pitch, now.pitch, kPitchStep, 0.0f) ||
            moved(sent.rpm, now.rpm, kPitchStep, 0.0f) ||

@@ -86,11 +86,17 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
     CHECK_FALSE(from_tuning("stand_in.speed_u_s = 110\ncamera.lead_u = 33\n", t, errors));
     CHECK(errors.find("line 1: unknown key stand_in.speed_u_s") != std::string::npos);
     CHECK(t.camera.lead_u == doctest::Approx(33.0f));
+    // Format 62's far merge (#408, decided 46), read as it stands: that line alone is let go.
+    errors.clear();
+    CHECK_FALSE(
+        from_tuning("format = 62\nsound.gun_merge_u = 1500\nsound.other_guns = 0.5\n", t, errors));
+    CHECK(errors == "line 2: unknown key sound.gun_merge_u\n");
+    CHECK(t.sound.other_guns == doctest::Approx(0.5f));
 }
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 62\n") != std::string::npos);
+    CHECK(text.find("format = 63\n") != std::string::npos);
     // Format 59 (#419): how fast engines turn, for the tachometer and the engines' sound.
     CHECK(text.find("revs.idle_share = 0.16666667\n") != std::string::npos);
     CHECK(text.find("revs.settle_s = 1\n") != std::string::npos);
@@ -128,7 +134,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     // Format 62 (#408): other planes' guns.
     CHECK(text.find("sound.other_guns = 1\n") != std::string::npos);
     CHECK(text.find("sound.gun_voices = 8\n") != std::string::npos);
-    CHECK(text.find("sound.gun_merge_u = 1500\n") != std::string::npos);
+    CHECK(text.find("sound.gun_merge_u") == std::string::npos); // gone in 63 (decided 46)
     CHECK(text.find("sound.gun_far_hz = 1500\n") != std::string::npos);
     CHECK(text.find("sound.voice_cap = 48\n") != std::string::npos);
     CHECK(text.find("sound.music_voices = 8\n") != std::string::npos);
@@ -258,6 +264,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(38 < kTuningFormat); // and the scorch-disc crashes' (look.scorch_fade_s, until format 39)
     CHECK(39 < kTuningFormat); // and crash sites A's, before the wrecks burned (look.wreck_fire_s)
     CHECK(42 < kTuningFormat); // and the one-step armour's (upgrade.armour_pilot, price.armour)
+    CHECK(62 < kTuningFormat); // and the far merge's (sound.gun_merge_u, until format 63)
     CHECK(text.find("flight.level_power = ") != std::string::npos);
     CHECK(text.find("damage.enemy_engine_share = 0.625\n") != std::string::npos);
     CHECK(text.find("hit.behind.tail = 25\n") != std::string::npos);

@@ -1849,6 +1849,62 @@ TEST_CASE("Engines dropped come back once there's room, the nearest first, one a
     }
 }
 
+TEST_CASE("Your own engine, dropped while you watch from the camera and silent there with no room, "
+          "comes back as soon as you hear from your cockpit, with no room still, kept") {
+    for (const bool model : {false, true}) {
+        CAPTURE(model);
+        Rig rig;
+        if (model) {
+            on_model(rig, {EngineFamily::Merlin2Stage, EngineFamily::Db60x});
+        }
+        rig.bodies = {flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f), // you
+                      flying(PlaneId::Bf109E3, 300.0f, 0.0f, 100.0f, 0.0f, 200.0f),
+                      flying(PlaneId::Bf109E3, 600.0f, 0.0f, 100.0f, 0.0f, 200.0f)};
+        // The view on another plane while yours flies: heard from the camera, yours is one of the
+        // others, so not kept.
+        (void)rig.frame(1);
+        REQUIRE(rig.playing() == 3);
+        CHECK_FALSE(start_of(rig, 0).keep);
+        drop(rig, 0);
+        for (int t = 0; t < 100; ++t) {
+            ++rig.tick;
+            CHECK(count_kind(rig.frame(1), EngineAction::Kind::Start) == 0);
+        }
+        CHECK(rig.listen.waiting());
+        // Back in your cockpit: the bed at once, with no room, kept and as loud as ever.
+        ++rig.tick;
+        std::vector<EngineAction> out = rig.frame(0);
+        CHECK(count_kind(out, EngineAction::Kind::Start) == 1);
+        REQUIRE(count_kind(out, EngineAction::Kind::Start, 0) == 1);
+        CHECK(start_of(rig, 0).keep);
+        CHECK(rig.of(0).gain == doctest::Approx(0.4f));
+        CHECK_FALSE(rig.listen.waiting());
+        // Once: nothing more for it while nothing moves.
+        CHECK(count_kind(rig.frame(0), EngineAction::Kind::Start) == 0);
+
+        // Nor does it wait its turn: back from the camera a moment before and dropped again, with
+        // another back this very tick.
+        Rig turn;
+        turn.recipes = rig.recipes;
+        turn.recipes.recipe.fill(&turn.recipe);
+        turn.bodies = rig.bodies;
+        (void)turn.frame(1);
+        drop(turn, 0);
+        turn.room = 1;
+        ++turn.tick;
+        REQUIRE(count_kind(turn.frame(1), EngineAction::Kind::Start, 0) == 1);
+        CHECK_FALSE(start_of(turn, 0).keep);
+        drop(turn, 0);
+        drop(turn, 2);
+        ++turn.tick;
+        REQUIRE(count_kind(turn.frame(1), EngineAction::Kind::Start, 2) == 1);
+        turn.room = 0;
+        out = turn.frame(0);
+        CHECK(count_kind(out, EngineAction::Kind::Start, 0) == 1);
+        CHECK(start_of(turn, 0).keep);
+    }
+}
+
 TEST_CASE("An engine back from being dropped is on its revs as they are now, not started over") {
     Rig rig;
     on_model(rig, {EngineFamily::Merlin2Stage, EngineFamily::Db60x});

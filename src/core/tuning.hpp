@@ -172,9 +172,11 @@ struct Tuning {
 // from 1 to 0.4, sim_own_guns from 1 to 0.63; and own_gunner is now a share of them, not a
 // loudness of its own.
 // 62 (#408): other planes' guns in flight: their loudness as a share of yours (sound.other_guns),
-// how many are heard at once (gun_voices), how far off a gun entry's barrels merge (gun_merge_u)
-// and the air's low-pass far away (gun_far_hz).
-inline constexpr int kTuningFormat = 62;
+// how many are heard at once (gun_voices), the air's low-pass far away (gun_far_hz) and, until 63,
+// how far off a gun entry's barrels merged (gun_merge_u).
+// 63 (#408): other planes' barrels keep their own clocks however far off (decided 46):
+// sound.gun_merge_u is gone.
+inline constexpr int kTuningFormat = 63;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

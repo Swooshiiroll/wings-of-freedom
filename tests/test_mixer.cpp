@@ -1277,8 +1277,8 @@ TEST_CASE("The effects' free voices: those not in use, one ringing out not yet a
     CHECK(m.free_voices(Bus::Effects) == 2);
 }
 
-TEST_CASE("A gun voice's pitch is its Doppler ratio and merged its barrels', from its start and as "
-          "it's set; no other voice's") {
+TEST_CASE("A gun voice's pitch is its Doppler ratio, from its start and as it's set; no other "
+          "voice's") {
     const GunTables t = gun_click();
     const std::array<GunSlotPlay, kMaxGunSlots> slots{{{&t, GunMix::Outside, 1200, 4}}};
     GunSoundParams p;
@@ -1286,20 +1286,15 @@ TEST_CASE("A gun voice's pitch is its Doppler ratio and merged its barrels', fro
     Mixer m(8, 2);
     VoiceParams heard = at(0.5f);
     heard.pitch = 1.25f;
-    heard.merged = true;
     const VoiceId id = m.play_guns(slots, 1, {3}, p, heard);
     REQUIRE(m.gun_voice(id) != nullptr);
     CHECK(m.gun_voice(id)->pace() == kUnity * 5 / 4);
-    CHECK(m.gun_voice(id)->merged());
     heard.pitch = 0.75f;
-    heard.merged = false;
     m.set(id, heard);
     CHECK(m.gun_voice(id)->pace() == kUnity * 3 / 4);
-    CHECK_FALSE(m.gun_voice(id)->merged());
     // Your own, at the defaults.
     const VoiceId yours = m.play_guns(slots, 1, {3}, p, at(0.4f));
     CHECK(m.gun_voice(yours)->pace() == kUnity);
-    CHECK_FALSE(m.gun_voice(yours)->merged());
 }
 
 TEST_CASE("A gun voice fires the rounds it's given; stopped, its shots ring out and it's gone; the "

@@ -265,8 +265,7 @@ VoiceParams SoundBoard::gun_heard(const SoundLibrary& library, const SoundParams
         const HearMode mode = as ? mode_ : HearMode::Arcade;
         const Cockpit cockpit = as ? cockpit_of(as->plane) : Cockpit::Closed;
         const Heard h = gun_fly_ ? fly_by_heard(fly_s_, p) : Heard{};
-        v = outside_guns_heard(h.distance_u, mode, true, outside_muffle(mode, true, cockpit, p), p,
-                               merged_);
+        v = outside_guns_heard(h.distance_u, mode, true, outside_muffle(mode, true, cockpit, p), p);
         v.pan = h.pan;
         v.pitch = h.pitch;
         through = stack_muffles(Muffle{v.muffle_hz, 1.0f}, through);
@@ -297,7 +296,6 @@ void SoundBoard::start_guns(Audio* audio, const SoundLibrary& library, const Sou
     }
     gun_fly_ = fly;
     fly_s_ = 0.0f;
-    merged_ = false;
     fired_play_ = gun_play(library);
     const GunFit& fit = fired_play_.fit;
     const bool outside = guns_outside(library);
@@ -312,7 +310,6 @@ void SoundBoard::start_guns(Audio* audio, const SoundLibrary& library, const Sou
     how.pauses = false;  // the board plays on over a paused game
     how.keep = !outside; // your guns, as in flight
     const VoiceParams heard = gun_heard(library, p);
-    merged_ = heard.merged;
     guns_ =
         audio->start_guns(outside ? outside_slots(fit) : own_slots(fit, mode, p), types, fit.count,
                           seeds, outside ? outside_gun_params(p) : gun_params_of(p), heard, how);
@@ -353,9 +350,7 @@ void SoundBoard::fire(float dt, Audio* audio, const SoundLibrary& library, const
             stop_guns(audio);
             return;
         }
-        const VoiceParams heard = gun_heard(library, p);
-        merged_ = heard.merged;
-        audio->set(guns_, heard);
+        audio->set(guns_, gun_heard(library, p));
         // A gunner's bursts, as the game's are timed (core/gunners.hpp), the middle one as it's
         // closest; the trigger's guns fire all the way past.
         const std::optional<GunUser> as = gun_as(library);

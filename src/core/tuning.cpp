@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 327> kFloats = {{
+constexpr std::array<FloatKey, 326> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -480,12 +480,9 @@ constexpr std::array<FloatKey, 327> kFloats = {{
      2.0f},
     {nullptr, "sound.own_gunner", [](Tuning& t) -> float& { return t.sound.own_gunner; }, 0.0f,
      2.0f},
-    {"Other planes' guns (#408): their loudness as a share of your own guns'; beyond this far (u) "
-     "each gun entry's barrels merge into one stream of shots; and the air's low-pass (Hz) at "
-     "sound.range_u, open up to sound.falloff_u, so a far gun is a thud",
+    {"Other planes' guns (#408): their loudness as a share of your own guns'; and the air's "
+     "low-pass (Hz) at sound.range_u, open up to sound.falloff_u, so a far gun is a thud",
      "sound.other_guns", [](Tuning& t) -> float& { return t.sound.other_guns; }, 0.0f, 2.0f},
-    {nullptr, "sound.gun_merge_u", [](Tuning& t) -> float& { return t.sound.gun_merge_u; }, 0.0f,
-     100000.0f},
     {nullptr, "sound.gun_far_hz", [](Tuning& t) -> float& { return t.sound.gun_far_hz; }, 100.0f,
      20000.0f},
     {"The guns' sound (#408, design/sound_guns.md): the share of the real level spread between "

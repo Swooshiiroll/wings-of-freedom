@@ -308,14 +308,12 @@ template <typename Fires>
 Outside render_fly_by(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int count,
                       std::string_view who, HearMode mode, const Muffle& outside,
                       const SoundParams& p, Fires fires) {
-    bool merged = false;
     return render_outside(
         slots, count, who, outside_gun_params(p), kFlyByTicks, kFlyByTailTicks,
         [&](int tick) {
             const Heard h = fly_by_heard(static_cast<float>(tick) / 60.0f, p);
-            VoiceParams v = outside_guns_heard(h.distance_u, mode, true, outside, p, merged);
+            VoiceParams v = outside_guns_heard(h.distance_u, mode, true, outside, p);
             v.pitch = h.pitch;
-            merged = v.merged;
             return v;
         },
         fires);
@@ -859,22 +857,17 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
         return v;
     };
     const double idle = mixer_percent({});
-    const double near_eight =
+    const double one_eight =
         mixer_percent({outside_voice(theirs, eight.count, 100.0f, 1.1f)}) - idle;
-    const double far_eight =
-        mixer_percent({outside_voice(theirs, eight.count, 2000.0f, 1.1f)}) - idle;
-    const double near_busy =
+    const double one_busy =
         mixer_percent({outside_voice(busy_theirs, busy.count, 100.0f, 1.1f)}) - idle;
-    const double far_busy =
-        mixer_percent({outside_voice(busy_theirs, busy.count, 2000.0f, 1.1f)}) - idle;
     const double nine = mixer_percent(fight(8)) - idle;
     const double seventeen = mixer_percent(fight(kMaxOtherGuns)) - idle;
     numbers += "\nothers' gun voices' cost (timed, this machine; through the mixer, at a Doppler "
                "ratio and behind a canopy, less the mixer's own " +
                fixed(idle, 3) + "%)\n";
-    numbers += "  eight Brownings, a barrel each " + fixed(near_eight, 3) + "%, merged " +
-               fixed(far_eight, 3) + "%; the busiest fit (ju87d-1) " + fixed(near_busy, 3) +
-               "%, merged " + fixed(far_busy, 3) + "%\n";
+    numbers += "  eight Brownings " + fixed(one_eight, 3) + "%; the busiest fit (ju87d-1) " +
+               fixed(one_busy, 3) + "%\n";
     numbers += "  a 16-plane fight's guns, every voice at the busiest fit: yours and 8 others " +
                fixed(nine, 2) + "%; yours and 16 others (sound.gun_voices at its most) " +
                fixed(seventeen, 2) + "%\n";

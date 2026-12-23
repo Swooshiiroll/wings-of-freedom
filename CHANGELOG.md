@@ -51,14 +51,14 @@ them under its version (see CLAUDE.md, "Releasing").
   nearest at once (`sound.gun_voices`; `core/gun_listen`, `OtherGuns`):
   one voice a plane in the outside mix, at a share of your guns' loudness (`other_guns`), by
   distance with pan and Doppler, dulled by the air (`gun_far_hz`) and in SIMULATION by your canopy,
-  its barrels merged far off (`gun_merge_u`). In a joined game they're counted from the rounds the
+  its barrels each on their own clock however far off. In a joined game they're counted from the rounds the
   host sends (`RoundCounts`), so the messages don't change. Another plane's engine or guns dropped
   in a crush come back as soon as there's room, engines first (`Audio::room`). A synchronised gun
   has the cowl mix wherever it sits, so the Fw 190s' wing-root guns sound the same on every
   version in SIMULATION. In a joined game your engine's revs, heard and on the rev counter, run on
   your own ticks, so late snapshots no longer hold them still. The sound board flies a gun, a fit
   or a bomber's gunners past (F; `--board-fly S` for a shot), and `--sound-sheet` renders fly-bys.
-  Tuning format 62. Every gun lost its click (the owner's pick by ear after v0.1.2-pre.10): the
+  Tuning format 63. Every gun lost its click (the owner's pick by ear after v0.1.2-pre.10): the
   mechanism is off in every mix, and each shot's crack rises over 0.4 ms times its size instead of
   starting at full height. Hits and near misses come next.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from

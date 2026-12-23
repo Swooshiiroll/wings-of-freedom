@@ -181,8 +181,8 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
             run.model[static_cast<std::size_t>(e)].set(p.model[static_cast<std::size_t>(e)]);
         }
     } else if (s.gun >= 0) {
-        // A gun voice: its Doppler, and its barrels merged or not.
-        guns_[static_cast<std::size_t>(s.gun)].voice.heard(pitch, p.merged);
+        // A gun voice: its Doppler.
+        guns_[static_cast<std::size_t>(s.gun)].voice.heard(pitch);
     } else if (s.continuous) {
         if (glide) {
             s.synth.set_pitch(pitch);
@@ -413,7 +413,7 @@ VoiceId Mixer::play_guns(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int
     s->owner = how.owner;
     spare->used = true;
     spare->voice.start(slots, slot_count, seeds, gun);
-    spare->voice.heard(to_q16(params.pitch, 0.125f, 8.0f), params.merged);
+    spare->voice.heard(to_q16(params.pitch, 0.125f, 8.0f));
     s->gun = static_cast<int>(spare - guns_.begin());
     return id;
 }

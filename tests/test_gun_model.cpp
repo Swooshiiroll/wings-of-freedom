@@ -213,7 +213,27 @@ TEST_CASE(
         const GunSoundSpec spec = spec_of(kActionSpecs[a]);
         const GunTables t = build_gun_tables(spec, "gun", 900, led(lead));
         CHECK(t.pre == 0);
-        // Its events are placed by the rate, pitched by the weight, rung by the ring.
+        // With the mechanism turned back on by the table, its tables differ.
+        const std::vector<std::int16_t> on =
+            build_gun_tables(spec, "gun", 900, led(lead), kWithMechanism).samples;
+        if (spec.action != GunAction::Rotary) { // (its own has no events)
+            CHECK(on != t.samples);
+        }
+        // Its events are the action's (on a gun with none of its own), placed by the rate, pitched
+        // by the weight, rung by the ring. (A rotary gun's tables are shorter: gun_table_ms.)
+        for (int b = 0; b < kGunActions; ++b) {
+            CAPTURE(b);
+            GunSoundSpec as = spec;
+            as.action = static_cast<GunAction>(b);
+            as.custom_events = false;
+            as.event_count = 0;
+            if (b == a ||
+                gun_table_ms(as.calibre, as.action) != gun_table_ms(spec.calibre, spec.action)) {
+                continue;
+            }
+            CHECK(build_gun_tables(as, "gun", 900, led(lead)).samples == t.samples);
+            CHECK(build_gun_tables(as, "gun", 900, led(lead), kWithMechanism).samples != on);
+        }
         CHECK(build_gun_tables(spec, "gun", 300, led(lead)).samples == t.samples);
         GunSoundSpec other = spec;
         other.weight_g = 3 * spec.weight_g;
@@ -225,11 +245,6 @@ TEST_CASE(
         const GunTables o = build_gun_tables(other, "gun", 900, led(lead));
         CHECK(o.pre == 0);
         CHECK(o.samples == t.samples);
-        // Turned back on by the table, they do.
-        if (spec.action != GunAction::Rotary) { // (its own has no events)
-            CHECK(build_gun_tables(spec, "gun", 900, led(lead), kWithMechanism).samples !=
-                  t.samples);
-        }
     }
     for (int ti = 0; ti < kGunTypes; ++ti) {
         const auto type = static_cast<GunType>(ti);
@@ -396,6 +411,20 @@ TEST_CASE("Crack-led and thump-led (decided 30 and 37): the same report; thump-l
         CHECK(peak_db(b) > peak_db(thump_rest) + 2.0);
         CHECK(peak_db(a) > peak_db(crack_rest) + 2.0);
     }
+    if (id == "hispano-ii") {
+        // Each lead's level is set so that four Hispanos peak at the same place in the close mix
+        // (design/sound_guns.md, The shot tables), so one is as loud in either, over its variants.
+        std::vector<std::int16_t> c;
+        std::vector<std::int16_t> t;
+        for (int v = 0; v < crack.variants; ++v) {
+            const std::vector<std::int16_t> cv = table_of(crack, GunMix::Close, v);
+            const std::vector<std::int16_t> tv = table_of(thump, GunMix::Close, v);
+            c.insert(c.end(), cv.begin(), cv.end());
+            t.insert(t.end(), tv.begin(), tv.end());
+        }
+        CHECK(std::abs(energy_db(t) - energy_db(c)) < 1.0);
+        CHECK(std::abs(peak_db(t) - peak_db(c)) < 1.0);
+    }
 }
 
 TEST_CASE("The model gives the same samples on every compiler (golden hashes)") {
@@ -440,6 +469,57 @@ TEST_CASE("The model gives the same samples on every compiler (golden hashes)") 
             const GunTables t =
                 build_gun_tables(spec_of(kActionSpecs[a]), "golden", 900, led(lead));
             CHECK(hash_samples(t.samples) == tables[l][a]);
+        }
+    }
+}
+
+TEST_CASE("The mechanism, off in every mix since decided 45, gives the same samples on every "
+          "compiler when it's turned back on (golden hashes)") {
+    // Pinned on MSVC and checked with clang, so the model kept for its return doesn't drift
+    // unheard: each action's test gun as above, in the mixes as they were until decided 45. The gas
+    // gun's events are its own; its action's cycle comes after, on the same gun. The rotary has no
+    // events, so its tables are those without the mechanism.
+    const std::uint64_t tables[kGunLeads][kGunActions + 1] = {
+        {
+            1442201186668748569ull,  // closed-bolt
+            8410713986738743436ull,  // open-bolt
+            17534014766053798168ull, // blowback
+            14550614668007735800ull, // gas (its own events)
+            5663527137860298520ull,  // delayed-blowback
+            13746459319122512688ull, // recoil
+            7665595796450068141ull,  // loader
+            8643413793182458588ull,  // rotary (every optional line)
+            3995956900767282775ull,  // gas (its action's)
+        },
+        {
+            12011180827166213880ull, // closed-bolt
+            7354514359185491823ull,  // open-bolt
+            17797750777333479499ull, // blowback
+            15203838591372428152ull, // gas (its own events)
+            14568304111408852765ull, // delayed-blowback
+            3130924117836868121ull,  // recoil
+            2091736043571741162ull,  // loader
+            16118807712882367874ull, // rotary (every optional line)
+            590992992834731618ull,   // gas (its action's)
+        },
+    };
+    for (int l = 0; l < kGunLeads; ++l) {
+        const auto lead = static_cast<GunLead>(l);
+        const std::string word = lead_word(lead);
+        CAPTURE(word);
+        for (int a = 0; a <= kGunActions; ++a) {
+            CAPTURE(a);
+            GunSoundSpec spec =
+                spec_of(kActionSpecs[a < kGunActions ? a : static_cast<int>(GunAction::Gas)]);
+            if (a == kGunActions) {
+                spec.custom_events = false;
+                spec.event_count = 0;
+            }
+            const GunTables t = build_gun_tables(spec, "golden", 900, led(lead), kWithMechanism);
+            CHECK(hash_samples(t.samples) == tables[l][a]);
+            if (spec.action == GunAction::Rotary) {
+                CHECK(t.samples == build_gun_tables(spec, "golden", 900, led(lead)).samples);
+            }
         }
     }
 }

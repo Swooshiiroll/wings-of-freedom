@@ -160,7 +160,6 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.gun_release_ms` | 40 | ... and back up over this (est.; 1 to 2000 ms) |
     | `sound.other_guns` | 1 | Other planes' guns, as a share of your own guns' loudness in the Sound Mode, before the distance and your canopy (format 62, #408; 0 to 2; Guns in flight) |
     | `sound.gun_voices` | 8 | Other planes' guns heard at once, the nearest firing planes, with your own on top (format 62; 0 to 16) |
-    | `sound.gun_merge_u` | 1500 | Beyond this far (u) each of a plane's gun entries is one stream of shots at its whole rate, not a barrel each (format 62; 0 to 100000) |
     | `sound.gun_far_hz` | 1500 | The air's low-pass on guns at `sound.range_u`, opening evenly by octaves to none at `sound.falloff_u`: a far gun is a thud (format 62; 100 to 20000 Hz) |
 
     The voice caps are read when the audio device opens: a change to them is heard after a
@@ -322,7 +321,7 @@ unit-tested; `game/gun_sounds.*` plays the plan on `Audio`'s gun voices). The sp
   - **From outside** (`other_guns_heard`): `sound.other_guns` of your guns' loudness, then as an
     engine is: by distance and height apart, panned by where the view draws it, its pitch moved by
     Doppler, and through your cockpit in SIMULATION (`Ear::outside`). The air dulls it too
-    (`air_muffle`), and beyond `sound.gun_merge_u` its barrels merge.
+    (`air_muffle`). Its barrels keep their own clocks at any distance (decided 46).
   - **From the camera** every plane that fires is heard, yours and the one the view follows too, in
     open air at your ARCADE level.
   - **Which:** the nearest `sound.gun_voices` (8) that fire, chosen as the engines are.

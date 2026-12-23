@@ -433,22 +433,21 @@ GunSoundParams outside_gun_params(const SoundParams& p) noexcept {
 }
 
 VoiceParams outside_guns_heard(float distance_u, HearMode mode, bool from_cockpit,
-                               const Muffle& outside, const SoundParams& p, bool merged) noexcept {
+                               const Muffle& outside, const SoundParams& p) noexcept {
     VoiceParams v;
     const float yours = mode == HearMode::Simulation && from_cockpit ? p.sim_own_guns : p.own_guns;
     v.gain =
         std::clamp(p.other_guns * yours, 0.0f, 2.0f) * distance_gain(distance_u, p) * outside.gain;
     v.muffle_hz = stack_muffles(air_muffle(distance_u, p), outside).hz;
-    v.merged = distance_u > p.gun_merge_u * (merged ? kMergeKeep : 1.0f);
     return v;
 }
 
 VoiceParams other_guns_heard(const Body& b, const Ear& ear, const Listener& listener,
-                             const SoundParams& p, bool merged) noexcept {
+                             const SoundParams& p) noexcept {
     const SoundPoint from = body_point(b, p);
     const float away = heard_distance(from.x - ear.at.x, from.y - ear.at.y, from.z - ear.at.z, p);
-    VoiceParams v = outside_guns_heard(away, listener.mode, ear.from == HearFrom::Cockpit,
-                                       ear.outside, p, merged);
+    VoiceParams v =
+        outside_guns_heard(away, listener.mode, ear.from == HearFrom::Cockpit, ear.outside, p);
     v.pan = sound_pan(listener.xf.at(b.x, b.y, b.z).x, listener.view_w, p);
     v.pitch = doppler_ratio(ear.at, from, p);
     return v;
@@ -644,7 +643,7 @@ void OtherGuns::plan(const GunScene& scene, const Rules& rules, const Listener& 
             v->fit = c.fit;
             v->last = clocks.own;
         }
-        const VoiceParams heard = other_guns_heard(drawn(body), ear, listener, p, v->sent.merged);
+        const VoiceParams heard = other_guns_heard(drawn(body), ear, listener, p);
         GunVoiceAction a;
         a.voice = static_cast<int>(v - voices_.data()) + 1;
         a.body = body;

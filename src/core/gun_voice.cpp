@@ -146,7 +146,6 @@ void GunVoice::start(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int slo
     quiet_ = kGunTailSamples;
     ceased_ = false;
     pace_ = kUnity;
-    merged_ = false;
     head_count_ = 0;
     barrel_count_ = 0;
     delay_most_ = std::int64_t{std::clamp(p.start_ms, 0, 500)} * kSampleRate / 1000;
@@ -197,53 +196,8 @@ void GunVoice::start(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int slo
     limiter_.set(p);
 }
 
-std::int64_t GunVoice::cycle_q16(const Barrel& b) const noexcept {
-    return merged_ && b.gun == 0 ? b.period_q16 / slots_[b.slot].guns : b.period_q16;
-}
-
-void GunVoice::heard(std::int32_t pace, bool merged) noexcept {
+void GunVoice::heard(std::int32_t pace) noexcept {
     pace_ = std::clamp(pace, kMinGunPace, kMaxGunPace);
-    if (merged == merged_) {
-        return;
-    }
-    merged_ = merged;
-    for (int s = 0; s < slot_count_; ++s) {
-        Barrel* zero = nullptr;
-        const Barrel* next = nullptr; // the slot's next to fire
-        for (int i = 0; i < barrel_count_; ++i) {
-            Barrel& b = barrels_[static_cast<std::size_t>(i)];
-            if (b.slot != s) {
-                continue;
-            }
-            zero = b.gun == 0 ? &b : zero;
-            if (b.running && (next == nullptr || b.due < next->due)) {
-                next = &b;
-            }
-        }
-        if (zero == nullptr || next == nullptr) {
-            continue; // not firing: the next rounds start it as it is now
-        }
-        zero->nominal_q16 = next->nominal_q16;
-        zero->lag_q16 = next->lag_q16;
-        zero->due = next->due;
-        zero->fresh = next->fresh;
-        zero->running = true;
-        const std::int64_t cycle = cycle_q16(*zero);
-        for (int i = 0; i < barrel_count_; ++i) {
-            Barrel& b = barrels_[static_cast<std::size_t>(i)];
-            if (b.slot != s || b.gun == 0) {
-                continue;
-            }
-            b.running = !merged;
-            b.fresh = b.running;
-            if (b.running) {
-                b.nominal_q16 =
-                    zero->nominal_q16 + cycle * b.gun / slots_[static_cast<std::size_t>(s)].guns;
-                b.lag_q16 = zero->lag_q16;
-                b.due = (b.nominal_q16 + b.lag_q16) >> 16;
-            }
-        }
-    }
 }
 
 void GunVoice::restart(int slot) noexcept {
@@ -255,7 +209,7 @@ void GunVoice::restart(int slot) noexcept {
     }
     for (int i = 0; i < barrel_count_; ++i) {
         Barrel& b = barrels_[static_cast<std::size_t>(i)];
-        if (b.slot != slot || b.running || (merged_ && b.gun != 0)) {
+        if (b.slot != slot || b.running) {
             continue;
         }
         const bool first = !any && b.gun == 0;
@@ -356,7 +310,7 @@ void GunVoice::shoot(Barrel& b, std::int64_t at, std::int64_t block_start) noexc
         b.nominal_q16 = at << 16;
         b.lag_q16 = 0;
     }
-    const std::int64_t cycle = cycle_q16(b);
+    const std::int64_t cycle = b.period_q16;
     b.nominal_q16 += cycle;
     if (pace_ != kUnity) {
         b.lag_q16 = std::clamp<std::int64_t>(b.lag_q16 + cycle * kUnity / pace_ - cycle, 0,
@@ -395,7 +349,7 @@ void GunVoice::settle_block() noexcept {
             }
             if (b.due < until) {
                 coming +=
-                    1 + (((until - 1 - b.due) << 16) / std::max<std::int64_t>(1, cycle_q16(b)));
+                    1 + (((until - 1 - b.due) << 16) / std::max<std::int64_t>(1, b.period_q16));
             }
             if (earliest == nullptr || b.due < earliest->due) {
                 earliest = &b;

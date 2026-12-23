@@ -46,8 +46,8 @@ struct Rules; // core/world.hpp
 //   host's news of the others has no counts, so they're made from its rounds (RoundCounts).
 // - Heard from outside (other_guns_heard): the outside mix, a share of your guns' loudness
 //   (other_guns), by distance, pan and Doppler as an engine is, dulled by the air (air_muffle) and
-//   your cockpit (Ear::outside), its barrels merged far away (gun_merge_u). From the camera, every
-//   plane that fires, yours and the one the view follows too, in open air.
+//   your cockpit (Ear::outside). Its barrels keep their own clocks at any distance (decided 46).
+//   From the camera, every plane that fires, yours and the one the view follows too, in open air.
 // - The nearest gun_voices firing planes are heard, as the engines are chosen (kKeepHeard,
 //   kStartGain). A voice starts on a plane's first rounds and stops kGunStopTicks after its last,
 //   or once it's out of range or out-ranked.
@@ -233,9 +233,6 @@ class GunListen {
 // what was fired meanwhile is let go, never played all at once. Late snapshots catch up two ticks
 // at a time (core/net_play.hpp, ClientSync), so only a long gap jumps so far.
 inline constexpr std::uint32_t kGunJumpTicks = 12;
-// A plane whose barrels are merged (far away) stays so until it's this share of gun_merge_u away,
-// so one about that far off doesn't go back and forth.
-inline constexpr float kMergeKeep = 0.95f;
 
 // The world this frame, as the others' guns read it.
 struct GunScene {
@@ -273,14 +270,13 @@ class RoundCounts {
 // How guns outside your plane are heard from `distance_u` away (heard_distance), but for their pan
 // and Doppler: other_guns of your guns' loudness (sim_own_guns from your cockpit in SIMULATION,
 // else own_guns), by the distance (distance_gain), through the air (air_muffle) and `outside`
-// (Ear::outside), the barrels merged beyond gun_merge_u (`merged`: they were last time).
+// (Ear::outside).
 [[nodiscard]] VoiceParams outside_guns_heard(float distance_u, HearMode mode, bool from_cockpit,
-                                             const Muffle& outside, const SoundParams& p,
-                                             bool merged = false) noexcept;
+                                             const Muffle& outside, const SoundParams& p) noexcept;
 // Another plane's, `b` as the view draws it, from `ear`: with its pan by its place on the view and
 // its Doppler. The plane the camera rides with is at full loudness, with none.
 [[nodiscard]] VoiceParams other_guns_heard(const Body& b, const Ear& ear, const Listener& listener,
-                                           const SoundParams& p, bool merged = false) noexcept;
+                                           const SoundParams& p) noexcept;
 
 class OtherGuns {
   public:

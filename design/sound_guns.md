@@ -912,10 +912,10 @@ None of these is read by any simulation decision, so no result, hash or AI choic
     plane's barrels keep the game's rate: run faster, they'd wait for each tick's rounds and fire
     together, one 38 Hz beat for eight Brownings. A receding plane's fall up to 10 ms behind.
 - **No propagation delay,** as no sound has one today.
-- **Far away, a slot's barrels merge:** beyond `sound.gun_merge_u` (start 1,500 u *nc*), into one
-  stream at the slot's rate. The count stays exact across the change, and a merged plane parts
-  again at 95% of that distance. As built it saves nothing: an exact count is still a playhead a
-  shot (step C's open questions, 5).
+- **A far plane's barrels stay apart** (decided 46): every barrel keeps its own clock at any distance,
+  so eight guns churn far off as they do close. Until then (v0.1.2-pre.10 and 11) a slot's barrels
+  became one stream beyond `sound.gun_merge_u`, 1,500 u: it saved nothing, as an exact count is still
+  a playhead a shot, and it made one steady 38 Hz beat of eight Brownings.
 - **Under others' guns, the air's body** instead of the airframe's: two broad resonances at 120 and
   280 Hz (`kGunAir`, est., set by ear).
 - **A distance low-pass is new** (air dulls a far gun to a thud, Q8): open up to `falloff_u`, then
@@ -1018,8 +1018,7 @@ The spec:
 - **A 16-plane dogfight** (your guns plus the 8 nearest firing, 8 hit streams, near misses):
   - worst case about 3% of one core, every voice at the busiest fits;
   - typically 1-1.5%;
-  - the far level of detail (merged barrels) was meant to cut the far voices by their barrel count.
-    As built it saves nothing (below).
+  - merging a far plane's barrels, meant to cut this, saved nothing and is gone (decided 46).
 - **Budget: 3% of a core** in that case. With the engines' measured 2.8% (singles) to 5.3%
   (twins), the audio stays under 9%.
 - **Measured on the sheet (step B), with the limiter and body:**
@@ -1029,7 +1028,7 @@ The spec:
     to 0.31%.
 - **Measured on the sheet (step C)**, through the mixer at a Doppler ratio and behind a canopy (a
   busy machine, so rough):
-  - another plane's eight Brownings: 0.20% of a core, merged or not; the busiest fit: 0.27%;
+  - another plane's eight Brownings: 0.20% of a core; the busiest fit: 0.27%;
   - the worst case above, yours and 8 others all at the busiest fit: 2.35%, which leaves about
     0.65% of the 3% for hits and near misses. With `gun_voices` at its most, 16, it's 4.3%.
   - The limiter now divides in 32 bits, to the same samples: a voice's fixed cost is about half
@@ -1077,8 +1076,9 @@ come back when there's room. Q11 asks for 48.
   delayed blowback, big recoil, loader, rotary; `tests/test_gun_model.cpp`), and one second of an
   eight-Browning gun voice fed as the game feeds it, close (ARCADE) and in the wing (SIMULATION),
   with its body and limiter (`tests/test_gun_voice.cpp`, since step B); each crack-led and
-  thump-led. The synth's five hashes don't move. Step C adds one of an outside voice, passing with
-  its Doppler and merging (`tests/test_gun_voice.cpp`).
+  thump-led. Since decided 45 each action is pinned with its mechanism turned back on too, so the
+  model kept for it can't drift unheard. The synth's five hashes don't move. Step C adds one of an outside voice, passing with
+  its Doppler (`tests/test_gun_voice.cpp`).
 - **Tests:**
   - the budget: exact counts, including a single 57 mm shot;
   - barrel 0 lands on the game's shot times, and the detunes sum to zero;
@@ -1169,10 +1169,11 @@ what to listen for.
     waveform (scaled to its peak). `--board-sound browning-303 --board-as hurricane1:0` opens it
     on a fit (`:gunner` for a gunner).
 - **C. Others' guns and gunners** (`wof-sound`):
-  - F1 for every plane, with Doppler (its barrel clocks too), distance, the air low-pass, muffles
-    and the far merge (Distance, Doppler and pan);
+  - F1 for every plane, with Doppler (its barrel clocks too), distance, the air low-pass and muffles
+    (Distance, Doppler and pan; the far merge, built here, went with decided 46);
   - the nearest N, and the voice limit's way back for engines and guns (The voice limit, 3);
-  - `sound.other_guns`, `gun_voices`, `gun_merge_u` and `gun_far_hz` (tuning format 62);
+  - `sound.other_guns`, `gun_voices` and `gun_far_hz` (tuning format 62; 63 since `gun_merge_u` went,
+    decided 46);
   - the synchronised guns' cockpit mix (decided 42) and your engine's revs on your own ticks
     (decided 43);
   - the board: the fly-by key on a GUNS row flies that gun, or the plane picked, past you firing;
@@ -1201,9 +1202,9 @@ what to listen for.
 
     | | Your own | 100 u | 400 u | 1,000 u | 2,000 u |
     |---|---|---|---|---|---|
-    | ARCADE | −21.6 dBFS | −3 / +3 dB | −7 / −1 dB | −12 / −6 dB | −16 / −10 dB |
-    | SIMULATION, closed canopy | −18.7 dBFS | −10 / −9 dB | −14 / −13 dB | −19 / −18 dB | −23 / −22 dB |
-    | SIMULATION, open cockpit | −18.3 dBFS | −6 / −5 dB | −10 / −9 dB | −15 / −14 dB | −19 / −18 dB |
+    | ARCADE | −21.6 dBFS | −3 / +3 dB | −7 / −1 dB | −12 / −6 dB | −17 / −11 dB |
+    | SIMULATION, closed canopy | −18.7 dBFS | −10 / −9 dB | −14 / −13 dB | −19 / −18 dB | −23 / −23 dB |
+    | SIMULATION, open cockpit | −18.3 dBFS | −6 / −5 dB | −10 / −9 dB | −15 / −14 dB | −19.5 / −18 dB |
 
   - **On the board,** F flies a GUNS row past you, and G on a bomber fires its gunners as another
     plane right beside you. `--board-fly S`, with `--shot`, shows a sound S seconds into its fly-by.
@@ -1240,7 +1241,7 @@ what to listen for.
 
 ## Open questions
 
-**Step C's** (2026-12-22), waiting on the owner:
+**Step C's** (2026-12-22; 2 and 3 are still the owner's to answer):
 
 1. **How loud others' guns are** (`sound.other_guns`). Answered: decided 44.
 2. **Doppler on the rhythm.** The pitch carries it; an approaching plane's rhythm can't quicken
@@ -1249,8 +1250,7 @@ what to listen for.
    those lost with two snapshots in a row on a bad connection (F1); or a count for each plane in
    the snapshots, with a protocol bump. **Recommended: leave it.**
 4. **A trace of mechanism on close passes.** Settled by decided 45: none, near or far.
-5. **The far merge.** It saves nothing, and past 1,500 u it turns eight guns' churn into one steady
-   38 Hz stream. **Recommended: turn it off,** so far guns keep their churn.
+5. **The far merge.** Answered: off, decided 46.
 
 **The design's own:**
 
@@ -1416,6 +1416,7 @@ step 0.
 | 43 | In a joined game your engine's revs pause while snapshots are late | Fix it with step C. | Multiplayer; step C. |
 | 44 | How loud others' guns are, as a share of yours (step C, v0.1.2-pre.10) | "B for both arcade and simulation": of four mixes in each mode (a share of 0.5, 1, 1.4 or 2), the second, 1. The same guns right beside you are as loud as your own, before the distance and the canopy. | ARCADE and SIMULATION; step C. |
 | 45 | A click on the guns, clearest on the Molins (v0.1.2-pre.10) | "There's a click noise on the guns that can be removed". Of four versions (as now; without the mechanism; with a softer start to each shot; both), "D sounds the best": both. | The report; The mechanism's cycle; The shot tables. |
+| 46 | The far merge: past 1,500 u a plane's barrels became one steady beat (step C, v0.1.2-pre.11) | "Turn off blending". Far guns keep their churn. | Distance, Doppler and pan. |
 
 ## Still unconfirmed
 
@@ -1436,7 +1437,6 @@ step 0.
   - the Gladiator's fuselage;
   - the Typhoon's and Tempest's wings.
 - **The Vickers S's action,** and whether the P-51B fit's cannon were US-built.
-- **The far level of detail's 1,500 u.**
 - **All levels and lengths marked "start".**
 
 ## Sources
