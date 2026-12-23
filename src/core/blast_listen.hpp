@@ -121,8 +121,8 @@ class BlastListen {
         float radius_100lb_u = 20.0f;
     };
     // This frame's changes, appended to `out`: `drawn` the planes where the view draws them,
-    // `bombs` the world's falling, whether they may start (`allowed`: the Explosions volume over 0),
-    // the mixer's free voices (`room`), and whether an engine waits for one
+    // `bombs` the world's falling, whether they may start (`allowed`: the Explosions volume over
+    // 0), the mixer's free voices (`room`), and whether an engine waits for one
     // (EngineListen::waiting): a rush the mixer dropped comes back as a plane's guns do
     // (core/gun_listen.hpp), after the engines, the nearest first, one a tick, and none again
     // within kBackAgainTicks of coming back; and in over half a second again, as it's in mid-noise.
