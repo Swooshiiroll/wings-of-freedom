@@ -32,7 +32,7 @@ constexpr std::uint16_t next_gen(std::uint16_t gen) noexcept {
 constexpr bool starts_voice(const Command& c) noexcept {
     return c.kind == Command::Kind::Play || c.kind == Command::Kind::Start ||
            c.kind == Command::Kind::StartEngine || c.kind == Command::Kind::StartGuns ||
-           c.kind == Command::Kind::StartHits;
+           c.kind == Command::Kind::StartHits || c.kind == Command::Kind::StartBlast;
 }
 
 // A voice the audio thread ended unasked (#408, design/sound_guns.md, The voice limit): its handle
@@ -251,6 +251,15 @@ void SoundLibrary::build_hits() {
     hit_tables_ = std::move(hits);
 }
 
+void SoundLibrary::build_blasts() {
+    const Uint64 from = SDL_GetTicksNS();
+    auto blasts = std::make_shared<BlastTables>(build_blast_tables(gun_params_.level_spread));
+    SDL_Log("blast tables: %zu blasts, %.1f MB, built in %.0f ms", blasts->sounds.size(),
+            static_cast<double>(blasts->samples.size()) * 2.0 / 1e6,
+            static_cast<double>(SDL_GetTicksNS() - from) / 1e6);
+    blast_tables_ = std::move(blasts);
+}
+
 void SoundLibrary::set_gun_params(const GunSoundParams& p) {
     if (p.lead == gun_params_.lead && p.level_spread == gun_params_.level_spread) {
         return;
@@ -262,6 +271,7 @@ void SoundLibrary::set_gun_params(const GunSoundParams& p) {
         build_guns();
         if (spread) {
             build_hits();
+            build_blasts();
         }
         ++version_;
     }
@@ -278,6 +288,7 @@ void SoundLibrary::load() {
     read_engines(false);
     read_guns(false);
     build_hits();
+    build_blasts();
     music_ = asset_names(base_, "music", ".txt");
     const auto bad =
         std::count_if(sounds_.begin(), sounds_.end(), [](const SoundEntry& e) { return !e.ok(); });
@@ -376,8 +387,9 @@ struct Audio::Bank {
     // Every gun's shot tables (#408): the library's, shared with the banks after it until a spec
     // changes; a gun voice holds its bank (PlayOptions::owner) while it plays.
     std::shared_ptr<const GunTableSet> guns;
-    // Every hit's samples, the same way.
+    // Every hit's samples, and every bomb's blast (#409), the same way.
     std::shared_ptr<const HitTables> hits;
+    std::shared_ptr<const BlastTables> blasts;
 };
 
 // The audio thread's side. Everything is set aside up front; nothing here allocates.
@@ -508,6 +520,16 @@ void Audio::Engine::run(const Command& c) noexcept {
                        : VoiceId{});
         break;
     }
+    case Command::Kind::StartBlast: {
+        const BlastTables* blasts = bank != nullptr ? bank->blasts.get() : nullptr;
+        const BlastTables::Sound* b =
+            blasts != nullptr ? blasts->find(c.sound, c.values[0]) : nullptr;
+        PlayOptions how = c.how;
+        how.owner = bank;
+        how.kind = SoundKind::Explosions;
+        started(c, b != nullptr ? mixer.play(blasts->at(*b), b->length, c.params, how) : VoiceId{});
+        break;
+    }
     case Command::Kind::Hits:
         for (int h = 0; h < std::min(c.hit_count, static_cast<int>(c.hits.size())); ++h) {
             mixer.hit(voices[c.handle], c.hits[static_cast<std::size_t>(h)]);
@@ -575,7 +597,7 @@ void SDLCALL Audio::feed(void* user, SDL_AudioStream* stream, int additional, in
     int frames = (additional + kFrameBytes - 1) / kFrameBytes;
     while (frames > 0) {
         const int n = std::min(frames, kBlockFrames);
-        e->mixer.mix(e->block.data(), n);
+        e->mixer.play_out(e->block.data(), n); // through the final limiter (#409)
         e->tell_room();
         SDL_PutAudioStreamData(stream, e->block.data(), n * kFrameBytes);
         frames -= n;
@@ -714,6 +736,7 @@ void Audio::update(const SoundLibrary& library) {
         }
         bank->guns = library.gun_tables();
         bank->hits = library.hit_tables();
+        bank->blasts = library.blast_tables();
         Command c;
         c.kind = Command::Kind::Bank;
         c.bank = bank.get();
@@ -861,6 +884,30 @@ void Audio::hit(Voice voice, std::span<const HitShot> shots) {
         send(c);
         shots = shots.subspan(n);
     }
+}
+
+bool Audio::has_blasts() const noexcept {
+    return published_ != nullptr && published_->blasts != nullptr;
+}
+
+Voice Audio::start_blast(int size, int variant, const VoiceParams& params, const PlayOptions& how) {
+    if (!live() || !has_blasts()) {
+        return {};
+    }
+    const Voice v = take_handle();
+    if (!v.valid()) {
+        return {};
+    }
+    Command c;
+    c.kind = Command::Kind::StartBlast;
+    c.handle = v.slot;
+    c.gen = v.gen;
+    c.sound = size;
+    c.values[0] = variant;
+    c.params = params;
+    c.how = how;
+    send(c);
+    return v;
 }
 
 bool Audio::ended(Voice voice) const noexcept {

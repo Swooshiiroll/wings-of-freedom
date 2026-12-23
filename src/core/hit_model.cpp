@@ -48,7 +48,7 @@ constexpr std::int64_t kHitLevel = 1'680;
 // energy isn't, and a bigger round is always the louder.
 constexpr std::int64_t kCrest = kUnity * 5 / 2;
 // How far either side of a peak it's turned down (1 ms).
-constexpr std::size_t kEaseReach = kSampleRate / 1000;
+constexpr int kEaseReach = kSampleRate / 1000;
 // Each part's level before the surface's dB (any will do: the whole is brought to its level after).
 constexpr std::int64_t kPart = 4'096;
 // Each struck mode's, before its part is levelled.
@@ -145,37 +145,6 @@ constexpr std::int64_t kTraceHighMhz = 4'400'000;
 constexpr std::int32_t kTraceUs = 32'000;
 constexpr std::int32_t kTraceCdb = -900;
 
-using Samples = std::vector<std::int64_t>;
-
-std::int64_t samples_of(std::int64_t us) noexcept {
-    return us * kSampleRate / 1'000'000;
-}
-// How long for, in samples, Q8 (decay_of's).
-std::int64_t tau_q8(std::int64_t us) noexcept {
-    return us * kSampleRate * 256 / 1'000'000;
-}
-// A number squared, and a number's smooth step (0 to 1, Q16).
-std::int64_t squared(std::int64_t x) noexcept {
-    return (x * x) >> 16;
-}
-std::int64_t smooth(std::int64_t w) noexcept {
-    return (squared(w) * (3 * kUnity - 2 * w)) >> 16;
-}
-Svf cut_at(std::int64_t mhz) noexcept {
-    Svf f;
-    f.set_cutoff(static_cast<std::int32_t>(mhz));
-    return f;
-}
-
-// x's last `tail` samples down to nothing, a smooth step.
-void fade_out(Samples& x, std::size_t tail) noexcept {
-    for (std::size_t i = 0; i < tail; ++i) {
-        std::int64_t& v = x[x.size() - 1 - i];
-        v = (v * smooth(static_cast<std::int64_t>(i) * kUnity / static_cast<std::int64_t>(tail))) >>
-            16;
-    }
-}
-
 // `part` (which may end sooner, faded out) into `out` at `gain` (Q16) of a full part, by energy.
 void add_at(Samples& out, Samples& part, std::int64_t gain) {
     if (part.size() < out.size()) {
@@ -188,36 +157,6 @@ void add_at(Samples& out, Samples& part, std::int64_t gain) {
 }
 void add(Samples& out, Samples& part, std::int32_t cdb) {
     add_at(out, part, gain_of_cdb(std::clamp(cdb, -6000, 2400)));
-}
-
-// x's peaks eased down under `most`: as they are up to half of it, then closing on it. The sound is
-// turned down round each, for kEaseReach either side, and its wave never bent: bending it put a
-// tick's highs in (decided 47).
-void ease(Samples& x, std::int64_t most) {
-    const std::int64_t knee = std::max<std::int64_t>(1, most / 2);
-    const std::size_t n = x.size();
-    // The least gain any sample within reach needs, least[i + kEaseReach] for x[i] on (Q16); then
-    // each sample's is the mean of those within reach of it, so never more than its own needs.
-    std::vector<std::int64_t> least(n + kEaseReach, kUnity);
-    for (std::size_t i = 0; i < n; ++i) {
-        const std::int64_t a = x[i] < 0 ? -x[i] : x[i];
-        if (a > knee) {
-            const std::int64_t over = a - knee;
-            const std::int64_t need = (knee + over * knee / (over + knee)) * kUnity / a;
-            for (std::size_t k = i; k <= i + kEaseReach && k < least.size(); ++k) {
-                least[k] = std::min(least[k], need);
-            }
-        }
-    }
-    std::int64_t sum = 0;
-    for (std::size_t k = 0; k < kEaseReach; ++k) {
-        sum += least[k];
-    }
-    for (std::size_t i = 0; i < n; ++i) {
-        sum += least[i + kEaseReach];
-        x[i] = (x[i] * (sum / static_cast<std::int64_t>(kEaseReach + 1))) >> 16;
-        sum -= least[i];
-    }
 }
 
 // Struck modes, each a pitch that rises from nothing and dies away: y = 2 r cos(w) y' - r^2 y'', at
@@ -626,7 +565,7 @@ std::vector<std::int16_t> hit_of(Calibre c, HitSurface surface, int variant,
     const std::int64_t loud = (((kHitLevel * level) >> 16) * gain_of_cdb(own.cdb)) >> 16;
     const auto to_level = [&]() {
         normalise(out, loud);
-        ease(out, (loud * kCrest) >> 16);
+        ease(out, (loud * kCrest) >> 16, kEaseReach);
     };
     to_level();
     rise(out, 0, rise_samples(blow) * 3 / 2);

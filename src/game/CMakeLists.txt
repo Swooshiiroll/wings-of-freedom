@@ -3,6 +3,7 @@ add_executable(wof
   audio.cpp
   bindings.cpp
   gamepad.cpp
+  bomb_flight.cpp
   bomb_sprites.cpp
   dashboard_view.cpp
   effects.cpp
@@ -11,6 +12,8 @@ add_executable(wof
   ground_view.cpp
   gun_sheet.cpp
   gun_sounds.cpp
+  blast_sheet.cpp
+  blast_sounds.cpp
   hit_sheet.cpp
   hit_sounds.cpp
   front_view.cpp

@@ -109,6 +109,15 @@ struct SoundParams {
     // Planes struck by others heard at once (#408, decided 20): the nearest, this many (up to
     // core/hit_listen.hpp's kMaxOtherHits), with the hits on you and yours on others on top.
     int hit_voices = 6;
+    // Bombs (#409, design/sound_blasts.md, Bombs): how loud every blast is (1: a 500 lb bomb 1,000
+    // ft below you about as loud as eight Brownings of yours in ARCADE), and the rush of one
+    // falling (1: a 500 lb bomb at 375 mph right beside you as loud as they are); each by distance
+    // alone after, yours too. And how many are heard at once: the loudest blasts, up to
+    // core/blast_listen.hpp's kMaxBlastVoices, and the nearest falling, up to its kMaxRushVoices.
+    float blasts = 1.0f;
+    float whistles = 1.0f;
+    int blast_voices = 12;
+    int whistle_voices = 6;
     // The music's own voices on top, which effects never take (owner, 2026-12-19); past them the
     // music drops its own quietest note.
     int music_voices = 8;

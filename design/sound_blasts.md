@@ -1,8 +1,9 @@
 # Sound S2.3 and S2.4a: bombs, crashes, flak, dying engines and wounds (#409, #410)
 
-> **Status: confirmed by the owner (2026-12-23), not built yet.** The owner asked for "an engine
-> dying sound, crashing, bomb explosions, as well as sounds muffling when the pilot is hit", and
-> answered four rounds of questions (Decided, at the end). It ships in **v0.1.2**.
+> **Status: confirmed by the owner (2026-12-23). Steps 0 and 1 are built and wait for the owner's
+> ear; the rest isn't built yet.** The owner asked for "an engine dying sound, crashing, bomb
+> explosions, as well as sounds muffling when the pilot is hit", and answered four rounds of
+> questions (Decided, at the end). It ships in **v0.1.2**.
 > The audio engine is `design/sound.md`, the guns and hits `design/sound_guns.md`, the engines
 > `design/sound_engine_model.md`. Numbers marked **(start)** are tuning values the owner judges by
 > ear; *est.* is not yet sourced.
@@ -229,6 +230,158 @@ them.
 
 **Left for later:** wind rising with speed and the biplanes' wires, the SOS call, the low-fuel alarm
 and the stall buffet (the rest of #410); burning wrecks; menus (#212).
+
+### Step 1 as built
+
+Bombs, their rush, the delay and the final limiter (#409). The levels and timings below are
+**(start)** values for the owner's ear.
+
+- **The blast** (`core/blast_model.*`): eight tables of charges (1.4, 10.7, 26, 45.5, 110, 240, 530
+  and 1,000 kg of TNT), four different blasts of each: a plain one, a duller and heavier, a sharper
+  and shorter, a longer and rolling. A bomb plays the table nearest its charge, read a little faster
+  or slower and a little louder or softer to its own size.
+  - **Its layers,** all of them noise: the crack (from 700 Hz up, gone in tens of milliseconds); the
+    whump (one push of pressure at the blast's pitch, its body, the roar round it and rough air over
+    it); the tail (a rumble that comes back off the ground in uneven lumps, and earth and stones
+    falling back).
+  - **By size:** 0.72 s long for 1.4 kg to 5.6 s for 1,000 kg (0.1 s, and 0.55 s x the cube root of
+    the kilos); its pitch 160 Hz at 0.9 kg to 45 Hz at 1,000 kg, about 67 Hz for a 500 lb bomb.
+  - **Tables at 24 kHz:** nothing in a blast is over 12 kHz, and it halves the memory.
+- **The loudness spread is wider than the example above.** By the decided rule, the 1,800 kg bomb is
+  about 15 dB over the 10 kg, not 11: the 10 kg SC 10 holds only 0.9 kg of explosive, and the
+  1,800 kg about a tonne (The bombs' charges), a ratio of about 1,100, not 180.
+- **The rush** (`assets/sound/bomb-rush.txt`, `core/blast_listen`): three bands of rough,
+  fluttering noise, no pitched wave in it. Its loudness goes with the airspeed to the power 2.5, its
+  pitch with the power 0.7, and falls with the bomb's weight to the power 0.2. A bomb's airspeed is
+  a real one's from that height, as the game's fall is squeezed with its heights.
+  - **It's short,** as the falls are: 0.7 s from 1,000 ft, 1.5 s from 5,000 ft.
+  - It's one 10 s sound, each bomb starting at its own place in it. Made live for each bomb, as an
+    engine's recipe is, it cost ten times as much.
+- **The delay** (`core/blast_listen`): counted in the game's ticks, so a paused or held battle holds
+  a blast on its way, and it comes when the battle goes on.
+  - **Sound Mode switched:** the blasts on their way still come one by one in their own time. Only
+    those that burst after the switch follow the new mode.
+  - **A new battle, the title or the hangar** forgets those on their way.
+  - **Outflown,** or with its sound faded to nothing before it gets to you, a blast isn't heard.
+- **Which are heard:** the loudest 12. One more takes the place of the one that has died away the
+  furthest, if it's louder.
+- **The air** takes a far blast's crack off: a low-pass at 3,500 Hz at `sound.falloff_u`, an octave
+  lower for each doubling of the distance (*est.*), and your canopy's on top in SIMULATION.
+- **The final limiter** (`core/mixer`, `FinalLimiter`): both sides under one gain, a ceiling of
+  -0.3 dBFS, 1 ms of look-ahead (all the lateness it adds) and a 120 ms release, so it doesn't
+  follow a big bomb's 45 Hz. Under the ceiling every sample comes out as it went in, 1 ms later.
+  Flying alone it never has to act: the loudest mix measured, six 3,968 lb bombs from 250 ft under
+  your held guns in ARCADE, peaks at -2.4 dBFS. With eight planes bombing there at once it takes up to 1.5 dB off (1,000 lb bombs) or
+  4.7 dB (3,968 lb) in ARCADE, and nothing in SIMULATION.
+- **Cost:** 0.9% of a core with 12 blasts, 6 rushes and the limiter all working (0.53%, 0.26% and
+  0.03%). 4.3 MB of blasts, built in about 80 ms on worker threads, and 1 MB for the rush.
+- **Tuning** (format 65): `sound.blasts` and `sound.whistles` (loudness), `sound.blast_voices` 12,
+  `sound.whistle_voices` 6.
+- **Start level:** a 500 lb bomb 1,000 ft below you is 0.8 dB under your eight Brownings in ARCADE
+  (its loudest 125 ms against their RMS).
+- **To listen:** the sound board's BOMBS rows (`design/sound.md`, The sound board), and
+  `--sound-sheet`'s `blast-`, `rush-`, `bombs-` and `bomb-near-you` WAVs.
+
+## The bombs' charges
+
+What each weight the roster drops really holds, as kilograms of TNT (step 0). The `Blast` event
+carries only a radius, which tells the weight and not the bomb. So **a weight two nations share
+takes the mean of theirs**; as only the charge's cube root is heard, that is within a few tenths of
+a dB of either. A weight not listed takes the nearest one's share of explosive.
+
+TNT, amatol and picric acid count as they weigh; RDX with aluminium and wax x 1.3 (*est.*).
+
+| Game | Real bomb | Its explosive | TNT |
+|---|---|---|---|
+| 20 lb | UK 20 lb F; US M41 | 3 to 3.3 lb of TNT [B, U] | 1.4 kg |
+| 22 lb | German SC 10 | 0.9 kg of TNT in 10 kg [G] | 0.9 kg |
+| 24.2 lb | German 11 kg incendiary | A burster only | 1.0 kg *est.* |
+| 26.5 lb | Swedish 12 kg | Not found | 1.8 kg *est.* |
+| 30 lb | US M5 | 4.5 lb of TNT [U] | 2.0 kg |
+| 55.1 lb | Japanese 25 kg | Between the 15 kg's 9.56 lb and the 30 kg's [J] | 8.8 kg *est.* |
+| 66, 66.1 lb | Japanese Type 99 30 kg | 11.7 kg of TNT and RDX [J] | 13 kg |
+| 100 lb | US AN-M30 | 53 lb of amatol, or 57 of TNT [U] | 25 kg |
+| 110.2 lb | German SC 50; Japanese Type 94 50 kg | 21 to 25 kg; 20 kg of picric acid [G, J] | 23 kg |
+| 122 lb | US 120 lb class | As the Navy's 116 lb: 56% [U] | 29 kg *est.* |
+| 132.3 lb | Japanese Type 97 No. 6 | 23 kg; the Model 2, 29 kg [J] | 25 kg |
+| 220.5 lb | Japanese Type 94 100 kg | 44.4 kg of picric acid [J] | 45 kg |
+| 250 lb | US AN-M57; UK 250 lb GP and MC | 124 to 129 lb; 68 lb, and about half [U, B] | 46 kg |
+| 500 lb | US AN-M64; UK 500 lb MC and GP | 265 to 280 lb; 210 lb and 144 lb [U, B] | 110 kg |
+| 551 lb | German SC 250; Japanese Type 92, Type 98 No. 25 | 130 kg; 104.5 kg, 96 kg [G, J] | 118 kg |
+| 1,000 lb | US AN-M65; UK 1,000 lb MC | 537 to 566 lb; 475 lb [U, B] | 235 kg |
+| 1,102 lb | German SC 500 | 220 kg [G] | 220 kg |
+| 1,600 lb | US AN-Mk 1, armour-piercing | 215 lb of Explosive D [U] | 97 kg |
+| 2,000 lb | US AN-M66 | 1,014 to 1,117 lb [U] | 485 kg |
+| 2,205 lb | German SC 1000 | 530 to 620 kg [G] | 590 kg |
+| 3,527 lb | German PC 1600, armour-piercing | 230 kg of RDX, aluminium and wax [G] | 300 kg |
+| 3,968 lb | German SC 1800 | No weight given; taken as the SC 1000's share | 1,000 kg *est.* |
+
+**The two armour-piercing bombs hold little:** thick steel, meant for ships. So by its real charge
+the 1,600 lb sounds smaller than a 500 lb bomb, and the 1,600 kg smaller than the 1,000 kg.
+
+**Sources:**
+- **[G]** [TM 9-1985-2, German Explosive Ordnance, 1953](https://archive.org/details/TM919852GermanExplosiveOrdnance1953).
+- **[B]** [OP 1665, British Explosive Ordnance](https://archive.org/details/OP1665BritishExplosiveOrdnance).
+- **[U]** [TM 9-1904, Ammunition Inspection Guide, 1944](https://archive.org/details/tm-9-1904-ammunition-inspection-guide-1944);
+  [OP 1664, US Explosive Ordnance, 1947](https://archive.org/details/us-explosive-ordnance-navord-op-1664-1947).
+- **[J]** The Japanese pages of TM 9-1985-4 as [bulletpicker.com](https://www.bulletpicker.com/)
+  has them; Wikipedia's [list of Japanese navy bombs](https://en.wikipedia.org/wiki/List_of_Japanese_World_War_II_navy_bombs).
+
+## The flak shells
+
+For step 3 (step 0's figures; nothing is built from them yet). Rates are the game's
+(`core/flak.cpp`).
+
+| Gun | Shell | Explosive | Fuze | Rate |
+|---|---|---|---|---|
+| US 3-inch M3 | 12.8 lb *est.* | 0.86 lb (0.39 kg) of TNT, the M42 [U] | Time | 25 |
+| German 8.8 cm Flak 18 | 20.35 lb (9.2 kg) | 1.9 lb (0.86 kg) of amatol, the L/4.5 [1] | Time, or contact | 18 |
+| UK 3-inch 20 cwt | 16 lb (7.3 kg) [2] | About 0.5 kg of amatol *est.* | Time [2] | 17 |
+| Japanese 75 mm Type 88 | 14.37 lb (6.5 kg) | 0.85 lb (0.385 kg) of TNT, the Type 90 [3] | Time | 18 |
+| US 37 mm M1 | 1.34 lb (0.61 kg) | 0.10 lb (45 g) of tetryl, the M54 [U] | Contact, and destroys itself | 90 |
+| German 2 cm Flak 30 | 115 to 120 g [4] | 4 to 7 g with tracer, about 20 g without: sources differ | Contact | 120 |
+| UK 2-pdr pom-pom | 2 lb (0.91 kg) | 0.16 lb (71 g) [5] | Contact | 96 |
+| Japanese 20 mm Type 98 | 4.54 oz (129 g) | RDX, no weight given [3]; about 5 g *est.* | Contact | 120 |
+| .50 cal, MG 34, Vickers .303, 13 mm Type 93 | Bullets | None | None | 500, 900, 475, 450 |
+
+- **Heavy shells are small beside bombs:** 0.39 to 0.86 kg, about an SC 10's charge. A flak burst is
+  a hard bang with a short whump, 0.5 to 0.6 s long by the bombs' rule.
+- **Sources:** [U] and TM 9-1985 as above; [1] [the 8.8 cm shells' figures](https://ww2data.blogspot.com/2017/06/german-projectiles-88mm-projectiles.html);
+  [2] [QF 3-inch 20 cwt](https://en.wikipedia.org/wiki/QF_3-inch_20_cwt);
+  [3] TM 9-1985-5, Japanese Explosive Ordnance, 1953 (archive.org);
+  [4] [2 cm KwK 30](https://en.wikipedia.org/wiki/2_cm_KwK_30), the Flak 30's own ammunition;
+  [5] [the 2-pounder Mark VIII](http://www.navweaps.com/Weapons/WNBR_2pounder_m8.php).
+
+## Recordings
+
+28 free recordings (all CC0), to measure against only: never in the repo, never sampled. They're in
+`WingsOfFreedom-references/sound/blasts/`, outside the repo, with where each came from in its
+`SOURCES.txt`. Most are film sound effects of their time, their level squeezed, with little under
+60 Hz, and their sizes and distances known only by name.
+
+**Not found free:** a propeller turning on a dead engine, a bomb falling past the microphone, and a
+blast of known charge at a known distance. Step 4 will have to make the
+first by its figures.
+
+How the 500 lb blast compares (each a sound's share of its energy by band, dB):
+
+| | 20-60 Hz | 60-120 | 120-250 | 250-500 | 500-1k | 1-2k | 2-4k | 4-8k |
+|---|---|---|---|---|---|---|---|---|
+| Ours, 60 to 400 ms in | -14 | -6 | -4 | -8 | -12 | -13 | -18 | -28 |
+| Recorded "heavy sharp" | -21 | -6 | -5 | -6 | -10 | -12 | -16 | -29 |
+| Recorded "heavy, 2 takes" | -17 | -8 | -4 | -6 | -10 | -15 | -22 | -37 |
+
+- **Length:** ours falls 20 dB in 0.7 to 1.2 s by variant, the 1,000 kg in 1.5 to 3; the recordings
+  in 0.8 to 4.6 s, the longer ones with an echoing place round them.
+- **No note is held:** through the tail no line stands more than 4.5 dB over those round it in any
+  of ours; 2.5 to 4.9 in the recordings.
+- **What's ours alone:** more under 60 Hz than the recordings have, and a brighter first 60 ms on
+  the sharp variant.
+- **Near against far:** from 5,000 ft the game's air takes ours down about 10 dB more from 1 to
+  2 kHz than from 1,000 ft, and 20 dB more from 2 to 4 kHz. The recording called "small, muffled"
+  starts with that same shape; the one called "medium distant" hardly differs from the near ones.
+- **The first try was too dull,** 4 to 13 dB darker than any recorded from 1 to 4 kHz past its first
+  instant. The rough air over the whump and the tail is there for that.
 
 ## Acceptance
 

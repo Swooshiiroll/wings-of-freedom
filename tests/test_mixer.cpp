@@ -869,6 +869,7 @@ TEST_CASE("Thinning waiting commands drops plays and stale settings, never a sta
         cmd(Kind::Play),               // dropped
         cmd(Kind::StartHits, 3),       // kept: a hit stream
         cmd(Kind::Hits, 3),            // dropped: hits that late
+        cmd(Kind::StartBlast, 4),      // kept: a bomb's blast, its handle taken
         cmd(Kind::Mute, 0, 0),         // kept
         cmd(Kind::Pause, 0, 1),        // kept
         cmd(Kind::Background, 0, 1),   // kept
@@ -883,7 +884,8 @@ TEST_CASE("Thinning waiting commands drops plays and stale settings, never a sta
         {Kind::Stop, 1, 0},         {Kind::Start, 1, 0},   {Kind::Set, 1, 40},
         {Kind::Bank, 0, 0},         {Kind::Set, 2, 50},    {Kind::Volumes, 0, 60},
         {Kind::TypeVolumes, 0, 80}, {Kind::StopAll, 0, 0}, {Kind::StartHits, 3, 0},
-        {Kind::Mute, 0, 0},         {Kind::Pause, 0, 1},   {Kind::Background, 0, 1},
+        {Kind::StartBlast, 4, 0},   {Kind::Mute, 0, 0},    {Kind::Pause, 0, 1},
+        {Kind::Background, 0, 1},
     };
     REQUIRE(waiting.size() == want.size());
     for (std::size_t i = 0; i < want.size(); ++i) {
@@ -1478,4 +1480,155 @@ TEST_CASE("Your engine, guns and hits are all kept, and a hit stream follows the
     mix(quiet, 1024);
     const std::vector<std::int16_t> out = mix(quiet, 1024);
     CHECK(std::all_of(out.begin(), out.end(), [](std::int16_t v) { return v == 0; }));
+}
+
+// ---- The final limiter (#409, design/sound_blasts.md, The mix) ----
+
+namespace {
+
+// Noise as a constant sound, at `peak` of full scale.
+std::vector<std::int16_t> noise(int length, int peak, std::uint32_t seed) {
+    std::vector<std::int16_t> s;
+    std::uint32_t x = seed;
+    for (int i = 0; i < length; ++i) {
+        x ^= x << 13u;
+        x ^= x >> 17u;
+        x ^= x << 5u;
+        s.push_back(static_cast<std::int16_t>(static_cast<int>(x % 65536u) * peak / 32768 - peak));
+    }
+    return s;
+}
+
+} // namespace
+
+TEST_CASE("The final limiter leaves a mix under its ceiling sample for sample unchanged, 1 ms "
+          "later") {
+    const std::vector<std::int16_t> a = noise(48'000, 15'000, 1);
+    const std::vector<std::int16_t> b = noise(48'000, 15'000, 2);
+    Mixer plain(8, 2);
+    Mixer played(8, 2);
+    for (Mixer* m : {&plain, &played}) {
+        (void)m->play(a.data(), static_cast<int>(a.size()), at(1.0f, -0.4f));
+        (void)m->play(b.data(), static_cast<int>(b.size()), at(0.9f, 0.7f), kMusic);
+    }
+    constexpr int kFrames = 40'000;
+    const std::vector<std::int16_t> want = mix(plain, kFrames);
+    std::vector<std::int16_t> got(static_cast<std::size_t>(kFrames) * 2);
+    // (in blocks of any size, as a device asks)
+    for (int done = 0, n = 1; done < kFrames; done += n, n = n * 7 % 997 + 1) {
+        n = std::min(n, kFrames - done);
+        played.play_out(got.data() + 2 * done, n);
+    }
+    for (int i = 0; i < 2 * kFinalLook; ++i) {
+        REQUIRE(got[static_cast<std::size_t>(i)] == 0);
+    }
+    const auto look = static_cast<std::ptrdiff_t>(2 * kFinalLook);
+    CHECK(std::equal(got.begin() + look, got.end(), want.begin()));
+    CHECK(played.limiter().limited() == 0);
+    CHECK(played.limiter().gain_q24() == 1 << 24);
+    CHECK(kFinalLook * 1000 / kSampleRate == 1); // all the lateness it adds, ms
+}
+
+TEST_CASE(
+    "The final limiter holds any mix under its ceiling, both sides by one gain, and is out of "
+    "the way again soon after") {
+    FinalLimiter l;
+    std::vector<std::array<std::int32_t, 2>> in;
+    const auto frame = [&](std::int32_t left, std::int32_t right) { in.push_back({left, right}); };
+    std::uint32_t x = 7;
+    const auto random = [&x](int most) {
+        x ^= x << 13u;
+        x ^= x >> 17u;
+        x ^= x << 5u;
+        return static_cast<std::int32_t>(x % static_cast<std::uint32_t>(2 * most)) - most;
+    };
+    for (int i = 0; i < 5000; ++i) {
+        frame(random(20'000), random(20'000));
+    }
+    const std::size_t loud = in.size();
+    for (int i = 0; i < 20'000; ++i) { // twelve blasts at once: three times full scale
+        frame(random(100'000), random(30'000));
+    }
+    frame(2'000'000'000, -2'000'000'000); // and one far past anything a mix makes
+    const std::size_t quiet = in.size();
+    for (int i = 0; i < 48'000; ++i) {
+        frame(random(20'000), random(20'000));
+    }
+    std::vector<std::array<std::int32_t, 2>> out;
+    std::int32_t last_gain = l.gain_q24();
+    std::int32_t biggest_up = 0;
+    for (const auto& f : in) {
+        std::int32_t a = f[0];
+        std::int32_t b = f[1];
+        l.next(a, b);
+        out.push_back({a, b});
+        biggest_up = std::max(biggest_up, l.gain_q24() - last_gain);
+        last_gain = l.gain_q24();
+        REQUIRE(std::abs(a) <= kFinalCeiling);
+        REQUIRE(std::abs(b) <= kFinalCeiling);
+    }
+    // Before the loud part, and a second after it: exactly as it went in.
+    const auto same = [&](std::size_t from, std::size_t to) {
+        for (std::size_t i = from; i < to; ++i) {
+            if (out[i + kFinalLook] != in[i]) {
+                return false;
+            }
+        }
+        return true;
+    };
+    CHECK(same(0, loud - kFinalLook));
+    CHECK_FALSE(same(loud, loud + 1000));
+    CHECK(l.gain_q24() == 1 << 24);
+    CHECK(same(quiet + 46'000, in.size() - kFinalLook));
+    CHECK(l.limited() > 20'000);
+    CHECK(l.lowest_q24() < (1 << 24) / 3);
+    // It lets go slowly: no more than a thousandth of its way a frame.
+    CHECK(biggest_up < (1 << 24) / 1000);
+    // One gain for both sides: nothing moves across.
+    for (std::size_t i = loud + 1000; i < loud + 2000; ++i) {
+        const auto& f = in[i];
+        const auto& g = out[i + kFinalLook];
+        if (std::abs(f[0]) > 10'000 && std::abs(f[1]) > 10'000) {
+            const double left_gain = static_cast<double>(g[0]) / f[0];
+            const double right_gain = static_cast<double>(g[1]) / f[1];
+            REQUIRE(left_gain == doctest::Approx(right_gain).epsilon(0.002));
+        }
+    }
+}
+
+TEST_CASE("Its gain doesn't follow a big bomb's 45 Hz: held steady through each cycle") {
+    FinalLimiter l;
+    // A 45 Hz sine half as loud again as the ceiling, for a second.
+    std::int32_t least = 1 << 24;
+    std::int32_t most = 0;
+    for (int i = 0; i < kSampleRate; ++i) {
+        const auto v = static_cast<std::int32_t>(
+            std::lround(47'000.0 * std::sin(2.0 * 3.14159265358979 * 45.0 * i / kSampleRate)));
+        std::int32_t a = v;
+        std::int32_t b = v;
+        l.next(a, b);
+        if (i > kSampleRate / 2) {
+            least = std::min(least, l.gain_q24());
+            most = std::max(most, l.gain_q24());
+        }
+    }
+    CHECK(20.0 * std::log10(static_cast<double>(most) / least) < 0.4); // dB
+}
+
+TEST_CASE("A one-shot can start part of the way in, held within its samples") {
+    std::vector<std::int16_t> steps;
+    for (int i = 0; i < 1000; ++i) {
+        steps.push_back(static_cast<std::int16_t>(i * 10));
+    }
+    const auto first = [&](std::int32_t from) {
+        Mixer m(4, 1);
+        PlayOptions how;
+        how.from = from;
+        (void)m.play(steps.data(), static_cast<int>(steps.size()), at(1.0f, -1.0f), how);
+        return left(mix(m, 1), 0);
+    };
+    CHECK(first(0) == 0);
+    CHECK(first(500) == doctest::Approx(5000).epsilon(0.001));
+    CHECK(first(-5) == 0);
+    CHECK(first(100'000) == doctest::Approx(9990).epsilon(0.001));
 }

@@ -73,6 +73,20 @@ them under its version (see CLAUDE.md, "Releasing").
   the `hit_voices` 6 nearest). The sound board has a HITS row for each calibre, and `--sound-sheet`
   renders them. Nothing in the simulation or the messages changes. Tuning format 64. Near misses come
   next.
+- **Sound S2.3, step 1: bombs** (#409, design/sound_blasts.md). Every bomb is heard falling and
+  bursting, yours too. Each of the roster's 23 weights has its real charge, researched with sources
+  (`bomb_charge_g`), and a blast built from it, integer-only (`core/blast_model`: 8 sizes, 4
+  different blasts of each, noise in layers, no note held, checked against free recordings kept
+  outside the repo). `core/blast_listen` plans them from the `Blast` events and the falling bombs:
+  by distance and height alone, the far ones' crack taken off by the air. In ARCADE a blast comes
+  with its flash; in SIMULATION its sound takes its time to reach you, and waits while the battle is
+  held. The rush of a falling bomb (`bomb-rush`) rises with its speed, with pan and Doppler.
+  **A final limiter** on what the device is fed (`FinalLimiter`, `core/mixer`): a crowded moment
+  that would pass full scale is turned down instead of crackling; under its ceiling every sample is
+  as it was, 1 ms later. **Options > Audio:** the Explosions volume is live. The sound board has a
+  BOMBS row for each weight, and `--sound-sheet` renders them. `draft-explosion` is gone. Nothing in
+  the simulation, the saves or the messages changes. Tuning format 65 (`sound.blasts`, `whistles`,
+  `blast_voices`, `whistle_voices`). Crashes and flak come next.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

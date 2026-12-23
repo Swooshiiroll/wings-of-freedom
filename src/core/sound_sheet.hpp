@@ -110,6 +110,15 @@ struct Ringing {
 // is a cartoon's clang. 0 when it's silent.
 [[nodiscard]] double lines_share(const std::vector<std::int16_t>& samples, double from_s);
 
+// Whether a sound holds a note as it dies away (#409; design/sound_blasts.md, Recordings), dB: its
+// 4,096-sample frames from `from_s` on, each counted alike until one is 50 dB under the first, and
+// how far their mean's strongest line, 80 Hz to 5 kHz, stands over the middle one of the third
+// octave either side: 2.5 to 5 for recorded explosions, 7 for as short a burst of noise as a small
+// bomb's, 15 and more once a note is held under one. (lines_share, over one frame above 300 Hz,
+// can't tell: a real explosion's five strongest lines hold 0.43 to 0.67 there, being so low.) 0
+// when it's silent.
+[[nodiscard]] double held_note_db(const std::vector<std::int16_t>& samples, double from_s);
+
 // The furthest apart two samples running are from the `from`th on, as a share of the whole sound's
 // peak: near 1 and over it's heard as a tick, and less does it where the sound has died away (#408,
 // decided 47). 0 when it's silent.

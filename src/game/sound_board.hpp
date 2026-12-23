@@ -18,6 +18,8 @@
 #include "core/settings.hpp"
 #include "core/sound_space.hpp"
 #include "game/audio.hpp"
+#include "game/blast_sounds.hpp"
+#include "game/bomb_flight.hpp"
 
 namespace wof {
 struct Rules;
@@ -63,10 +65,17 @@ namespace wof::game {
 // fabric, an engine, armour, wood), and holding G lands that calibre's usual gun on you at its
 // rate, every round, at hits_on_you of the mode's level (C). F flies a plane past you being hit so,
 // as others' hits are heard (core/hit_listen.hpp, outside_hits_heard; in SIMULATION through a
-// closed canopy). The waveform is one hit's, its first variant. It follows the Master, Effects and
-// Music volumes, the type volumes (#407: a sound plays at its recipe's type's, as in the game; the
-// panel says which) and Quiet in Background (main.cpp sends them to the audio every frame they
-// change, board open or not), and plays even with Mute on
+// closed canopy). The waveform is one hit's, its first variant.
+// Its BOMBS rows (#409 step 1, design/sound_blasts.md), each weight the roster drops after the
+// hits: Enter drops one from your plane, flying level at the height Q and E pick, and holding G a
+// stick, one every weapon.bomb_interval_s; the last pick is a stick from 1,000 ft with your eight
+// Brownings firing over it. F has another plane's fall past you and burst close by. All of it is
+// the game's own (game/blast_sounds, on a little flight of the board's, game/bomb_flight): the
+// rush, the blast's loudness by its distance, and in SIMULATION (C) how late it comes. The waveform
+// is one blast's, its plain variant. It follows the Master, Effects and Music volumes, the type
+// volumes (#407: a sound plays at its recipe's type's, as in the game; the panel says which) and
+// Quiet in Background (main.cpp sends them to the audio every frame they change, board open or
+// not), and plays even with Mute on
 // ("MUTED IN GAME" shows). `rules` are the game's (the tuning's), for a plane's flight.
 //
 // `audio` is null in a shot (--sound-board --shot): it only draws.
@@ -81,7 +90,8 @@ class SoundBoard {
     // or the plane and step don't use it.
     // A gun type's id (browning-303) picks its GUNS row, and ID[:STEP] (or ID:gunner) plays it as
     // that plane's fit; hit-CALIBRE (hit-cannon20) its HITS row, on a surface (metal, fabric,
-    // engine, armour or wood).
+    // engine, armour or wood); bomb-WEIGHTlb (bomb-500lb) its BOMBS row, from a height (1000ft,
+    // 2000ft, 5000ft, 10000ft, 500ft) or with your guns firing (guns).
     bool preselect(const SoundLibrary& library, std::string_view name, std::string_view as);
     // --board-mode arcade|simulation (#407): the preview's Sound Mode, heard as a plane.
     void preview_mode(HearMode mode) noexcept { mode_ = mode; }
@@ -160,7 +170,19 @@ class SoundBoard {
                 bool trigger);
     void stop_hits(Audio* audio);
 
-    int row_ = 0;            // the picked row: the sounds, the tunes, the guns, then the hits
+    // The BOMBS rows (#409 step 1): the weight picked, if one is, and whether your guns fire over
+    // its stick.
+    [[nodiscard]] std::optional<float> picked_bomb(const SoundLibrary& library) const noexcept;
+    [[nodiscard]] bool bomb_guns(const SoundLibrary& library) const noexcept;
+    // A flight of its own at the height picked, or low, one falling past you.
+    void start_bombs(Audio* audio, const SoundLibrary& library, const Rules& rules, bool past);
+    // Each frame: the flight's ticks by the board's clock, holding G a bomb every interval.
+    void drop_bombs(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p,
+                    const Rules& rules, bool trigger);
+    void stop_bombs(Audio* audio);
+
+    // The picked row: the sounds, the tunes, the guns, the hits, then the bombs.
+    int row_ = 0;
     std::string row_name_;   // its name, kept as the list changes
     std::uint64_t seen_ = 0; // the library's version last looked at
     // A loop playing when the library changed: started again once the audio has that library.
@@ -212,6 +234,15 @@ class SoundBoard {
     double struck_s_ = 0.0;
     int last_variant_ = -1;
     bool hits_refused_ = false;
+
+    // The BOMBS rows' flight, while anything of it is heard, and its sounds.
+    std::optional<BombFlight> flight_;
+    BlastSounds bomb_sounds_{false};
+    double flown_s_ = 0.0;
+    int flown_ticks_ = 0;
+    int next_bomb_ = 0; // ticks until the stick's next
+    int dropped_ = 0;
+    bool past_ = false; // one falling past you
 };
 
 // --ref-sheet DIR (design/sound.md, The sound board, its --ref-sheet item): every *.wav in `dir`

@@ -96,7 +96,7 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 64\n") != std::string::npos);
+    CHECK(text.find("format = 65\n") != std::string::npos);
     CHECK(text.find("calibre.rifle.damage = 3.5\n") != std::string::npos); // (#429)
     CHECK(text.find("price.priced_rifle_damage = 1\n") != std::string::npos);
     // Format 59 (#419): how fast engines turn, for the tachometer and the engines' sound.
@@ -143,6 +143,11 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("sound.your_hits = 1\n") != std::string::npos);
     CHECK(text.find("sound.other_hits = 0.7\n") != std::string::npos);
     CHECK(text.find("sound.hit_voices = 6\n") != std::string::npos);
+    // Format 65 (#409): bombs.
+    CHECK(text.find("sound.blasts = 1\n") != std::string::npos);
+    CHECK(text.find("sound.whistles = 1\n") != std::string::npos);
+    CHECK(text.find("sound.blast_voices = 12\n") != std::string::npos);
+    CHECK(text.find("sound.whistle_voices = 6\n") != std::string::npos);
     CHECK(text.find("sound.voice_cap = 48\n") != std::string::npos);
     CHECK(text.find("sound.music_voices = 8\n") != std::string::npos);
     CHECK(text.find("bots.sos_retry_s = 60\n") != std::string::npos);        // (#361 step 3B)

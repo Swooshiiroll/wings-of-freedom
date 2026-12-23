@@ -115,8 +115,9 @@
 //                     gunners); F flies it past you firing. Its HITS rows (#408), a calibre
 //                     each, land that calibre's usual gun on you while G is held, on what Q/E
 //                     pick: --board-sound hit-cannon20 --board-as fabric (metal, fabric, engine,
-//                     armour or wood). --board-fly S (with --shot) shows the picked sound S
-//                     seconds into its fly-by
+//                     armour or wood); or a bomb (#409), from a height or under your guns:
+//                     --board-sound bomb-500lb --board-as 5000ft (or guns). --board-fly S (with
+//                     --shot) shows the picked sound S seconds into its fly-by
 //     --sound-sheet DIR  developer tool: render every recipe in assets/sound/ (custom/sound/
 //                     overrides) into DIR as NAME.wav (48 kHz mono 16-bit; a loop its length's
 //                     preview) and NAME.png (waveform and spectrum), with numbers.txt (length,
@@ -237,6 +238,8 @@
 #include "game/asset_path.hpp"
 #include "game/audio.hpp"
 #include "game/bindings.hpp"
+#include "game/blast_sheet.hpp"
+#include "game/blast_sounds.hpp"
 #include "game/bomb_sprites.hpp"
 #include "game/dashboard_view.hpp"
 #include "game/effects.hpp"
@@ -1285,10 +1288,10 @@ int save_crash_sheet(const char* out_path) {
 // --sound-sheet: renders every recipe beside the game (assets/sound/, custom/sound/ taking a
 // name's place) into `dir`: NAME.wav, NAME.png (its waveform and spectrum) and numbers.txt, a line
 // for each (core/sound_sheet.hpp), then the engine model's renders (game/engine_sheet.hpp, #419),
-// the gun model's (game/gun_sheet.hpp, #408) and the hits' (game/hit_sheet.hpp). Plays nothing. A
-// recipe, engine spec or gun spec with mistakes is listed by line and left out. 0 if every recipe
-// and spec was good, the guns' and the hits' guards held and every file saved, as the process's
-// exit code.
+// the gun model's (game/gun_sheet.hpp, #408), the hits' (game/hit_sheet.hpp) and the bombs'
+// (game/blast_sheet.hpp, #409). Plays nothing. A recipe, engine spec or gun spec with mistakes is
+// listed by line and left out. 0 if every recipe and spec was good, the guns', the hits' and the
+// bombs' guards held and every file saved, as the process's exit code.
 int save_sound_sheet(const char* dir) {
     const char* base = SDL_GetBasePath();
     game::SoundLibrary library(base != nullptr ? base : "");
@@ -1354,6 +1357,10 @@ int save_sound_sheet(const char* dir) {
     }
     // The hit model's (#408 build plan D): every calibre on every surface, and hits in flight.
     if (game::save_hit_models(base != nullptr ? base : "", folder, numbers) != 0) {
+        result = 1;
+    }
+    // The bombs' (#409 step 1): every size near and far, and bombs in flight.
+    if (game::save_blast_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
     const std::string numbers_path = folder + "numbers.txt";
@@ -2995,6 +3002,9 @@ int main(int argc, char** argv) {
         // The hits in flight (#408 build plan D): taken each tick from the world's events, heard
         // each frame, on your plane, yours on others and others' on others.
         game::HitSounds hit_sounds;
+        // The bombs in flight (#409): the blasts taken each tick from the world's events, and the
+        // rush of the bombs falling, heard each frame.
+        game::BlastSounds blast_sounds;
         // The ticks the guns' rounds and the hits are counted on (core/gun_listen.hpp, GunClocks):
         // the world's, or in a joined game your plane's own, the newest snapshot's and the tick
         // shown.
@@ -7213,6 +7223,7 @@ int main(int argc, char** argv) {
                 engine_sounds.stop(sound_out);
                 gun_sounds.stop(sound_out);
                 hit_sounds.stop(sound_out);
+                blast_sounds.stop(sound_out);
                 hold_effects(false);
                 SDL_SetRenderTarget(renderer, screen.target);
                 if (at_front && opts.show_mp) {
@@ -7500,6 +7511,7 @@ int main(int argc, char** argv) {
                 // The tick's hits, for their sound (#408).
                 hit_sounds.collect(sound_out, world, tuning.rules, static_cast<int>(you),
                                    static_cast<int>(view_body()), gun_clocks());
+                blast_sounds.collect(sound_out, world, tuning.rules, gun_clocks());
                 own_blast_s = std::max(0.0f, own_blast_s - kTickSeconds);
                 for (const Event& ev : world.events) {
                     if (ev.kind == EventKind::BlastHitPlane && ev.who == static_cast<int>(you) &&
@@ -7756,6 +7768,9 @@ int main(int argc, char** argv) {
             // others' on others by where the view draws them.
             hit_sounds.update(sound_out, drawn, listener, tuning.sound, settings.sound_mode,
                               gun_clocks(), settings.guns_volume, engine_sounds.waiting());
+            // And the bombs (#409): the blasts whose sound has reached you, and those falling.
+            blast_sounds.update(sound_out, drawn, world, tuning.rules, listener, tuning.sound,
+                                settings.sound_mode, settings.explosions_volume);
             draw_scene(renderer, xf, world, shown, drawn, you, sprites, bomb_sprites, effects,
                        tuning, marker && !opening, scene_alpha);
             if (overlay) {

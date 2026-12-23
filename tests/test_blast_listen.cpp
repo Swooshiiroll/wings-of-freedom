@@ -1,0 +1,640 @@
+#include "core/blast_listen.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <set>
+#include <vector>
+
+#include "core/iso.hpp"
+#include "core/world.hpp"
+
+#include <doctest/doctest.h>
+
+using namespace wof;
+
+namespace {
+
+using K = BlastAction::Kind;
+
+// A battle as main.cpp has it: each tick the world's events collected, each frame a plan.
+struct Battle {
+    Rules rules;
+    World w;
+    SoundParams p;
+    BlastListen listen;
+    std::vector<BlastAction> out;
+    HearMode mode = HearMode::Arcade;
+    std::uint32_t tick = 100;
+    std::uint32_t newest = 0; // a joined game's: 0 for a game on this PC
+    bool allowed = true;
+    int room = 40;
+
+    explicit Battle(HearMode m = HearMode::Arcade, float height_u = 20.0f) : mode(m) {
+        Body b;
+        b.type = static_cast<std::uint8_t>(PlaneId::Hurricane1);
+        b.z = height_u;
+        b.speed_u_s = 200.0f;
+        w.bodies.push_back(b);
+    }
+    [[nodiscard]] Body& you() { return w.bodies[0]; }
+
+    void burst(float x, float y, float weight_lb = 500.0f) {
+        Event e;
+        e.kind = EventKind::Blast;
+        e.by = 0;
+        e.x = x;
+        e.y = y;
+        e.damage = blast_of(weight_lb, rules.weapon).radius_u;
+        w.events.push_back(e);
+    }
+    // A bomb of `owner`'s in the air.
+    Bomb& bomb(float x, float y, float z, float weight_lb = 500.0f, int owner = 0) {
+        Bomb m;
+        m.x = x;
+        m.y = y;
+        m.z = z;
+        m.owner = owner;
+        m.radius_u = blast_of(weight_lb, rules.weapon).radius_u;
+        m.born = tick;
+        w.bombs.push_back(m);
+        return w.bombs.back();
+    }
+    [[nodiscard]] GunClocks clocks() const {
+        return newest == 0 ? GunClocks::world(tick) : GunClocks::client(tick + 20, newest, tick);
+    }
+    // One tick with the events given since the last, which are then gone.
+    void step() {
+        ++tick;
+        w.tick = tick;
+        listen.collect(w, clocks(), rules.weapon.blast_radius_u);
+        w.events.clear();
+    }
+    const std::vector<BlastAction>& plan() {
+        out.clear();
+        const Body& b = w.bodies[0];
+        Listener l;
+        l.you = 0;
+        l.eye = 0;
+        l.xf = make_view(to_screen(b.x, b.y, b.z), b.z, 600.0f, 0.25f, 640, 360);
+        l.view_w = 640.0f;
+        l.mode = mode;
+        listen.plan(w.bodies, w.bombs, l, p,
+                    {rules.flight.gravity, rules.scale.u_per_mph, rules.weapon.blast_radius_u},
+                    allowed, room, out);
+        return out;
+    }
+    const std::vector<BlastAction>& frame() {
+        step();
+        return plan();
+    }
+    [[nodiscard]] int count(K kind) const {
+        return static_cast<int>(std::count_if(
+            out.begin(), out.end(), [&](const BlastAction& a) { return a.kind == kind; }));
+    }
+    [[nodiscard]] const BlastAction* first(K kind) const {
+        const auto it = std::find_if(out.begin(), out.end(),
+                                     [&](const BlastAction& a) { return a.kind == kind; });
+        return it != out.end() ? &*it : nullptr;
+    }
+    // Frames until a blast is heard, this one's counted; -1 if none is within `most`.
+    int frames_to_blast(int most) {
+        for (int i = 1; i <= most; ++i) {
+            frame();
+            if (count(K::Blast) > 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+};
+
+double db(float gain) {
+    return 20.0 * std::log10(static_cast<double>(gain));
+}
+
+} // namespace
+
+TEST_CASE("A blast is as loud as its distance says, yours too: the spec's table, in both Sound "
+          "Modes") {
+    struct Row {
+        float feet;
+        double arcade_db;
+        double sim_db;
+    };
+    for (const Row& r :
+         {Row{500.0f, -4.0, -10.0}, Row{1000.0f, -6.0, -12.0}, Row{2000.0f, -10.0, -16.0},
+          Row{5000.0f, -16.0, -22.0}, Row{10'000.0f, -21.0, -27.0}}) {
+        CAPTURE(r.feet);
+        for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
+            Battle b(mode, r.feet / 50.0f);
+            b.you().speed_u_s = 0.0f;
+            b.burst(0.0f, 0.0f);
+            REQUIRE(b.frames_to_blast(600) > 0);
+            const BlastAction* a = b.first(K::Blast);
+            const float own = blast_play(bomb_charge_g(500.0f)).gain * b.p.blasts;
+            const double heard = db(a->params.gain / own);
+            CHECK(std::abs(heard - (mode == HearMode::Arcade ? r.arcade_db : r.sim_db)) < 0.7);
+        }
+    }
+    // From 15,000 ft, silence, and nothing kept waiting for ever.
+    for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
+        Battle b(mode, 300.0f);
+        b.burst(0.0f, 0.0f);
+        CHECK(b.frames_to_blast(1000) == -1);
+        CHECK(b.listen.waiting() == 0);
+    }
+}
+
+TEST_CASE(
+    "The air takes a far blast's crack off, and your canopy takes more; panned by where it is "
+    "on the screen") {
+    const SoundParams p;
+    CHECK(blast_air(100.0f, p).hz > 10'000.0f);
+    CHECK(blast_air(400.0f, p).hz == doctest::Approx(3500.0f));
+    CHECK(blast_air(1600.0f, p).hz == doctest::Approx(875.0f));
+    CHECK(blast_air(0.0f, p).hz == kOpenHz);
+    CHECK(blast_air(1e9f, p).hz >= 100.0f);
+    const auto heard = [](HearMode mode, float x, float y) {
+        Battle b(mode, 20.0f);
+        b.burst(x, y);
+        REQUIRE(b.frames_to_blast(600) > 0);
+        return b.first(K::Blast)->params;
+    };
+    CHECK(heard(HearMode::Simulation, 0.0f, 0.0f).muffle_hz <
+          heard(HearMode::Arcade, 0.0f, 0.0f).muffle_hz);
+    // Across the view: x and y both run down it, x to the right, y to the left (core/iso.hpp).
+    CHECK(heard(HearMode::Arcade, 300.0f, -300.0f).pan > 0.3f);
+    CHECK(heard(HearMode::Arcade, -300.0f, 300.0f).pan < -0.3f);
+    CHECK(std::abs(heard(HearMode::Arcade, 0.0f, 0.0f).pan) < 0.05f);
+}
+
+TEST_CASE("In ARCADE a blast is heard with its flash; in SIMULATION as late as its sound takes") {
+    Battle arcade(HearMode::Arcade, 100.0f);
+    arcade.burst(0.0f, 0.0f);
+    CHECK(arcade.frames_to_blast(1) == 1);
+
+    // The spec's table: 5,000 ft below, 4.1 s; 1,000 ft, 0.8 s.
+    for (const auto& [feet, seconds] :
+         {std::pair{500.0f, 0.4}, std::pair{1000.0f, 0.8}, std::pair{2000.0f, 1.6},
+          std::pair{5000.0f, 4.1}, std::pair{10'000.0f, 8.2}}) {
+        CAPTURE(feet);
+        Battle b(HearMode::Simulation, feet / 50.0f);
+        b.you().speed_u_s = 0.0f;
+        b.burst(0.0f, 0.0f);
+        const int frames = b.frames_to_blast(900);
+        CHECK(std::abs(frames / 60.0 - seconds) < 0.08);
+    }
+}
+
+TEST_CASE("The delay is to where you are now: flying away you hear it later, flying back sooner") {
+    const auto frames = [](float speed) {
+        Battle b(HearMode::Simulation, 20.0f);
+        b.burst(600.0f, 0.0f);
+        for (int i = 1; i < 900; ++i) {
+            b.you().x += speed / 60.0f;
+            b.frame();
+            if (b.count(K::Blast) > 0) {
+                return i;
+            }
+        }
+        return -1;
+    };
+    const int still = frames(0.0f);
+    CHECK(still == doctest::Approx(60.0 * std::hypot(600.0, 400.0) / 488.0).epsilon(0.02));
+    CHECK(frames(-200.0f) > still * 5 / 4);
+    CHECK(frames(200.0f) < still * 4 / 5);
+    // Faster than its sound, you never hear it, and it isn't kept for ever.
+    Battle b(HearMode::Simulation, 20.0f);
+    b.burst(0.0f, 0.0f);
+    for (int i = 0; i < 1200; ++i) {
+        b.you().x += 700.0f / 60.0f;
+        b.frame();
+        REQUIRE(b.count(K::Blast) == 0);
+    }
+    CHECK(b.listen.waiting() == 0);
+}
+
+TEST_CASE("Every blast is heard once: several in a tick, several ticks in a frame, a frame with "
+          "no tick") {
+    Battle b;
+    b.p.blast_voices = 24;
+    b.burst(0.0f, 0.0f);
+    b.burst(50.0f, 0.0f);
+    b.step();
+    b.burst(100.0f, 0.0f);
+    b.step();
+    b.step();
+    b.plan();
+    CHECK(b.count(K::Blast) == 3);
+    b.plan(); // no tick since
+    CHECK(b.count(K::Blast) == 0);
+    b.frame();
+    CHECK(b.count(K::Blast) == 0);
+    CHECK(b.listen.blasts_playing() == 3);
+}
+
+TEST_CASE("On a joined client the host's blasts are heard once, at the tick shown; news standing "
+          "still or coming in a rush loses none") {
+    Battle b;
+    b.newest = 200;
+    b.burst(0.0f, 0.0f);
+    b.frame();
+    CHECK(b.count(K::Blast) == 1);
+    // The host's news stands still: the clock shown with it, no events.
+    for (int i = 0; i < 30; ++i) {
+        b.listen.collect(b.w, b.clocks(), b.rules.weapon.blast_radius_u);
+        b.plan();
+        CHECK(b.count(K::Blast) == 0);
+    }
+    CHECK(b.listen.blasts_playing() == 1); // and nothing was started afresh
+    // Then 40 ticks at once, one bomb in each of five.
+    b.newest = 260;
+    for (int i = 0; i < 40; ++i) {
+        if (i % 8 == 0) {
+            b.burst(10.0f * static_cast<float>(i), 0.0f);
+        }
+        b.step();
+    }
+    b.plan();
+    CHECK(b.count(K::Blast) == 5);
+}
+
+TEST_CASE(
+    "Paused, or held on the death screen, a blast on its way waits, and comes when the battle "
+    "goes on") {
+    Battle b(HearMode::Simulation, 100.0f);
+    b.burst(0.0f, 0.0f);
+    for (int i = 0; i < 100; ++i) {
+        b.frame();
+        REQUIRE(b.count(K::Blast) == 0);
+    }
+    // Held: frames go by with no tick, for far longer than its sound takes.
+    for (int i = 0; i < 1000; ++i) {
+        b.plan();
+        REQUIRE(b.count(K::Blast) == 0);
+    }
+    CHECK(b.listen.waiting() == 1);
+    // On again: the rest of its way.
+    const int rest = b.frames_to_blast(600);
+    CHECK((100 + rest) / 60.0 == doctest::Approx(4.1).epsilon(0.03));
+}
+
+TEST_CASE("From the death screen's camera a blast is heard as from any other place, not muffled by "
+          "a cockpit") {
+    Battle b(HearMode::Simulation, 20.0f);
+    b.burst(0.0f, 0.0f);
+    REQUIRE(b.frames_to_blast(100) > 0);
+    const float cockpit = b.first(K::Blast)->params.gain;
+    Battle down(HearMode::Simulation, 20.0f);
+    down.you().damage.going_down = true;
+    down.burst(0.0f, 0.0f);
+    REQUIRE(down.frames_to_blast(100) > 0);
+    CHECK(down.first(K::Blast)->params.gain > 1.8f * cockpit);
+}
+
+TEST_CASE("A new battle, or none, stops every blast and rush, and forgets those on their way") {
+    Battle b(HearMode::Simulation, 100.0f);
+    b.burst(0.0f, 0.0f);
+    b.bomb(0.0f, 0.0f, 90.0f);
+    b.frame();
+    CHECK(b.listen.waiting() == 1);
+    CHECK(b.listen.rushes_playing() == 1);
+    SUBCASE("the clock starts again") {
+        b.tick = 0;
+        b.w.bombs.clear();
+        b.burst(20.0f, 0.0f); // the new battle's first
+        b.frame();
+        CHECK(b.count(K::Stop) == 1);
+        CHECK(b.listen.rushes_playing() == 0);
+        CHECK(b.listen.waiting() == 1); // the new one, and only it
+        CHECK(b.frames_to_blast(600) > 200);
+        CHECK(b.frames_to_blast(600) == -1);
+    }
+    SUBCASE("the title or the hangar") {
+        b.out.clear();
+        b.listen.stop_all(b.out);
+        CHECK(b.count(K::Stop) == 1);
+        CHECK(b.listen.waiting() == 0);
+        CHECK(b.listen.rushes_playing() == 0);
+        b.out.clear();
+        b.listen.stop_all(b.out); // again: nothing to do
+        CHECK(b.out.empty());
+    }
+}
+
+TEST_CASE(
+    "Sound Mode switched: blasts on their way still come one by one in their own time, and new "
+    "ones by the new mode") {
+    Battle b(HearMode::Simulation, 100.0f);
+    b.you().speed_u_s = 0.0f;
+    for (int i = 0; i < 3; ++i) {
+        b.burst(0.0f, 0.0f);
+        for (int t = 0; t < 30; ++t) {
+            b.frame();
+            REQUIRE(b.count(K::Blast) == 0);
+        }
+    }
+    CHECK(b.listen.waiting() == 3);
+    b.mode = HearMode::Arcade;
+    b.frame();
+    CHECK(b.count(K::Blast) == 0); // not all at once
+    b.burst(0.0f, 0.0f);
+    b.frame();
+    CHECK(b.count(K::Blast) == 1); // ARCADE's own, with its flash
+    int heard = 0;
+    for (int t = 0; t < 400; ++t) {
+        b.frame();
+        CHECK(b.count(K::Blast) <= 1);
+        heard += b.count(K::Blast);
+    }
+    CHECK(heard == 3);
+
+    // The other way: one heard in ARCADE isn't heard again.
+    Battle c(HearMode::Arcade, 100.0f);
+    c.burst(0.0f, 0.0f);
+    c.frame();
+    CHECK(c.count(K::Blast) == 1);
+    c.mode = HearMode::Simulation;
+    CHECK(c.frames_to_blast(400) == -1);
+}
+
+TEST_CASE(
+    "Up to blast_voices blasts at once: a louder one takes the place of the one with the least "
+    "left, a quieter one waits for none") {
+    Battle b;
+    b.p.blast_voices = 3;
+    b.burst(1500.0f, 0.0f);
+    b.burst(300.0f, 0.0f);
+    b.burst(0.0f, 0.0f);
+    b.frame();
+    CHECK(b.count(K::Blast) == 3);
+    const int quietest = b.first(K::Blast)->slot; // the first given, the furthest
+    b.burst(0.0f, 100.0f);
+    b.frame();
+    REQUIRE(b.count(K::Blast) == 1);
+    CHECK(b.count(K::Stop) == 1);
+    CHECK(b.first(K::Blast)->slot == quietest);
+    b.burst(3000.0f, 0.0f);
+    b.frame();
+    CHECK(b.count(K::Blast) == 0);
+    CHECK(b.listen.blasts_playing() == 3);
+    // Died away, each gives its voice back.
+    for (int i = 0; i < 400; ++i) {
+        b.frame();
+    }
+    CHECK(b.listen.blasts_playing() == 0);
+    b.p.blast_voices = 0;
+    b.burst(0.0f, 0.0f);
+    CHECK(b.frames_to_blast(5) == -1);
+}
+
+TEST_CASE("A stick's blasts: never the same variant twice running, every one of the four in time") {
+    Battle b;
+    std::set<int> seen;
+    int last = -1;
+    for (int i = 0; i < 60; ++i) {
+        b.burst(0.0f, 0.0f);
+        b.frame();
+        const BlastAction* a = b.first(K::Blast);
+        if (a == nullptr) {
+            continue; // every voice busy with one as loud
+        }
+        CHECK(a->variant != last);
+        last = a->variant;
+        seen.insert(last);
+        for (int t = 0; t < 30; ++t) {
+            b.frame();
+        }
+    }
+    CHECK(seen.size() == static_cast<std::size_t>(kBlastVariants));
+}
+
+TEST_CASE("A blast already playing follows you: quieter as you fly off, by small steps") {
+    Battle b;
+    b.burst(0.0f, 0.0f, 2000.0f);
+    b.frame();
+    float gain = b.first(K::Blast)->params.gain;
+    const float start = gain;
+    for (int i = 0; i < 120; ++i) {
+        b.you().x += 200.0f / 60.0f;
+        b.frame();
+        if (const BlastAction* a = b.first(K::Set)) {
+            CHECK(a->params.gain < gain);
+            CHECK(a->params.gain > 0.9f * gain);
+            gain = a->params.gain;
+        }
+    }
+    CHECK(gain < 0.85f * start);
+}
+
+TEST_CASE("With the Explosions volume at 0 nothing plays, and what burst meanwhile isn't heard "
+          "after") {
+    Battle b(HearMode::Arcade, 20.0f);
+    b.allowed = false;
+    b.burst(0.0f, 0.0f);
+    b.bomb(0.0f, 0.0f, 90.0f);
+    b.frame();
+    CHECK(b.out.empty());
+    b.allowed = true;
+    b.frame();
+    CHECK(b.count(K::Blast) == 0);
+    CHECK(b.count(K::Rush) == 1); // still falling: it's heard from here on
+    b.allowed = false;
+    b.frame();
+    CHECK(b.count(K::Stop) == 1);
+}
+
+// ---- The falling rush ----
+
+TEST_CASE("The rush is louder and higher the faster a bomb falls, and lower the heavier it is") {
+    CHECK(rush_gain(kRushSpeed) == doctest::Approx(1.0f));
+    CHECK(rush_gain(120.0f) < 0.25f);
+    CHECK(rush_gain(0.0f) == 0.0f);
+    CHECK(rush_gain(1e6f) == 2.0f);
+    CHECK(rush_pitch(kRushSpeed, 500.0f) == doctest::Approx(1.0f));
+    CHECK(rush_pitch(330.0f, 500.0f) > rush_pitch(200.0f, 500.0f));
+    CHECK(rush_pitch(kRushSpeed, 4000.0f) < 0.8f);
+    CHECK(rush_pitch(kRushSpeed, 20.0f) > 1.5f);
+    // Its airspeed is a real bomb's from that height: 5,000 ft (100 u) down at 90 u/s^2 is 134 u/s
+    // of height, 567 ft/s of fall, 387 mph.
+    Bomb m;
+    m.vz = -std::sqrt(2.0f * 90.0f * 100.0f);
+    CHECK(bomb_air(m, 90.0f, 0.641f).speed == doctest::Approx(387.0f * 0.641f).epsilon(0.01));
+    m.vz = -1000.0f;
+    CHECK(bomb_air(m, 90.0f, 0.641f).speed == doctest::Approx(kBombTopSpeed));
+    m.vz = 0.0f;
+    m.vx = 100.0f;
+    CHECK(bomb_air(m, 90.0f, 0.641f).speed == doctest::Approx(100.0f));
+}
+
+TEST_CASE("A falling bomb's rush comes in over half a second, follows it down, and stops as it "
+          "bursts") {
+    Battle b(HearMode::Arcade, 100.0f);
+    b.bomb(0.0f, 40.0f, 97.5f).vx = 200.0f;
+    b.you().speed_u_s = 200.0f;
+    b.frame();
+    REQUIRE(b.count(K::Rush) == 1);
+    const int slot = b.first(K::Rush)->slot;
+    CHECK(slot >= kMaxBlastVoices);
+    CHECK(b.first(K::Rush)->params.gain == doctest::Approx(0.0f));
+    CHECK(b.first(K::Rush)->from >= 0);
+    CHECK(b.first(K::Rush)->from < kRushFrom);
+    float gain = 0.0f;
+    float pitch = 0.0f;
+    float most_step = 0.0f;
+    int ticks = 0;
+    while (!b.w.bombs.empty()) {
+        float gx = 0.0f;
+        float gy = 0.0f;
+        if (bomb_fall(b.w.bombs[0], b.rules.flight.gravity, gx, gy)) {
+            b.w.bombs.clear();
+            b.burst(gx, gy);
+        }
+        b.you().x += 200.0f / 60.0f;
+        b.frame();
+        ++ticks;
+        CHECK(b.count(K::Rush) == 0);
+        for (const BlastAction& a : b.out) {
+            if (a.kind == K::Set && a.slot == slot) {
+                most_step = std::max(most_step, a.params.gain - gain);
+                gain = a.params.gain;
+                CHECK(a.params.pitch > 0.2f);
+                pitch = a.params.pitch;
+            }
+        }
+        if (ticks == 6) {
+            CHECK(gain < 0.1f); // a tenth of a second in, hardly there
+        }
+    }
+    CHECK(ticks > 80); // 5,000 ft: a second and a half
+    CHECK(gain > 0.0f);
+    CHECK(pitch > 0.0f);
+    CHECK(most_step < 0.12f); // no jump at any frame
+    CHECK(b.count(K::Stop) == 1);
+    CHECK(b.first(K::Stop)->slot == slot);
+    CHECK(b.count(K::Blast) == 1);
+    CHECK(b.listen.rushes_playing() == 0);
+}
+
+TEST_CASE("Your own bomb's rush sinks away from you; one falling to you grows, and rises in pitch "
+          "until it has passed") {
+    const SoundParams p;
+    const Rules rules;
+    const auto heard = [&](float z, float vz, float ear_z) {
+        Bomb m;
+        m.z = z;
+        m.vz = vz;
+        m.y = 30.0f;
+        Ear ear;
+        ear.from = HearFrom::Cockpit;
+        ear.at.z = ear_z;
+        Listener l;
+        l.view_w = 640.0f;
+        l.xf = make_view(to_screen(0.0f, 0.0f, ear_z), ear_z, 600.0f, 0.25f, 640, 360);
+        return rush_heard(m, 500.0f, rules.flight.gravity, rules.scale.u_per_mph, ear, l, p);
+    };
+    // Yours from 5,000 ft, 0.7 s and 1.4 s down: further, and its pitch drawn down by Doppler.
+    const float g = rules.flight.gravity;
+    const VoiceParams own = heard(100.0f - 0.5f * g * 1.4f * 1.4f, -g * 1.4f, 100.0f);
+    const float own_air = rush_pitch(bomb_air({0, 0, 0, 0, 0, -g * 1.4f}, g, 0.641f).speed, 500.0f);
+    CHECK(own.pitch < own_air);
+    // One from 5,000 ft over you.
+    const VoiceParams far = heard(110.0f - 0.5f * g * 0.7f * 0.7f, -g * 0.7f, 10.0f);
+    const VoiceParams near = heard(110.0f - 0.5f * g * 1.4f * 1.4f, -g * 1.4f, 10.0f);
+    CHECK(near.gain > 3.0f * far.gain);
+    CHECK(near.gain > 3.0f * own.gain);
+    CHECK(near.pitch > own_air);
+}
+
+TEST_CASE("The nearest whistle_voices bombs rush, each voice staying with its own bomb") {
+    Battle b(HearMode::Arcade, 20.0f);
+    for (int i = 0; i < 9; ++i) {
+        Bomb& m = b.bomb(60.0f * static_cast<float>(i), 0.0f, 20.0f, 250.0f, i);
+        m.vz = -60.0f;
+    }
+    b.frame();
+    CHECK(b.count(K::Rush) == b.p.whistle_voices);
+    std::set<int> from;
+    for (const BlastAction& a : b.out) {
+        from.insert(a.from);
+    }
+    CHECK(from.size() == 6); // each from its own place in the noise
+    // The nearest burst: the next nearest come in.
+    b.w.bombs.erase(b.w.bombs.begin(), b.w.bombs.begin() + 2);
+    b.frame();
+    CHECK(b.count(K::Stop) == 2);
+    CHECK(b.count(K::Rush) == 2);
+    CHECK(b.listen.rushes_playing() == 6);
+    // Their order in the list means nothing.
+    std::reverse(b.w.bombs.begin(), b.w.bombs.end());
+    b.frame();
+    CHECK(b.count(K::Stop) == 0);
+    CHECK(b.count(K::Rush) == 0);
+    b.p.whistle_voices = 0;
+    b.frame();
+    CHECK(b.count(K::Stop) == 6);
+}
+
+TEST_CASE("Two bombs of one plane dropped the same tick keep their own voices") {
+    Battle b(HearMode::Arcade, 60.0f);
+    b.bomb(0.0f, -30.0f, 50.0f);
+    b.bomb(0.0f, 30.0f, 50.0f);
+    b.frame();
+    CHECK(b.count(K::Rush) == 2);
+    const float first_pan = b.out[0].params.pan;
+    for (int i = 0; i < 30; ++i) {
+        for (Bomb& m : b.w.bombs) {
+            m.z -= 0.5f;
+            m.vz = -30.0f;
+        }
+        std::swap(b.w.bombs[0], b.w.bombs[1]);
+        b.frame();
+        CHECK(b.count(K::Rush) == 0);
+        CHECK(b.count(K::Stop) == 0);
+        for (const BlastAction& a : b.out) {
+            if (a.slot == kMaxBlastVoices) {
+                CHECK((a.params.pan > 0.0f) == (first_pan > 0.0f));
+            }
+        }
+    }
+    b.w.bombs.pop_back();
+    b.frame();
+    CHECK(b.count(K::Stop) == 1);
+    CHECK(b.listen.rushes_playing() == 1);
+}
+
+TEST_CASE("A rush the mixer dropped comes back once there's room, a second on; a blast doesn't") {
+    Battle b(HearMode::Arcade, 20.0f);
+    b.bomb(0.0f, 0.0f, 15.0f).vz = -50.0f;
+    b.burst(0.0f, 0.0f);
+    b.frame();
+    const int rush = b.first(K::Rush)->slot;
+    const int blast = b.first(K::Blast)->slot;
+    b.listen.dropped(rush);
+    b.listen.dropped(blast);
+    CHECK(b.listen.rushes_playing() == 0);
+    CHECK(b.listen.blasts_playing() == 0);
+    b.room = 0;
+    for (int i = 0; i < 120; ++i) {
+        b.frame();
+        REQUIRE(b.out.empty());
+    }
+    b.room = 5;
+    b.frame();
+    CHECK(b.count(K::Rush) == 1);
+    CHECK(b.count(K::Blast) == 0);
+}
+
+TEST_CASE("Bombs never change the battle: the world is only read") {
+    Battle b;
+    b.bomb(0.0f, 0.0f, 15.0f);
+    b.burst(0.0f, 0.0f);
+    const World before = b.w;
+    b.listen.collect(b.w, b.clocks(), b.rules.weapon.blast_radius_u);
+    b.plan();
+    CHECK(b.w.bombs == before.bombs);
+    CHECK(b.w.events.size() == before.events.size());
+    CHECK(b.w.tick == before.tick);
+}

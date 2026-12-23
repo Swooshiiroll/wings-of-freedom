@@ -163,6 +163,48 @@ void rise(std::vector<std::int64_t>& x, std::size_t from, std::int64_t up) noexc
     }
 }
 
+Svf cut_at(std::int64_t mhz) noexcept {
+    Svf f;
+    f.set_cutoff(static_cast<std::int32_t>(mhz));
+    return f;
+}
+
+void fade_out(Samples& x, std::size_t tail) noexcept {
+    for (std::size_t i = 0; i < tail; ++i) {
+        std::int64_t& v = x[x.size() - 1 - i];
+        v = (v * smooth(static_cast<std::int64_t>(i) * kUnity / static_cast<std::int64_t>(tail))) >>
+            16;
+    }
+}
+
+void ease(Samples& x, std::int64_t most, int reach) {
+    const std::int64_t knee = std::max<std::int64_t>(1, most / 2);
+    const std::size_t n = x.size();
+    const auto r = static_cast<std::size_t>(std::max(1, reach));
+    // The least gain any sample within reach needs, least[i + r] for x[i] on (Q16); then each
+    // sample's is the mean of those within reach of it, so never more than its own needs.
+    std::vector<std::int64_t> least(n + r, kUnity);
+    for (std::size_t i = 0; i < n; ++i) {
+        const std::int64_t a = x[i] < 0 ? -x[i] : x[i];
+        if (a > knee) {
+            const std::int64_t over = a - knee;
+            const std::int64_t need = (knee + over * knee / (over + knee)) * kUnity / a;
+            for (std::size_t k = i; k <= i + r && k < least.size(); ++k) {
+                least[k] = std::min(least[k], need);
+            }
+        }
+    }
+    std::int64_t sum = 0;
+    for (std::size_t k = 0; k < r; ++k) {
+        sum += least[k];
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        sum += least[i + r];
+        x[i] = (x[i] * (sum / static_cast<std::int64_t>(r + 1))) >> 16;
+        sum -= least[i];
+    }
+}
+
 void render_report(std::vector<std::int64_t>& out, std::size_t from, std::int32_t mhz,
                    std::int64_t s_q16, std::uint32_t seed) {
     const std::size_t count = out.size() - from;

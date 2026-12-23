@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/blast_model.hpp"
 #include "core/engine_model.hpp"
 #include "core/engine_sound.hpp"
 #include "core/engine_spec.hpp"
@@ -124,8 +125,12 @@ class SoundLibrary {
     [[nodiscard]] const std::shared_ptr<const HitTables>& hit_tables() const noexcept {
         return hit_tables_;
     }
+    // Every bomb's blast (#409, core/blast_model.hpp), the same way.
+    [[nodiscard]] const std::shared_ptr<const BlastTables>& blast_tables() const noexcept {
+        return blast_tables_;
+    }
     // The tables' lead and level spread (the tuning's, core/gun_listen.hpp gun_params_of; the hits
-    // have the spread too): a change builds them again, and the version goes up.
+    // and the blasts have the spread too): a change builds them again, and the version goes up.
     void set_gun_params(const GunSoundParams& p);
     [[nodiscard]] const std::vector<std::string>& music() const noexcept { return music_; }
     // A sound's place in sounds(), or -1.
@@ -142,6 +147,7 @@ class SoundLibrary {
     void read_guns(bool again);
     void build_guns();
     void build_hits();
+    void build_blasts();
     // The engine specs' files as they stand: each one's path and time, so a change is seen.
     [[nodiscard]] std::string engines_stamp() const;
     [[nodiscard]] std::string guns_stamp() const;
@@ -154,6 +160,7 @@ class SoundLibrary {
     std::string guns_stamp_;
     std::shared_ptr<const GunTableSet> gun_tables_;
     std::shared_ptr<const HitTables> hit_tables_;
+    std::shared_ptr<const BlastTables> blast_tables_;
     GunSoundParams gun_params_;
     std::vector<std::string> music_;
     std::uint64_t version_ = 0;
@@ -254,6 +261,13 @@ class Audio {
                                    const VoiceParams& params, const PlayOptions& how = {});
     // Hits for a stream, each landing when it says (core/hit_voice.hpp, HitShot).
     void hit(Voice voice, std::span<const HitShot> shots);
+    // Whether the latest bank has the bombs' blasts (#409).
+    [[nodiscard]] bool has_blasts() const noexcept;
+    // Starts a bomb's blast: the latest bank's of that size and variant (core/blast_model.hpp), a
+    // one-shot, at the Explosions type volume. No voice (not valid) as start's, or if the bank has
+    // no blasts.
+    [[nodiscard]] Voice start_blast(int size, int variant, const VoiceParams& params,
+                                    const PlayOptions& how = {});
     void set(Voice voice, const VoiceParams& params);
     // Whether the audio thread has said the voice is gone though it wasn't stopped (#408, The voice
     // limit: its notices): refused as it started (every voice louder, or no gun voice free), or

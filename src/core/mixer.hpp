@@ -65,8 +65,13 @@ namespace wof {
 // An effect of a type (PlayOptions::kind, its recipe's `kind`: #407, design/sound.md, Type
 // volumes) plays at its type's volume too, on top of the effects': Master x Effects x its type,
 // each squared (volume_gain) and gliding as the others do; one of no type, at Effects alone. The
-// music has no types. The effects can be paused, holding their place. Past full scale the output is
-// held there, never wrapped.
+// music has no types. The effects can be paused, holding their place.
+//
+// The final limiter (#409, design/sound_blasts.md, The mix; FinalLimiter): bombs over guns over an
+// engine can pass full scale, and cut flat there they crackle. play_out, what the device is fed,
+// turns the whole mix down for that moment instead, and leaves everything under its ceiling sample
+// for sample as it was, kFinalLook samples later. mix is the same mix without it, held at full
+// scale, never wrapped: the sound sheet's renders and the tests'.
 //
 // The voice limit (#408, design/sound_guns.md, The voice limit): with every voice of a bus busy, a
 // new one takes the quietest by its heard gain, its gain times its type's volume (the volume's
@@ -128,6 +133,56 @@ inline constexpr int kHitVoices = 26;
 // Voices kept at once (PlayOptions::keep): your engine bed, your guns and your hit stream.
 inline constexpr int kMaxKept = 3;
 
+// The final limiter's look-ahead (1 ms, all the lateness it adds), its ceiling (-0.3 dBFS) and how
+// slowly it lets go (120 ms to 1/e: several cycles of a big bomb's 45 Hz, so its gain never follows
+// the wave).
+inline constexpr int kFinalLook = kSampleRate / 1000;
+inline constexpr std::int32_t kFinalCeiling = 31'655;
+inline constexpr int kFinalReleaseMs = 120;
+
+// A look-ahead peak limiter on the finished stereo mix, both sides under one gain, so nothing moves
+// across. While nothing passes the ceiling, and once its gain is back up after something has, a
+// sample comes out exactly as it went in, kFinalLook samples later. Integer only, allocates
+// nothing.
+class FinalLimiter {
+  public:
+    // The next frame in (any size), and the one out in its place.
+    void next(std::int32_t& left, std::int32_t& right) noexcept;
+
+    // The gain on the last frame out (Q24), the least so far, and the frames so far that came out
+    // turned down.
+    [[nodiscard]] std::int32_t gain_q24() const noexcept { return held_; }
+    [[nodiscard]] std::int32_t lowest_q24() const noexcept { return lowest_; }
+    [[nodiscard]] std::int64_t limited() const noexcept { return limited_; }
+
+  private:
+    static constexpr std::int32_t kOpen = 1 << 24;
+    struct Frame {
+        std::int32_t left = 0;
+        std::int32_t right = 0;
+    };
+    // The frames on their way out, the gain each needs, and the gains averaged over the look-ahead.
+    std::array<Frame, kFinalLook> frames_{};
+    std::array<std::int32_t, kFinalLook + 1> needs_ = filled<kFinalLook + 1>();
+    std::array<std::int32_t, kFinalLook> gains_ = filled<kFinalLook>();
+    std::int64_t gain_sum_ = std::int64_t{kOpen} * kFinalLook;
+    std::int32_t released_ = kOpen;
+    std::int32_t held_ = kOpen;
+    std::int32_t lowest_ = kOpen;
+    std::int64_t limited_ = 0;
+    int at_ = 0;      // in frames_ and gains_
+    int need_at_ = 0; // in needs_
+    int open_ = 0;    // frames in a row, up to the whole look-ahead, that needed nothing
+
+    template <std::size_t N> static constexpr std::array<std::int32_t, N> filled() noexcept {
+        std::array<std::int32_t, N> a{};
+        for (std::int32_t& v : a) {
+            v = kOpen;
+        }
+        return a;
+    }
+};
+
 // A volume (0 to 100, the Options bar's percent) as the mixer plays it, Q16: loudness-shaped, the
 // share squared, so each step of the bar sounds an even step (owner, 2026-12-19): 50 is a quarter
 // (-12 dB), 0 silence, 100 full.
@@ -173,6 +228,9 @@ struct PlayOptions {
     // hit stream); past kMaxKept kept at once, an effect started kept isn't. Ignored on the music
     // bus.
     bool keep = false;
+    // A one-shot starts this many samples in (held within it): several of one long noise at once,
+    // each from its own place (#409, the falling bombs' rush).
+    std::int32_t from = 0;
 };
 
 // A voice that was started. It stays valid until the voice ends or is dropped; after that the
@@ -279,8 +337,12 @@ class Mixer {
     void pause_effects(bool paused) noexcept;
     [[nodiscard]] bool effects_paused() const noexcept { return paused_; }
 
-    // The next `frames` frames into `out`, left and right in turn (2 x frames samples).
+    // The next `frames` frames into `out`, left and right in turn (2 x frames samples), held at
+    // full scale past it.
     void mix(std::int16_t* out, int frames) noexcept;
+    // The same as the device plays them: through the final limiter, kFinalLook frames later.
+    void play_out(std::int16_t* out, int frames) noexcept;
+    [[nodiscard]] const FinalLimiter& limiter() const noexcept { return limiter_; }
 
   private:
     // A value (Q16, not negative) gliding to a target in a straight line over kRampFrames, frame
@@ -386,6 +448,8 @@ class Mixer {
     [[nodiscard]] Slot* find(VoiceId id) noexcept;
     [[nodiscard]] const Slot* find(VoiceId id) const noexcept;
     void mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept;
+    // The next `frames` frames (at most kMixChunk) of the whole mix, however loud, into wide_.
+    void mix_wide(int frames) noexcept;
     // `frames` of an engine-model voice's engines, resampled and faded, into run_out_.
     void render_run(EngineRun& r, int frames) noexcept;
     // A voice gone: its engines back to the pool.
@@ -405,6 +469,8 @@ class Mixer {
     // kMixChunk frames x 2 sides: for each SoundKind (None first), the effects that pause, then
     // those that don't; then the music
     std::vector<std::int32_t> acc_;
+    std::vector<std::int32_t> wide_; // kMixChunk frames x 2 sides: the finished mix (mix_wide)
+    FinalLimiter limiter_;
     std::uint32_t next_serial_ = 0;
     std::array<int, kVolumes> percent_{}; // Volume's order; all 100 to start
     std::array<Ramp, kVolumes> volume_{};
@@ -449,6 +515,9 @@ struct MixerCommand {
         StartHits,
         // `handle`'s hit stream: `hit_count` of `hits` (Mixer::hit)
         Hits,
+        // A bomb's blast (#409), its voice kept in `handle`'s place: the bank's blast of size
+        // `sound`, variant `values[0]` (core/blast_model.hpp; Mixer::play)
+        StartBlast,
     };
     Kind kind = Kind::Play;
     std::uint16_t handle = 0;
@@ -483,10 +552,10 @@ struct MixerCommand {
 // - a Set followed by a later Set or Stop of the same handle;
 // - Volumes, TypeVolumes, Mute, Background or Pause followed by a later one of its kind (the
 //   latest of each always stays).
-// A Start, a StartEngine, a StartGuns, a StartHits, a Fire, a Stop, StopAll and a Bank are never
-// dropped: a lost stop would leave a loop playing for good, a lost bank would never be freed, and a
-// lost Fire would lose rounds the game fired (design/sound_guns.md, Exact shot counts). Main thread
-// only (it allocates).
+// A Start, a StartEngine, a StartGuns, a StartHits, a StartBlast, a Fire, a Stop, StopAll and a
+// Bank are never dropped: a lost stop would leave a loop playing for good, a lost bank would never
+// be freed, and a lost Fire would lose rounds the game fired (design/sound_guns.md, Exact shot
+// counts). Main thread only (it allocates).
 void thin_commands(std::vector<MixerCommand>& waiting);
 
 } // namespace wof
