@@ -13,6 +13,7 @@
 #include "core/targeting.hpp"
 #include "core/waves.hpp"
 #include "core/world.hpp"
+#include "core/wreck_site.hpp"
 
 #include <doctest/doctest.h>
 
@@ -565,6 +566,47 @@ TEST_CASE("Another player's guns are heard in a player's game as the host has th
         CHECK(most <= 3); // a snapshot or two's worth at once
         CHECK(starts == 1);
     }
+}
+
+TEST_CASE("Your plane crashes on the ground with a correction still being eased in (#409)") {
+    // Drawn above the ground on the tick it hit, it would leave no crash site and make no sound.
+    Rules r;
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    int crashes = 0;
+    for (int h = 1; h <= 16; ++h) { // how high the host has it, half a u at a time
+        CAPTURE(h);
+        World w;
+        start_seats(w, r, 1, 0b1u);
+        GameStart g;
+        g.fits = r.fits;
+        ClientSync c;
+        c.start(g, 0, r);
+        const std::vector<std::uint32_t> ended(w.bodies.size(), 0);
+        Body& own = w.bodies[0];
+        own.pitch_deg = -60.0f;
+        own.speed_u_s = 200.0f;
+        own.z = 30.0f;
+        w.tick = 100;
+        c.on_snapshot(make_snapshot(w, 0, 0, 0, ended), r);
+        const Inputs in = c.tick({}, r);
+        // The host has it lower than it was flown here: a small correction, eased in.
+        own = c.world().bodies[0];
+        own.z = 0.5f * static_cast<float>(h);
+        w.tick = 102;
+        c.on_snapshot(make_snapshot(w, 0, in.first, 0, ended), r);
+        Body before = c.drawn_own();
+        REQUIRE(before.z > own.z + 1.0f); // still drawn up there
+        for (int t = 0; t < 120 && before.outcome == Outcome::Flying; ++t) {
+            (void)c.tick({}, r);
+            const Body after = c.drawn_own();
+            if (after.outcome != Outcome::Flying) {
+                CHECK(hit_the_ground(before, after));
+                ++crashes;
+            }
+            before = after;
+        }
+    }
+    CHECK(crashes == 16);
 }
 
 TEST_CASE("Older snapshots, and one for another seat, change nothing") {

@@ -126,6 +126,8 @@ them under its version (see CLAUDE.md, "Releasing").
   fades over a second (`EffectsHold`, `Mixer::hold_effects`). The sound board has CRASHES rows, and
   `--sound-sheet` renders them. Tuning format 68 (`sound.crashes`, `own_crash`, `collisions`,
   `own_collision`, `slide_long_s`, `slide_short_s`, `death_fade_s`). Flak comes next.
+  **Fixed on the way:** in a joined game your own crash could leave no crash site (and so no sound),
+  when a height correction was still being eased in as you hit (`ClientSync::drawn_own`).
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

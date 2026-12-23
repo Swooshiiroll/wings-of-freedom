@@ -22,6 +22,7 @@ changes the game adds a line under Unreleased.
 - Bombs have sound: a rush of air as they fall, then a blast built from each bomb's real charge, from a 20 lb bomb's sharp bang to the biggest bomb's long, rolling boom. Far ones are quieter and duller, and in Simulation the sound reaches you after the flash.
 - Crashes have sound: a steep dive ends in one huge slam, a belly landing scrapes and tears along the ground, and metal, fabric and wood each break in their own way, bigger planes heavier and longer. Planes that collide crunch in the air, and your own crash rings out over the death screen.
 - In a multiplayer game you've joined, your engine's sound and rev counter no longer stop for a moment when the connection lags.
+- In a multiplayer game you've joined, your own crash now always leaves its wreck and fire. Now and then it left nothing.
 
 ## [0.1.1-3] - 2026-12-22
 
