@@ -1,0 +1,15 @@
+gun 1
+# The Molins 6-pounder (Class M) (#408; design/sound_guns.md, The guns in the game): the Mosquito
+# VI's 57 mm at GUNS 2, about 55 rounds a minute, 25 rounds (the real gun's are given as 25 or 21:
+# design/calibres.md). The loudest gun in the game: a single, huge blast, the autoloader clanking
+# the next round in.
+name MOLINS 57 MM
+calibre cannon57
+# The 2.86 kg AP shot at 892 m/s (S16, [cal 12]): 1,138 kJ.
+energy 1138
+# The Molins autoloader (S16).
+action loader
+# The 6-pounder Mk II's gun with breech, 350 kg (S16; the Class M's own not found, nc).
+weight 350
+# 1.3 x its shot's momentum (2.86 kg x 892 m/s).
+impulse 3300

@@ -15,7 +15,7 @@ using namespace ui;
 
 const char* nation_tag(std::size_t i) noexcept {
     const Nation n = kRosterNations[i];
-    return n == Nation::Germany ? "DE" : n == Nation::UK ? "UK" : "US";
+    return n == Nation::Germany ? "DE" : n == Nation::UK ? "UK" : n == Nation::Japan ? "JP" : "US";
 }
 
 void draw_row(SDL_Renderer* r, const SlotList& l, const SlotLayout& s, int row, float y) {
@@ -74,10 +74,19 @@ void draw_row(SDL_Renderer* r, const SlotList& l, const SlotLayout& s, int row, 
                                   : open == SlotOpen::WarnOlder ? kWarn
                                                                 : kDim;
     text(r, left, y + 12.0f, version, mark_colour);
-    std::string points;
-    for (std::size_t n = 0; n < slot.points.size(); ++n) {
-        points += (n == 0 ? "" : "  ") + std::string(nation_tag(n)) + " " +
-                  grouped(static_cast<float>(slot.points[n]), 1);
+    const auto points_text = [&slot](bool in_thousands) {
+        std::string out;
+        for (std::size_t n = 0; n < slot.points.size(); ++n) {
+            const int p = slot.points[n];
+            out += (n == 0 ? "" : "  ") + std::string(nation_tag(n)) + " " +
+                   (in_thousands && p >= 1000 ? std::to_string(p / 1000) + "K"
+                                              : grouped(static_cast<float>(p), 1));
+        }
+        return out;
+    };
+    std::string points = points_text(false);
+    if (left + width_of(version) + width_of("  ") + width_of(points) > right) {
+        points = points_text(true); // four big totals beside a long version: 45K for 45,000
     }
     text(r, right - width_of(points), y + 12.0f, points, kDim);
 }

@@ -196,6 +196,10 @@ void burst(World& w, const Rules& rules, float gx, float gy, int owner, const Bl
 
 } // namespace
 
+HeightRule your_height_rule(const World& w, HeightRule yours) noexcept {
+    return seated(w) ? forced_player_rule(w.match.rules).value_or(yours) : yours;
+}
+
 const char* height_rule_name(HeightRule r) noexcept {
     switch (r) {
     case HeightRule::Forgiving:
@@ -398,6 +402,7 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
                 auto_aim(w, body, p, r);
             }
             r.born = static_cast<std::uint32_t>(w.tick);
+            r.gun = static_cast<std::uint8_t>(g);
             w.rounds.push_back(r);
             --gun.rounds;
             ++gun.fired;
@@ -488,6 +493,7 @@ void move_projectiles(World& w, const Rules& rules) {
             Event e{EventKind::RoundHitPlane,       hit_body, r.owner, hx, hy, hz,
                     damage * armour_share(part, dp)};
             e.part = static_cast<std::int8_t>(part);
+            e.gun = static_cast<std::int8_t>(r.gun);
             w.events.push_back(e);
             continue;
         }

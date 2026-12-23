@@ -702,9 +702,9 @@ bool audio_volume(int item) noexcept {
 }
 
 bool audio_coming(int item) noexcept {
-    // Guns come with #408, Explosions with #409, Wind & Cues with #410: each phase drops its row
-    // from here.
-    return item == kAudioGuns || item == kAudioExplosions || item == kAudioWindCues;
+    // Explosions come with #409, Wind & Cues with #410: each phase drops its row from here, as
+    // Guns did with #408.
+    return item == kAudioExplosions || item == kAudioWindCues;
 }
 
 bool volume_held(const Settings& s, int item) noexcept {

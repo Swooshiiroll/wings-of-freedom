@@ -1,0 +1,14 @@
+gun 1
+# The Browning .303 Mk II (#408; design/sound_guns.md, The guns in the game): the RAF's gun, eight
+# in the Hurricane I's and Spitfire I's wings, four in the later Spitfires', 1,150 rounds a minute
+# in the wing and 1,000 synchronised. A fast, light rattle; eight make a high, tearing buzz.
+name BROWNING .303 MK II
+calibre rifle
+# 10.6 g at 750 m/s (S14): 2.98 kJ, the reference every other gun's report is scaled from.
+energy 3.0
+# Short recoil, firing from an open bolt in British service (not confirmed).
+action open-bolt
+# G&W (S14): its ring at 2,400 Hz.
+weight 10
+# 1.3 x its bullet's momentum (10.6 g x 750 m/s): 10.3 N s.
+impulse 10

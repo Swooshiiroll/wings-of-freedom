@@ -54,11 +54,57 @@ TEST_CASE("The UK flies: twelve fighters from the Fury to the Tempest V, and two
     CHECK(alliance_of(Nation::UK) == Alliance::Allied);
     CHECK(alliance_of(Nation::USSR) == Alliance::Allied);
     CHECK(alliance_of(Nation::Japan) == Alliance::Axis);
-    // The plane screen's tabs go round all three.
+    // The plane screen's tabs go round all four.
     CHECK(next_playable(Nation::US, 1) == Nation::Germany);
     CHECK(next_playable(Nation::Germany, 1) == Nation::UK);
-    CHECK(next_playable(Nation::UK, 1) == Nation::US);
-    CHECK(next_playable(Nation::US, -1) == Nation::UK);
+    CHECK(next_playable(Nation::UK, 1) == Nation::Japan);
+    CHECK(next_playable(Nation::Japan, 1) == Nation::US);
+    CHECK(next_playable(Nation::US, -1) == Nation::Japan);
+}
+
+TEST_CASE("Japan flies: twelve fighters from the A2N3 to the N1K2-J, and no raiders yet") {
+    CHECK(playable(Nation::Japan));
+    CHECK(planes_of(fighter_line(Nation::Japan)) ==
+          std::vector<PlaneId>{PlaneId::A2N3, PlaneId::Ki10, PlaneId::A5M4, PlaneId::Ki27b,
+                               PlaneId::A6M2, PlaneId::Ki43, PlaneId::Ki45, PlaneId::Ki44,
+                               PlaneId::Ki61, PlaneId::A6M5, PlaneId::Ki84, PlaneId::N1K2});
+    int year = 0;
+    for (const PlaneId id : fighter_line(Nation::Japan)) {
+        CHECK(plane_type(id).nation == Nation::Japan);
+        CHECK(plane_type(id).year >= year); // in service order
+        year = plane_type(id).year;
+    }
+    CHECK(line_pages(fighter_line(Nation::Japan)) == std::vector<int>{0, 1, 2});
+    CHECK(bomber_line(Nation::Japan).empty());
+    // An Axis nation: it meets the Allies, and never Germany.
+    const Foes foes = foes_of(Nation::Japan);
+    REQUIRE(foes.count == 2);
+    CHECK(foes.nations[0] == Nation::US);
+    CHECK(foes.nations[1] == Nation::UK);
+    // Its own progress, in the last place, so the other nations keep theirs.
+    CHECK(nation_slot(Nation::Japan) == 3);
+    CHECK(Progress{}.nations[3].nation == Nation::Japan);
+}
+
+TEST_CASE("Japan's progress is saved and read back, and a save from before Japan starts it fresh") {
+    Progress g;
+    g.nations[3].points = 750;
+    g.nations[3].planes[4].owned = true;
+    g.nations[3].flying = 4;
+    const std::string text = to_progress(g);
+    CHECK(text.find("jp.points = 750\n") != std::string::npos);
+    CHECK(text.find("jp.flying = a6m2\n") != std::string::npos);
+    Progress back;
+    std::string errors;
+    CHECK(from_progress(text, back, errors));
+    CHECK(errors.empty());
+    CHECK(back == g);
+    Progress old;
+    CHECK(from_progress("format = 4\nus.points = 20\nuk.points = 30\n", old, errors));
+    CHECK(old.nations[0].points == 20);
+    CHECK(old.nations[2].points == 30);
+    CHECK(old.nations[3].points == 0);
+    CHECK(old.nations[3].planes[0].owned);
 }
 
 TEST_CASE("The enemy is picked from the playable nations of the other side") {
@@ -66,13 +112,23 @@ TEST_CASE("The enemy is picked from the playable nations of the other side") {
     REQUIRE(german.count == 2);
     CHECK(german.nations[0] == Nation::US);
     CHECK(german.nations[1] == Nation::UK);
-    CHECK(foes_of(Nation::US).count == 1);
+    REQUIRE(foes_of(Nation::US).count == 2);
+    CHECK(foes_of(Nation::US).nations[1] == Nation::Japan);
     CHECK(foes_of(Nation::UK).nations[0] == Nation::Germany);
     Rng a{7};
     Rng b{7};
-    CHECK(pick_enemy(Nation::US, a) == Nation::Germany);
-    CHECK(pick_enemy(Nation::UK, a) == Nation::Germany);
-    CHECK(a.next_u32() == b.next_u32()); // one foe: nothing taken from the rng
+    // An Allied pilot meets Germany or Japan, never the other Ally.
+    int germany = 0;
+    int japan = 0;
+    for (int i = 0; i < 200; ++i) {
+        const Nation met = pick_enemy(i % 2 == 0 ? Nation::US : Nation::UK, a);
+        germany += met == Nation::Germany ? 1 : 0;
+        japan += met == Nation::Japan ? 1 : 0;
+    }
+    CHECK(germany + japan == 200);
+    CHECK(germany > 60);
+    CHECK(japan > 60);
+    a = b;
     // A German pilot meets either, the same one for the same seed.
     int us = 0;
     int uk = 0;
@@ -250,6 +306,8 @@ TEST_CASE("The SOS escort flies two steps above yours, the line's last past its 
     CHECK(escort_type(PlaneId::Hurricane1) == PlaneId::Beaufighter1);
     CHECK(escort_type(PlaneId::Hurricane2c) == PlaneId::Typhoon1b);
     CHECK(escort_type(PlaneId::F22A) == PlaneId::P51D); // outside the line: the last
+    CHECK(escort_type(PlaneId::A2N3) == PlaneId::A5M4);
+    CHECK(escort_type(PlaneId::Ki84) == PlaneId::N1K2);
 }
 
 TEST_CASE("Enemy tiers climb a long line to its end") {
@@ -264,7 +322,8 @@ TEST_CASE("Enemy tiers climb a long line to its end") {
 
 TEST_CASE("Training offers any plane of the enemy line, and any of its bombers, by name") {
     RangeSetup s; // the P-12E against Germany
-    CHECK(range_foes(s, Nation::US).count == 1);
+    CHECK(range_foes(s, Nation::US).count == 2);
+    s.enemy_nation = static_cast<int>(Nation::Germany);
     CHECK(range_fighters(s, Nation::US) == planes_of(fighter_line(Nation::Germany)));
     // Bombers are out for now (#283): training offers none.
     CHECK(range_bombers(s, Nation::US) ==
@@ -276,10 +335,7 @@ TEST_CASE("Training offers any plane of the enemy line, and any of its bombers, 
     Menu m;
     Settings settings;
     open_training(m, Nation::US);
-    CHECK_FALSE(m.foe_choice); // one nation to fight: no "their nation" row
-    for (int row = 0; row < menu_rows(m.page, false, true); ++row) {
-        CHECK(training_item(m, row) != kTrainEnemyNation);
-    }
+    CHECK(m.foe_choice); // Germany or Japan: a "their nation" row
     m.row = training_line(m, kTrainFighterPlane);
     CHECK(menu_input(m, MenuInput::Right, settings) == MenuAction::SettingsChanged);
     CHECK(settings.range.fighter_plane == static_cast<int>(PlaneId::Ar65E));
@@ -324,10 +380,12 @@ TEST_CASE("A German pilot's training chooses the nation it fights, and Mixed off
     CHECK(range_fighters(s, Nation::Germany) == planes_of(fighter_line(Nation::UK)));
     CHECK(range_bombers(s, Nation::Germany) ==
           (kBombersInGame ? planes_of(bomber_line(Nation::UK)) : std::vector<PlaneId>{}));
-    // A UK pilot fights Germany only, so there's no row to choose.
+    // A UK pilot chooses between Germany and Japan.
     Menu uk;
     open_training(uk, Nation::UK);
-    CHECK_FALSE(uk.foe_choice);
+    CHECK(uk.foe_choice);
+    s.enemy_nation = static_cast<int>(Nation::Japan);
+    CHECK(range_fighters(s, Nation::UK) == planes_of(fighter_line(Nation::Japan)));
 }
 
 TEST_CASE("Names lose their maker, two-word makers too: the Heyford isn't 'Page Heyford'") {
@@ -402,6 +460,13 @@ TEST_CASE("The UK's flak has the owner's approved figures") {
     same(flak_stats(Nation::UK, FlakKind::Cannon), 96.0f, 15.0f, 102.0f, 240.0f, 30.0f, 340.0f,
          0.0f);
     same(flak_stats(Nation::UK, FlakKind::Heavy), 17.0f, 13.0f, 320.0f, 400.0f, 45.0f, 400.0f,
+         15.0f);
+    // Japan's (design/planes.md, Japan's guns).
+    same(flak_stats(Nation::Japan, FlakKind::MachineGun), 450.0f, 2.5f, 66.0f, 180.0f, 20.0f,
+         380.0f, 0.0f);
+    same(flak_stats(Nation::Japan, FlakKind::Cannon), 120.0f, 8.0f, 70.0f, 240.0f, 30.0f, 340.0f,
+         0.0f);
+    same(flak_stats(Nation::Japan, FlakKind::Heavy), 18.0f, 13.0f, 476.0f, 400.0f, 45.0f, 400.0f,
          15.0f);
 }
 

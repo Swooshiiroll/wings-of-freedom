@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/iso.hpp"
+#include "core/mixer.hpp"
 #include "core/upgrades.hpp"
 #include "core/world.hpp"
 
@@ -1701,4 +1702,177 @@ TEST_CASE("Model: a Start the front end had no voice for (its bank not handed ov
     rig.listen.forget(-1);
     rig.listen.forget(kEngineSlots);
     CHECK(rig.frame().empty());
+}
+
+// ---- The voice limit (#408, design/sound_guns.md) ----
+
+namespace {
+
+// The audio thread's notice that `body`'s voice is gone, as game/engine_sounds passes it on.
+void drop(Rig& rig, int body) {
+    const int slot = rig.slot_of(body);
+    REQUIRE(slot >= 0);
+    rig.on[static_cast<std::size_t>(slot)] = false; // a Set or a Stop for it now would fail
+    rig.body[static_cast<std::size_t>(slot)] = -1;
+    rig.listen.dropped(slot);
+}
+
+} // namespace
+
+TEST_CASE("Your own engine starts kept, on its recipe or the model; no other plane's does") {
+    for (const bool model : {false, true}) {
+        CAPTURE(model);
+        Rig rig;
+        if (model) {
+            on_model(rig, {EngineFamily::Merlin2Stage, EngineFamily::Db60x});
+        }
+        rig.bodies = {flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f),
+                      flying(PlaneId::Bf109E3, 400.0f, 0.0f, 100.0f, 0.0f, 200.0f),
+                      flying(PlaneId::Bf110C, -600.0f, 300.0f, 110.0f, 90.0f, 220.0f)};
+        (void)rig.frame();
+        REQUIRE(rig.playing() == 3);
+        CHECK(start_of(rig, 0).keep);
+        CHECK_FALSE(start_of(rig, 1).keep);
+        CHECK_FALSE(start_of(rig, 2).keep);
+        // In another seat, yours is the kept one.
+        Rig seat;
+        seat.bodies = rig.bodies;
+        (void)seat.frame(2, 2);
+        REQUIRE(seat.playing() == 3);
+        CHECK_FALSE(start_of(seat, 0).keep);
+        CHECK(start_of(seat, 2).keep);
+        // Shot down and watching a teammate, from the camera: no one's.
+        Rig down;
+        down.bodies = rig.bodies;
+        down.bodies[0].outcome = Outcome::Crashed;
+        (void)down.frame(1, 0);
+        REQUIRE(down.playing() == 2);
+        CHECK_FALSE(start_of(down, 1).keep);
+        CHECK_FALSE(start_of(down, 2).keep);
+    }
+}
+
+TEST_CASE(
+    "An engine whose voice was dropped is let go: silent while it's heard, started again once "
+    "it's heard afresh; your own, at once") {
+    for (const bool model : {false, true}) {
+        CAPTURE(model);
+        Rig rig;
+        if (model) {
+            on_model(rig, {EngineFamily::Merlin2Stage, EngineFamily::Db60x});
+        }
+        rig.bodies = {flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f),
+                      flying(PlaneId::Bf109E3, 400.0f, 0.0f, 100.0f, 0.0f, 200.0f),
+                      flying(PlaneId::Bf109E3, 900.0f, 0.0f, 100.0f, 0.0f, 200.0f)};
+        (void)rig.frame();
+        REQUIRE(rig.playing() == 3);
+        drop(rig, 1);
+        // Nothing for it, however it moves; the others carry on.
+        for (int k = 0; k < 200; ++k) {
+            ++rig.tick;
+            rig.bodies[1].x -= 1.5f;
+            rig.bodies[2].x -= 1.5f;
+            const std::vector<EngineAction> out = rig.frame();
+            CHECK(count_kind(out, EngineAction::Kind::Start) == 0);
+            CHECK(count_kind(out, EngineAction::Kind::Stop) == 0);
+        }
+        CHECK(rig.playing() == 2);
+        // Out of range: let go with no Stop. Back in range: started again, once.
+        rig.bodies[1].x = 50'000.0f;
+        CHECK(count_kind(rig.frame(), EngineAction::Kind::Stop) == 0);
+        rig.bodies[1].x = 300.0f;
+        CHECK(count_kind(rig.frame(), EngineAction::Kind::Start, 1) == 1);
+        CHECK(count_kind(rig.frame(), EngineAction::Kind::Start) == 0);
+        CHECK(rig.playing() == 3);
+
+        // Its engine stopped while it's silent: gone with no spinning down; running again, heard
+        // afresh.
+        drop(rig, 1);
+        rig.bodies[1].outcome = Outcome::Crashed;
+        CHECK(count_kind(rig.frame(), EngineAction::Kind::Stop) == 0);
+        rig.bodies[1].outcome = Outcome::Flying;
+        CHECK(count_kind(rig.frame(), EngineAction::Kind::Start, 1) == 1);
+
+        // Your own: started again by the next plan, kept.
+        drop(rig, 0);
+        const std::vector<EngineAction> out = rig.frame();
+        CHECK(count_kind(out, EngineAction::Kind::Start) == 1);
+        CHECK(count_kind(out, EngineAction::Kind::Start, 0) == 1);
+        CHECK(start_of(rig, 0).keep);
+
+        // No flight: only what plays is stopped, and nothing stays silent after it.
+        drop(rig, 2);
+        std::vector<EngineAction> stop;
+        rig.listen.stop_all(stop);
+        rig.carry_out(stop);
+        CHECK(count_kind(stop, EngineAction::Kind::Stop) == 2);
+        CHECK(rig.playing() == 0);
+        (void)rig.frame();
+        CHECK(rig.playing() == 3);
+        // A slot out of range is let alone.
+        rig.listen.dropped(-1);
+        rig.listen.dropped(kEngineSlots);
+        CHECK(rig.frame().empty());
+    }
+}
+
+TEST_CASE(
+    "With the effects full of engines, none is started and dropped over and over; your own is "
+    "never cut") {
+    Rig rig;
+    rig.bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f)); // you
+    for (int k = 1; k <= 8; ++k) {
+        rig.bodies.push_back(
+            flying(PlaneId::Bf109E3, 150.0f * static_cast<float>(k), 0.0f, 100.0f, 0.0f, 200.0f));
+    }
+    Mixer m(4, 1); // room for yours and three more
+    std::array<VoiceId, kEngineSlots> ids{};
+    std::array<int, 9> starts{};
+    std::vector<std::int16_t> out(256 * 2);
+    for (int t = 0; t < 1200; ++t) {
+        ++rig.tick;
+        // They weave in and out, so the loudest three keep changing.
+        for (std::size_t b = 1; b < rig.bodies.size(); ++b) {
+            const auto k = static_cast<float>(b);
+            rig.bodies[b].x = 150.0f * k + 140.0f * std::sin(static_cast<float>(t) * 0.02f * k);
+        }
+        std::vector<int> gone; // the slots the mixer's notices name
+        for (const EngineAction& a : rig.frame()) {
+            VoiceId& id = ids[static_cast<std::size_t>(a.slot)];
+            if (a.kind == EngineAction::Kind::Set) {
+                m.set(id, a.params);
+            } else if (a.kind == EngineAction::Kind::Stop) {
+                m.stop(id);
+                id = VoiceId{};
+            } else {
+                PlayOptions how;
+                how.keep = a.keep;
+                ++starts[static_cast<std::size_t>(a.body)];
+                id = m.play_continuous(rig.recipe, a.params, how);
+                if (!id.valid()) {
+                    gone.push_back(a.slot); // refused
+                }
+                const VoiceId d = m.take_dropped();
+                for (std::size_t s = 0; s < ids.size() && d.valid(); ++s) {
+                    if (ids[s] == d) {
+                        gone.push_back(static_cast<int>(s));
+                    }
+                }
+            }
+        }
+        for (const int s : gone) {
+            const auto i = static_cast<std::size_t>(s);
+            REQUIRE(rig.body[i] != 0); // never yours
+            ids[i] = VoiceId{};
+            drop(rig, rig.body[i]);
+        }
+        m.mix(out.data(), 256);
+    }
+    CHECK(starts[0] == 1);
+    CHECK(m.kept(ids[static_cast<std::size_t>(rig.slot_of(0))]));
+    for (std::size_t b = 1; b < starts.size(); ++b) {
+        CAPTURE(b);
+        CHECK(starts[b] == 1); // heard throughout: once each, and those with no voice left silent
+    }
+    CHECK(rig.playing() == 4);
 }

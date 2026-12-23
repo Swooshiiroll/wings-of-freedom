@@ -5,6 +5,48 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Japan, a fourth nation** (design/japan.md): twelve fighters, the A2N3 (1933) to the N1K2-J (1945), each
+  with its model, markings, researched figures, upgrades and armour by zone (design/ladders). It has its
+  hangar tab, its progress in the saves (`jp`), five new engine sound families (Kotobuki, Sakae, Sakae
+  with stacks, Ha-109, Homare), its flak guns and its bomb. An Allied pilot's Escalation run, and
+  training, now meet Germany or Japan, and the game rules tick Japan (`kEnemyJapan`). `--nation jp`.
+  Nine of the twelve have 80 to 95% of a fighter's health in the wings, body and tail, being built lighter.
+  Each has an Ace and a Tour Complete look (design/looks/jp.md, `core/looks_jp.inc`), and its guns have
+  their real sounds, six of them new (design/sound_guns.md, Japan's guns). Network protocol 15.
+
+- **Sound S2.2, guns, step 0: the guns' data for their sound** (#408, design/sound_guns.md, The
+  events). Every stock and fitted gun names its real gun (`GunType`, 22 of them, from the
+  Browning .303 to the M61A2; `gun_type_id` gives each sound's id) and whether it fires through
+  the propeller (`synced`); `design/fit_figures.md`'s gun entries name both and
+  `tools/fit-data/gen.pl` writes them. Each round carries the gun slot it came from
+  (`Round::gun`, 0 for flak) and a round's hit on a plane names it (`Event::gun`), so a hit and a
+  near miss know their calibre on a client too. Nothing in the simulation reads them. Network
+  protocol 14 (both are in the snapshot and the events). Options > Audio's Guns row is live.
+  **Step A, the gun model:** each gun is built from its real figures (muzzle energy, weight,
+  action), as integer-only tables per gun type and rate (`core/gun_model`, pinned by golden
+  hashes on MSVC and clang): a muzzle report whose pitch falls and length grows with the cube
+  root of its energy, its action's cycle (bolt, feed, slam) with a receiver ring, and the thump
+  into the airframe, in five mixes (close, cowl, wing, gunner, outside). The gun voice plays
+  a plane's guns at exactly the game's rate, its barrels slightly apart. Specs in
+  `assets/sound/guns/` (`core/gun_spec`, mistakes by line) for the Browning .303, MG 17,
+  .50 Browning, MG 151/20 and Hispano II; `--sound-sheet` renders them and five planes' fits.
+  Each shot is thump-led: a heavy thud with its crack 2 dB over it (the owner's pick by ear).
+  **Step B, your guns in flight:** `game/gun_sounds` plays your plane's shots as the simulation
+  fires them (each `GunState::fired` difference, by `core/gun_listen`), in ARCADE unmuffled and in
+  SIMULATION through your cockpit, your own gunner from behind; no guns at a Guns volume of 0. One
+  voice a firing plane (`core/gun_voice`: 24 playheads, the shared body) goes through its own
+  look-ahead limiter, integer-only, so its peaks never pass -3 dBFS. Eight Brownings then play
+  about 6 dB over your engine in ARCADE (`sound.own_guns` 0.4; the owner's pick by ear after
+  v0.1.2-pre.8, at 14 dB) and about level with it in SIMULATION (`sim_own_guns` 0.63), your gunner
+  at a share of your guns (`own_gunner` 0.7). The mixer keeps your engine and your guns when it's
+  full, drops the quietest as heard (a type at volume 0 first) and tells what it dropped; its cap
+  is 48. The pause fade applies one share to the types' sum. Specs for the other 17 guns, and a
+  generic one for each calibre (`assets/sound/guns/`), with a test that every gun a plane or fit
+  carries has its own. The sound board's GUNS rows fire any gun, or any plane's fit, while G (a pad's LT) is held;
+  `--sound-sheet` renders all 22 guns and every fighter's fits. `draft-gun-burst` is gone. Tuning
+  format 61 (`sound.own_guns`, `sim_own_guns`, `own_gunner`, `gun_level_spread`, `gun_detune`,
+  `gun_start_ms`, `gun_drive_db`, `gun_ceiling_db`, `gun_attack_ms`, `gun_release_ms`). Other
+  planes' guns, hits and near misses come next.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),
@@ -100,7 +142,7 @@ them under its version (see CLAUDE.md, "Releasing").
   speed. Peaks held to -6 dBFS (the pops halved); the loudness and brightness guards are tests;
   a busy scene costs about 2.8% of a core (5.3% all twins).
 
-## [0.1.1-3] - 2026-12-21
+## [0.1.1-3] - 2026-12-22
 
 - **The battle keeps real time while someone is in the Hangar** (#424; owner, 2026-12-21: "The
   multiplayer games lag when the host goes into the hangar (treat it like if anyone goes into
@@ -113,6 +155,56 @@ them under its version (see CLAUDE.md, "Releasing").
     them still reset it after present.
   - **Measured hidden** (temporary test code, not committed): 600 ticks in the host's Hangar took
     16.9 s before the fix and 10.00 s after.
+- **Teamkill Penalty None costs the victim nothing** (#423; owner, 2026-12-21, "the killed party
+  still loses their points when they shouldnt"). Under the game rules' Penalty None, a player
+  shot down by a teammate or a bot used to lose their unbanked points as in any crash, as the
+  design said, though the page's hint read "no points lost". Now they keep their unbanked points
+  and their multiplier, as on a landing (owner). Under Timed its timer runs on while they're down,
+  and the multiplier still carries on only while a player is in the air. The guilty party loses
+  nothing, the teamkill is still counted, and under Persistent the death resets nobody's
+  multiplier. 1:1 and +1:-1 are unchanged, and a plane down with no teammate to blame loses all
+  as before. The hint reads "None: the victim keeps their points and multiplier, and the guilty
+  party loses none." The host decides, so `kNetProtocol` stays (`core/seats`, `crashed`;
+  `core/game_rules`).
+- **A teamkill goes by the hit that sent the plane down** (#423; owner, 2026-12-21, "If the last
+  bullet was a teammate"). It went by whoever did the plane the most damage in that life, so a
+  player nicked once by a teammate who then flew into the ground counted as teamkilled. Now a
+  teamkill is a plane that damage sent down when the last hit before that was a teammate's
+  (rounds, blasts and collisions; a hit doing no damage doesn't count; owner). Sent down means
+  falling (a wing or the tail off, the pilot killed), every engine destroyed (from the moment the
+  last one dies, though a player's plane glides and may still land, which clears it), or the tank
+  run dry while leaking (owner). Hits on a plane already sent down don't count, and a plane flown
+  into the ground still flyable, or run dry without a leak, is nobody's. Once a tank has run dry
+  with no leak, only a fall sends the plane down, not a later hole or a hit on its stopped engine
+  (owner; `Seat::ran_dry`). It's the one rule for the
+  scoreboard's count and every Penalty; an enemy's kill still goes by the most damage. Each seat
+  keeps `last_hit`, fixed into `sent_down_by` when damage first sends the plane down, in place of
+  `hurt_by`; both stay on the host. The tick's round and blast hits are taken before the
+  collisions (`seats_hits`, run by `step()` after the projectiles move), so a ram comes after
+  them as it does in the game (`core/seats`; `core/damage`'s `engines_lost`; `PlayerDown`'s `by`
+  is now what sent it down).
+- **No button changes how you aim** (#433; owner, 2026-12-22: in multiplayer testing "the target
+  assistance and aim tolerances would randomly change during our games"). The Aiming tolerance
+  button (G, D-pad Left) and the Target assistance / aid button (H, D-pad Right; held 1 s, the
+  Targeting Aid on or off) are gone from the keyboard and the pad, and from the Controls page. The
+  three settings change only in Options > Gameplay, during a game too, and keep their values.
+  - **Causes:** one stray tap was enough; and while you waited to respawn, D-pad Right switched the
+    teammate you watch and cycled Target Assistance too, as the tap-and-hold timers read the pad
+    past the spectating code.
+  - **Bindings:** G, H and D-pad Left and Right are free. An older `settings.txt`'s lines for the
+    two actions are skipped without a warning, and gone at the next save (`core/settings`).
+  - **Gone with them:** `cycle_aim`, `cycle_auto_targeting`, `toggle_targeting_aid`, the AIMING
+    TOLERANCE: X (GAME RULE) notice and the message strip's red notices, which nothing else used.
+    `kNetProtocol` stays: no message changed.
+- **Rejoining keeps your Aiming Tolerance** (#440). In multiplayer under Player Aiming Tolerance
+  User, a pilot back before their old plane was down had their rounds judged as Loose for the rest
+  of the battle: their game says its Aiming Tolerance once, and the host put it on the falling
+  plane's seat, which then started afresh. The host now keeps it, as it did an early DONE in the
+  Hangar, until the seat is theirs (`net/game_link`, `HostLink::Waiting`).
+- **The gauge and the level bars go by the game's rule** (#441). Under Player Aiming Tolerance None,
+  Loose or Tight, the targeting gauge's green rim and the red level bars still went by your own
+  Aiming Tolerance, though the host judged your rounds by the game's. Both now use the rule in force
+  (`core/weapons`, `your_height_rule`). `kNetProtocol` stays for both: no message changed.
 
 ## [0.1.1-2] - 2026-12-20
 

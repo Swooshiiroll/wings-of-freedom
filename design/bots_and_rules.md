@@ -127,7 +127,7 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 ### Gameplay
 
 - **Enemy Nation(s):** a tick for each nation the enemy can be: United States, Germany, United
-  Kingdom. Default: **Germany**.
+  Kingdom, Japan (the owner's confirmation pending). Default: **Germany**.
   - On the page (owner): a heading row, then an indented row for each nation with its box; Enter
     or Left/Right ticks the lit one.
   - With more than one ticked, **each enemy fighter** picks one of them at random (owner), so a
@@ -173,10 +173,12 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     needed.
   - **Loose** and **Tight:** every player's rounds follow that rule, whatever their own Options say.
   - **User:** each player's own Options > Gameplay > Aiming Tolerance, as today.
-  - Under None, Loose or Tight, the G key (which cycles your own rule) does nothing, and its notice
-    names the host's rule (owner): **AIMING TOLERANCE: <RULE> (GAME RULE)**, where `<RULE>` is the
-    page's name for it (NONE, LOOSE or TIGHT), e.g. AIMING TOLERANCE: TIGHT (GAME RULE). AIMING, as
-    today's banner and the Options row say (owner).
+  - Under None, Loose or Tight, your own Aiming Tolerance waits in Options until a game under User.
+    (The G key, which cycled it and named the host's rule instead, went with #433.)
+  - **Your gauge follows the rule in force** (#441, v0.1.1-3): the targeting gauge's green rim and
+    the red level bars go by the game's rule, or your own under User.
+  - **Joining a seat whose last plane is still falling** (#440, v0.1.1-3): your own Aiming Tolerance
+    is kept with your other requests until the seat is yours.
   - This puts the players' aim rule in the lobby, which `multiplayer.md` had left to each player
     (owner, 2026-12-12); User keeps that as the default.
   - **Bots' rounds** follow the Enemy Aiming Tolerance, as every AI pilot's do today, the SOS
@@ -193,26 +195,52 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 
 ### Teamkills
 
-- **What a teamkill is** stays as today (`multiplayer.md`): a plane going down when a teammate
-  did it the most damage in that life, collisions included. Leaving the game is nobody's
-  teamkill.
+- **What a teamkill is** (owner, 2026-12-21, #423; until v0.1.1-3 it went by the most damage in
+  that life): a plane that **damage sent down** when the **last hit before that** was a
+  teammate's.
+  - **Sent down by damage** (owner) means any of these:
+    - it's falling: a wing or the tail off, or the pilot killed;
+    - every engine it has is destroyed, by hits or a fire. It counts the moment the last engine
+      dies, though a player's plane glides and may still land. A landing clears it;
+    - its tank runs dry while it's leaking from a holed fuselage.
+    - A tank that ran dry with no leak is a plain glide, the pilot's own doing. After that only a
+      fall (a wing, the tail or the pilot) sends the plane down. A hole in the empty tank or a hit
+      on the stopped engine doesn't (owner).
+  - Any hit counts: rounds, bomb and rocket blasts, and collisions. A hit that does no damage
+    doesn't (owner).
+  - A collision comes after the tick's rounds and blasts, as it does in the game.
+  - Hits on a plane already sent down don't count. An enemy shooting a plane a teammate sent down
+    doesn't take the teamkill away, and a teammate shooting one an enemy or flak sent down doesn't
+    make one.
+  - A plane that wasn't sent down by damage is nobody's teamkill: one flown into the ground while
+    still flyable, or run dry without a leak.
+  - The one rule covers the scoreboard's count and every Penalty. An enemy's kill still counts
+    for whoever did it the most damage.
+  - Leaving the game is nobody's teamkill.
 - **Penalty** (owner):
   - Hint: *1:1: the guilty party is docked the points the victim lost. +1:-1: the victim keeps
-    their points, and takes up to the points they would have lost from the guilty party. None: no
-    points lost.*
+    their points, and takes up to the points they would have lost from the guilty party. None: the
+    victim keeps their points and multiplier, and the guilty party loses none.*
   - **1:1:** the victim loses their unbanked points, as in any crash. The guilty player loses the
     same amount from their unbanked points, down to 0.
   - **+1:-1:** the victim keeps their unbanked points, **and** takes up to the same amount from the
     guilty player's unbanked points (owner). Example: the victim had 400, the guilty player 300.
     The victim ends with 700, the guilty player with 0.
-  - **None:** the victim loses their unbanked points as in any crash; nothing else moves.
+  - **None:** a teamkill costs nobody anything (owner, 2026-12-21, #423; it was "the victim loses
+    their unbanked points as in any crash" until v0.1.1-3).
+    - **The victim keeps their unbanked points and their multiplier,** as on a landing. Under
+      Timed its timer runs on while they're down, and, as on a landing, the multiplier carries on
+      only while a player is in the air.
+    - **The guilty party loses nothing.** The teamkill is still counted.
+    - **Under Persistent** the victim's death resets nobody's multiplier.
   - Only unbanked points move; banked points never do (owner, as today's penalty).
   - It replaces today's penalty (the downed plane's kill value).
 - **Bots** (owner): a bot shooting down a player, or a player shooting down a bot, is counted on
   the scoreboard as a teamkill, but no points move.
   - A player downed by a bot keeps or loses their own unbanked points as the Penalty says for a
-    victim (lost under 1:1 and None, kept under +1:-1), but nothing is taken from a bot or paid by
-    one. A bot downing a bot is counted, and nothing more (owner).
+    victim (lost under 1:1; kept under +1:-1; kept with their multiplier under None, #423), but
+    nothing is taken from a bot or paid by one. A bot downing a bot is counted, and nothing more
+    (owner).
 
 ### Spawning and base
 
@@ -373,7 +401,8 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     - a bot in the air doesn't keep it going (owner).
   - **Being shot down** resets your own multiplier under Timed and Per Wave, as today (you lose
     your unbanked points too; owner). Under Persistent it resets everyone's (owner). A **bot** shot
-    down resets nobody's (owner).
+    down resets nobody's (owner), and neither does a teamkill under Penalty None: the victim keeps
+    their multiplier and points (Teamkills; owner, 2026-12-21, #423).
   - While no player is in the air, kills (bots' kills, or a falling player's rounds) pay at x1 and
     don't build anyone's multiplier (owner).
   - The steps stay as today: x1, x1.5, x2 … up to x4.
@@ -396,13 +425,14 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   2026-12-15: the slot's page has no THIS SAVE SLOT'S RULES line).
 - **Its rows:**
   - Enemy Nation(s): only the other side's nations (owner).
-    - Today the United States and the United Kingdom fight only Germany, so the list offers a
-      choice only to a German pilot: the United States, the United Kingdom, or both. Default:
+    - An Axis pilot chooses the United States, the United Kingdom, or both; an Allied one, since
+      Japan flies (`japan.md`; the owner's confirmation pending), Germany, Japan, or both. Default:
       both.
     - **One nation per run** (owner): with both ticked, a run picks one of them at random and
       fights only it, as today. (Multiplayer mixes them fighter by fighter, above.)
-    - A slot flies every nation (the plane screen's nation tab), so the slot keeps the Axis
-      pilot's ticks; for an Allied pilot the row shows Germany, unchangeable (owner).
+    - A slot flies every nation (the plane screen's nation tab), so it keeps both sides' ticks. A
+      slot from before Japan has none for an Allied pilot, so it counts as both ticked, its rules
+      fixed or not. (Until Japan, the row showed Germany, unchangeable: owner.)
   - Enemy Fighting Style, Wave Scaling, Enemy Aiming Tolerance and Collisions, as above.
   - Runway Usage (no Return Window: one pilot) and Runway Cooldown.
   - SOS: Disabled / Once per Game / Every Wave / Unlimited.
@@ -452,7 +482,7 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 ### Aim rule names
 
 - **Forgiving becomes Loose, Strict becomes Tight, everywhere** (owner): Options > Gameplay's
-  Aiming Tolerance, the G key's notice, the game rules. Options' third choice for your own aim
+  Aiming Tolerance, the game rules. Options' third choice for your own aim
   stays AUTO-AIM; the enemy's Auto-aim goes (above).
 - `settings.txt` and `--height-rule` read the old names too, so nothing kept breaks, and files are
   written with the new names (owner).

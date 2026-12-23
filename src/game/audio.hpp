@@ -13,6 +13,8 @@
 #include "core/engine_model.hpp"
 #include "core/engine_sound.hpp"
 #include "core/engine_spec.hpp"
+#include "core/gun_listen.hpp"
+#include "core/gun_spec.hpp"
 #include "core/mixer.hpp"
 #include "core/sound_recipe.hpp"
 #include "core/sound_space.hpp"
@@ -62,9 +64,28 @@ struct EngineSpecEntry {
     [[nodiscard]] bool ok() const noexcept { return read && parse.ok(); }
 };
 
+// A gun type's spec as the game has it (#408, design/sound_guns.md, The gun spec files):
+// assets/sound/guns/<id>.txt (a custom/sound/guns/ file of the same name in its place), read with
+// the files it's `like`. A type with none, or one with mistakes (logged by line), plays its
+// calibre's generic spec (`generic`: rifle, heavy, cannon20 ...), so a gun always sounds; with
+// that missing too, it's silent.
+struct GunSpecEntry {
+    std::string path; // the file read; empty: none at all
+    bool custom = false;
+    bool read = false;    // there's a file, and it could be read
+    bool generic = false; // its own was missing or bad: its calibre's
+    GunSpecParse parse;
+
+    [[nodiscard]] bool ok() const noexcept { return read && parse.ok(); }
+};
+// Every gun type's spec from the game's folder `base` (its mistakes logged by line, `log`). For
+// the library and the sound sheet.
+[[nodiscard]] std::array<GunSpecEntry, kGunTypes> read_gun_specs(const std::string& base, bool log);
+
 // Every recipe in assets/sound/ beside the game (a file of the same name in custom/sound/ taking
-// its place), every engine family's spec in assets/sound/engines/ (#419), and the tunes in
-// assets/music/ (wof-music's, played from M1).
+// its place), every engine family's spec in assets/sound/engines/ (#419), every gun type's in
+// assets/sound/guns/ (#408) with its shot tables, and the tunes in assets/music/ (wof-music's,
+// played from M1).
 class SoundLibrary {
   public:
     // `base`: the game's folder (SDL_GetBasePath).
@@ -87,6 +108,17 @@ class SoundLibrary {
     engine_specs() const noexcept {
         return specs_;
     }
+    // Each gun type's spec, by GunType, and the shot tables built from them (#408) for every gun
+    // type and rate the planes fly with (core/gun_listen.hpp, gun_table_keys); null before load.
+    [[nodiscard]] const std::array<GunSpecEntry, kGunTypes>& gun_specs() const noexcept {
+        return guns_;
+    }
+    [[nodiscard]] const std::shared_ptr<const GunTableSet>& gun_tables() const noexcept {
+        return gun_tables_;
+    }
+    // The tables' lead and level spread (the tuning's, core/gun_listen.hpp gun_params_of): a
+    // change builds them again, and the version goes up.
+    void set_gun_params(const GunSoundParams& p);
     [[nodiscard]] const std::vector<std::string>& music() const noexcept { return music_; }
     // A sound's place in sounds(), or -1.
     [[nodiscard]] int find(std::string_view name) const noexcept;
@@ -99,13 +131,20 @@ class SoundLibrary {
   private:
     void read(SoundEntry& e, bool again);
     void read_engines(bool again);
+    void read_guns(bool again);
+    void build_guns();
     // The engine specs' files as they stand: each one's path and time, so a change is seen.
     [[nodiscard]] std::string engines_stamp() const;
+    [[nodiscard]] std::string guns_stamp() const;
 
     std::string base_;
     std::vector<SoundEntry> sounds_;
     std::array<EngineSpecEntry, kEngineFamilies> specs_{};
     std::string specs_stamp_;
+    std::array<GunSpecEntry, kGunTypes> guns_{};
+    std::string guns_stamp_;
+    std::shared_ptr<const GunTableSet> gun_tables_;
+    GunSoundParams gun_params_;
     std::vector<std::string> music_;
     std::uint64_t version_ = 0;
     Uint64 last_check_ = 0;
@@ -183,7 +222,25 @@ class Audio {
     [[nodiscard]] Voice start_engine(EngineFamily family, const EngineRow& row, int engines,
                                      const std::array<std::uint32_t, 2>& seeds,
                                      const VoiceParams& params, const PlayOptions& how = {});
+    // Whether the latest bank has gun tables (#408).
+    [[nodiscard]] bool has_guns() const noexcept;
+    // Starts a plane's guns (#408, core/mixer.hpp play_guns): `count` slots `slots`, each on the
+    // latest bank's tables for its gun type (`types`) and rate (GunSlotPlay::rpm, the nearest the
+    // bank has; its `tables` ignored), seeded by `seeds`, with the voice's numbers `gun`, at the
+    // Guns type volume. No voice (not valid) as start's, or if the bank has no gun tables.
+    [[nodiscard]] Voice start_guns(const std::array<GunSlotPlay, kMaxGunSlots>& slots,
+                                   const std::array<GunType, kMaxGunSlots>& types, int count,
+                                   const std::array<std::uint32_t, kMaxGunSlots>& seeds,
+                                   const GunSoundParams& gun, const VoiceParams& params,
+                                   const PlayOptions& how = {});
+    // A gun voice's new rounds, each slot's (core/gun_voice.hpp: the budget).
+    void fire_guns(Voice voice, const std::array<int, kMaxGunSlots>& rounds);
     void set(Voice voice, const VoiceParams& params);
+    // Whether the audio thread has said the voice is gone though it wasn't stopped (#408, The voice
+    // limit: its notices): refused as it started (every voice louder, or no gun voice free), or
+    // ended to make room for another. Its holder stops it (giving the handle back) and starts
+    // again when it wants. Read each frame by update.
+    [[nodiscard]] bool ended(Voice voice) const noexcept;
     // Stops it (a one-shot fades out, a loop is let go) and gives its handle back; `voice` is
     // left not valid.
     void stop(Voice& voice);
@@ -201,6 +258,8 @@ class Audio {
     static constexpr std::size_t kBacklogMax = 8192;
 
     static void SDLCALL feed(void* user, SDL_AudioStream* stream, int additional, int total);
+    // A handle for a start, its generation moved on (none: every handle out).
+    [[nodiscard]] Voice take_handle();
     void send(const MixerCommand& c);
     void flush();
     void mute();
@@ -217,6 +276,7 @@ class Audio {
     std::size_t thin_at_ = kBacklogMax;
     bool thinned_said_ = false;
     std::array<std::uint16_t, kHandles> gens_{};
+    std::array<std::uint16_t, kHandles> ended_{}; // the generation the audio thread said is gone
     std::vector<std::uint16_t> free_;
     bool muted_ = false;
     bool ignore_mute_ = false;

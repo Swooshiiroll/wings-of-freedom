@@ -1,5 +1,7 @@
 #include "core/engine_spec.hpp"
 
+#include <array>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -7,6 +9,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/engine_sound.hpp"
 
@@ -639,7 +642,8 @@ TEST_CASE("A radial missing its outlets is shown a radial's") {
     CHECK(said.find("outlets stubs") == std::string::npos);
 }
 
-TEST_CASE("Every shipped engine spec is a family's, and reads cleanly; the first six are there") {
+TEST_CASE("Every shipped engine spec is a family's, and reads cleanly; the first six and "
+          "Japan's five are there") {
     // design/sound_engine_model.md, Generic engines (decided 31-35): one spec a family, named by
     // its id (core/engine_sound.hpp).
     const std::filesystem::path folder =
@@ -664,7 +668,7 @@ TEST_CASE("Every shipped engine spec is a family's, and reads cleanly; the first
         CHECK(p.spec.vanes[0] == 0);
         ++read;
     }
-    CHECK(read >= 6);
+    CHECK(read >= 11);
     const auto spec = [](const char* id) {
         const std::optional<std::string> text = shipped(id);
         REQUIRE(text.has_value());
@@ -696,6 +700,89 @@ TEST_CASE("Every shipped engine spec is a family's, and reads cleanly; the first
     CHECK(turbo.turbo_mhz > 0);
 }
 
+TEST_CASE("Japan's engine specs fire as their manuals say, their exhausts by their collector rings "
+          "or thrust stacks") {
+    // design/sound_engines.md, Japan's engines (2026-12-22).
+    const auto spec = [](const char* id) {
+        const std::optional<std::string> text = shipped(id);
+        REQUIRE(text.has_value());
+        const EngineSpecParse p = parse_engine_spec(*text, shipped);
+        REQUIRE(p.ok());
+        return p.spec;
+    };
+    // A manual's order as these specs number it: the front row from 1, the rear row after it.
+    struct Fired {
+        char row; // f or r
+        int cylinder;
+    };
+    const auto fires = [](const EngineSpec& s, const std::vector<Fired>& order) {
+        const int a_row = s.cylinders / 2;
+        CHECK(s.events == static_cast<int>(order.size()));
+        for (std::size_t i = 0; i < order.size(); ++i) {
+            CAPTURE(i);
+            const int number = order[i].cylinder + (order[i].row == 'r' ? a_row : 0);
+            CHECK(static_cast<int>(s.event_cylinders[i][0]) == number - 1);
+        }
+    };
+    const auto groups = [](const EngineSpec& s) {
+        std::array<int, kMaxOutletGroups> n{};
+        for (int c = 0; c < s.cylinders; ++c) {
+            ++n[static_cast<std::size_t>(s.outlet_group[static_cast<std::size_t>(c)])];
+        }
+        return n;
+    };
+    // The Ha-1b's manual, section 63: a nine, every other cylinder. A collector's two outlets.
+    const EngineSpec kotobuki = spec("kotobuki");
+    CHECK(kotobuki.layout == EngineLayout::Radial);
+    CHECK(kotobuki.cylinders == 9);
+    const int nine[] = {1, 3, 5, 7, 9, 2, 4, 6, 8};
+    for (std::size_t i = 0; i < std::size(nine); ++i) {
+        CHECK(static_cast<int>(kotobuki.event_cylinders[i][0]) == nine[i] - 1);
+    }
+    CHECK(groups(kotobuki)[kGroupUnder] == 0);
+    // The Ha-115's manual (a Sakae's), and the Ha-26's (the Ha-102's line) the same.
+    const std::vector<Fired> fourteen{{'r', 3}, {'f', 4}, {'r', 5}, {'f', 6}, {'r', 7},
+                                      {'f', 1}, {'r', 2}, {'f', 3}, {'r', 4}, {'f', 5},
+                                      {'r', 6}, {'f', 7}, {'r', 1}, {'f', 2}};
+    const EngineSpec sakae = spec("sakae");
+    CHECK(sakae.cylinders == 14);
+    fires(sakae, fourteen);
+    CHECK(groups(sakae) == std::array<int, kMaxOutletGroups>{7, 7, 0});
+    // The A6M5's: the same engine, its exhausts straight out, on the sides and under.
+    const EngineSpec stacks = spec("sakae-stacks");
+    fires(stacks, fourteen);
+    CHECK(groups(stacks)[kGroupUnder] > 0);
+    // The Ha-5's manual, for the Ha-109: the same round, from rear 1.
+    std::vector<Fired> from_one(fourteen.begin() + 12, fourteen.end());
+    from_one.insert(from_one.end(), fourteen.begin(), fourteen.begin() + 12);
+    const EngineSpec ha109 = spec("ha109");
+    CHECK(ha109.cylinders == 14);
+    fires(ha109, from_one);
+    CHECK(groups(ha109)[kGroupUnder] == 0);
+    // The captured Ki-84's manual: 4r, 5f, 6r, ...
+    const EngineSpec homare = spec("homare");
+    CHECK(homare.cylinders == 18);
+    fires(homare, {{'r', 4},
+                   {'f', 5},
+                   {'r', 6},
+                   {'f', 7},
+                   {'r', 8},
+                   {'f', 9},
+                   {'r', 1},
+                   {'f', 2},
+                   {'r', 3},
+                   {'f', 4},
+                   {'r', 5},
+                   {'f', 6},
+                   {'r', 7},
+                   {'f', 8},
+                   {'r', 9},
+                   {'f', 1},
+                   {'r', 2},
+                   {'f', 3}});
+    CHECK(groups(homare)[kGroupUnder] > 0);
+}
+
 TEST_CASE("Every shipped engine spec has a highcut line of its own, as every engine recipe has "
           "(decided 52)") {
     // So sound.engine_highcut scales each family's top as it does each recipe's (decided 50): a
@@ -723,5 +810,5 @@ TEST_CASE("Every shipped engine spec has a highcut line of its own, as every eng
         CHECK(p.spec.highcut_mhz <= 20'000'000);
         ++read;
     }
-    CHECK(read >= 6);
+    CHECK(read >= 11);
 }

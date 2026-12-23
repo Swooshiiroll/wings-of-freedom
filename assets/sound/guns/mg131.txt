@@ -1,0 +1,14 @@
+gun 1
+# The MG 131 (#408; design/sound_guns.md, The guns in the game): the 13 mm pair on the cowls of the
+# Bf 109G-6 and the late Fw 190s, 750 rounds a minute in the game (900 real; decided 22 keeps 750,
+# the synchronised rate). Heavier than an MG 17, lighter than a .50.
+name MG 131
+calibre heavy
+# 36.2 g at 730 m/s (S6, S14): 9.65 kJ.
+energy 9.6
+# Short recoil, an open bolt, electric priming (S6).
+action open-bolt
+# G&W (S14): 17 kg.
+weight 17
+# 1.3 x its bullet's momentum (36.2 g x 730 m/s).
+impulse 34.4

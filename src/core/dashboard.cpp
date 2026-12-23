@@ -236,7 +236,7 @@ Message panel_message(const MessageInput& in) {
         return {"EDGE OF THE BATTLE AREA", Tone::Notice};
     }
     if (in.notice_s > 0.0f && !in.notice.empty()) {
-        return {in.notice, in.notice_warns ? Tone::Warning : Tone::Notice};
+        return {in.notice, Tone::Notice};
     }
     if (!in.offer.empty()) {
         return {in.offer, Tone::Notice};

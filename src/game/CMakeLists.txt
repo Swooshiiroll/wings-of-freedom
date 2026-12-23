@@ -9,6 +9,8 @@ add_executable(wof
   engine_sheet.cpp
   engine_sounds.cpp
   ground_view.cpp
+  gun_sheet.cpp
+  gun_sounds.cpp
   front_view.cpp
   showcase_view.cpp
   game_dir.cpp

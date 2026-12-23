@@ -139,8 +139,6 @@ flies the plane too (`controller.md`, its layout there).
 | Switch heavy weapon | C |
 | Fire extinguisher (`damage.md`) | F, held 1 s |
 | SOS (`base.md`) | P, held 1 s |
-| Cycle Aiming Tolerance, your gun aim (below) | G |
-| Cycle Target Assistance; held 1 s, the Targeting Aid on or off | H |
 | Zoom the play area in / out | + / - |
 | Next wave (once it's offered; see Waves) | N |
 | Next target, further out; held 1 s, the one nearest the nose (the targeting gauge, `dashboard.md`) | T |
@@ -348,8 +346,9 @@ every plane in view, near or far (#418), marking where you are against it, flat 
 inside your height rule's margin. It was shadows only, with no height markers, until then.
 
 Under auto-aim, a round's climb is set when it's fired, toward the nearest plane or drone in the
-cone. Its hit is then tested with the forgiving band. **G** cycles your rule (`--height-rule
-loose|tight|auto` sets it for one run; forgiving and strict, the old names, still read, #361).
+cone. Its hit is then tested with the forgiving band. Options > Gameplay > Aiming Tolerance is your
+rule (the G key cycled it until #433; `--height-rule loose|tight|auto` sets it for one run;
+forgiving and strict, the old names, still read, #361).
 
 ### Bombs
 
@@ -895,7 +894,7 @@ from the same sides and in the same count, taking one of the 6 places.
   bf109f4, fw190a3, ju87d, fury1, gauntlet2, gladiator1, hurricane1, spitfire1, beaufighter1,
   hurricane2c, spitfire5b, p47d, f6f3, p51b, f4u1d, p51d, bf109g6, fw190a8, fw190f8, fw190d9,
   typhoon1b, spitfire9, mosquito6, tempest5) flies it at once, without the hangar;
-  `--nation us|de|uk` sets the nation.
+  `--nation us|de|uk|jp` sets the nation.
 - `--fits LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
 - **`tuning.txt` format:** the file starts with `format = 9`. A file of an older format is renamed
   `tuning-format<N>.txt` (a file with no format line is format 1) and the defaults are written, so
