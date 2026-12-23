@@ -191,7 +191,8 @@ big dial in the middle of the panel, under your plane.
 - **Range** across the ground under them, in the panel's units.
 - **Lead:** out of your guns' reach it points at the plane; in reach (LEAD) it points where the
   plane will be when a round gets there, allowing for your first gun's speed.
-- **Would hit:** the rim turns green when firing now would hit, under your height rule.
+- **Would hit:** the rim turns green when firing now would hit, under your height rule: your Aiming
+  Tolerance, or a multiplayer game's Player Aiming Tolerance (#441).
 - **Lock:** the **closest** enemy plane (fighter, escort or bomber), across the ground, kept until
   it's down or gone; then the closest one takes its place (owner, 2026-11-29). **T** (rebindable)
   steps to the next one further out, and from the farthest back round to the closest; held 1 s,
@@ -209,7 +210,7 @@ big dial in the middle of the panel, under your plane.
   - **Travel:** in a straight line with the gap (centre to centre, as the gun band measures),
     stopping at the bracket's corners at **100 u** (about 5,000 ft) apart
     (`look.height_aid_full_u`).
-  - **Lined up:** inside your Aiming Tolerance's margin (Loose 10 u, Tight 3 u, Auto 40 u) they
+  - **Lined up:** inside the same height rule's margin (Loose 10 u, Tight 3 u, Auto 40 u) they
     become **flat bars** at the middle, **red** on a target: rgb(255, 48, 48), `kTargetingLevel`
     (owner, 2026-12-20, #415, v0.1.1-2: the bracket's amber they had blended into the land). Off
     it, a target's are **white**, as the bracket. Red means you're at its height, at any range
