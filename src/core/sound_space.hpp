@@ -124,7 +124,7 @@ struct SoundParams {
     // by distance as a blast; your own, the loudest thing you hear, never by distance; and the
     // same for two planes colliding in the air, and for one of them you. How long a shallow crash
     // slides, all but level and at look.wreck_shallow_deg; and how long the other effects take to
-    // fade as the death screen comes up over your crash.
+    // fade as the death screen comes up, after your crash or leaving the battle area.
     float crashes = 1.0f;
     float own_crash = 1.6f;
     float collisions = 1.0f;

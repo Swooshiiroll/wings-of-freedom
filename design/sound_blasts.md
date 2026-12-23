@@ -226,8 +226,7 @@ next, and nothing merges without their yes.
 | 4 | Engines: rough, dying, gliding, howling down | #410, first part |
 | 5 | Wounds | #410, first part |
 
-It's built on top of the hits (#450). The guns and hits still merge as soon as the owner approves
-them.
+It's built on top of the guns and hits (#438, #450), which are merged.
 
 **Left for later:** wind rising with speed and the biplanes' wires, the SOS call, the low-fuel alarm
 and the stall buffet (the rest of #410); burning wrecks; menus (#212).

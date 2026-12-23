@@ -623,7 +623,7 @@ constexpr std::array<FloatKey, 397> kFloats = {{
      "about as loud as a 500 lb bomb as far off), and your own, never by distance; two planes "
      "colliding in the air, and you with one; how long a shallow crash slides (s), all but level "
      "and at look.wreck_shallow_deg; and how long the other effects take to fade as the death "
-     "screen comes up over your crash (s)",
+     "screen comes up, after your crash or leaving the battle area (s)",
      "sound.crashes", [](Tuning& t) -> float& { return t.sound.crashes; }, 0.0f, 2.0f},
     {nullptr, "sound.own_crash", [](Tuning& t) -> float& { return t.sound.own_crash; }, 0.0f, 2.0f},
     {nullptr, "sound.collisions", [](Tuning& t) -> float& { return t.sound.collisions; }, 0.0f,
