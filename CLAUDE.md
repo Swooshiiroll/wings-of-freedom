@@ -215,7 +215,7 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   plane's fit at a GUNS step or its rear gunner (`--board-sound mg15 --board-as bf110c:gunner`), and `--board-mode
   arcade|simulation` hears it in that Sound Mode (with `--board-as`). Shots and sheets skip the title
   and the hangar, and never save progress. `--menu pause|options|display|audio|gameplay|controls|controller|base|shop|end` shows a menu page over the shot (controls and controller are the Controls page's Keyboard and Controller tabs; base and shop
-  land you first, shop with the fitting screen open; end ends the run), `--runway S` closes the runway (`--runway once`: shut until the wave is cleared, #361's mock-up), `--sos` calls the SOS, `--tips off` turns Navigation Tips off and `--targeting off` the Targeting Aid (its bracket, gauge needles and height chevrons, #394), and `--stick-layout classic|twin` sets the pad's stick layout (#399); `--menu hangar`
+  land you first, shop with the fitting screen open; end ends the run), `--runway S` closes the runway (`--runway once`: shut until the wave is cleared, #361's mock-up), `--sos` calls the SOS, `--tips off` turns Navigation Tips off and `--targeting off` the Targeting Aid (its bracket, gauge needles and height chevrons, #394), `--stick-layout classic|twin` sets the pad's stick layout (#399), and `--combined-fire on` turns Combined fire on (#444); `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the secret plane
   unlocked), `--menu fitting` its fitting screen (`--menu armour` with ARMOUR's zones open,
   `--menu armour-fits` on PILOT's next fit, #315; `--menu fits` with the cursor on the engine's next

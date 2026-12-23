@@ -172,6 +172,22 @@ Settled with the owner on 2026-12-19 (#210, `sound.md`).
 
 - **The Keyboard tab** is the key-binding page as before; **the Controller tab** is the pad page
   (`controller.md`, "The Controller page"), unchanged.
+- **Combined fire** (#444), one setting on both tabs: `controller.md`, Guns and cannons.
+- **Mouse buttons** (#445; owner, 2026-12-22) bind on the Keyboard tab as keys do.
+  - **All five,** under the owner's names: `LMB`, `RMB`, `MMB`, and `MB4` and `MB5` for the side
+    buttons, on the page and in prompts. Not the wheel.
+  - **Any action, either slot.** None are bound at first. One button an action, Delete clears it
+    and Reset to defaults removes them. Holds and taps work as a key's.
+  - **While a slot waits for a key,** any mouse button is bound to it, wherever it's clicked, so a
+    click on another row doesn't cancel the wait. Esc does.
+  - **In the menus** the mouse works as ever. A click that closes one (Resume) isn't a flight input
+    until it's let go.
+  - **The pointer** stays inside the window, hidden, while you fly with one bound: a click outside
+    a windowed game would go to another window, and pause. It's free in menus, the Hangar and the
+    end screens, and with none bound.
+  - **Saved** as codes past SDL's scancodes, 512 to 516 in SDL's order (left, middle, right, the
+    side buttons). v0.1.1 to v0.1.1-2 can't read them: the action gets its default key there, and
+    the button is gone once they save (owner: fine).
 - **Switching tabs:** click a tab; Left/Right with the cursor on the tab row (Up from the first row,
   or Down from the last, reaches it); Q/E on the keyboard; LB/RB on a pad. The other tab opens on
   its first row, and asking for the tab already shown changes nothing. The cursor stays on the tab
