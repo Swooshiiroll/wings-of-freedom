@@ -63,7 +63,7 @@ void FlakGuns::collect(const World& world, const GunClocks& clocks) {
     } else {
         // Whatever was fired from `through_` on is new; what's older than kGunJumpTicks isn't
         // played late, and nor is what was in the air as the game was joined.
-        std::uint32_t through = through_;
+        std::uint32_t through = collecting_ ? through_ : 0; // (another battle's ticks are no guide)
         for (const Round& r : world.rounds) {
             if (r.owner > -2 || (collecting_ && r.born < through_)) {
                 continue;

@@ -139,8 +139,9 @@ class SoundLibrary {
     [[nodiscard]] const std::shared_ptr<const CrashTables>& crash_tables() const noexcept {
         return crash_tables_;
     }
-    // The tables' lead and level spread (the tuning's, core/gun_listen.hpp gun_params_of; the hits
-    // and the blasts have the spread too): a change builds them again, and the version goes up.
+    // The tables' lead and level spread (the tuning's, core/gun_listen.hpp gun_params_of; the hits,
+    // the blasts and the flak have the spread too): a change builds them again, and the version
+    // goes up.
     void set_gun_params(const GunSoundParams& p);
     [[nodiscard]] const std::vector<std::string>& music() const noexcept { return music_; }
     // A sound's place in sounds(), or -1.

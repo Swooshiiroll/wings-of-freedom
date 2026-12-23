@@ -126,7 +126,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   - **Where:** `SoundParams` with `sound.*` keys, and `MusicParams` with `music.*` keys.
   - **Changing one:** bumps `kTuningFormat`.
   - **The sound keys (#210, format 54; #407, formats 55, 56, 57 and 58; #408, formats 60, 61, 65 and
-    66; #409, formats 67 and 68):**
+    66; #409, formats 67, 68 and 69):**
 
     | Key | Start | What |
     |---|---|---|
@@ -189,8 +189,9 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     The voice caps are read when the audio device opens: a change to them is heard after a restart.
     A change to `own_gunner` or a `gun_` key is heard once your guns' voice starts afresh, 2.5 s
     after their last shots (`gun_level_spread` builds the guns' and the hits' tables, and the
-    blasts', again first; the `gun_` keys of the voice itself are read by every plane's as it
-    starts, and by every hit stream's). The others apply at once, format 65's to 69's among them.
+    blasts' and the flak's, again first; the `gun_` keys of the voice itself are read by every
+    plane's as it starts, and by every hit stream's). The others apply at once, format 65's to 69's
+    among them.
 
 ### Engines in flight (#407)
 
@@ -995,7 +996,9 @@ voice sine                   # a turbo: rises faster than the crank
 | Guns in flight | `core/gun_listen.*`, `game/gun_sounds.*` | Every firing plane's rounds and how its guns are heard, yours and the others', as a plan (pure), and what plays it on `Audio`'s gun voices (#408, Guns in flight). (`wof-sound`) |
 | Bombs | `core/blast_model.*` | Every bomb's real charge by its weight, and a blast of each size, built from it with the guns' and hits' own parts (`core/shot_parts.*`; #409, design/sound_blasts.md). Integer-only, pinned by golden hashes. (`wof-sound`) |
 | Crashes | `core/crash_model.*`, `core/crash_sound.*` | The layers a crash is made of, a crash's plan of them and the voice that plays it (integer-only, pinned by golden hashes); each plane's weight, and what a crash in the game is (#409, design/sound_blasts.md). Its tables and the blasts' are built from `core/blast_parts.*`. (`wof-sound`) |
-| Blasts and crashes in flight | `core/blast_listen.*`, `game/blast_sounds.*` | Each tick's blasts and crashes, how loud, how late and which are heard, and the falling bombs' rush, as a plan (pure), and what plays it on `Audio`'s voices (#409, Blasts in flight, Crashes in flight). (`wof-sound`) |
+| Flak | `core/flak_model.*`, `core/flak_sound.*` | The four heavy guns' shells, and a burst and a gun's own fire of each, built from `core/blast_parts.*` (integer-only, pinned by golden hashes); when a gun on the ground has fired, whose it is, and which plane's gun a light one sounds as (#409, design/sound_blasts.md, Flak). (`wof-sound`) |
+| Blasts, crashes and heavy flak in flight | `core/blast_listen.*`, `game/blast_sounds.*` | Each tick's blasts, crashes and heavy flak, how loud, how late and which are heard, and the falling bombs' rush, as a plan (pure), and what plays it on `Audio`'s voices, the light flak guns' plan too (#409, Blasts, Crashes and Flak in flight). (`wof-sound`) |
+| Light flak guns in flight | `core/flak_listen.*` | Which light flak guns are heard and how, each round of theirs counted, as a plan (pure) (#409, Flak in flight). (`wof-sound`) |
 | Mixer | `core/mixer.*` | The voice pools, the effects and music buses, the volumes (squared, `volume_gain`) and the effects' type volumes (`Volume::Engines` to `WindCues`, `type_volume`, #407), the mute, the background fade and pausing the effects; the commands that drive it from the main thread (`MixerCommand`) and which may be thinned (`thin_commands`); the final limiter (`FinalLimiter`, #409), which `play_out()`, what the device is fed, goes through and `mix()` doesn't. Pure; neither allocates or takes a lock, as SDL's audio thread calls them. (`wof-sound`) |
 | Audio ring | `core/spsc_ring.hpp` | A fixed-size lock-free queue for one writer and one reader, the main thread's way to the audio thread and back. (`wof-sound`) |
 | Sound sheet | `core/sound_sheet.*` | `--sound-sheet`'s and `--ref-sheet`'s pure parts: a sound's WAV bytes, reading a WAV back (`read_wav`), its numbers, its pulse and its picture. (`wof-sound`) |
@@ -1010,11 +1013,11 @@ voice sine                   # a turbo: rises faster than the crank
 - **Two threads:** the main thread reads the recipes and sends commands; SDL's audio thread
   calls `Audio`'s callback, which runs the commands and mixes.
 - **The command ring:** play, start (a sound, an engine model, a plane's guns or its hits, a bomb's
-  blast, a crash), a gun voice's rounds, a stream's hits, change, stop, stop all, the volumes, the
-  type volumes, the mute, the background, pausing and a new bank go from the main thread to the
-  audio thread through a lock-free ring (`core/spsc_ring.hpp`, 2048 commands) of plain values
-  (`MixerCommand`, `core/mixer.hpp`). If it's full, commands wait on the main thread, in order, and
-  go next frame.
+  blast, a crash, a flak burst or gun), a gun voice's rounds, a stream's hits, change, stop, stop
+  all, the volumes, the type volumes, the mute, the background, pausing and a new bank go from the
+  main thread to the audio thread through a lock-free ring (`core/spsc_ring.hpp`, 2048 commands) of
+  plain values (`MixerCommand`, `core/mixer.hpp`). If it's full, commands wait on the main thread,
+  in order, and go next frame.
 - **When the audio thread isn't keeping up** (8192 commands waiting, then each time what's left
   has doubled; `thin_commands`), only the stale ones go, logged once, and the rest keep their
   order:
@@ -1024,9 +1027,9 @@ voice sine                   # a turbo: rises faster than the crank
     of its kind (the type volumes are their own kind, so the latest of each always goes through).
 
   A start of any kind (`Start`, `StartEngine`, `StartGuns`, `StartHits`, `StartBlast`,
-  `StartCrash`), a gun voice's rounds (`Fire`), a stop, stop all and a new bank are never dropped: a
-  lost stop would leave a loop playing for good, lost rounds would be shots never heard, and a lost
-  bank would never be freed.
+  `StartCrash`, `StartFlak`), a gun voice's rounds (`Fire`), a stop, stop all and a new bank are
+  never dropped: a lost stop would leave a loop playing for good, lost rounds would be shots never
+  heard, and a lost bank would never be freed.
 - **What glides, so nothing clicks** (`core/mixer.hpp`):
   - a voice's gain and pan: 256 samples (5.3 ms);
   - the muffle's cutoff: 256 samples, evenly in octaves. Coming on, it sweeps down from open

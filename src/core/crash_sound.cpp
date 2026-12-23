@@ -79,8 +79,20 @@ CrashKind ground_crash(const Body& before, const Body& after, float steep_deg,
     return k;
 }
 
-Colliders colliders_of(const Event& e, std::span<const Body> bodies,
-                       const CollisionReach& reach) noexcept {
+namespace {
+
+// Whether a collision that breaks a plane could have left it so (core/world.cpp, break_part): it's
+// going down, or an engine has stopped for good.
+bool broken(const Body& b) noexcept {
+    const Damage& d = b.damage;
+    return b.outcome != Outcome::Flying || d.going_down || d.engine <= 0.0f ||
+           (d.engines > 1 && d.engine2 <= 0.0f);
+}
+
+} // namespace
+
+Colliders colliders_of(const Event& e, std::span<const Body> bodies, const CollisionReach& reach,
+                       const OwnPath& path) noexcept {
     const auto there = [&bodies](int i) {
         return i >= 0 && static_cast<std::size_t>(i) < bodies.size() ? i : -1;
     };
@@ -91,30 +103,50 @@ Colliders colliders_of(const Event& e, std::span<const Body> bodies,
     if (c.one < 0) {
         return c;
     }
+    // Where body `i` was as near a point as it has been: your plane by its path, any other as it
+    // is.
+    const auto on_path = [&path](int i) { return i == path.body && !path.spots.empty(); };
+    const auto off_u = [](const PathSpot& p, float x, float y, float z) {
+        return std::hypot(p.x - x, p.y - y,
+                          (p.z - z) * 20.0f); // (a u of height is about 20 across)
+    };
+    const auto place = [&](int i, float x, float y, float z) {
+        const Body& b = bodies[static_cast<std::size_t>(i)];
+        if (!on_path(i)) {
+            return PathSpot{b.x, b.y, b.z};
+        }
+        return *std::min_element(path.spots.begin(), path.spots.end(),
+                                 [&](const PathSpot& p, const PathSpot& q) {
+                                     return off_u(p, x, y, z) < off_u(q, x, y, z);
+                                 });
+    };
     const Body& a = bodies[static_cast<std::size_t>(c.one)];
+    const PathSpot was = place(c.one, e.x, e.y, e.z);
     float nearest = 0.0f;
-    for (std::size_t i = 0; i < bodies.size(); ++i) {
-        if (static_cast<int>(i) == c.one || bodies[i].outcome != Outcome::Flying) {
+    for (std::size_t n = 0; n < bodies.size(); ++n) {
+        const auto i = static_cast<int>(n);
+        const Body& b = bodies[n];
+        // (your own may be down already, seen flying into it)
+        if (i == c.one || (on_path(i) ? !broken(b) : b.outcome != Outcome::Flying)) {
             continue;
         }
-        const Body& b = bodies[i];
+        const PathSpot spot = place(i, 2.0f * e.x - was.x, 2.0f * e.y - was.y, 2.0f * e.z - was.z);
         const float size = plane_type(type_of(a)).size + plane_type(type_of(b)).size;
-        const auto was_there = [&](const Body& p) {
+        const auto was_there = [&](int body, const PathSpot& p) {
             // (in a dive it drops a u of height or so a tick)
-            constexpr auto kSlack = static_cast<float>(kCollisionSlackTicks);
-            const float flown =
-                std::abs(p.speed_u_s) * kSlack / static_cast<float>(kTicksPerSecond);
+            const auto slack =
+                static_cast<float>(on_path(body) ? kPathSlackTicks : kCollisionSlackTicks);
+            const float flown = std::abs(bodies[static_cast<std::size_t>(body)].speed_u_s) * slack /
+                                static_cast<float>(kTicksPerSecond);
             return std::hypot(p.x - e.x, p.y - e.y) <= reach.radius_u * size * 0.5f + flown &&
-                   std::abs(p.z - e.z) <= reach.height_u * 0.5f + kSlack;
+                   std::abs(p.z - e.z) <= reach.height_u * 0.5f + slack;
         };
-        if (!was_there(a) || !was_there(b)) {
+        if (!was_there(c.one, was) || !was_there(i, spot)) {
             continue;
         }
-        // (a u of height is about 20 across)
-        const float off = std::hypot(b.x - (2.0f * e.x - a.x), b.y - (2.0f * e.y - a.y),
-                                     (b.z - (2.0f * e.z - a.z)) * 20.0f);
+        const float off = off_u(spot, 2.0f * e.x - was.x, 2.0f * e.y - was.y, 2.0f * e.z - was.z);
         if (c.other < 0 || off < nearest) {
-            c.other = static_cast<int>(i);
+            c.other = i;
             nearest = off;
         }
     }

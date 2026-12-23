@@ -42,16 +42,34 @@ struct CollisionReach {
 // The planes may have flown on this long since the event (a joined game shows its events a tick or
 // two from the planes), and no more: after a hitch old events meet planes far from where they were.
 inline constexpr int kCollisionSlackTicks = 6;
+// Where your own plane has been lately, in a joined game: it flies ahead of the host's news, by the
+// news' way here and back and the ticks the events are shown behind it, so an event of yours finds
+// it well past the place. Which tick it was there isn't known, only that it was.
+struct PathSpot {
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+};
+struct OwnPath {
+    int body = -1; // yours
+    std::span<const PathSpot> spots;
+};
+// Your plane was within reach of the place to this many ticks' flight, on that path (its spots are
+// a tick apart, and a small correction can move them).
+inline constexpr int kPathSlackTicks = 2;
 // The two planes of a Collision event, as body numbers (-1: not there any more, or not known). With
 // both broken the event names only one. Its place is halfway between them, so the other is the one
 // nearest to as far past it as the first is short of it, with both still within half a collision's
 // reach of the place, and what each can have flown since. With none, nobody else is taken for it.
+// Your own plane, with a `path` (a joined game's), counts by where it has been instead, and only if
+// it's broken: both were, and your game has the host's news of that before it shows the event.
 struct Colliders {
     int one = -1;
     int other = -1;
 };
 [[nodiscard]] Colliders colliders_of(const Event& e, std::span<const Body> bodies,
-                                     const CollisionReach& reach = {}) noexcept;
+                                     const CollisionReach& reach = {},
+                                     const OwnPath& path = {}) noexcept;
 // And what it sounds like (with one of them gone, two of the other).
 [[nodiscard]] CrashKind collision_crash(const Colliders& c, std::span<const Body> bodies) noexcept;
 

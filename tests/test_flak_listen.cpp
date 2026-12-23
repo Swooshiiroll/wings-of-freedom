@@ -103,7 +103,9 @@ struct Range {
 
 TEST_CASE("Every light flak gun has a gun's sound the game has, at the real gun's rate") {
     const std::vector<GunTableKey> keys = gun_table_keys();
-    for (const Nation n : {Nation::US, Nation::Germany, Nation::UK, Nation::Japan}) {
+    for (int each = 0; each <= static_cast<int>(Nation::USSR); ++each) {
+        const auto n = static_cast<Nation>(each);
+        CAPTURE(each);
         std::set<GunType> types;
         for (const FlakKind kind : {FlakKind::MachineGun, FlakKind::Cannon}) {
             CAPTURE(std::string(flak_stats(n, kind).name));
@@ -113,6 +115,15 @@ TEST_CASE("Every light flak gun has a gun's sound the game has, at the real gun'
             CHECK(static_cast<float>(fit.slot[0].rpm) == flak_stats(n, kind).rpm);
             CHECK(find_gun_table(keys, fit.slot[0].type, fit.slot[0].rpm) >= 0);
             types.insert(fit.slot[0].type);
+            // Two nations play the same gun only if they have the same gun: one with a row of its
+            // own (flak_stats) that has been given no gun here would play the US's, at its own
+            // rate.
+            for (int m = 0; m <= static_cast<int>(Nation::USSR); ++m) {
+                const auto other = static_cast<Nation>(m);
+                CAPTURE(m);
+                CHECK((flak_gun_fit(other, kind).slot[0].type == fit.slot[0].type) ==
+                      (&flak_stats(other, kind) == &flak_stats(n, kind)));
+            }
             const Calibre c = gun_type_calibre(fit.slot[0].type);
             if (kind == FlakKind::MachineGun) {
                 CHECK((c == Calibre::Rifle || c == Calibre::Heavy));
@@ -339,6 +350,58 @@ TEST_CASE("A new battle, or leaving for the title, stops every flak gun and coun
     r.plan();
     r.plan();
     CHECK(r.count(K::Fire) == 0);
+}
+
+TEST_CASE("A second joined game is heard from its start, however far the first had got") {
+    for (const bool title :
+         {true, false}) { // by way of the title, or straight from one to the next
+        CAPTURE(title);
+        World w;
+        Body b;
+        b.type = static_cast<std::uint8_t>(PlaneId::Hurricane1);
+        b.z = 20.0f;
+        w.bodies.push_back(b);
+        FlakGun g;
+        g.x = 200.0f;
+        w.flak.guns.push_back(g);
+        const SoundParams p;
+        FlakGuns listen;
+        std::vector<GunVoiceAction> out;
+        // A round every four ticks, each in the news for a while after, as the host's are.
+        const auto battle = [&](std::uint32_t from, std::uint32_t ticks) {
+            int played = 0;
+            w.rounds.clear();
+            for (std::uint32_t t = from; t < from + ticks; ++t) {
+                if (t % 4 == 0) {
+                    Round r;
+                    r.owner = -2;
+                    r.born = t - 1;
+                    w.rounds.push_back(r);
+                }
+                std::erase_if(w.rounds, [t](const Round& r) { return t > r.born + 40; });
+                const GunClocks clocks = GunClocks::client(t - from + 50, t + 6, t);
+                listen.collect(w, clocks);
+                out.clear();
+                listen.plan(w.bodies, w, clocks, listening(w.bodies[0], 0, HearMode::Arcade), p,
+                            true, 40, false, out);
+                for (const GunVoiceAction& a : out) {
+                    played += a.kind == K::Fire ? a.rounds[0] : 0;
+                }
+            }
+            return played;
+        };
+        CHECK(battle(50'000, 200) >= 48);
+        CHECK(listen.playing() == 1);
+        if (title) {
+            out.clear();
+            listen.stop_all(out);
+            CHECK(listen.playing() == 0);
+        }
+        CHECK(battle(300, 200) >= 48); // every round but those of its first tick or so
+        CHECK(listen.playing() == 1);
+        // And one that has got further than the last.
+        CHECK(battle(90'000, 200) >= 48);
+    }
 }
 
 TEST_CASE("In a joined game a player hears the host's flak: every light round that reaches them "

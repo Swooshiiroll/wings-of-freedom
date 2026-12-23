@@ -48,9 +48,8 @@ struct World; // core/world.hpp
 // Heavy flak (step 3) goes the same way too, among the same voices:
 // - A shell's burst (the FlakBurst event), by whose gun fired it (core/flak_model.hpp) and where in
 //   the air it is, late in SIMULATION as a blast is.
-// - Its gun's fire, as it fires (FlakGun::since_fired_s, which a joined game has from the flashes
-// in
-//   the host's snapshots): a thud from the ground, only low and near (flak_near). A gun's sound, so
+// - Its gun's fire, as it fires (FlakGun::since_fired_s, which a joined game has from the host's
+//   news of the flashes): a thud from the ground, only low and near (flak_near). A gun's sound, so
 //   it's never late.
 // The light guns' fire is core/flak_listen.hpp's.
 // The bombs still falling, every one, yours too (decided 6), rush through the air: louder and
@@ -71,6 +70,10 @@ inline constexpr int kBlastSlots = kOwnCrashSlot + 1;
 // The most blasts and crashes on their way to you at once; past it the oldest waits no longer (it's
 // let go).
 inline constexpr std::size_t kMaxLateBlasts = 256;
+// How long your own plane's path is kept in a joined game (about a second), to know a collision of
+// yours by (core/crash_sound.hpp, OwnPath): the events are shown up to 12 ticks behind the host's
+// news (ClientSync::kBehindTicks, twice), so it covers news 0.8 s there and back.
+inline constexpr std::size_t kOwnPathTicks = 64;
 
 // What the air does to a blast that far away (heard_distance): a low-pass, blast_far_hz at
 // falloff_u, an octave lower for each doubling of the distance, open close by. The crack goes
@@ -281,6 +284,13 @@ class BlastListen {
     int crashes_ = 0;          // and crashes
     std::uint32_t bursts_ = 0; // and flak bursts, and guns' fire
     std::uint32_t fires_ = 0;
+    // Your own plane's path in a joined game, by `now_` round its length.
+    struct Flown {
+        bool on = false;
+        std::uint32_t at = 0;
+        PathSpot spot;
+    };
+    std::array<Flown, kOwnPathTicks> path_{};
     std::uint32_t collected_ = 0; // the clock shown at the last tick collected
     bool collecting_ = false;     // `collected_` is a count's
     float shallow_deg_ = 20.0f;

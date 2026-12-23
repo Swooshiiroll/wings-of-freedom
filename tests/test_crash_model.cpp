@@ -425,6 +425,67 @@ TEST_CASE("Both broke, and the one the event doesn't name is far off by now: nob
     CHECK(colliders_of(e, bodies, {30.0f, 6.0f}).other == 1);
 }
 
+TEST_CASE(
+    "In a joined game your own plane has flown on: a collision's yours by where you've been, and "
+    "only if it broke you") {
+    // Two players collide head on at x = 0 and both break; the event names the other. By the time
+    // it's shown to you your own plane is 36 ticks further on.
+    std::vector<Body> bodies(3);
+    for (Body& b : bodies) {
+        b.type = static_cast<std::uint8_t>(PlaneId::Bf109E3);
+        b.z = 100.0f;
+        b.speed_u_s = 200.0f;
+    }
+    constexpr float kTickU = 200.0f / 60.0f;
+    bodies[0].x = -4.0f;
+    bodies[1].x = 4.0f + 36.0f * kTickU;
+    bodies[1].damage.going_down = true;
+    bodies[2].x = 5000.0f;
+    Event e;
+    e.kind = EventKind::Collision;
+    e.who = -1;
+    e.by = 0;
+    e.z = 100.0f;
+    std::vector<PathSpot> spots;
+    const auto flown = [&](float aside, float up) {
+        spots.clear();
+        for (int t = 0; t < 60; ++t) {
+            spots.push_back({bodies[1].x - static_cast<float>(t) * kTickU, aside, 100.0f + up});
+        }
+        return OwnPath{1, spots};
+    };
+    CHECK(colliders_of(e, bodies).other == -1); // as it stands, you're long gone
+    CHECK(colliders_of(e, bodies, {}, flown(0.0f, 0.0f)).other == 1);
+    // A little off, as a small correction can leave it; and well off, not you.
+    CHECK(colliders_of(e, bodies, {}, flown(5.0f, 0.0f)).other == 1);
+    CHECK(colliders_of(e, bodies, {}, flown(40.0f, 0.0f)).other == -1);
+    CHECK(colliders_of(e, bodies, {}, flown(0.0f, 20.0f)).other == -1);
+    // You flew through there, but nothing of yours is broken: somebody else's.
+    bodies[1].damage.going_down = false;
+    CHECK(colliders_of(e, bodies, {}, flown(0.0f, 0.0f)).other == -1);
+    // An engine stopped for good, a twin's second too, or down already: broken.
+    bodies[1].damage.engine = 0.0f;
+    CHECK(colliders_of(e, bodies, {}, flown(0.0f, 0.0f)).other == 1);
+    bodies[1].damage.engine = 40.0f;
+    bodies[1].damage.engines = 2;
+    bodies[1].damage.engine2 = 0.0f;
+    CHECK(colliders_of(e, bodies, {}, flown(0.0f, 0.0f)).other == 1);
+    bodies[1].damage.engine2 = 40.0f;
+    bodies[1].outcome = Outcome::ShotDown;
+    CHECK(colliders_of(e, bodies, {}, flown(0.0f, 0.0f)).other == 1);
+    // The one that was really there is still taken, with you broken and passing 8 u aside.
+    bodies[2].x = 4.0f;
+    CHECK(colliders_of(e, bodies, {}, flown(8.0f, 0.0f)).other == 2);
+    // And with you the one named, the other's found from where you were.
+    e.by = 1;
+    bodies[1].type = static_cast<std::uint8_t>(PlaneId::P51D);
+    bodies[2].x = 5000.0f;
+    CHECK(colliders_of(e, bodies).other == -1);
+    const Colliders c = colliders_of(e, bodies, {}, flown(0.0f, 0.0f));
+    CHECK(c.one == 1);
+    CHECK(c.other == 0);
+}
+
 TEST_CASE("A crash is ranked by how loud it still is, never far under what's really heard") {
     for (const CrashLook look : kEvery) {
         for (int i = 0; i < kPlaneTypes; i += 3) {

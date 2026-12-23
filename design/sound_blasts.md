@@ -343,6 +343,9 @@ the sounds and their levels (decided 17).
   the event names only one of them, and the other is the one nearest to where it must have been, if
   there's one near enough to have been in it. With none, it sounds as two of the one named, and
   it's yours only if that one is you.
+  - **In a joined game** your own plane flies ahead of the host's news, so it's past the place by
+    the time the event shows. It counts by where it has been in the last second or so, and only if
+    it's broken, as both planes are.
 - **No clicks, no ticks, no note held:** the hits' and the blasts' limits, held by a unit test for
   every plane in every look, and by the sheet for the finished mixes too.
 - **Cost:** about 1% of a core at the very busiest, 12 crashes at once with 6 falling bombs and the
@@ -405,8 +408,9 @@ below is a **(start)** value for the owner's ear.
 - **The light guns** (`core/flak_listen.*`, `sound.flak_guns`, `flak_voices`): the nearest 4 firing,
   each one gun at its real rate on the gun model, heard as another plane's guns are. Three of a kind
   as you fly over them at 500 ft are 7 to 11 dB under your own guns.
-  - **None of them has a spec of its own,** so each plays the nearest of the planes' guns, at its
-    own rate:
+  - **Two are guns the planes carry:** the .50 Browning and the Vickers .303, whose sounds they
+    play. The other six have no spec of their own, so each plays the nearest of the planes' guns.
+    All at their own rates:
 
     | Flak gun | Rate | Plays | Why |
     |---|---|---|---|

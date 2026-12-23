@@ -1130,7 +1130,7 @@ The spec:
 - **Near misses and the click:** about 0.3 MB.
 - **Built at load:** about 4 M samples by integer code, est. 50-100 ms, on the loader beside the
   recipes.
-- **Gun voices** come from a pool set aside when the mixer is made (`kGunVoices`, start 24), as
+- **Gun voices** come from a pool set aside when the mixer is made (`kGunVoices`, start 32), as
   engine models do: playhead state and the body's resonators, about 1 KB each.
 - **As built (step B):**
   - the tables come to **7.0 MB** (7.1 in step B): 30 gun types and rates (each gun type at its sheet rate, and
@@ -1138,7 +1138,7 @@ The spec:
     are the same at every rate, so 8 of the 30 repeat another (12 of 40 with Japan's); they're kept (decided 31), as the
     mechanism would need them again;
   - a gun voice is **9,840 bytes** since step D (9,832 in C, 9,432 in B; its limiter over half of
-    it), so the pool of 24 is about 0.24 MB;
+    it), so the pool of 32 (24 until the light flak guns, #409) is about 0.31 MB;
   - a hit stream (step D) is **15,392 bytes**, so its pool of 26 is about 0.4 MB.
 
 ## Determinism and tests

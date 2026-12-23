@@ -5,10 +5,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <set>
+#include <utility>
 #include <vector>
 
 #include "core/crash_sound.hpp"
 #include "core/iso.hpp"
+#include "core/net_play.hpp"
+#include "core/seats.hpp"
 #include "core/world.hpp"
 
 #include <doctest/doctest.h>
@@ -1424,4 +1427,155 @@ TEST_CASE("Flak bursts are among the twelve blasts, the loudest first by how lou
     CHECK(c.first(K::Crash)->full > 0);
     CHECK(c.first(K::Crash)->length == c.first(K::Crash)->plan.frames);
     CHECK(c.first(K::Crash)->level < 1.0f);
+}
+
+namespace {
+
+// Two or three players' planes on a host, each in level flight, and what the last of them hears of
+// the first two seats' collision (or of seats `one` and `other`), with the news `delay` ticks each
+// way: how loud each collision is, and whose plane they're told apart by.
+std::vector<float> collisions_heard(int seats, int one, int other, int delay, bool lose) {
+    Rules rules;
+    World w;
+    for (int s = 0; s < seats; ++s) {
+        rules.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    }
+    const std::uint32_t all = (1u << static_cast<unsigned>(seats)) - 1u;
+    start_seats(w, rules, seats, all);
+    w.match.rules.friendly_fire = FriendlyFire::All;
+    for (int s = 0; s < seats; ++s) {
+        Body& b = w.bodies[static_cast<std::size_t>(s)];
+        b.x = 3000.0f + 900.0f * static_cast<float>(s);
+        b.y = 3000.0f;
+        b.z = 60.0f;
+        b.heading_deg = 0.0f;
+    }
+    const int you = seats - 1;
+    HostSync host(seats);
+    ClientSync player;
+    GameStart start;
+    start.seed = 5;
+    start.occupied = all;
+    start.rules = w.match.rules;
+    start.fits = rules.fits;
+    Rules theirs;
+    add_fits(theirs, start);
+    player.start(start, you, theirs);
+    BlastListen listen;
+    const SoundParams p;
+    std::vector<std::pair<int, std::vector<std::uint8_t>>> down;
+    std::vector<std::pair<int, std::vector<std::uint8_t>>> up;
+    std::vector<float> heard;
+    int collided = 0;
+    int sent = 0;
+    std::vector<Body> before;
+    const auto arrive = [](auto& way, int now, auto&& take) {
+        for (std::size_t i = 0; i < way.size();) {
+            if (way[i].first > now) {
+                ++i;
+                continue;
+            }
+            const std::vector<std::uint8_t> m = way[i].second;
+            way.erase(way.begin() + static_cast<std::ptrdiff_t>(i));
+            take(m);
+        }
+    };
+    for (int t = 0; t < 420; ++t) {
+        if (t == 150) { // head on, half a second apart
+            Body& a = w.bodies[static_cast<std::size_t>(one)];
+            Body& b = w.bodies[static_cast<std::size_t>(other)];
+            a.heading_deg = 90.0f;
+            b = a;
+            b.heading_deg = 270.0f;
+            b.x = a.x + 2.0f * a.speed_u_s;
+            b.y = a.y + 2.0f;
+        }
+        const Inputs in = player.tick(InputCommand{}, theirs);
+        up.push_back({t + delay, encode(in)});
+        arrive(up, t, [&](const std::vector<std::uint8_t>& m) {
+            Inputs got;
+            REQUIRE(decode(m, got));
+            host.inputs(you, got);
+        });
+        step(w, host.commands(InputCommand{}), rules);
+        host.stepped(w);
+        for (const Event& e : w.events) {
+            if (e.kind == EventKind::Collision) {
+                ++collided;
+                CHECK(e.who == -1); // both broke: the event names the lower seat
+                CHECK(e.by == one);
+            }
+        }
+        if (!w.events.empty()) {
+            down.push_back({t + delay, encode(HostSync::events(w))});
+        }
+        if (HostSync::snapshot_tick(w.tick, 30.0f)) {
+            const auto m = encode(host.snapshot(w, you));
+            if (!lose || ++sent % 5 != 0) {
+                down.push_back({t + delay + (lose ? sent % 3 : 0), m});
+            }
+        }
+        arrive(down, t, [&](const std::vector<std::uint8_t>& m) {
+            Snapshot s;
+            TickEvents e;
+            if (msg_kind(m) == MsgKind::Snapshot && decode(m, s)) {
+                player.on_snapshot(s, theirs);
+            } else if (msg_kind(m) == MsgKind::Events && decode(m, e)) {
+                player.on_events(e);
+            }
+        });
+        World seen = player.world();
+        const auto mine = static_cast<std::size_t>(you);
+        seen.bodies[mine] = player.drawn_own(); // as main.cpp has it
+        const GunClocks clocks =
+            GunClocks::client(player.sequence(), player.newest(), player.shown());
+        listen.collect(seen, before, clocks, {you, 20.0f, 50.0f, 20.0f, {}});
+        before = seen.bodies;
+        Listener l;
+        l.you = you;
+        l.eye = you;
+        const Body& b = seen.bodies[mine];
+        l.xf = make_view(to_screen(b.x, b.y, b.z), b.z, 600.0f, 0.25f, 640, 360);
+        l.view_w = 640.0f;
+        std::vector<BlastAction> out;
+        listen.plan(seen.bodies, {}, clocks, l, p, {}, true, 40, false, out);
+        for (const BlastAction& a : out) {
+            if (a.kind == K::Crash && a.slot != kOwnCrashSlot) {
+                heard.push_back(a.params.gain);
+            }
+        }
+    }
+    CHECK(collided == 1);
+    return heard;
+}
+
+} // namespace
+
+TEST_CASE(
+    "Two players collide and both break: the higher seat, on another PC, hears it as its own") {
+    const SoundParams p;
+    for (const int delay : {1, 5, 9, 15}) { // up to half a second there and back
+        for (const bool lose : {false, true}) {
+            CAPTURE(delay);
+            CAPTURE(lose);
+            const std::vector<float> heard = collisions_heard(2, 0, 1, delay, lose);
+            REQUIRE(heard.size() == 1);
+            CHECK(heard[0] == p.own_collision);
+        }
+    }
+}
+
+TEST_CASE("Two others collide and both break: a third player doesn't hear it as theirs") {
+    const SoundParams p;
+    for (const int delay : {1, 9}) {
+        CAPTURE(delay);
+        const std::vector<float> heard = collisions_heard(3, 0, 1, delay, true);
+        REQUIRE(heard.size() == 1);
+        CHECK(heard[0] < p.own_collision);
+        CHECK(heard[0] < p.collisions); // as far off as it was
+    }
+    // The higher of two seats, neither the host's: named or not, it's the player's own.
+    const std::vector<float> heard = collisions_heard(3, 1, 2, 9, true);
+    REQUIRE(heard.size() == 1);
+    CHECK(heard[0] == p.own_collision);
 }

@@ -132,6 +132,7 @@ void BlastListen::forget_all() noexcept {
     late_.clear();
     started_ = false;
     collecting_ = false;
+    path_.fill({});
 }
 
 void BlastListen::see(const GunClocks& clocks) noexcept {
@@ -157,6 +158,21 @@ void BlastListen::collect(const World& world, std::span<const Body> before, cons
         late_.push_back(b);
         late_.back().at = now_;
     };
+    // Your own plane in a joined game, where it is this tick.
+    const bool has_you = tick.you >= 0 && static_cast<std::size_t>(tick.you) < world.bodies.size();
+    if (clocks.joined && has_you) {
+        const Body& you = world.bodies[static_cast<std::size_t>(tick.you)];
+        path_[now_ % kOwnPathTicks] = {you.outcome == Outcome::Flying, now_, {you.x, you.y, you.z}};
+    }
+    const auto path = [this] {
+        std::vector<PathSpot> spots;
+        for (const Flown& f : path_) {
+            if (f.on && now_ - f.at < kOwnPathTicks) {
+                spots.push_back(f.spot);
+            }
+        }
+        return spots;
+    };
     // (Every one, even when a joined game catches up on many ticks at once: the craters, the
     // flashes and the wrecks come at once then too.)
     for (const Event& e : world.events) {
@@ -167,7 +183,8 @@ void BlastListen::collect(const World& world, std::span<const Body> before, cons
             b.tnt_g = bomb_charge_g(bomb_weight_lb(e.damage, tick.radius_100lb_u));
             add(b);
         } else if (e.kind == EventKind::Collision) {
-            const Colliders who = colliders_of(e, world.bodies, tick.reach);
+            const std::vector<PathSpot> flown = path();
+            const Colliders who = colliders_of(e, world.bodies, tick.reach, {tick.you, flown});
             if (who.one < 0 && who.other < 0) {
                 continue;
             }
