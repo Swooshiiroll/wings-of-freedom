@@ -45,6 +45,7 @@ void start_naming(SlotList& l, Naming what, std::string text) {
     l.mode = SlotMode::Naming;
     l.naming = what;
     l.text = std::move(text);
+    l.selected = false;
     l.problem = NameProblem::None;
 }
 
@@ -251,6 +252,7 @@ SlotAction slot_input(SlotList& l, MenuInput in) {
         }
         return {};
     case SlotMode::Naming:
+        l.selected = false;
         if (in == MenuInput::Select) {
             return finish_naming(l);
         }
@@ -286,19 +288,35 @@ void slot_type(SlotList& l, std::string_view text) {
     if (l.mode != SlotMode::Naming) {
         return;
     }
+    std::string name = l.selected ? std::string{} : l.text;
+    bool any = false;
     for (const char c : text) {
-        if (slot_name_char(c) && l.text.size() < kSlotNameMax) {
-            l.text.push_back(c);
-            l.problem = NameProblem::None;
+        if (slot_name_char(c) && name.size() < kSlotNameMax) {
+            name.push_back(c);
+            any = true;
         }
+    }
+    if (any) {
+        l.text = std::move(name);
+        l.selected = false;
+        l.problem = NameProblem::None;
     }
 }
 
 void slot_backspace(SlotList& l) noexcept {
     if (l.mode == SlotMode::Naming && !l.text.empty()) {
-        l.text.pop_back();
+        if (l.selected) {
+            l.text.clear();
+        } else {
+            l.text.pop_back();
+        }
+        l.selected = false;
         l.problem = NameProblem::None;
     }
+}
+
+void slot_select_all(SlotList& l) noexcept {
+    l.selected = l.mode == SlotMode::Naming && !l.text.empty();
 }
 
 SlotLayout slot_layout(int view_w, int view_h) noexcept {

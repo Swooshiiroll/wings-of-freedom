@@ -51,6 +51,9 @@ void colour(SDL_Renderer* r, SDL_Color c);
 void text(SDL_Renderer* r, float x, float y, const std::string& s, SDL_Color c);
 // Text ending at `right`.
 void text_right(SDL_Renderer* r, float right, float y, const std::string& s, SDL_Color c);
+// A text box's highlighted text (Ctrl+A, #456): dark on a bright bar, `top` to `bottom`.
+void text_selected(SDL_Renderer* r, float x, float y, const std::string& s, float top,
+                   float bottom);
 // Text centred across `w` from `left`, `size` view pixels to each of the font's.
 void centred(SDL_Renderer* r, float left, float w, float y, const std::string& s, SDL_Color c,
              float size = 1.0f);
