@@ -66,6 +66,10 @@ struct BlastPlay {
 };
 [[nodiscard]] BlastPlay blast_play(std::int32_t tnt_g,
                                    std::int32_t level_spread = kUnity / 2) noexcept;
+// A size's table's own loudness against the 500 lb bomb's (1): what its samples already hold, so a
+// voice's gain doesn't say it (14 dB from the smallest to the largest at half the spread). Past
+// about three quarters of the spread the largest are really a little softer: turned down to fit.
+[[nodiscard]] float blast_level(int size, std::int32_t level_spread = kUnity / 2) noexcept;
 // How long it plays, seconds.
 [[nodiscard]] float blast_seconds(const BlastPlay& b) noexcept;
 
@@ -94,8 +98,8 @@ struct BlastTables {
 
 // One blast on its own, and all of them, at `level_spread` (Q16; the guns',
 // sound.gun_level_spread). Built on the loader or the main thread, never the audio thread (it
-// allocates); the whole bank a size to a thread, to the same samples, so nothing it calls may keep
-// or share state that changes.
+// allocates); the whole bank a task for each size and variant, to the same samples, so nothing it
+// calls may keep or share state that changes.
 [[nodiscard]] std::vector<std::int16_t> build_blast(int size, int variant,
                                                     std::int32_t level_spread = kUnity / 2);
 [[nodiscard]] BlastTables build_blast_tables(std::int32_t level_spread = kUnity / 2);

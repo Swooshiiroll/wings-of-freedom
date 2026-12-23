@@ -38,7 +38,7 @@ repeated.
 - **By size.** A blast's length grows with the cube root of its charge, so a big bomb is lower and
   longer. Taken literally, a 500 lb bomb's centre would be about 30 Hz and the 1,800 kg's about
   15 Hz, which most speakers can't play. So the real figure sets the length and the order of sizes,
-  and the pitch is squeezed into what can be heard (about 45 to 160 Hz **(start)**).
+  and the pitch is squeezed into what can be heard (about 45 to 160 Hz).
 - **Loudness between sizes:** half the real spread in dB is kept, the guns' own rule
   (`sound.gun_level_spread`): the 1,800 kg is about 11 dB over a 10 kg, not 22.
 - **The size** comes from the `Blast` event's radius (`bomb_weight_lb`), so a client needs nothing
@@ -246,6 +246,7 @@ levels from the recordings (decided 16); how they sit in a fight is still to be 
     falling back).
   - **By size:** 0.72 s long for 1.4 kg to 5.6 s for 1,000 kg (0.1 s, and 0.55 s x the cube root of
     the kilos); its pitch 160 Hz at 0.9 kg to 45 Hz at 1,000 kg, about 67 Hz for a 500 lb bomb.
+    These are the model's own numbers, approved with the sounds (decided 16), not tuning keys.
   - **Tables at 24 kHz:** nothing in a blast is over 12 kHz, and it halves the memory.
 - **The loudness spread is wider than the example above.** By the decided rule, the 1,800 kg bomb is
   about 15 dB over the 10 kg, not 11: the 10 kg SC 10 holds only 0.9 kg of explosive, and the
@@ -263,20 +264,24 @@ levels from the recordings (decided 16); how they sit in a fight is still to be 
     those that burst after the switch follow the new mode.
   - **A new battle, the title or the hangar** forgets those on their way.
   - **Outflown,** or with its sound faded to nothing before it gets to you, a blast isn't heard.
-- **Which are heard:** the loudest 12. One more takes the place of the one that has died away the
-  furthest, if it's louder.
-- **The air** takes a far blast's crack off: a low-pass at 3,500 Hz at `sound.falloff_u`, an octave
-  lower for each doubling of the distance (*est.*), and your canopy's on top in SIMULATION.
+- **Which are heard:** the loudest 12, by the bomb's size as well as its distance. One more takes
+  the place of the one with the least left in it, if it's louder than that.
+- **A rush the mixer drops** for want of a voice comes back once there's room, after any engine
+  waiting for one, and comes in over half a second again.
+- **The air** takes a far blast's crack off: a low-pass at `sound.blast_far_hz` (3,500 Hz, *est.*)
+  at `sound.falloff_u`, an octave lower for each doubling of the distance, and your canopy's on top
+  in SIMULATION.
 - **The final limiter** (`core/mixer`, `FinalLimiter`): both sides under one gain, a ceiling of
   -0.3 dBFS, 1 ms of look-ahead (all the lateness it adds) and a 120 ms release, so it doesn't
   follow a big bomb's 45 Hz. Under the ceiling every sample comes out as it went in, 1 ms later.
   Flying alone it never has to act: the loudest mix measured, six 3,968 lb bombs from 250 ft under
-  your held guns in ARCADE, peaks at -2.4 dBFS. With eight planes bombing there at once it takes up to 1.5 dB off (1,000 lb bombs) or
-  4.7 dB (3,968 lb) in ARCADE, and nothing in SIMULATION.
-- **Cost:** 0.9% of a core with 12 blasts, 6 rushes and the limiter all working (0.53%, 0.26% and
-  0.03%). 4.3 MB of blasts, built in about 80 ms on worker threads, and 1 MB for the rush.
-- **Tuning** (format 67): `sound.blasts` and `sound.whistles` (loudness), `sound.blast_voices` 12,
-  `sound.whistle_voices` 6.
+  your held guns in ARCADE, peaks at -2.4 dBFS. With eight planes bombing there at once it takes up
+  to 1.5 dB off (1,000 lb bombs) or 4.8 dB (3,968 lb) in ARCADE, and nothing in SIMULATION.
+- **Cost:** about 0.9% of a core with 12 blasts, 6 rushes and the limiter all working. Apart, the
+  blasts are about 0.5%, the rushes 0.25%, and the limiter 0.03% with nothing to do. 4.3 MB of
+  blasts, built in about 80 ms on worker threads, and 1 MB for the rush.
+- **Tuning** (format 67): `sound.blasts` and `sound.whistles` (loudness), `sound.blast_far_hz`
+  3,500, `sound.blast_voices` 12, `sound.whistle_voices` 6.
 - **Start level:** a 500 lb bomb 1,000 ft below you is 0.8 dB under your eight Brownings in ARCADE
   (its loudest 125 ms against their RMS).
 - **To listen:** the sound board's BOMBS rows (`design/sound.md`, The sound board), and
@@ -286,8 +291,10 @@ levels from the recordings (decided 16); how they sit in a fight is still to be 
 
 What each weight the roster drops really holds, as kilograms of TNT (step 0). The `Blast` event
 carries only a radius, which tells the weight and not the bomb. So **a weight two nations share
-takes the mean of theirs**; as only the charge's cube root is heard, that is within a few tenths of
-a dB of either. A weight not listed takes the nearest one's share of explosive.
+takes the mean of theirs**. A blast's loudness goes with its charge to the power 0.25, so most are
+within half a dB of their own. The furthest are the UK's GP bombs, thin on explosive: played by
+their own charge the 500 lb would be about 1.1 dB quieter and the 250 lb 0.9 dB. A weight not listed
+takes the nearest one's share of explosive.
 
 TNT, amatol and picric acid count as they weigh; RDX with aluminium and wax x 1.3 (*est.*).
 

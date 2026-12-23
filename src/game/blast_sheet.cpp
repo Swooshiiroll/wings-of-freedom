@@ -15,6 +15,7 @@
 
 #include "core/blast_listen.hpp"
 #include "core/blast_model.hpp"
+#include "core/bomb_flight.hpp"
 #include "core/engine_model.hpp"
 #include "core/engine_sound.hpp"
 #include "core/engine_spec.hpp"
@@ -31,7 +32,6 @@
 #include "core/world.hpp"
 #include "game/asset_path.hpp"
 #include "game/audio.hpp"
-#include "game/bomb_flight.hpp"
 #include "game/sheet_files.hpp"
 
 namespace wof::game {
@@ -162,7 +162,7 @@ class Flight {
         actions_.clear();
         listen_.plan(flight_.world().bodies, flight_.world().bombs, flight_.listener(mode_), p_,
                      {kit_.rules.flight.gravity, kit_.rules.scale.u_per_mph, radius}, true, 40,
-                     actions_);
+                     false, actions_);
         for (const BlastAction& a : actions_) {
             run(a);
         }

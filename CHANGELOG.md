@@ -117,7 +117,7 @@ them under its version (see CLAUDE.md, "Releasing").
   as it was, 1 ms later. **Options > Audio:** the Explosions volume is live. The sound board has a
   BOMBS row for each weight, and `--sound-sheet` renders them. `draft-explosion` is gone. Nothing in
   the simulation, the saves or the messages changes. Tuning format 67 (`sound.blasts`, `whistles`,
-  `blast_voices`, `whistle_voices`). Crashes and flak come next.
+  `blast_voices`, `whistle_voices`, `blast_far_hz`). Crashes and flak come next.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

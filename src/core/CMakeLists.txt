@@ -5,6 +5,7 @@ add_library(wof_core STATIC
   blast_fx.cpp
   blast_listen.cpp
   blast_model.cpp
+  bomb_flight.cpp
   bomb_model.cpp
   bomb_sheet.cpp
   bot_ai.cpp

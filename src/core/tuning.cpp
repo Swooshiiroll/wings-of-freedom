@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 385> kFloats = {{
+constexpr std::array<FloatKey, 386> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -613,6 +613,11 @@ constexpr std::array<FloatKey, 385> kFloats = {{
      "air over one falling",
      "sound.blasts", [](Tuning& t) -> float& { return t.sound.blasts; }, 0.0f, 2.0f},
     {nullptr, "sound.whistles", [](Tuning& t) -> float& { return t.sound.whistles; }, 0.0f, 2.0f},
+    {"The air's low-pass on bombs (Hz) at sound.falloff_u, an octave lower for each doubling of "
+     "the "
+     "distance, so a far blast only thuds",
+     "sound.blast_far_hz", [](Tuning& t) -> float& { return t.sound.blast_far_hz; }, 100.0f,
+     20000.0f},
     {"The guns' sound (#408, design/sound_guns.md): the share of the real level spread between "
      "guns kept (0.5: a 57 mm 13 dB over a .303); a gun's barrels up to this share faster or "
      "slower than its rate; each barrel's first shot up to this late (ms); the gun voice's "

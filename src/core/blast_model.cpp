@@ -40,8 +40,8 @@ constexpr std::array<BombCharge, 23> kCharges{{
     {3968.0f, 1'000'000}, // SC 1800 (est.)
 }};
 
-// The tables' charges, grams of TNT: near the ones above, no bomb more than an eighth off its
-// table's size (the cube root).
+// The tables' charges, grams of TNT: near the ones above, no bomb more than a seventh off its
+// table's size (the cube root): the furthest is the SC 10, 14% under the smallest's.
 constexpr std::array<std::int32_t, kBlastSizes> kSizes{
     {1'400, 10'700, 26'000, 45'500, 110'000, 240'000, 530'000, 1'000'000}};
 // The 500 lb bomb's, which the levels are against.
@@ -358,6 +358,13 @@ BlastPlay blast_play(std::int32_t tnt_g, std::int32_t level_spread) noexcept {
         static_cast<float>(ratio_pow(grams, table, std::clamp(level_spread, 0, 2 * kUnity) / 2)) /
         unity;
     return b;
+}
+
+float blast_level(int size, std::int32_t level_spread) noexcept {
+    // (as blast_of_size has it)
+    return static_cast<float>(ratio_pow(blast_size_g(size), kRefGrams,
+                                        std::clamp(level_spread, 0, 2 * kUnity) / 2)) /
+           static_cast<float>(kUnity);
 }
 
 float blast_seconds(const BlastPlay& b) noexcept {

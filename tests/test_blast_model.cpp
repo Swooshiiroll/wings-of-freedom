@@ -244,6 +244,16 @@ TEST_CASE("Half the real spread in dB between sizes, by the guns' rule; none cli
     CHECK(level(6, kUnity / 2) - level(2, kUnity / 2) == doctest::Approx(real / 2).epsilon(0.15));
     CHECK(level(6, 0) == doctest::Approx(level(2, 0)).epsilon(0.01)); // none kept: all as loud
     each([](int size, int v) { CHECK(peak(blast(size, v)) < 29'000); });
+    // What each table's samples hold, told apart from the gain they're played at (blast_level).
+    for (const std::int32_t spread : {0, kUnity / 4, kUnity / 2}) {
+        CAPTURE(spread);
+        CHECK(blast_level(4, spread) == doctest::Approx(1.0f)); // the 500 lb bomb's
+        for (int size = 0; size < kBlastSizes; ++size) {
+            CAPTURE(size);
+            const double told = 20.0 * std::log10(static_cast<double>(blast_level(size, spread)));
+            CHECK(std::abs(level(size, spread) - level(4, spread) - told) < 1.0);
+        }
+    }
     // Between two tables' charges: louder and lower the bigger it is.
     const BlastPlay small = blast_play(100'000);
     const BlastPlay large = blast_play(120'000);
@@ -335,12 +345,27 @@ TEST_CASE("The four variants differ, so a stick of bombs is never one sound repe
 }
 
 TEST_CASE("The blasts are the same samples on every compiler (golden hashes)") {
-    constexpr std::array<std::uint64_t, kBlastSizes> kGolden{
-        0x427a8244a1d560d2ull, 0x876853d649db7d6cull, 0x4856f29f2a654fbaull, 0xd190c600b43f490bull,
-        0x314eb4cef477d2c8ull, 0x48c2b1fafc95cdfull,  0x4258bfd17bce849ull,  0xa15532577ae316deull};
-    for (int size = 0; size < kBlastSizes; ++size) {
-        CAPTURE(size);
-        CHECK(hash_samples(blast(size, size % kBlastVariants)) ==
-              kGolden[static_cast<std::size_t>(size)]);
-    }
+    // Every one: each size's four variants. The owner approved them (#409, decided 16).
+    constexpr std::array<std::array<std::uint64_t, kBlastVariants>, kBlastSizes> kGolden{{
+        {0x427a8244a1d560d2ull, 0x04f010efacc7be13ull, 0x5d23198a29ead9d3ull,
+         0xf23e0aab49909a8eull},
+        {0xda3734360f1e84fdull, 0x876853d649db7d6cull, 0x700fb6ed9f983fb5ull,
+         0x1380c4771365f7aeull},
+        {0x3f1143880817dec8ull, 0xeab8970b7f17e8beull, 0x4856f29f2a654fbaull,
+         0xe8c32ee2343e26d6ull},
+        {0xd66c64f08f270ce9ull, 0xb38d5b219b34cbf0ull, 0xa0dd9a75771ced16ull,
+         0xd190c600b43f490bull},
+        {0x314eb4cef477d2c8ull, 0xceac64ff6596d5d8ull, 0xe9750a4511643421ull,
+         0x823f7957f433a442ull},
+        {0x3e5baf4deff3b96dull, 0x048c2b1fafc95cdfull, 0x9a9a0bb72899af48ull,
+         0x9bec6595ef4d6d72ull},
+        {0x369041cbb270bd29ull, 0x11571bde978af3a9ull, 0x04258bfd17bce849ull,
+         0xa30ec8d65991e348ull},
+        {0x4c30ca1b22add46full, 0xc2d1d74fbd8c9e5dull, 0xd2617b95172a71b6ull,
+         0xa15532577ae316deull},
+    }};
+    each([&](int size, int v) {
+        CHECK(hash_samples(blast(size, v)) ==
+              kGolden[static_cast<std::size_t>(size)][static_cast<std::size_t>(v)]);
+    });
 }

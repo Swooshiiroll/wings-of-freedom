@@ -361,7 +361,11 @@ void SoundBoard::stop_guns(Audio* audio) {
 
 void SoundBoard::start_guns(Audio* audio, const SoundLibrary& library, const SoundParams& p,
                             bool fly) {
-    stop(audio);
+    if (bomb_guns(library)) {
+        stop_guns(audio); // over the bombs in the air, which fall on
+    } else {
+        stop(audio);
+    }
     if (audio == nullptr || !audio->has_guns()) {
         return;
     }
@@ -535,7 +539,10 @@ void SoundBoard::start_bombs(Audio* audio, const SoundLibrary& library, const Ru
         return;
     }
     if (past || past_) {
-        stop(audio);
+        stop_bombs(audio); // another flight
+    }
+    if (past) {
+        stop_guns(audio);
     }
     if (!flight_) {
         const float feet = past ? kPastYouFeet : bomb_from(as_).feet;
@@ -581,7 +588,7 @@ void SoundBoard::drop_bombs(float dt, Audio* audio, const SoundLibrary& library,
     const World& w = flight_->world();
     bomb_sounds_.update(audio, w.bodies, w, rules, flight_->listener(mode_), p,
                         mode_ == HearMode::Simulation ? SoundMode::Simulation : SoundMode::Arcade,
-                        100);
+                        100, false);
     if (!trigger && w.bombs.empty() && bomb_sounds_.waiting() == 0 && bomb_sounds_.playing() == 0) {
         stop_bombs(audio);
     }
@@ -1007,8 +1014,8 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
         }
     } else if (picked_bomb(library) &&
                (key == SDL_SCANCODE_C || key == SDL_SCANCODE_Q || key == SDL_SCANCODE_E)) {
-        // A BOMBS row: C its Sound Mode, those on their way coming as they'd have come, as in
-        // flight; Q and E where they fall from, a new flight.
+        // A BOMBS row: C its Sound Mode, the bombs in the air falling on and the blasts on their
+        // way coming as they'd have come, as in flight; Q and E where they fall from, a new flight.
         if (key == SDL_SCANCODE_C) {
             mode_ = mode_ == HearMode::Arcade ? HearMode::Simulation : HearMode::Arcade;
             if (firing_) {

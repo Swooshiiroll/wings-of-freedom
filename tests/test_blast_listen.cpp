@@ -30,6 +30,7 @@ struct Battle {
     std::uint32_t newest = 0; // a joined game's: 0 for a game on this PC
     bool allowed = true;
     int room = 40;
+    bool engines_waiting = false;
 
     explicit Battle(HearMode m = HearMode::Arcade, float height_u = 20.0f) : mode(m) {
         Body b;
@@ -82,7 +83,7 @@ struct Battle {
         l.mode = mode;
         listen.plan(w.bodies, w.bombs, l, p,
                     {rules.flight.gravity, rules.scale.u_per_mph, rules.weapon.blast_radius_u},
-                    allowed, room, out);
+                    allowed, room, engines_waiting, out);
         return out;
     }
     const std::vector<BlastAction>& frame() {
@@ -156,6 +157,10 @@ TEST_CASE(
     CHECK(blast_air(1600.0f, p).hz == doctest::Approx(875.0f));
     CHECK(blast_air(0.0f, p).hz == kOpenHz);
     CHECK(blast_air(1e9f, p).hz >= 100.0f);
+    SoundParams dull = p; // the tuning's (sound.blast_far_hz)
+    dull.blast_far_hz = 1750.0f;
+    CHECK(blast_air(400.0f, dull).hz == doctest::Approx(1750.0f));
+    CHECK(blast_air(1600.0f, dull).hz == doctest::Approx(437.5f));
     const auto heard = [](HearMode mode, float x, float y) {
         Battle b(mode, 20.0f);
         b.burst(x, y);
@@ -390,6 +395,66 @@ TEST_CASE(
     CHECK(b.frames_to_blast(5) == -1);
 }
 
+TEST_CASE("Which blasts are the loudest goes by the bomb's size too, not only how far off it is") {
+    // One voice, a 20 lb and a 3,968 lb bomb at one place: whichever comes first, the big one is
+    // heard, though both are sent at about one gain.
+    const auto size_of = [](float weight_lb) { return blast_play(bomb_charge_g(weight_lb)).size; };
+    REQUIRE(size_of(20.0f) == 0);
+    REQUIRE(size_of(3968.0f) == kBlastSizes - 1);
+    SUBCASE("the big one after the small: it takes its place") {
+        Battle b;
+        b.p.blast_voices = 1;
+        b.burst(0.0f, 0.0f, 20.0f);
+        b.burst(0.0f, 0.0f, 3968.0f);
+        b.frame();
+        REQUIRE(b.count(K::Blast) == 2);
+        CHECK(b.out.back().size == kBlastSizes - 1);
+        CHECK(b.count(K::Stop) == 1);
+    }
+    SUBCASE("even from further off, sent at half the small one's gain") {
+        Battle b;
+        b.p.blast_voices = 1;
+        b.burst(0.0f, 0.0f, 20.0f);
+        b.frame();
+        const float small = b.first(K::Blast)->params.gain;
+        b.burst(900.0f, 0.0f, 3968.0f);
+        b.frame();
+        REQUIRE(b.count(K::Blast) == 1);
+        CHECK(b.first(K::Blast)->size == kBlastSizes - 1);
+        CHECK(b.first(K::Blast)->params.gain < 0.6f * small); // (what's sent is as it was)
+    }
+    SUBCASE("the small one after the big, still roaring: it isn't cut off") {
+        Battle b;
+        b.p.blast_voices = 1;
+        b.burst(300.0f, 0.0f, 3968.0f);
+        b.frame();
+        const float big = b.first(K::Blast)->params.gain;
+        for (int t = 0; t < 60; ++t) { // a second into its five and a half
+            b.frame();
+        }
+        b.burst(0.0f, 0.0f, 20.0f);
+        b.frame();
+        CHECK(b.count(K::Blast) == 0);
+        CHECK(b.listen.blasts_playing() == 1);
+        // Though by gain alone the small one, nearer, would have had it.
+        Battle alone;
+        alone.burst(0.0f, 0.0f, 20.0f);
+        alone.frame();
+        CHECK(alone.first(K::Blast)->params.gain > big);
+    }
+    SUBCASE("twelve small ones don't keep a big one out") {
+        Battle b;
+        for (int i = 0; i < 12; ++i) {
+            b.burst(10.0f * static_cast<float>(i), 0.0f, 20.0f);
+        }
+        b.burst(500.0f, 0.0f, 3968.0f);
+        b.frame();
+        CHECK(b.count(K::Blast) == 13);
+        CHECK(b.out.back().size == kBlastSizes - 1);
+        CHECK(b.listen.blasts_playing() == 12);
+    }
+}
+
 TEST_CASE("A stick's blasts: never the same variant twice running, every one of the four in time") {
     Battle b;
     std::set<int> seen;
@@ -605,7 +670,7 @@ TEST_CASE("Two bombs of one plane dropped the same tick keep their own voices") 
     CHECK(b.listen.rushes_playing() == 1);
 }
 
-TEST_CASE("A rush the mixer dropped comes back once there's room, a second on; a blast doesn't") {
+TEST_CASE("A rush the mixer dropped comes back once there's room; a blast doesn't") {
     Battle b(HearMode::Arcade, 20.0f);
     b.bomb(0.0f, 0.0f, 15.0f).vz = -50.0f;
     b.burst(0.0f, 0.0f);
@@ -625,6 +690,134 @@ TEST_CASE("A rush the mixer dropped comes back once there's room, a second on; a
     b.frame();
     CHECK(b.count(K::Rush) == 1);
     CHECK(b.count(K::Blast) == 0);
+    // Dropped again: not again within a second of coming back.
+    b.listen.dropped(rush);
+    int frames = 0;
+    do {
+        b.frame();
+        ++frames;
+    } while (b.count(K::Rush) == 0 && frames < 200);
+    CHECK(frames == static_cast<int>(kBackAgainTicks));
+}
+
+TEST_CASE("A rush that comes back comes in over half a second again, not in mid-noise at full "
+          "loudness") {
+    Battle b(HearMode::Arcade, 20.0f);
+    b.bomb(0.0f, 0.0f, 15.0f).vz = -50.0f;
+    b.frame();
+    const int slot = b.first(K::Rush)->slot;
+    float full = 0.0f;
+    for (int i = 0; i < 40; ++i) {
+        b.frame();
+        for (const BlastAction& a : b.out) {
+            full = a.params.gain;
+        }
+    }
+    REQUIRE(full > 0.02f);
+    b.listen.dropped(slot);
+    b.room = 0;
+    b.frame();
+    REQUIRE(b.out.empty());
+    b.room = 1;
+    b.frame();
+    REQUIRE(b.count(K::Rush) == 1);
+    CHECK(b.first(K::Rush)->params.gain == doctest::Approx(0.0f));
+    float gain = 0.0f;
+    float most_step = 0.0f;
+    for (int i = 1; i <= 40; ++i) {
+        b.frame();
+        for (const BlastAction& a : b.out) {
+            CHECK(a.kind == K::Set);
+            most_step = std::max(most_step, a.params.gain - gain);
+            gain = a.params.gain;
+        }
+        if (i == 6) {
+            CHECK(gain < 0.12f * full); // a tenth of a second on, hardly there
+        }
+    }
+    CHECK(gain == doctest::Approx(full).epsilon(0.02)); // (the bomb hangs still: as loud as before)
+    CHECK(most_step < 0.08f * full);
+}
+
+TEST_CASE(
+    "Two dropped rushes and one free place: the nearest comes back, the other waits; and what "
+    "starts that frame has the place first") {
+    Battle b(HearMode::Arcade, 20.0f);
+    b.bomb(300.0f, 0.0f, 15.0f, 500.0f, 1).vz = -50.0f;
+    b.bomb(0.0f, 0.0f, 15.0f, 500.0f, 2).vz = -50.0f;
+    b.frame();
+    REQUIRE(b.count(K::Rush) == 2);
+    const int near_slot = b.out[0].slot; // (the nearest first)
+    const int far_slot = b.out[1].slot;
+    b.listen.dropped(near_slot);
+    b.listen.dropped(far_slot);
+    SUBCASE("one place") {
+        b.room = 1;
+        b.frame();
+        REQUIRE(b.count(K::Rush) == 1);
+        CHECK(b.first(K::Rush)->slot == near_slot);
+        // Its place taken, the mixer says none is left.
+        b.room = 0;
+        for (int i = 0; i < 30; ++i) {
+            b.frame();
+            REQUIRE(b.count(K::Rush) == 0);
+        }
+        b.room = 1;
+        b.frame();
+        REQUIRE(b.count(K::Rush) == 1);
+        CHECK(b.first(K::Rush)->slot == far_slot);
+    }
+    SUBCASE("one place, and a blast") {
+        b.room = 1;
+        b.burst(0.0f, 0.0f);
+        b.frame();
+        CHECK(b.count(K::Blast) == 1);
+        CHECK(b.count(K::Rush) == 0);
+        CHECK(b.listen.rushes_playing() == 0);
+    }
+    SUBCASE("one place, and a bomb nearer still, just let go") {
+        b.room = 1;
+        for (Bomb& m : b.w.bombs) {
+            m.z = 8.0f; // (a rush keeps a quarter's lead in the ranking, dropped or not)
+        }
+        b.bomb(0.0f, 0.0f, 19.0f, 500.0f, 3);
+        b.frame();
+        REQUIRE(b.count(K::Rush) == 1);
+        CHECK(b.first(K::Rush)->slot != near_slot);
+        CHECK(b.first(K::Rush)->slot != far_slot);
+    }
+    SUBCASE("room for both: one a tick, as the engines, guns and hits come back") {
+        b.room = 10;
+        b.frame();
+        CHECK(b.count(K::Rush) == 1);
+        b.plan(); // the same tick
+        CHECK(b.count(K::Rush) == 0);
+        b.frame();
+        CHECK(b.count(K::Rush) == 1);
+        CHECK(b.listen.rushes_playing() == 2);
+    }
+}
+
+TEST_CASE(
+    "While an engine waits for a voice no dropped rush comes back; a bomb just let go is still "
+    "heard") {
+    Battle b(HearMode::Arcade, 20.0f);
+    b.bomb(0.0f, 0.0f, 15.0f, 500.0f, 1).vz = -50.0f;
+    b.frame();
+    b.listen.dropped(b.first(K::Rush)->slot);
+    b.room = 10;
+    b.engines_waiting = true;
+    for (int i = 0; i < 90; ++i) {
+        b.frame();
+        REQUIRE(b.out.empty());
+    }
+    b.bomb(50.0f, 0.0f, 15.0f, 500.0f, 2);
+    b.frame();
+    CHECK(b.count(K::Rush) == 1);
+    b.engines_waiting = false;
+    b.frame();
+    CHECK(b.count(K::Rush) == 1);
+    CHECK(b.listen.rushes_playing() == 2);
 }
 
 TEST_CASE("Bombs never change the battle: the world is only read") {

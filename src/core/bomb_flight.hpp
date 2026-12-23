@@ -6,12 +6,12 @@
 #include "core/gun_listen.hpp"
 #include "core/world.hpp"
 
-namespace wof::game {
+namespace wof {
 
 // A little flight of its own to hear bombs from (#409): you in a Hurricane I, straight and level
 // along x, and bombs that fall and burst by the game's own rule (core/weapons.hpp, bomb_fall), for
 // the sound sheet's renders (game/blast_sheet) and the sound board's BOMBS rows. No battle: nothing
-// is hit, and the game's world is never touched.
+// is hit, and the game's world is never touched. Pure.
 class BombFlight {
   public:
     // A real height over the ground, ft, as the game's u of height.
@@ -45,4 +45,4 @@ class BombFlight {
     std::vector<Event> due_; // burst()'s, for the next tick
 };
 
-} // namespace wof::game
+} // namespace wof

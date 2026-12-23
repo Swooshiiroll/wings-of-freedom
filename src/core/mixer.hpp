@@ -15,7 +15,7 @@ namespace wof {
 
 // The mixer (design/sound.md, How sounds are heard): fixed pools of voices mixed to 48 kHz
 // interleaved stereo 16-bit. Pure: the front end (game/audio) hands it to SDL, whose audio thread
-// calls mix(). All its memory is set aside when it's made, so mix() never allocates, and it never
+// calls play_out(). All its memory is set aside when it's made, so that never allocates, and never
 // locks; it isn't thread-safe either, so the front end hands it work on the audio thread's side
 // (through a lock-free queue, core/spsc_ring.hpp, src/game/CLAUDE.md).
 //

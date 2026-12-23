@@ -1099,11 +1099,20 @@ The spec:
 | Your guns (kept) + 8 heard firing planes | 9 |
 | Your hit stream (kept) + planes you're hitting + others' streams | 1 + 2 + 6 |
 | The near-miss stream; the click | 1 + rarely 1 |
-| Explosions, flak, wind, the rest (#409 and today's) | about 5 |
-| **Total** | **about 33** |
+| Bombs' blasts and falling bombs (#409, step 1) | 12 + 6 |
+| **Total** | **about 47** |
 
-That's over today's 32: the farthest guns and hits would go first (by heard gain), and engines
-come back when there's room. Q11 asks for 48.
+- **It fits the 48** (Q11, decided 20), only just. Without near misses and the click, which aren't
+  built yet, it's 45. Crashes will share the blasts' 12 (design/sound_blasts.md, The mix), but
+  flak's guns (#409, step 3), wind and the cues (#410) will take it past 48 in the busiest fight.
+- **What goes first when it's full** is the quietest by its gain x its type's volume: a rush just let
+  go, as it comes in from nothing; then the farthest engines, guns and hits, whose gain is their
+  distance's. Your engine, your guns and the hits on you never go. As places free up the engines
+  come back first, then the rest.
+- **Blasts are ranked by their distance alone there.** The mixer doesn't know a table's own loudness
+  (14 dB from the smallest bomb to the largest), nor how far a blast has died away, so a near one
+  keeps its place to its end while an engine that's louder by then goes. `core/blast_listen` counts
+  both among its own 12.
 
 ### Memory and load
 
@@ -1371,9 +1380,9 @@ what to listen for.
 1. **How loud hits on you are.** Answered: decided 48.
 2. **How loud your hits on others are.** Answered: decided 49.
 3. **The CPU budget** in the case nobody should meet, 3.5% against 3%. **Recommended: accept it.**
-4. **A limiter on the final mix.** Explosions and flak (#409) will take the little room SIMULATION has
-   left. **Recommended: build it with #409:** the guns' look-ahead limiter on both sides together, no
-   drive, a ceiling of −0.3 dBFS, so every sound under it stays as it is, 1 ms later.
+4. **A limiter on the final mix.** Built with #409's step 1 (`FinalLimiter`; design/sound_blasts.md,
+   Step 1 as built): both sides under one gain, a ceiling of −0.3 dBFS, and every sound under it as
+   it was, 1 ms later.
 
 **Step C's** (2026-12-22; 2 and 3 are still the owner's to answer):
 

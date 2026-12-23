@@ -7770,7 +7770,8 @@ int main(int argc, char** argv) {
                               gun_clocks(), settings.guns_volume, engine_sounds.waiting());
             // And the bombs (#409): the blasts whose sound has reached you, and those falling.
             blast_sounds.update(sound_out, drawn, world, tuning.rules, listener, tuning.sound,
-                                settings.sound_mode, settings.explosions_volume);
+                                settings.sound_mode, settings.explosions_volume,
+                                engine_sounds.waiting());
             draw_scene(renderer, xf, world, shown, drawn, you, sprites, bomb_sprites, effects,
                        tuning, marker && !opening, scene_alpha);
             if (overlay) {

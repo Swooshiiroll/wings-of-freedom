@@ -189,7 +189,8 @@ struct Tuning {
 // others' on others (sound.hits_on_you 1.4, your_hits 1, decided 48 and 49; other_hits 0.7), and
 // how many planes others are hitting are heard at once (hit_voices).
 // 67 (#409): bombs: how loud every blast is and the rush of one falling (sound.blasts, whistles),
-// and how many of each are heard at once (blast_voices, whistle_voices).
+// the air's low-pass on them (blast_far_hz), and how many of each are heard at once (blast_voices,
+// whistle_voices).
 inline constexpr int kTuningFormat = 67;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from

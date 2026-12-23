@@ -168,8 +168,9 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.your_hits` | 1 | Your hits on other planes, the same share however far away (3 dB under hits on you; 0 to 2) |
     | `sound.other_hits` | 0.7 | Others' hits on others, the same share, then by distance and through your canopy (0 to 2) |
     | `sound.hit_voices` | 6 | Planes others are hitting heard at once, the nearest, with the hits on you and yours on others on top (0 to 16) |
-    | `sound.blasts` | 1 | How loud every bomb's blast is: at 1, a 500 lb bomb 1,000 ft below you is about as loud as eight Brownings of yours in ARCADE (format 67, #409, as the next three: Blasts in flight; 0 to 2) |
+    | `sound.blasts` | 1 | How loud every bomb's blast is: at 1, a 500 lb bomb 1,000 ft below you is about as loud as eight Brownings of yours in ARCADE (format 67, #409, as the next four: Blasts in flight; 0 to 2) |
     | `sound.whistles` | 1 | The rush of air over a falling bomb: at 1, a 500 lb bomb at 375 mph right beside you is about as loud as those guns (0 to 2) |
+    | `sound.blast_far_hz` | 3500 | The air's low-pass on bombs at `sound.falloff_u`, an octave lower for each doubling of the distance: a far blast only thuds (100 to 20000 Hz) |
     | `sound.blast_voices` | 12 | Blasts heard at once, the loudest (0 to 24) |
     | `sound.whistle_voices` | 6 | Falling bombs heard at once, the nearest (0 to 16) |
 
@@ -400,21 +401,24 @@ Bombs are heard falling and bursting (`core/blast_listen.*` plans them, pure and
   the host's events, at the tick shown. The radius tells the bomb's weight, and the weight its real
   charge (`bomb_charge_g`).
 - **How loud:** `sound.blasts`, then by distance and height alone, yours too. The air takes a far
-  one's crack off (`blast_air`: a low-pass at 3,500 Hz at `sound.falloff_u`, an octave lower for
-  each doubling). In SIMULATION it's heard through your cockpit, as other planes are.
+  one's crack off (`blast_air`: a low-pass at `sound.blast_far_hz` at `sound.falloff_u`, an octave
+  lower for each doubling). In SIMULATION it's heard through your cockpit, as other planes are.
 - **How late:** in ARCADE with its flash. In SIMULATION once its sound has had time to get to where
   you are now, at `sound.speed_u_s`. Engines, guns and hits are never late.
   - **Held** (paused, or the death screen), it waits with the battle, as its time is the game's ticks.
   - **Sound Mode switched,** a blast keeps the mode it burst in, so those on their way come in
     their own time and never all at once.
   - **A new battle,** the title or the hangar stops every one and forgets those on their way.
-- **Which are heard:** the loudest `sound.blast_voices`. One more takes the place of the one that has
-  died away the furthest, if it's louder.
+- **Which are heard:** the loudest `sound.blast_voices`, by the bomb's size as well as its distance
+  (`blast_level`). One more takes the place of the one with the least left in it, if it's louder
+  than that.
 - **The falling rush** (the recipe `bomb-rush`): every bomb in the air, yours too, the nearest
   `sound.whistle_voices`. Louder and higher the faster it falls, lower the heavier it is, with its
-  distance, pan and Doppler. It comes in over half a second and stops as the bomb bursts.
+  distance, pan and Doppler. It comes in over half a second and stops as the bomb bursts. One the
+  mixer drops comes back as a plane's guns do (How the engine runs, The voice limit): once there's
+  room, after any engine waiting, one a tick; and it comes in over half a second again.
 - **The sounds** (`core/blast_model.*`): 8 sizes x 4 variants at 24 kHz, built as the game loads,
-  beside the guns' and the hits' tables, each on a thread of its own.
+  beside the guns' and the hits' tables, each a task of its own on the worker threads.
   - **Dry and real,** as the hits: noise in layers, with no note held and nothing gliding in pitch.
   - **Never the same one twice running,** so a stick of bombs isn't one sound repeated.
   - **No clicks or ticks:** the hits' limits, held by a unit test and by `--sound-sheet`.
@@ -664,7 +668,7 @@ every build has it.
     `--sound-board --board-sound engine-merlin-2stage --board-as spitfire9:1 --board-mode
     simulation --shot out/board.png`. Without `--board-as` it's a usage error (exit code 2).
   - **A BOMBS row** (#409) flies a little flight of the board's own: your plane in level flight, the
-    bombs falling by the game's rule, heard by the game's own code (`game/bomb_flight`,
+    bombs falling by the game's rule, heard by the game's own code (`core/bomb_flight`,
     `game/blast_sounds`). The panel shows its real charge, how loud its blast is straight below you,
     how late, and what's falling and on its way. In a shot: `--board-sound bomb-500lb --board-as
     5000ft` (`1000ft`, `2000ft`, `10000ft`, `500ft` or `guns`).

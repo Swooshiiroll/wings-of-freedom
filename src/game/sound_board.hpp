@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/bomb_flight.hpp"
 #include "core/engine_revs.hpp"
 #include "core/engine_sound.hpp"
 #include "core/gun_listen.hpp"
@@ -19,7 +20,6 @@
 #include "core/sound_space.hpp"
 #include "game/audio.hpp"
 #include "game/blast_sounds.hpp"
-#include "game/bomb_flight.hpp"
 
 namespace wof {
 struct Rules;
@@ -70,7 +70,7 @@ namespace wof::game {
 // hits: Enter drops one from your plane, flying level at the height Q and E pick, and holding G a
 // stick, one every weapon.bomb_interval_s; the last pick is a stick from 1,000 ft with your eight
 // Brownings firing over it. F has another plane's fall past you and burst close by. All of it is
-// the game's own (game/blast_sounds, on a little flight of the board's, game/bomb_flight): the
+// the game's own (game/blast_sounds, on a little flight of the board's, core/bomb_flight): the
 // rush, the blast's loudness by its distance, and in SIMULATION (C) how late it comes. The waveform
 // is one blast's, its plain variant. It follows the Master, Effects and Music volumes, the type
 // volumes (#407: a sound plays at its recipe's type's, as in the game; the panel says which) and

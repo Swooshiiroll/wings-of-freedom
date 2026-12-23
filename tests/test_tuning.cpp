@@ -146,6 +146,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     // Format 67 (#409): bombs.
     CHECK(text.find("sound.blasts = 1\n") != std::string::npos);
     CHECK(text.find("sound.whistles = 1\n") != std::string::npos);
+    CHECK(text.find("sound.blast_far_hz = 3500\n") != std::string::npos);
     CHECK(text.find("sound.blast_voices = 12\n") != std::string::npos);
     CHECK(text.find("sound.whistle_voices = 6\n") != std::string::npos);
     CHECK(text.find("sound.voice_cap = 48\n") != std::string::npos);

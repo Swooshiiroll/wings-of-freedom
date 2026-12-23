@@ -1,4 +1,4 @@
-#include "game/bomb_flight.hpp"
+#include "core/bomb_flight.hpp"
 
 #include <cstdint>
 #include <utility>
@@ -8,12 +8,13 @@
 #include "core/view_xf.hpp"
 #include "core/weapons.hpp"
 
-namespace wof::game {
+namespace wof {
 
 BombFlight::BombFlight(float height_u, float speed_u_s) {
     Body b;
     b.type = static_cast<std::uint8_t>(PlaneId::Hurricane1);
     b.z = height_u;
+    b.heading_deg = 90.0f; // along +x, as tick flies it: what you hear by goes by your nose
     b.speed_u_s = speed_u_s;
     world_.bodies.push_back(b);
 }
@@ -77,4 +78,4 @@ Listener BombFlight::listener(HearMode mode) const {
     return l;
 }
 
-} // namespace wof::game
+} // namespace wof

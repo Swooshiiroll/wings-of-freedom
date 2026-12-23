@@ -754,7 +754,7 @@ void FinalLimiter::next(std::int32_t& left, std::int32_t& right) noexcept {
         // needs, so nor is their mean.
         const std::int32_t least =
             open_ > kFinalLook ? kOpen : *std::min_element(needs_.begin(), needs_.end());
-        // (65536 / (120 ms at 48 kHz), Q32, a frame)
+        // The share of the way back to unity it makes each frame: one in the 120 ms's 5,760, Q32.
         constexpr std::int64_t kBack =
             (std::int64_t{1} << 32) / (std::int64_t{kFinalReleaseMs} * kSampleRate / 1000);
         constexpr std::int64_t kLast = kOpen / 262'144; // a frame: 0.2 dB in 120 ms

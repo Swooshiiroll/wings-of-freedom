@@ -116,6 +116,9 @@ struct SoundParams {
     // core/blast_listen.hpp's kMaxBlastVoices, and the nearest falling, up to its kMaxRushVoices.
     float blasts = 1.0f;
     float whistles = 1.0f;
+    // The air's low-pass on them (core/blast_listen.hpp, blast_air): this at falloff_u, an octave
+    // lower for each doubling of the distance, so a far blast only thuds.
+    float blast_far_hz = 3500.0f;
     int blast_voices = 12;
     int whistle_voices = 6;
     // The music's own voices on top, which effects never take (owner, 2026-12-19); past them the
@@ -157,7 +160,7 @@ struct Muffle {
 [[nodiscard]] Muffle cockpit_muffle(Cockpit c, const SoundParams& p) noexcept;
 
 // How the outside reaches you (design/sound.md, Sound Mode), the one rule for every sound from
-// outside your plane: other planes' engines, guns and hits now, and blasts and flak to come. In
+// outside your plane: other planes' engines, guns and hits, and bombs (#409); flak to come. In
 // SIMULATION while you hear from your cockpit (`from_cockpit`), through it (cockpit_muffle); in
 // ARCADE, and from the camera in either mode, open air. Damage muffling (#410) stacks on it
 // (stack_muffles).

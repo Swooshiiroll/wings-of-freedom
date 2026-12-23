@@ -34,8 +34,8 @@ struct World; // core/world.hpp
 //   heard. Its time is the game's: ticks, so a held battle holds a late blast too, and it comes
 //   when the battle goes on. A blast keeps the rule it burst under: switch Sound Mode, and the ones
 //   on their way still arrive in their own time, not all at once.
-// - Which: the loudest sound.blast_voices. One more takes the place of the one that has died away
-//   the furthest, if it's louder.
+// - Which: the loudest sound.blast_voices, by their size as well as how far off they are. One more
+//   takes the place of the one with the least left in it, if it's louder than that.
 // The bombs still falling, every one, yours too (decided 6), rush through the air: louder and
 // higher the faster they fall, lower the heavier, by distance, pan and Doppler, coming in over half
 // a second (kRushInS) and stopping as they burst. The nearest sound.whistle_voices. They aren't
@@ -53,11 +53,10 @@ inline constexpr int kBlastSlots = kMaxBlastVoices + kMaxRushVoices;
 // The most blasts on their way to you at once; past it the oldest waits no longer (it's let go).
 inline constexpr std::size_t kMaxLateBlasts = 256;
 
-// What the air does to a blast that far away (heard_distance): a low-pass, kBlastAirHz at
+// What the air does to a blast that far away (heard_distance): a low-pass, blast_far_hz at
 // falloff_u, an octave lower for each doubling of the distance, open close by. The crack goes
 // first, so a far blast only thuds (est., from the air's absorption, which rises as the square of
 // the pitch).
-inline constexpr float kBlastAirHz = 3500.0f;
 [[nodiscard]] Muffle blast_air(float distance_u, const SoundParams& p) noexcept;
 
 // How a blast at (x, y) on the ground is heard from `ear`: `play` its size's.
@@ -122,10 +121,13 @@ class BlastListen {
         float radius_100lb_u = 20.0f;
     };
     // This frame's changes, appended to `out`: `drawn` the planes where the view draws them,
-    // `bombs` the world's falling, whether they may start (`allowed`: the Explosions volume over 0)
-    // and the mixer's free voices (`room`), for a rush the mixer dropped to come back.
+    // `bombs` the world's falling, whether they may start (`allowed`: the Explosions volume over 0),
+    // the mixer's free voices (`room`), and whether an engine waits for one
+    // (EngineListen::waiting): a rush the mixer dropped comes back as a plane's guns do
+    // (core/gun_listen.hpp), after the engines, the nearest first, one a tick, and none again
+    // within kBackAgainTicks of coming back; and in over half a second again, as it's in mid-noise.
     void plan(std::span<const Body> drawn, std::span<const Bomb> bombs, const Listener& listener,
-              const SoundParams& p, const Fall& fall, bool allowed, int room,
+              const SoundParams& p, const Fall& fall, bool allowed, int room, bool engines_waiting,
               std::vector<BlastAction>& out);
     // No flight (the title, the hangar): every voice stops, and the blasts on their way go.
     void stop_all(std::vector<BlastAction>& out);
@@ -152,6 +154,7 @@ class BlastListen {
         float x = 0.0f;
         float y = 0.0f;
         BlastPlay play;
+        float level = 1.0f; // its table's own loudness (blast_level), which `sent` doesn't say
         std::uint32_t from = 0;
         std::uint32_t length = 0; // ticks
         VoiceParams sent;
@@ -165,21 +168,23 @@ class BlastListen {
         float x = 0.0f; // where it was last
         float y = 0.0f;
         float z = 0.0f;
-        std::uint32_t from = 0;
-        std::uint32_t cut_at = 0;
+        std::uint32_t from = 0; // when it last came in
+        bool back = false;      // it has come back, at `back_at`
+        std::uint32_t back_at = 0;
         VoiceParams sent;
     };
 
     void forget_all() noexcept;
     void stop_blast(int i, std::vector<BlastAction>& out);
     void stop_rush(int i, std::vector<BlastAction>& out);
-    void start_blast(const Late& b, const BlastPlay& play, const VoiceParams& heard, int cap,
-                     std::vector<BlastAction>& out);
+    // False if every voice is louder.
+    bool start_blast(const Late& b, const BlastPlay& play, float level, const VoiceParams& heard,
+                     int cap, std::vector<BlastAction>& out);
     // How much of a blast's loudness is left by now (1 as it starts).
     [[nodiscard]] float left_of(const BlastVoice& v) const noexcept;
     void plan_rushes(std::span<const Bomb> bombs, const Ear& ear, const Listener& listener,
                      const SoundParams& p, const Fall& fall, bool allowed, int room,
-                     std::vector<BlastAction>& out);
+                     bool engines_waiting, std::vector<BlastAction>& out);
 
     std::vector<Late> late_;
     std::array<BlastVoice, kMaxBlastVoices> blasts_{};
@@ -189,6 +194,8 @@ class BlastListen {
     bool started_ = false;
     bool afresh_ = false; // a new battle: every voice stops at the next plan
     int last_variant_ = -1;
+    bool came_back_ = false; // a rush has, last at `back_at_`
+    std::uint32_t back_at_ = 0;
     std::uint32_t heard_ = 0; // blasts so far, for the variants
     std::vector<HeardRank> ranked_;
     std::vector<int> chosen_;

@@ -44,7 +44,7 @@ void BlastSounds::collect(const Audio* audio, const World& world, const Rules& r
 
 void BlastSounds::update(Audio* audio, std::span<const Body> drawn, const World& world,
                          const Rules& rules, const Listener& listener, const SoundParams& p,
-                         SoundMode mode, int explosions_volume) {
+                         SoundMode mode, int explosions_volume, bool engines_waiting) {
     if (audio == nullptr || !audio->live()) {
         return;
     }
@@ -59,7 +59,8 @@ void BlastSounds::update(Audio* audio, std::span<const Body> drawn, const World&
     heard_by.mode = mode == SoundMode::Simulation ? HearMode::Simulation : HearMode::Arcade;
     listen_.plan(drawn, world.bombs, heard_by, p,
                  {rules.flight.gravity, rules.scale.u_per_mph, rules.weapon.blast_radius_u},
-                 explosions_volume > 0 && audio->has_blasts(), audio->room(), actions_);
+                 explosions_volume > 0 && audio->has_blasts(), audio->room(), engines_waiting,
+                 actions_);
     run(*audio);
 }
 

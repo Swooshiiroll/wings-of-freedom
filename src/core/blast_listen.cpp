@@ -29,7 +29,7 @@ float away_from(const Ear& ear, float x, float y, float z, const SoundParams& p)
 
 Muffle blast_air(float distance_u, const SoundParams& p) noexcept {
     Muffle m;
-    m.hz = std::clamp(kBlastAirHz * std::max(1.0f, p.falloff_u) / std::max(1.0f, distance_u),
+    m.hz = std::clamp(p.blast_far_hz * std::max(1.0f, p.falloff_u) / std::max(1.0f, distance_u),
                       100.0f, kOpenHz);
     return m;
 }
@@ -178,7 +178,6 @@ void BlastListen::dropped(int slot) noexcept {
     } else if (slot >= kMaxBlastVoices && slot < kBlastSlots) {
         RushVoice& v = rushes_[static_cast<std::size_t>(slot - kMaxBlastVoices)];
         v.cut = v.on;
-        v.cut_at = now_;
     }
 }
 
@@ -189,25 +188,26 @@ float BlastListen::left_of(const BlastVoice& v) const noexcept {
     return std::pow(0.01f, std::clamp(share, 0.0f, 1.0f));
 }
 
-void BlastListen::start_blast(const Late& b, const BlastPlay& play, const VoiceParams& heard,
-                              int cap, std::vector<BlastAction>& out) {
+bool BlastListen::start_blast(const Late& b, const BlastPlay& play, float level,
+                              const VoiceParams& heard, int cap, std::vector<BlastAction>& out) {
     // A free voice, else the one with the least left in it, if this is louder.
     int at = -1;
-    float least = heard.gain;
+    // By how loud each is: its gain, and its table's own loudness, which the gain doesn't say.
+    float least = heard.gain * level;
     for (int i = 0; i < cap; ++i) {
         const BlastVoice& v = blasts_[static_cast<std::size_t>(i)];
         if (!v.on) {
             at = i;
             break;
         }
-        const float left = v.sent.gain * left_of(v);
+        const float left = v.sent.gain * v.level * left_of(v);
         if (left < least) {
             least = left;
             at = i;
         }
     }
     if (at < 0) {
-        return;
+        return false;
     }
     stop_blast(at, out);
     const auto r = static_cast<std::uint32_t>(
@@ -222,6 +222,7 @@ void BlastListen::start_blast(const Late& b, const BlastPlay& play, const VoiceP
     v.x = b.x;
     v.y = b.y;
     v.play = play;
+    v.level = level;
     v.from = now_;
     v.length = static_cast<std::uint32_t>(
                    std::ceil(blast_seconds(play) * static_cast<float>(kTicksPerSecond))) +
@@ -234,11 +235,13 @@ void BlastListen::start_blast(const Late& b, const BlastPlay& play, const VoiceP
     a.variant = last_variant_;
     a.params = heard;
     out.push_back(a);
+    return true;
 }
 
 void BlastListen::plan(std::span<const Body> drawn, std::span<const Bomb> bombs,
                        const Listener& listener, const SoundParams& p, const Fall& fall,
-                       bool allowed, int room, std::vector<BlastAction>& out) {
+                       bool allowed, int room, bool engines_waiting,
+                       std::vector<BlastAction>& out) {
     if (afresh_) {
         // (stop_all forgets the new battle's first blasts too: kept)
         std::vector<Late> kept;
@@ -273,6 +276,7 @@ void BlastListen::plan(std::span<const Body> drawn, std::span<const Bomb> bombs,
     }
 
     // Those whose sound has come.
+    int left = room; // less those started here
     const std::int32_t spread = gun_params_of(p).level_spread;
     std::erase_if(late_, [&](Late& b) {
         if (!b.ruled) {
@@ -289,18 +293,20 @@ void BlastListen::plan(std::span<const Body> drawn, std::span<const Bomb> bombs,
         }
         const BlastPlay play = blast_play(b.tnt_g, spread);
         const VoiceParams heard = blast_heard(b.x, b.y, play, ear, listener, p);
-        if (allowed && heard.gain >= kStartGain) {
-            start_blast(b, play, heard, cap, out);
+        if (allowed && heard.gain >= kStartGain &&
+            start_blast(b, play, blast_level(play.size, spread), heard, cap, out)) {
+            --left;
         }
         return true;
     });
 
-    plan_rushes(bombs, ear, listener, p, fall, allowed && ear.from != HearFrom::Nowhere, room, out);
+    plan_rushes(bombs, ear, listener, p, fall, allowed && ear.from != HearFrom::Nowhere, left,
+                engines_waiting, out);
 }
 
 void BlastListen::plan_rushes(std::span<const Bomb> bombs, const Ear& ear, const Listener& listener,
                               const SoundParams& p, const Fall& fall, bool allowed, int room,
-                              std::vector<BlastAction>& out) {
+                              bool engines_waiting, std::vector<BlastAction>& out) {
     // Which bomb each voice is on: its owner's, dropped that tick, of that size. A player's own two
     // in a joined game can share all three, when the host's news stands still: the nearer to where
     // it was.
@@ -349,14 +355,13 @@ void BlastListen::plan_rushes(std::span<const Bomb> bombs, const Ear& ear, const
         }
     }
 
+    int left = room; // less those started here
     for (const int b : chosen_) {
         const Bomb& m = bombs[static_cast<std::size_t>(b)];
-        VoiceParams heard = rush_heard(m, bomb_weight_lb(m.radius_u, fall.radius_100lb_u),
-                                       fall.gravity, fall.u_per_mph, ear, listener, p);
         const auto has = std::find(bomb_of.begin(), bomb_of.end(), b);
         int i = has != bomb_of.end() ? static_cast<int>(has - bomb_of.begin()) : -1;
-        const bool fresh = i < 0;
-        if (fresh) {
+        bool starts = i < 0;
+        if (starts) {
             const auto free = std::find_if(rushes_.begin(), rushes_.end(),
                                            [](const RushVoice& v) { return !v.on; });
             if (free == rushes_.end()) {
@@ -364,29 +369,40 @@ void BlastListen::plan_rushes(std::span<const Bomb> bombs, const Ear& ear, const
             }
             i = static_cast<int>(free - rushes_.begin());
             bomb_of[static_cast<std::size_t>(i)] = b;
+            *free = RushVoice{};
+            free->on = true;
+            free->owner = m.owner;
+            free->born = m.born;
+            free->radius = m.radius_u;
         }
         RushVoice& v = rushes_[static_cast<std::size_t>(i)];
-        if (fresh) {
-            v = RushVoice{};
-            v.on = true;
-            v.owner = m.owner;
-            v.born = m.born;
-            v.radius = m.radius_u;
-            v.from = now_;
-        }
         v.x = m.x;
         v.y = m.y;
         v.z = m.z;
-        // In over half a second, from nothing.
-        const float w = std::clamp(ticks_s(now_ - v.from) / kRushInS, 0.0f, 1.0f);
-        heard.gain *= w * w * (3.0f - 2.0f * w);
         if (v.cut) {
-            // Dropped by the mixer: back once there's room, a second on at the soonest.
-            if (room <= 0 || now_ - v.cut_at < kBackAgainTicks) {
+            // Dropped by the mixer: back once there's room and no engine waits for it, the nearest
+            // first (they come nearest first), one a tick.
+            const bool again = v.back && now_ - v.back_at < kBackAgainTicks;
+            if (left <= 0 || engines_waiting || again || (came_back_ && back_at_ == now_)) {
                 continue;
             }
+            came_back_ = true;
+            back_at_ = now_;
             v.cut = false;
-        } else if (!fresh) {
+            v.back = true;
+            v.back_at = now_;
+            starts = true;
+        }
+        if (starts) {
+            v.from = now_;
+            --left;
+        }
+        // In over half a second, from nothing: a bomb just let go, or one come back in mid-noise.
+        VoiceParams heard = rush_heard(m, bomb_weight_lb(m.radius_u, fall.radius_100lb_u),
+                                       fall.gravity, fall.u_per_mph, ear, listener, p);
+        const float w = std::clamp(ticks_s(now_ - v.from) / kRushInS, 0.0f, 1.0f);
+        heard.gain *= w * w * (3.0f - 2.0f * w);
+        if (!starts) {
             if (worth_sending(v.sent, heard)) {
                 BlastAction a;
                 a.kind = BlastAction::Kind::Set;

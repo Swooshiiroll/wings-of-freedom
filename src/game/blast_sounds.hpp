@@ -38,7 +38,7 @@ class BlastSounds {
     // `world` its falling bombs, the rest as HitSounds::update's.
     void update(Audio* audio, std::span<const Body> drawn, const World& world, const Rules& rules,
                 const Listener& listener, const SoundParams& p, SoundMode mode,
-                int explosions_volume);
+                int explosions_volume, bool engines_waiting);
     // No flight under the screen (the title, the hangar, the save slots): every one stops, and the
     // blasts still on their way go.
     void stop(Audio* audio);
