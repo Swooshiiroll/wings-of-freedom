@@ -505,7 +505,8 @@ a **(start)** value for the owner's ear.
   - **In a joined game** a death is heard once, when the news of it comes. News more than half a
     second late, an engine first seen dead, and a second game's clock play none: a twin's engine
     gone so runs down in 0.4 s on the model, nothing firing, or fades on its recipe, so it doesn't
-    click.
+    click. Your own engine's death always plays, however late the news, as it was still running on
+    your screen until then.
   - **Your own engine** dies by your own flying, ahead of the host. If the host's word brings it
     back for a few ticks it goes on dying; back for a quarter of a second, it runs.
 - **Made whole:** a repair, a landing, a Restart, a new battle and F7 in training leave nothing of
