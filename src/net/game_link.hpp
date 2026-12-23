@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -176,9 +177,15 @@ class HostLink {
     std::vector<PeerInfo> joined_;
     std::vector<SaveWanted> wanted_;
     std::vector<bool> flak_due_; // by seat: the guns to send with their first commands
-    std::vector<int> waiting_;   // newcomers whose seat's last plane is still coming down
-    std::vector<int> out_early_; // of those, the ones already out of the Hangar
-    PilotMemory memory_;         // the battle's Permadeath and Once per Player, by key (#361)
+    // A newcomer whose seat's last plane is still coming down, and what they've asked for since:
+    // kept until the seat is theirs, as join_seat starts it afresh (#440).
+    struct Waiting {
+        int seat = 0;
+        bool out_early = false;        // already out of the Hangar
+        std::optional<HeightRule> aim; // their Aiming Tolerance, sent once as they join
+    };
+    std::vector<Waiting> waiting_;
+    PilotMemory memory_; // the battle's Permadeath and Once per Player, by key (#361)
 };
 
 // --- A player's game ----------------------------------------------------------------------------

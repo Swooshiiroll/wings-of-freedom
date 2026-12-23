@@ -175,6 +175,10 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   - **User:** each player's own Options > Gameplay > Aiming Tolerance, as today.
   - Under None, Loose or Tight, your own Aiming Tolerance waits in Options until a game under User.
     (The G key, which cycled it and named the host's rule instead, went with #433.)
+  - **Your gauge follows the rule in force** (#441, v0.1.1-3): the targeting gauge's green rim and
+    the red level bars go by the game's rule, or your own under User.
+  - **Joining a seat whose last plane is still falling** (#440, v0.1.1-3): your own Aiming Tolerance
+    is kept with your other requests until the seat is yours.
   - This puts the players' aim rule in the lobby, which `multiplayer.md` had left to each player
     (owner, 2026-12-12); User keeps that as the default.
   - **Bots' rounds** follow the Enemy Aiming Tolerance, as every AI pilot's do today, the SOS

@@ -27,6 +27,10 @@ inline constexpr int kHeightRules = 3;
 // forgiving and strict, which still read).
 [[nodiscard]] const char* height_rule_name(HeightRule r) noexcept;
 bool parse_height_rule(std::string_view text, HeightRule& out) noexcept;
+// The rule your own rounds are judged by, for your gauge and height bars to go by (#441): in a
+// multiplayer battle the host's Player Aiming Tolerance, else (and under User) `yours`, your own
+// Aiming Tolerance.
+[[nodiscard]] HeightRule your_height_rule(const World& w, HeightRule yours) noexcept;
 
 // What a round of each calibre does (design/planes.md, Guns by calibre). Damage keeps the real
 // calibres' proportions; speed and life are game values (real muzzle velocities would make rounds

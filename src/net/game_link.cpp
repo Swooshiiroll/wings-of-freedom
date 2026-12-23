@@ -26,7 +26,6 @@ bool HostLink::open(const HostOptions& options, const Lobby& lobby) {
     sent_away_.assign(lobby_.seats.size(), 0);
     flak_due_.assign(lobby_.seats.size(), false);
     waiting_.clear();
-    out_early_.clear();
     bots_ = 0;
     left_.clear();
     benched_.assign(lobby_.seats.size(), Benched{});
@@ -212,7 +211,6 @@ void HostLink::start(const World& w, const GameStart& start) {
     start_ = start;
     sync_ = HostSync(static_cast<int>(names_.size()));
     waiting_.clear();
-    out_early_.clear();
     memory_.clear(); // a new battle: everyone in it afresh
     // A player in a bot's seat flies this battle from its start: their bot, benched, isn't in it.
     for (Benched& b : benched_) {
@@ -232,7 +230,6 @@ void HostLink::start(const World& w, const GameStart& start) {
 void HostLink::end() {
     lobby_end(lobby_);
     waiting_.clear();
-    out_early_.clear();
     // A bot due back (#361 step 3C): its lobby seat is its own already; the battle is over.
     for (const Return& r : returning_) {
         if (static_cast<std::size_t>(r.seat) < names_.size() &&
@@ -324,7 +321,7 @@ void HostLink::service(World& w, const Rules& rules) {
                     const PilotMemory::Kept kept = memory_.of(e.info);
                     join_seat(w, e.seat, true, kept.out, kept.sos_used);
                 } else {
-                    waiting_.push_back(e.seat);
+                    waiting_.push_back(Waiting{e.seat, false, std::nullopt});
                 }
                 if (seat < flak_due_.size()) {
                     flak_due_[seat] = true;
@@ -336,8 +333,7 @@ void HostLink::service(World& w, const Rules& rules) {
             break;
         }
         case HostEvent::Kind::Left:
-            std::erase(waiting_, e.seat);
-            std::erase(out_early_, e.seat);
+            std::erase_if(waiting_, [&e](const Waiting& n) { return n.seat == e.seat; });
             // What they sent or came in with that the game hasn't taken yet is theirs, not the
             // seat's next pilot's.
             std::erase_if(wanted_, [&e](const SaveWanted& sw) { return sw.seat == e.seat; });
@@ -406,6 +402,9 @@ void HostLink::service(World& w, const Rules& rules) {
             if (!decode(e.data, r)) {
                 break;
             }
+            // Before their seat is theirs, what they ask is kept for then.
+            const auto early = std::find_if(waiting_.begin(), waiting_.end(),
+                                            [&e](const Waiting& n) { return n.seat == e.seat; });
             if (r == Request::Ready || r == Request::NotReady) {
                 lobby_ready(lobby_, e.seat, r == Request::Ready);
             } else if (!lobby_.in_game || seat >= w.seats.size()) {
@@ -413,13 +412,17 @@ void HostLink::service(World& w, const Rules& rules) {
             } else if (r == Request::TakeOff) {
                 request_take_off(w, e.seat);
             } else if (r == Request::HangarDone) {
-                if (std::find(waiting_.begin(), waiting_.end(), e.seat) != waiting_.end()) {
-                    out_early_.push_back(e.seat); // before their seat is theirs: kept for then
+                if (early != waiting_.end()) {
+                    early->out_early = true;
                 } else {
                     leave_hangar(w, e.seat);
                 }
             } else if (const auto aim = requested_aim(r)) {
-                w.seats[seat].aim = *aim;
+                if (early != waiting_.end()) {
+                    early->aim = aim;
+                } else {
+                    w.seats[seat].aim = *aim;
+                }
             }
             break;
         }
@@ -429,16 +432,17 @@ void HostLink::service(World& w, const Rules& rules) {
         return;
     }
     // Newcomers waiting for their seat's last plane to come down.
-    std::erase_if(waiting_, [&](int s) {
-        if (w.seats[static_cast<std::size_t>(s)].state != SeatState::Empty) {
+    std::erase_if(waiting_, [&](const Waiting& n) {
+        const auto at = static_cast<std::size_t>(n.seat);
+        if (w.seats[at].state != SeatState::Empty) {
             return false;
         }
-        const bool out = std::find(out_early_.begin(), out_early_.end(), s) != out_early_.end();
-        std::erase(out_early_, s);
-        const auto at = static_cast<std::size_t>(s);
         const PilotMemory::Kept kept =
             at < peers_.size() ? memory_.of(peers_[at]) : PilotMemory::Kept{};
-        join_seat(w, s, !out, kept.out, kept.sos_used);
+        join_seat(w, n.seat, !n.out_early, kept.out, kept.sos_used);
+        if (n.aim) {
+            w.seats[at].aim = *n.aim;
+        }
         return true;
     });
     // Bots due back (#361 step 3C), once their seat's last pilot's plane is down: as its own

@@ -616,12 +616,58 @@ TEST_CASE("A player back before their old plane is down waits for it, then flies
     play(h, again, {}, [&] { return again.link.playing(); });
     REQUIRE(again.link.playing());
     CHECK(again.link.seat() == 1);
+    // Their game says their Aiming Tolerance once, as it starts: kept until the seat is theirs, and
+    // not the falling plane's (#440).
+    again.link.request(aim_request(HeightRule::Strict));
+    int ticks = 0;
+    play(h, again, {}, [&] { return ++ticks > 30; });
+    REQUIRE(h.w.seats[1].leaving);
+    CHECK(h.w.seats[1].aim == HeightRule::Forgiving);
     // Once the old plane is down, the seat is theirs: they take off (before wave 1, at once).
     play(
         h, again, {},
         [&] { return !h.w.seats[1].leaving && h.w.seats[1].state == SeatState::Flying; }, 60.0);
     CHECK(h.w.seats[1].state == SeatState::Flying);
     CHECK_FALSE(h.w.seats[1].leaving);
+    CHECK(h.w.seats[1].aim == HeightRule::Strict);
+    // Theirs now: a change goes straight in.
+    again.link.request(aim_request(HeightRule::AutoAim));
+    play(h, again, {}, [&] { return h.w.seats[1].aim == HeightRule::AutoAim; });
+    CHECK(h.w.seats[1].aim == HeightRule::AutoAim);
+}
+
+TEST_CASE("What a pilot asked for while waiting for their seat goes with them (#440)") {
+    Net net;
+    HostGame h(2);
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    play(h, p, {}, [&] { return p.link.playing() && h.w.seats[1].state == SeatState::Flying; });
+    p.link.leave();
+    int ticks = 0;
+    play(h, p, {}, [&] { return h.w.seats[1].leaving; });
+    REQUIRE(h.w.seats[1].leaving);
+    // The next one asks for Tight and gives up before the plane is down...
+    PlayerGame second;
+    REQUIRE(second.link.join(Address{"127.0.0.1", h.link.port()}, player("FINCH", 5), "0.1.1", "",
+                             20000));
+    play(h, second, {}, [&] { return second.link.playing(); });
+    REQUIRE(second.link.playing());
+    second.link.request(aim_request(HeightRule::Strict));
+    play(h, second, {}, [&] { return ++ticks > 30; });
+    second.link.leave();
+    play(h, second, {}, [&] { return h.link.names()[1].empty(); });
+    REQUIRE(h.link.names()[1].empty());
+    REQUIRE(h.w.seats[1].leaving);
+    // ...so the one after has the default until their own game says.
+    PlayerGame third;
+    REQUIRE(third.link.join(Address{"127.0.0.1", h.link.port()}, player("ROBIN", 6), "0.1.1", "",
+                            20000));
+    play(
+        h, third, {},
+        [&] { return !h.w.seats[1].leaving && h.w.seats[1].state == SeatState::Flying; }, 60.0);
+    CHECK(h.w.seats[1].state == SeatState::Flying);
+    CHECK(h.w.seats[1].aim == HeightRule::Forgiving);
 }
 
 TEST_CASE("A late joiner waits in the Hangar, and the save and plane go between the games") {

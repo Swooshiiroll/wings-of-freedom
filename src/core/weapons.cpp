@@ -196,6 +196,10 @@ void burst(World& w, const Rules& rules, float gx, float gy, int owner, const Bl
 
 } // namespace
 
+HeightRule your_height_rule(const World& w, HeightRule yours) noexcept {
+    return seated(w) ? forced_player_rule(w.match.rules).value_or(yours) : yours;
+}
+
 const char* height_rule_name(HeightRule r) noexcept {
     switch (r) {
     case HeightRule::Forgiving:
