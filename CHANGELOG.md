@@ -7,6 +7,17 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [0.1.1-3] - 2026-12-22
 
+- **The battle keeps real time while someone is in the Hangar** (#424; owner, 2026-12-21: "The
+  multiplayer games lag when the host goes into the hangar (treat it like if anyone goes into
+  the hangar)").
+  - **The bug:** in a network battle, the front-screens branch (the Hangar at base, a late
+    joiner's, PAINT and fitting) counted the battle's ticks from `last` to `bg_now`, but reset
+    `last` after `present()`. So each frame's drawing and present wait never reached the clock,
+    and the battle ran slow: on the host, for everyone.
+  - **The fix:** the clock now runs on from `bg_now`, as in flight. Screens with no battle under
+    them still reset it after present.
+  - **Measured hidden** (temporary test code, not committed): 600 ticks in the host's Hangar took
+    16.9 s before the fix and 10.00 s after.
 - **Teamkill Penalty None costs the victim nothing** (#423; owner, 2026-12-21, "the killed party
   still loses their points when they shouldnt"). Under the game rules' Penalty None, a player
   shot down by a teammate or a bot used to lose their unbanked points as in any crash, as the
