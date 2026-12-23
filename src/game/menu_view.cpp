@@ -287,8 +287,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         return ""; // the summary above says it all
     }
     if (m.capturing) {
-        return std::string("Press a key for ") + action_name(static_cast<Action>(m.row)) +
-               " (Esc: cancel)";
+        return "Press a key or mouse button (Esc: cancel)"; // its row is lit (#445)
     }
     if (m.page == MenuPage::Options) {
         return nav("Enter: open   Esc: back");
@@ -597,6 +596,9 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
 std::string key_label(int scancode) {
     if (scancode == kNoKey) {
         return "-";
+    }
+    if (const std::string button = mouse_name(scancode); !button.empty()) {
+        return button; // a mouse button (#445)
     }
     const auto code = static_cast<SDL_Scancode>(scancode);
     std::string name = SDL_GetKeyName(SDL_GetKeyFromScancode(code, SDL_KMOD_NONE, false));

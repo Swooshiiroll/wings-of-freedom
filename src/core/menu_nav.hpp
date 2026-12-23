@@ -54,8 +54,9 @@ struct PadNav {
 // Your pad's buttons between the menus and flight (design/controller.md, In flight, other
 // details): a button held, or pressed, as a menu closes is no flight input until it's let go, so
 // resuming with B doesn't jump to the next target and Fly with A doesn't switch the heavy weapon.
+// The mouse's buttons have one too (#445), so a click on Resume doesn't fire.
 struct PadGate {
-    std::uint32_t blocked = 0; // one bit a PadButton
+    std::uint32_t blocked = 0; // one bit a PadButton, or a mouse button (SDL_BUTTON_MASK)
     bool was_busy = true;      // a menu showed last frame (the game starts on the title)
 
     // Each frame, before anything reads the pad: what's been let go counts again.

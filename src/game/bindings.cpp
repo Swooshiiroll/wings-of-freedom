@@ -1,11 +1,16 @@
 #include "game/bindings.hpp"
 
+#include <SDL3/SDL_mouse.h>
+
 #include <cstddef>
 
 namespace wof::game {
 
 // core/settings.hpp keeps scancodes as numbers; they must be SDL's.
 static_assert(SDL_SCANCODE_ESCAPE == kScanEscape && SDL_SCANCODE_DELETE == kScanDelete);
+static_assert(SDL_SCANCODE_COUNT == kScancodes); // the mouse buttons' codes start there (#445)
+static_assert(SDL_BUTTON_LEFT == 1 && SDL_BUTTON_MIDDLE == 2 && SDL_BUTTON_RIGHT == 3 &&
+              SDL_BUTTON_X1 == 4 && SDL_BUTTON_X2 == kMouseButtons);
 static_assert(SDL_SCANCODE_F1 == kScanF1 && SDL_SCANCODE_F12 == kScanF12);
 static_assert(SDL_SCANCODE_LEFT == 80 && SDL_SCANCODE_RIGHT == 79 && SDL_SCANCODE_UP == 82 &&
               SDL_SCANCODE_DOWN == 81 && SDL_SCANCODE_Z == 29 && SDL_SCANCODE_X == 27 &&
@@ -28,10 +33,9 @@ namespace {
 
 } // namespace
 
-bool is_key(const KeyBindings& b, Action action, SDL_Scancode key) noexcept {
+bool is_key(const KeyBindings& b, Action action, int key) noexcept {
     const KeyPair& k = b[static_cast<std::size_t>(action)];
-    const int code = static_cast<int>(key);
-    return code != kNoKey && (k.main == code || k.alt == code);
+    return key != kNoKey && (k.main == key || k.alt == key);
 }
 
 InputCommand read_command(const Settings& s, const bool* keys, bool switch_pressed,

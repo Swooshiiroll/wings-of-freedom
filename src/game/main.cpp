@@ -4979,6 +4979,11 @@ int main(int argc, char** argv) {
         game::Gamepads pads;
         std::uint32_t pad_prev = 0;
         PadGate pad_gate;
+        // The mouse's buttons as keys (#445): the gate between the menus and flight, the ones
+        // pressed in flight this frame, and whether the pointer is kept in the window.
+        PadGate mouse_gate;
+        std::uint32_t mouse_new = 0;
+        bool pointer_kept = false;
         // Menus by pad, and the game's own repeat for a direction key held (#320): both reach
         // the screens as key presses from kGameKeys, through the same handlers as real keys.
         PadNav pad_menu;
@@ -6318,7 +6323,9 @@ int main(int argc, char** argv) {
                     menu.pad_last = opts.pad_model.has_value(); // before this press acts (#358)
                 }
                 if (e.type == SDL_EVENT_MOUSE_MOTION) {
-                    SDL_ShowCursor();
+                    if (!pointer_kept) { // flying with the mouse's buttons, it stays hidden (#445)
+                        SDL_ShowCursor();
+                    }
                 } else if (e.type == SDL_EVENT_KEY_DOWN && e.key.which != kGameKeys) {
                     SDL_HideCursor();
                 }
@@ -6398,6 +6405,10 @@ int main(int argc, char** argv) {
                     const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
                     const MenuHit hit = menu_hit(menu, screen.fit.w, screen.fit.h, at.x, at.y);
                     menu_hover(menu, hit.row, hit.slot);
+                } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && menu.capturing &&
+                           menu.page == MenuPage::Controls) {
+                    // A key's slot waiting takes any mouse button, wherever it's clicked (#445).
+                    apply_menu(menu_key(menu, mouse_code(e.button.button), settings));
                 } else if (in_menu && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                            e.button.button == SDL_BUTTON_LEFT) {
                     const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
@@ -6412,6 +6423,9 @@ int main(int argc, char** argv) {
                                       game::menu_value_tight(menu, settings, hit.row));
                         apply_menu(menu_click(menu, hit.row, hit.slot, settings, dir));
                     }
+                } else if (!in_menu && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                           mouse_code(e.button.button) != kNoKey) {
+                    mouse_new |= SDL_BUTTON_MASK(e.button.button); // acts below, with the pad's
                 } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                     if (e.key.key == SDLK_F1) {
                         overlay = !overlay;
@@ -6504,13 +6518,14 @@ int main(int argc, char** argv) {
                     } else {
                         for (std::size_t i = 0; i < kActions; ++i) {
                             const auto a = static_cast<Action>(i);
-                            if (game::is_key(settings.keys, a, e.key.scancode)) {
+                            if (game::is_key(settings.keys, a, static_cast<int>(e.key.scancode))) {
                                 press(a);
                             }
                         }
                     }
                 }
             };
+            mouse_new = 0;
             SDL_Event e;
             while (SDL_PollEvent(&e)) {
                 on_event(e);
@@ -6731,6 +6746,21 @@ int main(int argc, char** argv) {
             // A pad button that closed a menu this frame, or is held as it closes, waits to be
             // let go before it flies.
             pad_gate.settle(busy(), pad_now.buttons, pad_new);
+            // And a mouse button (#445): the click that chose Resume doesn't fire.
+            const std::uint32_t mouse_now = SDL_GetMouseState(nullptr, nullptr);
+            mouse_gate.begin(mouse_now);
+            mouse_gate.settle(busy(), mouse_now, mouse_new);
+            // While you fly with a mouse button bound, the pointer stays in the window, hidden: a
+            // click outside it would go to another window, and pause.
+            if (const bool keep =
+                    !tool_mode && !busy() && !battle_over() && mouse_bound(settings.keys);
+                keep != pointer_kept) {
+                pointer_kept = keep;
+                SDL_SetWindowMouseGrab(window, keep);
+                if (keep) {
+                    SDL_HideCursor();
+                }
+            }
             if (busy()) {
                 holds = Holds{};
                 tapped = {};
@@ -6741,6 +6771,12 @@ int main(int argc, char** argv) {
                     if (button && pad_started.down(*button) &&
                         pad_gate.flight(1u << static_cast<unsigned>(*button)) != 0u) {
                         press(a);
+                    }
+                    for (int b = 1; b <= kMouseButtons; ++b) {
+                        if ((mouse_gate.flight(mouse_new) & SDL_BUTTON_MASK(b)) != 0u &&
+                            game::is_key(settings.keys, a, mouse_code(b))) {
+                            press(a);
+                        }
                     }
                 }
             }
@@ -7309,11 +7345,16 @@ int main(int argc, char** argv) {
             last = now;
             // The keys held, less the one that closed the menu until it's let go (so choosing
             // Resume with Space doesn't drop a bomb).
-            std::array<bool, SDL_SCANCODE_COUNT> keys{};
+            std::array<bool, kKeyCodes> keys{};
             int key_count = 0;
             const bool* state = SDL_GetKeyboardState(&key_count);
-            std::copy(state, state + std::min(key_count, static_cast<int>(keys.size())),
-                      keys.begin());
+            std::copy(state, state + std::min(key_count, kScancodes), keys.begin());
+            // The mouse's buttons after them (#445), less one still held from a menu.
+            const std::uint32_t mouse_held = mouse_gate.flight(SDL_GetMouseState(nullptr, nullptr));
+            for (int b = 1; b <= kMouseButtons; ++b) {
+                keys[static_cast<std::size_t>(mouse_code(b))] =
+                    (mouse_held & SDL_BUTTON_MASK(b)) != 0u;
+            }
             if (closed_by > 0 && closed_by < static_cast<int>(keys.size())) {
                 if (keys[static_cast<std::size_t>(closed_by)]) {
                     keys[static_cast<std::size_t>(closed_by)] = false;

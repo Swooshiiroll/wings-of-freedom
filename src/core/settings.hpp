@@ -51,7 +51,18 @@ inline constexpr int kScanDelete = 76;
 inline constexpr int kScanF1 = 58;
 inline constexpr int kScanF12 = 69;
 
-// An action's keys: a main one and a second one, either may be none.
+// Mouse buttons bind as keys do (#445, owner 2026-12-22). Their codes follow SDL's scancodes, in
+// SDL's order: left, middle, right and the two side buttons.
+inline constexpr int kScancodes = 512; // SDL_SCANCODE_COUNT: every key's code is below it
+inline constexpr int kMouseButtons = 5;
+inline constexpr int kKeyCodes = kScancodes + kMouseButtons; // keys and mouse buttons
+// The code of SDL's mouse button `button` (1 left ... 5), kNoKey for any other.
+[[nodiscard]] constexpr int mouse_code(int button) noexcept {
+    return button >= 1 && button <= kMouseButtons ? kScancodes + button - 1 : kNoKey;
+}
+[[nodiscard]] const char* mouse_name(int code) noexcept; // "LMB"; "" for a key
+
+// An action's keys: a main one and a second one, either may be none, or a mouse button.
 struct KeyPair {
     int main = kNoKey;
     int alt = kNoKey;
@@ -71,10 +82,13 @@ inline constexpr int kKeySlots = 2;
 // Esc and F1-F12 belong to the menus and developer tools.
 [[nodiscard]] bool reserved_key(int key) noexcept;
 
-// Puts `key` in the action's slot (0 main, 1 second), taking it from wherever else it was. False
-// (and nothing changes) for a reserved key or none.
+// Puts `key` (or a mouse button's code) in the action's slot (0 main, 1 second), taking it from
+// wherever else it was. False (and nothing changes) for a reserved key or none.
 bool bind_key(KeyBindings& keys, Action a, int slot, int key) noexcept;
 void clear_key(KeyBindings& keys, Action a, int slot) noexcept;
+// Whether a mouse button is bound to anything: while you fly, the pointer then stays inside the
+// window (#445).
+[[nodiscard]] bool mouse_bound(const KeyBindings& keys) noexcept;
 
 [[nodiscard]] const char*
 auto_level_name(AutoLevel level) noexcept; // "on", "assisted", "assist_glide", "off" (and
