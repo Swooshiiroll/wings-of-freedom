@@ -738,14 +738,14 @@ Hits use the game's calibre (the projectile), not the gun type.
 
 **Each level is a share of your guns' loudness** in the Sound Mode (`own_guns` in ARCADE,
 `sim_own_guns` in SIMULATION from your cockpit), as others' guns' is (step C): this spec set them
-against your guns at 1.0, and decided 39 and 40 have turned those down since. The owner picks the
-levels by ear, from mixes, as decided 44 was.
+against your guns at 1.0, and decided 39 and 40 have turned those down since. The owner picked the
+first two by ear, from mixes, as decided 44 was (decided 48 and 49); the third is still a start.
 
-| Hit | Level (start) | Heard |
+| Hit | Level | Heard |
 |---|---|---|
-| **On your plane** | `sound.hits_on_you` 1.0: the loudest | In your cockpit. Panned to the side of the part hit: left wing left, right wing right, the rest centred. Never muffled: it's your own plane. In SIMULATION it adds the airframe's thud. |
-| **Yours on others** | `sound.your_hits` 0.7 (−3 dB): clear, a bit under | At that set level, whatever the distance. Panned by the target's place on screen. No Doppler, never muffled, in both modes: a cue. |
-| **Others on others** | `sound.other_hits` 0.7, then by distance | The outside rule: falloff, pan, Doppler, the air's dulling (decided 17, as their guns' is), and the canopy muffle in SIMULATION from your cockpit. |
+| **On your plane** | `sound.hits_on_you` 1.4 (decided 48): the loudest | In your cockpit. Panned to the side of the part hit: left wing left, right wing right, the rest centred. Never muffled: it's your own plane. In SIMULATION it adds the airframe's thud. |
+| **Yours on others** | `sound.your_hits` 1.0 (decided 49; −3 dB under hits on you): clear, a bit under | At that set level, whatever the distance. Panned by the target's place on screen. No Doppler, never muffled, in both modes: a cue. |
+| **Others on others** | `sound.other_hits` 0.7 (start), then by distance | The outside rule: falloff, pan, Doppler, the air's dulling (decided 17, as their guns' is), and the canopy muffle in SIMULATION from your cockpit. |
 
 - **"Yours" is any round whose owner is your plane:** your fixed guns and your own gunner. A
   teammate's hits are others'.
@@ -1359,11 +1359,8 @@ what to listen for.
 
 **Step D's** (2026-12-23), waiting on the owner:
 
-1. **How loud hits on you are** (`sound.hits_on_you`): of four mixes in each mode, A 0.5, B 1, C 1.4,
-   D 2. **Recommended: C.** At B a rifle hit hardly stands out of your engine; D reaches full scale in
-   SIMULATION.
-2. **How loud your hits on others are** (`sound.your_hits`): A 0.35, B 0.7, C 1, D 1.4.
-   **Recommended: C with C above** (3 dB under hits on you, decided 6), else B.
+1. **How loud hits on you are.** Answered: decided 48.
+2. **How loud your hits on others are.** Answered: decided 49.
 3. **The CPU budget** in the case nobody should meet, 3.5% against 3%. **Recommended: accept it.**
 
 **Step C's** (2026-12-22; 2 and 3 are still the owner's to answer):
@@ -1548,6 +1545,8 @@ step 0.
 | # | Question | The owner's answer | In this spec |
 |---|---|---|---|
 | 47 | How the hits sound (step D's first WAVs) | "The sounds feel a little too cartoonish". Of four versions (A as built; B dry and real; C, B with more thump, cannon hits led by the explosion; D, B dulled), "Yeah, B". Its armour is a short tack with a trace of ring, in place of decided 4's ping. | What a hit sounds like. |
+| 48 | How loud hits on you are, as a share of your guns' loudness | "C" of four mixes in each mode (0.5, 1, 1.4, 2): 1.4, in both. A rifle hit's loudest moment is then about 6 dB over your engine in ARCADE and 3 in SIMULATION. | Levels. |
+| 49 | How loud your hits on others are | "C" of four (0.35, 0.7, 1, 1.4): 1, in both modes, 3 dB under hits on you (decided 6). | Levels. |
 
 ## Still unconfirmed
 
