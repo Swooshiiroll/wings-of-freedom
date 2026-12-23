@@ -90,7 +90,7 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 62\n") != std::string::npos);
+    CHECK(text.find("format = 63\n") != std::string::npos);
     CHECK(text.find("calibre.rifle.damage = 3.5\n") != std::string::npos); // (#429)
     CHECK(text.find("price.priced_rifle_damage = 1\n") != std::string::npos);
     // Format 59 (#419): how fast engines turn, for the tachometer and the engines' sound.
@@ -131,12 +131,16 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("sound.music_voices = 8\n") != std::string::npos);
     CHECK(text.find("bots.sos_retry_s = 60\n") != std::string::npos);        // (#361 step 3B)
     CHECK(text.find("look.height_aid_full_u = 100\n") != std::string::npos); // (#394)
-    // The bots' fighting (#375): by skill, and their targets.
-    CHECK(text.find("bots.rookie_maneuver_deg = 60\n") != std::string::npos);
-    CHECK(text.find("bots.ace_maneuver_deg = 10\n") != std::string::npos);
-    CHECK(text.find("bots.seasoned_speed_margin = 1.2\n") != std::string::npos);
-    CHECK(text.find("bots.veteran_regain_pitch_deg = 4\n") != std::string::npos);
-    CHECK(text.find("bots.ace_notice_s = 0.3\n") != std::string::npos);
+    // The skill ladder (#432), and the bots' levels and targets (#375).
+    CHECK(text.find("skill.aim_deg_1 = 11\n") != std::string::npos);
+    CHECK(text.find("skill.judge_10 = 1\n") != std::string::npos);
+    CHECK(text.find("skill.maneuver_deg_1 = 60\n") != std::string::npos);
+    CHECK(text.find("skill.speed_margin_4 = 1.2\n") != std::string::npos);
+    CHECK(text.find("skill.regain_deg_7 = 4\n") != std::string::npos);
+    CHECK(text.find("skill.notice_s_10 = 0.3\n") != std::string::npos);
+    CHECK(text.find("bots.rookie_level = 1\n") != std::string::npos);
+    CHECK(text.find("bots.ace_level = 10\n") != std::string::npos);
+    CHECK(text.find("bots.rookie_wave") == std::string::npos); // gone
     CHECK(text.find("bots.attack_u = 300\n") != std::string::npos);
     CHECK(text.find("bots.drop_u = 2500\n") != std::string::npos);
     CHECK(text.find("bots.wing_drop_share = 1.5\n") != std::string::npos);
@@ -146,7 +150,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("bots.shot_deg = 30\n") != std::string::npos);
     CHECK(text.find("bots.tail_deg = 60\n") != std::string::npos);
     // The bots' skills and "low" (#361 step 3).
-    CHECK(text.find("bots.seasoned_wave = 4\n") != std::string::npos);
+    CHECK(text.find("bots.seasoned_level = 4\n") != std::string::npos);
     CHECK(text.find("bots.low_fuel = 0.25\n") != std::string::npos);
     // Multiplayer (#338): its numbers. The game rules (#361) set the time at base, the respawn,
     // the SOS vote, the runway's cooldown and the chain's window: those keys are gone.

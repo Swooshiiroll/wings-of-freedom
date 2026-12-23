@@ -55,7 +55,7 @@ std::int8_t ai_parts::to_axis(float v) noexcept {
 namespace {
 
 [[nodiscard]] std::int8_t turn_toward(float have, float want) noexcept {
-    return to_axis(wrap180(want - have) / 8.0f);
+    return to_axis(wrap180(want - have) / kFullTurnDeg);
 }
 
 // Moves the nose to `want` degrees and holds it there (letting go would ease it to level).
@@ -73,6 +73,12 @@ namespace {
 }
 
 } // namespace
+
+void ai_parts::new_target(Pilot& p) noexcept {
+    p.look_s = 0.0f;
+    p.seen_body = -1;
+    p.dry_s = 0.0f;
+}
 
 float ai_parts::climb_pitch(float dz) noexcept {
     return std::clamp(dz * 0.8f, -30.0f, 30.0f);
@@ -1289,7 +1295,7 @@ InputCommand bot_command(Pilot& p, const BotOrder& o, const World& world, const 
         return ai_command(p, world, rules, rng);
     case BotDo::Hunt:
         if (p.duty != Duty::Hunt || p.target != o.body) {
-            p.look_s = 0.0f; // a new target: a look at it now
+            new_target(p);
         }
         p.duty = Duty::Hunt;
         p.target = o.body;

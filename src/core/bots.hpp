@@ -31,13 +31,8 @@ struct BotSetup {
 
 // tuning.txt `bots.*`, all (start) values (design/bots_and_rules.md, Skill and In the battle).
 struct BotParams {
-    // The waves whose enemies Rookie, Seasoned and Veteran fly as (core/ai.hpp skill_of).
-    float rookie_wave = 1.0f;
-    float seasoned_wave = 4.0f;
-    float veteran_wave = 7.0f;
-    // Ace, a step past any enemy (owner): its aim error each way, and between looks.
-    float ace_aim_deg = 1.0f;
-    float ace_reaction_s = 0.1f;
+    // Each skill's level on the ladder (#432, core/skill.hpp): Rookie, Seasoned, Veteran, Ace.
+    std::array<float, kBotSkills> level{1.0f, 4.0f, 7.0f, 10.0f};
     // "Low" (owner): fuel under this share of a full tank, or hit points under this share (or
     // every gun and cannon empty): it goes home to land.
     float low_fuel = 0.25f;
@@ -56,16 +51,6 @@ struct BotParams {
     // long (owner, 2026-12-16).
     float sos_retry_s = 60.0f;
 
-    // How it flies a fight, by skill (#375; design/bots_and_rules.md, Skill), each indexed by
-    // BotSkill (Rookie, Seasoned, Veteran, Ace), its tuning keys `bots.<level>_*`:
-    // - it holds Maneuver while the turn it wants is past this (degrees);
-    std::array<float, kBotSkills> maneuver_deg{60.0f, 30.0f, 20.0f, 10.0f};
-    // - and lets go of it below this times its stall speed in a full Maneuver turn;
-    std::array<float, kBotSkills> speed_margin{1.05f, 1.2f, 1.3f, 1.4f};
-    // - so slow, it holds its nose at least this far down to win speed back (degrees);
-    std::array<float, kBotSkills> regain_pitch_deg{0.0f, 0.0f, 4.0f, 6.0f};
-    // - and it notices an enemy on its tail after this long (s).
-    std::array<float, kBotSkills> notice_s{2.0f, 1.0f, 0.6f, 0.3f};
     // An enemy is attacking a plane within this of it (u), its nose within this of it (degrees).
     // (The spec's start was 500 u; at that range an enemy behind is still out of its guns' reach,
     // and quick-noticing bots broke and switched targets at every enemy turning their way.)

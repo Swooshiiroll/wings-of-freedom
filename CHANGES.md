@@ -6,6 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- Bot skills now make a real difference: an Ace shoots down about three times as many enemies as a Rookie. Rookies miss a lot, turn wide and pick their fights badly; Aces rarely miss and stay on a tail. Veterans and Aces also no longer circle an enemy endlessly without getting a shot. A Seasoned bot is about an average player.
 - Japan joins the war: twelve fighters to fly, from the A2N3 biplane to the Zero, the Hayate and the Shiden Kai, each with its own upgrades, its real engine's and guns' sounds, and two paint looks to unlock. Most are built lighter than their rivals, so they break sooner. Flying for the US or the UK, you now meet Germany or Japan; choose which in a new save's Rules.
 - Sound is on its way: Options > Audio now opens, with Master, Effects and Music volumes, Mute, and Quiet in Background (silent while you're in another window). Test builds also have a Sound Board there to try the first test sounds; the game's own sounds come next.
 - Engines: every plane now sounds like its real engine, synthesized (24 engine types, from the Kestrel to the jet). Yours hums steadily under the fight and follows your throttle; other planes sweep past by distance with Doppler, and twins and bombers throb. An engine upgrade that swaps the engine changes the sound.
