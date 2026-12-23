@@ -20,6 +20,15 @@ them under its version (see CLAUDE.md, "Releasing").
   - **Gone with them:** `cycle_aim`, `cycle_auto_targeting`, `toggle_targeting_aid`, the AIMING
     TOLERANCE: X (GAME RULE) notice and the message strip's red notices, which nothing else used.
     `kNetProtocol` stays: no message changed.
+- **Rejoining keeps your Aiming Tolerance** (#440). In multiplayer under Player Aiming Tolerance
+  User, a pilot back before their old plane was down had their rounds judged as Loose for the rest
+  of the battle: their game says its Aiming Tolerance once, and the host put it on the falling
+  plane's seat, which then started afresh. The host now keeps it, as it did an early DONE in the
+  Hangar, until the seat is theirs (`net/game_link`, `HostLink::Waiting`).
+- **The gauge and the level bars go by the game's rule** (#441). Under Player Aiming Tolerance None,
+  Loose or Tight, the targeting gauge's green rim and the red level bars still went by your own
+  Aiming Tolerance, though the host judged your rounds by the game's. Both now use the rule in force
+  (`core/weapons`, `your_height_rule`). `kNetProtocol` stays for both: no message changed.
 
 ## [0.1.1-2] - 2026-12-20
 
