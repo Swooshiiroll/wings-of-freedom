@@ -1103,14 +1103,18 @@ The spec:
 | Blasts, crashes, flak bursts and heavy flak guns, your own crash (kept) among them; falling bombs (#409) | 12 + 6 |
 | Light flak guns (#409) | 4 |
 | Gliding (#410): the wind and your propeller, once your engine has given back its voice | 1, or 2 as it dies |
-| **Total** | **about 52** |
+| Other planes' engines dying at that moment, on top of the 8 (#410) | 1 each, 7 at the very most |
+| **Total** | **about 53, and 1 more for each engine dying** |
 
 - **It's past the 48** (Q11, decided 20) in the very busiest fight. Without near misses and the
   click, which aren't built yet, it's 49, and 50 as you glide (51 for the few seconds your engine
-  takes to die). Crashes and flak's bursts share the blasts' 12 (design/sound_blasts.md, The mix);
-  the light flak guns are 4 more. Falling planes' winds take the places the 8 engines leave, so they
-  add none. The cues and the rest of the wind (#410) will add about 3 *est.*: some 55 with
-  everything.
+  takes to die). **Each other plane's engine dying just then is one more:** the ninth nearest takes
+  its place among the 8 at once, and it's heard on top for 2.1 s shot out, 1.7 s burnt out or 3.9 s
+  out of fuel. With two of them it's 52 as you glide; with all 16 planes heard, 58. Crashes and
+  flak's bursts share the blasts' 12 (design/sound_blasts.md, The mix); the light flak guns are 4
+  more. Falling planes' winds take the places the 8 engines leave, so they add none. The cues and
+  the rest of the wind (#410) will add about 3 *est.*: some 55 with everything, and 1 more for each
+  engine dying.
 - **What a higher cap would cost** (measured with every built voice above playing, this machine):
   5.8% of a core at 48, and 6.1% at 56 with six more voices; 7.3% and 7.8% with every other plane a
   twin. The cost is the sounds that play, not the cap: 64 costs what 56 does. It stays 48 until the

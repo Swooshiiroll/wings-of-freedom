@@ -304,7 +304,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         case kAudioExplosions:
             return "Bombs, crashes and flak";
         case kAudioWindCues:
-            return "The wind, when an engine is dead";
+            return "The wind, when a plane has no engine";
         case kAudioMusic:
             return "The music: coming after the effects";
         case kAudioMode:

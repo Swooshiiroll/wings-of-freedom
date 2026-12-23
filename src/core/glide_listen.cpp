@@ -77,7 +77,7 @@ void GlideListen::stop_all(std::vector<GlideAction>& out) {
     }
 }
 
-void GlideListen::put(int slot, int body, const VoiceParams& heard, std::uint32_t tick, int& room,
+void GlideListen::put(int slot, int body, const VoiceParams& heard, int& room,
                       std::vector<GlideAction>& out) {
     Voice& v = voices_[static_cast<std::size_t>(slot)];
     if (v.on && v.body != body) {
@@ -87,8 +87,14 @@ void GlideListen::put(int slot, int body, const VoiceParams& heard, std::uint32_
     a.slot = slot;
     a.params = heard;
     if (!v.on || v.cut) {
-        if (v.cut && (room <= 0 || (tick >= v.at && tick - v.at < kBackAgainTicks))) {
-            return; // dropped: not till there's room
+        if (v.cut) {
+            // Dropped: not till there's room, nor before the engines are back.
+            if (room <= 0 || waits_ || (tick_ >= v.at && tick_ - v.at < kBackAgainTicks) ||
+                (came_back_ && back_at_ == tick_)) {
+                return;
+            }
+            came_back_ = true;
+            back_at_ = tick_;
         }
         a.prop = slot == kGlideProp;
         a.seed = static_cast<std::uint32_t>(body * 16 + slot + 1);
@@ -107,8 +113,9 @@ void GlideListen::put(int slot, int body, const VoiceParams& heard, std::uint32_
 
 void GlideListen::plan(std::span<const Body> bodies, const Rules& rules, const Listener& listener,
                        const SoundParams& p, std::uint32_t tick, bool wind, bool prop, int falls,
-                       int room, std::vector<GlideAction>& out) {
+                       int room, bool engines_waiting, std::vector<GlideAction>& out) {
     tick_ = tick;
+    waits_ = engines_waiting;
     const Ear ear = ear_of(bodies, listener, p);
     if (ear.from == HearFrom::Nowhere) {
         stop_all(out);
@@ -123,7 +130,7 @@ void GlideListen::plan(std::span<const Body> bodies, const Rules& rules, const L
         VoiceParams v = wind_heard(eye.speed_u_s, per_mph, p);
         v.gain *= ear.outside.gain * bed;
         v.muffle_hz = ear.outside.hz;
-        put(kGlideWind, listener.eye, v, tick, room, out);
+        put(kGlideWind, listener.eye, v, room, out);
     } else {
         stop(kGlideWind, out);
     }
@@ -132,7 +139,7 @@ void GlideListen::plan(std::span<const Body> bodies, const Rules& rules, const L
         VoiceParams v = prop_heard(eye.speed_u_s, engine.blades, per_mph, p);
         v.gain *= ear.outside.gain * bed;
         v.muffle_hz = ear.outside.hz;
-        put(kGlideProp, listener.eye, v, tick, room, out);
+        put(kGlideProp, listener.eye, v, room, out);
     } else {
         stop(kGlideProp, out);
     }
@@ -181,7 +188,7 @@ void GlideListen::plan(std::span<const Body> bodies, const Rules& rules, const L
         v.muffle_hz = through.hz;
         v.pan = sound_pan(listener.xf.at(b.x, b.y, b.z).x, listener.view_w, p);
         v.pitch *= doppler_ratio(ear.at, from, p);
-        put(static_cast<int>(at - voices_.begin()), body, v, tick, room, out);
+        put(static_cast<int>(at - voices_.begin()), body, v, room, out);
     }
 }
 

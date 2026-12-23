@@ -172,6 +172,9 @@ inline constexpr std::int32_t kEndTailMs = 900;
 // News of an engine's end later than this (0.5 s of the plane's own clock since it was last seen
 // running) isn't played: it's over by then, or another battle.
 inline constexpr std::uint32_t kEndLateTicks = 30;
+// An engine that comes back while it dies goes on dying till it has run this long (0.25 s): in a
+// joined game a host's correction can bring yours back for a few ticks as its fuel runs out.
+inline constexpr std::uint32_t kBackToLifeTicks = 15;
 
 // A stopped engine's revs (core/engine_revs.hpp) below this share of its rated rpm have spun down:
 // its voice is let go.
@@ -333,12 +336,13 @@ class EngineListen {
             float throttle = 0.0f;
             float health = 0.0f;
             bool starved = false; // yours, its last fuel heard
+            bool back = false;    // running again as it dies, since `back_at`
+            std::uint32_t back_at = 0;
         };
         std::array<Life, 2> life{};
         std::uint32_t seen = 0; // when, by its plane's clock
         bool racing = false;    // its plane was going down with a good engine
         bool struck = false;    // it was down before its engine was done dying: it stops there
-        bool hurt = false;      // an engine of it has had a fault
         bool keep = false;      // started kept: your own engine (EngineAction::keep)
         bool cut = false;       // its voice is gone (dropped): silent, waiting for room
         bool back = false;      // it has come back from that, last at `back_at` (your own clock)

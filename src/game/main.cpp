@@ -7787,7 +7787,8 @@ int main(int argc, char** argv) {
             // propeller at the Engines'.
             glide_sounds.update(sound_out, drawn, tuning.rules, listener, tuning.sound,
                                 settings.sound_mode, own_tick, settings.engines_volume,
-                                settings.wind_cues_volume, engine_sounds.others());
+                                settings.wind_cues_volume, engine_sounds.others(),
+                                engine_sounds.waiting());
             // Your guns (#408): your plane's rounds each tick, from the world as it stands (each
             // GunState::fired difference), heard from your cockpit; every other firing plane's by
             // where the view draws it; none at a Guns volume of 0. In a joined game your gunner's

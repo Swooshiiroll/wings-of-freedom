@@ -183,11 +183,12 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.flak_near_u` | 900 | ... fading to nothing this far off (u; about 2,000 ft across, 2,250 ft of height), so only low and near (0 to 6000) |
     | `sound.flak_guns` | 1 | Light flak guns' fire, as a share of your own guns' loudness, as `other_guns` is (0 to 2) |
     | `sound.flak_voices` | 4 | Light flak guns heard at once, the nearest firing (0 to 8) |
-    | `sound.engine_miss` | 0.25 | The share of its firings an all but dead engine misses; fewer the healthier it is, none over two thirds of its health (format 70, #410, as the next eight: Hurt engines and gliding; 0 to 0.9) |
+    | `sound.engine_miss` | 0.25 | The share of its firings an all but dead engine misses; fewer the healthier it is, none over two thirds of its health (format 70, #410, as the next nine: Hurt engines and gliding; 0 to 0.9) |
     | `sound.engine_knock` | 1 | How loud a badly hurt engine's metal knock is: 1 as made (0 to 2) |
     | `sound.shot_out_s` | 1.2 | How long an engine shot out takes to grind to its stop, s (0.2 to 10) |
     | `sound.burnt_out_s` | 0.8 | How long one burnt out takes to seize, s (0.2 to 10) |
     | `sound.sputter_s` | 3 | How long the last of your fuel coughs, and how long a ruptured tank or another plane's dry one sputters, s (0.2 to 10) |
+    | `sound.backfire` | 1 | How much an engine backfires on its last fuel and as it coughs: more of them and harder, 3 dB for each doubling; 0 never (0 to 3) |
     | `sound.howl_over` | 0.25 | How far over its rated revs a falling plane's good engine races at its dive limit, a share (0 to 0.5) |
     | `sound.glide_prop` | 1 | How loud your propeller is, turning in the wind with no fuel (0 to 3) |
     | `sound.glide_prop_rpm` | 130 | ... and how fast it turns at 200 mph, rpm; it follows the airspeed (10 to 1000) |
@@ -217,9 +218,9 @@ fits, and never changes them.
     where the bed was (#410). Going down (`design/flight.md`, Going down: a wing, the tail or the pilot
     lost, its power cut with it) is the camera's.
   - **The camera,** at any other time: there's no bed, and every plane flying with its engine
-    running, or racing as it goes down (#410), is heard as another plane, the one the view follows too. The camera rides with the
-    plane the view follows, at its place and its speed through the air (a wreck or a landed plane
-    is still). So that plane is heard at full loudness (gain 1, not `sound.own_engine`), panned by
+    running, or racing as it goes down (#410), is heard as another plane, the one the view follows
+    too. The camera rides with the plane the view follows, at its place and its speed through the
+    air (a wreck or a landed plane is still). So that plane is heard at full loudness (gain 1, not `sound.own_engine`), panned by
     where the view draws it, with no Doppler (they move together); every other plane's pan,
     falloff and Doppler are measured from the camera, its speed counting toward the Doppler.
 - **Case by case:**
@@ -227,8 +228,8 @@ fits, and never changes them.
     co-op opening the camera waits for the leader and glides to you, but your plane is flying with
     its engine running, so it's still your cockpit, the others panned by where the view draws them.
   - **Gliding** with your engine stopped (out of fuel, shot out or burnt out): still your cockpit,
-    with no bed but the wind (Hurt engines and gliding). It hears from the same place the camera riding with your plane would (your
-    plane's place and speed), so the only change from the camera is Sound Mode's: SIMULATION keeps
+    with no bed but the wind (Hurt engines and gliding). It hears from the same place the camera
+    riding with your plane would (your plane's place and speed), so the only change from the camera is Sound Mode's: SIMULATION keeps
     the outside muffled through your cockpit. ARCADE hears it in open air either way.
   - **Down in co-op, watching a teammate** (waiting to respawn, or a late joiner waiting to take
     off; Left and Right switch): the camera on the teammate you watch, who is heard at full
@@ -503,9 +504,9 @@ An engine runs rough, dies by its cause and howls as its plane falls, and a plan
 the wind. The spec, and what was built of it, is `design/sound_blasts.md`, Engines.
 
 - **Its faults go with its voice** (`EngineFaults` in `EngineInputs`): the share of its firings
-  missed, how loud it knocks, its coughs, how near your fuel is to its end, and how it's dying.
-  `core/engine_listen.*` works them out each frame; the model, or a recipe's voice, plays them
-  (`core/engine_fault.*`). A whole engine's samples are as they were.
+  missed, how loud it knocks, its coughs, how near your fuel is to its end, how much it backfires,
+  and how it's dying. `core/engine_listen.*` works them out each frame; the model, or a recipe's
+  voice, plays them (`core/engine_fault.*`). A whole engine's samples are as they were.
 - **From the planes as they are:** each engine's health, the fuel, `burning`, `burned` and
   `going_down`, which every snapshot carries. So a host and a joined game hear the same. How an engine
   dies is told by what changed since it was last seen running:
@@ -513,13 +514,16 @@ the wind. The spec, and what was built of it, is `design/sound_blasts.md`, Engin
   - one first seen dead, or whose end came in a gap of more than 0.5 s of that plane's clock, is
     silent;
   - one whose voice was dropped as it died isn't played again;
-  - on the ground it stops, dying or racing.
+  - on the ground it stops, dying or racing;
+  - one that runs again within 0.25 s goes on dying: a host's correction in a joined game can bring
+    yours back for a few ticks;
+  - one patched up, or another plane's in its place, is whole, on the model and on a recipe.
 - **Revs:** a falling plane's good engine heads for `RevsInput::race`, which only the sound sets.
   The tachometer reads the same revs' rules without it, so it's as it was.
 - **The wind and the propeller** have a planner of their own (`core/glide_listen.*`), carried out by
-  `game/glide_sounds.*`: yours or the camera's, then the nearest planes falling with no engine, in the
-  places the 8 engines leave. One the mixer drops comes back when there's room, a second on at the
-  soonest.
+  `game/glide_sounds.*`: yours or the camera's, then the nearest planes falling with no engine, in
+  the places the 8 engines leave. One the mixer drops comes back when there's room, after the
+  engines, one a tick and a second on at the soonest.
 - **Volumes:** by each recipe's `kind`, `glide-prop` at Engines and `glide-wind` at Wind & Cues.
   `main.cpp` passes both volumes to `GlideSounds::update`; at 0 that one takes no voice.
 

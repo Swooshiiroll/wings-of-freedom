@@ -598,7 +598,7 @@ void ContinuousVoice::render_hurt(std::int16_t* out, int count,
         std::int64_t extra = 0;
         for (std::size_t e = 0; e < engines; ++e) {
             EngineFault& f = faults[e];
-            level[e] = ((dead >> e) & 1u) != 0 ? 0 : f.level();
+            level[e] = f.level(((dead >> e) & 1u) != 0);
             // (its slowest: a stopped one is silent by then)
             speed[e] = std::max<std::int64_t>(kUnity / 32, (rpm * f.turns()) >> 16);
             if (f.on()) {

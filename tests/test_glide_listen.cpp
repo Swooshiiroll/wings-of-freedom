@@ -29,6 +29,7 @@ struct GlideRig {
     bool prop = true;
     int falls = 8;
     int room = 40;
+    bool waiting = false; // an engine wants one
 
     GlideRig() { bodies.push_back(plane(PlaneId::Spitfire9, 0.0f)); }
     static Body plane(PlaneId type, float x) {
@@ -50,7 +51,7 @@ struct GlideRig {
         l.xf = make_view(to_screen(b.x, b.y, b.z), b.z, 600.0f, 0.25f, 640, 360);
         l.view_w = 640.0f;
         l.mode = mode;
-        listen.plan(bodies, rules, l, p, tick, wind, prop, falls, room, out);
+        listen.plan(bodies, rules, l, p, tick, wind, prop, falls, room, waiting, out);
         return out;
     }
     [[nodiscard]] const GlideAction* of(int slot, K kind = K::Start) const {
@@ -236,4 +237,24 @@ TEST_CASE("Each volume at 0 starts none of its own; a voice dropped comes back o
     g.listen.stop_all(g.out);
     CHECK(g.out.size() == 1);
     CHECK(g.listen.playing() == 0);
+}
+
+TEST_CASE("The winds dropped come back after the engines, one a tick") {
+    GlideRig g;
+    starve(g.bodies[0]);
+    g.frame();
+    REQUIRE(g.listen.playing() == 2);
+    g.listen.dropped(kGlideWind);
+    g.listen.dropped(kGlideProp);
+    g.tick += kBackAgainTicks;
+    g.waiting = true; // an engine wants the room
+    g.frame();
+    CHECK(g.out.empty());
+    g.waiting = false;
+    g.frame();
+    CHECK(g.out.size() == 1);
+    CHECK(g.of(kGlideWind) != nullptr);
+    g.frame();
+    CHECK(g.of(kGlideProp) != nullptr);
+    CHECK(g.listen.playing() == 2);
 }

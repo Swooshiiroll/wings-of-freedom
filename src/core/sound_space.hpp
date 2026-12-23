@@ -145,15 +145,17 @@ struct SoundParams {
     int flak_voices = 4;
     // Engines that are hurt (#410, design/sound_blasts.md, Engines): the most of its firings one
     // misses, all but dead; how loud its metal knock is (1: as made); how long it takes to die shot
-    // out and burnt out, and how long the last of its fuel, or a ruptured tank, sputters; how far
-    // over its rated revs a falling plane's good engine races in a full dive. And gliding: how loud
-    // the propeller turning in the wind is and how fast it turns at 200 mph (rpm, as the airspeed),
-    // and how loud the wind is.
+    // out and burnt out, and how long the last of its fuel, or a ruptured tank, sputters; how much
+    // it backfires as it sputters and coughs (more of them and harder; 0: never); how far over its
+    // rated revs a falling plane's good engine races in a full dive. And gliding: how loud the
+    // propeller turning in the wind is and how fast it turns at 200 mph (rpm, as the airspeed), and
+    // how loud the wind is.
     float engine_miss = 0.25f;
     float engine_knock = 1.0f;
     float shot_out_s = 1.2f;
     float burnt_out_s = 0.8f;
     float sputter_s = 3.0f;
+    float backfire = 1.0f;
     float howl_over = 0.25f;
     float glide_prop = 1.0f;
     float glide_prop_rpm = 130.0f;

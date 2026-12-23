@@ -1,8 +1,9 @@
 # Sound S2.3 and S2.4a: bombs, crashes, flak, dying engines and wounds (#409, #410)
 
 > **Status: confirmed by the owner (2026-12-23). Steps 0 to 3 are built, and the owner approved the
-> bombs, the crashes and the flak (decided 16 to 18). Step 4 is built and waits for the owner's ear.
-> Step 5 isn't built yet.** The owner asked for
+> bombs, the crashes and the flak (decided 16 to 18). Step 4 is built and approved but for its
+> backfires, which wait for the owner's ear (decided 23 to 25). Step 5 isn't built yet.** The owner
+> asked for
 > "an engine dying sound, crashing, bomb explosions, as well as sounds muffling when the pilot is
 > hit", and answered four rounds of questions (Decided, at the end). It ships in **v0.1.2**.
 > The audio engine is `design/sound.md`, the guns and hits `design/sound_guns.md`, the engines
@@ -463,7 +464,7 @@ a **(start)** value for the owner's ear.
   - **The knock** (`sound.engine_knock`) from two thirds gone: a dry tock from the metal once a
     turn, 9 dB louder by the end.
   - **Coughs** over the last quarter or so of its health: it cuts out for 70 to 190 ms, about once a
-    second at worst.
+    second at worst, and some of them backfire (below).
   - **Limp mode needs nothing of its own.** Only an engine with a third of its health or less burns,
     and nothing mends it in the air, so by its health it stays rough. That matters because a joined
     game isn't told of another plane's limp mode.
@@ -474,17 +475,40 @@ a **(start)** value for the owner's ear.
   - **Burnt out** (`sound.burnt_out_s`, 0.8 s): the knock comes faster and harder, up to five times
     a turn, and it seizes with a clunk.
   - **Out of fuel** (`sound.sputter_s`, 3 s): yours cuts out more and longer over its last three
-    seconds of fuel, by the game's own burn at your throttle and any leak, then fades in 0.9 s.
+    seconds of fuel, by the game's own burn at your throttle and any leak, then fades in 0.9 s,
+    backfiring all the while (below).
   - **Tank ruptured, and any other plane out of fuel:** it sputters for 3 s from when the power
-    goes, catches twice, and fades.
+    goes, catches twice, backfires, and fades.
   - **The F-22's jet:** shot out, three deep thumps and a falling whine in 2.2 s; out of fuel, it
-    spools down in 4 s. Hurt, it flutters, with no knock.
+    spools down in 4 s. Hurt, it flutters, with no knock and no backfires.
+- **Backfires** (`sound.backfire`; the owner, on hearing the first build: "Should add more
+  backfiring when the engine sputters"): what it didn't burn going off in the carburettor or the
+  exhaust. Each is a dry report: a crack, a body and a short thump under it, all noise, down 20 dB
+  in about 50 ms, its pitch, length and strength its own.
+  - **On its last fuel:** about 7 to 8 of them in a ruptured tank's 3 s, and 11 to 12 through your
+    own last 3 s of fuel and the fade after. Most come as it cuts out or catches again, the rest at
+    odd times between, now and then a quick pair. They're about 7 dB over the running engine, and
+    one or two of them 12 dB or more. They thin out as the revs fall, and there are none once it has
+    stopped.
+  - **With some coughs of a badly hurt engine:** about one in 6 at first and more than half near its
+    end, likelier the more have passed without. They're 5 dB softer, one at a time.
+  - **Never** in the shot-out and burnt-out deaths, nor the jet.
+  - **They only add:** they have a chance and a noise of their own, so at 0 every engine is sample
+    for sample as it was without them. The one key sets both how many and how hard: at 2, half as
+    many again on the last fuel, and 3 dB harder.
+  - **Not the engine model's own afterfire:** that's a flurry of pops, each the size of one firing,
+    a few milliseconds apart, and 11 of the 24 families have it. These are one bang each, the same
+    on every engine.
 - **How it's known** (`core/engine_listen.*`): from what every plane's state already carries, frame
   by frame. The game writes down why an engine stopped only if the plane isn't already falling, and
   an enemy falls on the tick its engine goes. So the cause is worked out: no health left is shot
   out, or burnt out if the fire took the last of it; health left is the fuel.
   - **In a joined game** a death is heard once, when the news of it comes. News more than half a
     second late, an engine first seen dead, and a second game's clock play none.
+  - **Your own engine** dies by your own flying, ahead of the host. If the host's word brings it
+    back for a few ticks it goes on dying; back for a quarter of a second, it runs.
+- **Made whole:** a repair, a landing, a Restart, a new battle and F7 in training leave nothing of
+  it, whatever was wrong and however far on, on the model and on a recipe, for a single and a twin.
 - **Gliding** (`core/glide_listen.*`, `game/glide_sounds.*`), two new recipes:
   - **The wind** (`glide-wind`, `sound.glide_wind`): a broad rush with slow gusts and no note, 9 dB
     louder at twice the airspeed. It starts about 6 dB under the engine it follows in ARCADE and 13
@@ -497,8 +521,10 @@ a **(start)** value for the owner's ear.
 - **Falling:**
   - **A good engine** races from its rated revs to 25% over (`sound.howl_over`) as the plane nears
     its dive limit, at full load, and stops at the ground. Its propeller's own beat makes most of
-    the howl. The faster it turns the louder the model makes it, so half of that is taken off, and
-    your crash stays the loudest.
+    the howl. The faster it turns the louder the model makes it, so half of that is taken off. More
+    is off a twin's that the camera rides with, with two of them right there: it stays under its own
+    softest crash, by 1.7 dB at the closest (the Ki-45). Singles' are as the owner approved them: on
+    nine of them the howl's loudest moment is up to 1.3 dB over the softest crash (the P-51B).
   - **A dead one** leaves the wind, by distance.
   - **Its place:** a falling plane already heard is never put out by a nearer one. The winds of
     others falling take only the places the 8 engines leave.
@@ -506,26 +532,34 @@ a **(start)** value for the owner's ear.
   shows 0 on the tachometer, as a stopped one does.
 - **Volumes:** engines and the propeller are under Engines; the wind is under Wind & Cues. At 0 the
   wind never starts.
-- **Voices:** gliding adds the wind and the propeller and gives back your engine: 1 more, and 2 for
-  the few seconds your engine takes to die. So the busiest fight now asks for 50 of the 48, and 51
-  at worst (`design/sound_guns.md`, Voices in a 16-plane dogfight).
+- **Voices:** the busiest fight asked for 49 of the 48 before this. Gliding adds the wind and the
+  propeller and gives back your engine: 50, or 51 while your engine dies. **Every other plane's
+  engine dying at that moment is one more:** the ninth nearest takes its place among the 8 at once,
+  and it's heard on top until it has rung out (2.1 s shot out, 1.7 s burnt out, 3.9 s out of fuel).
+  So two of them dying as you glide make 52, and the very most is 58, with all 16 planes heard
+  (`design/sound_guns.md`, Voices in a 16-plane dogfight).
 - **Cost:** a whole engine costs what it did (nine on the model 2.8% of a core). In a hard fight,
-  two of nine nearly dead and two dying, 0.7% more; all nine nearly dead at once 1.6% more. The
+  two of nine nearly dead and two dying, 0.7% more; all nine nearly dead at once 1.8% more. The
   glide's wind and propeller 0.9%, and another falling plane's wind 0.5%, in the place of an engine
   that costs 0.3 to 0.7%.
 - **No clicks, no ticks, no held note:** the hits' limits, held by a unit test for every death and
   the knock, and by the sheet for the finished mixes. A hurt engine's peaks are eased under full
   scale.
 - **Tuning** (format 70): `sound.engine_miss`, `engine_knock`, `shot_out_s`, `burnt_out_s`,
-  `sputter_s`, `howl_over`, `glide_prop`, `glide_prop_rpm` and `glide_wind`.
+  `sputter_s`, `backfire`, `howl_over`, `glide_prop`, `glide_prop_rpm` and `glide_wind`.
 - **Against the recordings:**
   - **A small propeller plane sputtering** (Recordings) cuts out for 0.1 to 0.4 s, about 15 dB down,
     and comes straight back, some of them half a second apart. Ours cut for 0.1 to 0.2 s, 15 to 30
     dB down.
-  - **A propeller turning on a dead engine:** no free recording was found, so it goes by the spec's
-    slow whoosh and its figures. A real one on a coarse or fixed propeller turns several times
-    faster at 200 mph, some 25 to 35 blades a second *est.*: more a flutter than a whoosh.
-    `sound.glide_prop_rpm` moves it there.
+  - **An old car sputtering and backfiring** (Recordings) pops 2 to 3 times a second, 0.2 to 0.7 s
+    apart and never evenly, 10 to 20 dB over its running, loudest from 250 to 500 Hz and from 1 to 4
+    kHz. Ours come 2.5 to 3 times a second, just as unevenly, 2 to 17 dB over, and spread evenly
+    from 40 Hz to 4 kHz, as the thump is ours to add: the recordings have little under 120 Hz.
+    Theirs take 50 to 160 ms to fall 10 dB, in the open or an echoing street; ours 20 to 35, dry.
+  - **A propeller turning on a dead engine:** no free recording was found. A real one on a coarse or
+    fixed propeller turns several times faster at 200 mph, some 25 to 35 blades a second *est.*:
+    more a flutter than a whoosh. **The owner heard both and chose the slow one** (2026-12-23), so
+    `sound.glide_prop_rpm` stays at 130.
 - **To listen:** `--sound-sheet`'s `hurt-` WAVs, and G on any engine on the sound board, once for
   each trouble.
 
@@ -632,12 +666,12 @@ What step 3's sounds are built from. Rates are the game's (`core/flak.cpp`).
 
 28 free recordings (all CC0), to measure against only: never in the repo, never sampled. They're in
 `WingsOfFreedom-references/sound/blasts/`, outside the repo, with where each came from in its
-`SOURCES.txt`. Most are film sound effects of their time, their level squeezed, with little under
-60 Hz, and their sizes and distances known only by name.
+`SOURCES.txt`; two more, of cars backfiring (CC0 too), are in `backfires/` beside it. Most are film
+sound effects of their time, their level squeezed, with little under 60 Hz, and their sizes and
+distances known only by name.
 
 **Not found free:** a propeller turning on a dead engine, a bomb falling past the microphone, and a
-blast of known charge at a known distance. Step 4 will have to make the
-first by its figures.
+blast of known charge at a known distance. Step 4 made the first by its figures.
 
 How the 500 lb blast compares (each a sound's share of its energy by band, dB):
 
@@ -699,3 +733,6 @@ How the 500 lb blast compares (each a sound's share of its energy by band, dB):
 | 20 | Bombs, crashes and flak at their busiest cost 1.4% of a core, not the 1% estimated | **Accepted** ("Yes to all") |
 | 21 | Leaving the battle area: the sounds stop at once | **Fade over a second,** as after a crash ("Yes to all") |
 | 22 | A collision that breaks both planes names only one of them | **Take the nearest plane as the other,** as built ("Yes to all") |
+| 23 | Hurt and dying engines, as recorded for step 4 | **Approved** ("They're good"): running rough, shot out, burnt out, the howls, the F-22 and their levels stay as built |
+| 24 | A sputtering engine | **More backfiring** ("Should add more backfiring when the engine sputters") |
+| 25 | The propeller on a dead engine | **The slow whoosh** ("Slow prop when gliding"), not a real one's faster flutter |

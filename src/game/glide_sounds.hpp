@@ -32,10 +32,11 @@ class GlideSounds {
     // Once a frame while a flight shows, after EngineSounds::update: `bodies` as the view draws
     // them, `tick` your plane's own clock, the Engines and the Wind & Cues volumes (0 to 100: at 0
     // the propeller, or the wind, never starts), and the other planes' engines heard
-    // (EngineSounds::others), whose places the falling ones' winds share.
+    // (EngineSounds::others), whose places the falling ones' winds share, and whether one waits for
+    // room (EngineSounds::waiting): the engines come back first.
     void update(Audio* audio, std::span<const Body> bodies, const Rules& rules,
                 const Listener& listener, const SoundParams& p, SoundMode mode, std::uint32_t tick,
-                int engines_volume, int wind_volume, int engines_heard);
+                int engines_volume, int wind_volume, int engines_heard, bool engines_waiting);
     // No flight under the screen (the title, the hangar, the save slots): they stop.
     void stop(Audio* audio);
 

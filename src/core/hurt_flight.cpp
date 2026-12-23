@@ -84,8 +84,11 @@ float HurtFlight::length_s() const noexcept {
     switch (trouble_) {
     case Trouble::Rough:
     case Trouble::Knocking:
-    case Trouble::NearlyDead:
         return kWhole + 5.0f;
+    case Trouble::NearlyDead:
+        // Long enough for some of its coughs to backfire; the jet has none that do.
+        return kWhole +
+               (body_engine(bodies_.back(), rules_).family == EngineFamily::Jet ? 5.0f : 10.0f);
     case Trouble::OutOfFuel:
         return kWhole + 10.0f;
     case Trouble::ShotOut:

@@ -79,11 +79,16 @@ RevsInput recipe_revs(const Body& b, const Recipe& recipe, float race) noexcept 
     return in;
 }
 
+// How much an engine backfires as it coughs or starves (EngineFaults::bang).
+std::int32_t backfires(const SoundParams& p) noexcept {
+    return static_cast<std::int32_t>(std::lround(std::clamp(p.backfire, 0.0f, 3.0f) * kUnity));
+}
+
 // What's wrong with a plane's engines, and how they die, onto how it's heard (#410): each engine's
 // faults, a dying one's end from the revs and throttle it had, a dead one's silence, and a racing
 // one at full load. On a recipe only once there's any of it, so a whole engine's stays as it was.
 void hurt_inputs(EngineListen::Voice& v, const Body& b, const EngineSound& engine,
-                 const Rules& rules, const SoundParams& p, bool yours, float race,
+                 const Rules& rules, const SoundParams& p, bool yours, bool close, float race,
                  VoiceParams& heard) noexcept {
     if (b.outcome != Outcome::Flying) {
         return; // down or landed: spinning down as ever
@@ -102,10 +107,14 @@ void hurt_inputs(EngineListen::Voice& v, const Body& b, const EngineSound& engin
             if (jet) {
                 faults[e].knock = 0;  // (no crank to knock)
                 faults[e].starve = 0; // (nor cylinders to cough: with no fuel it spools down)
+                faults[e].bang = 0;
             }
         } else if (l.end != EngineEnd::None) {
             faults[e].end = l.end;
             faults[e].end_ms = l.ms;
+            if (l.end == EngineEnd::Starved) {
+                faults[e].bang = backfires(p);
+            }
             if (l.end == EngineEnd::BurntOut) {
                 faults[e].knock = static_cast<std::int32_t>(
                     std::lround(std::clamp(p.engine_knock, 0.0f, 2.0f) * kUnity));
@@ -113,9 +122,8 @@ void hurt_inputs(EngineListen::Voice& v, const Body& b, const EngineSound& engin
         }
         any = any || !l.good || faults[e].any();
     }
-    v.hurt = v.hurt || any;
-    if (!v.hurt) {
-        return;
+    if (!any) {
+        return; // whole, or whole again
     }
     float most = 0.0f;
     for (int k = 0; k < engines; ++k) {
@@ -142,9 +150,13 @@ void hurt_inputs(EngineListen::Voice& v, const Body& b, const EngineSound& engin
         }
     }
     if (v.racing) {
-        // The faster its prop and its firings go the louder it gets by itself, up to 8 dB: held to
-        // half that, so your crash stays the loudest of it.
-        heard.gain /= 1.0f + 2.4f * std::max(0.0f, race - 1.0f);
+        // The faster its prop and its firings go the louder the model makes it, up to 8 dB: held to
+        // half that. A twin the camera rides with, both engines racing right there, would be louder
+        // than its own crash, so more is taken off it (the sheet's guard). A single's howl is as
+        // the owner approved it.
+        const bool twin = engines > 1 && v.life[0].good && v.life[1].good;
+        const float held = close && v.model && twin ? 7.8f : 2.4f;
+        heard.gain /= 1.0f + held * std::max(0.0f, race - 1.0f);
     }
     // A recipe's own speed: racing, or as it was when the last of its engines stopped.
     if (!v.model && (v.racing || (!v.life[0].good && !v.life[1].good))) {
@@ -213,6 +225,9 @@ EngineFaults engine_faults(const Body& b, int e, const DamageParams& d, const So
     }
     if (left_s >= 0.0f && left_s < p.sputter_s) {
         f.starve = q16(1.0f - left_s / std::max(0.1f, p.sputter_s), 1.0f);
+    }
+    if (f.cough > 0 || f.starve > 0) {
+        f.bang = backfires(p);
     }
     return f;
 }
@@ -461,7 +476,7 @@ bool moved_fault(const EngineFaults& a, const EngineFaults& b) noexcept {
         return std::abs(x - y) > kLoadStep || (x == 0) != (y == 0);
     };
     return a.end != b.end || by(a.miss, b.miss) || by(a.cough, b.cough) || by(a.knock, b.knock) ||
-           by(a.starve, b.starve);
+           by(a.starve, b.starve) || by(a.bang, b.bang);
 }
 
 } // namespace
@@ -580,11 +595,20 @@ void EngineListen::watch(Voice& v, const Body& b, bool yours, std::uint32_t tick
         Voice::Life& l = v.life[e];
         const int k = static_cast<int>(e);
         if (engine_good(b, k)) {
+            if (l.end != EngineEnd::None && !late) {
+                l.back_at = l.back ? l.back_at : tick;
+                l.back = true;
+                if (tick - l.back_at < kBackToLifeTicks) {
+                    continue;
+                }
+            }
             l = Voice::Life{};
+            v.struck = false;
             l.good = true;
             l.health = e == 0 ? b.damage.engine : b.damage.engine2;
             continue;
         }
+        l.back = false;
         if (l.good) {
             // It has just stopped: in the air, by its cause; down or landed, not at all.
             const float health = l.health;
@@ -767,7 +791,8 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
             heard = own ? own_heard(b, p, listener.mode)
                         : outside_heard(b, ear.at, listener.xf, listener.view_w, p, ear.outside);
             heard.model = model_inputs(b, engine, slot->revs, in, rules, p);
-            hurt_inputs(*slot, b, engine, rules, p, body == listener.you, race, heard);
+            hurt_inputs(*slot, b, engine, rules, p, body == listener.you, body == listener.eye,
+                        race, heard);
         } else {
             const Recipe& recipe = *recipes.recipe[static_cast<std::size_t>(key)];
             // Its recipe's high-cut times the tuning's (sound.engine_highcut): a new value is a
@@ -780,7 +805,8 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
                 slot->revs = EngineRevs{};
                 slot->revs.update(recipe_revs(b, recipe, race), tick_of(body), revs);
             }
-            hurt_inputs(*slot, b, engine, rules, p, body == listener.you, race, heard);
+            hurt_inputs(*slot, b, engine, rules, p, body == listener.you, body == listener.eye,
+                        race, heard);
         }
         EngineAction a;
         a.slot = static_cast<int>(slot - voices_.begin());

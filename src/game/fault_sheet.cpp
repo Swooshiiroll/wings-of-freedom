@@ -114,7 +114,8 @@ class Hearing {
         }
         glides_.clear();
         glide_.plan(bodies, rules, l, p_, clock, true, true,
-                    std::max(0, p_.engine_voices - listen_.others()), 40, glides_);
+                    std::max(0, p_.engine_voices - listen_.others()), 40, listen_.waiting(),
+                    glides_);
         for (const GlideAction& a : glides_) {
             run(a);
         }
@@ -425,8 +426,8 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
             keep(std::string("hurt-rough-") + s.id + suffix(mode),
                  std::string(s.word) + ", ROUGH  (" + mode_word(mode) + ")",
                  mode_word(mode) +
-                     ": yours, three times whole for 1.5 s and then hurt for 5 s: half "
-                     "its health, a quarter, next to none",
+                     ": yours, three times whole for 1.5 s and then hurt: half its health "
+                     "and a quarter for 5 s, next to none for 10 s",
                  all);
             for (const Death& d : kDeaths) {
                 keep(std::string("hurt-") + d.id + "-" + s.id + suffix(mode),
@@ -520,6 +521,26 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
     numbers += "  gliding: the wind and the propeller " + fixed(glide_cost(engines, 1, true), 2) +
                "% of a core; eight falling planes' winds " +
                fixed(glide_cost(engines, 8, false), 2) + "%\n";
+    // Your howl against your own crash, the softest look of it: the loudest 125 ms of each, for the
+    // twins on the model and the loudest singles.
+    double howl_over_crash = -99.0;
+    double single_over_crash = -99.0;
+    for (const PlaneId plane :
+         {PlaneId::Bf110C, PlaneId::Ki45, PlaneId::Mosquito6, PlaneId::P51B, PlaneId::Spitfire9}) {
+        const Samples howl = fly(plane, Trouble::Howling, From::Yours, HearMode::Arcade);
+        const double loud = loudest_125(howl, 0, howl.size());
+        for (const float angle : {60.0f, 30.0f, 7.0f}) {
+            Flight f(kit, p, HearMode::Arcade, 20.0f, 0.0f, {true, true}, plane);
+            f.run_for(0.2);
+            f.bombs().crash_you(angle);
+            do {
+                f.tick();
+            } while (!f.quiet());
+            const Samples crash = f.take();
+            double& most_over = plane_type(plane).engines > 1 ? howl_over_crash : single_over_crash;
+            most_over = std::max(most_over, loud - loudest_125(crash, 0, crash.size()));
+        }
+    }
     const double most_db = 20.0 * std::log10(std::max(1, most) / 32768.0);
     const auto guard = [&](const std::string& what, bool held, bool counts = true) {
         numbers += "  " + std::string(held ? "ok    " : "FAIL  ") + what + "\n";
@@ -530,6 +551,9 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
     };
     guard("nothing passes full scale: " + fixed(most_db, 1) + " dBFS at most", most_db <= kMostDb);
     guard("no click: the biggest step " + fixed(100.0 * step, 0) + "% of a peak", step <= kMaxStep);
+    guard("a twin's howl stays under its own crash: " + fixed(howl_over_crash, 1) + " dB at most",
+          howl_over_crash < 0.0);
+    numbers += "        (a single's, as approved: " + signed_db(single_over_crash) + " at most)\n";
     guard("two nearly dead and two dying of nine cost at most " + fixed(kMostOver, 0) +
               "% of a core over nine whole: " + fixed(over_by, 2) + "%",
           over_by <= kMostOver, false);

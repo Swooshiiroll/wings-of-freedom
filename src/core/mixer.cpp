@@ -192,7 +192,7 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
     } else if (s.crash >= 0) {
         crashes_[static_cast<std::size_t>(s.crash)].voice.heard(pitch);
     } else if (s.continuous) {
-        apply_faults(s, p);
+        apply_faults(s, p, glide);
         if (glide) {
             s.synth.set_pitch(pitch);
             s.synth.set_rpm(to_q16(p.rpm, 0.125f, 8.0f));
@@ -230,7 +230,7 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
     }
 }
 
-void Mixer::apply_faults(Slot& s, const VoiceParams& p) noexcept {
+void Mixer::apply_faults(Slot& s, const VoiceParams& p, bool glide) noexcept {
     const bool any = p.model[0].faults.any() || p.model[1].faults.any();
     if (!s.hurt && !any && p.model[0].firing && p.model[1].firing) {
         return; // whole, as nearly every one is
@@ -239,6 +239,9 @@ void Mixer::apply_faults(Slot& s, const VoiceParams& p) noexcept {
         s.hurt = true;
         for (std::size_t e = 0; e < s.faults.size(); ++e) {
             s.faults[e].start(s.seed * 2 + static_cast<std::uint32_t>(e));
+            if (!glide && !p.model[e].firing && !p.model[e].faults.any()) {
+                s.faults[e].hush();
+            }
         }
     }
     s.dead = 0;
@@ -822,6 +825,9 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
         if (gun != nullptr ? gun->done() : hit->voice.done()) {
             end(s);
         }
+    } else if (s.hurt && s.dead == 0 && s.faults[0].whole() && s.faults[1].whole() &&
+               !s.synth.finished()) {
+        s.hurt = false; // whole again: it plays as it did
     } else if (s.continuous ? s.synth.finished()
                             : s.stopping && s.left.still() && s.right.still()) {
         end(s);

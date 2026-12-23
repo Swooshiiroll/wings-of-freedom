@@ -19,19 +19,18 @@ struct Rules; // core/world.hpp
 // carries the plan out. It goes by the planes as they are, frame by frame, so however late a joined
 // game's news is, and whenever a plane is first seen, it's heard as it stands.
 //
-// - The wind (the recipe glide-wind, at the Wind & Cues volume) follows the airspeed: 9 dB louder
-// at
-//   twice it, and a little brighter. Yours as you glide, from your cockpit at your engine's level
-//   there (own_engine_gain), and through it in SIMULATION (Ear::outside: an open one lets in more).
+// - The wind (the recipe glide-wind, at the Wind & Cues volume) follows the airspeed: 9 dB
+//   louder at twice it, and a little brighter. Yours as you glide, from your cockpit at your
+//   engine's level there (own_engine_gain), and through it in SIMULATION (Ear::outside: an open
+//   one lets in more).
 //   From the camera, the plane it rides with: yours or a teammate's, gliding or falling with its
 //   engine dead.
 // - The propeller (glide-prop, at the Engines volume) is yours alone, from your cockpit: turning
 //   while an engine is only out of fuel, a blade's whoosh at a time, faster with the airspeed. Shot
 //   out or burnt out it has seized, and there's only the wind.
 // - Every other plane falling with its engine dead: its wind by distance, pan and Doppler, dulled
-// by
-//   the air. The nearest of them take what the engines leave of their own places (engine_voices),
-//   so they add none.
+//   by the air. The nearest of them take what the engines leave of their own places
+//   (engine_voices), so they add none.
 
 // Yours, or the camera's: the wind and the propeller; then the others falling.
 inline constexpr int kGlideWind = 0;
@@ -69,10 +68,11 @@ class GlideListen {
   public:
     // This frame's changes, appended to `out`: `bodies` where the view draws them, `tick` your
     // plane's clock, whether the wind and the propeller may start (their volumes over 0), how many
-    // others falling may be heard (`falls`) and the mixer's free voices.
+    // others falling may be heard (`falls`), the mixer's free voices, and whether an engine waits
+    // for one (EngineListen::waiting): those dropped come back after the engines, one a tick.
     void plan(std::span<const Body> bodies, const Rules& rules, const Listener& listener,
               const SoundParams& p, std::uint32_t tick, bool wind, bool prop, int falls, int room,
-              std::vector<GlideAction>& out);
+              bool engines_waiting, std::vector<GlideAction>& out);
     void stop_all(std::vector<GlideAction>& out);
     // The voice is gone (refused or dropped): it comes back once there's room, a second on at the
     // soonest.
@@ -88,12 +88,15 @@ class GlideListen {
         std::uint32_t at = 0; // when it was dropped
         VoiceParams sent;
     };
-    void put(int slot, int body, const VoiceParams& heard, std::uint32_t tick, int& room,
+    void put(int slot, int body, const VoiceParams& heard, int& room,
              std::vector<GlideAction>& out);
     void stop(int slot, std::vector<GlideAction>& out);
 
     std::array<Voice, kGlideSlots> voices_{};
     std::uint32_t tick_ = 0;
+    bool waits_ = false;     // the engines come back first
+    bool came_back_ = false; // one came back, last at `back_at_` (one a tick)
+    std::uint32_t back_at_ = 0;
     std::vector<HeardRank> ranked_;
     std::vector<int> heard_;
 };

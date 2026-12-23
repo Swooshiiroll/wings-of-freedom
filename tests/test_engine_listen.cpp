@@ -2619,6 +2619,8 @@ TEST_CASE("A joined game hears every engine's trouble as its host does, through 
         }
     };
     const float full = plane_of(rules, w.bodies[0]).damage.engine_hp;
+    const float tick_of_fuel = 1.0f / (plane_of(rules, w.bodies[1]).flight.tank_s * 60.0f);
+    bool given = false;
     run(player, 0, 700, [&](int t) {
         if (t == 100) {
             w.bodies[4].damage.engine = 0.2f * full; // rough
@@ -2631,6 +2633,13 @@ TEST_CASE("A joined game hears every engine's trouble as its host does, through 
             w.bodies[2].damage.bottles = 0;
         } else if (t == 200) {
             w.bodies[3].fuel = 0.001f; // the last of it, by the flight's
+        } else if (t == 440) {
+            w.bodies[1].fuel = 0.0005f; // and yours
+        } else if (w.bodies[1].fuel > 0.0f && w.bodies[1].fuel < 3.0f * tick_of_fuel && !given) {
+            // As it runs out the host finds you a few ticks' more: you've flown on ahead of it on
+            // your own reckoning, so your engine has died, and comes back, and dies.
+            given = true;
+            w.bodies[1].fuel += 5.0f * tick_of_fuel;
         } else if (t == 300) {
             Damage& d = w.bodies[5].damage; // going down, its engine good
             d.going_down = true;
@@ -2640,8 +2649,11 @@ TEST_CASE("A joined game hears every engine's trouble as its host does, through 
             w.bodies[5].engine_on = false;
         }
     });
-    const std::map<int, std::vector<EngineEnd>> all{
-        {0, {EngineEnd::ShotOut}}, {2, {EngineEnd::BurntOut}}, {3, {EngineEnd::Starved}}};
+    CHECK(given);
+    const std::map<int, std::vector<EngineEnd>> all{{0, {EngineEnd::ShotOut}},
+                                                    {1, {EngineEnd::Starved}},
+                                                    {2, {EngineEnd::BurntOut}},
+                                                    {3, {EngineEnd::Starved}}};
     CHECK(host_ends.of == all);
     CHECK(player_ends.of == all);
     CHECK(rough_host[4] > 0);
@@ -2675,8 +2687,96 @@ TEST_CASE("A joined game hears every engine's trouble as its host does, through 
         if (t == 200) {
             w.bodies[0].damage.engine = 0.0f;
             w.bodies[0].engine_on = false;
+        } else if (t == 230) { // and yours, by the host's word alone
+            w.bodies[1].damage.engine = 0.0f;
+            w.bodies[1].engine_on = false;
         }
     });
-    CHECK(host_ends.of == std::map<int, std::vector<EngineEnd>>{{0, {EngineEnd::ShotOut}}});
+    CHECK(host_ends.of == std::map<int, std::vector<EngineEnd>>{{0, {EngineEnd::ShotOut}},
+                                                                {1, {EngineEnd::ShotOut}}});
     CHECK(player_ends.of == host_ends.of);
+}
+
+TEST_CASE(
+    "An engine that comes back for a few ticks as it dies goes on dying; for good, it's whole") {
+    Rig rig;
+    rig.bodies = {flying(PlaneId::Spitfire1, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+    (void)rig.frame();
+    const auto fuel = [&rig](float left) {
+        rig.bodies[0].fuel = left;
+        rig.bodies[0].engine_on = left > 0.0f;
+        ++rig.tick;
+        (void)rig.frame();
+    };
+    fuel(0.0f);
+    REQUIRE(rig.of(0).model[0].faults.end == EngineEnd::Starved);
+    for (int t = 0; t < 6; ++t) {
+        fuel(1.0f);
+        CHECK(rig.of(0).model[0].faults.end == EngineEnd::Starved);
+        CHECK_FALSE(rig.of(0).model[0].firing);
+    }
+    fuel(0.0f);
+    CHECK(rig.of(0).model[0].faults.end == EngineEnd::Starved);
+    for (std::uint32_t t = 0; t <= kBackToLifeTicks; ++t) {
+        fuel(1.0f);
+    }
+    CHECK(rig.of(0).model[0].faults == EngineFaults{});
+    CHECK(rig.of(0).model[0].firing);
+}
+
+TEST_CASE("It backfires as it coughs and on its last fuel, by the tuning: never in the other "
+          "deaths, whole, "
+          "or the jet") {
+    Rig rig;
+    rig.bodies = {flying(PlaneId::Spitfire1, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f),
+                  flying(PlaneId::Bf109E3, 100.0f, 0.0f, 100.0f, 0.0f, 300.0f),
+                  flying(PlaneId::Bf109E3, 200.0f, 0.0f, 100.0f, 0.0f, 300.0f),
+                  flying(PlaneId::F22A, 300.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+    (void)rig.frame();
+    CHECK(rig.of(0).model[0].faults.bang == 0);
+    rig.bodies[0].damage.engine = 2.0f;
+    ++rig.tick;
+    (void)rig.frame();
+    REQUIRE(rig.of(0).model[0].faults.cough > 0);
+    CHECK(rig.of(0).model[0].faults.bang == kUnity);
+    for (std::size_t k = 1; k < 4; ++k) { // the tank, a shot, and the jet's tank
+        rig.bodies[k].engine_on = false;
+        (k == 2 ? rig.bodies[k].damage.engine : rig.bodies[k].fuel) = 0.0f;
+    }
+    ++rig.tick;
+    (void)rig.frame();
+    CHECK(rig.of(1).model[0].faults.end == EngineEnd::Starved);
+    CHECK(rig.of(1).model[0].faults.bang == kUnity);
+    CHECK(rig.of(2).model[0].faults.end == EngineEnd::ShotOut);
+    CHECK(rig.of(2).model[0].faults.bang == 0);
+    CHECK(rig.of(3).model[0].faults.end == EngineEnd::JetStarved);
+    CHECK(rig.of(3).model[0].faults.bang == 0);
+    rig.p.backfire = 0.0f; // and turned off, heard at once
+    ++rig.tick;
+    (void)rig.frame();
+    CHECK(rig.of(0).model[0].faults.bang == 0);
+    CHECK(rig.of(1).model[0].faults.bang == 0);
+}
+
+TEST_CASE(
+    "Voices: an engine that dies is heard on top of the eight till it has rung out, as the ninth "
+    "nearest takes its place at once") {
+    // (what design/sound_guns.md, Voices in a 16-plane dogfight, counts)
+    Rig rig;
+    for (int k = 0; k < 16; ++k) {
+        rig.bodies.push_back(
+            flying(PlaneId::Spitfire1, 40.0f * static_cast<float>(k), 0.0f, 100.0f, 0.0f, 300.0f));
+    }
+    (void)rig.frame();
+    CHECK(rig.playing() == 1 + 8);
+    CHECK(rig.listen.others() == 8);
+    for (const std::size_t shot : {std::size_t{1}, std::size_t{2}, std::size_t{3}}) {
+        rig.bodies[shot].damage.engine = 0.0f;
+        rig.bodies[shot].engine_on = false;
+    }
+    ++rig.tick;
+    (void)rig.frame();
+    CHECK(rig.playing() == 1 + 8 + 3);
+    CHECK(until_let_go(rig, 3) == (1200 + kEndTailMs) * kTicksPerSecond / 1000 + 1); // 2.1 s
+    CHECK(rig.playing() == 1 + 8);
 }

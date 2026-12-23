@@ -637,7 +637,7 @@ void SoundBoard::fly_trouble(float dt, Audio* audio, const SoundLibrary& library
     hurt_engines_.update(audio, library, hurt_->bodies(), hurt_->rules(), l, heard_with, mode,
                          RevsClocks::world(hurt_->clock()), revs_params_);
     hurt_glides_.update(audio, hurt_->bodies(), hurt_->rules(), l, heard_with, mode, hurt_->clock(),
-                        100, 100, hurt_engines_.others());
+                        100, 100, hurt_engines_.others(), hurt_engines_.waiting());
     if (hurt_->over()) {
         stop_trouble(audio);
     }

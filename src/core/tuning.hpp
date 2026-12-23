@@ -198,9 +198,9 @@ struct Tuning {
 // the light guns' fire (sound.flak_bursts, flak_fire, flak_near_u, flak_guns), and how many light
 // guns are heard at once (flak_voices).
 // 70 (#410): hurt and dying engines: the most firings one misses and its knock (sound.engine_miss,
-// engine_knock), how long it takes to die (shot_out_s, burnt_out_s, sputter_s), how far over its
-// revs a falling plane's races (howl_over); and gliding: the propeller in the wind and the wind
-// (glide_prop, glide_prop_rpm, glide_wind).
+// engine_knock), how long it takes to die (shot_out_s, burnt_out_s, sputter_s), how much it
+// backfires (backfire), how far over its revs a falling plane's races (howl_over); and gliding: the
+// propeller in the wind and the wind (glide_prop, glide_prop_rpm, glide_wind).
 inline constexpr int kTuningFormat = 70;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from

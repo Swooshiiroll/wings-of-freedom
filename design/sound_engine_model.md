@@ -466,14 +466,15 @@ so the sound follows from the data, with a few tuned numbers per variant fitted 
 - **A 32-bit phase over the cycle** (720 degrees: two turns); each sample adds rpm / 120 / 48,000
   of it. The rpm (below) is multiplied by a slow **wander**: a smoothed random walk (0.3-2 Hz,
   depth per variant: 0.3-5% measured).
-- **The rpm scales with the throttle on every plane** (decided 30, which replaces the governor,
-  dive overspeed and windmilling of decided 4, 27 and 28): from the engine's idle at a closed
-  throttle, in a straight line, to its rated rpm at full throttle, the highest it ever turns. No
-  governor holds it, a dive doesn't overspeed it and a climb doesn't slow it, whatever the prop.
-  The **load** (how hard it works: loudness and roughness) is the throttle too. The revs reach a
-  new throttle's rpm over about a second, and spin down over about a second when an engine
-  stops. Start values, tuned by ear: idle at 1/6 of rated (`revs.idle_share`), a second to
-  settle (`revs.settle_s`).
+- **The rpm scales with the throttle on every plane** (decided 30, which replaces the governor, dive
+  overspeed and windmilling of decided 4, 27 and 28): from the engine's idle at a closed throttle,
+  in a straight line, to its rated rpm at full throttle, the highest it ever turns. No governor
+  holds it, a dive doesn't overspeed it and a climb doesn't slow it, whatever the prop. The **load**
+  (how hard it works: loudness and roughness) is the throttle too. The revs reach a new throttle's
+  rpm over about a second, and spin down over about a second when an engine stops with its plane,
+  landed or crashed (one that stops in the air dies by its cause instead: #410,
+  `design/sound_blasts.md`, Dying). Start values, tuned by ear: idle at 1/6 of rated
+  (`revs.idle_share`), a second to settle (`revs.settle_s`).
 - **One rpm for the sound and the rev counter** (decided 26): the rpm and load come from a shared,
   pure model in `src/core/engine_revs` (the main session's: flight and dashboard), stepped each
   tick per engine from what each plane's state already carries (throttle and running): no new
@@ -812,11 +813,12 @@ What the build of step 2 settled where the plan above left it open. The code: `c
 - **`EngineInputs`**, set any time: `rpm` (Q16; 0 stopped, silent), `load` (Q16 0..1: closed
   throttle 0, full boost 1), `overrun` (Q16 0..1: the prop driving the engine, throttle back in a
   dive; it brings afterfire as a chop does, at idle too since decided 47), `airspeed` (m/s, for the
-  helical tip Mach), `firing`, and `highcut` (Q16, the tuning's `sound.engine_highcut` on the
-  spec's `highcut`, decided 50; added after C, last, so the inputs' order is kept). The
-  rpm is the shared rpm model's (decided 26): the model has **no throttle-to-rpm logic** and no
-  governor of its own. The rpm moves to a new value over one control block (5.3 ms), the load
-  over about 40 ms.
+  helical tip Mach), `firing`, and `highcut` (Q16, the tuning's `sound.engine_highcut` on the spec's
+  `highcut`, decided 50; added after C, last, so the inputs' order is kept); and `faults` (#410,
+  `core/engine_fault.hpp`: its misfires, coughs, knock, last fuel and backfires, and how it dies;
+  none by default, and then it plays exactly as before). The rpm is the shared rpm model's (decided
+  26): the model has **no throttle-to-rpm logic** and no governor of its own. The rpm moves to a new
+  value over one control block (5.3 ms), the load over about 40 ms.
 - **`EngineBuild`** = `build_engine(spec, row)`: plain fixed-size numbers, built on the game
   thread and handed over. **`EngineModel`**: `start(build, seed, inputs)`, `set(inputs)`,
   `render(out, count)`; fixed size (7.7 KB in build plan A, 7.9 KB since C), trivially copyable, allocating
@@ -1150,10 +1152,12 @@ headroom change: each family is about 1 dB quieter now.)
 - **Running:** one rule, `engine_running` (flying and switched on), moved to `core/engine_revs`
   and used by both; `revs_input` now needs it too, so the tachometer reads stopped once a plane
   has crashed, gone home or been shot down, as the sound does.
-- **A stopped engine** (note 7) stops firing at once and is heard spinning down (its prop and fan,
-  where it's heard from) while its revs fall; it's let go once they're under 1% (`kSpunDown`,
-  about 1.5 s at `revs.settle_s` 1). A twin's shot-out engine spins down so while the other plays
-  on. A body that's gone is let go at once.
+- **An engine still running as its plane lands or crashes** (note 7) stops firing at once and is
+  heard spinning down (its prop and fan, where it's heard from) while its revs fall; it's let go
+  once they're under 1% (`kSpunDown`, about 1.5 s at `revs.settle_s` 1). A body that's gone is let
+  go at once.
+- **One that stops in the air** dies by its cause (#410, `design/sound_blasts.md`, Dying), a twin's
+  while the other plays on, and then falls silent. Patched up, it runs again.
 - **The mixer** (note 6): a pool of `kEngineModelVoices` (40) voices' engines set aside when it's
   made (two models each, 7.9 KB a model, about 0.7 MB), a `StartEngine` command (never thinned),
   each engine-model voice's pitch a time scale (Doppler: resampled, a straight line between

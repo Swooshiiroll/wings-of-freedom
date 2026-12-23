@@ -4,6 +4,7 @@
 #include <cstddef>
 
 #include "core/hash.hpp"
+#include "core/shot_parts.hpp"
 
 namespace wof {
 namespace {
@@ -52,10 +53,17 @@ constexpr std::int32_t kGrindGain = 17'000;
 constexpr std::int32_t kBurstGain = 46'341; // Q16
 // The metal bites this many times a turn, each its own strength.
 constexpr int kBites = 7;
+// A backfire's thump, body and crack.
+constexpr std::int32_t kBangThump = 98'000;
+constexpr std::int32_t kBangBody = 100'000;
+constexpr std::int32_t kBangCrack = 74'000;
 // The most a recipe's pitch wavers, at the most firings missed (Q16: 5%), against its share missed.
 constexpr std::int64_t kWaver = 13'107; // a fifth of the share
 // How deep a recipe's dropout goes.
 constexpr std::int32_t kDropTo = kUnity / 5;
+// Two backfires are never nearer than this, but for a pair's; and how loud a cough's is.
+constexpr int kBangApartMs = 110;
+constexpr std::int32_t kCoughBang = kUnity * 50 / 100;
 
 } // namespace
 
@@ -68,11 +76,19 @@ std::int32_t EngineFault::between(std::int32_t low, std::int32_t high) noexcept 
 std::int32_t EngineFault::hiss() noexcept {
     return xorshift(noise_) - 32768;
 }
+std::int32_t EngineFault::luck() noexcept {
+    return xorshift(bang_rng_);
+}
+std::int32_t EngineFault::luck(std::int32_t low, std::int32_t high) noexcept {
+    return low + static_cast<std::int32_t>((std::int64_t{high - low} * luck()) >> 16);
+}
 
 void EngineFault::start(std::uint32_t seed) noexcept {
     *this = EngineFault{};
     rng_ = seed_of(0x6661756c74ull ^ (std::uint64_t{seed} << 16u));
     noise_ = seed_of(0x6d6574616cull ^ (std::uint64_t{seed} << 24u));
+    bang_rng_ = seed_of(0x6261636b66ull ^ (std::uint64_t{seed} << 20u));
+    bang_noise_ = seed_of(0x69726562616eull ^ (std::uint64_t{seed} << 28u));
     knock_top_.set_cutoff(cutoff_of(kKnockHigh));
     knock_bottom_.set_cutoff(cutoff_of(kKnockLow));
     grind_top_.set_cutoff(cutoff_of(kGrindHigh));
@@ -96,7 +112,21 @@ void EngineFault::set(const EngineFaults& f, bool running) noexcept {
         knocks_ = 2;
         on_ = true; // (till it has settled)
     }
+    if (f.bang != f_.bang) {
+        // Twice as many are 3 dB louder too.
+        const std::int64_t much = std::clamp(f.bang, 0, 4 * kUnity);
+        bang_loud_ =
+            static_cast<std::int32_t>(shot::isqrt(static_cast<std::uint64_t>(much) << 16u));
+    }
     f_ = f;
+    // Its last fuel: a hard one somewhere in it, and as often as not another.
+    const bool last = f.starve > 0 || f.end == EngineEnd::Starved;
+    if (last && !last_fuel_) {
+        hard_in_ = luck(1, 4);
+        hard_left_ = luck(1, 3);
+        next_backfire(500);
+    }
+    last_fuel_ = last;
     on_ = on_ || f.any();
     if (end_ == EngineEnd::None && f.end != EngineEnd::None) {
         end_ = f.end;
@@ -104,11 +134,12 @@ void EngineFault::set(const EngineFaults& f, bool running) noexcept {
     }
 }
 
-template <std::size_t N>
-void EngineFault::strike(const std::array<Part, N>& parts, std::int32_t share, int after) noexcept {
+template <std::size_t N, std::size_t M>
+void EngineFault::strike_in(std::array<Burst, M>& pool, const std::array<Part, N>& parts,
+                            std::int32_t share, int after) noexcept {
     for (const Part& p : parts) {
         const auto spare =
-            std::min_element(bursts_.begin(), bursts_.end(), [](const Burst& a, const Burst& b) {
+            std::min_element(pool.begin(), pool.end(), [](const Burst& a, const Burst& b) {
                 return a.env < b.env; // one that's done, else the one nearest it
             });
         Burst b;
@@ -122,6 +153,63 @@ void EngineFault::strike(const std::array<Part, N>& parts, std::int32_t share, i
         b.bottom.set_cutoff(cutoff_of(p.low * 1000));
         *spare = b;
     }
+}
+
+template <std::size_t N>
+void EngineFault::strike(const std::array<Part, N>& parts, std::int32_t share, int after) noexcept {
+    strike_in(bursts_, parts, share, after);
+}
+
+void EngineFault::next_backfire(int ms) noexcept {
+    // Anything from half as long to twice: never a beat.
+    const std::int64_t much = std::max(f_.bang, kUnity / 16);
+    const std::int64_t wait = (std::int64_t{ms} * luck(29'000, 118'000)) / much;
+    next_bang_ = blocks_of(static_cast<std::int32_t>(std::min<std::int64_t>(wait, 60'000)));
+}
+
+void EngineFault::maybe_backfire(std::int32_t chance, std::int32_t share, int late_ms,
+                                 bool fuel) noexcept {
+    const std::int64_t likely =
+        std::min<std::int64_t>((std::int64_t{chance} * f_.bang) >> 16, kUnity * 97 / 100);
+    if (luck() < likely) {
+        backfire(share, late_ms, fuel);
+    }
+}
+
+void EngineFault::backfire(std::int32_t share, int late_ms, bool fuel) noexcept {
+    if (f_.bang <= 0 || since_bang_ < blocks_of(kBangApartMs)) {
+        return;
+    }
+    since_bang_ = 0;
+    // A hard one: half as loud again, and deeper.
+    bool hard = false;
+    if (fuel && hard_left_ > 0 && --hard_in_ <= 0) {
+        hard = true;
+        --hard_left_;
+        hard_in_ = luck(2, 5);
+    }
+    std::int64_t loud = (std::int64_t{share} * bang_loud_) >> 16;
+    loud = (loud * (hard ? luck(92'000, 104'000) : luck(36'000, 62'000))) >> 16;
+    int after = static_cast<int>(samples_of(1'000 * std::int64_t{luck(0, late_ms + 1)})) * 2;
+    for (int k = fuel && !hard && luck() < 14'000 ? 2 : 1; k > 0; --k) {
+        // Its pitch, how long it lasts, and how much of each part there is, each its own.
+        const std::int64_t deep = hard ? luck(46'000, 58'000) : luck(54'000, 82'000);
+        const auto hz = [deep](std::int32_t v) {
+            return static_cast<std::int32_t>((v * deep) >> 16);
+        };
+        const auto of = [this](std::int32_t v, std::int32_t least) {
+            return static_cast<std::int32_t>((std::int64_t{v} * luck(least, kUnity)) >> 16);
+        };
+        const std::array<Part, 3> report{
+            {{hz(62), hz(230), 500, of(40'000, 44'000), of(kBangThump, 36'000)},
+             {hz(230), hz(1'000), 200, of(28'000, 42'000), of(kBangBody, 46'000)},
+             {hz(1'050), hz(4'100), 120, of(10'000, 36'000), of(kBangCrack, 40'000)}}};
+        strike_in(bangs_, report, static_cast<std::int32_t>(loud), after);
+        // The second of a pair: softer, and soon.
+        after += static_cast<int>(samples_of(1'000 * std::int64_t{luck(55, 125)})) * 2;
+        loud = (loud * luck(26'000, 48'000)) >> 16;
+    }
+    banging_ = true;
 }
 
 void EngineFault::begin_end() noexcept {
@@ -230,6 +318,19 @@ void EngineFault::run_end() noexcept {
         }
         // Between them it sputters: a firing here and there, fewer and fewer, till there are none.
         open_ = end_at_ < end_len_ * 9 / 10;
+        if (open_) {
+            // Its backfires: as it catches, as it cuts out, and at odd times between, fewer and
+            // softer as its revs fall. Once nothing fires any more, none.
+            const auto left = static_cast<std::int32_t>(kUnity - x * 4 / 10);
+            if (now && !caught) {
+                maybe_backfire(kUnity * 90 / 100, left, 30, true);
+            } else if (!now && caught) {
+                maybe_backfire(kUnity * 80 / 100, left, 60, true);
+            } else if (!now && --next_bang_ <= 0) {
+                backfire(left, 5, true);
+                next_backfire(280 + static_cast<int>((x * 620) >> 16));
+            }
+        }
         miss_ =
             static_cast<std::int32_t>(now ? kUnity / 7 : kUnity * 74 / 100 + ((x * 15'000) >> 16));
         work_ = now ? kUnity : kUnity / 3;
@@ -280,9 +381,14 @@ void EngineFault::run_gate() noexcept {
         if (open_) {
             strike(kCatch, kUnity, 0);
         }
+        maybe_backfire(kUnity * 62 / 100, kUnity, open_ ? 15 : 50, true);
     } else if (!open_) {
         open_ = true;
         strike(kCatch, kUnity * 7 / 10, 0);
+        if (cough_bang_) {
+            cough_bang_ = false;
+            backfire(kCoughBang, 15, false);
+        }
     } else if (f_.cough > 0) {
         // A cough: cut for a tenth of a second or so, every three seconds to every one.
         const std::int64_t c = std::clamp(f_.cough, 0, kUnity);
@@ -290,7 +396,27 @@ void EngineFault::run_gate() noexcept {
         if (random() < kUnity / std::max<std::int64_t>(1, mean)) {
             open_ = false;
             gate_left_ = blocks_of(between(70, 190));
+            // Now and then it backfires, as it cuts out or as it catches: more often the nearer it
+            // is to dead, and the more coughs have gone by without.
+            const std::int64_t once = kUnity * 6 / 100 + ((c * 21'000) >> 16);
+            const std::int64_t chance = once + once * coughs_ * 6 / 10;
+            const bool cut = luck() < kUnity * 55 / 100;
+            cough_bang_ = false;
+            if (luck() < std::min<std::int64_t>((chance * f_.bang) >> 16, kUnity * 97 / 100)) {
+                coughs_ = 0;
+                cough_bang_ = !cut;
+                if (cut) {
+                    backfire(kCoughBang, 40, false);
+                }
+            } else {
+                coughs_ = std::min(coughs_ + 1, 8);
+            }
         }
+    }
+    if (f_.starve > 0 && --next_bang_ <= 0) {
+        // And at odd times between, on what little fuel comes.
+        backfire(kUnity * 85 / 100, 5, true);
+        next_backfire(1'500 - static_cast<int>((std::int64_t{f_.starve} * 700) >> 16));
     }
     // (a cut engine slows a little, and picks up again)
     work_ = open_ ? kUnity : 0;
@@ -306,6 +432,7 @@ void EngineFault::control() noexcept {
     if (!on_) {
         return;
     }
+    since_bang_ = std::min(since_bang_ + 1, 1'000);
     if (end_ != EngineEnd::None) {
         run_end();
     } else {
@@ -333,12 +460,17 @@ void EngineFault::control() noexcept {
     for (const Burst& b : bursts_) {
         sounding = sounding || b.env > kQ30 / 4096;
     }
+    if (banging_) {
+        banging_ =
+            std::any_of(bangs_.begin(), bangs_.end(), [](const Burst& b) { return b.env > 0; });
+        sounding = sounding || banging_;
+    }
     quiet_ = sounding ? 0 : quiet_ + 1;
     if (end_ != EngineEnd::None) {
         over_ = end_at_ > end_len_ && crank_ == 0 && quiet_ > 8;
-    } else if (!f_.any() && quiet_ > 8 && open_ && turns_ == kUnity && level_ == kUnity &&
-               drop_left_ <= 0) {
+    } else if (!f_.any() && quiet_ > 8 && open_ && turns_ == kUnity && level_ == kUnity) {
         on_ = false; // whole again (patched up)
+        drop_left_ = 0;
     }
 }
 
@@ -349,11 +481,11 @@ bool EngineFault::misses() noexcept {
     return miss_ > 0 && random() < miss_;
 }
 
-std::int32_t EngineFault::level() noexcept {
+std::int32_t EngineFault::level(bool dead) noexcept {
     if (drop_left_ > 0) {
         --drop_left_;
     }
-    const std::int32_t to = drop_left_ > 0 ? std::min(fade_, kDropTo) : fade_;
+    const std::int32_t to = dead ? 0 : drop_left_ > 0 ? std::min(fade_, kDropTo) : fade_;
     // Down in 4 ms, up in 8: an edge would click.
     if (level_ > to) {
         level_ = std::max(to, level_ - kUnity / 192);
@@ -371,6 +503,30 @@ std::int32_t EngineFault::next(std::int64_t inc) noexcept {
     const std::int32_t was = now_;
     now_ = metal(2 * inc);
     return (was + now_) / 2;
+}
+
+template <std::size_t M>
+std::int64_t EngineFault::sound(std::array<Burst, M>& pool, std::uint32_t& noise) noexcept {
+    std::int64_t out = 0;
+    for (Burst& b : pool) {
+        if (b.env <= 0) {
+            continue;
+        }
+        if (b.wait > 0) {
+            --b.wait;
+            continue;
+        }
+        std::int64_t e = b.env >> 14; // Q16
+        if (b.at < b.rise) {
+            e = e * ++b.at / b.rise;
+        } else {
+            b.env = (b.env * b.decay) >> 30;
+            b.env = b.env < kQ30 / 65'536 ? 0 : b.env;
+        }
+        const std::int64_t n = ((std::int64_t{xorshift(noise) - 32768} * e) >> 16) * b.gain;
+        out += b.bottom.high(b.top.low(static_cast<std::int32_t>(n >> 15)));
+    }
+    return out;
 }
 
 std::int32_t EngineFault::metal(std::int64_t inc) noexcept {
@@ -415,23 +571,9 @@ std::int32_t EngineFault::metal(std::int64_t inc) noexcept {
         const std::int64_t n = ((std::int64_t{hiss()} * bite_) >> 16) * kGrindGain;
         out += grind_bottom_.high(grind_top_.low(static_cast<std::int32_t>(n >> 15)));
     }
-    for (Burst& b : bursts_) {
-        if (b.env <= 0) {
-            continue;
-        }
-        if (b.wait > 0) {
-            --b.wait;
-            continue;
-        }
-        std::int64_t e = b.env >> 14; // Q16
-        if (b.at < b.rise) {
-            e = e * ++b.at / b.rise;
-        } else {
-            b.env = (b.env * b.decay) >> 30;
-            b.env = b.env < kQ30 / 65'536 ? 0 : b.env;
-        }
-        const std::int64_t n = ((std::int64_t{hiss()} * e) >> 16) * b.gain;
-        out += b.bottom.high(b.top.low(static_cast<std::int32_t>(n >> 15)));
+    out += sound(bursts_, noise_);
+    if (banging_) {
+        out += sound(bangs_, bang_noise_);
     }
     return static_cast<std::int32_t>(std::clamp<std::int64_t>(out, -(1 << 20), 1 << 20));
 }

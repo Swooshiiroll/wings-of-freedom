@@ -71,9 +71,9 @@ struct EngineInputs {
     // rpm it turns at (a closed throttle's idle too), as long as it lasts.
     std::int32_t overrun = 0;
     std::int32_t airspeed = 0; // m/s: the prop tips' forward speed (helical tip Mach)
-    // Whether its cylinders fire: an engine that has stopped (out of fuel, shot out, switched off)
-    // still turns while its revs spin down, its prop and fan heard, but nothing fires and nothing
-    // pops (the review of build plan B, note 7).
+    // Whether its cylinders fire: one switched off as its plane lands or crashes still turns while
+    // its revs spin down, its prop and fan heard, but nothing fires and nothing pops (the review of
+    // build plan B, note 7). One that stops in the air dies as `faults` say instead.
     bool firing = true;
     // The spec's `highcut` times this (Q16, kMinHighcutScale..kMaxHighcutScale): the tuning's
     // sound.engine_highcut (decided 50), as a recipe's high-cut (core/synth.hpp,
@@ -225,14 +225,19 @@ class EngineModel {
     // Firings and pops dropped since the start for want of room (kMaxActivePulses): none, for any
     // spec the parser takes up to 4,000 rpm.
     [[nodiscard]] std::int64_t dropped() const noexcept { return dropped_; }
+    // Whether a fault has any part in what it plays (#410): not once it's whole again.
+    [[nodiscard]] bool hurt() const noexcept { return hurt_; }
     // The load as it glides to its input's (Q16).
     [[nodiscard]] std::int64_t load() const noexcept { return load_; }
     // Stopped and done: its crank still (rpm 0), no pulse or pop sounding, so nothing it plays
     // moves any more (its filters may hold their last bit, -2 of 32,767 at most): a voice playing
-    // it can go. Not a wait for exact silence, which a two-pole filter may never reach.
+    // it can go. Not a wait for exact silence, which a two-pole filter may never reach. One that
+    // died and is meant to run again (patched up, or another plane's in its place) isn't: the mixer
+    // renders no silent engine, so it would never wake.
     [[nodiscard]] bool silent() const noexcept {
-        return rpm_ == 0 && inc_ == 0 && (target_.rpm <= 0 || fault_.over()) && active_ == 0 &&
-               pop_count_ == 0 && (!fault_.on() || fault_.over());
+        const bool dead = fault_.over() && !target_.firing;
+        return rpm_ == 0 && inc_ == 0 && (target_.rpm <= 0 || dead) && active_ == 0 &&
+               pop_count_ == 0 && (!fault_.on() || dead);
     }
 
   private:

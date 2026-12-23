@@ -516,7 +516,7 @@ class Mixer {
     [[nodiscard]] Slot* find(VoiceId id) noexcept;
     [[nodiscard]] const Slot* find(VoiceId id) const noexcept;
     // An engine recipe's faults, as `p` has them (VoiceParams::model).
-    static void apply_faults(Slot& s, const VoiceParams& p) noexcept;
+    static void apply_faults(Slot& s, const VoiceParams& p, bool glide) noexcept;
     void mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept;
     // The next `frames` frames (at most kMixChunk) of the whole mix, however loud, into wide_.
     void mix_wide(int frames) noexcept;

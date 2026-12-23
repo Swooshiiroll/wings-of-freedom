@@ -33,8 +33,8 @@ void GlideSounds::run(Audio& audio) {
 
 void GlideSounds::update(Audio* audio, std::span<const Body> bodies, const Rules& rules,
                          const Listener& listener, const SoundParams& p, SoundMode mode,
-                         std::uint32_t tick, int engines_volume, int wind_volume,
-                         int engines_heard) {
+                         std::uint32_t tick, int engines_volume, int wind_volume, int engines_heard,
+                         bool engines_waiting) {
     if (audio == nullptr || !audio->live()) {
         return;
     }
@@ -47,7 +47,8 @@ void GlideSounds::update(Audio* audio, std::span<const Body> bodies, const Rules
     Listener heard_by = listener;
     heard_by.mode = mode == SoundMode::Simulation ? HearMode::Simulation : HearMode::Arcade;
     listen_.plan(bodies, rules, heard_by, p, tick, wind_volume > 0, engines_volume > 0,
-                 std::max(0, p.engine_voices - engines_heard), audio->room(), actions_);
+                 std::max(0, p.engine_voices - engines_heard), audio->room(), engines_waiting,
+                 actions_);
     run(*audio);
 }
 
