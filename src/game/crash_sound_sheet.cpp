@@ -35,7 +35,7 @@ constexpr double kMaxHeldDb = 8.0;
 // it.
 constexpr double kBomberWithinDb = 1.5;
 constexpr double kFighterUnderDb = 3.0;
-constexpr double kMaxPercent = 1.0; // of a core, bombs and crashes at their busiest
+constexpr double kMaxPercent = 1.5; // of a core, bombs and crashes at their busiest (decided 20)
 
 struct Look {
     const char* id;
@@ -527,7 +527,7 @@ int save_crash_models(const std::string& base, const std::string& folder, std::s
                " (the furthest " + fixed(told_off, 1) + " dB)\n";
     numbers += "  the mix through the final limiter never passes its ceiling: " + pass(mix_ok) +
                " (the most " + fixed(most_db, 2) + " dBFS)\n";
-    numbers += "  bombs and crashes at their busiest under " + fixed(kMaxPercent, 0) +
+    numbers += "  bombs and crashes at their busiest under " + fixed(kMaxPercent, 1) +
                "% of a core (timed, this machine): " + (all < kMaxPercent ? "pass" : "OVER") +
                " (" + fixed(all, 3) + "%)\n";
     if (!(bomber_ok && fighter_ok && yours_ok && tick_ok && dry_ok && told_ok && mix_ok)) {

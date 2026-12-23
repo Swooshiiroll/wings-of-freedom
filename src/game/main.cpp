@@ -118,7 +118,8 @@
 //                     armour or wood); or a bomb (#409), from a height or under your guns:
 //                     --board-sound bomb-500lb --board-as 5000ft (or guns); or a
 //                     crash: --board-sound crash-steep --board-as p51d (-middle, -shallow,
-//                     -collision). --board-fly S (with
+//                     -collision); or a flak gun, that far off: --board-sound flak-de-heavy
+//                     --board-as 5000ft (-cannon, -mg). --board-fly S (with
 //                     --shot) shows the picked sound S seconds into its fly-by
 //     --sound-sheet DIR  developer tool: render every recipe in assets/sound/ (custom/sound/
 //                     overrides) into DIR as NAME.wav (48 kHz mono 16-bit; a loop its length's
@@ -128,7 +129,8 @@
 //                     28 guns and every fighter's fit at every GUNS step, ARCADE and SIMULATION,
 //                     and guns, fits and bombers' gunners flown past you (gun-*.wav, #408), and
 //                     each calibre's hits on each surface and in flight (hit-*.wav, hits-*.wav),
-//                     with their measures and guards
+//                     and the bombs, crashes and flak (blast-*, rush-*, bomb*-*, crash*-*,
+//                     collision-* and flak-*.wav, #409), with their measures and guards
 //     --ref-sheet DIR developer tool: picture every *.wav in DIR (48 kHz mono 16-bit, a real
 //                     recording to match a recipe against) as NAME.png like the sound sheet's,
 //                     with numbers.txt, and exit; --ref-from S and --ref-len S picture a stretch
@@ -3029,8 +3031,8 @@ int main(int argc, char** argv) {
         // The world's sounds pause while the game does (a menu holding the battle, or a
         // singleplayer world waiting under the base panel or the end screens), and resume after
         // (Audio::hold_effects, sent only as it changes).
-        // Over the death screen after a crash of yours they fade over about a second instead, and
-        // the crash rings out (#409, decided 9).
+        // Over the death screen, after a crash of yours or leaving the battle area, they fade over
+        // about a second instead, and the crash rings out (#409, decided 9 and 21).
         EffectsHold effects_held = EffectsHold::None;
         const auto hold_effects = [&](EffectsHold hold) {
             if (sound_out != nullptr && hold != effects_held) {
@@ -7750,10 +7752,10 @@ int main(int argc, char** argv) {
             // follows (the teammate you watch, your plane where it fell or landed), with no bed.
             // As the view draws them; held while a menu holds the battle or a singleplayer world
             // waits (the base panel, the death and end screens).
-            hold_effects(held_still                             ? EffectsHold::Paused
-                         : !waiting                             ? EffectsHold::None
-                         : crashed_on_ground(world.bodies[you]) ? EffectsHold::Ending
-                                                                : EffectsHold::Paused);
+            hold_effects(held_still                           ? EffectsHold::Paused
+                         : !waiting                           ? EffectsHold::None
+                         : sounds_fade_out(world.bodies[you]) ? EffectsHold::Ending
+                                                              : EffectsHold::Paused);
             const Listener listener{static_cast<int>(you), static_cast<int>(eye_body), xf,
                                     static_cast<float>(area.w)};
             // A type volume at 0 takes no voices (#408, design/sound_guns.md, Type volumes in the

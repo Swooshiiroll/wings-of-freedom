@@ -1,8 +1,8 @@
 # Sound S2.3 and S2.4a: bombs, crashes, flak, dying engines and wounds (#409, #410)
 
-> **Status: confirmed by the owner (2026-12-23). Steps 0 to 3 are built. The owner approved the
-> bombs' and the crashes' sounds (decided 16 and 17); the flak waits for the owner's ear, and the
-> rest isn't built yet.** The owner asked for
+> **Status: confirmed by the owner (2026-12-23). Steps 0 to 3 are built, and the owner approved the
+> bombs, the crashes and the flak (decided 16 to 18). Steps 4 and 5 aren't built yet.** The owner
+> asked for
 > "an engine dying sound, crashing, bomb explosions, as well as sounds muffling when the pilot is
 > hit", and answered four rounds of questions (Decided, at the end). It ships in **v0.1.2**.
 > The audio engine is `design/sound.md`, the guns and hits `design/sound_guns.md`, the engines
@@ -331,8 +331,8 @@ the sounds and their levels (decided 17).
   - **It's never dropped:** a fourth kept voice (`kMaxKept`), beside your engine, your guns and the
     hits on you. It takes one of the 12, so the most voices at once stays as it was.
   - **Over the death screen** it plays to its end, while everything else fades over a second
-    (`sound.death_fade_s`) and holds. That goes by the crash: leaving the battle area brings the
-    death screen too, and there the effects still fade at once.
+    (`sound.death_fade_s`) and holds. Leaving the battle area brings the death screen too, and
+    the sounds fade the same way there (decided 21).
   - **Leaving early,** by the hangar, the title or a new battle, fades it out in a quarter of a
     second.
   - **A pause** before the death screen holds it at once with everything else, and it goes on from
@@ -590,7 +590,8 @@ How the 500 lb blast compares (each a sound's share of its energy by band, dB):
   - the shock's length, the dullness after each wound, and that landing clears it;
   - no sound clicks or ticks, and the final mix never passes full scale;
   - every sound approved so far renders exactly as before.
-- **Cost:** under 1% of a core more in a heavy fight *est.*, measured on the sheet.
+- **Cost:** bombs, crashes and flak at their busiest under 1.5% of a core, measured on the sheet (1.4%
+  as built, decided 20; the estimate was 1%).
 
 ## Decided (owner, 2026-12-23)
 
@@ -613,3 +614,8 @@ How the 500 lb blast compares (each a sound's share of its energy by band, dB):
 | 15 | Release | **v0.1.2** waits for these |
 | 16 | The bombs, as recorded for step 1 | **Approved** ("I like the way they sound now"): the blasts, the rush and their levels stay as built. So do the points raised with them, which the owner left as recommended: the wide spread by real charge, the two armour-piercing bombs sounding small, and in SIMULATION the rush stopping as the bomb bursts, before its late blast |
 | 17 | The crashes, as recorded for step 2 | **Approved** ("yes, I like the sounds"): the steep, middle and shallow crashes, the collisions, your own crash and their levels stay as built |
+| 18 | The flak, as recorded for step 3 | **Approved** ("Yes to all"): the bursts, the heavy guns' thud, the light guns and their levels stay as built |
+| 19 | A flak gun that held its fire saves up its shots and then fires them all at once (also in v0.1.1) | **Fix it in v0.1.2** ("Yes to all"), in a pull request of its own |
+| 20 | Bombs, crashes and flak at their busiest cost 1.4% of a core, not the 1% estimated | **Accepted** ("Yes to all") |
+| 21 | Leaving the battle area: the sounds stop at once | **Fade over a second,** as after a crash ("Yes to all") |
+| 22 | A collision that breaks both planes names only one of them | **Take the nearest plane as the other,** as built ("Yes to all") |

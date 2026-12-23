@@ -177,7 +177,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.own_collision` | 1.5 | A collision of yours (0 to 2) |
     | `sound.slide_long_s` | 2.5 | How long a shallow crash slides, all but level, s (0.3 to 3) |
     | `sound.slide_short_s` | 1.5 | And at `look.wreck_shallow_deg`, s (0.3 to 3) |
-    | `sound.death_fade_s` | 1 | How long the other effects take to fade as the death screen comes up over your crash, s (0 to 5) |
+    | `sound.death_fade_s` | 1 | How long the other effects take to fade as the death screen comes up, after your crash or leaving the battle area, s (0 to 5) |
     | `sound.flak_bursts` | 1 | How loud a heavy flak shell's burst is, by its charge, before its distance: at 1, an 8.8 cm's is as loud as a 500 lb bomb as far off, a 75 mm's 1.7 dB under it (format 69, #409, as the next four: Flak in flight; 0 to 2) |
     | `sound.flak_fire` | 0.5 | A heavy flak gun's own fire, a thud from the ground, on the same scale (0 to 2) |
     | `sound.flak_near_u` | 900 | ... fading to nothing this far off (u; about 2,000 ft across, 2,250 ft of height), so only low and near (0 to 6000) |
@@ -456,7 +456,8 @@ A plane hitting the ground, and two colliding in the air, are heard by the same 
   takes it.
 - **The death screen** (`EffectsHold::Ending`, How the engine runs): your crash rings out over it
   while the rest fades over `sound.death_fade_s`. Only a pause before that screen holds it, with
-  everything else: a page opened from the end menu, Options say, doesn't.
+  everything else: a page opened from the end menu, Options say, doesn't. Leaving the battle area
+  fades the sounds the same way (`sounds_fade_out`, `core/wreck_site.hpp`).
 - **A new battle** stops it from its first frame, before its first tick, as does the title or the
   hangar: it fades over a quarter of a second.
 
@@ -1086,7 +1087,8 @@ voice sine                   # a turbo: rises faster than the crank
   samples and hold their place, started ones too, and resume from it, fading back in. The music,
   and the effects that don't pause (the sound board's), play on. A held voice that's stopped is
   gone at once. Which music plays while paused is still open (Edge cases).
-  - **The death screen after a crash of yours** (`EffectsHold::Ending`, #409): they fade over
+  - **The death screen, after a crash of yours or leaving the battle area**
+    (`EffectsHold::Ending`, #409): they fade over
     `sound.death_fade_s` instead, and one that rings (`PlayOptions::rings`: your crash) plays on.
 - **The final limiter** (#409, `FinalLimiter`): bombs over guns over an engine can pass full scale,
   and cut flat there they crackle. What the device is fed (`Mixer::play_out`) is turned down for

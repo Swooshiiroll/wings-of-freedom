@@ -123,7 +123,8 @@ them under its version (see CLAUDE.md, "Releasing").
   middle one's slam, tearing and fire, a shallow one's long scrape (`core/crash_model`, integer-only;
   `core/crash_sound`, a weight for all 55 planes). A collision in the air crunches and tears by both
   planes. Your own crash is never dropped and rings out over the death screen while everything else
-  fades over a second (`EffectsHold`, `Mixer::hold_effects`). The sound board has CRASHES rows, and
+  fades over a second (`EffectsHold`, `Mixer::hold_effects`), as the sounds do when you leave the
+  battle area (`sounds_fade_out`). The sound board has CRASHES rows, and
   `--sound-sheet` renders them. Tuning format 68 (`sound.crashes`, `own_crash`, `collisions`,
   `own_collision`, `slide_long_s`, `slide_short_s`, `death_fade_s`).
   **Step 3, flak:** heavy shells burst with a hard crack and a deep whump by their real charge

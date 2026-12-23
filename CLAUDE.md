@@ -198,7 +198,10 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   in `numbers.txt`; and the hits (#408, design/sound_guns.md, Hits): `hit-CALIBRE-SURFACE` for
   each of 9 calibres on fabric, metal, an engine, armour and wood, `hit-armour-ping`,
   `hits-on-you-PLANE` for three planes, `hits-yours`, `hits-yours-cannon` and `hits-others`, each
-  of those also `-sim`, with their measures, guards and cost. `--ref-sheet DIR` pictures every
+  of those also `-sim`, with their measures, guards and cost; and the bombs, crashes and flak (#409,
+  design/sound_blasts.md; every name is in design/sound.md): `blast-*`, `rush-*`, `bomb-*` and
+  `bombs-*`, `crash-LOOK-PLANE`, `crash-yours*`, `crashes-busy`, `collision-*` and `flak-*`, with
+  the same. `--ref-sheet DIR` pictures every
   48 kHz mono 16-bit
   `*.wav` in DIR (real recordings, kept outside the repo; design/sound_engines.md) as `NAME.png`
   beside it, with a `numbers.txt` in DIR, in the same panels and numbers; `--ref-from S --ref-len
@@ -209,7 +212,7 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   (design/sound.md, The sound board; Esc quits), and with `--shot` saves it at 1080p and exits
   without opening an audio device; `--board-sound NAME --board-as ID[:STEP]` opens it on a sound
   played as a plane at an engine step (`--board-as spitfire9:1`), or on a gun (its id, #408) as a
-  plane's fit at a GUNS step or its rear gunner (`--board-sound mg15 --board-as bf110c:gunner`; a bomber's gunners, `heyford:gunner`), or on a calibre's hits as what they strike (`--board-sound hit-cannon20 --board-as fabric`: metal, fabric, engine, armour or wood), `--board-mode
+  plane's fit at a GUNS step or its rear gunner (`--board-sound mg15 --board-as bf110c:gunner`; a bomber's gunners, `heyford:gunner`), or on a calibre's hits as what they strike (`--board-sound hit-cannon20 --board-as fabric`: metal, fabric, engine, armour or wood), or on a bomb from a height or under your guns (`--board-sound bomb-500lb --board-as 5000ft`, or `guns`), a crash as a plane (`crash-steep --board-as p51d`; `-middle`, `-shallow`, `-collision`) or a flak gun that far off (`flak-de-heavy --board-as 5000ft`; `-cannon`, `-mg`), `--board-mode
   arcade|simulation` hears it in that Sound Mode (with `--board-as`), and `--board-fly S` (with `--shot`) shows it S seconds into its fly-by. Shots and sheets skip the title
   and the hangar, and never save progress. `--menu pause|options|display|audio|gameplay|controls|controller|base|shop|end` shows a menu page over the shot (controls and controller are the Controls page's Keyboard and Controller tabs; base and shop
   land you first, shop with the fitting screen open; end ends the run), `--runway S` closes the runway (`--runway once`: shut until the wave is cleared, #361's mock-up), `--sos` calls the SOS, `--tips off` turns Navigation Tips off and `--targeting off` the Targeting Aid (its bracket, gauge needles and height chevrons, #394), and `--stick-layout classic|twin` sets the pad's stick layout (#399); `--menu hangar`
@@ -292,7 +295,9 @@ talk to the owner.
   `assets/sound/engine-<family>.txt` only if its engine is a new family. **A new plane also needs
   its row in `core/hit_sound.cpp`** (what its wings, fuselage and tail are made of: metal, fabric or
   wood, from its real construction; design/sound_guns.md, Construction by part), so a hit on it
-  sounds right. A missing row of either fails a test. The owner listens to it.
+  sounds right, **and in `core/crash_sound.cpp`** (its real loaded weight; design/sound_blasts.md,
+  The planes' weights), so its crash does. A missing row of any fails a test. The owner listens to
+  it. A new bomb weight needs its real charge too (`bomb_charge_g`, The bombs' charges).
 
 **Every area agent:**
 

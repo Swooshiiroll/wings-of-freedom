@@ -38,7 +38,8 @@ constexpr double kMaxHeldDb = 8.0;
 // 1,000 ft off under them, by this at most.
 constexpr double kCloseOverDb = 3.0;
 constexpr double kMiddleUnderDb = 4.0;
-constexpr double kMaxPercent = 1.0; // of a core, bombs, crashes and flak at their busiest
+// Of a core, bombs, crashes and flak at their busiest (decided 20).
+constexpr double kMaxPercent = 1.5;
 
 struct Country {
     const char* id;
@@ -564,7 +565,7 @@ int save_flak_models(const std::string& base, const std::string& folder, std::st
     numbers += "  the mix through the final limiter never passes its ceiling: " + pass(mix_ok) +
                " (the most " + fixed(most_db, 2) + " dBFS)\n";
     const double most = std::max(all, mixed);
-    numbers += "  bombs, crashes and flak at their busiest under " + fixed(kMaxPercent, 0) +
+    numbers += "  bombs, crashes and flak at their busiest under " + fixed(kMaxPercent, 1) +
                "% of a core (timed, this machine): " + (most < kMaxPercent ? "pass" : "OVER") +
                " (" + fixed(most, 3) + "%)\n";
     if (!(close_ok && middle_ok && behind_ok && tick_ok && dry_ok && told_ok && mix_ok)) {
