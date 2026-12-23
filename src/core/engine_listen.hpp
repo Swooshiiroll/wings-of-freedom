@@ -175,6 +175,9 @@ inline constexpr std::uint32_t kEndLateTicks = 30;
 // An engine that comes back while it dies goes on dying till it has run this long (0.25 s): in a
 // joined game a host's correction can bring yours back for a few ticks as its fuel runs out.
 inline constexpr std::uint32_t kBackToLifeTicks = 15;
+// A twin's engine gone without a death to hear (its end came in a gap) runs down over this many
+// ticks (0.4 s) on the model, nothing firing: stopped at once its propeller would click.
+inline constexpr std::uint32_t kGoneTicks = 24;
 
 // A stopped engine's revs (core/engine_revs.hpp) below this share of its rated rpm have spun down:
 // its voice is let go.
@@ -338,10 +341,12 @@ class EngineListen {
             bool starved = false; // yours, its last fuel heard
             bool back = false;    // running again as it dies, since `back_at`
             std::uint32_t back_at = 0;
+            bool fading = false; // on the model, gone without a death to hear: running down
         };
         std::array<Life, 2> life{};
         std::uint32_t seen = 0; // when, by its plane's clock
         bool racing = false;    // its plane was going down with a good engine
+        bool twin_fall = false; // both a twin's engines have raced in this fall
         bool struck = false;    // it was down before its engine was done dying: it stops there
         bool keep = false;      // started kept: your own engine (EngineAction::keep)
         bool cut = false;       // its voice is gone (dropped): silent, waiting for room

@@ -61,7 +61,8 @@ constexpr std::int32_t kBangCrack = 74'000;
 constexpr std::int64_t kWaver = 13'107; // a fifth of the share
 // How deep a recipe's dropout goes.
 constexpr std::int32_t kDropTo = kUnity / 5;
-// Two backfires are never nearer than this, but for a pair's; and how loud a cough's is.
+// Two backfires are never called for nearer than this, but for a pair's (each then comes up to 60
+// ms late, so two can sound some 55 ms apart); and how loud a cough's is.
 constexpr int kBangApartMs = 110;
 constexpr std::int32_t kCoughBang = kUnity * 50 / 100;
 

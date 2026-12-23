@@ -11,6 +11,7 @@
 #include "core/hash.hpp"
 #include "core/mixer.hpp"
 #include "core/sound_sheet.hpp"
+#include "core/sound_space.hpp"
 
 #include <doctest/doctest.h>
 
@@ -452,6 +453,8 @@ Backfires backfires(EngineFaults f, double seconds, std::uint32_t seed) {
     }
     return b;
 }
+// As the owner chose it: sound.backfire's own default.
+constexpr double kChosen = SoundParams{}.backfire;
 EngineFaults starving(double much) {
     EngineFaults f = dying(EngineEnd::Starved, 3'000);
     f.bang = static_cast<std::int32_t>(much * kUnity);
@@ -478,14 +481,14 @@ double how_many(const EngineFaults& f, double seconds) {
 TEST_CASE(
     "A sputtering engine backfires all through it, at uneven times and none alike, and not once it "
     "has stopped") {
-    CHECK(how_many(starving(1.0), 4.0) > 5.0);
-    CHECK(how_many(starving(1.0), 4.0) < 11.0);
-    CHECK(how_many(starving(2.0), 4.0) > how_many(starving(1.0), 4.0) + 2.0);
+    CHECK(how_many(starving(kChosen), 4.0) > 9.0);
+    CHECK(how_many(starving(kChosen), 4.0) < 15.0);
+    CHECK(how_many(starving(kChosen / 2.0), 4.0) < how_many(starving(kChosen), 4.0) - 2.0);
     CHECK(how_many(starving(0.0), 4.0) == 0.0);
     std::vector<double> gaps;
     int hard = 0;
     for (std::uint32_t s = 1; s <= 40; ++s) {
-        const Backfires b = backfires(starving(1.0), 5.0, s);
+        const Backfires b = backfires(starving(kChosen), 5.0, s);
         std::vector<double> loud = b.db;
         for (std::size_t i = 0; i < b.at.size(); ++i) {
             CHECK(b.at[i] < 2.9); // (its last tenth, and after: only the wind turns it)
@@ -515,12 +518,12 @@ TEST_CASE(
 TEST_CASE(
     "A badly hurt engine's coughs backfire now and then, more the nearer it is to dead, fewer and "
     "softer than its last fuel's") {
-    const double some = how_many(coughing(0.2, 1.0), 20.0);
-    const double most = how_many(coughing(1.0, 1.0), 20.0);
+    const double some = how_many(coughing(0.2, kChosen), 20.0);
+    const double most = how_many(coughing(1.0, kChosen), 20.0);
     CHECK(some > 0.2);
     CHECK(most > 3.0 * some);
-    CHECK(most / 20.0 < 0.4 * how_many(starving(1.0), 4.0) / 3.0); // a second
-    CHECK(how_many(coughing(0.0, 1.0), 20.0) == 0.0);              // no cough, none
+    CHECK(most / 20.0 < 0.4 * how_many(starving(kChosen), 4.0) / 3.0); // a second
+    CHECK(how_many(coughing(0.0, kChosen), 20.0) == 0.0);              // no cough, none
     const auto middle = [](const EngineFaults& f, double seconds) {
         std::vector<double> all;
         for (std::uint32_t s = 1; s <= 40; ++s) {
@@ -530,7 +533,7 @@ TEST_CASE(
         std::sort(all.begin(), all.end());
         return all[all.size() / 2];
     };
-    CHECK(middle(coughing(1.0, 1.0), 20.0) < middle(starving(1.0), 4.0) - 3.0);
+    CHECK(middle(coughing(1.0, kChosen), 20.0) < middle(starving(kChosen), 4.0) - 3.0);
 }
 
 TEST_CASE("The other deaths never backfire, and the rest of a sputter is as it was without") {
@@ -544,7 +547,7 @@ TEST_CASE("The other deaths never backfire, and the rest of a sputter is as it w
     }
     // They only add: under the ceiling, a sputter's samples but for theirs are the same.
     for (std::uint32_t s = 1; s <= 10; ++s) {
-        const Backfires b = backfires(starving(1.0), 4.0, s);
+        const Backfires b = backfires(starving(kChosen), 4.0, s);
         REQUIRE_FALSE(b.at.empty());
         const auto before = static_cast<std::size_t>(b.at.front() * 48'000.0) - 480;
         CHECK(std::all_of(b.samples.begin(),
@@ -556,10 +559,11 @@ TEST_CASE("The other deaths never backfire, and the rest of a sputter is as it w
 TEST_CASE("A backfire is a dry report: no click, no ring, a thump under a crack") {
     for (std::uint32_t s = 1; s <= 12; ++s) {
         CAPTURE(s);
-        const Backfires b = backfires(starving(1.0), 4.0, s);
+        const Backfires b = backfires(starving(kChosen), 4.0, s);
         Samples led(4'096, 0);
         for (const double x : b.samples) {
-            led.push_back(saturate16(static_cast<std::int64_t>(x)));
+            // (eased under full scale, as the game plays them)
+            led.push_back(saturate16(under_ceiling(static_cast<std::int64_t>(x))));
         }
         CHECK(biggest_step(led) < 0.90);
         CHECK(band_share_db(led, 6'000.0, 24'001.0) < -12.0);
@@ -577,4 +581,38 @@ TEST_CASE("Backfires are the same samples on every compiler (golden hashes)") {
     last.starve = kUnity * 3 / 4;
     last.bang = kUnity;
     CHECK(hash_samples(alone(last, 144'000)) == 0xc80d633e3612a868ull);
+    // (and a cough's and the last fuel's at the owner's strength)
+    CHECK(hash_samples(on_model(coughing(1.0, 2.0), 9'600 + 240'000)) == 0x5348689773cabe09ull);
+    last.bang = 2 * kUnity;
+    CHECK(hash_samples(alone(last, 144'000)) == 0x2a849dc29fff800full);
+}
+
+TEST_CASE(
+    "An engine's level is taken off inside it, gliding, before its samples are cut; at 1 it does "
+    "nothing") {
+    // Twice as loud as it can be told apart from: a racing engine's own loudness goes over full
+    // scale, and a gain after it only turns the flat tops down.
+    EngineInputs in = flat_out();
+    EngineModel whole;
+    EngineModel half;
+    whole.start(twelve(), 5, in);
+    in.level = kUnity / 2;
+    half.start(twelve(), 5, in);
+    Samples a(24'000);
+    Samples b(24'000);
+    whole.render(a.data(), 24'000);
+    half.render(b.data(), 24'000);
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        CHECK(std::abs(2 * b[i] - a[i]) <= 2);
+    }
+    CHECK(whole.cut() == 0);
+    // From one to the other over a block, with no step.
+    in.level = kUnity;
+    half.set(in);
+    half.render(b.data(), 24'000);
+    whole.render(a.data(), 24'000);
+    for (std::size_t i = 2 * kEngineBlock; i < a.size(); ++i) {
+        CHECK(a[i] == b[i]);
+    }
+    CHECK(biggest_step(b) < 1.2 * biggest_step(a));
 }

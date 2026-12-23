@@ -151,15 +151,16 @@ them under its version (see CLAUDE.md, "Releasing").
   (`core/engine_fault`). On the engine model each firing is played or missed by itself; the recipe
   engines and the jet get dropouts and a wavering pitch. It dies by its cause: shot out (a bang,
   grinding, a dead stop), burnt out (it seizes), out of fuel or its tank ruptured (it sputters,
-  backfires and fades). A nearly dead engine's coughs backfire now and then too. The cause is worked out from what the game already sends (`core/engine_listen`), so a
-  joined game hears the same. **Gliding** has the wind, and the propeller's whoosh while it still
-  turns (`core/glide_listen`, `game/glide_sounds`, `glide-wind` and `glide-prop`). A plane falling
-  with a good engine races up to 25% over its rated revs. **Options > Audio:** the Wind & Cues
-  volume is live, the last of the four. The sound board plays an engine's troubles with G, and
-  `--sound-sheet` renders them (`hurt-*`). A whole engine sounds sample for sample as before, and
-  nothing in the simulation, the saves or the messages changes. Tuning format 70
-  (`sound.engine_miss`, `engine_knock`, `shot_out_s`, `burnt_out_s`, `sputter_s`, `backfire`,
-  `howl_over`, `glide_prop`, `glide_prop_rpm`, `glide_wind`).
+  backfires and fades). Most of a nearly dead engine's coughs backfire too. The cause is worked out
+  from what the game already sends (`core/engine_listen`), so a joined game hears the same.
+  **Gliding** has the wind, and the propeller's whoosh while it still turns (`core/glide_listen`,
+  `game/glide_sounds`, `glide-wind` and `glide-prop`). A plane falling with a good engine races up
+  to 25% over its rated revs. **Options > Audio:** the Wind & Cues volume is live, the last of the
+  four. The sound board plays an engine's troubles with G, and `--sound-sheet` renders them
+  (`hurt-*`). A whole engine sounds sample for sample as before, and nothing in the simulation, the
+  saves or the messages changes. Tuning format 70 (`sound.engine_miss`, `engine_knock`,
+  `shot_out_s`, `burnt_out_s`, `sputter_s`, `backfire`, `howl_over`, `glide_prop`, `glide_prop_rpm`,
+  `glide_wind`).
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

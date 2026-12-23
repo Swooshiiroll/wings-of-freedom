@@ -549,6 +549,16 @@ bool Mixer::kept(VoiceId id) const noexcept {
     return s != nullptr && s->keep;
 }
 
+std::int64_t Mixer::engines_cut() const noexcept {
+    std::int64_t all = 0;
+    for (const EngineRun& r : runs_) {
+        for (const EngineModel& m : r.model) {
+            all += m.cut();
+        }
+    }
+    return all;
+}
+
 void Mixer::end(Slot& s) noexcept {
     if (s.run >= 0) {
         runs_[static_cast<std::size_t>(s.run)].used = false;

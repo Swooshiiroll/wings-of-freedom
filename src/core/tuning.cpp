@@ -639,7 +639,8 @@ constexpr std::array<FloatKey, 407> kFloats = {{
     {"Hurt engines (#410, design/sound_blasts.md, Engines): the share of its firings one all but "
      "dead misses; how loud its metal knock is (1: as made); how long it takes to die shot out and "
      "burnt out, and how long the last of its fuel or a ruptured tank sputters (s); how much it "
-     "backfires as it sputters and coughs (2: half as many again, 3 dB harder; 0: never); and "
+     "backfires as it sputters and coughs (2: as made; 1: a third fewer, 3 dB softer; 0: "
+     "never); and "
      "how far over its rated revs a falling plane's good engine races in a full dive (a share)",
      "sound.engine_miss", [](Tuning& t) -> float& { return t.sound.engine_miss; }, 0.0f, 0.9f},
     {nullptr, "sound.engine_knock", [](Tuning& t) -> float& { return t.sound.engine_knock; }, 0.0f,

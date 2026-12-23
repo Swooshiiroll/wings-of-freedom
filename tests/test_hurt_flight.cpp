@@ -1,8 +1,21 @@
 #include "core/hurt_flight.hpp"
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <optional>
+#include <sstream>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/engine_listen.hpp"
+#include "core/engine_model.hpp"
+#include "core/engine_sound.hpp"
+#include "core/engine_spec.hpp"
 
 #include <doctest/doctest.h>
 
@@ -68,4 +81,91 @@ TEST_CASE("The hurt flight: each trouble as the game leaves a plane, heard in it
             }
         }
     }
+}
+
+TEST_CASE("No engine is cut flat inside the model as it howls down: every plane, every engine "
+          "step, yours "
+          "and another's") {
+    // (the owner heard it: "The twin ends up peaking and causing audio crackles". No level after
+    // the model shows it, so it's counted there)
+    const EngineSpecSource shipped = [](std::string_view family) -> std::optional<std::string> {
+        std::ifstream in(std::filesystem::path(WOF_ASSETS_DIR) / "sound" / "engines" /
+                             (std::string(family) + ".txt"),
+                         std::ios::binary);
+        if (!in) {
+            return std::nullopt;
+        }
+        std::ostringstream s;
+        s << in.rdbuf();
+        return s.str();
+    };
+    Recipe loop;
+    loop.loop = true;
+    loop.length = 48'000;
+    EngineRecipes recipes;
+    recipes.recipe.fill(&loop);
+    std::array<std::optional<EngineSpec>, kEngineFamilies> specs{};
+    for (std::size_t f = 0; f < specs.size(); ++f) {
+        if (const auto text = shipped(family_id(static_cast<EngineFamily>(f)))) {
+            const EngineSpecParse parse = parse_engine_spec(*text, shipped);
+            REQUIRE(parse.ok());
+            specs[f] = parse.spec;
+            recipes.model[f] = true;
+            recipes.idle_rpm[f] = parse.spec.idle_rpm;
+        }
+    }
+    const Rules rules;
+    int engines = 0;
+    for (const EngineEntry& e : engine_entries()) {
+        const std::optional<EngineSpec>& spec = specs[static_cast<std::size_t>(e.sound.family)];
+        if (!spec || !recipes.on_model(e.sound)) {
+            continue;
+        }
+        ++engines;
+        const EngineBuild build = build_engine(*spec, engine_row(e.sound));
+        for (const HurtFlight::From from : {HurtFlight::From::Yours, HurtFlight::From::Past}) {
+            CAPTURE(static_cast<int>(e.plane));
+            CAPTURE(e.step);
+            CAPTURE(static_cast<int>(from));
+            HurtFlight f(rules, e.plane, outfit_with(FitPart::Engine, e.step), Trouble::Howling,
+                         from);
+            EngineListen listen;
+            const int body = static_cast<int>(f.bodies().size()) - 1;
+            std::array<EngineModel, 2> model{};
+            int playing = 0;
+            std::array<std::int16_t, 800> block{};
+            int most = 0;
+            while (!f.over()) {
+                f.tick();
+                std::vector<EngineAction> out;
+                listen.plan(f.bodies(), f.rules(), f.listener(HearMode::Arcade), recipes,
+                            f.heard_with({}), out, RevsClocks::world(f.clock()), RevsParams{}, 40);
+                for (const EngineAction& a : out) {
+                    if (a.body != body) {
+                        continue;
+                    }
+                    playing = a.kind == EngineAction::Kind::Start  ? a.engines
+                              : a.kind == EngineAction::Kind::Stop ? 0
+                                                                   : playing;
+                    for (std::size_t k = 0; k < static_cast<std::size_t>(playing); ++k) {
+                        if (a.kind == EngineAction::Kind::Start) {
+                            model[k].start(build, a.seeds[k], a.params.model[k]);
+                        } else {
+                            model[k].set(a.params.model[k]);
+                        }
+                    }
+                }
+                for (std::size_t k = 0; k < static_cast<std::size_t>(playing); ++k) {
+                    model[k].render(block.data(), 800);
+                    for (const std::int16_t x : block) {
+                        most = std::max(most, x < 0 ? -int{x} : int{x});
+                    }
+                }
+            }
+            CHECK(model[0].cut() + model[1].cut() == 0);
+            CHECK(most > 3'000);  // (it does howl)
+            CHECK(most < 29'000); // and with a decibel to spare
+        }
+    }
+    CHECK(engines > 80);
 }

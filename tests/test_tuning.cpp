@@ -161,7 +161,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("sound.shot_out_s = 1.2\n") != std::string::npos);
     CHECK(text.find("sound.burnt_out_s = 0.8\n") != std::string::npos);
     CHECK(text.find("sound.sputter_s = 3\n") != std::string::npos);
-    CHECK(text.find("sound.backfire = 1\n") != std::string::npos);
+    CHECK(text.find("sound.backfire = 2\n") != std::string::npos);
     CHECK(text.find("sound.howl_over = 0.25\n") != std::string::npos);
     CHECK(text.find("sound.glide_prop = 1\n") != std::string::npos);
     CHECK(text.find("sound.glide_prop_rpm = 130\n") != std::string::npos);

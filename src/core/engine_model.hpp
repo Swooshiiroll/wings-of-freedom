@@ -85,6 +85,10 @@ struct EngineInputs {
     // `firing` any more), and the fault takes them down from there. With none it plays exactly as
     // without.
     EngineFaults faults{};
+    // Its loudness (Q16): an engine that races as its plane falls gets far louder by itself, over
+    // full scale, so it's held down here, before its samples are cut to 16 bits, and never by its
+    // voice's gain after (that only turns down a crackle). It glides over a block.
+    std::int32_t level = kUnity;
 
     friend constexpr bool operator==(const EngineInputs&, const EngineInputs&) = default;
 };
@@ -225,6 +229,8 @@ class EngineModel {
     // Firings and pops dropped since the start for want of room (kMaxActivePulses): none, for any
     // spec the parser takes up to 4,000 rpm.
     [[nodiscard]] std::int64_t dropped() const noexcept { return dropped_; }
+    // Samples over 16 bits, so cut flat, since the start: a crackle if there are many.
+    [[nodiscard]] std::int64_t cut() const noexcept { return over_; }
     // Whether a fault has any part in what it plays (#410): not once it's whole again.
     [[nodiscard]] bool hurt() const noexcept { return hurt_; }
     // The load as it glides to its input's (Q16).
@@ -289,8 +295,15 @@ class EngineModel {
     std::int32_t wander_now_ = 0;
     std::int64_t inc_ = 0;      // phase a sample (2^32 a cycle)
     std::int64_t inc_step_ = 0; // its glide over the block
-    std::int64_t inc_to_ = 0;   // where the block ends: the next starts exactly there
-    std::int64_t to_next_ = 0;  // phase to the next event
+    // The level: where this block takes it (Q16), where it is (Q32) and its step a sample; and
+    // whether there's any to take off.
+    std::int32_t level_to_ = kUnity;
+    std::int64_t level_at_ = std::int64_t{kUnity} << 16u;
+    std::int64_t level_step_ = 0;
+    bool held_ = false;
+    std::int64_t over_ = 0;    // samples cut flat
+    std::int64_t inc_to_ = 0;  // where the block ends: the next starts exactly there
+    std::int64_t to_next_ = 0; // phase to the next event
     int next_event_ = 0;
     std::int64_t shift_ = 0; // the next event's timing shift
     // The pulse's shape and what it was built for.

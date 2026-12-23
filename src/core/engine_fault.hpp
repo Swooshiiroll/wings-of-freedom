@@ -47,7 +47,9 @@ struct EngineFaults {
     std::int32_t cough = 0;  // how often it cuts out for a moment, Q16 0..1
     std::int32_t knock = 0;  // how loud its knock is, Q16 (kUnity: as made)
     std::int32_t starve = 0; // how near the end of its fuel it is, Q16 0..1
-    std::int32_t bang = 0;   // how much it backfires as it coughs or starves, Q16 (kUnity: as made)
+    // How much it backfires as it coughs or starves, Q16: 2 as the owner chose it (sound.backfire),
+    // half that a third fewer and 3 dB softer.
+    std::int32_t bang = 0;
     EngineEnd end = EngineEnd::None;
     std::int32_t end_ms = 0; // how long it takes to die
 

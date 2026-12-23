@@ -310,6 +310,11 @@ void EngineModel::begin(std::uint32_t seed, const EngineInputs& in) noexcept {
     dropped_ = 0;
     fault_.start(seed);
     hurt_ = false;
+    level_to_ = std::clamp(in.level, 0, kUnity);
+    level_at_ = std::int64_t{level_to_} << 16u;
+    level_step_ = 0;
+    held_ = level_to_ != kUnity;
+    over_ = 0;
     rpm_ = std::max(0, in.rpm);
     load_ = std::clamp(in.load, 0, kUnity);
     wander_from_ = 0;
@@ -557,6 +562,11 @@ void EngineModel::control() noexcept {
         rpm_ = (rpm_ * fault_.turns()) >> 16;
     }
     inc_ = inc_to_;
+    // Its level, from exactly where the last block took it.
+    level_at_ = std::int64_t{level_to_} << 16u;
+    level_to_ = std::clamp(target_.level, 0, kUnity);
+    level_step_ = ((std::int64_t{level_to_} << 16u) - level_at_) / kEngineBlock;
+    held_ = level_to_ != kUnity || level_step_ != 0;
     // The wander: a new random target every 1 / rate seconds, an S-curve between. Each target
     // leans back against the last (half of it the other way), its spread kept at `wander` (the
     // new part sqrt(3) / 2 of it), so the rpm swings about its setting and stays on it over a few
@@ -836,8 +846,14 @@ std::int32_t EngineModel::sample() noexcept {
         out = cut_[1].low(cut_[0].low(o));
     }
     if (hurt_) {
-        // Its knock, its grinding and its blows: the engine's own metal.
-        out = under_ceiling(out + fault_.next(inc_));
+        out += fault_.next(inc_); // its knock, its grinding and its blows: the engine's own metal
+    }
+    if (held_) {
+        level_at_ += level_step_;
+        out = (out * (level_at_ >> 16u)) >> 16u;
+    }
+    if (hurt_) {
+        out = under_ceiling(out);
     }
     ++now_;
     return static_cast<std::int32_t>(out);
@@ -849,7 +865,9 @@ void EngineModel::render(std::int16_t* out, int count) noexcept {
             control();
         }
         block_pos_ = (block_pos_ + 1) % kEngineBlock;
-        out[i] = saturate16(sample());
+        const std::int32_t x = sample();
+        over_ += x > 32'767 || x < -32'768 ? 1 : 0;
+        out[i] = saturate16(x);
     }
 }
 

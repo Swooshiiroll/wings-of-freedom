@@ -2725,8 +2725,7 @@ TEST_CASE(
 }
 
 TEST_CASE("It backfires as it coughs and on its last fuel, by the tuning: never in the other "
-          "deaths, whole, "
-          "or the jet") {
+          "deaths, whole, or the jet") {
     Rig rig;
     rig.bodies = {flying(PlaneId::Spitfire1, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f),
                   flying(PlaneId::Bf109E3, 100.0f, 0.0f, 100.0f, 0.0f, 300.0f),
@@ -2738,7 +2737,7 @@ TEST_CASE("It backfires as it coughs and on its last fuel, by the tuning: never 
     ++rig.tick;
     (void)rig.frame();
     REQUIRE(rig.of(0).model[0].faults.cough > 0);
-    CHECK(rig.of(0).model[0].faults.bang == kUnity);
+    CHECK(rig.of(0).model[0].faults.bang == static_cast<std::int32_t>(rig.p.backfire * kUnity));
     for (std::size_t k = 1; k < 4; ++k) { // the tank, a shot, and the jet's tank
         rig.bodies[k].engine_on = false;
         (k == 2 ? rig.bodies[k].damage.engine : rig.bodies[k].fuel) = 0.0f;
@@ -2746,7 +2745,7 @@ TEST_CASE("It backfires as it coughs and on its last fuel, by the tuning: never 
     ++rig.tick;
     (void)rig.frame();
     CHECK(rig.of(1).model[0].faults.end == EngineEnd::Starved);
-    CHECK(rig.of(1).model[0].faults.bang == kUnity);
+    CHECK(rig.of(1).model[0].faults.bang == static_cast<std::int32_t>(rig.p.backfire * kUnity));
     CHECK(rig.of(2).model[0].faults.end == EngineEnd::ShotOut);
     CHECK(rig.of(2).model[0].faults.bang == 0);
     CHECK(rig.of(3).model[0].faults.end == EngineEnd::JetStarved);
@@ -2779,4 +2778,69 @@ TEST_CASE(
     CHECK(rig.playing() == 1 + 8 + 3);
     CHECK(until_let_go(rig, 3) == (1200 + kEndTailMs) * kTicksPerSecond / 1000 + 1); // 2.1 s
     CHECK(rig.playing() == 1 + 8);
+}
+
+TEST_CASE(
+    "On the model, a twin's engine gone in a gap runs down without firing: never stopped at once") {
+    Rig rig;
+    on_model(rig, {EngineFamily::Db60x});
+    rig.bodies = {flying(PlaneId::Bf110C, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+    rig.bodies[0].damage.engines = 2;
+    rig.bodies[0].damage.engine2 = 40.0f;
+    (void)rig.frame();
+    double last = rpm_of(rig.of(0).model[1]);
+    const double full = last;
+    REQUIRE(full > 2000.0);
+    rig.bodies[0].damage.engine2 = 0.0f;
+    rig.tick += 2 * kEndLateTicks;
+    for (std::uint32_t t = 0; t <= kGoneTicks; ++t) {
+        (void)rig.frame();
+        CHECK(rig.of(0).model[1].faults == EngineFaults{}); // no death: it's long over
+        CHECK_FALSE(rig.of(0).model[1].firing);
+        const double now = rpm_of(rig.of(0).model[1]);
+        CHECK(now <= last);
+        CHECK(last - now < full / 20.0);
+        last = now;
+        ++rig.tick;
+    }
+    CHECK(last == 0.0);
+    CHECK(rig.of(0).model[0].firing); // the other plays on
+}
+
+TEST_CASE(
+    "A twin falling with you is held down inside its engines, and isn't louder for losing one on "
+    "the way") {
+    Rig rig;
+    on_model(rig, {EngineFamily::Db60x});
+    rig.bodies = {flying(PlaneId::Bf110C, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+    Body& b = rig.bodies[0];
+    b.damage.engines = 2;
+    b.damage.engine2 = 40.0f;
+    (void)rig.frame();
+    CHECK(rig.of(0).model[0].level == kUnity); // whole: nothing's taken off
+    b.engine_on = false;
+    b.damage.going_down = true;
+    b.damage.fall = Fall::Pilot;
+    b.speed_u_s = plane_of(rig.rules, b).flight.dive_limit_u_s;
+    ++rig.tick;
+    (void)rig.frame();
+    const auto loud = [](const VoiceParams& v) {
+        return v.gain * static_cast<float>(v.model[0].level) / static_cast<float>(kUnity);
+    };
+    const float both = loud(rig.of(0));
+    CHECK(rig.of(0).gain >= 1.0f); // (the voice's gain takes nothing off: that would crackle)
+    CHECK(rig.of(0).model[1].level == rig.of(0).model[0].level);
+    b.damage.engine2 = 0.0f;
+    for (int t = 0; t < 200; ++t) {
+        ++rig.tick;
+        (void)rig.frame();
+        CHECK(loud(rig.of(0)) == both);
+    }
+    // One that falls with only one good engine is a single's howl from the start.
+    Rig one;
+    one.recipes = rig.recipes;
+    one.recipes.recipe.fill(&one.recipe);
+    one.bodies = {b};
+    (void)one.frame();
+    CHECK(loud(one.of(0)) > 1.5f * both);
 }

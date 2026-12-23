@@ -39,15 +39,14 @@ namespace wof {
 //
 // A third kind of voice plays a plane's engines on the engine model (#419, build plan C;
 // core/engine_model.hpp): one model per engine (a twin's two), from a pool of kEngineModelVoices
-// set aside when the mixer is made (an engine's model is about 7.9 KB, so a voice's two and the
-// samples it keeps ahead about 18 KB, the pool about 0.7 MB). Its inputs (each engine's rpm, load,
-// overrun, firing, airspeed and high-cut scale: VoiceParams::model) are the models', which glide
-// to them; its pitch
-// is a time scale on all it plays (Doppler: it's resampled, a straight line between samples, the
-// pitch gliding over kRampFrames), kept within a half and 2. It fades in over kModelAttack as it
-// starts, and stopping it fades it out over kModelRelease (a dead engine stops firing by its
-// inputs, not by stopping); it's gone at the end of that, or sooner once every engine has stopped
-// turning (EngineModel::silent).
+// set aside when the mixer is made (an engine's model is 10.8 KB, 2.7 of them its faults, #410; so
+// a voice's two and the samples it keeps ahead 23.7 KB, the pool 0.95 MB). Its inputs (each
+// engine's rpm, load, overrun, firing, airspeed, high-cut scale and faults: VoiceParams::model) are
+// the models', which glide to them; its pitch is a time scale on all it plays (Doppler: it's
+// resampled, a straight line between samples, the pitch gliding over kRampFrames), kept within a
+// half and 2. It fades in over kModelAttack as it starts, and stopping it fades it out over
+// kModelRelease (a dead engine stops firing by its inputs, not by stopping); it's gone at the end
+// of that, or sooner once every engine has stopped turning (EngineModel::silent).
 //
 // A fourth plays a plane's guns (#408 build plans B and C; core/gun_voice.hpp): a gun voice from a
 // pool of kGunVoices set aside when the mixer is made (10 KB each on MSVC), its slots on a bank's
@@ -303,6 +302,9 @@ class Mixer {
     VoiceId play_engine(const EngineBuild& build, const EngineRow& row, int engines,
                         const std::array<std::uint32_t, 2>& seeds, const VoiceParams& params,
                         const PlayOptions& how = {}) noexcept;
+    // Samples the engine models have cut flat, by the voices of each place's last start
+    // (EngineModel::cut): the sheet's guard, as no level after it can show it.
+    [[nodiscard]] std::int64_t engines_cut() const noexcept;
     // Engine-model voices in use (fading out counts).
     [[nodiscard]] int engines_playing() const noexcept;
     // Starts a plane's guns (#408, core/gun_voice.hpp): a gun voice on `slots` (their tables must

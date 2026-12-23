@@ -188,7 +188,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.shot_out_s` | 1.2 | How long an engine shot out takes to grind to its stop, s (0.2 to 10) |
     | `sound.burnt_out_s` | 0.8 | How long one burnt out takes to seize, s (0.2 to 10) |
     | `sound.sputter_s` | 3 | How long the last of your fuel coughs, and how long a ruptured tank or another plane's dry one sputters, s (0.2 to 10) |
-    | `sound.backfire` | 1 | How much an engine backfires on its last fuel and as it coughs: more of them and harder, 3 dB for each doubling; 0 never (0 to 3) |
+    | `sound.backfire` | 2 | How much an engine backfires on its last fuel and as it coughs: more of them and harder, 3 dB for each doubling; 0 never (0 to 3) |
     | `sound.howl_over` | 0.25 | How far over its rated revs a falling plane's good engine races at its dive limit, a share (0 to 0.5) |
     | `sound.glide_prop` | 1 | How loud your propeller is, turning in the wind with no fuel (0 to 3) |
     | `sound.glide_prop_rpm` | 130 | ... and how fast it turns at 200 mph, rpm; it follows the airspeed (10 to 1000) |
@@ -220,17 +220,19 @@ fits, and never changes them.
   - **The camera,** at any other time: there's no bed, and every plane flying with its engine
     running, or racing as it goes down (#410), is heard as another plane, the one the view follows
     too. The camera rides with the plane the view follows, at its place and its speed through the
-    air (a wreck or a landed plane is still). So that plane is heard at full loudness (gain 1, not `sound.own_engine`), panned by
-    where the view draws it, with no Doppler (they move together); every other plane's pan,
-    falloff and Doppler are measured from the camera, its speed counting toward the Doppler.
+    air (a wreck or a landed plane is still). So that plane is heard at full loudness (gain 1, not
+    `sound.own_engine`), panned by where the view draws it, with no Doppler (they move together);
+    every other plane's pan, falloff and Doppler are measured from the camera, its speed counting
+    toward the Doppler.
 - **Case by case:**
   - **Flying** (singleplayer, co-op, the training range, the run's opening): your cockpit. In the
     co-op opening the camera waits for the leader and glides to you, but your plane is flying with
     its engine running, so it's still your cockpit, the others panned by where the view draws them.
   - **Gliding** with your engine stopped (out of fuel, shot out or burnt out): still your cockpit,
     with no bed but the wind (Hurt engines and gliding). It hears from the same place the camera
-    riding with your plane would (your plane's place and speed), so the only change from the camera is Sound Mode's: SIMULATION keeps
-    the outside muffled through your cockpit. ARCADE hears it in open air either way.
+    riding with your plane would (your plane's place and speed), so the only change from the camera
+    is Sound Mode's: SIMULATION keeps the outside muffled through your cockpit. ARCADE hears it in
+    open air either way.
   - **Down in co-op, watching a teammate** (waiting to respawn, or a late joiner waiting to take
     off; Left and Right switch): the camera on the teammate you watch, who is heard at full
     loudness. Switching to another teammate moves the camera; a plane heard before and after keeps
@@ -520,6 +522,9 @@ the wind. The spec, and what was built of it, is `design/sound_blasts.md`, Engin
   - one patched up, or another plane's in its place, is whole, on the model and on a recipe.
 - **Revs:** a falling plane's good engine heads for `RevsInput::race`, which only the sound sets.
   The tachometer reads the same revs' rules without it, so it's as it was.
+- **A racing engine is held down inside the model** (`EngineInputs::level`), as its samples would go
+  over full scale and be cut flat there: turned down later, by its voice's gain, it crackles.
+  `EngineModel::cut` counts any that are.
 - **The wind and the propeller** have a planner of their own (`core/glide_listen.*`), carried out by
   `game/glide_sounds.*`: yours or the camera's, then the nearest planes falling with no engine, in
   the places the 8 engines leave. One the mixer drops comes back when there's room, after the

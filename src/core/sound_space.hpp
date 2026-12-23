@@ -155,7 +155,7 @@ struct SoundParams {
     float shot_out_s = 1.2f;
     float burnt_out_s = 0.8f;
     float sputter_s = 3.0f;
-    float backfire = 1.0f;
+    float backfire = 2.0f; // the owner's choice (decided 24)
     float howl_over = 0.25f;
     float glide_prop = 1.0f;
     float glide_prop_rpm = 130.0f;

@@ -615,11 +615,11 @@ The F119 (two-spool afterburning turbofan, bypass 0.30, counter-rotating spools 
   table) uses integer approximations as the synth's `pow_q16` does. No float, `sin`, `exp` or
   `pow`.
 - **The audio thread:** the engine models are preallocated in the mixer (one pool: two per engine
-  voice slot, `kEngineSlots` x 2), each with fixed-size delay lines and pulse queues (7.9 KB an
-  engine; as built in C, about 18 KB a voice with the samples it keeps ahead, and 0.7 MB for the
-  pool). A variant's compiled spec is immutable; the game thread
-  builds a new one on a reload and hands it over through the command ring, and frees the old one
-  only after the mixer has let go of it. No allocation, locks or freeing in `Mixer::mix`.
+  voice slot, `kEngineSlots` x 2), each with fixed-size delay lines and pulse queues (10.8 KB an
+  engine since #410's faults, 2.7 of them; 23.7 KB a voice with the samples it keeps ahead, and 0.95
+  MB for the pool). A variant's compiled spec is immutable; the game thread builds a new one on a
+  reload and hands it over through the command ring, and frees the old one only after the mixer has
+  let go of it. No allocation, locks or freeing in `Mixer::mix`.
 
 ## Cost and levels of detail
 
@@ -816,15 +816,17 @@ What the build of step 2 settled where the plan above left it open. The code: `c
   helical tip Mach), `firing`, and `highcut` (Q16, the tuning's `sound.engine_highcut` on the spec's
   `highcut`, decided 50; added after C, last, so the inputs' order is kept); and `faults` (#410,
   `core/engine_fault.hpp`: its misfires, coughs, knock, last fuel and backfires, and how it dies;
-  none by default, and then it plays exactly as before). The rpm is the shared rpm model's (decided
-  26): the model has **no throttle-to-rpm logic** and no governor of its own. The rpm moves to a new
-  value over one control block (5.3 ms), the load over about 40 ms.
-- **`EngineBuild`** = `build_engine(spec, row)`: plain fixed-size numbers, built on the game
-  thread and handed over. **`EngineModel`**: `start(build, seed, inputs)`, `set(inputs)`,
-  `render(out, count)`; fixed size (7.7 KB in build plan A, 7.9 KB since C), trivially copyable, allocating
-  nothing; `dropped()` counts firings dropped for want of room (none for any spec the parser
-  takes, up to 4,000 rpm) and `load()` is the load as it glides. **`engine_seed(variant, engine,
-  voice)`** gives its seed (a family's id since build plan B).
+  none by default, and then it plays exactly as before), and `level` (Q16, 1 by default: how far a
+  racing engine is held down before its samples are cut to 16 bits, gliding over a block). The rpm
+  is the shared rpm model's (decided 26): the model has **no throttle-to-rpm logic** and no governor
+  of its own. The rpm moves to a new value over one control block (5.3 ms), the load over about 40
+  ms.
+- **`EngineBuild`** = `build_engine(spec, row)`: plain fixed-size numbers, built on the game thread
+  and handed over. **`EngineModel`**: `start(build, seed, inputs)`, `set(inputs)`, `render(out,
+  count)`; fixed size (7.7 KB in build plan A, 7.9 KB since C, 10.8 KB with #410's faults),
+  trivially copyable, allocating nothing; `dropped()` counts firings dropped for want of room (none
+  for any spec the parser takes, up to 4,000 rpm) and `load()` is the load as it glides.
+  **`engine_seed(variant, engine, voice)`** gives its seed (a family's id since build plan B).
 
 ### The model's numbers
 
@@ -1159,12 +1161,12 @@ headroom change: each family is about 1 dB quieter now.)
 - **One that stops in the air** dies by its cause (#410, `design/sound_blasts.md`, Dying), a twin's
   while the other plays on, and then falls silent. Patched up, it runs again.
 - **The mixer** (note 6): a pool of `kEngineModelVoices` (40) voices' engines set aside when it's
-  made (two models each, 7.9 KB a model, about 0.7 MB), a `StartEngine` command (never thinned),
-  each engine-model voice's pitch a time scale (Doppler: resampled, a straight line between
-  samples, within 0.5-2), a fade in over 0.3 s and out over 0.4 s (the recipes' attack and
-  release, start values), retired at the fade's end or once every engine is `silent()`. Gain,
-  pan, muffles, the Engines type volume and pausing as every voice; `sound.voice_cap` and
-  `sound.engine_voices` unchanged. No direction effects (decided 43).
+  made (two models each, 10.8 KB a model, 0.95 MB), a `StartEngine` command (never thinned), each
+  engine-model voice's pitch a time scale (Doppler: resampled, a straight line between samples,
+  within 0.5-2), a fade in over 0.3 s and out over 0.4 s (the recipes' attack and release, start
+  values), retired at the fade's end or once every engine is `silent()`. Gain, pan, muffles, the
+  Engines type volume and pausing as every voice; `sound.voice_cap` and `sound.engine_voices`
+  unchanged. No direction effects (decided 43).
 - **Sound Mode, muffles and twins** as before: your own engine centred (ARCADE's bed, SIMULATION's
   loud engine through your cockpit), the others panned, Doppler'd and muffled.
 - **The sound board** (TEST builds): as a plane (Q/E, `--board-as`) whose family has a good spec,

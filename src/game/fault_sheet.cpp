@@ -120,6 +120,7 @@ class Hearing {
             run(a);
         }
         voices_ = std::max(voices_, mixer_.active());
+        cut_ = std::max(cut_, mixer_.engines_cut());
         std::array<std::int16_t, 2 * kTick> stereo{};
         mixer_.play_out(stereo.data(), kTick);
         for (int i = 0; i < kTick; ++i) {
@@ -158,6 +159,8 @@ class Hearing {
 
     [[nodiscard]] Samples take() { return std::move(out_); }
     [[nodiscard]] int most() const noexcept { return most_; }
+    // Samples cut flat inside its engines, where no level after can show it.
+    [[nodiscard]] std::int64_t cut() const noexcept { return cut_; }
     [[nodiscard]] int voices() const noexcept { return voices_; }
     [[nodiscard]] const FinalLimiter& limiter() const noexcept { return mixer_.limiter(); }
 
@@ -216,6 +219,7 @@ class Hearing {
     Samples out_;
     int most_ = 0;
     int voices_ = 0;
+    std::int64_t cut_ = 0;
 };
 
 // The ends of a render faded over 20 ms: it starts and stops with an engine running.
@@ -380,6 +384,7 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
     numbers += "\nhurt engines (#410), as the game hears them, by the final mix\n";
     double step = 0.0;
     int most = 0;
+    std::int64_t cut = 0; // inside the engines
     const auto keep = [&](const std::string& name, const std::string& title,
                           const std::string& what, Samples samples, const std::string& more = {}) {
         fade_ends(samples);
@@ -396,14 +401,15 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
             hear.tick(f.bodies(), f.rules(), f.listener(mode), f.clock());
         }
         most = std::max(most, hear.most());
+        cut += hear.cut();
         return hear.take();
     };
     const auto join = [](Samples& all, Samples more) {
         fade_ends(more);
         all.insert(all.end(), more.begin(), more.end());
     };
-    const auto each_s = [](Trouble t, From from) {
-        return HurtFlight(Rules{}, PlaneId::Spitfire1, Outfit{}, t, from).length_s();
+    const auto each_s = [](PlaneId plane, Trouble t, From from) {
+        return HurtFlight(Rules{}, plane, Outfit{}, t, from).length_s();
     };
 
     struct Death {
@@ -457,7 +463,8 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
             join(beside, fly(PlaneId::Spitfire1, d.trouble, From::Beside, HearMode::Arcade));
         }
         keep("hurt-dying-beside", "ANOTHER SPITFIRE'S ENGINE, 40 U OFF  (ARCADE)",
-             "ARCADE: shot out; from " + fixed(each_s(Trouble::ShotOut, From::Beside), 1) +
+             "ARCADE: shot out; from " +
+                 fixed(each_s(PlaneId::Spitfire1, Trouble::ShotOut, From::Beside), 1) +
                  " s burnt out; then out of fuel; then its tank ruptured",
              beside);
         keep("hurt-glide-open-sim", "FURY I, OUT OF FUEL, OPEN COCKPIT  (SIMULATION)",
@@ -469,7 +476,7 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
         }
         keep("hurt-jet", "F-22A: HURT, SHOT OUT, OUT OF FUEL  (ARCADE)",
              "ARCADE: next to no health left; from " +
-                 fixed(each_s(Trouble::NearlyDead, From::Yours), 1) +
+                 fixed(each_s(PlaneId::F22A, Trouble::NearlyDead, From::Yours), 1) +
                  " s shot out; then out of fuel",
              jet);
     }
@@ -486,6 +493,7 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
                       static_cast<std::uint32_t>(t));
         }
         most = std::max(most, hear.most());
+        cut += hear.cut();
         const double turned = 20.0 * std::log10(hear.limiter().lowest_q24() / 16'777'216.0);
         keep("hurt-busy", "NINE PLANES, YOUR GUNS, TROUBLE ALL ROUND  (ARCADE)",
              "ARCADE: yours nearly dead and your guns, eight others whole, rough, dying and "
@@ -499,6 +507,7 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
     worst.miss = kUnity / 4;
     worst.cough = kUnity;
     worst.knock = kUnity;
+    worst.bang = static_cast<std::int32_t>(std::lround(p.backfire * kUnity));
     EngineFaults dying;
     dying.end = EngineEnd::ShotOut;
     dying.end_ms = 5'000;
@@ -522,13 +531,33 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
                "% of a core; eight falling planes' winds " +
                fixed(glide_cost(engines, 8, false), 2) + "%\n";
     // Your howl against your own crash, the softest look of it: the loudest 125 ms of each, for the
-    // twins on the model and the loudest singles.
+    // twins and the loudest singles.
+    // And each howl's share over 5 kHz as it races against before it did (-55 dB at least, a
+    // muffled engine's being next to nothing): a crackle's is 6 to 14 dB over it.
     double howl_over_crash = -99.0;
+    double harsher = -99.0;
     double single_over_crash = -99.0;
-    for (const PlaneId plane :
-         {PlaneId::Bf110C, PlaneId::Ki45, PlaneId::Mosquito6, PlaneId::P51B, PlaneId::Spitfire9}) {
+    for (const PlaneId plane : {PlaneId::Bf110C, PlaneId::Ki45, PlaneId::Mosquito6, PlaneId::P38F,
+                                PlaneId::Beaufighter1, PlaneId::P51B, PlaneId::Spitfire9}) {
         const Samples howl = fly(plane, Trouble::Howling, From::Yours, HearMode::Arcade);
         const double loud = loudest_125(howl, 0, howl.size());
+        const auto over_5k = [&howl](double from, double to) {
+            Samples s(howl.begin() + static_cast<std::ptrdiff_t>(samples_at(from)),
+                      howl.begin() + static_cast<std::ptrdiff_t>(samples_at(to)));
+            // Its ends eased over 0.1 s: cut square they would be all the harshness there is.
+            const std::size_t n = samples_at(0.1);
+            for (std::size_t i = 0; i < n; ++i) {
+                const double share = 0.5 - 0.5 * std::cos(3.14159265 * static_cast<double>(i) /
+                                                          static_cast<double>(n));
+                s[i] = static_cast<std::int16_t>(s[i] * share);
+                std::int16_t& last = s[s.size() - 1 - i];
+                last = static_cast<std::int16_t>(last * share);
+            }
+            return band_share_db(s, 5'000.0, 24'001.0);
+        };
+        if (engines.recipes.on_model(engine_sound(plane, Outfit{}))) { // (a recipe's just rises)
+            harsher = std::max(harsher, over_5k(4.5, 6.0) - std::max(-55.0, over_5k(0.3, 1.4)));
+        }
         for (const float angle : {60.0f, 30.0f, 7.0f}) {
             Flight f(kit, p, HearMode::Arcade, 20.0f, 0.0f, {true, true}, plane);
             f.run_for(0.2);
@@ -551,6 +580,9 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
     };
     guard("nothing passes full scale: " + fixed(most_db, 1) + " dBFS at most", most_db <= kMostDb);
     guard("no click: the biggest step " + fixed(100.0 * step, 0) + "% of a peak", step <= kMaxStep);
+    guard("no sample is cut flat inside an engine: " + std::to_string(cut), cut == 0);
+    guard("a howl is no harsher than the engine was: " + signed_db(harsher) + " over 5 kHz at most",
+          harsher <= 3.0);
     guard("a twin's howl stays under its own crash: " + fixed(howl_over_crash, 1) + " dB at most",
           howl_over_crash < 0.0);
     numbers += "        (a single's, as approved: " + signed_db(single_over_crash) + " at most)\n";
