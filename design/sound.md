@@ -502,8 +502,7 @@ every build has it.
   (`sound.own_engine`), and everything outside is heard plainly.
 - **SIMULATION:** heard from your cockpit.
   - **The outside is muffled** through the canopy and airframe: duller (a low-pass) and quieter.
-    - This covers other planes' engines and guns (#408) now, and later every outside sound: hits,
-      blasts and flak.
+    - This covers other planes' engines, guns and hits (#408) now, and later blasts and flak.
   - **Your engine dominates:** it's loud and close, as in a real cockpit, not a bed under the
     fight.
     - **You hear it through the firewall and the airframe** (owner, 2026-12-19): it's muffled too,

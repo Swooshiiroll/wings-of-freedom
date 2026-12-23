@@ -1107,8 +1107,9 @@ come back when there's room. Q11 asks for 48.
     every rate a plane flies one at), built in 85-110 ms at load. Since decided 45 a gun's tables
     are the same at every rate, so 8 of the 30 repeat another (12 of 40 with Japan's); they're kept (decided 31), as the
     mechanism would need them again;
-  - a gun voice is **9,832 bytes** since step C (9,432 in B; its limiter over half of it), so the
-    pool of 24 is about 0.24 MB.
+  - a gun voice is **9,840 bytes** since step D (9,832 in C, 9,432 in B; its limiter over half of
+    it), so the pool of 24 is about 0.24 MB;
+  - a hit stream (step D) is **15,392 bytes**, so its pool of 26 is about 0.4 MB.
 
 ## Determinism and tests
 
@@ -1120,7 +1121,8 @@ come back when there's room. Q11 asks for 48.
   with its body and limiter (`tests/test_gun_voice.cpp`, since step B); each crack-led and
   thump-led. Since decided 45 each action is pinned with its mechanism turned back on too, so the
   model kept for it can't drift unheard. The synth's five hashes don't move. Step C adds one of an outside voice, passing with
-  its Doppler (`tests/test_gun_voice.cpp`).
+  its Doppler (`tests/test_gun_voice.cpp`). Step D adds the hits' bank, a hash a surface, and hit
+  streams' (`tests/test_hit_model.cpp`, `tests/test_hit_voice.cpp`).
 - **Tests:**
   - the budget: exact counts, including a single 57 mm shot;
   - barrel 0 lands on the game's shot times, and the detunes sum to zero;
