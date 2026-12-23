@@ -53,6 +53,33 @@ bool fires(World w, const Rules& r) {
     return false;
 }
 
+// One of the gun's own planes standing between it and the player (under_a_gun at 40 u up, 160 u
+// away), so it holds its fire.
+void put_in_way(World& w, const Rules& r) {
+    Body friendly = new_plane(r, PlaneId::Ar65E, 4920.0f, 5000.0f, 0.0f);
+    friendly.z = 20.0f;
+    friendly.speed_u_s = 0.0f;
+    w.bodies.push_back(friendly);
+    w.pilots.push_back(
+        new_pilot(static_cast<int>(w.bodies.size()) - 1, Style::Turn, Skill{}, w.rng));
+}
+
+// The ticks (from 1) at which the world's one gun fires, over `ticks` of them. Its rounds and
+// shells are taken away as they come, so the player stays up.
+std::vector<int> shot_ticks(World& w, const Rules& r, int ticks) {
+    std::vector<int> at;
+    for (int i = 1; i <= ticks; ++i) {
+        update_flak(w, r);
+        at.insert(at.end(), w.rounds.size() + w.flak.shells.size(), i);
+        w.rounds.clear();
+        w.flak.shells.clear();
+    }
+    return at;
+}
+
+constexpr Nation kFlakNations[] = {Nation::US, Nation::Germany, Nation::UK, Nation::Japan};
+constexpr FlakKind kKinds[] = {FlakKind::MachineGun, FlakKind::Cannon, FlakKind::Heavy};
+
 } // namespace
 
 TEST_CASE("The front line is halfway up with patchy groups, sites beyond, all machine guns") {
@@ -122,14 +149,106 @@ TEST_CASE("A gun fires at you only within its range and reach") {
 TEST_CASE("Guns ignore their own planes and hold fire rather than shoot through them") {
     const Rules r;
     World w = under_a_gun(r, Nation::Germany, FlakKind::MachineGun, 40.0f, 160.0f);
-    Body friendly = new_plane(r, PlaneId::Ar65E, 4920.0f, 5000.0f, 0.0f);
-    friendly.z = 20.0f; // between gun and player
-    friendly.speed_u_s = 0.0f;
-    w.bodies.push_back(friendly);
-    w.pilots.push_back(new_pilot(1, Style::Turn, Skill{}, w.rng));
+    put_in_way(w, r);
     CHECK_FALSE(fires(w, r));
     w.bodies[0].outcome = Outcome::ShotDown; // no player left
     CHECK_FALSE(fires(w, r));
+}
+
+TEST_CASE("A gun that never holds its fire keeps exactly its real rate") {
+    const Rules r;
+    for (const Nation nation : kFlakNations) {
+        for (const FlakKind kind : kKinds) {
+            const FlakStats& s = flak_stats(nation, kind);
+            CAPTURE(std::string(s.name));
+            World w = under_a_gun(r, nation, kind, 40.0f, 160.0f);
+            const std::vector<int> shots = shot_ticks(w, r, 60 * kTicksPerSecond);
+            REQUIRE_FALSE(shots.empty());
+            CHECK(shots.front() == 1);
+            CHECK(std::abs(static_cast<float>(shots.size()) - s.rpm) <= 1.0f); // in a minute
+            // Each shot within a tick or so of its time, so the rate never drifts.
+            const float gap = 60.0f / s.rpm * static_cast<float>(kTicksPerSecond);
+            float worst = 0.0f;
+            for (std::size_t i = 0; i < shots.size(); ++i) {
+                worst = std::max(
+                    worst, std::abs(static_cast<float>(shots[i]) - static_cast<float>(i) * gap));
+            }
+            CHECK(worst <= 1.5f);
+        }
+    }
+}
+
+TEST_CASE("A gun held by its own plane saves no rounds up (#451)") {
+    const Rules r;
+    constexpr int kAfter = 20 * kTicksPerSecond;
+    for (const Nation nation : kFlakNations) {
+        for (const FlakKind kind : kKinds) {
+            const FlakStats& s = flak_stats(nation, kind);
+            CAPTURE(std::string(s.name));
+            World never = under_a_gun(r, nation, kind, 40.0f, 160.0f);
+            const std::vector<int> free_shots = shot_ticks(never, r, kAfter);
+            for (const int hold_s : {2, 10}) {
+                CAPTURE(hold_s);
+                World w = under_a_gun(r, nation, kind, 40.0f, 160.0f);
+                put_in_way(w, r);
+                CHECK(shot_ticks(w, r, hold_s * kTicksPerSecond).empty());
+                w.bodies[1].y += 2000.0f; // the way clears
+                const std::vector<int> shots = shot_ticks(w, r, kAfter);
+                const auto in_a_second = std::count_if(shots.begin(), shots.end(),
+                                                       [](int t) { return t <= kTicksPerSecond; });
+                // The shot it had ready, at once, then its real rate: as a gun just starting.
+                CHECK(static_cast<float>(in_a_second) <= s.rpm / 60.0f + 1.0f);
+                const bool as_if_never_held = shots == free_shots;
+                CHECK(as_if_never_held);
+            }
+        }
+    }
+}
+
+TEST_CASE("A gun held only while it reloads fires when it would have anyway") {
+    const Rules r;
+    for (const FlakKind kind : kKinds) {
+        const FlakStats& s = flak_stats(Nation::Germany, kind);
+        CAPTURE(std::string(s.name));
+        World never = under_a_gun(r, Nation::Germany, kind, 40.0f, 160.0f);
+        const std::vector<int> free_shots = shot_ticks(never, r, 10 * kTicksPerSecond);
+        REQUIRE(free_shots.size() > 1);
+        const int held = (free_shots[1] - free_shots[0]) / 2;
+        World w = under_a_gun(r, Nation::Germany, kind, 40.0f, 160.0f);
+        CHECK(shot_ticks(w, r, 1).size() == 1);
+        put_in_way(w, r);
+        CHECK(shot_ticks(w, r, held).empty());
+        w.bodies[1].y += 2000.0f; // the way clears before it's ready
+        const std::vector<int> shots = shot_ticks(w, r, free_shots[1] - 1 - held);
+        REQUIRE(shots.size() == 1);
+        CHECK(shots.front() + 1 + held == free_shots[1]);
+    }
+}
+
+TEST_CASE("A gun held from the middle of its reload till after it saves no rounds up (#451)") {
+    const Rules r;
+    constexpr int kAfter = 20 * kTicksPerSecond;
+    for (const Nation nation : kFlakNations) {
+        for (const FlakKind kind : kKinds) {
+            const FlakStats& s = flak_stats(nation, kind);
+            CAPTURE(std::string(s.name));
+            World never = under_a_gun(r, nation, kind, 40.0f, 160.0f);
+            const std::vector<int> free_shots = shot_ticks(never, r, kAfter);
+            REQUIRE(free_shots.size() > 1);
+            const int reload = free_shots[1] - free_shots[0];
+            for (const int past : {reload / 2, 3 * reload}) { // half a round's worth, and three
+                CAPTURE(past);
+                World w = under_a_gun(r, nation, kind, 40.0f, 160.0f);
+                CHECK(shot_ticks(w, r, 1 + reload / 2).size() == 1); // fires, and is reloading
+                put_in_way(w, r);
+                CHECK(shot_ticks(w, r, reload - reload / 2 + past).empty());
+                w.bodies[1].y += 2000.0f; // the way clears, the gun ready by now
+                // On the first clear tick, then its normal gap to each of the next.
+                const bool as_if_never_held = shot_ticks(w, r, kAfter) == free_shots;
+                CHECK(as_if_never_held);
+            }
+        }
+    }
 }
 
 TEST_CASE("A machine gun's rounds hit you, and count as no one's kill") {

@@ -36,6 +36,14 @@ them under its version (see CLAUDE.md, "Releasing").
   - `tests/test_net_play.cpp`: the auto-targeting check over the network averages four enemies' dice; it
     hung on one.
 
+- **Fixed: flak guns and planes' gunners saved up shots while holding their fire** (#451). A gun with
+  one of its own side in the way kept counting down to its next shot, then fired everything it had
+  saved, one round a tick: a German MG 34 held for 2 s fired 45 rounds in the next second instead of
+  15, and an MG 15 rear gunner held for half a burst still got all of it off. Now it fires at once
+  if it was ready and carries on at its real rate (`fire`, `core/flak`; `fire_crew`,
+  `core/gunners`). A gun that never holds its fire is unchanged. No change to tuning, saves or
+  messages.
+
 - **Japan, a fourth nation** (design/japan.md): twelve fighters, the A2N3 (1933) to the N1K2-J (1945), each
   with its model, markings, researched figures, upgrades and armour by zone (design/ladders). It has its
   hangar tab, its progress in the saves (`jp`), five new engine sound families (Kotobuki, Sakae, Sakae

@@ -197,6 +197,60 @@ Placed off_tail(std::size_t body, float deg, float elev, float dist) {
     return {body, across * std::sin(a), -across * std::cos(a), dist * std::sin(e)};
 }
 
+// A plane with a dorsal gunner: a player's, or an enemy's.
+struct Gunned {
+    PlaneId type = PlaneId::Bf110C;
+    bool enemy = false;
+};
+// The MG 15 (1,000 rounds a minute) in three planes, and the Ju 87D's MG 81 (3,000).
+constexpr Gunned kGunned[] = {{PlaneId::Bf110C, false},
+                              {PlaneId::Ju87D, false},
+                              {PlaneId::Bf110C, true},
+                              {PlaneId::He111B2, true}};
+
+float dorsal_rpm(PlaneId type) {
+    Rules r = rear_rules();
+    const bool fighter = plane_type(type).role != Role::Bomber;
+    const Body b = new_plane(r, type, 0.0f, 0.0f, 0.0f, fighter ? gunner_fit(r, type) : -1);
+    for (const GunSpec& g : plane_of(r, b).guns) {
+        if (g.mount == Mount::Dorsal) {
+            return g.rpm;
+        }
+    }
+    return 0.0f;
+}
+
+// The ticks (from 1) at which its dorsal gunner fires over `ticks` at a plane held behind it, with
+// one of its own side held in the way for `held` ticks after the first `from`.
+std::vector<int> dorsal_shots(const Gunned& plane, int ticks, int from = 0, int held = 0) {
+    Rules r = rear_rules();
+    World w;
+    const bool fighter = plane_type(plane.type).role != Role::Bomber;
+    add_plane(w, r, plane.type, plane.enemy, false, Skill{0.0f, 0.15f},
+              fighter ? gunner_fit(r, plane.type) : -1);
+    const std::size_t target = add_plane(w, r, PlaneId::P36A, !plane.enemy);
+    const std::size_t mate = add_plane(w, r, PlaneId::P36A, plane.enemy);
+    const auto rounds = [&w, &r] {
+        int n = 0;
+        for (std::size_t g = 0; g < static_cast<std::size_t>(kGunSlots); ++g) {
+            const bool dorsal = plane_of(r, w.bodies[0]).guns[g].mount == Mount::Dorsal;
+            n += dorsal ? w.bodies[0].loadout.guns[g].fired : 0;
+        }
+        return n;
+    };
+    std::vector<int> at;
+    for (int i = 1; i <= ticks; ++i) {
+        const bool in_way = i > from && i <= from + held;
+        place(w, 0,
+              {{target, 0.0f, -130.0f, 20.0f}, {mate, in_way ? 0.0f : 3000.0f, -60.0f, 10.0f}});
+        repair(w.bodies[target], plane_of(r, w.bodies[target]).damage); // it stays up
+        const int before = rounds();
+        step(w, std::vector<InputCommand>(w.bodies.size()), r);
+        at.insert(at.end(), static_cast<std::size_t>(rounds() - before), i);
+    }
+    return at;
+}
+
 } // namespace
 
 TEST_CASE("Raids come every third wave: a pair, then three, then five, escorted from the second") {
@@ -551,6 +605,89 @@ TEST_CASE("Your rear gunner never fires at your side, and holds fire for another
         const std::size_t escort = add_plane(w, r, PlaneId::P36A, true, true);
         CHECK(held_fire(w, r, 0, {{enemy, 0.0f, -130.0f, 20.0f}, {escort, 0.0f, -60.0f, 10.0f}},
                         2.0f) > 0);
+    }
+}
+
+TEST_CASE("A gunner that never holds its fire keeps its gun's real rate, burst after burst") {
+    const GunnerParams p;
+    const auto ticks_in = [](float s) {
+        return static_cast<int>(std::lround(s * kTicksPerSecond));
+    };
+    const int burst = ticks_in(p.burst_s);
+    const int cycle = burst + ticks_in(p.pause_s);
+    for (const Gunned& plane : kGunned) {
+        CAPTURE(static_cast<int>(plane.type));
+        CAPTURE(plane.enemy);
+        const float gap = 60.0f / dorsal_rpm(plane.type) * static_cast<float>(kTicksPerSecond);
+        // Five bursts, each from its first shot: a new one starts after half a pause without any.
+        std::vector<std::vector<int>> bursts;
+        int last = -cycle;
+        for (const int t : dorsal_shots(plane, 5 * cycle - 10)) {
+            if (t - last > (cycle - burst) / 2) {
+                bursts.emplace_back();
+            }
+            bursts.back().push_back(t);
+            last = t;
+        }
+        REQUIRE(bursts.size() == 5);
+        for (std::size_t n = 0; n < bursts.size(); ++n) {
+            CAPTURE(n);
+            const std::vector<int>& shots = bursts[n];
+            CHECK(std::abs(shots.front() - static_cast<int>(n) * cycle) <= 1);
+            CHECK(shots.back() - shots.front() < burst);
+            CHECK(std::abs(static_cast<float>(shots.size()) - static_cast<float>(burst) / gap) <=
+                  1.0f);
+            float worst = 0.0f; // how far a shot is from its time, in ticks
+            for (std::size_t k = 0; k < shots.size(); ++k) {
+                worst = std::max(worst, std::abs(static_cast<float>(shots[k] - shots.front()) -
+                                                 static_cast<float>(k) * gap));
+            }
+            CHECK(worst <= 1.5f);
+        }
+    }
+}
+
+TEST_CASE("A gunner held by its own side saves no rounds up (#451)") {
+    const int burst = static_cast<int>(std::lround(GunnerParams{}.burst_s * kTicksPerSecond));
+    for (const Gunned& plane : kGunned) {
+        CAPTURE(static_cast<int>(plane.type));
+        CAPTURE(plane.enemy);
+        const float a_tick = dorsal_rpm(plane.type) / 60.0f / static_cast<float>(kTicksPerSecond);
+        const std::vector<int> never = dorsal_shots(plane, burst);
+        // A shot a few into the burst with a reload after it (the MG 81 mostly fires every tick).
+        std::size_t shot = 2;
+        while (shot + 1 < never.size() && never[shot + 1] - never[shot] < 2) {
+            ++shot;
+        }
+        REQUIRE(shot + 1 < never.size());
+        // Held from the burst's start, and from the middle of that reload till after it.
+        for (const int from : {0, never[shot]}) {
+            for (const int held : {6, 12, 18}) {
+                CAPTURE(from);
+                CAPTURE(held);
+                const int cleared = from + held;
+                const int left = burst - cleared; // of the burst, once the way clears
+                std::vector<int> after;
+                int while_held = 0;
+                for (const int t : dorsal_shots(plane, burst + 10, from, held)) {
+                    while_held += t > from && t <= cleared ? 1 : 0;
+                    if (t > cleared) {
+                        after.push_back(t - cleared);
+                    }
+                }
+                CHECK(while_held == 0);
+                // The shot it had ready, at once, then its real rate: as a burst just starting.
+                REQUIRE_FALSE(after.empty());
+                CHECK(after.front() == 1);
+                CHECK(static_cast<float>(after.size()) <= static_cast<float>(left) * a_tick + 1.0f);
+                const bool as_if_never_held = after.size() <= never.size() &&
+                                              std::equal(after.begin(), after.end(), never.begin());
+                CHECK(as_if_never_held);
+                const auto due =
+                    std::count_if(never.begin(), never.end(), [left](int t) { return t < left; });
+                CHECK(static_cast<std::ptrdiff_t>(after.size()) >= due); // and no fewer
+            }
+        }
     }
 }
 
