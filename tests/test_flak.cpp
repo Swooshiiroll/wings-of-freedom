@@ -225,6 +225,32 @@ TEST_CASE("A gun held only while it reloads fires when it would have anyway") {
     }
 }
 
+TEST_CASE("A gun held from the middle of its reload till after it saves no rounds up (#451)") {
+    const Rules r;
+    constexpr int kAfter = 20 * kTicksPerSecond;
+    for (const Nation nation : kFlakNations) {
+        for (const FlakKind kind : kKinds) {
+            const FlakStats& s = flak_stats(nation, kind);
+            CAPTURE(std::string(s.name));
+            World never = under_a_gun(r, nation, kind, 40.0f, 160.0f);
+            const std::vector<int> free_shots = shot_ticks(never, r, kAfter);
+            REQUIRE(free_shots.size() > 1);
+            const int reload = free_shots[1] - free_shots[0];
+            for (const int past : {reload / 2, 3 * reload}) { // half a round's worth, and three
+                CAPTURE(past);
+                World w = under_a_gun(r, nation, kind, 40.0f, 160.0f);
+                CHECK(shot_ticks(w, r, 1 + reload / 2).size() == 1); // fires, and is reloading
+                put_in_way(w, r);
+                CHECK(shot_ticks(w, r, reload - reload / 2 + past).empty());
+                w.bodies[1].y += 2000.0f; // the way clears, the gun ready by now
+                // On the first clear tick, then its normal gap to each of the next.
+                const bool as_if_never_held = shot_ticks(w, r, kAfter) == free_shots;
+                CHECK(as_if_never_held);
+            }
+        }
+    }
+}
+
 TEST_CASE("A machine gun's rounds hit you, and count as no one's kill") {
     const Rules r;
     World w = under_a_gun(r, Nation::US, FlakKind::MachineGun, 30.0f, 60.0f);

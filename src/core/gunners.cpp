@@ -189,6 +189,7 @@ void fire_crew(World& w, std::size_t body, std::array<GunnerState, kGunners>& cr
         const float ay = ry + vy * t;
         const float az = rz + vz * t;
         if (friend_in_way(w, rules, body, self.x + ax, self.y + ay, self.z + az)) {
+            gun.wait_s = 0.0f; // still ready, but it can't save shots up while it holds its fire
             continue;
         }
         const float across = std::max(1.0f, std::hypot(ax, ay));
