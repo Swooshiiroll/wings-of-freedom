@@ -18,16 +18,12 @@ using namespace ai_parts;
 
 constexpr float kToDeg = 180.0f / std::numbers::pi_v<float>;
 constexpr float kToRad = std::numbers::pi_v<float> / 180.0f;
+constexpr float kNeedsManeuver = 1.2f; // tracking needs this many full turns: it takes Maneuver
 
 } // namespace
 
-BotFlying bot_flying(const BotParams& b, BotSkill level) noexcept {
-    const auto i = std::min(static_cast<std::size_t>(level), b.maneuver_deg.size() - 1);
-    return {b.maneuver_deg[i], b.speed_margin[i], b.regain_pitch_deg[i], b.notice_s[i]};
-}
-
-float bot_slow_below(const BotFlying& f, const FlightParams& flight) noexcept {
-    return f.speed_margin * stall_speed_at(flight, flight.tight_bank_deg);
+float bot_slow_below(const Skill& s, const FlightParams& flight) noexcept {
+    return s.speed_margin * stall_speed_at(flight, flight.tight_bank_deg);
 }
 
 InputCommand bot_fight(Pilot& p, const World& world, const Rules& rules, Rng& rng) noexcept {
@@ -39,7 +35,7 @@ InputCommand bot_fight(Pilot& p, const World& world, const Rules& rules, Rng& rn
     const PlaneRules& plane = plane_of(rules, self);
     const FlightParams& f = plane.flight;
     const AiParams& a = rules.ai;
-    const BotFlying how = bot_flying(rules.bots, p.bot_level);
+    const Skill& how = p.skill;
     p.style = Style::Turn;
     p.phase = Phase::Pursue;
     const Body& target = world.bodies[static_cast<std::size_t>(p.target)];
@@ -62,26 +58,8 @@ InputCommand bot_fight(Pilot& p, const World& world, const Rules& rules, Rng& rn
         return c;
     }
 
-    // A look at the target now and then (its skill's reaction), its aim off by up to its skill's
-    // error; between looks, the target is where it was heading.
-    p.look_s -= kTickSeconds;
-    p.seen_age_s += kTickSeconds;
-    if (p.look_s <= 0.0f) {
-        p.look_s = p.skill.reaction_s;
-        p.seen_age_s = 0.0f;
-        const float h = target.heading_deg * kToRad;
-        const float pitch = target.pitch_deg * kToRad;
-        const float level = target.speed_u_s * std::cos(pitch);
-        p.seen_x = target.x;
-        p.seen_y = target.y;
-        p.seen_z = target.z;
-        p.seen_vx = std::sin(h) * level;
-        p.seen_vy = std::cos(h) * level;
-        p.seen_vz =
-            target.speed_u_s * std::sin(pitch) * plane_of(rules, target).flight.height_share;
-        p.aim_off_deg = (rng.next_float() * 2.0f - 1.0f) * p.skill.aim_error_deg;
-        p.aim_off_pitch_deg = (rng.next_float() * 2.0f - 1.0f) * p.skill.aim_error_deg * 0.5f;
-    }
+    // What it sees of its target, now and then (its skill's reaction).
+    watch(p, rules, target, rng);
     const float tx = p.seen_x + p.seen_vx * p.seen_age_s;
     const float ty = p.seen_y + p.seen_vy * p.seen_age_s;
     const float tz = p.seen_z + p.seen_vz * p.seen_age_s;
@@ -99,6 +77,7 @@ InputCommand bot_fight(Pilot& p, const World& world, const Rules& rules, Rng& rn
 
     Wish w{self.heading_deg, 0.0f, false, false};
     p.doing = Phase::Pursue;
+    bool tracking = false; // its nose on the lead, turning with it (Skill::track)
     if (!hunting) {
         w.heading = self.heading_deg + 30.0f; // circle
     } else if (breaking) {
@@ -117,17 +96,35 @@ InputCommand bot_fight(Pilot& p, const World& world, const Rules& rules, Rng& rn
                 bearing(tx - std::sin(h) * 90.0f - self.x, ty - std::cos(h) * 90.0f - self.y);
         } else {
             w.heading = aim_heading;
+            tracking = lead.reach && how.track > 0.0f;
         }
         w.pitch = lead.reach && std::abs(dz) < 40.0f ? aim_pitch : climb_pitch(dz);
-        // Easing off rather than overshoot.
-        w.slow = off_tail < 60.0f && d < 250.0f &&
+        // Easing off rather than overshoot, as soon as its skill sees the need.
+        w.slow = off_tail < 60.0f && d < how.ease_u &&
                  self.speed_u_s > target.speed_u_s + std::max(0.0f, d - 70.0f) * 0.3f;
+    }
+
+    // A stalemate: the two of them circling, neither with a shot. After its skill's stale_s in one
+    // it gets out: first it slows and pulls harder to cut inside the circle, then, if that hasn't
+    // brought a shot, it lets the turn go to win its speed back, and so on by turns.
+    const bool in_close = hunting && !breaking && d < a.dogfight_u;
+    p.stale_s = in_close ? p.stale_s + kTickSeconds : 0.0f;
+    const float over = p.stale_s - how.stale_s;
+    const SkillParams& sk = rules.skill;
+    const float round_s = std::max(kTickSeconds, sk.cut_in_s + sk.speed_up_s);
+    const bool cutting = over > 0.0f && std::fmod(over, round_s) < sk.cut_in_s;
+    const bool speeding = over > 0.0f && !cutting;
+    if (cutting) {
+        w.slow = self.speed_u_s > f.best_turn_u_s;
+    } else if (speeding) {
+        w.slow = false;
+        w.pitch = std::min(w.pitch, -sk.speed_up_deg);
     }
 
     // Speed to spare for Maneuver; short of it a Veteran or an Ace dives a little to win it back.
     const bool spare = !self.stalled && self.speed_u_s > bot_slow_below(how, f);
-    if (!spare && how.regain_pitch_deg > 0.0f) {
-        w.pitch = std::min(w.pitch, -how.regain_pitch_deg);
+    if (!spare && how.regain_deg > 0.0f) {
+        w.pitch = std::min(w.pitch, -how.regain_deg);
     }
 
     // Stay inside the battle area.
@@ -143,22 +140,40 @@ InputCommand bot_fight(Pilot& p, const World& world, const Rules& rules, Rng& rn
     const bool evading = evade(p, world, rules, self, w);
     keep_flying(p, self, plane, a, w);
     steer(c, w, self, f, to_axis(evading || !w.slow ? 1.0f : -1.0f));
+    // On its shot, turning with its target: `need`, the share of its full turn that takes.
+    const float need = tracking && !evading && p.doing == Phase::Pursue
+                           ? turn_with(c, p, w, self, f, ax, ay, lead.flight_s)
+                           : 0.0f;
+    // A clumsy pilot never turns as hard as its plane can, but for its life (out of a collision's
+    // way) or back from the edge.
+    if (!evading && p.doing != Phase::Return) {
+        turn_by_skill(c, how);
+    }
 
     // Maneuver while it needs the turn (always in a break) and has the speed: not pulling up from
     // the ground, and never as the dive brakes (on a plane with them, Space with the nose that far
     // down is the brakes).
     const float turn_off = std::abs(wrap180(w.heading - self.heading_deg));
     const bool brakes = f.dive_brake_u_s > 0.0f && self.pitch_deg <= -f.dive_brake_pitch_deg;
-    c.tight =
-        spare && !brakes && p.doing != Phase::Recover && (turn_off > how.maneuver_deg || breaking);
+    c.tight = spare && !brakes && p.doing != Phase::Recover && !speeding &&
+              (turn_off > (cutting ? sk.cut_in_deg : how.maneuver_deg) || breaking ||
+               std::abs(need) > kNeedsManeuver);
 
-    // It fires when the gauge says a round would hit, out to its guns' reach.
+    // It fires when the gauge says a round would hit, out to its guns' reach; misreading its shot
+    // (by its skill), when its own aim says it's lined up, however far off that is.
     if (hunting && !p.hold_fire) {
         const AimSolution aim = aim_at(world, rules, static_cast<std::size_t>(p.body), p.target,
                                        enemy_height_rule(world.match.rules));
-        c.guns = aim.on_target && !friend_in_line(world, p, self, aim.range_u);
+        const float think = rules.skill.think_deg;
+        const bool lined_up = lead.reach &&
+                              std::abs(wrap180(aim_heading - self.heading_deg)) < think &&
+                              std::abs(aim_pitch - self.pitch_deg) < think;
+        c.guns = (p.reads_shot ? aim.on_target : lined_up) &&
+                 !friend_in_line(world, p, self, aim.range_u);
         c.cannons = c.guns; // pilots fire everything together
     }
+    p.dry_s = c.guns ? 0.0f : p.dry_s + kTickSeconds;
+    p.stale_s = c.guns ? 0.0f : p.stale_s;
     return c;
 }
 

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <numbers>
 
+#include "core/ai_parts.hpp"
 #include "core/bot_fight.hpp"
 #include "core/damage.hpp"
 #include "core/map.hpp"
@@ -146,7 +147,7 @@ void forget_attacker(Pilot& p) noexcept {
         p.noticed = false;
     }
     p.attacker_s += kTickSeconds;
-    if (p.attacker_s < bot_flying(rules.bots, p.bot_level).notice_s) {
+    if (p.attacker_s < p.skill.notice_s) {
         return -1;
     }
     if (!p.noticed) {
@@ -161,21 +162,33 @@ void forget_attacker(Pilot& p) noexcept {
 }
 
 // A Hunter's target (and a loose bot's, #375): the one it has, kept while it's up and within
-// bots.drop_u; else the nearest enemy attacking a player or a bot; else the best shot, the lowest
-// distance plus bots.pick_turn_u for each degree off its nose. -1: no enemy up.
-[[nodiscard]] int hunt_pick(const World& w, const Rules& rules, const Pilot& p,
-                            const Body& self) noexcept {
+// bots.drop_u, and it isn't tired of chasing it without a shot (its skill's chase_s) with another
+// up; else the nearest enemy attacking a player or a bot; else the best shot, the lowest distance
+// plus bots.pick_turn_u for each degree off its nose. A pick its skill makes badly (Skill::choice)
+// is just the nearest enemy. -1: no enemy up.
+[[nodiscard]] int hunt_pick(const World& w, const Rules& rules, const Pilot& p, const Body& self,
+                            Rng& rng) noexcept {
     const BotParams& b = rules.bots;
-    if (p.duty == Duty::Hunt && enemy_up(w, p.target) &&
-        apart(w.bodies[at(p.target)], self) <= b.drop_u) {
+    const bool has = p.duty == Duty::Hunt && enemy_up(w, p.target) &&
+                     apart(w.bodies[at(p.target)], self) <= b.drop_u;
+    if (has && p.dry_s < p.skill.chase_s) {
         return p.target;
     }
     int threat = -1;
     float nearest = 1e12f;
+    int close = -1;
+    float close_d = 1e12f;
     int shot = -1;
     float best = 1e12f;
     each_enemy(w, [&](int body, const Body& o) {
+        if (has && body == p.target) {
+            return; // tired of this one
+        }
         const float d = apart(o, self);
+        if (d < close_d) {
+            close_d = d;
+            close = body;
+        }
         if (d < nearest && attacking_any(w, rules, body)) {
             nearest = d;
             threat = body;
@@ -187,6 +200,13 @@ void forget_attacker(Pilot& p) noexcept {
             shot = body;
         }
     });
+    if (close < 0) {
+        return has ? p.target : -1;
+    }
+    const float choice = p.skill.choice;
+    if (choice < 1.0f && rng.next_float() >= choice) {
+        return close;
+    }
     return threat >= 0 ? threat : shot;
 }
 
@@ -197,7 +217,8 @@ void forget_attacker(Pilot& p) noexcept {
 // seen attacking that plane is remembered as its attacker (Pilot::wing_threat), and kept as the
 // target while its nose swings off it in the fight; it's forgotten once down or gone, or when the
 // bot's ward changes. (After defending itself, a bot fights on with the enemy it turned on, owner:
-// the one remembered doesn't call it back.) -1: none, back to the wing.
+// the one remembered doesn't call it back.) A less skilled one is late to see that its player is
+// under attack (Skill::help_s). -1: none, back to the wing.
 [[nodiscard]] int wing_pick(const World& w, const Rules& rules, Pilot& p, int ward) noexcept {
     const Body& guarded = w.bodies[at(ward)];
     const float range = rules.base.cover_range_u;
@@ -231,7 +252,11 @@ void forget_attacker(Pilot& p) noexcept {
             near = body;
         }
     });
+    p.help_wait_s = threat >= 0 ? p.help_wait_s + kTickSeconds : 0.0f;
     if (threat >= 0) {
+        if (p.help_wait_s <= p.skill.help_s) {
+            return kept ? p.target : -1; // it hasn't seen it yet
+        }
         p.wing_threat = threat;
         return threat;
     }
@@ -320,7 +345,7 @@ BotOrder order_for(World& w, const Rules& rules, int s, WingPlaces& places) {
         }
         return ward >= 0 ? BotOrder{BotDo::Guard, ward} : over_base;
     }
-    if (const int prey = hunt_pick(w, rules, brain, self); prey >= 0) {
+    if (const int prey = hunt_pick(w, rules, brain, self, w.rng); prey >= 0) {
         return {BotDo::Hunt, prey};
     }
     return nearest >= 0 ? guard(nearest) : over_base; // none up: forms up (owner, 2026-12-16)
@@ -342,26 +367,11 @@ bool attacking(const World& w, const Rules& rules, int enemy, int plane) noexcep
     return std::abs(std::remainder(off, 360.0f)) <= rules.bots.attack_deg;
 }
 
-Skill bot_skill(const BotParams& b, const AiParams& ai, BotSkill s) noexcept {
-    const auto wave = [](float w) { return static_cast<int>(std::lround(w)); };
-    Skill out = skill_of(ai, 1);
-    switch (s) {
-    case BotSkill::Rookie:
-        out = skill_of(ai, wave(b.rookie_wave));
-        break;
-    case BotSkill::Seasoned:
-        out = skill_of(ai, wave(b.seasoned_wave));
-        break;
-    case BotSkill::Veteran:
-        out = skill_of(ai, wave(b.veteran_wave));
-        break;
-    case BotSkill::Ace:
-        out = {b.ace_aim_deg, b.ace_reaction_s, ai.avoid_best_frac};
-        break;
-    }
+Skill bot_skill(const Rules& rules, BotSkill s) noexcept {
+    const BotParams& b = rules.bots;
     // Its collision look-ahead is the bots' own, the same at every level (owner, #375).
-    out.avoid_frac = b.avoid_share;
-    return out;
+    return skill_at(rules.skill, b.level[std::min(at(static_cast<int>(s)), b.level.size() - 1)],
+                    b.avoid_share);
 }
 
 bool guns_empty(const Body& b) noexcept {
@@ -389,8 +399,7 @@ void seat_bot(World& w, const Rules& rules, int s, const BotSetup& setup) {
     p.style = Style::Turn; // (owner, 2026-12-16)
     p.phase = Phase::Pursue;
     p.doing = Phase::Pursue;
-    p.skill = bot_skill(rules.bots, rules.ai, setup.skill);
-    p.bot_level = setup.skill;          // how it flies a fight (#375)
+    p.skill = bot_skill(rules, setup.skill);
     p.side = s % 2 == 0 ? 1.0f : -1.0f; // which way it breaks (no draw from the world's dice)
     seat.brain = p;
 }
@@ -449,11 +458,11 @@ void fly_bots(World& w, const Rules& rules, std::span<InputCommand> commands) {
         const Body& self = w.bodies[at(p.body)];
         int prey = defend(p, w, rules, self);
         if (prey < 0) {
-            prey = hunt_pick(w, rules, p, self);
+            prey = hunt_pick(w, rules, p, self, w.rng);
         }
         if (prey >= 0) {
             if (p.duty != Duty::Hunt || p.target != prey) {
-                p.look_s = 0.0f; // a new target: a look at it now
+                ai_parts::new_target(p);
             }
             p.duty = Duty::Hunt;
             p.target = prey;

@@ -21,4 +21,5 @@ Each doc has: purpose, rules and numbers, interactions, UI, edge cases, scope, a
 `controller.md`: controller support: pads in flight and every menu, pad prompts, the Controller page, a pad keyboard, rumble, the launcher (#307).
 `multiplayer.md`: multiplayer: Co-op Escalation, Versus free-for-all and Squadrons, up to 8 players, the host running the battle, multiplayer saves, chat (#336).
 `bots_and_rules.md`: AI teammates and the GAME RULES page, the lobby's and each save slot's (#361; Red-Settings removed, #389).
+`skill.md`: how well AI pilots shoot, fly and choose, on one ladder of ten levels (#432).
 `coop_saves.md`: co-op saves the host keeps, their rules fixed after the first battle, each player's data file in them, Banks Individual and Shared (#361, owner 2026-12-15).

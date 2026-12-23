@@ -1232,7 +1232,7 @@ what to listen for.
   - F1 for every plane, with Doppler (its barrel clocks too), distance, the air low-pass and muffles
     (Distance, Doppler and pan; the far merge, built here, went with decided 46);
   - the nearest N, and the voice limit's way back for engines and guns (The voice limit, 3);
-  - `sound.other_guns`, `gun_voices` and `gun_far_hz` (tuning format 63; test builds
+  - `sound.other_guns`, `gun_voices` and `gun_far_hz` (tuning format 65; test builds
     v0.1.2-pre.10 and 11 had them as 62, with `gun_merge_u`, gone since decided 46);
   - the synchronised guns' cockpit mix (decided 42) and your engine's revs on your own ticks
     (decided 43);
@@ -1280,7 +1280,7 @@ what to listen for.
   - `core/hit_sound`: the construction table, and an event's calibre, surface and armour (F4);
   - the hit streams in `core/mixer`, and `core/hit_listen`, pure: whose hit it is, how it's heard and
     which streams play (Levels; Many hits), with the voice limit's keep flag, notices and way back;
-  - `sound.hits_on_you`, `your_hits`, `other_hits` and `hit_voices` (tuning format 64);
+  - `sound.hits_on_you`, `your_hits`, `other_hits` and `hit_voices` (tuning format 66);
   - the board's HITS rows, after GUNS, one a calibre: Q and E pick what's struck, holding G lands
     that calibre's usual gun on you at its rate, F flies a plane past you being hit, C is the
     Sound Mode;

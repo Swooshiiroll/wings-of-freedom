@@ -275,7 +275,7 @@ levels from the recordings (decided 16); how they sit in a fight is still to be 
   4.7 dB (3,968 lb) in ARCADE, and nothing in SIMULATION.
 - **Cost:** 0.9% of a core with 12 blasts, 6 rushes and the limiter all working (0.53%, 0.26% and
   0.03%). 4.3 MB of blasts, built in about 80 ms on worker threads, and 1 MB for the rush.
-- **Tuning** (format 65): `sound.blasts` and `sound.whistles` (loudness), `sound.blast_voices` 12,
+- **Tuning** (format 67): `sound.blasts` and `sound.whistles` (loudness), `sound.blast_voices` 12,
   `sound.whistle_voices` 6.
 - **Start level:** a 500 lb bomb 1,000 ft below you is 0.8 dB under your eight Brownings in ARCADE
   (its loudest 125 ms against their RMS).
