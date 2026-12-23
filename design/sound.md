@@ -97,7 +97,8 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     (`design/sound_engine_model.md`, Headroom: your own twin under full scale up to a gain of about
     1.5, so not at the own-engine keys' most).
   - **Damage:** it coughs when damaged and goes silent when it stops.
-- **Explosions and bombs, flak bursts, and hits** on planes.
+- **Explosions and bombs, flak bursts, and hits** on planes. Bombs, crashes, flak, dying engines and
+  wounds are in `design/sound_blasts.md` (#409, #410).
 - **Cockpit and menus:** which warnings and lamps get sounds is an open question, since period
   cockpits had few.
 - **Wind,** rising with speed.
@@ -107,7 +108,8 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
 - **Position and distance:** a sound pans left or right by where it is on screen. It gets quieter
   with distance and with the difference in height.
 - **Doppler:** planes rise and fall in pitch as they pass you.
-- **Damage muffles sound:** heavy cockpit damage or a wounded pilot dulls what you hear.
+- **Damage muffles sound:** heavy cockpit damage or a wounded pilot dulls what you hear; a wound
+  shocks your hearing first (owner, 2026-12-23; design/sound_blasts.md, Wounds).
 - **Sound is front-end only:** the simulation doesn't change, so co-op isn't affected. Each
   client hears its own world.
   - **The listener** is the local player's view.
@@ -949,8 +951,8 @@ voice sine                   # a turbo: rises faster than the crank
 | #211 S2 | Weapons, every plane's engine, explosions, flak and hits, in four phases (owner, 2026-12-19), each its own pull request and test build: | `wof-sound` |
 | #407 S2.1 | Engines: yours and every plane's, by real engine family (design/sound_engines.md) | `wof-sound` |
 | #408 S2.2 | Guns and hits: each real gun at its real rate, hits by calibre; the voice limit | `wof-sound`, main session (gun ids, shot event) |
-| #409 S2.3 | Bombs, explosions and flak, by real size | `wof-sound` |
-| #410 S2.4 | Wind and biplane wires, engine damage (misfires, rough running, seizing, windmilling, dry-tank sputter, muffling, one-engine twins), and the cues (Morse SOS, low-fuel double whoop, stall buffet) | `wof-sound` |
+| #409 S2.3 | Bombs, crashes, collisions and flak, by real size (design/sound_blasts.md, steps 0-3) | `wof-sound` |
+| #410 S2.4 | First part, in v0.1.2 (design/sound_blasts.md, steps 4-5): engine damage (misfires, rough running, seizing, windmilling, dry-tank sputter, one-engine twins), falling planes, wounds. Later: wind and biplane wires, and the cues (Morse SOS, low-fuel double whoop, stall buffet) | `wof-sound` |
 | #212 S3 | Cockpit and menu sounds, and wind | `wof-sound` |
 | #213 M1 | The music engine; the title and menu theme with national touches; the hangar tune | `wof-music` |
 | #214 M2 | In-flight music at three intensity levels | `wof-music` |

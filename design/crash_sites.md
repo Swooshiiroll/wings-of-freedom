@@ -21,7 +21,7 @@ battlefield shows where the fights were.
   and shake), the wreck's fire and charring, the black smoke column, collisions that make the
   broken plane fall instead of vanish, and the death screen waiting a moment.
 - **Out for now (see Open questions):** water, roads, towns and buildings, wrecks as gameplay,
-  crash sounds.
+  crash sounds (coming: `sound_blasts.md`, #409).
 - **Not changed:** how planes fall (the crash styles, `damage.md`), what a crash costs the pilot
   or the score, or the loss messages.
 
