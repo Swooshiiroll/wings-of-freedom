@@ -166,7 +166,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     restart. A change to `own_gunner` or a `gun_` key is heard once your guns' voice starts afresh,
     2.5 s after their last shots (`gun_level_spread` builds the guns' tables again first; the
     `gun_` keys of the voice itself are read by every plane's as it starts). The others apply at
-    once, format 62's among them.
+    once, format 63's among them.
 
 ### Engines in flight (#407)
 
