@@ -103,6 +103,18 @@ Muffle outside_muffle(HearMode mode, bool from_cockpit, Cockpit c, const SoundPa
     return mode == HearMode::Simulation && from_cockpit ? cockpit_muffle(c, p) : Muffle{};
 }
 
+Muffle air_muffle(float distance_u, const SoundParams& p) noexcept {
+    Muffle m;
+    const float from = std::max(0.0f, p.falloff_u);
+    const float to = std::max(from + 1.0f, p.range_u);
+    const float share = std::clamp((distance_u - from) / (to - from), 0.0f, 1.0f);
+    if (share > 0.0f) {
+        const float far_hz = std::clamp(p.gun_far_hz, 10.0f, kOpenHz);
+        m.hz = kOpenHz * std::exp2(share * std::log2(far_hz / kOpenHz));
+    }
+    return m;
+}
+
 float own_engine_gain(HearMode mode, const SoundParams& p) noexcept {
     return std::clamp(mode == HearMode::Simulation ? p.sim_own_engine : p.own_engine, 0.0f, 2.0f);
 }
@@ -137,6 +149,7 @@ Heard fly_by_heard(float t, const SoundParams& p) noexcept {
     // The screen from -kFlyByHalfU (its left edge) to kFlyByHalfU, two wide.
     h.pan = sound_pan(1.0f + x / kFlyByHalfU, 2.0f, p);
     h.pitch = doppler_ratio(listener, source, p);
+    h.distance_u = heard_distance(source.x, source.y, source.z, p);
     return h;
 }
 

@@ -8,7 +8,8 @@ energy 55.1
 # Electric rotary: no bolt; its feed's chatter instead (below). Its motor's whine and spin-up are
 # not modelled: the game fires it at full rate from the press.
 action rotary
-# The feed's chatter: a light tick half a cycle after each shot (est.).
+# The feed's chatter: a light tick half a cycle after each shot (est.; no gun's mechanism is
+# heard since decided 45).
 event 0.5 3800 -12 0.8
 # 92 kg, its light barrels (S13).
 weight 92

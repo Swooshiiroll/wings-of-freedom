@@ -289,6 +289,19 @@ bool worth_sending(const VoiceParams& sent, const VoiceParams& now) noexcept {
            moved(sent.muffle_hz, now.muffle_hz, kPitchStep, 0.0f);
 }
 
+void take_loudest(std::vector<HeardRank>& ranked, int cap, std::vector<int>& out) {
+    out.clear();
+    const auto louder = [](const HeardRank& a, const HeardRank& b) {
+        return a.rank != b.rank ? a.rank > b.rank : a.body < b.body;
+    };
+    const auto n = std::min(ranked.size(), static_cast<std::size_t>(std::max(0, cap)));
+    std::partial_sort(ranked.begin(), ranked.begin() + static_cast<std::ptrdiff_t>(n), ranked.end(),
+                      louder);
+    for (std::size_t i = 0; i < n; ++i) {
+        out.push_back(ranked[i].body);
+    }
+}
+
 void choose_heard(std::span<const Body> bodies, int bed, const SoundPoint& at,
                   std::span<const int> before, int cap, const SoundParams& p,
                   std::vector<HeardRank>& scratch, std::vector<int>& out) {
@@ -310,15 +323,7 @@ void choose_heard(std::span<const Body> bodies, int bed, const SoundPoint& at,
         }
         scratch.push_back({body, kept ? gain * kKeepHeard : gain});
     }
-    const auto louder = [](const HeardRank& a, const HeardRank& b) {
-        return a.rank != b.rank ? a.rank > b.rank : a.body < b.body;
-    };
-    const auto n = std::min(scratch.size(), static_cast<std::size_t>(cap));
-    std::partial_sort(scratch.begin(), scratch.begin() + static_cast<std::ptrdiff_t>(n),
-                      scratch.end(), louder);
-    for (std::size_t i = 0; i < n; ++i) {
-        out.push_back(scratch[i].body);
-    }
+    take_loudest(scratch, cap, out);
 }
 
 EngineListen::EngineListen() {
@@ -344,6 +349,11 @@ void EngineListen::dropped(int slot) noexcept {
     }
 }
 
+bool EngineListen::waiting() const noexcept {
+    return std::any_of(voices_.begin(), voices_.end(),
+                       [](const Voice& v) { return v.on && v.cut; });
+}
+
 void EngineListen::stop_all(std::vector<EngineAction>& out) {
     for (std::size_t s = 0; s < voices_.size(); ++s) {
         Voice& v = voices_[s];
@@ -360,14 +370,19 @@ void EngineListen::stop_all(std::vector<EngineAction>& out) {
 
 void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const Listener& listener,
                         const EngineRecipes& recipes, const SoundParams& p,
-                        std::vector<EngineAction>& out, std::uint32_t tick,
-                        const RevsParams& revs) {
+                        std::vector<EngineAction>& out, const RevsClocks& clocks,
+                        const RevsParams& revs, int room) {
     const Ear ear = ear_of(bodies, listener, p);
     if (ear.from == HearFrom::Nowhere) {
         stop_all(out);
         return;
     }
     const auto count = static_cast<int>(bodies.size());
+    // Your plane's revs run on its own ticks, every other's on the tick shown.
+    const auto tick_of = [&](int body) { return body == listener.you ? clocks.own : clocks.shown; };
+    if (came_back_ && clocks.own < back_at_) {
+        came_back_ = false; // the clock started again (another battle)
+    }
 
     // Who's heard now: your own engine, the bed (from the cockpit, while it runs), then the others,
     // loudest first (from the camera, the plane it rides with among them).
@@ -401,7 +416,7 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
                 same =
                     now == v.engine && recipes.on_model(now) &&
                     recipes.model_generation[static_cast<std::size_t>(now.family)] == v.generation;
-                v.revs.update(revs_in(b, now, recipes, revs), tick, revs);
+                v.revs.update(revs_in(b, now, recipes, revs), tick_of(v.body), revs);
             } else {
                 const int key = recipes.key_of(now.family);
                 same = now == v.engine && !recipes.on_model(now) && key == v.recipe && key >= 0 &&
@@ -427,14 +442,36 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
     }
 
     // Start those newly heard, and set the rest where they've moved enough.
+    int left = room; // less those started here
     for (const int body : heard_) {
         const Body& b = bodies[static_cast<std::size_t>(body)];
         auto slot = std::find_if(voices_.begin(), voices_.end(),
                                  [body](const Voice& v) { return v.on && v.body == body; });
         const bool fresh = slot == voices_.end();
+        // Yours from the cockpit (loud and close in SIMULATION, through your cockpit's lighter
+        // muffle; the bed, or spinning down once it has stopped); the others through it (open air
+        // in ARCADE and from the camera).
+        const bool own = body == ear.bed || (body == listener.you && ear.from == HearFrom::Cockpit);
+        bool back = false;
         if (!fresh && slot->cut) {
-            continue; // its voice was dropped: silent until it's heard afresh
+            // Its voice was dropped: silent until there's room, the nearest first (they come
+            // loudest first), one a tick. Your own (dropped while you watched from the camera)
+            // never waits: it's kept.
+            const bool again = slot->back && clocks.own >= slot->back_at &&
+                               clocks.own - slot->back_at < kBackAgainTicks;
+            if (!own && (left <= 0 || again || (came_back_ && back_at_ == clocks.own))) {
+                continue;
+            }
+            back = true;
+            slot->cut = false;
+            if (!own) {
+                came_back_ = true;
+                back_at_ = clocks.own;
+                slot->back = true;
+                slot->back_at = clocks.own;
+            }
         }
+        const bool starts = fresh || back;
         EngineSound engine;
         int key = -1;
         bool model = false;
@@ -452,17 +489,13 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
             key = slot->recipe;
             model = slot->model;
         }
-        // Yours from the cockpit (loud and close in SIMULATION, through your cockpit's lighter
-        // muffle; the bed, or spinning down once it has stopped); the others through it (open air
-        // in ARCADE and from the camera).
-        const bool own = body == ear.bed || (body == listener.you && ear.from == HearFrom::Cockpit);
         VoiceParams heard;
         if (model) {
             // Its revs: a plane newly heard starts on where they're heading.
             const RevsInput in = revs_in(b, engine, recipes, revs);
             if (fresh) {
                 slot->revs = EngineRevs{};
-                slot->revs.update(in, tick, revs);
+                slot->revs.update(in, tick_of(body), revs);
             }
             heard = own ? own_heard(b, p, listener.mode)
                         : outside_heard(b, ear.at, listener.xf, listener.view_w, p, ear.outside);
@@ -480,7 +513,8 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
         a.slot = static_cast<int>(slot - voices_.begin());
         a.body = body;
         a.params = heard;
-        if (fresh) {
+        if (starts) {
+            --left;
             a.kind = EngineAction::Kind::Start;
             a.family = engine.family;
             a.recipe = key;

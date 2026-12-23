@@ -71,6 +71,12 @@ struct SoundParams {
     float own_guns = 0.4f;
     float sim_own_guns = 0.63f;
     float own_gunner = 0.7f;
+    // Others' guns (#408 build plan C; design/sound_guns.md, Others' guns are a share of yours, and
+    // Distance, Doppler and pan): this share of your guns' loudness (own_guns, or sim_own_guns from
+    // your cockpit in SIMULATION), then by distance as every outside sound. And the air dulls them
+    // (air_muffle): open up to falloff_u, gun_far_hz at range_u.
+    float other_guns = 1.0f;
+    float gun_far_hz = 1500.0f;
     // The gun model and voice (core/gun_model.hpp, core/gun_voice.hpp; GunSoundParams): the share
     // of the real level spread between guns the reports and thumps keep (0.5: a 57 mm 13 dB over a
     // .303, not 26); a slot's other barrels up to this share faster or slower; each barrel's first
@@ -90,6 +96,9 @@ struct SoundParams {
     // Other planes' engines heard at once (#407): the nearest, so the loudest, this many (up to
     // core/engine_listen.hpp's kMaxEngineVoices), with your own on top.
     int engine_voices = 8;
+    // Other planes' guns heard at once (#408, decided 20): the nearest firing planes, so the
+    // loudest, this many (up to core/gun_listen.hpp's kMaxOtherGuns), your own on top.
+    int gun_voices = 8;
     // The music's own voices on top, which effects never take (owner, 2026-12-19); past them the
     // music drops its own quietest note.
     int music_voices = 8;
@@ -129,12 +138,18 @@ struct Muffle {
 [[nodiscard]] Muffle cockpit_muffle(Cockpit c, const SoundParams& p) noexcept;
 
 // How the outside reaches you (design/sound.md, Sound Mode), the one rule for every sound from
-// outside your plane: other planes' engines now, and guns, hits, blasts and flak to come. In
+// outside your plane: other planes' engines and guns now, and hits, blasts and flak to come. In
 // SIMULATION while you hear from your cockpit (`from_cockpit`), through it (cockpit_muffle); in
 // ARCADE, and from the camera in either mode, open air. Damage muffling (#410) stacks on it
 // (stack_muffles).
 [[nodiscard]] Muffle outside_muffle(HearMode mode, bool from_cockpit, Cockpit c,
                                     const SoundParams& p) noexcept;
+
+// What the air does to a sound that far away (heard_distance; #408 decided 17, guns and hits only
+// for now): a low-pass, open up to falloff_u, then falling evenly by octaves to gun_far_hz at
+// range_u and beyond, so a far gun is a thud. No loss of its own (distance_gain has it). It stacks
+// with the cockpit's (stack_muffles).
+[[nodiscard]] Muffle air_muffle(float distance_u, const SoundParams& p) noexcept;
 
 // Your own engine's loudness from your cockpit: own_engine's bed in ARCADE, sim_own_engine in
 // SIMULATION (0 to 2).
@@ -210,11 +225,13 @@ inline constexpr float kFlyByHalfU = 750.0f;
 inline constexpr float kFlyByPassU = 40.0f;
 inline constexpr float kFlyBySeconds = 2.0f * kFlyByHalfU / kFlyBySpeedUS;
 
-// How a sound is heard: its loudness (0 to 1), pan (-1 to 1) and pitch ratio.
+// How a sound is heard: its loudness (0 to 1), pan (-1 to 1) and pitch ratio, and how far away it
+// is (heard_distance).
 struct Heard {
     float gain = 1.0f;
     float pan = 0.0f;
     float pitch = 1.0f;
+    float distance_u = 0.0f;
 };
 // The fly-by `t` seconds in (0 to kFlyBySeconds, held there): its pan by where it is across the
 // screen (the screen's edges at kFlyByHalfU), its loudness by its distance and its Doppler pitch,

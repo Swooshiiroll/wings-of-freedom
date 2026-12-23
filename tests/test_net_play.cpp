@@ -126,8 +126,12 @@ struct Pair {
         if (const auto f = host.flak(w)) {
             down.send(now, 8, encode(*f));
         }
-        if (HostSync::snapshot_tick(w.tick, 30.0f) && !lose(false)) {
-            down.send(now, delay(false), encode(host.snapshot(w, 1)));
+        if (HostSync::snapshot_tick(w.tick, 30.0f)) {
+            // Made whether or not it gets there: what the host sends twice goes by those made.
+            const auto snapshot = encode(host.snapshot(w, 1));
+            if (!lose(false)) {
+                down.send(now, delay(false), snapshot);
+            }
         }
         for (const auto& m : down.arrived(now)) {
             switch (msg_kind(m)) {
@@ -512,6 +516,55 @@ TEST_CASE("Your own guns are heard as your plane fires them, through late snapsh
     CHECK(stood > 10);
     CHECK(caught > 5);
     CHECK(heard[0] > 40);
+}
+
+TEST_CASE("Another player's guns are heard in a player's game as the host has them fired, every "
+          "round once, late snapshots and lost ones or not (#408)") {
+    for (const int loss : {0, 1, 2}) {
+        CAPTURE(loss);
+        Pair p;
+        const auto delay = [&](bool up) { return up ? 4 : loss == 2 && p.now % 14 < 7 ? 9 : 5; };
+        // Every third snapshot lost: each round goes in two.
+        int sent = 0;
+        const auto lost = [&](bool up) { return !up && loss == 1 && ++sent % 3 == 0; };
+        OtherGuns others;
+        const SoundParams sound;
+        Listener you;
+        you.you = 1;
+        you.eye = 1;
+        you.view_w = 640.0f;
+        std::array<int, kMaxGunSlots> heard{};
+        int most = 0;
+        int starts = 0;
+        for (int t = 0; t < 420; ++t) {
+            InputCommand host_own;
+            host_own.guns = t >= 60 && t < 360 && t % 80 < 50;
+            p.tick(InputCommand{}, host_own, delay, lost);
+            const World& w = p.player.world();
+            std::vector<GunVoiceAction> out;
+            others.plan(GunScene{w.bodies, w.bodies, w.rounds}, p.player_rules, you, sound,
+                        GunClocks::client(p.player.sequence(), p.player.newest(), p.player.shown()),
+                        true, 8, false, out);
+            // The snapshots bring no other plane's counts: only its rounds.
+            REQUIRE(w.bodies[0].loadout.guns[0].fired == 0);
+            for (const GunVoiceAction& a : out) {
+                CHECK(a.body == 0);
+                starts += a.kind == GunVoiceAction::Kind::Start ? 1 : 0;
+                for (std::size_t s = 0; s < heard.size() && a.kind == GunVoiceAction::Kind::Fire;
+                     ++s) {
+                    heard[s] += a.rounds[s];
+                    most = std::max(most, a.rounds[s]);
+                }
+            }
+        }
+        // Every one the host's plane fired.
+        for (std::size_t s = 0; s < heard.size(); ++s) {
+            CHECK(heard[s] == p.w.bodies[0].loadout.guns[s].fired);
+        }
+        CHECK(heard[0] > 50);
+        CHECK(most <= 3); // a snapshot or two's worth at once
+        CHECK(starts == 1);
+    }
 }
 
 TEST_CASE("Older snapshots, and one for another seat, change nothing") {

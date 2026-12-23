@@ -241,6 +241,10 @@ class Audio {
     // ended to make room for another. Its holder stops it (giving the handle back) and starts
     // again when it wants. Read each frame by update.
     [[nodiscard]] bool ended(Voice voice) const noexcept;
+    // Effects voices free (#408, The voice limit, A way back), by the audio thread's last word,
+    // less the starts sent since that it hadn't run yet: more than 0, and one more starts with
+    // nothing ended for it. 0 until it's open and mixing.
+    [[nodiscard]] int room() const noexcept;
     // Stops it (a one-shot fades out, a loop is let go) and gives its handle back; `voice` is
     // left not valid.
     void stop(Voice& voice);
@@ -277,6 +281,7 @@ class Audio {
     bool thinned_said_ = false;
     std::array<std::uint16_t, kHandles> gens_{};
     std::array<std::uint16_t, kHandles> ended_{}; // the generation the audio thread said is gone
+    std::uint16_t starts_sent_ = 0;               // starts of any kind sent, for room (wraps)
     std::vector<std::uint16_t> free_;
     bool muted_ = false;
     bool ignore_mute_ = false;

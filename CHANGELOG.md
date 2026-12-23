@@ -56,7 +56,7 @@ them under its version (see CLAUDE.md, "Releasing").
   **Step A, the gun model:** each gun is built from its real figures (muzzle energy, weight,
   action), as integer-only tables per gun type and rate (`core/gun_model`, pinned by golden
   hashes on MSVC and clang): a muzzle report whose pitch falls and length grows with the cube
-  root of its energy, its action's cycle (bolt, feed, slam) with a receiver ring, and the thump
+  root of its energy, its action's cycle (bolt, feed, slam; not heard since step C), and the thump
   into the airframe, in five mixes (close, cowl, wing, gunner, outside). The gun voice plays
   a plane's guns at exactly the game's rate, its barrels slightly apart. Specs in
   `assets/sound/guns/` (`core/gun_spec`, mistakes by line) for the Browning .303, MG 17,
@@ -74,10 +74,24 @@ them under its version (see CLAUDE.md, "Releasing").
   is 48. The pause fade applies one share to the types' sum. Specs for the other 17 guns, and a
   generic one for each calibre (`assets/sound/guns/`), with a test that every gun a plane or fit
   carries has its own. The sound board's GUNS rows fire any gun, or any plane's fit, while G (a pad's LT) is held;
-  `--sound-sheet` renders all 22 guns and every fighter's fits. `draft-gun-burst` is gone. Tuning
+  `--sound-sheet` renders every gun and every fighter's fits. `draft-gun-burst` is gone. Tuning
   format 61 (`sound.own_guns`, `sim_own_guns`, `own_gunner`, `gun_level_spread`, `gun_detune`,
-  `gun_start_ms`, `gun_drive_db`, `gun_ceiling_db`, `gun_attack_ms`, `gun_release_ms`). Other
-  planes' guns, hits and near misses come next.
+  `gun_start_ms`, `gun_drive_db`, `gun_ceiling_db`, `gun_attack_ms`, `gun_release_ms`).
+  **Step C, others' guns:** every other plane that fires is heard, fighters and their rear gunners,
+  teammates and bots (bombers' gunners too, once bombers are back in the game, #283), the 8
+  nearest at once (`sound.gun_voices`; `core/gun_listen`, `OtherGuns`):
+  one voice a plane in the outside mix, at a share of your guns' loudness (`other_guns`), by
+  distance with pan and Doppler, dulled by the air (`gun_far_hz`) and in SIMULATION by your canopy,
+  its barrels each on their own clock however far off. In a joined game they're counted from the rounds the
+  host sends (`RoundCounts`), so the messages don't change. Another plane's engine or guns dropped
+  in a crush come back as soon as there's room, engines first (`Audio::room`). A synchronised gun
+  has the cowl mix wherever it sits, so the Fw 190s' wing-root guns sound the same on every
+  version in SIMULATION. In a joined game your engine's revs, heard and on the rev counter, run on
+  your own ticks, so late snapshots no longer hold them still. The sound board flies a gun, a fit
+  or a bomber's gunners past (F; `--board-fly S` for a shot), and `--sound-sheet` renders fly-bys.
+  Tuning format 65. Every gun lost its click (the owner's pick by ear after v0.1.2-pre.10): the
+  mechanism is off in every mix, and each shot's crack rises over 0.4 ms times its size instead of
+  starting at full height. Hits and near misses come next.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

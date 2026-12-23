@@ -126,6 +126,14 @@ int Mixer::active() const noexcept {
         std::count_if(slots_.begin(), slots_.end(), [](const Slot& s) { return s.active; }));
 }
 
+int Mixer::free_voices(Bus bus) const noexcept {
+    const auto from =
+        slots_.begin() + static_cast<std::ptrdiff_t>(bus == Bus::Effects ? 0 : effects_cap_);
+    const auto to = bus == Bus::Effects ? slots_.begin() + static_cast<std::ptrdiff_t>(effects_cap_)
+                                        : slots_.end();
+    return static_cast<int>(std::count_if(from, to, [](const Slot& s) { return !s.active; }));
+}
+
 Mixer::Slot* Mixer::find(VoiceId id) noexcept {
     if (!id.valid() || id.slot >= slots_.size()) {
         return nullptr;
@@ -172,6 +180,9 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
         for (int e = 0; e < run.engines; ++e) {
             run.model[static_cast<std::size_t>(e)].set(p.model[static_cast<std::size_t>(e)]);
         }
+    } else if (s.gun >= 0) {
+        // A gun voice: its Doppler.
+        guns_[static_cast<std::size_t>(s.gun)].voice.heard(pitch);
     } else if (s.continuous) {
         if (glide) {
             s.synth.set_pitch(pitch);
@@ -402,6 +413,7 @@ VoiceId Mixer::play_guns(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int
     s->owner = how.owner;
     spare->used = true;
     spare->voice.start(slots, slot_count, seeds, gun);
+    spare->voice.heard(to_q16(params.pitch, 0.125f, 8.0f));
     s->gun = static_cast<int>(spare - guns_.begin());
     return id;
 }

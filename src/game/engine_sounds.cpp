@@ -98,7 +98,7 @@ void EngineSounds::run(Audio& audio) {
 
 void EngineSounds::update(Audio* audio, const SoundLibrary& library, std::span<const Body> bodies,
                           const Rules& rules, const Listener& listener, const SoundParams& p,
-                          SoundMode mode, std::uint32_t tick, const RevsParams& revs) {
+                          SoundMode mode, const RevsClocks& clocks, const RevsParams& revs) {
     if (audio == nullptr || !audio->live()) {
         return;
     }
@@ -112,7 +112,7 @@ void EngineSounds::update(Audio* audio, const SoundLibrary& library, std::span<c
         read_ = true;
     }
     // An engine dropped or refused on the audio thread (its notice, #408): its handle given back,
-    // and the listener told (core/engine_listen.hpp, dropped: when it starts again).
+    // and the listener told (core/engine_listen.hpp, dropped: it starts again once there's room).
     for (std::size_t s = 0; s < voices_.size(); ++s) {
         if (voices_[s].valid() && audio->ended(voices_[s])) {
             audio->stop(voices_[s]);
@@ -122,7 +122,7 @@ void EngineSounds::update(Audio* audio, const SoundLibrary& library, std::span<c
     // Sound Mode, as the core's sound maths takes it (core/sound_space.hpp, HearMode).
     Listener heard_by = listener;
     heard_by.mode = mode == SoundMode::Simulation ? HearMode::Simulation : HearMode::Arcade;
-    listen_.plan(bodies, rules, heard_by, recipes_, p, actions_, tick, revs);
+    listen_.plan(bodies, rules, heard_by, recipes_, p, actions_, clocks, revs, audio->room());
     run(*audio);
 }
 

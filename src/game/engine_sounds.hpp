@@ -37,11 +37,15 @@ class EngineSounds {
     // and `mode` Options > Audio's
     // Sound Mode (design/sound.md, Sound Mode: SIMULATION hears the others through your cockpit
     // and your engine loud; a change glides). A family with a good engine spec plays the engine
-    // model (#419, build plan C), each plane's engines following their own revs at the world's
-    // `tick` with the tuning's `revs` (core/engine_revs.hpp); the rest their recipes.
+    // model (#419, build plan C), each plane's engines following their own revs on their clock of
+    // `clocks` (core/engine_listen.hpp: in a joined game your plane's own ticks, the others' the
+    // tick shown) with the tuning's `revs` (core/engine_revs.hpp); the rest their recipes. One the
+    // mixer dropped starts again as soon as there's room (Audio::room; #408).
     void update(Audio* audio, const SoundLibrary& library, std::span<const Body> bodies,
                 const Rules& rules, const Listener& listener, const SoundParams& p, SoundMode mode,
-                std::uint32_t tick, const RevsParams& revs);
+                const RevsClocks& clocks, const RevsParams& revs);
+    // Whether an engine waits for room: the guns' way back (GunSounds::update) comes after.
+    [[nodiscard]] bool waiting() const noexcept { return listen_.waiting(); }
     // No flight under the screen (the title, the hangar, the save slots): every engine stops.
     void stop(Audio* audio);
 

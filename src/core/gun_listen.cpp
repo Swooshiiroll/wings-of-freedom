@@ -28,7 +28,7 @@ GunMix cockpit_mix(const GunSpec& g) noexcept {
     if (g.mount != Mount::Fixed) {
         return GunMix::Gunner;
     }
-    return std::abs(g.side_u) <= kCowlU ? GunMix::Cowl : GunMix::Wing;
+    return g.synced || std::abs(g.side_u) <= kCowlU ? GunMix::Cowl : GunMix::Wing;
 }
 
 std::int32_t one_gun_rpm(const GunSpec& g) noexcept {
@@ -344,6 +344,8 @@ void GunListen::plan(std::span<const Body> bodies, const Rules& rules, const Lis
         if (!on_) {
             GunVoiceAction a;
             a.kind = GunVoiceAction::Kind::Start;
+            a.body = listener.you;
+            a.keep = true; // your guns are never dropped for another voice
             a.fit = fit;
             a.slots = own_slots(fit, listener.mode, p);
             for (int s = 0; s < kMaxGunSlots; ++s) {
@@ -375,6 +377,301 @@ void GunListen::plan(std::span<const Body> bodies, const Rules& rules, const Lis
         a.params = heard;
         out.push_back(a);
         sent_ = heard;
+    }
+}
+
+// ---- Everyone else's guns ----
+
+void RoundCounts::clear() noexcept {
+    fired_.clear();
+    through_ = 0;
+}
+
+void RoundCounts::update(std::span<const Round> rounds, std::size_t bodies, int you,
+                         std::uint32_t shown) {
+    fired_.resize(bodies);
+    // A snapshot's rounds come due together, every one fired since the last's and none before
+    // (ClientSync::on_snapshot), so whatever was fired from `through_` on is new.
+    std::uint32_t through = through_;
+    for (const Round& r : rounds) {
+        if (r.owner == you || r.born < through_) {
+            continue;
+        }
+        through = std::max(through, r.born + 1);
+        if (r.owner < 0 || static_cast<std::size_t>(r.owner) >= bodies || r.gun >= kMaxGunSlots ||
+            shown > r.born + kGunJumpTicks) {
+            continue; // flak's, or too old to play
+        }
+        ++fired_[static_cast<std::size_t>(r.owner)][r.gun];
+    }
+    through_ = through;
+}
+
+int RoundCounts::fired(int body, int slot) const noexcept {
+    return body >= 0 && static_cast<std::size_t>(body) < fired_.size() && slot >= 0 &&
+                   slot < kMaxGunSlots
+               ? fired_[static_cast<std::size_t>(body)][static_cast<std::size_t>(slot)]
+               : 0;
+}
+
+std::array<GunSlotPlay, kMaxGunSlots> outside_slots(const GunFit& fit) noexcept {
+    std::array<GunSlotPlay, kMaxGunSlots> slots{};
+    for (int s = 0; s < std::clamp(fit.count, 0, kMaxGunSlots); ++s) {
+        const GunFitSlot& f = fit.slot[static_cast<std::size_t>(s)];
+        GunSlotPlay& play = slots[static_cast<std::size_t>(s)];
+        play.mix = GunMix::Outside;
+        play.rpm = f.rpm;
+        play.guns = f.guns;
+    }
+    return slots;
+}
+
+GunSoundParams outside_gun_params(const SoundParams& p) noexcept {
+    GunSoundParams g = gun_params_of(p);
+    g.air = true;
+    return g;
+}
+
+VoiceParams outside_guns_heard(float distance_u, HearMode mode, bool from_cockpit,
+                               const Muffle& outside, const SoundParams& p) noexcept {
+    VoiceParams v;
+    const float yours = mode == HearMode::Simulation && from_cockpit ? p.sim_own_guns : p.own_guns;
+    v.gain =
+        std::clamp(p.other_guns * yours, 0.0f, 2.0f) * distance_gain(distance_u, p) * outside.gain;
+    v.muffle_hz = stack_muffles(air_muffle(distance_u, p), outside).hz;
+    return v;
+}
+
+VoiceParams other_guns_heard(const Body& b, const Ear& ear, const Listener& listener,
+                             const SoundParams& p) noexcept {
+    const SoundPoint from = body_point(b, p);
+    const float away = heard_distance(from.x - ear.at.x, from.y - ear.at.y, from.z - ear.at.z, p);
+    VoiceParams v =
+        outside_guns_heard(away, listener.mode, ear.from == HearFrom::Cockpit, ear.outside, p);
+    v.pan = sound_pan(listener.xf.at(b.x, b.y, b.z).x, listener.view_w, p);
+    v.pitch = doppler_ratio(ear.at, from, p);
+    return v;
+}
+
+void OtherGuns::forget(int voice) noexcept {
+    if (voice >= 1 && voice <= kMaxOtherGuns) {
+        voices_[static_cast<std::size_t>(voice - 1)] = Voice{};
+    }
+}
+
+void OtherGuns::dropped(int voice) noexcept {
+    if (voice >= 1 && voice <= kMaxOtherGuns) {
+        Voice& v = voices_[static_cast<std::size_t>(voice - 1)];
+        v.cut = v.on;
+    }
+}
+
+OtherGuns::Voice* OtherGuns::voice_of(int body) noexcept {
+    const auto it = std::find_if(voices_.begin(), voices_.end(),
+                                 [body](const Voice& v) { return v.on && v.body == body; });
+    return it != voices_.end() ? &*it : nullptr;
+}
+
+void OtherGuns::stop_all(std::vector<GunVoiceAction>& out) {
+    for (std::size_t i = 0; i < voices_.size(); ++i) {
+        Voice& v = voices_[i];
+        if (v.on && !v.cut) {
+            GunVoiceAction a;
+            a.kind = GunVoiceAction::Kind::Stop;
+            a.voice = static_cast<int>(i) + 1;
+            a.body = v.body;
+            out.push_back(a);
+        }
+        v = Voice{};
+    }
+    counts_.clear();
+    shots_.clear();
+    started_ = false;
+    came_back_ = false;
+}
+
+void OtherGuns::count(const GunScene& scene, const Rules& rules, int you, bool from_cockpit,
+                      const GunClocks& clocks) {
+    counts_.resize(scene.bodies.size());
+    if (clocks.joined) {
+        shots_.update(scene.rounds, scene.bodies.size(), you, clocks.shown);
+    }
+    const GunClocks was = started_ ? clocks_ : clocks;
+    for (std::size_t i = 0; i < counts_.size(); ++i) {
+        Count& c = counts_[i];
+        const Body& b = scene.bodies[i];
+        const auto body = static_cast<int>(i);
+        const bool yours = body == you;
+        c.fires = false;
+        c.rounds = {};
+        // Your own from your cockpit are GunListen's; a plane that isn't flying fires nothing.
+        if ((yours && from_cockpit) || b.outcome != Outcome::Flying) {
+            c.seen = false;
+            continue;
+        }
+        const PlaneRules& plane = plane_of(rules, b);
+        const GunFit fit = gun_fit_of(plane);
+        std::array<int, kMaxGunSlots> now{};
+        for (int s = 0; s < fit.count; ++s) {
+            const auto k = static_cast<std::size_t>(s);
+            now[k] = clocks.joined && !yours ? shots_.fired(body, s) : b.loadout.guns[k].fired;
+        }
+        // First seen, or another plane or fit in its place: counted from now.
+        if (!c.seen || c.type != b.type || !(c.fit == fit)) {
+            c.seen = true;
+            c.type = b.type;
+            c.fit = fit;
+            c.fired = now;
+            continue;
+        }
+        for (int s = 0; s < fit.count; ++s) {
+            const auto k = static_cast<std::size_t>(s);
+            const std::uint32_t passed = !yours               ? clocks.shown - was.shown
+                                         : fit.slot[k].gunner ? clocks.gunner - was.gunner
+                                                              : clocks.own - was.own;
+            if (passed == 0) {
+                continue; // within the same tick: counted once it moves on
+            }
+            if (passed <= kGunJumpTicks) {
+                // A joined game's come a snapshot's at once, none of them old (RoundCounts).
+                const std::uint32_t over = clocks.joined && !yours ? kGunJumpTicks : passed;
+                c.rounds[k] =
+                    new_rounds(c.fired[k], now[k], plane.guns[k].rpm, static_cast<int>(over));
+                c.fires = c.fires || c.rounds[k] > 0;
+            }
+            c.fired[k] = now[k];
+        }
+    }
+    clocks_ = clocks;
+    started_ = true;
+}
+
+void OtherGuns::plan(const GunScene& scene, const Rules& rules, const Listener& listener,
+                     const SoundParams& p, const GunClocks& clocks, bool allowed, int room,
+                     bool engines_waiting, std::vector<GunVoiceAction>& out) {
+    // Where you hear from by the world as it stands (as your own guns have it), its place as the
+    // view draws it.
+    Ear ear = ear_of(scene.bodies, listener, p);
+    if (ear.from == HearFrom::Nowhere) {
+        stop_all(out);
+        return;
+    }
+    const auto drawn = [&scene](int body) -> const Body& {
+        const auto i = static_cast<std::size_t>(body);
+        return i < scene.drawn.size() ? scene.drawn[i] : scene.bodies[i];
+    };
+    ear.at = body_point(drawn(listener.eye), p);
+    // A clock that starts again (a new battle) or changes (a game joined or left): a new count.
+    if (started_ && (clocks_.joined != clocks.joined || clocks.own < clocks_.own ||
+                     clocks.gunner < clocks_.gunner || clocks.shown < clocks_.shown)) {
+        stop_all(out);
+    }
+    count(scene, rules, listener.you, ear.from == HearFrom::Cockpit, clocks);
+
+    // The firing planes heard: those with new rounds, or with a voice and rounds not long ago.
+    ranked_.clear();
+    for (std::size_t i = 0; i < counts_.size(); ++i) {
+        const Count& c = counts_[i];
+        if (!c.seen) {
+            continue;
+        }
+        const auto body = static_cast<int>(i);
+        Voice* v = voice_of(body);
+        if (v != nullptr && !(v->fit == c.fit)) {
+            continue; // another plane's now: let go below
+        }
+        if (c.fires && v != nullptr) {
+            v->last = clocks.own;
+        }
+        const bool lately =
+            v != nullptr && clocks.own - v->last <= static_cast<std::uint32_t>(kGunStopTicks);
+        if (!c.fires && !lately) {
+            continue;
+        }
+        const Body& b = drawn(body);
+        const float gain =
+            distance_gain(heard_distance(b.x - ear.at.x, b.y - ear.at.y, b.z - ear.at.z, p), p);
+        if (gain <= 0.0f || (v == nullptr && gain < kStartGain)) {
+            continue;
+        }
+        ranked_.push_back({body, v != nullptr ? gain * kKeepHeard : gain});
+    }
+    take_loudest(ranked_, allowed ? std::clamp(p.gun_voices, 0, kMaxOtherGuns) : 0, heard_);
+
+    // Let go of the rest.
+    for (std::size_t i = 0; i < voices_.size(); ++i) {
+        Voice& v = voices_[i];
+        if (!v.on || std::find(heard_.begin(), heard_.end(), v.body) != heard_.end()) {
+            continue;
+        }
+        if (!v.cut) {
+            GunVoiceAction a;
+            a.kind = GunVoiceAction::Kind::Stop;
+            a.voice = static_cast<int>(i) + 1;
+            a.body = v.body;
+            out.push_back(a);
+        }
+        v = Voice{};
+    }
+
+    // Start those newly firing, or back from being dropped, and set and feed the rest.
+    int left = room; // less those started here
+    for (const int body : heard_) {
+        const Count& c = counts_[static_cast<std::size_t>(body)];
+        Voice* v = voice_of(body);
+        bool starts = v == nullptr;
+        if (v != nullptr && v->cut) {
+            // Dropped: back with its next rounds once there's room and no engine waits for it, the
+            // nearest first (they come loudest first), one a tick.
+            const bool again = v->back && clocks.own - v->back_at < kBackAgainTicks;
+            if (!c.fires || left <= 0 || engines_waiting || again ||
+                (came_back_ && back_at_ == clocks.own)) {
+                continue;
+            }
+            came_back_ = true;
+            back_at_ = clocks.own;
+            v->cut = false;
+            v->back = true;
+            v->back_at = clocks.own;
+            starts = true;
+        }
+        if (v == nullptr) {
+            v = &*std::find_if(voices_.begin(), voices_.end(),
+                               [](const Voice& x) { return !x.on; });
+            v->on = true;
+            v->body = body;
+            v->fit = c.fit;
+            v->last = clocks.own;
+        }
+        const VoiceParams heard = other_guns_heard(drawn(body), ear, listener, p);
+        GunVoiceAction a;
+        a.voice = static_cast<int>(v - voices_.data()) + 1;
+        a.body = body;
+        a.params = heard;
+        if (starts) {
+            --left;
+            a.kind = GunVoiceAction::Kind::Start;
+            a.fit = c.fit;
+            a.slots = outside_slots(c.fit);
+            for (int s = 0; s < kMaxGunSlots; ++s) {
+                a.seeds[static_cast<std::size_t>(s)] = gun_seed(body, s);
+            }
+            a.gun = outside_gun_params(p);
+            out.push_back(a);
+            v->sent = heard;
+        } else if (worth_sending(v->sent, heard)) {
+            a.kind = GunVoiceAction::Kind::Set;
+            out.push_back(a);
+            v->sent = heard;
+        }
+        if (c.fires) {
+            GunVoiceAction f;
+            f.kind = GunVoiceAction::Kind::Fire;
+            f.voice = a.voice;
+            f.body = body;
+            f.rounds = c.rounds;
+            out.push_back(f);
+        }
     }
 }
 

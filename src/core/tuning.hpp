@@ -180,7 +180,12 @@ struct Tuning {
 // 64 (#432): the enemies on it too: a new plane type starts at level 1 (skill.wave_step, wave_mix);
 // how long they press an attack and fly clear (skill.press_s_*, clear_s) and how near they need to
 // think they are to fire (skill.enemy_cone_deg).
-inline constexpr int kTuningFormat = 64;
+// 65 (#408): other planes' guns in flight: their loudness as a share of yours (sound.other_guns),
+// how many are heard at once (gun_voices) and the air's low-pass far away (gun_far_hz). (Test
+// builds v0.1.2-pre.10 to 13 had these as 62 to 64, before main's skill ladder took 63 and 64; the
+// first two with sound.gun_merge_u, gone by decided 46: other planes' barrels keep their own
+// clocks however far off.)
+inline constexpr int kTuningFormat = 65;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

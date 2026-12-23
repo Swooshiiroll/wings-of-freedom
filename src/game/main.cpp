@@ -111,14 +111,17 @@
 //                     with --shot, one it can't pick saves no shot (exit code 1). Its GUNS rows
 //                     (#408) fire a gun type while G (the pad's LT) is held, alone or (Q/E) as a
 //                     plane's fit: --board-sound GUN-ID picks one, and --board-as
-//                     ID[:STEP|:gunner] plays that plane's fit or its rear gunner
+//                     ID[:STEP|:gunner] plays that plane's fit or its rear gunner (a bomber's
+//                     gunners); F flies it past you firing. --board-fly S (with --shot) shows
+//                     the picked sound S seconds into its fly-by
 //     --sound-sheet DIR  developer tool: render every recipe in assets/sound/ (custom/sound/
 //                     overrides) into DIR as NAME.wav (48 kHz mono 16-bit; a loop its length's
 //                     preview) and NAME.png (waveform and spectrum), with numbers.txt (length,
 //                     peak, RMS, pitch for each) and exit; needs no window and plays nothing. It
 //                     also renders the engine model's specs (model-*.wav) and the gun model's
-//                     28 guns and every fighter's fit at every GUNS step, ARCADE and SIMULATION
-//                     (gun-*.wav, #408), with their measures and guards
+//                     28 guns and every fighter's fit at every GUNS step, ARCADE and SIMULATION,
+//                     and guns, fits and bombers' gunners flown past you (gun-*.wav, #408), with
+//                     their measures and guards
 //     --ref-sheet DIR developer tool: picture every *.wav in DIR (48 kHz mono 16-bit, a real
 //                     recording to match a recipe against) as NAME.png like the sound sheet's,
 //                     with numbers.txt, and exit; --ref-from S and --ref-len S picture a stretch
@@ -390,6 +393,7 @@ struct Options {
     const char* board_sound = nullptr;    // --board-sound NAME: the board's sound, picked
     const char* board_as = nullptr;       // --board-as ID[:STEP]: its engine as that plane
     const char* board_mode = nullptr;     // --board-mode arcade|simulation: heard as it (#407)
+    float board_fly = -1.0f;              // --board-fly S: that far into its fly-by (#408)
     const char* layout_preview = nullptr; // --layout-preview
     const char* layout = nullptr;         // --layout: a layout file
     int preview_scale = 32;               // --preview-scale: u per pixel
@@ -547,6 +551,14 @@ int parse_options(int argc, char** argv, Options& out) {
             if (std::strcmp(out.board_mode, "arcade") != 0 &&
                 std::strcmp(out.board_mode, "simulation") != 0) {
                 std::fprintf(stderr, "--board-mode takes arcade or simulation\n");
+                return 2;
+            }
+        } else if (std::strcmp(argv[i], "--board-fly") == 0 && has_value) {
+            char* end = nullptr;
+            out.board_fly = std::strtof(argv[++i], &end);
+            if (end == argv[i] || *end != '\0' ||
+                !(out.board_fly >= 0.0f && out.board_fly <= kFlyBySeconds)) {
+                std::fprintf(stderr, "--board-fly takes seconds into the fly-by, 0-6\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--layout-preview") == 0 && has_value) {
@@ -940,7 +952,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--bomb-sheet FILE.png] [--crash-sheet FILE.png] "
                          "[--layout-preview FILE.png --layout PATH] [--preview-scale U] "
                          "[--sound-board [--board-sound NAME [--board-as ID[:STEP] "
-                         "[--board-mode arcade|simulation]]]] "
+                         "[--board-mode arcade|simulation]]] [--board-fly S]] "
                          "[--sound-sheet DIR] "
                          "[--ref-sheet DIR [--ref-from S] [--ref-len S] [--ref-mark HZ] "
                          "[--ref-cylinders N]] "
@@ -965,6 +977,10 @@ int parse_options(int argc, char** argv, Options& out) {
     }
     if (out.board_mode != nullptr && out.board_as == nullptr) {
         std::fprintf(stderr, "--board-mode goes with --board-as ID[:STEP]\n");
+        return 2;
+    }
+    if (out.board_fly >= 0.0f && (out.board_sound == nullptr || out.shot == nullptr)) {
+        std::fprintf(stderr, "--board-fly goes with --board-sound NAME and --shot\n");
         return 2;
     }
     if (out.show_mp && out.shot == nullptr) {
@@ -1325,7 +1341,7 @@ int save_sound_sheet(const char* dir) {
     if (game::save_engine_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
-    // The gun model's renders (#408): the 28 guns and every fighter's fits.
+    // The gun model's renders (#408): the 28 guns, every fighter's fits, and others' flown past.
     if (game::save_gun_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
@@ -2953,12 +2969,17 @@ int main(int argc, char** argv) {
             if (opts.board_mode != nullptr && std::strcmp(opts.board_mode, "simulation") == 0) {
                 sound_board.preview_mode(HearMode::Simulation);
             }
+            // --board-fly (#408): a shot of it flying past.
+            if (opts.board_fly >= 0.0f) {
+                sound_board.preview_fly(sound_library, opts.board_fly);
+            }
         }
         // The engines in flight (#407, design/sound.md, Engines in flight): every plane's, heard
         // from the plane the view follows; none with no flight under the screen.
         game::EngineSounds engine_sounds;
-        // Your guns in flight (#408 build plan B, design/sound_guns.md): your plane's shots, heard
-        // from your cockpit; none with no flight under the screen.
+        // The guns in flight (#408 build plans B and C, design/sound_guns.md): your plane's shots,
+        // heard from your cockpit, and every other's, from there or the camera; none with no
+        // flight under the screen.
         game::GunSounds gun_sounds;
         // The world's sounds pause while the game does (a menu holding the battle, or a
         // singleplayer world waiting under the base panel or the end screens), and resume after
@@ -7680,31 +7701,33 @@ int main(int argc, char** argv) {
                                     static_cast<float>(area.w)};
             // A type volume at 0 takes no voices (#408, design/sound_guns.md, Type volumes in the
             // drop order): the engines stop, and start again as it comes back up.
+            // In a joined game your plane flies on its own ticks, ahead of the world shown, so its
+            // engine's revs and its guns' rounds run on those: late snapshots never hold them.
+            const ClientSync* sync = mp_join && joined ? &join_link.sync() : nullptr;
+            const auto world_tick = static_cast<std::uint32_t>(world.tick);
+            const std::uint32_t own_tick = sync != nullptr ? sync->sequence() : world_tick;
             if (settings.engines_volume > 0) {
                 engine_sounds.update(sound_out, sound_library, drawn, tuning.rules, listener,
                                      tuning.sound, settings.sound_mode,
-                                     static_cast<std::uint32_t>(world.tick), tuning.revs);
+                                     sync != nullptr ? RevsClocks::client(own_tick, world_tick)
+                                                     : RevsClocks::world(world_tick),
+                                     tuning.revs);
             } else {
                 engine_sounds.stop(sound_out);
             }
             // Your guns (#408): your plane's rounds each tick, from the world as it stands (each
-            // GunState::fired difference), heard from your cockpit; none at a Guns volume of 0. In
-            // a joined game your plane flies on its own ticks, ahead of the world shown, so its
-            // rounds are counted on those (your gunner's on the host's news it comes with): late
-            // snapshots never silence them. The planes and the clocks both as the link has them
-            // now: a snapshot can be in before the tick that copies it into `world`.
-            if (mp_join && joined) {
-                const ClientSync& sync = join_link.sync();
-                gun_sounds.update(sound_out, sync.world().bodies, tuning.rules, listener,
-                                  tuning.sound, settings.sound_mode,
-                                  GunClocks::client(sync.sequence(), sync.newest(), sync.shown()),
-                                  settings.guns_volume);
-            } else {
-                gun_sounds.update(sound_out, world.bodies, tuning.rules, listener, tuning.sound,
-                                  settings.sound_mode,
-                                  GunClocks::world(static_cast<std::uint32_t>(world.tick)),
-                                  settings.guns_volume);
-            }
+            // GunState::fired difference), heard from your cockpit; every other firing plane's by
+            // where the view draws it; none at a Guns volume of 0. In a joined game your gunner's
+            // rounds come with the host's news of you, and the others' with the tick shown. The
+            // planes and the clocks both as the link has them now: a snapshot can be in before the
+            // tick that copies it into `world`.
+            const World& fired = sync != nullptr ? sync->world() : world;
+            gun_sounds.update(sound_out, GunScene{fired.bodies, drawn, fired.rounds}, tuning.rules,
+                              listener, tuning.sound, settings.sound_mode,
+                              sync != nullptr
+                                  ? GunClocks::client(own_tick, sync->newest(), sync->shown())
+                                  : GunClocks::world(world_tick),
+                              settings.guns_volume, engine_sounds.waiting());
             draw_scene(renderer, xf, world, shown, drawn, you, sprites, bomb_sprites, effects,
                        tuning, marker && !opening, scene_alpha);
             if (overlay) {
@@ -7779,7 +7802,8 @@ int main(int argc, char** argv) {
             const Nation flying_for = training ? plane_type(plane.type).nation : nation;
             PanelState gauges =
                 panel_state(world, you, previous[you], plane, tuning.rules, flying_for);
-            // Your engines' revs (core/engine_revs.hpp, #419), which the tachometer reads.
+            // Your engines' revs (core/engine_revs.hpp, #419), which the tachometer reads: on your
+            // own ticks, as your engine's sound (#408, decided 43).
             const Body& turning = world.bodies[you];
             // Idling at its engine family's spec idle over its rated rpm, so the needle and the
             // sound idle together (#419, build plan C); a family on its recipe at revs.idle_share.
@@ -7790,7 +7814,7 @@ int main(int argc, char** argv) {
             turning_in.idle_share =
                 idle_share_of(turning_spec.ok() ? turning_spec.parse.spec.idle_rpm : 0,
                               turning_engine.rpm, tuning.revs.idle_share);
-            revs.update(turning_in, gauges.tick, tuning.revs);
+            revs.update(turning_in, own_tick, tuning.revs);
             gauges.revs = revs.all();
             const AutoLevel level_now = auto_level_in_use(settings, pads.any()); // #325
             gauges.assisted =

@@ -1260,6 +1260,43 @@ TEST_CASE("The pause fade applies the share once: at 100 and every type at 100 t
     CHECK(mix(typed, 4800) == mix(plain, 4800));
 }
 
+TEST_CASE("The effects' free voices: those not in use, one ringing out not yet among them; the "
+          "music's are its own") {
+    const std::vector<std::int16_t> dc(48000, 1000);
+    Mixer m(3, 2);
+    CHECK(m.free_voices(Bus::Effects) == 3);
+    CHECK(m.free_voices(Bus::Music) == 2);
+    const VoiceId a = m.play(dc.data(), 48000, at(1.0f));
+    m.play(dc.data(), 48000, at(1.0f));
+    m.play(dc.data(), 48000, at(1.0f), kMusic);
+    CHECK(m.free_voices(Bus::Effects) == 1);
+    CHECK(m.free_voices(Bus::Music) == 1);
+    m.stop(a);
+    CHECK(m.free_voices(Bus::Effects) == 1); // fading out
+    (void)mix(m, 2 * kRampFrames);
+    CHECK(m.free_voices(Bus::Effects) == 2);
+}
+
+TEST_CASE("A gun voice's pitch is its Doppler ratio, from its start and as it's set; no other "
+          "voice's") {
+    const GunTables t = gun_click();
+    const std::array<GunSlotPlay, kMaxGunSlots> slots{{{&t, GunMix::Outside, 1200, 4}}};
+    GunSoundParams p;
+    p.body = false;
+    Mixer m(8, 2);
+    VoiceParams heard = at(0.5f);
+    heard.pitch = 1.25f;
+    const VoiceId id = m.play_guns(slots, 1, {3}, p, heard);
+    REQUIRE(m.gun_voice(id) != nullptr);
+    CHECK(m.gun_voice(id)->pace() == kUnity * 5 / 4);
+    heard.pitch = 0.75f;
+    m.set(id, heard);
+    CHECK(m.gun_voice(id)->pace() == kUnity * 3 / 4);
+    // Your own, at the defaults.
+    const VoiceId yours = m.play_guns(slots, 1, {3}, p, at(0.4f));
+    CHECK(m.gun_voice(yours)->pace() == kUnity);
+}
+
 TEST_CASE("A gun voice fires the rounds it's given; stopped, its shots ring out and it's gone; the "
           "pool's last free voice") {
     const GunTables t = gun_click();

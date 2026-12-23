@@ -46,10 +46,12 @@ namespace wof {
 // inputs, not by stopping); it's gone at the end of that, or sooner once every engine has stopped
 // turning (EngineModel::silent).
 //
-// A fourth plays a plane's guns (#408 build plan B; core/gun_voice.hpp): a gun voice from a pool of
-// kGunVoices set aside when the mixer is made (9.2 KB each on MSVC), its slots on a bank's shot
-// tables (core/gun_model.hpp), fed each slot's rounds as the game fires them (fire). Stopping it
-// fires nothing more and lets its shots ring out; it's gone once they have (GunVoice::done).
+// A fourth plays a plane's guns (#408 build plans B and C; core/gun_voice.hpp): a gun voice from a
+// pool of kGunVoices set aside when the mixer is made (10 KB each on MSVC), its slots on a bank's
+// shot tables (core/gun_model.hpp), fed each slot's rounds as the game fires them (fire). Its pitch
+// is its Doppler ratio, kept within a half and 2, taken at once as a one-shot's (its shots read
+// faster or slower, their waves unbroken). Stopping it fires nothing more and lets its shots ring
+// out; it's gone once they have (GunVoice::done).
 //
 // Two buses, effects and music, each with its own voices (the music's are kept for it: effects
 // never take them, owner 2026-12-19) and its volume; then the master volume, the mute, and the
@@ -65,7 +67,8 @@ namespace wof {
 // target, after the square curve: Master and Effects scale every effect alike), so a type at 0 goes
 // first; a voice kept (PlayOptions::keep: your engine bed, your guns) never goes, and at most
 // kMaxKept are kept, so the cap always leaves room. Each voice ended to make room is told
-// (take_dropped), so the front end can let the voice's owner know.
+// (take_dropped), so the front end can let the voice's owner know, and how many of a bus's voices
+// are free (free_voices), so it can start one again once there's room.
 
 enum class Bus : std::uint8_t { Effects, Music };
 // The volumes: the master, the two buses, then the effects' four types in SoundKind's order.
@@ -111,7 +114,7 @@ inline constexpr int kModelRelease = kSampleRate * 4 / 10;
 // The resampled models' samples an engine-model voice keeps ahead: a chunk's at pitch 2, and two.
 inline constexpr int kModelAhead = 2 * kMixChunk + 8;
 // Gun voices at once (#408; design/sound_guns.md, Memory and load): your own, the nearest firing
-// planes (sound.gun_voices, build plan C) and room for some ringing out.
+// planes' (sound.gun_voices, at most 16) and room for some ringing out.
 inline constexpr int kGunVoices = 24;
 // Voices kept at once (PlayOptions::keep): your engine bed, your guns and your hit stream.
 inline constexpr int kMaxKept = 3;
@@ -182,6 +185,9 @@ class Mixer {
     [[nodiscard]] int capacity(Bus bus) const noexcept;
     // Voices playing (or fading out) now, on both buses.
     [[nodiscard]] int active() const noexcept;
+    // A bus's voices not in use: a new one starts there with nothing ended for it (#408, The voice
+    // limit, A way back: game/audio's Audio::room).
+    [[nodiscard]] int free_voices(Bus bus) const noexcept;
 
     // Starts a one-shot: `length` samples at `samples`. With every voice of its bus busy, that
     // bus's quietest goes first (its gain; the oldest of equals): music drops only music, effects
@@ -203,9 +209,9 @@ class Mixer {
     [[nodiscard]] int engines_playing() const noexcept;
     // Starts a plane's guns (#408, core/gun_voice.hpp): a gun voice on `slots` (their tables must
     // stay put and unchanged while it plays: the bank `how.owner` names), seeded by `seeds`, with
-    // the voice's numbers `gun`, heard as `params` (gain, pan and muffle; its pitch is ignored),
-    // firing nothing until fire gives it rounds. With every gun voice busy, one ringing out goes;
-    // if none is, it isn't started (its id isn't valid).
+    // the voice's numbers `gun`, heard as `params` (gain, pan, muffle, its pitch the Doppler
+    // ratio), firing nothing until fire gives it rounds. With every gun voice busy, one ringing out
+    // goes; if none is, it isn't started (its id isn't valid).
     VoiceId play_guns(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int slot_count,
                       const std::array<std::uint32_t, kMaxGunSlots>& seeds,
                       const GunSoundParams& gun, const VoiceParams& params,

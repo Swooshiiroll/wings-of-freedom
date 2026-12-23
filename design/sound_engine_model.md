@@ -1138,7 +1138,8 @@ headroom change: each family is about 1 dB quieter now.)
   unconfirmed) and the Mosquito's shrouds (decided 44: its rows, not its family); `engine_row`
   is the model's row.
 - **Fed from the revs** (decided 26, 30): `core/engine_listen` keeps an `EngineRevs` for every
-  plane heard, stepped at the world's tick (cosmetic, nothing on the network). Each engine's rpm is
+  plane heard, stepped at the tick shown, and yours in a joined game at your own (`RevsClocks`,
+  since #408's decided 43; cosmetic, nothing on the network). Each engine's rpm is
   its revs times its row's rated rpm (a twin's right engine `twin_detune` higher, decided 19), its
   load `engine_load` (the throttle while it runs), it fires while it runs, and the plane's
   airspeed (m/s) goes to its prop's tips. A running engine's overrun (a dive's afterfire,

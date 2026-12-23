@@ -1,6 +1,7 @@
 #include "game/audio.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <string>
@@ -25,6 +26,12 @@ constexpr std::size_t kRetiring = 8; // banks waiting for their last voice; also
 // A handle's next generation, never 0 (no voice).
 constexpr std::uint16_t next_gen(std::uint16_t gen) noexcept {
     return gen == 0xffff ? std::uint16_t{1} : static_cast<std::uint16_t>(gen + 1);
+}
+
+// Whether a command starts a voice (Audio::room counts them, sent and run).
+constexpr bool starts_voice(const Command& c) noexcept {
+    return c.kind == Command::Kind::Play || c.kind == Command::Kind::Start ||
+           c.kind == Command::Kind::StartEngine || c.kind == Command::Kind::StartGuns;
 }
 
 // A voice the audio thread ended unasked (#408, design/sound_guns.md, The voice limit): its handle
@@ -365,6 +372,8 @@ struct Audio::Engine {
     // After a start: the voice it got (not valid: refused), and the one ended for it, told back.
     void started(const Command& c, VoiceId id) noexcept;
     void notify(std::uint16_t handle) noexcept;
+    // The room there is, for the main thread (Audio::room).
+    void tell_room() noexcept;
 
     Mixer mixer;
     SpscRing<Command, kCommands> commands;    // main -> audio
@@ -375,7 +384,18 @@ struct Audio::Engine {
     std::array<VoiceId, kHandles> voices{};
     std::array<std::uint16_t, kHandles> gens{}; // each handle's as started
     std::array<std::int16_t, 2 * kBlockFrames> block{};
+    // The effects voices free after the last block mixed (the low 16 bits), and the starts run by
+    // then (the high 16, wrapping): one word, so the two are always of the same moment. Relaxed:
+    // nothing else hangs on it.
+    std::atomic<std::uint32_t> room{0};
+    static_assert(std::atomic<std::uint32_t>::is_always_lock_free);
+    std::uint16_t starts = 0;
 };
+
+void Audio::Engine::tell_room() noexcept {
+    const auto free = static_cast<std::uint32_t>(std::max(0, mixer.free_voices(Bus::Effects)));
+    room.store((std::uint32_t{starts} << 16u) | free, std::memory_order_relaxed);
+}
 
 void Audio::Engine::notify(std::uint16_t handle) noexcept {
     // A full ring loses the notice: its holder hears no more of that voice either way.
@@ -403,6 +423,7 @@ void Audio::Engine::started(const Command& c, VoiceId id) noexcept {
 }
 
 void Audio::Engine::run(const Command& c) noexcept {
+    starts = static_cast<std::uint16_t>(starts + (starts_voice(c) ? 1 : 0));
     switch (c.kind) {
     case Command::Kind::Play:
     case Command::Kind::Start: {
@@ -524,6 +545,7 @@ void SDLCALL Audio::feed(void* user, SDL_AudioStream* stream, int additional, in
     while (frames > 0) {
         const int n = std::min(frames, kBlockFrames);
         e->mixer.mix(e->block.data(), n);
+        e->tell_room();
         SDL_PutAudioStreamData(stream, e->block.data(), n * kFrameBytes);
         frames -= n;
     }
@@ -577,6 +599,7 @@ void Audio::send(const Command& c) {
     if (!live()) {
         return;
     }
+    starts_sent_ = static_cast<std::uint16_t>(starts_sent_ + (starts_voice(c) ? 1 : 0));
     if (backlog_.empty() && engine_->commands.push(c)) {
         return;
     }
@@ -585,7 +608,12 @@ void Audio::send(const Command& c) {
     // or a bank (design/sound.md, How the engine runs).
     if (backlog_.size() >= thin_at_) {
         const std::size_t was = backlog_.size();
+        const auto starting = std::count_if(backlog_.begin(), backlog_.end(), starts_voice);
         thin_commands(backlog_);
+        // The plays thinned out will never be run: not still to come (room).
+        starts_sent_ = static_cast<std::uint16_t>(
+            starts_sent_ -
+            (starting - std::count_if(backlog_.begin(), backlog_.end(), starts_voice)));
         thin_at_ = std::max(kBacklogMax, 2 * backlog_.size());
         if (!thinned_said_) {
             SDL_Log("sound: the audio thread isn't keeping up; %zu stale commands dropped (plays "
@@ -764,6 +792,16 @@ void Audio::fire_guns(Voice voice, const std::array<int, kMaxGunSlots>& rounds) 
 bool Audio::ended(Voice voice) const noexcept {
     return voice.valid() && voice.slot < kHandles && gens_[voice.slot] == voice.gen &&
            ended_[voice.slot] == voice.gen;
+}
+
+int Audio::room() const noexcept {
+    if (!live()) {
+        return 0;
+    }
+    const std::uint32_t told = engine_->room.load(std::memory_order_relaxed);
+    const auto run = static_cast<std::uint16_t>(told >> 16u);
+    const auto to_come = static_cast<std::uint16_t>(starts_sent_ - run);
+    return std::max(0, static_cast<int>(told & 0xffffu) - static_cast<int>(to_come));
 }
 
 bool Audio::has_engine(EngineFamily family) const noexcept {

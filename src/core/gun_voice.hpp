@@ -31,11 +31,15 @@ namespace wof {
 //   past kMaxGunPlayheads the oldest is dropped.
 // - The shared body (One voice per firing plane): under the shots, the airframe's two resonances
 //   (kGunBody, est.) rung by everything the voice plays, so overlapping tails thicken into one
-//   roar.
+//   roar; under others' guns (GunSoundParams::air), the air's (kGunAir, est.).
 // - The limiter (decided 35; The gun voice's limiter): the voice is driven drive_cdb into a
 //   look-ahead peak limiter that holds it under ceiling_cdb, so eight Brownings' roar is raised
 //   without clipping while four Hispanos' peaks stay at the ceiling. That's the voice's own level:
 //   your guns are turned down after it (own_guns, sim_own_guns).
+//
+// - Others' guns (build plan C; Distance, Doppler and pan) are heard at a Doppler ratio (heard),
+//   each barrel on its own clock however far away (decided 46). At 1, the default, every sample is
+//   as it was, so your own guns' never change.
 //
 // Plain fixed-size data: it allocates nothing and takes no lock, so the audio thread runs it
 // (src/game/CLAUDE.md). Integer only, seeded by the plane and the slot, never the clock, and the
@@ -61,6 +65,21 @@ inline constexpr std::array<GunBodyMode, 2> kGunBody{{
     {85'000, kUnity * 3, -1000},
     {210'000, kUnity * 2, -1400},
 }};
+
+// And the air's, under others' guns: broad and low (est., set by ear), a dull boom with no note of
+// its own, where the airframe's ring at a pitch.
+inline constexpr std::array<GunBodyMode, kGunBody.size()> kGunAir{{
+    {120'000, kUnity, -1000},
+    {280'000, kUnity * 4 / 5, -1200},
+}};
+
+// The Doppler ratio a gun voice takes (Q16): a half to 2 (core/sound_space.hpp, doppler_ratio).
+inline constexpr std::int32_t kMinGunPace = kUnity / 2;
+inline constexpr std::int32_t kMaxGunPace = 2 * kUnity;
+// How far behind the game's clock a barrel's own may fall as a plane flies away (10 ms): with the
+// 25 ms it may start late, still inside kGunLateSamples, so no round is ever left over to be fired
+// out of its turn.
+inline constexpr std::int32_t kGunLagSamples = kSampleRate / 100;
 
 // A look-ahead peak limiter (design/sound_guns.md, The gun voice's limiter), integer, on the audio
 // thread. Each sample is driven (drive_cdb) and the gain it needs to stay under the ceiling worked
@@ -88,6 +107,8 @@ class GunLimiter {
     int look_ = 1;
     std::int64_t release_ = 0; // Q30: the share of the way back to unity a sample
     std::int64_t n_ = 0;       // samples in
+    int in_ = 0;               // where this one goes: in delay_ (n_ round its length),
+    int smooth_in_ = 0;        // and in smooth_ (n_ round look_)
     std::array<std::int32_t, kMaxGunLook + 1> delay_{}; // the driven sound, look + 1 deep
     // The running minimum: (sample, gain) pairs, their gains rising, the oldest first: at most one
     // for each sample of the window, look + 1 (every need above the last).
@@ -126,8 +147,17 @@ class GunVoice {
     // No more shots: the rounds waiting are dropped and every barrel stops; the shots playing ring
     // out (done).
     void cease() noexcept;
+    // How it's heard from outside, from now (others' guns; start sets the default, your own's):
+    // `pace`, the Doppler ratio (Q16, kMinGunPace to kMaxGunPace): its shots play that much faster
+    // or slower, a straight line between their samples, and its barrels' clocks run at it as far as
+    // the count lets them: never ahead of the game's (a shot can't come before its round, and a
+    // barrel left waiting for one fires on the tick with every other), nor more than
+    // kGunLagSamples behind.
+    void heard(std::int32_t pace) noexcept;
     // The next `count` samples into `out`.
     void render(std::int16_t* out, int count) noexcept;
+
+    [[nodiscard]] std::int32_t pace() const noexcept { return pace_; }
 
     [[nodiscard]] std::int64_t position() const noexcept { return now_; }
     [[nodiscard]] GunVoiceStats stats() const noexcept;
@@ -153,6 +183,7 @@ class GunVoice {
     struct Barrel {
         std::int64_t period_q16 = 0;  // samples between its shots, Q16
         std::int64_t nominal_q16 = 0; // its clock: the next shot's time before jitter
+        std::int64_t lag_q16 = 0;     // and how far behind that Doppler has it (heard)
         std::int64_t due = 0;         // the next shot's table start (jittered; its lead before)
         std::int64_t first = -1;
         std::int32_t detune = 0;
@@ -164,7 +195,7 @@ class GunVoice {
     };
     struct Playhead {
         const std::int16_t* table = nullptr;
-        std::int32_t pos = 0; // into the table at the block's start (below 0: starts in it)
+        std::int64_t pos_q16 = 0; // into the table at the block's start (below 0: starts in it)
         std::int32_t length = 0;
         std::int32_t gain = kUnity;
     };
@@ -172,6 +203,8 @@ class GunVoice {
     void restart(int slot) noexcept;
     void shoot(Barrel& b, std::int64_t at, std::int64_t block_start) noexcept;
     void settle_block() noexcept; // at a block's end: stop late barrels, fire early ones
+    // A shot's next `n` samples into acc_, read at the pace.
+    void add_paced(const Playhead& ph, int n) noexcept;
     std::int32_t next_random(int slot) noexcept; // 0..65535, a slot's own stream
 
     std::array<GunSlotPlay, kMaxGunSlots> slots_{};
@@ -184,6 +217,7 @@ class GunVoice {
     std::array<Playhead, kMaxGunPlayheads> heads_{}; // oldest first
     int head_count_ = 0;
     std::array<std::int32_t, kGunBlock> acc_{};
+    std::int32_t pace_ = kUnity;
     bool body_ = true;
     std::array<Resonator, kGunBody.size()> modes_{};
     std::array<std::int32_t, kGunBody.size()> mode_gain_{};

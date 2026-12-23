@@ -3,15 +3,6 @@
 A pixel-art isometric air-combat game: fly strike missions behind enemy lines, solo or in co-op. Built with C++20, SDL3 3.4.18 and CMake (tests: doctest). Two people work on it: the owner, who decides and tests, and
 Claude, who implements.
 
-> **Reminder for the owner, 2026-12-22: #438 conflicts with `main`.** Tell the owner about this at the start of a
-> session, for as long as #438 is open. Japan (#437) added six guns, so "22 guns" became "28 guns" on lines #438 also changes:
->
-> - `CHANGES.md`, the "Your guns have sound" line: keep #438's lines, with 28 in place of 22.
-> - `src/game/main.cpp`, two comments (`--sound-sheet`'s help, and "The gun model's renders"): keep #438's wording, with 28.
->
-> Only text clashes, but run `tools/dev.sh check` and `tools/dev.sh test` after bringing `main` in. Remove this note in
-> #438, or once it's merged.
-
 - Repo: https://github.com/Swooshiiroll/wings-of-freedom
 - Board: https://github.com/users/Swooshiiroll/projects/5
 - Workflow page: https://claude.ai/artifact/TvBohXytmXAzz5gBharuo3
@@ -199,10 +190,12 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   cost as a share of a core; a spec with mistakes is listed by line and left out (exit code 1). It
   also renders the gun model (#408, design/sound_guns.md; specs in `assets/sound/guns/`, a
   `custom/sound/guns/` file of the same name first): `gun-ID-{single,burst}` for each of
-  the 22 gun types (five also `-burst-crack`, the crack-led reference, #408 decided 37),
+  the 28 gun types (five also `-burst-crack`, the crack-led reference, #408 decided 37),
   `gun-PLANE-STEP` and `-sim` for every fighter's fit at each GUNS step (ARCADE and SIMULATION),
-  and a rear gunner's `gun-PLANE-gunner` and `-gunner-sim`, `.wav` and `.png`, with their
-  measures and guards in `numbers.txt`. `--ref-sheet DIR` pictures every 48 kHz mono 16-bit
+  a rear gunner's `gun-PLANE-gunner` and `-gunner-sim`, and others' guns flown past you firing
+  (`gun-ID-flyby` for each gun type, `gun-PLANE-0-flyby` and `-flyby-sim` for five fits,
+  `gun-BOMBER-gunners-flyby` for each bomber), `.wav` and `.png`, with their measures and guards
+  in `numbers.txt`. `--ref-sheet DIR` pictures every 48 kHz mono 16-bit
   `*.wav` in DIR (real recordings, kept outside the repo; design/sound_engines.md) as `NAME.png`
   beside it, with a `numbers.txt` in DIR, in the same panels and numbers; `--ref-from S --ref-len
   S` pictures a window of each, `--ref-mark HZ` marks a frequency and its multiples dashed (and
@@ -212,8 +205,8 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   (design/sound.md, The sound board; Esc quits), and with `--shot` saves it at 1080p and exits
   without opening an audio device; `--board-sound NAME --board-as ID[:STEP]` opens it on a sound
   played as a plane at an engine step (`--board-as spitfire9:1`), or on a gun (its id, #408) as a
-  plane's fit at a GUNS step or its rear gunner (`--board-sound mg15 --board-as bf110c:gunner`), and `--board-mode
-  arcade|simulation` hears it in that Sound Mode (with `--board-as`). Shots and sheets skip the title
+  plane's fit at a GUNS step or its rear gunner (`--board-sound mg15 --board-as bf110c:gunner`; a bomber's gunners, `heyford:gunner`), `--board-mode
+  arcade|simulation` hears it in that Sound Mode (with `--board-as`), and `--board-fly S` (with `--shot`) shows it S seconds into its fly-by. Shots and sheets skip the title
   and the hangar, and never save progress. `--menu pause|options|display|audio|gameplay|controls|controller|base|shop|end` shows a menu page over the shot (controls and controller are the Controls page's Keyboard and Controller tabs; base and shop
   land you first, shop with the fitting screen open; end ends the run), `--runway S` closes the runway (`--runway once`: shut until the wave is cleared, #361's mock-up), `--sos` calls the SOS, `--tips off` turns Navigation Tips off and `--targeting off` the Targeting Aid (its bracket, gauge needles and height chevrons, #394), and `--stick-layout classic|twin` sets the pad's stick layout (#399); `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the secret plane

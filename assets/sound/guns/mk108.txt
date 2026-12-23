@@ -1,8 +1,7 @@
 gun 1
 # The MK 108 (#408; design/sound_guns.md, The guns in the game): the 30 mm through the Bf 109G-6's
 # hub and in its gondolas, the Fw 190A-8's and D-9's wings and the Bf 110C's nose at GUNS 5, 650
-# rounds a minute. A slow-shell blowback cannon: a deep, heavy pounding, its "pneumatic hammer"
-# ([cal 1]).
+# rounds a minute. A slow-shell blowback cannon: a deep, heavy pounding.
 name MK 108
 calibre cannon30
 # 330 g at 505 m/s (S14, [cal 1, 2]): 42.1 kJ.

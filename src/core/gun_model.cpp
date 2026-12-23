@@ -32,15 +32,17 @@ constexpr std::int64_t kMinKnockMhz = 40'000;
 // How loud and how shaped each part is: start values, set by ear (design/sound_guns.md, Still
 // unconfirmed). Crack-led (GunLead::Crack), a part's level is its energy (a short sound is heard
 // by its energy, not its peak): the RMS it would have over kLevelSamples (10 ms). The .303's
-// report is at kReportLevel (sample units); the mix's dB set the mechanism and thump against it.
-// kReportLevel puts a four-Hispano fit, the loudest of the step's guns together, at about -3 dBFS
-// peak: the voice's own level, undriven, before own_guns or sim_own_guns turns it down.
+// report is at kReportLevel (sample units); the mix's dB set the thump (and the mechanism, off
+// since decided 45) against it. kReportLevel puts a four-Hispano fit, the loudest of the step's
+// guns together, at about -3 dBFS peak: the voice's own level, undriven, before own_guns or
+// sim_own_guns turns it down.
 constexpr std::int64_t kReportLevel = 2'131;
 constexpr std::int64_t kLevelSamples = kSampleRate / 100;
 // Thump-led (GunLead::Thump, the default since decided 37), the thump and the mechanism are brought
-// to their peaks: the .303's mechanism peaks at kThumpLedPeak (sample units) and its thump
-// kThumpLeadCdb over that (decided 30: by peak alone the long thump only drew level with the
-// report's energy). kThumpLedPeak puts four Hispanos at about -3 dBFS peak, as kReportLevel does.
+// to their peaks: the .303's mechanism, were it heard, peaks at kThumpLedPeak (sample units), and
+// its thump kThumpLeadCdb over that (decided 30: by peak alone the long thump only drew level with
+// the report's energy). kThumpLedPeak puts four Hispanos at about -3 dBFS peak, as kReportLevel
+// does.
 constexpr std::int64_t kThumpLedPeak = 3'683;
 constexpr std::int32_t kThumpLeadCdb = 300;
 // Thump-led's crack (decided 37: "add more crack", keeping the thump's weight): the report (its
@@ -58,6 +60,10 @@ constexpr std::int64_t kNoiseMix = kUnity * 3 / 4;
 constexpr std::int32_t kNoiseQ = kUnity * 4 / 5;
 constexpr std::int64_t kNoiseRate = 4;
 constexpr std::int64_t kToneTimes = 3;
+// The crack's start (decided 45): the pulse and its gas rise from nothing over this x s (0.4 ms on
+// a .303, 2.9 ms on the 57 mm), a smooth step, before the crack is brought to its level. It had
+// started at full height at once, heard as a tick on the front of each shot. The owner's pick.
+constexpr std::int64_t kCrackRiseUs = 400;
 // 20 kHz at the report's 192 kHz, in the 48 kHz terms the Svf is set in.
 constexpr std::int32_t kAliasCutMhz = 20'000'000 / kOver;
 // The blast's body (A2: the owner heard step A's guns as hollow plinks, with a deep scoop between
@@ -323,6 +329,16 @@ void render_report(std::vector<std::int64_t>& out, std::size_t from, std::int32_
         }
     }
 
+    // The crack's start: up from nothing over kCrackRiseUs x s, 3 w^2 - 2 w^3.
+    const std::int64_t up =
+        std::max<std::int64_t>(1, kCrackRiseUs * s_q16 * kSampleRate / (kUnity * 1'000'000LL));
+    for (std::int64_t i = 0; i < std::min(up, static_cast<std::int64_t>(count)); ++i) {
+        const std::int64_t w = i * kUnity / up;
+        const std::int64_t step = (((w * w) >> 16) * (3 * kUnity - 2 * w)) >> 16;
+        std::int64_t& x = out[from + static_cast<std::size_t>(i)];
+        x = (x * step) >> 16;
+    }
+
     // The body (at 48 kHz: it's all well under 20 kHz), set against the crack by energy.
     std::vector<std::int64_t> boom(count, 0);
     const std::int64_t rise =
@@ -480,6 +496,11 @@ void render_thump(std::vector<std::int64_t>& out, std::size_t from, std::int32_t
 
 // ---- What the figures give ----
 
+bool mechanism_heard(const GunMixTable& mixes) noexcept {
+    return std::any_of(mixes.begin(), mixes.end(),
+                       [](const GunMixLevels& m) { return m.mechanism_cdb > kGunMixOff; });
+}
+
 const char* lead_word(GunLead lead) noexcept {
     return lead == GunLead::Thump ? "thump" : "crack";
 }
@@ -532,7 +553,7 @@ int gun_events(const GunSoundSpec& spec, std::array<GunEvent, kMaxGunEvents>& ou
 }
 
 GunTables build_gun_tables(const GunSoundSpec& spec, std::string_view id, int rpm,
-                           const GunSoundParams& p) {
+                           const GunSoundParams& p, const GunMixTable& mixes) {
     GunTables t;
     t.rpm = std::clamp(rpm, 20, 7000);
     t.variants = std::clamp(spec.variants, 1, kMaxGunVariants);
@@ -541,9 +562,12 @@ GunTables build_gun_tables(const GunSoundSpec& spec, std::string_view id, int rp
     t.ring_mhz = ring_mhz_of(spec);
     t.knock_mhz = knock_mhz_of(spec);
     const std::int64_t cycle_q16 = (kSamplesPerMinute << 16) / t.rpm;
+    // The mechanism, if any mix has it (none does, decided 45).
+    const bool mechanism = mechanism_heard(mixes);
     std::array<GunEvent, kMaxGunEvents> events{};
-    const int count = gun_events(spec, events);
-    // The lead: the earliest event before the shot (an open bolt's going home), cut to fit.
+    const int count = mechanism ? gun_events(spec, events) : 0;
+    // The lead: the earliest event before the shot (an open bolt's going home), cut to fit; none
+    // without the mechanism, as it'd only be silence.
     const int after = gun_table_ms(spec.calibre, spec.action) * (kSampleRate / 1000);
     std::int64_t lead = 0;
     for (int e = 0; e < count; ++e) {
@@ -568,7 +592,7 @@ GunTables build_gun_tables(const GunSoundSpec& spec, std::string_view id, int rp
         ratio_pow(std::max(1, spec.impulse_mns), kRefImpulseMns, spread);
     // Thump-led's report against its thump (decided 37): the close mix's thump, the crack over it,
     // and the level spread's report over the thump (Q16 each).
-    const std::int64_t close_thump = gain_of_cdb(kGunMixLevels[0].thump_cdb);
+    const std::int64_t close_thump = gain_of_cdb(mixes[0].thump_cdb);
     const std::int64_t crack_over = gain_of_cdb(kThumpCrackCdb);
     const std::int64_t spread_ratio = ((report_level * gain_of_cdb(spec.blast_cdb)) >> 16) *
                                       kUnity / std::max<std::int64_t>(1, thump_level);
@@ -576,11 +600,11 @@ GunTables build_gun_tables(const GunSoundSpec& spec, std::string_view id, int rp
     std::array<std::int32_t, kGunMixes> g_report{};
     std::array<std::int32_t, kGunMixes> g_mech{};
     std::array<std::int32_t, kGunMixes> g_thump{};
-    for (std::size_t m = 0; m < kGunMixLevels.size(); ++m) {
+    for (std::size_t m = 0; m < mixes.size(); ++m) {
         const auto gain = [](std::int32_t cdb) { return cdb <= kGunMixOff ? 0 : gain_of_cdb(cdb); };
-        g_report[m] = gain(kGunMixLevels[m].report_cdb);
-        g_mech[m] = gain(kGunMixLevels[m].mechanism_cdb);
-        g_thump[m] = gain(kGunMixLevels[m].thump_cdb);
+        g_report[m] = gain(mixes[m].report_cdb);
+        g_mech[m] = gain(mixes[m].mechanism_cdb);
+        g_thump[m] = gain(mixes[m].thump_cdb);
     }
 
     std::vector<std::int64_t> report(length, 0);
@@ -600,9 +624,11 @@ GunTables build_gun_tables(const GunSoundSpec& spec, std::string_view id, int rp
         std::fill(thump.begin(), thump.end(), 0);
         // The mechanism at the report's level (the mix's dB set it against the report), the thump
         // at the impulse's.
-        render_mechanism(mech, t.pre, events, count, cycle_q16, t.ring_mhz, spec.ring_ms,
-                         seed_of(idh ^ 0x6d656368ull ^ (vv << 40u)));
-        bring_to(mech, r_level, t.lead);
+        if (mechanism) {
+            render_mechanism(mech, t.pre, events, count, cycle_q16, t.ring_mhz, spec.ring_ms,
+                             seed_of(idh ^ 0x6d656368ull ^ (vv << 40u)));
+            bring_to(mech, r_level, t.lead);
+        }
         render_thump(thump, pre, t.knock_mhz, seed_of(idh ^ 0x7468756d70ull ^ (vv << 40u)));
         bring_to(thump, t_level, t.lead);
         // The report's noise is every gun's same stream (time-scaled by its centre), so their
