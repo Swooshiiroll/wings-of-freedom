@@ -90,7 +90,7 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 60\n") != std::string::npos);
+    CHECK(text.find("format = 62\n") != std::string::npos);
     CHECK(text.find("calibre.rifle.damage = 3.5\n") != std::string::npos); // (#429)
     CHECK(text.find("price.priced_rifle_damage = 1\n") != std::string::npos);
     // Format 59 (#419): how fast engines turn, for the tachometer and the engines' sound.
@@ -118,7 +118,16 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("sound.sim_own_open_cockpit_hz = 4500\n") != std::string::npos);
     CHECK(text.find("sound.engine_highcut = 1\n") != std::string::npos);
     CHECK(text.find("sound.engine_voices = 8\n") != std::string::npos);
-    CHECK(text.find("sound.voice_cap = 32\n") != std::string::npos);
+    // Format 60 (#408): your own guns, the gun model's and voice's numbers, and 48 voices; 61:
+    // your guns turned down against your engine.
+    CHECK(text.find("sound.own_guns = 0.4\n") != std::string::npos);
+    CHECK(text.find("sound.sim_own_guns = 0.63\n") != std::string::npos);
+    CHECK(text.find("sound.own_gunner = 0.7\n") != std::string::npos);
+    CHECK(text.find("sound.gun_level_spread = 0.5\n") != std::string::npos);
+    CHECK(text.find("sound.gun_detune = 0.02\n") != std::string::npos);
+    CHECK(text.find("sound.gun_start_ms = 25\n") != std::string::npos);
+    CHECK(text.find("sound.gun_ceiling_db = -3\n") != std::string::npos);
+    CHECK(text.find("sound.voice_cap = 48\n") != std::string::npos);
     CHECK(text.find("sound.music_voices = 8\n") != std::string::npos);
     CHECK(text.find("bots.sos_retry_s = 60\n") != std::string::npos);        // (#361 step 3B)
     CHECK(text.find("look.height_aid_full_u = 100\n") != std::string::npos); // (#394)

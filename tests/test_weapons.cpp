@@ -12,9 +12,11 @@
 #include "core/ai.hpp"
 #include "core/base.hpp"
 #include "core/fire.hpp"
+#include "core/height_aid.hpp"
 #include "core/hitbox.hpp"
 #include "core/iso.hpp"
 #include "core/score.hpp"
+#include "core/upgrades.hpp"
 #include "core/waves.hpp"
 #include "core/world.hpp"
 
@@ -412,6 +414,92 @@ TEST_CASE("A plane's own rounds never hit it, but they hit other planes") {
     CHECK(hit.who == 1);
     CHECK(hit.by == 0);
     CHECK((hit.damage == doctest::Approx(3.5f) || hit.damage == doctest::Approx(6.0f)));
+    // The hit names the gun it came from, for its sound (#408): the .30 is slot 0, the .50 slot 1.
+    CHECK(hit.gun == (hit.damage == doctest::Approx(3.5f) ? 0 : 1));
+}
+
+TEST_CASE("Each round carries the gun slot it came from, for its sound (#408)") {
+    const Rules r = fifty_rules();
+    World w = one_plane(r);
+    run(w, fire(true), 1, r);
+    REQUIRE(w.rounds.size() == 2u);
+    CHECK(w.rounds[0].gun == 0); // the .30
+    CHECK(w.rounds[1].gun == 1); // the .50
+    run(w, fire(true), 30, r);
+    for (const Round& round : w.rounds) {
+        CHECK(round.gun == (round.damage == doctest::Approx(3.5f) ? 0 : 1));
+    }
+}
+
+TEST_CASE("Every stock and fitted gun names a real gun, for its sound (#408)") {
+    // The guns' sound ids (design/sound_guns.md, The gun types), one each.
+    std::vector<std::string> ids;
+    for (int t = 0; t < kGunTypes; ++t) {
+        const std::string id = gun_type_id(static_cast<GunType>(t));
+        CHECK(id != "?");
+        CHECK(std::find(ids.begin(), ids.end(), id) == ids.end());
+        ids.push_back(id);
+    }
+    CHECK(std::string(gun_type_id(GunType::Browning303)) == "browning-303");
+    CHECK(std::string(gun_type_id(GunType::Mg151_20)) == "mg151-20");
+    CHECK(std::string(gun_type_id(GunType::M61a2)) == "m61a2");
+    // Spot checks against the spec's Who carries which.
+    const PlaneType& p26 = plane_type(PlaneId::P26A);
+    CHECK(p26.guns[0].type == GunType::Browning30);
+    CHECK(p26.guns[0].synced); // through the propeller
+    const PlaneType& spit = plane_type(PlaneId::Spitfire1);
+    CHECK(spit.guns[0].type == GunType::Browning303);
+    CHECK_FALSE(spit.guns[0].synced); // in the wings
+    const PlaneType& gladiator = plane_type(PlaneId::Gladiator1);
+    CHECK(gladiator.guns[0].type == GunType::Vickers303);
+    CHECK(gladiator.guns[2].type == GunType::Lewis303);
+    const PlaneType& he111 = plane_type(PlaneId::He111B2);
+    CHECK(he111.guns[1].type == GunType::Mg15); // a gunner's
+    CHECK(plane_type(PlaneId::F22A).guns[0].type == GunType::M61a2);
+    // A gun's type matches its calibre: rifle-calibre guns fire Rifle rounds, and so on.
+    const auto calibre_of = [](GunType t) {
+        switch (t) {
+        case GunType::Browning50:
+        case GunType::Mg131:
+        case GunType::Ho103:
+        case GunType::Type3_13:
+            return Calibre::Heavy;
+        case GunType::MgFf:
+        case GunType::Mg151_20:
+        case GunType::HispanoII:
+        case GunType::HispanoV:
+        case GunType::AnM2_20:
+        case GunType::M61a2:
+        case GunType::Type99_2:
+        case GunType::Ho5:
+        case GunType::Ho3:
+            return Calibre::Cannon20;
+        case GunType::Madsen23:
+            return Calibre::Cannon23;
+        case GunType::Mk108:
+            return Calibre::Cannon30;
+        case GunType::Mk101:
+            return Calibre::Cannon30L;
+        case GunType::Bk37:
+            return Calibre::Cannon37;
+        case GunType::VickersS:
+            return Calibre::Cannon40;
+        case GunType::Molins57:
+            return Calibre::Cannon57;
+        default:
+            return Calibre::Rifle;
+        }
+    };
+    for (int p = 0; p < kPlaneTypes; ++p) {
+        const PlaneType& t = plane_type(static_cast<PlaneId>(p));
+        for (int g = 0; g < t.gun_count; ++g) {
+            const GunSpec& s = t.guns[static_cast<std::size_t>(g)];
+            CAPTURE(t.id);
+            CAPTURE(g);
+            CHECK(calibre_of(s.type) == s.calibre);
+            CHECK((!s.synced || s.mount == Mount::Fixed)); // only a pilot's gun is synchronised
+        }
+    }
 }
 
 TEST_CASE("Rounds that reach the ground make impacts, and strafe ground targets near them") {
@@ -637,6 +725,29 @@ TEST_CASE("Player Aiming Tolerance: the host's rule for every player's rounds, o
         CAPTURE(static_cast<int>(c.rule));
         CAPTURE(static_cast<int>(c.own));
         CHECK((w.targets[0].hits > 0) == c.hits);
+        // The level bars beside it say the same (#441): red only when a round would hit.
+        const float margin = height_aid_margin_u(r.weapon, your_height_rule(w, c.own));
+        CHECK(chevron_place(w.bodies[0].z, w.targets[0].z, margin, 100.0f).level == c.hits);
+    }
+}
+
+TEST_CASE("Your gauge goes by the rule your rounds do: the host's, or your own (#441)") {
+    World w = one_plane(fifty_rules());
+    for (const HeightRule own : {HeightRule::Forgiving, HeightRule::Strict, HeightRule::AutoAim}) {
+        CAPTURE(static_cast<int>(own));
+        // Singleplayer has no seats, and no Player Aiming Tolerance.
+        w.seats.clear();
+        w.match.rules.player_aim = PlayerAim::Tight;
+        CHECK(your_height_rule(w, own) == own);
+        // A multiplayer battle: the game's rule, or under User your own.
+        w.seats.resize(1);
+        CHECK(your_height_rule(w, own) == HeightRule::Strict);
+        w.match.rules.player_aim = PlayerAim::Loose;
+        CHECK(your_height_rule(w, own) == HeightRule::Forgiving);
+        w.match.rules.player_aim = PlayerAim::None;
+        CHECK(your_height_rule(w, own) == HeightRule::AutoAim);
+        w.match.rules.player_aim = PlayerAim::User;
+        CHECK(your_height_rule(w, own) == own);
     }
 }
 
@@ -715,7 +826,10 @@ TEST_CASE("From a side, a fighter is hit where the round crosses it: engine, pil
           PlaneId::He51B,      PlaneId::Bf109B,     PlaneId::Fury1,       PlaneId::Gauntlet2,
           PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1,   PlaneId::Bf109E3,
           PlaneId::Bf109F4,    PlaneId::Fw190A3,    PlaneId::Ju87D,       PlaneId::P40B,
-          PlaneId::P40E,       PlaneId::F4F4,       PlaneId::Hurricane2c, PlaneId::Spitfire5b}) {
+          PlaneId::P40E,       PlaneId::F4F4,       PlaneId::Hurricane2c, PlaneId::Spitfire5b,
+          PlaneId::A2N3,       PlaneId::Ki10,       PlaneId::A5M4,        PlaneId::Ki27b,
+          PlaneId::A6M2,       PlaneId::Ki43,       PlaneId::Ki44,        PlaneId::Ki61,
+          PlaneId::A6M5,       PlaneId::Ki84,       PlaneId::N1K2}) {
         CAPTURE(plane_type(id).name);
         const Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f); // heading north
         const BodyShape& s = body_shape(plane_type(id).model);
@@ -743,8 +857,8 @@ TEST_CASE("From a side, a fighter is hit where the round crosses it: engine, pil
 
 TEST_CASE("From a side, a twin's near engine is in the way while that wing stands") {
     const Rules r;
-    // A bomber, and the Bf 110C twin fighter (#246).
-    for (const PlaneId id : {PlaneId::He111B2, PlaneId::Bf110C}) {
+    // A bomber, the Bf 110C twin fighter (#246) and Japan's Ki-45.
+    for (const PlaneId id : {PlaneId::He111B2, PlaneId::Bf110C, PlaneId::Ki45}) {
         CAPTURE(plane_type(id).name);
         Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f);
         const BodyShape& s = body_shape(plane_type(b.type).model);
@@ -1012,4 +1126,67 @@ TEST_CASE("A new tracer is never drawn behind where it was fired from (#324)") {
     const Round before = round_between(now, 0.0f);
     CHECK(std::abs(before.y - (b.y + r.weapon.muzzle_u)) < 0.01f);
     CHECK(before.y < now.y);
+}
+
+TEST_CASE("Japan's fighters name their real guns, and which fire through the propeller") {
+    struct Row {
+        PlaneId plane;
+        std::vector<std::pair<GunType, bool>> guns; // the type, and synced
+    };
+    const std::pair vickers{GunType::Vickers303, true};
+    const std::pair type89{GunType::Type89, true};
+    const std::pair ho103_wing{GunType::Ho103, false};
+    const std::pair ho103_nose{GunType::Ho103, true};
+    const std::pair type99_1{GunType::MgFf, false};
+    const std::pair type99_2{GunType::Type99_2, false};
+    const std::pair ho5{GunType::Ho5, false};
+    for (const Row& row :
+         {Row{PlaneId::A2N3, {vickers, vickers}}, Row{PlaneId::Ki10, {type89, type89}},
+          Row{PlaneId::A5M4, {vickers, vickers}}, Row{PlaneId::Ki27b, {type89, type89}},
+          Row{PlaneId::A6M2, {type99_1, type99_1, vickers, vickers}},
+          Row{PlaneId::Ki43, {ho103_nose, type89}},
+          Row{PlaneId::Ki45,
+              {ho103_wing, ho103_wing, {GunType::Ho3, false}, {GunType::Mg15, false}}},
+          Row{PlaneId::Ki44, {ho103_wing, ho103_wing, type89, type89}},
+          Row{PlaneId::Ki61, {ho103_wing, ho103_wing, ho103_nose, ho103_nose}},
+          Row{PlaneId::A6M5, {type99_2, type99_2, vickers, vickers}},
+          Row{PlaneId::Ki84, {ho5, ho5, ho103_nose, ho103_nose}},
+          Row{PlaneId::N1K2, {type99_2, type99_2, type99_2, type99_2}}}) {
+        const PlaneType& t = plane_type(row.plane);
+        CAPTURE(std::string(t.id));
+        REQUIRE(static_cast<std::size_t>(t.gun_count) == row.guns.size());
+        for (std::size_t g = 0; g < row.guns.size(); ++g) {
+            CAPTURE(g);
+            CHECK(t.guns[g].type == row.guns[g].first);
+            CHECK(t.guns[g].synced == row.guns[g].second);
+        }
+    }
+    // And their gun upgrades: the entry each fit changes.
+    struct Fit {
+        PlaneId plane;
+        int step;
+        std::size_t gun;
+        GunType type;
+        bool synced;
+    };
+    for (const Fit& f : {Fit{PlaneId::A2N3, 1, 2, GunType::Vickers303, false},
+                         Fit{PlaneId::Ki10, 1, 2, GunType::Type89, false},
+                         Fit{PlaneId::A5M4, 2, 0, GunType::MgFf, false},
+                         Fit{PlaneId::Ki27b, 1, 0, GunType::Ho103, true},
+                         Fit{PlaneId::Ki43, 2, 0, GunType::Ho5, true},
+                         Fit{PlaneId::Ki45, 1, 0, GunType::Ho5, false},
+                         Fit{PlaneId::Ki45, 1, 2, GunType::Ho3, false},
+                         Fit{PlaneId::Ki44, 1, 2, GunType::Ho103, true},
+                         Fit{PlaneId::Ki61, 1, 0, GunType::Mg151_20, false},
+                         Fit{PlaneId::A6M5, 2, 2, GunType::Type3_13, true},
+                         Fit{PlaneId::A6M5, 3, 2, GunType::Type3_13, false},
+                         Fit{PlaneId::Ki84, 1, 2, GunType::Ho5, true},
+                         Fit{PlaneId::N1K2, 1, 0, GunType::Type99_2, false},
+                         Fit{PlaneId::N1K2, 1, 2, GunType::Type3_13, true}}) {
+        const PlaneType t = fitted_type(f.plane, outfit_with(FitPart::Guns, f.step));
+        CAPTURE(std::string(t.id));
+        CAPTURE(f.step);
+        CHECK(t.guns[f.gun].type == f.type);
+        CHECK(t.guns[f.gun].synced == f.synced);
+    }
 }

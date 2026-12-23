@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/engine_model.hpp"
+#include "core/gun_voice.hpp"
 #include "core/sound_recipe.hpp"
 #include "core/sound_space.hpp"
 #include "core/synth.hpp"
@@ -45,6 +46,11 @@ namespace wof {
 // inputs, not by stopping); it's gone at the end of that, or sooner once every engine has stopped
 // turning (EngineModel::silent).
 //
+// A fourth plays a plane's guns (#408 build plan B; core/gun_voice.hpp): a gun voice from a pool of
+// kGunVoices set aside when the mixer is made (9.2 KB each on MSVC), its slots on a bank's shot
+// tables (core/gun_model.hpp), fed each slot's rounds as the game fires them (fire). Stopping it
+// fires nothing more and lets its shots ring out; it's gone once they have (GunVoice::done).
+//
 // Two buses, effects and music, each with its own voices (the music's are kept for it: effects
 // never take them, owner 2026-12-19) and its volume; then the master volume, the mute, and the
 // background fade (the game in the background: all sound fades out over kFadeFrames, and back).
@@ -53,6 +59,13 @@ namespace wof {
 // each squared (volume_gain) and gliding as the others do; one of no type, at Effects alone. The
 // music has no types. The effects can be paused, holding their place. Past full scale the output is
 // held there, never wrapped.
+//
+// The voice limit (#408, design/sound_guns.md, The voice limit): with every voice of a bus busy, a
+// new one takes the quietest by its heard gain, its gain times its type's volume (the volume's
+// target, after the square curve: Master and Effects scale every effect alike), so a type at 0 goes
+// first; a voice kept (PlayOptions::keep: your engine bed, your guns) never goes, and at most
+// kMaxKept are kept, so the cap always leaves room. Each voice ended to make room is told
+// (take_dropped), so the front end can let the voice's owner know.
 
 enum class Bus : std::uint8_t { Effects, Music };
 // The volumes: the master, the two buses, then the effects' four types in SoundKind's order.
@@ -97,6 +110,11 @@ inline constexpr int kModelAttack = kSampleRate * 3 / 10;
 inline constexpr int kModelRelease = kSampleRate * 4 / 10;
 // The resampled models' samples an engine-model voice keeps ahead: a chunk's at pitch 2, and two.
 inline constexpr int kModelAhead = 2 * kMixChunk + 8;
+// Gun voices at once (#408; design/sound_guns.md, Memory and load): your own, the nearest firing
+// planes (sound.gun_voices, build plan C) and room for some ringing out.
+inline constexpr int kGunVoices = 24;
+// Voices kept at once (PlayOptions::keep): your engine bed, your guns and your hit stream.
+inline constexpr int kMaxKept = 3;
 
 // A volume (0 to 100, the Options bar's percent) as the mixer plays it, Q16: loudness-shaped, the
 // share squared, so each step of the bar sounds an even step (owner, 2026-12-19): 50 is a quarter
@@ -136,9 +154,13 @@ struct PlayOptions {
     // music bus. The front end gives every sound its recipe's (game/audio).
     SoundKind kind = SoundKind::None;
     std::uint32_t seed = 0; // a continuous voice's noise (two planes with one engine differ)
-    // The bank a one-shot's samples belong to, so the front end can tell when nothing plays from
-    // a bank any more (Mixer::uses) and free it.
+    // The bank a one-shot's samples belong to (or a gun voice's tables), so the front end can tell
+    // when nothing plays from a bank any more (Mixer::uses) and free it.
     const void* owner = nullptr;
+    // Never dropped for another voice (#408, The voice limit: your engine bed, your guns, your
+    // hit stream); past kMaxKept kept at once, an effect started kept isn't. Ignored on the music
+    // bus.
+    bool keep = false;
 };
 
 // A voice that was started. It stays valid until the voice ends or is dropped; after that the
@@ -179,6 +201,26 @@ class Mixer {
                         const PlayOptions& how = {}) noexcept;
     // Engine-model voices in use (fading out counts).
     [[nodiscard]] int engines_playing() const noexcept;
+    // Starts a plane's guns (#408, core/gun_voice.hpp): a gun voice on `slots` (their tables must
+    // stay put and unchanged while it plays: the bank `how.owner` names), seeded by `seeds`, with
+    // the voice's numbers `gun`, heard as `params` (gain, pan and muffle; its pitch is ignored),
+    // firing nothing until fire gives it rounds. With every gun voice busy, one ringing out goes;
+    // if none is, it isn't started (its id isn't valid).
+    VoiceId play_guns(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int slot_count,
+                      const std::array<std::uint32_t, kMaxGunSlots>& seeds,
+                      const GunSoundParams& gun, const VoiceParams& params,
+                      const PlayOptions& how = {}) noexcept;
+    // A gun voice's new rounds, each slot's (GunVoice::fire); nothing for any other voice.
+    void fire(VoiceId id, const std::array<int, kMaxGunSlots>& rounds) noexcept;
+    // Gun voices in use (ringing out counts), and one's state (nullptr for no gun voice): the
+    // tests' and the sheet's.
+    [[nodiscard]] int guns_playing() const noexcept;
+    [[nodiscard]] const GunVoice* gun_voice(VoiceId id) const noexcept;
+    // The voice ended to make room for the last one started (its id; not valid if none was), and
+    // forgotten: game/audio tells its owner (design/sound_guns.md, The voice limit: drop notices).
+    [[nodiscard]] VoiceId take_dropped() noexcept;
+    // Whether a voice is kept (PlayOptions::keep, within kMaxKept).
+    [[nodiscard]] bool kept(VoiceId id) const noexcept;
 
     // Changes how a voice is heard: it glides there, but for a one-shot's pitch (the top of this
     // file says how).
@@ -270,6 +312,14 @@ class Mixer {
         Svf muffle;
         ContinuousVoice synth;
         int run = -1; // an engine-model voice's engines (runs_); -1 for any other
+        int gun = -1; // a gun voice's (guns_); -1 for any other
+        bool keep = false;
+    };
+
+    // A gun voice (play_guns), from the pool.
+    struct GunRun {
+        bool used = false;
+        GunVoice voice;
     };
 
     // An engine-model voice's engines (play_engine), from the pool.
@@ -286,8 +336,15 @@ class Mixer {
     };
 
     // The voice a new one of `params` and `how` would take (start_slot), changing nothing: a free
-    // one of its bus, else that bus's quietest; nullptr if it would be the quietest itself.
+    // one of its bus, else that bus's quietest by heard gain (heard_gain), never a kept one;
+    // nullptr if it would be the quietest itself (unless it's kept).
     [[nodiscard]] Slot* pick_slot(const VoiceParams& params, const PlayOptions& how) noexcept;
+    // A gain (Q16) times its type's volume target (none of a type: unity), as the drop order hears
+    // it.
+    [[nodiscard]] std::int64_t heard_gain(std::int64_t gain, SoundKind kind) const noexcept;
+    // Whether a new voice of `how` would be kept: it asks, on the effects bus, with fewer than
+    // kMaxKept kept now.
+    [[nodiscard]] bool keeps(const PlayOptions& how) const noexcept;
     VoiceId start_slot(bool continuous, const VoiceParams& params, const PlayOptions& how) noexcept;
     void apply(Slot& s, const VoiceParams& params, bool glide) noexcept;
     [[nodiscard]] Slot* find(VoiceId id) noexcept;
@@ -304,6 +361,9 @@ class Mixer {
     std::vector<EngineRun> runs_;         // kEngineModelVoices
     std::vector<std::int32_t> run_out_;   // kMixChunk
     std::vector<std::int16_t> run_tmp_;   // kModelAhead: one model's samples
+    std::vector<GunRun> guns_;            // kGunVoices
+    std::vector<std::int16_t> gun_buf_;   // kMixChunk
+    VoiceId dropped_;                     // ended for the last start (take_dropped)
     // kMixChunk frames x 2 sides: for each SoundKind (None first), the effects that pause, then
     // those that don't; then the music
     std::vector<std::int32_t> acc_;
@@ -339,9 +399,17 @@ struct MixerCommand {
         // bank's build of family `sound` on `row`, `engines` of them seeded by `seeds`
         // (Mixer::play_engine)
         StartEngine,
+        // A plane's guns (#408), their voice kept in `handle`'s place: `gun_count` slots
+        // `gun_slots`, each on the bank's tables for its gun type and rate (GunSlotPlay::tables
+        // left null: the audio thread finds them in the bank), seeded by `gun_seeds`, with
+        // `gun` (Mixer::play_guns)
+        StartGuns,
+        // `handle`'s gun voice: `values`, each slot's new rounds (Mixer::fire)
+        Fire,
     };
     Kind kind = Kind::Play;
     std::uint16_t handle = 0;
+    std::uint16_t gen = 0;   // a start's: its handle's generation, for game/audio's notices
     std::int32_t sound = -1; // Play and Start: its number in the bank; StartEngine: the family
     VoiceParams params;
     PlayOptions how;
@@ -352,6 +420,13 @@ struct MixerCommand {
     EngineRow row;
     int engines = 1;
     std::array<std::uint32_t, 2> seeds{};
+    // StartGuns': each slot's gun type and one gun's rate (the bank's table set for that pair,
+    // core/gun_listen.hpp find_gun_table) with its mix, guns and gain.
+    std::array<GunSlotPlay, kMaxGunSlots> gun_slots{};
+    std::array<GunType, kMaxGunSlots> gun_types{};
+    int gun_count = 0;
+    std::array<std::uint32_t, kMaxGunSlots> gun_seeds{};
+    GunSoundParams gun;
 };
 
 // When too many commands wait (the audio thread isn't keeping up), the stale ones go, the rest
@@ -360,8 +435,10 @@ struct MixerCommand {
 // - a Set followed by a later Set or Stop of the same handle;
 // - Volumes, TypeVolumes, Mute, Background or Pause followed by a later one of its kind (the
 //   latest of each always stays).
-// A Start, a StartEngine, a Stop, StopAll and a Bank are never dropped: a lost stop would leave a
-// loop playing for good, and a lost bank would never be freed. Main thread only (it allocates).
+// A Start, a StartEngine, a StartGuns, a Fire, a Stop, StopAll and a Bank are never dropped: a lost
+// stop would leave a loop playing for good, a lost bank would never be freed, and a lost Fire would
+// lose rounds the game fired (design/sound_guns.md, Exact shot counts). Main thread only (it
+// allocates).
 void thin_commands(std::vector<MixerCommand>& waiting);
 
 } // namespace wof

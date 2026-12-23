@@ -2,12 +2,16 @@
 
 Research for the engine recipes: which real engine every plane and engine fit uses, how the
 engines group into sound families, the facts each family's recipe is built from, and real
-recordings pictured as references. **The recipes** (19, one per family) and how each compares
+recordings pictured as references. **The recipes** (24, one per family) and how each compares
 with its recordings are in The recipes, below; the game's table of every plane and step is
 `core/engine_sound.cpp` (The game's table). Each plane's cockpit, open or closed, for Sound Mode
 is in Each plane's cockpit.
 
 **Being redone (owner, 2026-12-20):** every engine modelled from its real specs, per engine variant, in `design/sound_engine_model.md`.
+
+**Japan's engines (2026-12-22):** five more families, 20 to 24, and a row for each of Japan's twelve
+fighters (Japan's engines, below). Asked for by the contributor, 2026-12-22; the owner's and the
+contributor's ears pending. The owner's nineteen families and rules are as they were.
 
 ## The owner's rules (2026-12-19)
 
@@ -68,7 +72,8 @@ is in Each plane's cockpit.
 
 ## The families
 
-Nineteen (the owner's answers 1-3): the owner's fifteen (the Griffon dropped: no plane or fit
+Twenty-four: Japan's five (20 to 24, asked for by the contributor, 2026-12-22; Japan's engines) and
+the owner's nineteen (the owner's answers 1-3): the owner's fifteen (the Griffon dropped: no plane or fit
 uses one), with the Merlin two-stage, the Jumo 213 and the two turbos split off. The recipe is
 `assets/sound/engine-<id>.txt`; "written at" is its `rpm` line, and each engine plays it times
 its own rated rpm over that.
@@ -81,10 +86,10 @@ its own rated rpm over that.
 | 4 | Mercury | `mercury` | 9-cyl radial, 24.9 L, geared 0.5 | 2,750 | 2,750 | 206 Hz | 46 Hz (2-blade), 69 (3) | gauntlet2, gladiator1, blenheim1 | none |
 | 5 | Hercules | `hercules` | 14-cyl sleeve-valve radial, 38.7 L, geared 0.444 | 2,800 | 2,800 | 327 Hz | 62 Hz (3-blade) | beaufighter1 | none |
 | 6 | Sabre | `sabre` | H-24 sleeve valve, 36.7 L, geared 0.274 | 3,700-4,000 | 3,700 | 740 Hz | 51 Hz (3-blade), 68-73 (4) | typhoon1b, tempest5 | none |
-| 7 | BMW VI | `bmw6` | 60° V12, 46.9 L, direct drive (the U geared) | 1,700 | 1,700 | 170 Hz | 57 Hz (2-blade), 35 (the U's) | he51b, ar65, do23g | none |
+| 7 | BMW VI | `bmw6` | 60° V12, 46.9 L, direct drive (the U geared) | 1,700-2,000 | 1,700 | 170 Hz | 57 Hz (2-blade), 35 (the U's), 100 (the Ki-10's 3) | he51b, ar65, do23g, ki10 | none |
 | 8 | Jumo 210/211 | `jumo` | inverted V12, 19.7 / 35 L | 2,600-2,700 | 2,700 | 270 Hz | 58 Hz (2-blade), 77-80 (3) | bf109b 0, 2-3; ju87d | none |
 | 9 | Jumo 213 | `jumo-213` | inverted V12, 35 L | 3,250 | 3,250 | 325 Hz | 68 Hz (3-blade, reduction not confirmed) | fw190d9 | none |
-| 10 | DB 60x | `db60x` | inverted 60° V12, 33.9-44.5 L | 2,400-2,800 | 2,600 | 260 Hz | 70-87 Hz (3-blade) | bf109e3, bf109f4, bf109g6, bf110c, he111b; fw190a3 2 | 2 |
+| 10 | DB 60x | `db60x` | inverted 60° V12, 33.9-44.5 L | 2,400-2,800 | 2,600 | 260 Hz | 70-87 Hz (3-blade) | bf109e3, bf109f4, bf109g6, bf110c, he111b, ki61; fw190a3 2 | 2 |
 | 11 | BMW 801 | `bmw801` | 14-cyl radial, 41.8 L, cooling fan | 2,450-2,700 | 2,700 | 315 Hz | 67-73 Hz (3-blade); fan 929 Hz | fw190a3 0-1, fw190a8, fw190f8 | 1 |
 | 12 | Allison V-1710 | `allison` | 60° V12, 28 L, geared 0.5 | 3,000 | 3,000 | 300 Hz | 75 Hz (3-blade), 100 (4) | p40b, p40e 0 and 2-4 | 1 |
 | 13 | Allison turbo | `allison-turbo` | as 12, exhaust through turbo-superchargers | 3,000 | 3,000 | 300 Hz | 75 Hz (3-blade) | p38f; p36a 1 | 1 |
@@ -94,6 +99,11 @@ its own rated rpm over that.
 | 17 | Double Wasp turbo | `double-wasp-turbo` | as 16, exhaust through a turbo-supercharger | 2,700-2,800 | 2,700 | 405 Hz | 90-93 Hz (4-blade) | p47d | 1 |
 | 18 | Cyclone (R-1820) | `cyclone` | 9-cyl radial, 29.9 L | 1,900-2,700 | 2,200 | 165 Hz | 62-76 Hz (2- and 3-blade) | b10b, b6a; p36a 3, f4f4 1 | 2 |
 | 19 | Jet (F119) | `jet` | twin-spool afterburning turbofan | - | (idle 0.6) | none (broadband) | - | f22 | 1 (music over it) |
+| 20 | Kotobuki | `kotobuki` | 9-cyl radial, 24.1 L, collector ring; direct drive or geared 0.6875 | 2,300-2,600 | 2,600 | 195 Hz | 60-77 Hz (2-blade), 89 (3) | a2n, a5m4, ki27b | none |
+| 21 | Sakae | `sakae` | 14-cyl radial, 27.9 L, collector ring, geared 0.6875 | 2,550-2,700 | 2,700 | 315 Hz | 62 Hz (2-blade), 88-93 (3) | a6m2, ki43, ki45 | none |
+| 22 | Sakae stacks | `sakae-stacks` | as 21, separate thrust stacks, geared 0.5833 | 2,750 | 2,750 | 321 Hz | 80 Hz (3-blade) | a6m5 | none |
+| 23 | Ha-109 | `ha109` | 14-cyl radial, 37.5 L, collector ring, geared 0.6875 | 2,650 | 2,650 | 309 Hz | 91 Hz (3-blade) | ki44 | none |
+| 24 | Homare | `homare` | 18-cyl radial, 35.8 L, separate stacks, geared 0.5 | 2,900-3,000 | 3,000 | 450 Hz | 97-100 Hz (4-blade) | ki84, n1k2 | none |
 
 ## Every plane and engine fit
 
@@ -148,6 +158,8 @@ owner's rule.
 | f4u1d | R-2800-8W | 1: R-2800-18W (4-blade, 2,800 rpm), Double Wasp |
 | p51d | V-1650-7 | 1: 75 IN, same; 2: +25 LB, same |
 
+Japan's twelve, as built, are in Japan's engines (below), with their engine fits.
+
 **Fits that change the family** (in bold above): p36a's V-1710-11 TURBO and R-1820-95 CYCLONE,
 bf109b's KESTREL VI, fw190a3's DB 603A, p40e's V-1650-1 MERLIN (and back to the Allison from
 step 2), f4f4's R-1820-56 CYCLONE, and mosquito6's MERLIN 72 (and back to the Merlin 25 at
@@ -160,7 +172,8 @@ tag the fit data (ladders → `tools/fit-data/gen.pl` → `fit_data.cpp`). Inste
 sits in its own table beside the ladders, owned by `wof-sound`, so the fit data stays untouched
 and the tests check the table against it.
 
-`core/engine_sound.cpp` holds every plane and engine step, 121 in all: each step's own real
+`core/engine_sound.cpp` holds every plane and engine step, 149 in all (121, and Japan's 28
+since 2026-12-22): each step's own real
 engine (owner's answer 6), its family, its rated rpm, its prop's blades and reduction, and from
 the plane, how many engines (`PlaneType::engines`). The tests (`tests/test_engine_sound.cpp`)
 check that every plane has its step 0 and every engine step of every ladder its row, and nothing
@@ -301,6 +314,18 @@ that's reordered, or changes its engine, fails them.
 |  | 2 | SABRE IIB | Sabre | 3,850 | 4 | 0.274 | 70.3 | 1.04 |
 | heyford (twin) | 0 | KESTREL IIIS | Kestrel | 2,700 | 2 | 0.553 | 49.8 | 0.98 |
 | blenheim1 (twin) | 0 | MERCURY VIII | Mercury | 2,750* | 3 | 0.5 | 68.8 | 1.00 |
+| a2n | 0 | KOTOBUKI 2 | Kotobuki | 2,300 | 2 | 1 (direct) | 76.7 | 0.88 |
+| ki10 | 0 | HA-9-II | BMW VI | 2,000 | 3 | 1 (direct) | 100.0 | 1.18 |
+| a5m4 | 0 | KOTOBUKI 41 | Kotobuki | 2,600 | 3 | 0.6875 | 89.4 | 1.00 |
+| ki27b | 0 | HA-1B | Kotobuki | 2,600 | 2 | 0.6875 | 59.6 | 1.00 |
+| a6m2 | 0 | SAKAE 12 | Sakae | 2,550 | 3 | 0.6875 | 87.7 | 0.94 |
+| ki43 | 0 | HA-25 | Sakae | 2,700 | 2 | 0.6875 | 61.9 | 1.00 |
+| ki44 | 0 | HA-109 | Ha-109 | 2,650 | 3 | 0.6875 | 91.1 | 1.00 |
+| ki45 (twin) | 0 | HA-102 | Sakae | 2,700 | 3 | 0.6875* | 92.8 | 1.00 |
+| ki61 | 0 | HA-40 | DB 60x | 2,500 | 3 | 0.645 | 80.6 | 0.96 |
+| a6m5 | 0 | SAKAE 21 | Sakae stacks | 2,750 | 3 | 0.5833 | 80.2 | 1.00 |
+| ki84 | 0 | HA-45-21 | Homare | 2,900 | 4 | 0.5 | 96.7 | 0.97 |
+| n1k2 | 0 | HOMARE 21 | Homare | 2,900 | 4 | 0.5 | 96.7 | 0.97 |
 
 **Not confirmed** (`*` above):
 
@@ -321,6 +346,8 @@ that's reordered, or changes its engine, fails them.
   2,400 and 3,000).
 - **The Mercury VIII's, VIIIA's and IX's 2,750 rpm** and **the Hercules XI's and VI's 2,800**
   (only the VI-S's and the II's ratings found).
+- **The Ki-45's Ha-102's 0.6875** (est.: the Ha-26's, the engine it was developed from; its own not
+  found). The rest of Japan's: Japan's engines, Still needs a source.
 
 **The owner's choice** (2026-12-19, question 12): fw190a3's step 1, the BMW 801D-2 cleared to
 1.42 ata in October 1942, plays at **2,700 rpm,** its take-off and emergency rating
@@ -734,6 +761,131 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
     "F-22 Raptor.ogv" on Commons (GFDL only). A public-domain US Air Force clip with natural sound
     is still to find.
 
+## Japan's engines (2026-12-22)
+
+Asked for by the contributor, 2026-12-22; **the owner's and the contributor's ears pending:** nobody
+has listened to any of these yet. They follow the owner's standing rules: one generic sound per
+real engine family on the engine model (decided 31, 32), each plane at its own rpm and prop
+(decided 33), no whine (decided 38), a quiet idle (decided 39), the rpm straight with the throttle
+(decided 30). The five new families are engine-model specs (`assets/sound/engines/<id>.txt`), each
+with a fallback recipe; their numbers are in `design/sound_engine_model.md`, Japan's families.
+
+**Where the figures come from:** mostly the engines' own Japanese manuals, held by the US Strategic
+Bombing Survey and digitised by Japan's National Diet Library [J1-J10]. A figure with no source is
+marked (est.).
+
+| Plane | Engine | Layout | Rated rpm | Gear | Prop | Exhaust |
+|---|---|---|---|---|---|---|
+| a2n | Kotobuki 2 | 9-cyl, 24.1 L | 2,300 take-off [J11] | direct: the prop's taper is on the crankshaft itself in the manual's drawing [J3] | 2-blade, 2.65 m (`design/planes/a2n.md`) | short pipes on some, a collector on others (photographs); the family's collector |
+| ki10 | Ha-9-II (a grown BMW VI) | V12, 160 x 170/178 mm, 42.0 L | 2,000, its manual's maximum (1,850 normal) [J1] | direct [J12] | 3-blade, 2.9 m [J12] | its family's |
+| a5m4 | Kotobuki 41 (the Ha-1b's Navy twin) | 9-cyl, 24.1 L | 2,600 [J2] | 0.6875 [J2] | 3-blade, 2.98 m | collector (est.) |
+| ki27b | Ha-1b | 9-cyl, 146 x 160 mm, 24.1 L | 2,600, its manual's maximum [J2] | 0.6875 (11/16) [J2] | 2-blade, 2.9 m | collector, one short outlet low each side (photographs) |
+| a6m2 | Sakae 12 | 14-cyl, 130 x 150 mm, 27.9 L | 2,550 take-off [J13] | 0.6875 [J13] | 3-blade, 2.9 m | collector, one outlet low each side (photographs) |
+| ki43 | Ha-25 (Type 99, 950 hp) | as the Sakae | 2,700 take-off [J4] | 0.6875 [J4] | 2-blade, 2.900 m [J4] | collector (photographs) |
+| ki44 | Ha-109 | 14-cyl, 146 x 160 mm, 37.5 L | 2,650 take-off [J14] | 0.6875 (`design/planes/ki44.md`) | 3-blade, 3.0 m | collector, a round outlet each side (photographs) |
+| ki45 (twin) | Ha-102 (Mitsubishi Zuisei 21) | 14-cyl, 140 x 130 mm, 28.0 L | 2,700 take-off [J15] | 0.6875 (est.: the Ha-26's [J6]) | 3-blade, 2.95 m | collector (photographs) |
+| ki61 | Ha-40 (a licence DB 601A) | inverted V12, 33.9 L | 2,500 take-off [J16] | 0.645 (the DB 601's 20:31) | 3-blade, 3.14 m: 10.3 ft [J17] | the DB 60x's stubs |
+| a6m5 | Sakae 21 | as the Sakae 12 | 2,750 take-off [J13] | 0.5833 [J13] | 3-blade, 3.05 m | separate thrust stacks (photographs) |
+| ki84 | Ha-45-21 | 18-cyl, 130 x 150 mm, 35.8 L | 2,900: held to it as built (`design/ladders/ki84.md`); 3,000 in full [J10] | 0.5 [J10] | 4-blade, 3.05 m [J18] | separate stacks (photographs) |
+| n1k2 | Homare 21 | the same engine | 2,900: held to it as built (`design/ladders/n1k2.md`) | 0.5 | 4-blade, 3.3 m (its manual, `design/planes/n1k2.md`) | six stubs a side, more below (photographs) |
+
+**Why these families:**
+
+- **The Kotobuki** covers three planes: the Kotobuki 41 and the Army's Ha-1b are one engine, and the
+  Kotobuki 2 is its direct-drive forebear, the same nine cylinders. The A2N3's plays lower (2,300).
+- **The Ki-45's Ha-102 plays the Sakae's sound,** though it's a Mitsubishi: 28.0 L against 27.9, the
+  same 2,700 rpm, a collector ring, and the manuals give both the same firing order.
+- **The A6M5 has its own, Sakae stacks:** the A6M2's engine by another exhaust, as the P-47D's is the
+  Double Wasp by another exhaust (owner's answer 3). Its spec is `like sakae`, with a sharper pulse,
+  shorter pipes and three groups of outlets for two.
+- **The Ha-109 is no Sakae:** a third bigger, on the Ha-1b's wide cylinders (2.7 L each).
+- **The Homare** is one engine under two names, both planes' through separate stacks. It isn't the
+  Double Wasp: 35.8 L against 45.9, and faster.
+- **The Ki-10 and the Ki-61 need no new family:** their engines are Kawasaki's BMW VI and DB 601
+  lines. The BMW VI is still on its recipe (decided 53), so the Ki-10 is 2 to 3 dB louder at full
+  throttle than the other single-engined ones, and as loud at idle as at full, as every engine on
+  a recipe is (open question 27).
+
+### 20. Kotobuki
+
+- **Planes:** a2n (Kotobuki 2), a5m4 (Kotobuki 41), ki27b (Ha-1b).
+- **Firing order:** 1 3 5 7 9 2 4 6 8, every other cylinder [J2, section 63].
+- **Firing:** 2,600 rpm 195 Hz; the A2N3's 2,300, 172.5 Hz.
+- **Meant to be:** big, slow, separate thumps through a ring: the roughest and slowest-firing of
+  Japan's radials.
+
+### 21. Sakae
+
+- **Planes:** a6m2 (Sakae 12), ki43 (Ha-25), ki45 (2 x Ha-102).
+- **Firing order:** rear 3, front 4, rear 5, front 6, rear 7, front 1, rear 2, front 3, rear 4,
+  front 5, rear 6, front 7, rear 1, front 2: the Ha-115's manual (a Sakae) [J5] and the Ha-26's (the
+  Ha-102's forebear) [J6] both give it.
+- **Firing:** 2,550 rpm 297.5 Hz; 2,700 315 Hz.
+- **Meant to be:** a light, quick, even fourteen, its edges rounded off by the collector ring.
+
+### 22. Sakae stacks
+
+- **Planes:** a6m5 (Sakae 21).
+- **Firing:** 2,750 rpm 321 Hz, in the Sakae's order.
+- **Meant to be:** the Sakae with the ring taken off: a harder, brighter bark.
+
+### 23. Ha-109
+
+- **Planes:** ki44.
+- **Firing order:** the Ha-5's, which it was developed from: rear 1, front 2, rear 3 and so on, the
+  Sakae's round again [J7]. The Ha-109's own manual wasn't found.
+- **Firing:** 2,650 rpm 309 Hz.
+- **Meant to be:** heavier and darker than the Sakae at nearly the same note, a slower beat under it.
+
+### 24. Homare
+
+- **Planes:** ki84 (Ha-45-21), n1k2 (Homare 21).
+- **Firing order:** rear 4, front 5, rear 6, front 7, rear 8, front 9, rear 1 and so on, from the
+  captured Ki-84's manual [J10], which also numbers the cylinders: clockwise from the cockpit, the
+  front row from the bottom, the rear from the top.
+- **Firing:** 2,900 rpm 435 Hz; 3,000 450 Hz, the highest of the game's radials.
+- **Period description:** the captured one "idled very smoothly", its vibration minor [J10].
+- **Meant to be:** a smooth, dense, high roar, with the least unevenness of the five.
+
+### The engine fits
+
+`design/ladders/` gives Japan's planes sixteen engine steps. Their rows go into the table with the
+ladders themselves (a row without its step fails a test), at these figures:
+
+| Plane | Step | Engine | Family | Rpm | Blades | Gear | Prop | From |
+|---|---|---|---|---|---|---|---|---|
+| a2n | 1 | HIKARI 1 | Cyclone | 2,150 | 2 | direct | 2.65 m (est.: step 0's) | its manual: 160 x 180 mm, 32.6 L, 2,150 maximum (1,950 nominal), 730 hp, direct [J8]. Nakajima took the Wright Cyclone F's design nearly whole [J19], so the Cyclone's family |
+| ki10 | 1 | HA-9-II OTSU | BMW VI | 2,000 (est.: step 0's) | 3 | direct | 2.9 m | the same engine, liquid-cooled |
+| a5m4 | 1 | BOOSTED KOTOBUKI 41 | Kotobuki | 2,600 | 3 | 0.6875 | 2.98 m | the same engine |
+| ki27b | 1 | HA-25 | Sakae | 2,700 | 2 | 0.6875 | 2.9 m | the Ki-43-I's engine and prop [J4] |
+| a6m2 | 1 | SAKAE 21 | Sakae | 2,750 | 3 | 0.5833 | 3.05 m (est.: the A6M5's) | [J13]; on the A6M3, still through a collector |
+| ki43 | 1 | HA-115 | Sakae | 2,800 | 3 | 0.6875 | 2.80 m [J20] | its manual: 2,800 take-off, 11/16 [J5] |
+| ki43 | 2 | HA-115-II | Sakae stacks | 2,800 | 3 | 0.6875 | 2.80 m | [J13]; separate stubs |
+| ki44 | 1 | HA-109 | Ha-109 | 2,650 | 3 | 0.6875 | 3.0 m | step 0's: no family for its stacks yet, so it sounds as built (open question 29) |
+| ki44 | 2 | HA-145 | Homare | 3,000 (est.: the Ha-45-21's) | 3 (as the plane is drawn; the Ki-44-III had the Ki-84's 4 [J14]) | 0.5 (est.) | 3.05 m | a Ha-45 with a two-stage supercharger; the Ki-44-III had single stacks [J14] |
+| ki45 | 1 | HA-102 | Sakae stacks | 2,700 | 3 | 0.6875 (est.) | 2.95 m | step 0's engine by separate stacks |
+| ki45 | 2 | HA-112-II | Sakae | 2,600 | 3 | 0.633 | 3.0 m (est.: this engine's on the D4Y3) | [J21, J9]; the Ki-96's photograph shows a collector's single outlet [J26] |
+| ki61 | 1 | HA-140 | DB 60x | 2,750 | 3 | 0.645 (est.: the Ha-40's) | 3.14 m (est.: step 0's) | [J16]. A US sheet gives the II 4 blades and 10 ft, but from "fragmentary" evidence and with the I's photographs [J25], so not used |
+| a6m5 | 1 | KINSEI 62 | Sakae stacks | 2,600 | 3 | 0.633 | 3.0 m | the Ha-112-II's Navy name [J21]; the A6M8 took the D4Y3's prop [J22], 3.0 m [J23] |
+| ki84 | 1 | HA-45-21 | Homare | 3,000 | 4 | 0.5 | 3.05 m | its full rating [J10] |
+| n1k2 | 1 | HOMARE 21 | Homare | 3,000 | 4 | 0.5 | 3.3 m | its full rating |
+| n1k2 | 2 | HOMARE 23 | Homare | 3,000 (est.: the 21's) | 4 | 0.5 | 3.3 m | the 21 with low-pressure fuel injection [J24] |
+
+**The Kinsei plays the Sakae's sound** (HA-112-II, KINSEI 62): it's the Zuisei's long-stroke sister
+(140 x 150 mm, 32.3 L), so it goes where the Ha-102 goes, and its manual gives the Sakae's firing
+order exactly [J9]. It's 16% bigger than the Sakae, and as far from the Ha-109.
+
+### Still needs a source
+
+- **Which cylinders feed which outlet,** on every one of the five: all (est.), the cylinders nearest
+  each outlet.
+- **The Ha-109's own manual:** its firing order is the Ha-5's, its rating from Wikipedia.
+- **The Ha-102's gear** (est.), **the Ha-9-II Otsu's rpm**, **the Ha-145's rpm and gear**, **the
+  Ha-140's gear**, and the props marked (est.) above.
+- **The A5M4's exhaust** (est.: a collector, the family's).
+- **Real recordings:** none looked for on this PC, whose reference folder isn't here, so none of the
+  five has been set beside a real engine.
+
 ## What the recordings show
 
 - **Hardly any is at rated rpm:** they're ground runs, taxiing, take-offs and display passes. On
@@ -780,8 +932,9 @@ pinned by a fifth.
 
 ## The recipes
 
-Nineteen, `assets/sound/engine-<id>.txt`, each a loop with a 2 s preview, written at its family's
-full throttle. **What each is meant to be,** its numbers from `--sound-sheet` (its preview, as
+Twenty-four, `assets/sound/engine-<id>.txt`, each a loop with a 2 s preview, written at its
+family's full throttle. Japan's five (2026-12-22) play only when their engine-model spec can't, and
+aren't in the comparisons below, made before them. **What each is meant to be,** its numbers from `--sound-sheet` (its preview, as
 written, no plane), and how it reads against the recordings. Whether any sounds right is the
 owner's call, by ear on the sound board (as each plane, Q and E) or the sheet's WAVs.
 
@@ -819,6 +972,11 @@ The table's "Its own touch" is as written since the warm rework; the pulses are 
 | `double-wasp` | The R-2800's deep eighteen | 405 Hz | 202.5 Hz (half) | the half-rate voice louder than the firing (as the F4U-4 reads), a big prop |
 | `double-wasp-turbo` | The P-47: the R-2800 muffled by its turbo | 405 Hz | 202.5 Hz (half, +25 dB) | as the Allison turbo's treatment: a shallow, low-passed bark, turbo sines at 3.6 and 5.4 kHz |
 | `cyclone` | A big slow nine, the prop leading | 165 Hz | 165.0 Hz | rough half orders (a crank voice at 36.7 Hz), the loudest prop of all with its overtone (`prop 2`) |
+| `kotobuki` | A nine of big cylinders in a collector ring (fallback) | 195 Hz | 195.0 Hz | as the Mercury in kind; its uneven voice at 2.5 times the crank (108 Hz), as half the firing would wobble against the A5M4's prop; no supercharger |
+| `sakae` | A small, quick fourteen in a collector ring (fallback) | 315 Hz | 315.0 Hz | a rounder, darker bark than its stacks', no supercharger |
+| `sakae-stacks` | The Sakae through separate stacks (fallback) | 321 Hz | 320.8 Hz | a sharper bark, cut at 8.5 kHz, no supercharger |
+| `ha109` | A big fourteen in a collector ring (fallback) | 309 Hz | 309.2 Hz | a strong half-rate voice (155 Hz), the darkest of Japan's fourteens (centre 399 Hz), no supercharger |
+| `homare` | A small, fast eighteen through separate stacks (fallback) | 450 Hz | 225.0 Hz (half) | the half-rate voice over the firing, as the Double Wasps; no supercharger |
 | `jet` | The F-22's broadband roar | none | none | a rumble under 220 Hz, a roar band at 300 to 900 Hz following the spool, a faint hiss, a soft afterburner crackle (bark 22, rough 0.9) and fan tones at 2.9 and 4.7 kHz (by ear: their real frequencies not found), spooling from 60% at idle; centre 534 Hz |
 
 **Against the recordings** (re-rendered after the warm rework, 2026-12-20): each family with a
@@ -1144,9 +1302,10 @@ through your own plane's cockpit: a closed canopy muffles it more than an open c
 follows its real cockpit as it was built; a bomber's is its pilot's place. The game's table is
 `kCockpits` in `core/engine_sound.cpp` (`cockpit_of`), and its test
 (`tests/test_engine_sound.cpp`) checks that every plane has its row, once, and that the open
-ones are these nine.
+ones are these twelve.
 
-**Open (9):** the biplanes but the Gladiator, the P-26A, and the B-6A, Heyford and Do 23G's pilots.
+**Open (12):** the biplanes but the Gladiator (Japan's A2N3 and Ki-10 with them), the P-26A, the
+A5M4, and the B-6A, Heyford and Do 23G's pilots.
 
 | Plane | Cockpit | Source |
 |---|---|---|
@@ -1159,13 +1318,16 @@ ones are these nine.
 | heyford | open | C3: "Open positions were provided for the pilot and both the nose and dorsal gunners" |
 | b6a | open | C4, C5: open gun positions, the nose gunner in an open cockpit ahead of the pilots, as in the First World War's bombers; the model's open cockpits. The pilots' own cockpit being open is from photographs: no text found says so in as many words |
 | do23g | open (the owner's choice, 2026-12-19: open as researched; open question 18) | C6: the pilot and co-pilot side by side ahead of the wing, the bomb aimer in the glazed nose with an open gun position above, a gunner behind the wing; C7: a scale plan of the Do 23G with "three open cockpits"; it was the Do 11's line, whose crew places were open (C8). No source says outright whether the pilots' place was roofed. The game's model has a 3 u glass block over the cockpit and no pilot's head, which reads more like a canopy; the sound follows the research, not the model |
+| a2n | open | `design/planes/a2n.md` and its photographs: a biplane's open cockpit, as the model's |
+| ki10 | open | `design/planes/ki10.md` (a windscreen alone, from photographs), as the model's |
+| a5m4 | open | `design/planes/a5m4.md`: "an open cockpit" |
 | gladiator1 | closed | `design/planes/gladiator1.md`: "the RAF's last biplane fighter and its first with an enclosed cockpit" |
 | b10b | closed | C9: after the XB-10, "addition of canopies for all crew positions" (the prototype's were open), and the B-10B "had only minor changes from the YB-10" |
 | he111b | closed | C10: the early He 111s "initially had a conventional stepped cockpit"; C11: "a stepped cabin with a separate cockpit enclosure" (the glazed nose of the P came in 1939) |
 | blenheim1 | closed | `design/planes/blenheim1.md`: the glazed nose of the pilot and navigator |
 | bf109b | closed | `design/planes/bf109b.md` (Crew: pilot, enclosed framed canopy) |
 | p36a | closed | `design/planes/p36a.md` (the canopy) |
-| every other plane | closed | the 1939-45 monoplanes (Hurricanes, Spitfires, Bf 109E to G, Fw 190s, Bf 110, Ju 87, P-40s, F4F, P-38, Beaufighter, Typhoon, Mosquito, Tempest, P-47, F6F, P-51s, F4U) and the F-22: each one's `design/planes/<id>.md` models its canopy or hood |
+| every other plane | closed | the 1939-45 monoplanes (Hurricanes, Spitfires, Bf 109E to G, Fw 190s, Bf 110, Ju 87, P-40s, F4F, P-38, Beaufighter, Typhoon, Mosquito, Tempest, P-47, F6F, P-51s, F4U; Japan's Ki-27b, A6M2, Ki-43, Ki-44, Ki-45, Ki-61, A6M5, Ki-84 and N1K2-J) and the F-22: each one's `design/planes/<id>.md` models its canopy or hood |
 
 **Coming with later phases** (owner, 2026-12-19): an open cockpit also lets in more wind than a
 closed canopy (S2.4, #410), and your own guns thump through the airframe in SIMULATION (S2.2,
@@ -1261,6 +1423,19 @@ closed canopy (S2.4, #410), and your own guns thump through the airframe in SIMU
     Each now reads at part throttle as it does at full. Keep the new readings, or bring back the
     old ones?
 
+**Open** (from Japan's engines, 2026-12-22; for the owner's and the contributor's ears):
+
+27. **The Ki-10 on the BMW VI's recipe:** 2 to 3 dB louder at full throttle than Japan's other
+    single-engined fighters, and at idle as loud as at full, where theirs drop by about 26 dB. The
+    He 51B and Ar 65E are the same. The A2N3's HIKARI 1 would be too, on the Cyclone's recipe.
+    Leave them until the other 12 families go on the model (decided 53), or move the BMW VI and the
+    Cyclone sooner?
+28. **Shared sounds:** the Ki-45's Ha-102, and its HA-112-II and the A6M5's KINSEI 62, on the
+    Sakae's two sounds. Close enough by ear, or a Mitsubishi family of their own?
+29. **The Ki-44's THRUST STACKS** (engine step 1) sounds as the Ki-44 does as built: the Ha-109 has
+    no stacks spec. Leave it, or add one, as the Sakae's has?
+30. **The five by ear:** each family's values are set by numbers alone.
+
 ## Sources
 
 1. Rolls-Royce Kestrel: https://en.wikipedia.org/wiki/Rolls-Royce_Kestrel (ratings from Lumsden).
@@ -1297,6 +1472,43 @@ closed canopy (S2.4, #410), and your own guns thump through the airframe in SIMU
 24. SOFREP, the Corsair's nickname: https://sofrep.com/fightersweep/whistling-death-corsair-nickname/
 25. Wright R-1820 Cyclone: https://en.wikipedia.org/wiki/Wright_R-1820_Cyclone_9
 26. Pratt & Whitney F119: https://en.wikipedia.org/wiki/Pratt_%26_Whitney_F119
+
+**Japan's engines** (read 2026-12-22). The manuals are the National Diet Library's digital copies,
+`https://dl.ndl.go.jp/pid/<number>`, public domain:
+
+- J1. Type 95 800 hp engine (Ha-9-II), manual, revised January 1938: 8815766.
+- J2. Type 97 650 hp engine (Ha-1b), manual, May 1938: 8815763.
+- J3. Kotobuki 2 Kai 1, 2 and 3, comparison table, 1938-40: 8815774 (p. 18, the crankshaft; the
+  direct drive is read off the drawing).
+- J4. Type 1 fighter (Ki-43-I), manual, January 1942: 8815753.
+- J5. Type 2 1,150 hp engine (Ha-115), course book, September 1944: 8815759.
+- J6. Type 99 900 hp engine (Ha-26, Models 1 and 2), manual, May 1941: 8815757.
+- J7. Type 97 850 hp engine (Ha-5), manual, May 1938: 8815764.
+- J8. Hikari 1 and 2, manual, February 1936: 8815758.
+- J9. Kinsei 51, manual, December 1941: 8815770 (2,600 rpm take-off, 0.633, its firing order).
+- J10. The captured Ki-84's manual, Middletown Air Technical Service Command, May 1946:
+  http://www.wwiiaircraftperformance.org/japan/K-84_MATSC.pdf (pp. 14, 84-85, 126, 129).
+- J11. Kotobuki: https://ja.wikipedia.org/wiki/寿_(エンジン)
+- J12. Ki-10, airwar.ru (quoting a Soviet institute's trial): http://www.airwar.ru/enc/fww2/ki10.html
+- J13. Sakae: https://ja.wikipedia.org/wiki/栄_(エンジン)
+- J14. Type 2 single-seat fighter (Ki-44): https://ja.wikipedia.org/wiki/二式単座戦闘機
+- J15. Zuisei: https://ja.wikipedia.org/wiki/瑞星_(エンジン)
+- J16. Type 3 fighter (Ki-61): https://ja.wikipedia.org/wiki/三式戦闘機
+- J17. US Technical Air Intelligence Center data sheet 154A, Tony 1, December 1944:
+  http://www.wwiiaircraftperformance.org/japan/Ki-61-154A.pdf
+- J18. Type 4 fighter (Ki-84): https://ja.wikipedia.org/wiki/四式戦闘機 (3.05 m; the Technical Air
+  Intelligence Center's sheet says 10.16 ft, 3.10 m)
+- J19. Hikari: https://ja.wikipedia.org/wiki/光_(エンジン)
+- J20. Type 1 fighter (Ki-43): https://ja.wikipedia.org/wiki/一式戦闘機 (the II's prop, cut from 2.90 m
+  to 2.80)
+- J21. Kinsei: https://ja.wikipedia.org/wiki/金星_(エンジン)
+- J22. Zero: https://ja.wikipedia.org/wiki/零式艦上戦闘機
+- J23. Suisei (D4Y): https://ja.wikipedia.org/wiki/彗星_(航空機)
+- J24. Homare: https://ja.wikipedia.org/wiki/誉_(エンジン)
+- J25. The same, 154B, Tony 2, March 1945 (marked provisional):
+  http://www.wwiiaircraftperformance.org/japan/Ki-61-154B.pdf
+- J26. The Ki-96's third prototype, a photograph on Wikimedia Commons, looked at for its exhaust
+  only: https://commons.wikimedia.org/wiki/File:Ki-96-2s.jpg
 
 **The cockpits** (Each plane's cockpit, read 2026-12-19):
 

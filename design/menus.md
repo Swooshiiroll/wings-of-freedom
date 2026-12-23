@@ -126,9 +126,8 @@ value, hint and `settings.txt` key (the Targeting Aid's hint names its height ch
 (#361, `bots_and_rules.md`: Enemy Aim and Collisions left this page for each save slot's GAME
 RULES; settings.txt keeps their keys, which a slot from before them reads once.)
 
-- **The new names are used everywhere:** the Controls action names (`Aiming tolerance`,
-  `Target assistance / aid`), the in-flight banners (`AIMING TOLERANCE:`, `TARGET ASSISTANCE:`),
-  the Controller tab's button jobs (`ASSIST`) and these docs.
+- **The new names are used everywhere,** these docs too. Aiming Tolerance, the Targeting Aid and
+  Target Assistance change only here: their buttons went with #433 (`controller.md`).
 - **Navigation Tips Off** hides the key-prompt lines along the bottom of the menu screens: the
   title and its menus, the hangar, the fitting screen, the Hangar (PAINT), the multiplayer screens
   and every menu page (the pause menu, Options and its pages, Training Options and the base). A
@@ -147,7 +146,7 @@ Settled with the owner on 2026-12-19 (#210, `sound.md`).
 | Master | A 10-block bar, `< ■■■■■■■■■■ >`: 0 to 100% in steps of 10. Default 100 |
 | Effects | The same. Default 100 |
 | &nbsp;&nbsp;Engines | The same, indented: a share of Effects (owner, 2026-12-19, #407; `sound.md`, Type volumes). Default 100 |
-| &nbsp;&nbsp;Guns | The same. Greyed out until the guns' sounds land (#408) |
+| &nbsp;&nbsp;Guns | The same: gunfire, hits and near misses (#408) |
 | &nbsp;&nbsp;Explosions | The same. Greyed out until the explosions land (#409) |
 | &nbsp;&nbsp;Wind & Cues | The same. Greyed out until wind and the cues land (#410) |
 | Music | The same. Default 70 |

@@ -34,9 +34,6 @@ std::string keys_line(const RulesContext& ctx, const RuleLine* lit) {
     if (ctx.read_only) {
         return "UP/DOWN: READ   ESC: BACK";
     }
-    if (lit != nullptr && lit->fixed) { // an Allied pilot's GERMANY: nothing to change
-        return "UP/DOWN: RULE   ESC: BACK";
-    }
     if (lit != nullptr && lit->kind == RuleKind::Tick) {
         return "UP/DOWN: RULE   ENTER: TICK   ESC: BACK";
     }
@@ -113,11 +110,11 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
             text(r, x + 6.0f + (l.sub ? kSubIndent : 0.0f), ty, l.label, label);
             std::string value =
                 l.kind == RuleKind::Tick ? (l.value.empty() ? "[ ]" : "[X]") : l.value;
-            const bool steps = l.kind == RuleKind::Row && !ctx.read_only && !l.fixed && !l.greyed;
+            const bool steps = l.kind == RuleKind::Row && !ctx.read_only && !l.greyed;
             if (steps) {
                 value = "< " + value + " >";
             }
-            const SDL_Color c = l.greyed ? kOff : l.fixed ? kDim : lit ? kTitle : kText;
+            const SDL_Color c = l.greyed ? kOff : lit ? kTitle : kText;
             text_right(r, x + kListW - 6.0f, ty, value, c);
             break;
         }

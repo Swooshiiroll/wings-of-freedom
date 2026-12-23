@@ -19,9 +19,9 @@ using namespace wof;
 namespace {
 constexpr int kCell = 48;
 constexpr float kOrigin = 24.0f;
-// The single-engined fighters (the twins, the Bf 110C, P-38F, Beaufighter and Mosquito, have their
-// own tests, below).
-constexpr std::array<ModelId, 32> kFighterModels{
+// The single-engined fighters (the twins, the Bf 110C, P-38F, Beaufighter, Mosquito and Ki-45, have
+// their own tests, below).
+constexpr std::array<ModelId, 43> kFighterModels{
     ModelId::P26, ModelId::He51, ModelId::P12, ModelId::Ar65, ModelId::P36, ModelId::Bf109,
     ModelId::Fury, ModelId::Gauntlet, ModelId::Gladiator, ModelId::Hurricane, ModelId::Spitfire,
     // Germany's of 1939-42 (#246).
@@ -41,7 +41,10 @@ constexpr std::array<ModelId, 32> kFighterModels{
     // Batch 2 (#247): the Tempest V.
     ModelId::Tempest5,
     // The US fighters of 1943-45, the first batch (#247).
-    ModelId::P47, ModelId::Hellcat, ModelId::P51B, ModelId::Corsair, ModelId::P51D};
+    ModelId::P47, ModelId::Hellcat, ModelId::P51B, ModelId::Corsair, ModelId::P51D,
+    // Japan's first (design/planes/a2n.md).
+    ModelId::A2N, ModelId::Ki10, ModelId::A5M, ModelId::Ki27, ModelId::A6M2, ModelId::Ki43,
+    ModelId::Ki44, ModelId::Ki61, ModelId::A6M5, ModelId::Ki84, ModelId::N1K2};
 
 struct Centre {
     float x = 0.0f;
@@ -859,6 +862,66 @@ TEST_CASE("Hits on the UK's biplanes follow their models: span, wings and nose")
         REQUIRE_FALSE(body.engine.empty());
         REQUIRE_FALSE(body.cockpit.empty());
     }
+}
+
+TEST_CASE("The A2N3 is its real size, its outer wings raised, silver with a red fin and rudder") {
+    // design/planes/a2n.md: 9.37 m (30 ft 9 in) across and 6.18 m (20 ft 3 in) long, at 1.3 ft per
+    // u; 7.4 u from the wheels to the fin top, level.
+    const std::vector<Block> m = airframe_model(ModelId::A2N);
+    const Reach r = reach_of(m);
+    CHECK(r.span * 2.0f * 1.3f == doctest::Approx(30.74f).epsilon(0.01));
+    CHECK((r.nose - r.tail) * 1.3f == doctest::Approx(20.28f).epsilon(0.01));
+    CHECK(r.top - r.bottom == doctest::Approx(7.5f).epsilon(0.03));
+    CHECK(model_cells(ModelId::A2N) == 1);
+    constexpr Rgb8 kSilver{191, 194, 194};
+    constexpr Rgb8 kRed{172, 58, 59};
+    float mid_top = -100.0f; // the upper wing's top over the body, at x 2 and at its highest
+    float bend_top = -100.0f;
+    float tip_top = -100.0f;
+    int left = 0;
+    int right = 0;
+    int red = 0;
+    for (const Block& b : m) {
+        left += b.part == Part::LeftWing ? 1 : 0;
+        right += b.part == Part::RightWing ? 1 : 0;
+        if (b.colour == kRed) {
+            // The fin and the rudder on the middle line, no more: the tailplane is silver.
+            ++red;
+            CHECK(b.part == Part::Tail);
+            for (const Vec3& c : b.corners) {
+                CHECK(std::abs(c.x) == doctest::Approx(0.2f));
+            }
+        }
+        if (b.part == Part::RightWing && !b.detail) {
+            CHECK(b.colour == kSilver);
+            for (const Vec3& c : b.corners) {
+                mid_top = c.x < 0.1f ? std::max(mid_top, c.z) : mid_top;
+                bend_top = std::abs(c.x - 2.0f) < 0.01f ? std::max(bend_top, c.z) : bend_top;
+                tip_top = std::max(tip_top, c.z);
+            }
+        }
+    }
+    CHECK(red == 2);
+    CHECK(left == right);
+    CHECK(left > 6);                             // the two wings' panels and the N strut
+    CHECK(bend_top == doctest::Approx(mid_top)); // flat over the middle
+    CHECK(tip_top > mid_top + 0.5f);             // and raised outside it
+    // Hits follow the model.
+    const WingShape& wings = wing_shape(ModelId::A2N);
+    CHECK(wings.span == doctest::Approx(11.82f));
+    CHECK(wings.back == doctest::Approx(0.3f));
+    CHECK(wings.front == doctest::Approx(5.43f));
+    CHECK(wings.engine_out == doctest::Approx(0.0f)); // one engine, in the nose
+    const BodyShape& body = body_shape(ModelId::A2N);
+    CHECK(body.nose == doctest::Approx(7.81f)); // the hub
+    CHECK(body.rear == doctest::Approx(-7.81f));
+    REQUIRE_FALSE(body.engine.empty());
+    REQUIRE_FALSE(body.cockpit.empty());
+    // A lost wing takes both of its side's planes and its struts.
+    const auto lw = [](const Block& b) { return b.part == Part::LeftWing; };
+    const Sprite broken = render_model(m, Pose{}, kCell, kCell, kOrigin, kOrigin,
+                                       kAllParts & ~part_bit(Part::LeftWing));
+    CHECK(centre_of(broken, m, lw).count == 0);
 }
 
 namespace {
@@ -2762,9 +2825,10 @@ TEST_CASE("Hits on the F4U-1D and P-51D follow their models, their engine all ah
 namespace {
 // The twins with their engines out on their wings: a lost wing takes its engine with it (owner,
 // 2026-12-05). The F-22's are in its body.
-constexpr std::array<ModelId, 10> kWingEngineTwins{
-    ModelId::B6,       ModelId::Do23,  ModelId::B10, ModelId::He111,       ModelId::Heyford,
-    ModelId::Blenheim, ModelId::Bf110, ModelId::P38, ModelId::Beaufighter, ModelId::Mosquito};
+constexpr std::array<ModelId, 11> kWingEngineTwins{
+    ModelId::B6,          ModelId::Do23,     ModelId::B10,   ModelId::He111,
+    ModelId::Heyford,     ModelId::Blenheim, ModelId::Bf110, ModelId::P38,
+    ModelId::Beaufighter, ModelId::Mosquito, ModelId::Ki45};
 
 [[nodiscard]] bool wing_engines(ModelId id) noexcept {
     return std::find(kWingEngineTwins.begin(), kWingEngineTwins.end(), id) !=
@@ -3680,15 +3744,15 @@ TEST_CASE("No fighter wears an ID mark: plain in its period finish, with its rea
     constexpr Rgb8 kSkyBand{187, 201, 165};      // Sky: the 1940 undersides, never a band
     constexpr std::array<Rgb8, 7> kMarks{kBandWhite,     kIdYellow,      kRingRed, kRingBlue,
                                          kTheatreYellow, kUkStripeBlack, kUsBlack};
-    // The 36 fighters in the owner's lines (design/aircraft_roster.md), with their nation's
-    // other tells: a German or UK fighter has no yellow at all; only the RAF's 1940 scheme (the
-    // Hurricane I, Spitfire I and Beaufighter IF) has Sky, as its undersides.
-    enum class Nation { Us, De, Uk };
+    // The four lines' fighters (design/aircraft_roster.md, design/japan.md), with their nation's
+    // other tells: a German, UK or Japanese fighter has no yellow at all; only the RAF's
+    // 1940 scheme (the Hurricane I, Spitfire I and Beaufighter IF) has Sky, as its undersides.
+    enum class Nation { Us, De, Uk, Jp };
     struct Fighter {
         ModelId id;
         Nation nation;
     };
-    constexpr std::array<Fighter, 36> kFighters{{
+    constexpr std::array<Fighter, 48> kFighters{{
         {ModelId::P26, Nation::Us},         {ModelId::P12, Nation::Us},
         {ModelId::P36, Nation::Us},         {ModelId::P40, Nation::Us},
         {ModelId::P40E, Nation::Us},        {ModelId::Wildcat, Nation::Us},
@@ -3707,6 +3771,12 @@ TEST_CASE("No fighter wears an ID mark: plain in its period finish, with its rea
         {ModelId::Hurricane2c, Nation::Uk}, {ModelId::Spitfire5b, Nation::Uk},
         {ModelId::Typhoon, Nation::Uk},     {ModelId::Spitfire9, Nation::Uk},
         {ModelId::Mosquito, Nation::Uk},    {ModelId::Tempest5, Nation::Uk},
+        {ModelId::A2N, Nation::Jp},         {ModelId::Ki10, Nation::Jp},
+        {ModelId::A5M, Nation::Jp},         {ModelId::Ki27, Nation::Jp},
+        {ModelId::A6M2, Nation::Jp},        {ModelId::Ki43, Nation::Jp},
+        {ModelId::Ki44, Nation::Jp},        {ModelId::Ki45, Nation::Jp},
+        {ModelId::Ki61, Nation::Jp},        {ModelId::A6M5, Nation::Jp},
+        {ModelId::Ki84, Nation::Jp},        {ModelId::N1K2, Nation::Jp},
     }};
     for (const Fighter& f : kFighters) {
         CAPTURE(static_cast<int>(f.id));
@@ -3735,7 +3805,8 @@ TEST_CASE("No fighter wears an ID mark: plain in its period finish, with its rea
         }
         // Its spinners: one on each nose, two on the twins, none in the game's red any more.
         const bool twin = f.id == ModelId::P38 || f.id == ModelId::Beaufighter ||
-                          f.id == ModelId::Mosquito || f.id == ModelId::Bf110;
+                          f.id == ModelId::Mosquito || f.id == ModelId::Bf110 ||
+                          f.id == ModelId::Ki45;
         CHECK(spinners == (twin ? 2 : 1));
         for (const Block& b : airframe) {
             CHECK((!b.spinner || b.colour != kSpinnerColour));

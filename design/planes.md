@@ -855,10 +855,41 @@ Their game values (from the scale):
     wing: the order's spacing doesn't fit the Mustang) and round each wing, top and bottom, from x
     2.30 to 8.07 (est.).
 
+### Japan's first fighter: the A2N3 (awaiting the owner)
+
+**Approved by the contributor, 2026-12-22; the owner's confirmation pending.** Its research, sources
+and open questions are in `design/planes/a2n.md`. Since then Japan has its whole line of twelve
+(`design/japan.md`), and this is its first step. **The other eleven's figures are in `design/japan.md`**
+(The rows for `core/planes.cpp`, which the code matches), with their sources in
+`design/planes/<id>.md`.
+
+| | Nakajima A2N3 (`a2n`) |
+|---|---|
+| Nation, line step | Japan, 1 |
+| In service | 1933 |
+| Top speed | 182 mph at 3,000 m |
+| Climb | 1,900 ft/min (est., from 3,000 m in 5 min 45 s) |
+| Ceiling | 29,500 ft (9,000 m) |
+| Stall | 60 mph (est., a little under what its wing loading suggests) |
+| Full circle (real) | 12 s (est., biplane) |
+| Endurance | 3.0 h |
+| Guns | 2 × 7.7 mm Vickers, synchronised, 500 rounds each (est.), 850 rounds/min (as the UK's) |
+| Bombs | 2 × 30 kg (66 lb) |
+| Hit size | 1.0 |
+| Colours | silver, the fin and rudder red; plain hinomaru (`insignia.md`) |
+
+Its game values: 117 u/s top speed, 12.1 u/s best climb, 38 u/s stall, 133°/s at its best turn
+speed, an 800 s tank at full throttle, and fighter HP (engine 40, each wing 40, fuselage 60, tail
+30). Its guns sit at ±0.45 u.
+**The model,** at exactly 1.3 ft per u: 23.6 × 15.6 u and 7.5 u high, one sprite cell; the outer upper wings raised, the engine ring and struts black.
+**For the owner:** its engine-out glide is 8.9 to 1, inside the unit test's 9 but past the 7 to 8 in
+`flight.md` (Fuel) (`planes/a2n.md`, Open questions, 7).
+
 ### Damage (`flight.md`, Damage, per plane)
 
 - **Fighters:** engine 40, each wing 40, fuselage 60, tail 30 HP (enemies'
-  engines 25). The pilot has 3 wounds of 5 damage each.
+  engines 25). The pilot has 3 wounds of 5 damage each. **Nine of Japan's fighters** have 80 to 95% of
+  that in the wings, fuselage and tail (`japan.md`, Health).
 - **Bombers:**
   - **two engines, 60 HP each.** Losing one roughly halves the power (the twin-engine rule). Each
     smokes on its own.
@@ -881,6 +912,7 @@ Their game values (from the scale):
 | 30 mm MK 108 (#265) | 13 | 196 u/s + the plane's | 1.0 s |
 | 30 mm MK 101 (#265) | 11 | 356 u/s + the plane's | 0.8 s |
 | 37 mm BK 3,7 (#265) | 14 | 314 u/s + the plane's | 0.8 s |
+| 57 mm Molins (#265) | 23 | 346 u/s + the plane's | 0.8 s |
 
 - **The machine guns hit harder** (owner's balance tune, 2026-12-21, #429, v0.1.1-3): the rifle
   calibre 3.5 and the .50 6, from 1 and 2.5. The cannons keep the weight rule. Eight .303s now
@@ -888,7 +920,6 @@ Their game values (from the scale):
 - **The shop doesn't follow it** (owner, #429): GUNS fits are still priced and ordered by their
   fire at the old 1 and 2.5 (`price.priced_rifle_damage`, `priced_heavy_damage`), so no price or
   ladder moved.
-| 57 mm Molins (#265) | 23 | 346 u/s + the plane's | 0.8 s |
 
 The four calibres of #265 came with the researched fit ladders (`calibres.md`, owner
 2026-12-06): damage by the cube root of the shell's weight against the 20 mm's 8 at 0.12 kg (the
@@ -932,6 +963,9 @@ Blast radius and damage scale with the cube root of the bomb's weight. A 100 lb 
 | **UK machine gun:** Vickers .303 on an AA mounting [30] | 450-500 rounds/min [29], 475 used | 3,000 ft (est., as the MG 34); 180 u | rifle rounds, 1 | 20 |
 | **UK light:** QF 2-pounder pom-pom (40 mm), high-velocity round | 96-98 rounds/min on controlled fire, 115 automatic [31], 96 used | ~5,100 ft (1,700 yd effective [31]); 240 u | 15 a hit (est.) | 30 |
 | **UK heavy:** QF 3-inch 20 cwt | 16-18 rounds/min [32], 17 used | 16,000 ft effective [32]; 400 u | timed bursts: 15 u, 13 damage (est.) | 45 |
+| **Japanese machine gun:** 13 mm Type 93 (the Army's Type Ho) | 450 rounds/min [131] | 3,300 ft (1,000 m effective [131]); 180 u | heavy rounds, 2.5 | 20 |
+| **Japanese light:** 20 mm Type 98 | 120 rounds/min [132] | 3,500 ft (est., as the Flak 30: 12,000 ft is its maximum [132]); 240 u | 8 a hit | 30 |
+| **Japanese heavy:** 75 mm Type 88 | 15-20 rounds/min [133], 18 used as for the 8.8 | 23,800 ft (7,250 m effective [133]); 400 u | timed bursts: 15 u, 13 damage (est.) | 45 |
 
 - **Light guns** fire aimed streams: deadly low, useless above their reach.
 - **Heavy guns** fire timed bursts that scatter more the higher you are (`flight.md`).
@@ -1013,6 +1047,29 @@ The owner's answers (2026-12-04):
 4. **Its slow shell:** kept at the heavy guns' 400 u/s, not scaled to its real 2,000 ft/s (about
    290 u/s).
 5. **The Vickers' rate:** 475, the middle of 450-500.
+
+#### Japan's guns (awaiting the owner)
+
+Chosen for the contributor, 2026-12-22, and made the same way as the UK's; the owner's
+confirmation is pending. They are Japan's row in `flak.cpp`.
+
+| | 13 mm Type 93 | 20 mm Type 98 | 75 mm Type 88 |
+|---|---|---|---|
+| `rpm` | 450 | 120 | 18 |
+| `damage` | 2.5 | 8 | 13 (at the burst's centre) |
+| `reach_u` (height) | 66 | 70 | 476 |
+| `range_u` (across) | 180 | 240 | 400 |
+| `hp` | 20 | 30 | 45 |
+| `speed_u_s` | 380 | 340 | 400 |
+| `burst_u` | 0 | 0 | 15 |
+
+- **13 mm Type 93:** the Hotchkiss built under licence. Its heavy round hits as the US .50's, at a little
+  less rate, but it reaches only 66 u, a little over a rifle-calibre gun's 60.
+- **20 mm Type 98:** the Army's light gun of 1938. The rate and the round are the Flak 30's class, so
+  it takes the Flak 30's hit and reach.
+- **75 mm Type 88:** the Army's standard heavy gun from 1928. Its 14.4 lb (6.5 kg) shell lies between
+  the US M3's 12.8 lb and the 20 cwt's 16 lb, which share one burst, so it takes theirs. It reaches
+  higher than the UK's (320 u) and lower than the 8.8 (520) and the M3 (560).
 
 ## Height: the 65,000 ft ceiling and each plane's own
 
@@ -1129,6 +1186,8 @@ figures are the doc's too; in the other rows they are this file's list (Sources,
 | North American P-51B (`p51b`) | **42,000** (Wright Field; owner, 2026-12-07) | 42,600 ft absolute [2]; 42,800 ft at combat rating [8]; 40,500 ft (the V-1650-7) [4] | `planes/p51b.md` [2][3] |
 | Vought F4U-1D (`f4u1d`) | **39,300** (BuAer, normal power, 12,175 lb; owner, H3) | 40,000 ft combat and 39,800 military power [2]; 37,100 ft (Vought est.) [3]; 37,000 ft [14] | `planes/f4u1d.md` [2] |
 | North American P-51D (`p51d`) | **41,600** (Wright Field, D-15-NA 44-15342; owner, 2026-12-07) | 41,900 ft [1][2]; 41,500 ft at mean weight [5]; 40,500 ft [14] | `planes/p51d.md` [6] |
+| Nakajima A2N3 (`a2n`) | **29,500** (9,000 m), the owner's confirmation pending | 7,000 m (22,970 ft) [L] | `planes/a2n.md` [D][E][F][H] |
+| Japan's other eleven | in `design/japan.md`, The line; the owner's confirmation pending | in each one's file | `planes/<id>.md` |
 | Keystone B-6A (`b6a`) | **14,100** | none found | [23], [24] |
 | Martin B-10B (`b10b`) | **24,200** | none found | [5] (from Swanborough and Bowers), [6] (HistoryOfWar) |
 | Dornier Do 23G (`do23g`) | **13,800** (4,200 m) | none found | [25] (from Green; Donald), [26] |
@@ -1319,6 +1378,9 @@ open list for the other nations and the later eras.
 128. [Joe Baugher: Boeing P-12](https://www.joebaugher.com/usaf_fighters/p12.html) (the P-12E's initial climb, 1,920 ft/min; `planes/p12e.md` [2])
 129. [All-Aero: Boeing 266 / P-26 / 281 Peashooter](https://all-aero.com/2024/01/05/boeing-266-p-26-281-peashooter/) (the P-26A's 500 rounds a .30; `planes/p26a.md` [10])
 130. [Joe Baugher: Curtiss P-36A](https://www.joebaugher.com/usaf_fighters/p36_1.html) (3,400 ft/min initial; `planes/p36a.md` [2])
+131. [Wikipedia: Type 93 heavy machine gun](https://en.wikipedia.org/wiki/Type_93_heavy_machine_gun) (its range from NavWeaps)
+132. [Lone Sentry: Intelligence Bulletin, September 1943, Type 98 AA/AT gun](https://www.lonesentry.com/articles/jp_type98/)
+133. [Wikipedia: Type 88 75 mm AA gun](https://en.wikipedia.org/wiki/Type_88_75_mm_AA_gun)
 
 ## The secret plane: F-22A Raptor
 

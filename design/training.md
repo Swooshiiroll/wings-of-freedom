@@ -28,7 +28,7 @@ remembered in `settings.txt` (`training.*`).
 | Plane | Any fighter of any nation's line (your hangar's first) |
 | Upgrades | Opens the fitting screen for the range's plane, everything free (`hangar_parts.md`, #262) |
 | Enemy fighters | Off, or 1 to 6 |
-| Their nation | Shown only when there's more than one to fight (a German plane, once the UK is in): Mixed, US, UK |
+| Their nation | Shown only when there's more than one to fight (every plane, since Japan): Mixed, then the other side's nations: US, UK or Germany, Japan |
 | Their plane | Mixed, or any plane of the enemy line by name |
 | Their style | Mixed, turn-fighter, dive-and-climb, head-on |
 | Their skill | Rookie, regular, veteran, ace (pilots of waves 1, 4, 7, 12) |

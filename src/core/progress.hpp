@@ -95,7 +95,7 @@ struct NationProgress {
 struct Progress {
     // By nation_slot(): the roster's nations, in kRosterNations' order.
     std::array<NationProgress, kRosterNations.size()> nations{
-        {{Nation::US}, {Nation::Germany}, {Nation::UK}}};
+        {{Nation::US}, {Nation::Germany}, {Nation::UK}, {Nation::Japan}}};
 
     friend constexpr bool operator==(const Progress&, const Progress&) = default;
 };

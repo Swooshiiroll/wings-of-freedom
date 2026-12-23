@@ -49,7 +49,7 @@ These arrived with #210 (S1). If `src/core/synth.*` isn't on your branch, stop a
   - **Wiring:** the flag's parse in `main.cpp`.
 - `assets/sound/*.txt`: the recipes.
   - **Engines** (owner, 2026-12-19, design/sound_engines.md): one recipe per real engine family,
-    `engine-<family>.txt` (19 of them); an engine with no recipe plays `engine-default.txt`.
+    `engine-<family>.txt` (24 of them); an engine with no recipe plays `engine-default.txt`.
     `src/core/engine_sound.*` gives every plane and engine fit step its real engine, family,
     rated rpm and prop; its coverage test fails on a plane or step without a row. When
     `wof-plane` adds a plane or a ladder gains an engine step, the main session sends you for its

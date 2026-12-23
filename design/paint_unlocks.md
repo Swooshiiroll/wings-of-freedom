@@ -7,10 +7,11 @@ it are #310, `menus.md`). Every fighter flies **plain** by default (#289); its o
 ## The looks
 
 - **Three looks per fighter:** **Plain** (the factory finish, always owned), an **Ace** look
-  (called **Experte** on German planes) and a **Tour Complete** look. The owner picked them plane
-  by plane: `WingsOfFreedom-references\paint\unlocks\final-290.md` ("Final v2"), with the log in
+  (called **Experte** on German planes) and a **Tour Complete** look. For the US, Germany
+  and the UK the owner picked them plane by plane: `WingsOfFreedom-references\paint\unlocks\final-290.md` ("Final v2"), with the log in
   `decisions-290.md` beside it. Each line's looks, their colours, marks and sources are in
-  `design/looks/us.md`, `de.md` and `uk.md`.
+  `design/looks/us.md`, `de.md` and `uk.md`. **Japan's** 24 (`design/looks/jp.md`) were picked by the
+  contributor's reviewer, 2026-12-22; the owner's confirmation is pending.
 - **Real insignia and spinners:** each look wears its year's and its air force's national
   insignia (#294, `insignia.md`; foreign looks their own air force's), and its scheme's real
   spinner colours.
@@ -19,7 +20,8 @@ it are #310, `menus.md`). Every fighter flies **plain** by default (#289); its o
   secret plane have no other looks.
 - **Wrecks** keep the look's paint, still without insignia (owner, 2026-12-09).
 - **Code:** `core/look.hpp` (`Look`, `look_info`), `airframe_model` and `plane_model` by look
-  (`core/fighter.hpp`), one file per line (`core/looks_us.inc`, `looks_de.inc`, `looks_uk.inc`).
+  (`core/fighter.hpp`), one file per line (`core/looks_us.inc`, `looks_de.inc`, `looks_uk.inc`,
+  `looks_jp.inc`).
   The sprites are baked per look. `--look plain|ace|tour` paints your plane in shots and sheets.
 
 ## Goals

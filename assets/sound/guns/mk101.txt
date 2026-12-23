@@ -1,0 +1,14 @@
+gun 1
+# The MK 101 (#408; design/sound_guns.md, The guns in the game): the Bf 110C's 30 mm under its
+# fuselage at GUNS 1, 245 rounds a minute. A long, fast shell: a big, sharp bang four times a
+# second.
+name MK 101
+calibre cannon30l
+# 330 g at 920 m/s (S14, [cal 2, 3]): 139.7 kJ.
+energy 139.7
+# Recoil (S14).
+action recoil
+# G&W (S14): 180 kg ([cal 2]; 139 kg in [cal 3, 5]).
+weight 180
+# 1.3 x its shell's momentum (330 g x 920 m/s).
+impulse 395

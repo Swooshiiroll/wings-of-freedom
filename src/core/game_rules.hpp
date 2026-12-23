@@ -20,6 +20,8 @@ namespace wof {
 inline constexpr std::uint8_t kEnemyUS = 1u;
 inline constexpr std::uint8_t kEnemyGermany = 2u;
 inline constexpr std::uint8_t kEnemyUK = 4u;
+inline constexpr std::uint8_t kEnemyJapan = 8u;
+inline constexpr std::uint8_t kEnemyAll = kEnemyUS | kEnemyGermany | kEnemyUK | kEnemyJapan;
 
 enum class FightStyle : std::uint8_t { TurnFight, ClimbDive, HitRun, Mixed };
 enum class WaveScaling : std::uint8_t { Quarter, Half, Standard, Double }; // 1:4 1:2 1:1 2:1
@@ -80,7 +82,7 @@ inline constexpr std::array<int, 6> kMultTimerChoices{10, 15, 20, 30, 45, 60};
 // Whose page it is.
 struct RulesContext {
     bool multiplayer = true;
-    // Singleplayer: the slot's plane screen is on an Allied nation, which fights only Germany.
+    // Singleplayer: the slot's plane screen is on an Allied nation, which fights the Axis.
     bool allied_pilot = false;
     // A player reading the host's rules, or rules fixed since (a slot's after its first campaign
     // run, a co-op save's after its first battle; owner): shown, never changed.
@@ -92,8 +94,14 @@ struct RulesContext {
     bool host_locked = false;
 };
 
-// The defaults: multiplayer's enemy is Germany; a slot's German pilot fights both the United
-// States and the United Kingdom (owner).
+// The nations a page offers a tick for: every one in the lobby, the other side's in a slot.
+[[nodiscard]] std::uint8_t page_nations(const RulesContext& ctx) noexcept;
+// The ones shown ticked. A slot from before Japan never ticked an Allied pilot's enemies: with none
+// of the other side's ticked they all are, as pick_run_enemy draws.
+[[nodiscard]] std::uint8_t page_ticks(const RulesContext& ctx, const GameRules& r) noexcept;
+
+// The defaults: multiplayer's enemy is Germany; a slot's pilots fight every nation of the other
+// side (owner, for a German pilot; an Allied one's since Japan, the owner's confirmation pending).
 [[nodiscard]] GameRules default_rules(const RulesContext& ctx) noexcept;
 
 // --- In the battle (step 2) ---
@@ -107,7 +115,7 @@ struct RulesContext {
 // Whether teammates' weapons hit each other, and whether teammates collide (Friendly Fire).
 [[nodiscard]] bool teammates_hit(const GameRules& r) noexcept;
 [[nodiscard]] bool teammates_collide(const GameRules& r) noexcept;
-// The nations ticked, in the order United States, Germany, United Kingdom; at least one.
+// The nations ticked, in the order United States, Germany, United Kingdom, Japan; at least one.
 [[nodiscard]] std::vector<Nation> ticked_nations(const GameRules& r);
 // The tick for a nation (0 for one that can't be the enemy).
 [[nodiscard]] std::uint8_t enemy_bit(Nation n) noexcept;
@@ -132,6 +140,7 @@ enum class RuleId : std::uint8_t {
     EnemyUS,
     EnemyGermany,
     EnemyUK,
+    EnemyJapan,
     Style,
     Waves,
     FriendlyFire,
@@ -173,7 +182,6 @@ struct RuleLine {
     std::string value;   // a row's choice; a tick's "X" or ""
     bool sub = false;    // indented under the row it belongs to
     bool greyed = false; // doesn't apply now: never lit
-    bool fixed = false;  // shown but can't be changed: an Allied pilot's GERMANY
 };
 
 // The page's lines, in the spec's order. A row that applies only under some of its parent's

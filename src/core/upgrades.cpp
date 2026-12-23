@@ -103,7 +103,12 @@ bool factory_flaps(PlaneId plane) noexcept {
            plane == PlaneId::Fw190D9 || plane == PlaneId::Typhoon1b ||
            plane == PlaneId::Spitfire9 || plane == PlaneId::Mosquito6 ||
            plane == PlaneId::Tempest5 || plane == PlaneId::P47D || plane == PlaneId::F6F3 ||
-           plane == PlaneId::P51B || plane == PlaneId::F4U1D || plane == PlaneId::P51D;
+           plane == PlaneId::P51B || plane == PlaneId::F4U1D || plane == PlaneId::P51D ||
+           // Japan's, but its two biplanes (design/japan.md).
+           plane == PlaneId::A5M4 || plane == PlaneId::Ki27b || plane == PlaneId::A6M2 ||
+           plane == PlaneId::Ki43 || plane == PlaneId::Ki44 || plane == PlaneId::Ki45 ||
+           plane == PlaneId::Ki61 || plane == PlaneId::A6M5 || plane == PlaneId::Ki84 ||
+           plane == PlaneId::N1K2;
 }
 
 bool factory_armour(PlaneId plane) noexcept {
@@ -125,7 +130,8 @@ bool factory_fit(PlaneId plane, FitPart part, int step) noexcept {
 
 bool takes_flaps(PlaneId plane) noexcept {
     return plane == PlaneId::P12E || plane == PlaneId::P26A || plane == PlaneId::Ar65E ||
-           plane == PlaneId::He51B || plane == PlaneId::Fury1 || plane == PlaneId::Gauntlet2;
+           plane == PlaneId::He51B || plane == PlaneId::Fury1 || plane == PlaneId::Gauntlet2 ||
+           plane == PlaneId::A2N3 || plane == PlaneId::Ki10;
 }
 
 bool takes_rear_gunner(PlaneId plane) noexcept {
@@ -479,8 +485,9 @@ PlaneType fitted_type(PlaneId plane, const Outfit& l) noexcept {
             int n = 0;
             for (const FitGun& g : guns) {
                 if (n < kMaxGuns) {
-                    out[static_cast<std::size_t>(n++)] = {
-                        g.calibre, g.rpm, g.rounds, g.side_u, Mount::Fixed, g.barrels, g.tracer};
+                    out[static_cast<std::size_t>(n++)] = {g.calibre, g.rpm,        g.rounds,
+                                                          g.side_u,  Mount::Fixed, g.barrels,
+                                                          g.tracer,  g.type,       g.synced};
                 }
             }
             for (int g = 0; g < std::min(t.gun_count, kMaxGuns); ++g) {

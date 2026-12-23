@@ -72,6 +72,7 @@ void EngineSounds::run(Audio& audio) {
             }
             PlayOptions how;
             how.seed = a.seed; // a world's sound: it pauses with the game
+            how.keep = a.keep; // your own engine, never dropped for another voice (#408)
             if (a.model) {
                 // On the engine model (#419): its family's spec on its own row.
                 v = audio.start_engine(a.family, a.row, a.engines, a.seeds, a.params, how);
@@ -109,6 +110,14 @@ void EngineSounds::update(Audio* audio, const SoundLibrary& library, std::span<c
         read_recipes(library);
         library_seen_ = library.version();
         read_ = true;
+    }
+    // An engine dropped or refused on the audio thread (its notice, #408): its handle given back,
+    // and the listener told (core/engine_listen.hpp, dropped: when it starts again).
+    for (std::size_t s = 0; s < voices_.size(); ++s) {
+        if (voices_[s].valid() && audio->ended(voices_[s])) {
+            audio->stop(voices_[s]);
+            listen_.dropped(static_cast<int>(s));
+        }
     }
     // Sound Mode, as the core's sound maths takes it (core/sound_space.hpp, HearMode).
     Listener heard_by = listener;

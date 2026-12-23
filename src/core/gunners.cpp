@@ -211,6 +211,7 @@ void fire_crew(World& w, std::size_t body, std::array<GunnerState, kGunners>& cr
         r.damage = cal.damage;
         r.born = static_cast<std::uint32_t>(w.tick);
         r.gunner = true;
+        r.gun = static_cast<std::uint8_t>(g);
         w.rounds.push_back(r);
         --gun.rounds;
         ++gun.fired;

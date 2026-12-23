@@ -36,15 +36,6 @@ template <typename E> [[nodiscard]] E cycled(E v, int count, int dir) noexcept {
     return choices[static_cast<std::size_t>(((at + dir) % n + n) % n)];
 }
 
-// The ticks a page shows: all three nations on the lobby's, the other side's on a German pilot's,
-// none to change on an Allied one's (its GERMANY is fixed).
-[[nodiscard]] std::uint8_t tick_mask(const RulesContext& ctx) noexcept {
-    if (ctx.multiplayer) {
-        return kEnemyUS | kEnemyGermany | kEnemyUK;
-    }
-    return ctx.allied_pilot ? 0 : static_cast<std::uint8_t>(kEnemyUS | kEnemyUK);
-}
-
 [[nodiscard]] std::uint8_t tick_bit(RuleId id) noexcept {
     switch (id) {
     case RuleId::EnemyUS:
@@ -53,6 +44,8 @@ template <typename E> [[nodiscard]] E cycled(E v, int count, int dir) noexcept {
         return kEnemyGermany;
     case RuleId::EnemyUK:
         return kEnemyUK;
+    case RuleId::EnemyJapan:
+        return kEnemyJapan;
     default:
         return 0;
     }
@@ -118,7 +111,7 @@ RulesDo press(RulesPage& p, const RulesContext& ctx, GameRules& r, int dir, int 
         relight(p, ctx, r, RuleId::Reset, area);
         return r == was ? RulesDo::None : RulesDo::Changed;
     }
-    if (ctx.read_only || l.fixed) {
+    if (ctx.read_only) {
         return RulesDo::None;
     }
     const RuleId id = l.id;
@@ -200,13 +193,16 @@ bool rules_step(const RulesContext& ctx, GameRules& r, RuleId id, int dir) {
     switch (id) {
     case RuleId::EnemyUS:
     case RuleId::EnemyGermany:
-    case RuleId::EnemyUK: {
-        const std::uint8_t mask = tick_mask(ctx);
+    case RuleId::EnemyUK:
+    case RuleId::EnemyJapan: {
+        const std::uint8_t mask = page_nations(ctx);
         const std::uint8_t bit = tick_bit(id);
         if ((mask & bit) == 0) {
-            return false; // fixed, or not on this page
+            return false; // not on this page
         }
-        const auto toggled = static_cast<std::uint8_t>(r.enemy_nations ^ bit);
+        // What the page shows ticked, and the other side's ticks kept as they are.
+        const auto shown = static_cast<std::uint8_t>(r.enemy_nations | page_ticks(ctx, r));
+        const auto toggled = static_cast<std::uint8_t>(shown ^ bit);
         if ((toggled & mask) == 0) {
             return false; // the last one ticked stays (owner)
         }
@@ -399,8 +395,8 @@ std::string rules_to_text(const GameRules& r, std::string_view prefix) {
         out.append(prefix).append(key).append(" = ").append(value).push_back('\n');
     };
     std::string nations;
-    for (const auto& [bit, word] :
-         {std::pair{kEnemyUS, "us"}, std::pair{kEnemyGermany, "de"}, std::pair{kEnemyUK, "uk"}}) {
+    for (const auto& [bit, word] : {std::pair{kEnemyUS, "us"}, std::pair{kEnemyGermany, "de"},
+                                    std::pair{kEnemyUK, "uk"}, std::pair{kEnemyJapan, "jp"}}) {
         if ((r.enemy_nations & bit) != 0) {
             nations += (nations.empty() ? "" : " ") + std::string(word);
         }
@@ -443,6 +439,8 @@ bool rule_from_text(std::string_view key, std::string_view value, GameRules& r) 
                 bits |= kEnemyGermany;
             } else if (word == "uk") {
                 bits |= kEnemyUK;
+            } else if (word == "jp") {
+                bits |= kEnemyJapan;
             } else {
                 return false;
             }

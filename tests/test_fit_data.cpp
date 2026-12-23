@@ -285,3 +285,116 @@ TEST_CASE("The redone pre-war fighters' gun fits keep the cowl pair where the fa
         CHECK(pairs >= 2); // every one of them has a gun fit that keeps the pair
     }
 }
+
+TEST_CASE("Japan's twelve have their researched ladders (design/japan.md), step 0 as built") {
+    struct Row {
+        PlaneId plane;
+        int engine, guns, fuel, bombs, flaps;
+        bool factory_kit;
+    };
+    const Rules r;
+    for (const Row& row :
+         {Row{PlaneId::A2N3, 2, 2, 2, 2, 2, false}, Row{PlaneId::Ki10, 2, 2, 2, 2, 2, false},
+          Row{PlaneId::A5M4, 2, 3, 3, 3, 0, false}, Row{PlaneId::Ki27b, 2, 2, 2, 2, 0, false},
+          Row{PlaneId::A6M2, 2, 2, 2, 3, 0, false}, Row{PlaneId::Ki43, 3, 3, 2, 3, 0, false},
+          Row{PlaneId::Ki45, 3, 2, 2, 3, 0, false}, Row{PlaneId::Ki44, 3, 2, 2, 3, 0, true},
+          Row{PlaneId::Ki61, 2, 2, 3, 3, 0, false}, Row{PlaneId::A6M5, 2, 4, 2, 3, 0, false},
+          Row{PlaneId::Ki84, 2, 2, 2, 2, 0, false}, Row{PlaneId::N1K2, 3, 2, 2, 3, 0, false}}) {
+        const PlaneType& t = plane_type(row.plane);
+        CAPTURE(std::string(t.id));
+        CHECK(researched_steps(row.plane, FitPart::Engine) == row.engine);
+        CHECK(researched_steps(row.plane, FitPart::Guns) == row.guns);
+        CHECK(researched_steps(row.plane, FitPart::Fuel) == row.fuel);
+        CHECK(researched_steps(row.plane, FitPart::Bombs) == row.bombs);
+        CHECK(researched_steps(row.plane, FitPart::Flaps) == row.flaps);
+        CHECK(takes_flaps(row.plane) == (row.flaps > 0));
+        CHECK(factory_flaps(row.plane) == (row.flaps == 0));
+        // The owner's rule: only the fighters of 1942 come with their kit fitted.
+        CHECK(factory_armour(row.plane) == row.factory_kit);
+        // The factory loadout leaves the plane as it is.
+        const PlaneType same = fitted_type(row.plane, Outfit{});
+        CHECK(same.top_mph == t.top_mph);
+        CHECK(same.climb_fpm == t.climb_fpm);
+        CHECK(same.endurance_h == t.endurance_h);
+        CHECK(same.guns == t.guns);
+        const LadderStep& bombs = *find_step(row.plane, FitPart::Bombs, 0);
+        CHECK(static_cast<float>(bombs.bombs) * bombs.bomb_lb ==
+              doctest::Approx(carried(t)).epsilon(0.005));
+        // Every engine betters the plane as built, and every tank and bomb load the one before.
+        for (int s = 1; s < row.engine; ++s) {
+            const PlaneType e = fitted_type(row.plane, outfit_with(FitPart::Engine, s));
+            CHECK(e.top_mph > t.top_mph);
+            CHECK(e.climb_fpm >= t.climb_fpm);
+        }
+        for (int s = 1; s < row.fuel; ++s) {
+            CHECK(fitted_type(row.plane, outfit_with(FitPart::Fuel, s)).endurance_h >
+                  fitted_type(row.plane, outfit_with(FitPart::Fuel, s - 1)).endurance_h);
+        }
+        for (int s = 1; s < row.bombs; ++s) {
+            CHECK(carried(fitted_type(row.plane, outfit_with(FitPart::Bombs, s))) >
+                  carried(fitted_type(row.plane, outfit_with(FitPart::Bombs, s - 1))));
+        }
+        // Every step can be read: a name and a note, and the boxes' own.
+        for (const FitPart part : kResearched) {
+            for (int s = 1; s < researched_steps(row.plane, part); ++s) {
+                CHECK_FALSE(fit_name(row.plane, part, s).empty());
+                CHECK_FALSE(fit_note(row.plane, part, s).empty());
+            }
+        }
+        CHECK(fit_name(row.plane, FitPart::Ammo, 0) != "NONE");
+        CHECK_FALSE(fit_note(row.plane, FitPart::Ammo, 0).empty());
+        // Each zone can be plated or bared, and sealing halves a leak.
+        CHECK(armour_steps(row.plane, FitPart::Tanks) == 2);
+        const auto leak = [&](int step) {
+            return fit_plane(row.plane, outfit_with(FitPart::Tanks, step), r.flight, r.damage,
+                             r.scale, r.upgrade)
+                .damage.leak_tank_s;
+        };
+        const int none = armour_none_step(row.plane, FitPart::Tanks);
+        CHECK(leak(1 - none) == doctest::Approx(leak(none) * 2.0f));
+    }
+    // The N1K2-J's six guns fit in the four entries: each wing's cannon pair up.
+    const PlaneType george = fitted_type(PlaneId::N1K2, outfit_with(FitPart::Guns, 1));
+    CHECK(george.gun_count == 4);
+    CHECK(george.guns[0].barrels == 2);
+    CHECK(george.guns[0].calibre == Calibre::Cannon20);
+    CHECK(george.guns[2].calibre == Calibre::Heavy);
+    // The Ki-45's gunner stays when its nose guns change.
+    CHECK(fitted_type(PlaneId::Ki45, outfit_with(FitPart::Guns, 1)).guns[3].mount == Mount::Dorsal);
+    // The kits of 1943-45 weigh nothing: they're in the planes' figures.
+    CHECK(armour_step(PlaneId::Ki84, FitPart::ArmourPilot, 1)->weight_lb == 0.0f);
+    CHECK(fit_name(PlaneId::N1K2, FitPart::ArmourPilot, 1) == "ARMOURED SCREEN");
+}
+
+TEST_CASE("Every fit's guns name their real gun, and a fitted plane keeps it (#408)") {
+    // The researched fits' gun ids (design/fit_figures.md), each of its own calibre.
+    for (const LadderStep& f : all_fits()) {
+        for (const FitGun& g : fit_guns(f)) {
+            CAPTURE(std::string(plane_type(f.plane).id));
+            CAPTURE(f.step);
+            CAPTURE(std::string(gun_type_id(g.type)));
+            const bool rifle = g.type == GunType::Browning303 || g.type == GunType::Vickers303 ||
+                               g.type == GunType::Lewis303 || g.type == GunType::VickersK ||
+                               g.type == GunType::Browning30 || g.type == GunType::Mg17 ||
+                               g.type == GunType::Mg15 || g.type == GunType::Mg81 ||
+                               g.type == GunType::Type89;
+            CHECK(rifle == (g.calibre == Calibre::Rifle));
+        }
+    }
+    // A fitted plane's guns carry the fit's: the Bf 110C's BK 3.7 (GUNS 4) after its MG 17s.
+    const PlaneType bk = fitted_type(PlaneId::Bf110C, outfit_with(FitPart::Guns, 4));
+    CHECK(bk.guns[0].type == GunType::Mg17);
+    CHECK(bk.guns[2].type == GunType::Bk37);
+    CHECK(bk.guns[3].type == GunType::Mg15); // the rear gunner's, kept as the plane has it
+    // And whether they fire through the propeller: the Fw 190A-8's cowl and root guns do, its
+    // outer cannons don't (GUNS 1).
+    const PlaneType a8 = fitted_type(PlaneId::Fw190A8, outfit_with(FitPart::Guns, 1));
+    CHECK(a8.guns[0].type == GunType::Mg131);
+    CHECK(a8.guns[0].synced);
+    CHECK(a8.guns[1].synced);
+    CHECK_FALSE(a8.guns[2].synced);
+    // The Fury's Yugoslav wing guns sound as Browning .303s (Q13e).
+    const PlaneType fury = fitted_type(PlaneId::Fury1, outfit_with(FitPart::Guns, 1));
+    CHECK(fury.guns[0].type == GunType::Vickers303);
+    CHECK(fury.guns[2].type == GunType::Browning303);
+}

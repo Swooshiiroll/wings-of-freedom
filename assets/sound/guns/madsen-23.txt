@@ -1,0 +1,13 @@
+gun 1
+# The Madsen 23 mm (#408; design/sound_guns.md, The guns in the game): the P-36A's two under the
+# wings at GUNS 4, 400 rounds a minute (est., the 20 mm Madsen's). A steady, chunky chug.
+name MADSEN 23 MM
+calibre cannon23
+# 175 g at 730 m/s ([cal 17], weak): 46.6 kJ.
+energy 46.6
+# Recoil (the 20 mm Madsen's, [cal 16]; nc for the 23 mm).
+action recoil
+# The 20 mm Madsen's 55 kg ([cal 16]; the 23 mm's own not found, nc).
+weight 55
+# 1.3 x its shell's momentum (175 g x 730 m/s).
+impulse 166

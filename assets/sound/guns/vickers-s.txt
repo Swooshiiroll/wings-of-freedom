@@ -1,0 +1,13 @@
+gun 1
+# The Vickers S 40 mm (#408; design/sound_guns.md, The guns in the game): the Hurricane IIc's two
+# pods at GUNS 2, 100 rounds a minute, 15 rounds a gun. A tank-buster's slow, heavy bang.
+name VICKERS S 40 MM
+calibre cannon40
+# The 3 lb (1.361 kg) shot at 1,870 ft/s (570 m/s) (S15): 221.1 kJ.
+energy 221.1
+# Long recoil (nc: its Coventry Ordnance Works forebear's, S15), its magazine stepping in.
+action recoil
+# 150 kg (S15).
+weight 150
+# 1.3 x its shot's momentum (1.361 kg x 570 m/s).
+impulse 1010

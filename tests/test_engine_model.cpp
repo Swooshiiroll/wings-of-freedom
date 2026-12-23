@@ -88,6 +88,11 @@ constexpr Family kFamilies[] = {
     {"bmw801", {2700, 3, 5430, 3300}, 550, PlaneId::Fw190A8, 0},
     {"double-wasp", {2700, 3, 5000, 3988}, 500, PlaneId::F6F3, 0},
     {"double-wasp-turbo", {2700, 4, 5000, 3708}, 500, PlaneId::P47D, 0},
+    {"kotobuki", {2600, 2, 6875, 2900}, 500, PlaneId::Ki27b, 0},
+    {"sakae", {2550, 3, 6875, 2900}, 500, PlaneId::A6M2, 0},
+    {"sakae-stacks", {2750, 3, 5833, 3050}, 500, PlaneId::A6M5, 0},
+    {"ha109", {2650, 3, 6875, 3000}, 500, PlaneId::Ki44, 0},
+    {"homare", {2900, 4, 5000, 3050}, 500, PlaneId::Ki84, 0},
 };
 
 // The sheet's renders (design/sound_engine_model.md, The sheet's renders): six seconds after a
@@ -1010,6 +1015,7 @@ TEST_CASE("The model gives the same samples on every compiler (golden hashes)") 
     //   in their last bits (the cut near 20 kHz and the two filters' rounding, under -90 dBFS).
     //   The sheet's peaks and RMS are as they were to 0.1 dB. The test spec's (its own `highcut
     //   6000`) didn't move.
+    // - Japan's families (2026-12-22): five new specs, their fifteen hashes added; no other moved.
     // The test spec with every line, through a chop at half a second.
     {
         const EngineBuild b = build_engine(spec_of(kEvery), kSpitfireIX);
@@ -1020,13 +1026,19 @@ TEST_CASE("The model gives the same samples on every compiler (golden hashes)") 
     }
     // The shipped families at idle, half throttle and full (the sheet's conditions), a second each.
     const std::uint64_t hashes[][3] = {
-        {8422765125893182382ull, 8301176635588382109ull, 16062222870649249249ull},  // merlin
-        {18371262136550998329ull, 4313190573225137335ull, 15986779436085476267ull}, // 2stage
-        {16805139228734787379ull, 9953142637113429553ull, 1902923564899473085ull},  // db60x
-        {5329665171598986678ull, 13821176322641921073ull, 1559854360893834137ull},  // bmw801
-        {9003078821394796781ull, 9407238188681815845ull, 13091165963175272618ull},  // double-wasp
-        {2770697808253965929ull, 7951974641320833602ull, 2510504114394016211ull},   // its turbo
+        {8422765125893182382ull, 8301176635588382109ull, 16062222870649249249ull},   // merlin
+        {18371262136550998329ull, 4313190573225137335ull, 15986779436085476267ull},  // 2stage
+        {16805139228734787379ull, 9953142637113429553ull, 1902923564899473085ull},   // db60x
+        {5329665171598986678ull, 13821176322641921073ull, 1559854360893834137ull},   // bmw801
+        {9003078821394796781ull, 9407238188681815845ull, 13091165963175272618ull},   // double-wasp
+        {2770697808253965929ull, 7951974641320833602ull, 2510504114394016211ull},    // its turbo
+        {12283144519466119859ull, 14437224487837367688ull, 15544510165744274169ull}, // kotobuki
+        {893361367010746011ull, 6553598653832238503ull, 14495114348875670880ull},    // sakae
+        {13059785707622051623ull, 7368491289501733545ull, 10716280072591148095ull},  // sakae-stacks
+        {12095654548490870185ull, 15173112392664117411ull, 12027009416718803312ull}, // ha109
+        {7956132624939618121ull, 1670257762551308549ull, 252534022130148364ull},     // homare
     };
+    REQUIRE(std::size(hashes) == std::size(kFamilies));
     for (std::size_t f = 0; f < std::size(kFamilies); ++f) {
         const Family& family = kFamilies[f];
         const EngineBuild b = build_engine(shipped_spec(family.id), family.row);

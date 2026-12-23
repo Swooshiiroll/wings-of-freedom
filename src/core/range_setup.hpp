@@ -13,7 +13,7 @@ struct RangeSetup {
     // What each plane is fitted with on the range, by PlaneId: anything, free (#267).
     std::array<Outfit, kPlaneTypes> fits{};
     int fighters = 0;       // enemy fighters at once, 0..kRangeMaxFighters
-    int enemy_nation = -1;  // the Nation you fight (a German plane may pick), or -1: mixed
+    int enemy_nation = -1;  // the Nation you fight (of the other side's), or -1: mixed
     int fighter_plane = -1; // the PlaneId their fighters are, or -1: mixed
     int style = -1;         // their Style, or -1: mixed
     int skill = 0;          // rookie, regular, veteran, ace

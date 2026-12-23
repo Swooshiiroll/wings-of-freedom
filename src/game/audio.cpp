@@ -1,6 +1,7 @@
 #include "game/audio.hpp"
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -18,12 +19,20 @@ constexpr int kFrameBytes = 4;     // a frame: left and right, 16 bits each
 constexpr int kBlockFrames = 1024; // the callback mixes this many at a time
 constexpr std::size_t kCommands = 2048;
 constexpr std::size_t kReturns = 16;
+constexpr std::size_t kNotices = 64;
 constexpr std::size_t kRetiring = 8; // banks waiting for their last voice; also the most banks out
 
 // A handle's next generation, never 0 (no voice).
 constexpr std::uint16_t next_gen(std::uint16_t gen) noexcept {
     return gen == 0xffff ? std::uint16_t{1} : static_cast<std::uint16_t>(gen + 1);
 }
+
+// A voice the audio thread ended unasked (#408, design/sound_guns.md, The voice limit): its handle
+// and generation, sent back to the main thread.
+struct Ended {
+    std::uint16_t handle = 0;
+    std::uint16_t gen = 0;
+};
 
 } // namespace
 
@@ -65,6 +74,7 @@ void SoundLibrary::read(SoundEntry& e, bool again) {
 namespace {
 
 constexpr std::string_view kEngineSpecs = "sound/engines";
+constexpr std::string_view kGunSpecs = "sound/guns";
 
 std::optional<std::string> read_text(const std::string& path) {
     std::size_t size = 0;
@@ -139,6 +149,103 @@ void SoundLibrary::read_engines(bool again) {
     specs_stamp_ = engines_stamp();
 }
 
+std::array<GunSpecEntry, kGunTypes> read_gun_specs(const std::string& base, bool log) {
+    const GunSpecSource source = [&base](std::string_view id) {
+        return read_text(asset_file(base, kGunSpecs, std::string(id) + ".txt"));
+    };
+    std::array<GunSpecEntry, kGunTypes> specs{};
+    // A file and what came of it: false if there's none to read.
+    const auto read_one = [&](GunSpecEntry& e, std::string_view id) {
+        const std::string path = asset_file(base, kGunSpecs, std::string(id) + ".txt");
+        const std::optional<std::string> text = read_text(path);
+        if (!text) {
+            return false;
+        }
+        e.path = path;
+        e.custom = path.starts_with(base + "custom/");
+        e.read = true;
+        e.parse = parse_gun_spec(*text, source);
+        if (!e.parse.ok() && log) {
+            SDL_Log("gun spec %s: %zu mistake(s):", std::string(id).c_str(), e.parse.errors.size());
+            for (const RecipeError& err : e.parse.errors) {
+                SDL_Log("  %s:%d: %s", path.c_str(), err.line, err.message.c_str());
+            }
+        }
+        return true;
+    };
+    for (int t = 0; t < kGunTypes; ++t) {
+        const auto type = static_cast<GunType>(t);
+        GunSpecEntry& e = specs[static_cast<std::size_t>(t)];
+        if (read_one(e, gun_type_id(type)) && e.ok()) {
+            continue;
+        }
+        // Its calibre's generic spec, so a gun always sounds (a test fails a type with none).
+        const char* generic = calibre_word(gun_type_calibre(type));
+        GunSpecEntry g;
+        if (read_one(g, generic) && g.ok()) {
+            g.generic = true;
+            if (log) {
+                SDL_Log("gun spec %s: %s; it plays %s's", gun_type_id(type),
+                        e.read ? "with mistakes" : "none", generic);
+            }
+            e = std::move(g);
+        } else if (log) {
+            SDL_Log("gun spec %s: none to play (nor %s's): its guns are silent", gun_type_id(type),
+                    generic);
+        }
+    }
+    return specs;
+}
+
+std::string SoundLibrary::guns_stamp() const {
+    std::string stamp;
+    for (const std::string& name : asset_names(base_, kGunSpecs, ".txt")) {
+        const std::string path = asset_file(base_, kGunSpecs, name + ".txt");
+        stamp += path + "@" + std::to_string(modified_at(path)) + "\n";
+    }
+    return stamp;
+}
+
+void SoundLibrary::read_guns(bool again) {
+    guns_ = read_gun_specs(base_, true);
+    const auto good =
+        std::count_if(guns_.begin(), guns_.end(), [](const GunSpecEntry& e) { return e.ok(); });
+    SDL_Log("gun specs%s: %d of %d gun types", again ? " read again" : "", static_cast<int>(good),
+            kGunTypes);
+    guns_stamp_ = guns_stamp();
+    build_guns();
+}
+
+void SoundLibrary::build_guns() {
+    std::array<const GunSoundSpec*, kGunTypes> specs{};
+    for (std::size_t t = 0; t < guns_.size(); ++t) {
+        specs[t] = guns_[t].ok() ? &guns_[t].parse.spec : nullptr;
+    }
+    const Uint64 from = SDL_GetTicksNS();
+    auto set =
+        std::make_shared<GunTableSet>(build_gun_table_set(specs, gun_table_keys(), gun_params_));
+    std::size_t samples = 0;
+    for (const GunTables& t : set->tables) {
+        samples += t.samples.size();
+    }
+    SDL_Log("gun tables: %zu gun types and rates, %.1f MB, built in %.0f ms", set->keys.size(),
+            static_cast<double>(samples) * 2.0 / 1e6,
+            static_cast<double>(SDL_GetTicksNS() - from) / 1e6);
+    gun_tables_ = std::move(set);
+}
+
+void SoundLibrary::set_gun_params(const GunSoundParams& p) {
+    if (p.lead == gun_params_.lead && p.level_spread == gun_params_.level_spread) {
+        return;
+    }
+    gun_params_.lead = p.lead;
+    gun_params_.level_spread = p.level_spread;
+    if (gun_tables_ != nullptr) {
+        build_guns();
+        ++version_;
+    }
+}
+
 void SoundLibrary::load() {
     sounds_.clear();
     for (const std::string& name : asset_names(base_, "sound", ".txt")) {
@@ -148,6 +255,7 @@ void SoundLibrary::load() {
         sounds_.push_back(std::move(e));
     }
     read_engines(false);
+    read_guns(false);
     music_ = asset_names(base_, "music", ".txt");
     const auto bad =
         std::count_if(sounds_.begin(), sounds_.end(), [](const SoundEntry& e) { return !e.ok(); });
@@ -202,6 +310,11 @@ bool SoundLibrary::watch() {
         read_engines(true);
         changed = true;
     }
+    // The gun specs the same way (#408), their tables built again.
+    if (guns_stamp() != guns_stamp_) {
+        read_guns(true);
+        changed = true;
+    }
     std::vector<std::string> tunes = asset_names(base_, "music", ".txt");
     if (tunes != music_) {
         music_ = std::move(tunes);
@@ -238,6 +351,9 @@ struct Audio::Bank {
     // starts; `engine_ok` where its spec is good.
     std::array<EngineBuild, kEngineFamilies> engines{};
     std::array<bool, kEngineFamilies> engine_ok{};
+    // Every gun's shot tables (#408): the library's, shared with the banks after it until a spec
+    // changes; a gun voice holds its bank (PlayOptions::owner) while it plays.
+    std::shared_ptr<const GunTableSet> guns;
 };
 
 // The audio thread's side. Everything is set aside up front; nothing here allocates.
@@ -246,54 +362,105 @@ struct Audio::Engine {
 
     void run(const Command& c) noexcept;
     void retire() noexcept;
+    // After a start: the voice it got (not valid: refused), and the one ended for it, told back.
+    void started(const Command& c, VoiceId id) noexcept;
+    void notify(std::uint16_t handle) noexcept;
 
     Mixer mixer;
     SpscRing<Command, kCommands> commands;    // main -> audio
     SpscRing<const Bank*, kReturns> returned; // audio -> main: banks done with
+    SpscRing<Ended, kNotices> notices;        // audio -> main: voices ended unasked
     const Bank* bank = nullptr;
     std::array<const Bank*, kRetiring> retiring{};
     std::array<VoiceId, kHandles> voices{};
+    std::array<std::uint16_t, kHandles> gens{}; // each handle's as started
     std::array<std::int16_t, 2 * kBlockFrames> block{};
 };
+
+void Audio::Engine::notify(std::uint16_t handle) noexcept {
+    // A full ring loses the notice: its holder hears no more of that voice either way.
+    (void)notices.push(Ended{handle, gens[handle]});
+}
+
+void Audio::Engine::started(const Command& c, VoiceId id) noexcept {
+    const VoiceId dropped = mixer.take_dropped();
+    if (dropped.valid()) {
+        for (std::size_t h = 0; h < voices.size(); ++h) {
+            if (voices[h] == dropped) {
+                voices[h] = VoiceId{};
+                notify(static_cast<std::uint16_t>(h));
+            }
+        }
+    }
+    if (c.kind == Command::Kind::Play) {
+        return;
+    }
+    voices[c.handle] = id;
+    gens[c.handle] = c.gen;
+    if (!id.valid()) {
+        notify(c.handle); // refused
+    }
+}
 
 void Audio::Engine::run(const Command& c) noexcept {
     switch (c.kind) {
     case Command::Kind::Play:
     case Command::Kind::Start: {
         if (bank == nullptr || c.sound < 0 ||
-            static_cast<std::size_t>(c.sound) >= bank->sounds.size()) {
+            static_cast<std::size_t>(c.sound) >= bank->sounds.size() ||
+            !bank->sounds[static_cast<std::size_t>(c.sound)].ok) {
+            started(c, VoiceId{});
             break;
         }
         const Bank::Sound& s = bank->sounds[static_cast<std::size_t>(c.sound)];
-        if (!s.ok) {
-            break;
-        }
         PlayOptions how = c.how;
         how.owner = bank;
         how.kind = s.recipe.kind; // its type volume: the recipe's (#407)
         const VoiceId id = s.loop ? mixer.play_continuous(s.recipe, c.params, how)
                                   : mixer.play(s.samples.data(), static_cast<int>(s.samples.size()),
                                                c.params, how);
-        if (c.kind == Command::Kind::Start) {
-            voices[c.handle] = id;
-        }
+        started(c, id);
         break;
     }
     case Command::Kind::StartEngine: {
         const auto family = static_cast<std::size_t>(c.sound);
         if (bank == nullptr || c.sound < 0 || family >= bank->engines.size() ||
             !bank->engine_ok[family]) {
-            voices[c.handle] = VoiceId{};
+            started(c, VoiceId{});
             break;
         }
         // The build is copied into the voice: the bank isn't held.
         PlayOptions how = c.how;
         how.owner = nullptr;
         how.kind = SoundKind::Engines;
-        voices[c.handle] =
-            mixer.play_engine(bank->engines[family], c.row, c.engines, c.seeds, c.params, how);
+        started(c,
+                mixer.play_engine(bank->engines[family], c.row, c.engines, c.seeds, c.params, how));
         break;
     }
+    case Command::Kind::StartGuns: {
+        if (bank == nullptr || bank->guns == nullptr) {
+            started(c, VoiceId{});
+            break;
+        }
+        // Each slot on the bank's tables for its gun type and rate (the nearest it has).
+        const GunTableSet& set = *bank->guns;
+        std::array<GunSlotPlay, kMaxGunSlots> slots = c.gun_slots;
+        const int count = std::clamp(c.gun_count, 0, kMaxGunSlots);
+        for (int s = 0; s < count; ++s) {
+            const auto i = static_cast<std::size_t>(s);
+            const int at = find_gun_table(set.keys, c.gun_types[i], slots[i].rpm);
+            const GunTables* t = at >= 0 ? &set.tables[static_cast<std::size_t>(at)] : nullptr;
+            slots[i].tables = t != nullptr && !t->samples.empty() ? t : nullptr;
+        }
+        PlayOptions how = c.how;
+        how.owner = bank;
+        how.kind = SoundKind::Guns;
+        started(c, mixer.play_guns(slots, count, c.gun_seeds, c.gun, c.params, how));
+        break;
+    }
+    case Command::Kind::Fire:
+        mixer.fire(voices[c.handle], c.values);
+        break;
     case Command::Kind::Set:
         mixer.set(voices[c.handle], c.params);
         break;
@@ -454,6 +621,14 @@ void Audio::update(const SoundLibrary& library) {
             banks_.erase(it);
         }
     }
+    // Voices the audio thread ended unasked (#408): their holders see it (ended) until they stop
+    // them; a handle since given back and started again has another generation.
+    Ended gone;
+    while (engine_->notices.pop(gone)) {
+        if (gone.handle < kHandles && gens_[gone.handle] == gone.gen) {
+            ended_[gone.handle] = gone.gen;
+        }
+    }
     flush();
     // The library changed: a new bank, while there's room for the old ones to wait.
     if ((!have_published_ || library.version() != published_version_) &&
@@ -478,6 +653,7 @@ void Audio::update(const SoundLibrary& library) {
                 bank->engines[f] = build_engine(spec.parse.spec, EngineRow{});
             }
         }
+        bank->guns = library.gun_tables();
         Command c;
         c.kind = Command::Kind::Bank;
         c.bank = bank.get();
@@ -510,22 +686,84 @@ void Audio::play(int sound, const VoiceParams& params, const PlayOptions& how) {
     send(c);
 }
 
-Voice Audio::start(int sound, const VoiceParams& params, const PlayOptions& how) {
-    if (!live() || sound < 0 || free_.empty()) {
+Voice Audio::take_handle() {
+    if (!live() || free_.empty()) {
         return {};
     }
     const std::uint16_t slot = free_.back();
     free_.pop_back();
     std::uint16_t& gen = gens_[slot];
     gen = next_gen(gen);
+    return {slot, gen};
+}
+
+Voice Audio::start(int sound, const VoiceParams& params, const PlayOptions& how) {
+    if (!live() || sound < 0) {
+        return {};
+    }
+    const Voice v = take_handle();
+    if (!v.valid()) {
+        return {};
+    }
     Command c;
     c.kind = Command::Kind::Start;
-    c.handle = slot;
+    c.handle = v.slot;
+    c.gen = v.gen;
     c.sound = sound;
     c.params = params;
     c.how = how;
     send(c);
-    return {slot, gen};
+    return v;
+}
+
+bool Audio::has_guns() const noexcept {
+    return published_ != nullptr && published_->guns != nullptr;
+}
+
+Voice Audio::start_guns(const std::array<GunSlotPlay, kMaxGunSlots>& slots,
+                        const std::array<GunType, kMaxGunSlots>& types, int count,
+                        const std::array<std::uint32_t, kMaxGunSlots>& seeds,
+                        const GunSoundParams& gun, const VoiceParams& params,
+                        const PlayOptions& how) {
+    if (!live() || !has_guns()) {
+        return {};
+    }
+    const Voice v = take_handle();
+    if (!v.valid()) {
+        return {};
+    }
+    Command c;
+    c.kind = Command::Kind::StartGuns;
+    c.handle = v.slot;
+    c.gen = v.gen;
+    c.params = params;
+    c.how = how;
+    c.gun_slots = slots;
+    for (GunSlotPlay& s : c.gun_slots) {
+        s.tables = nullptr; // the audio thread's to find, in its bank
+    }
+    c.gun_types = types;
+    c.gun_count = count;
+    c.gun_seeds = seeds;
+    c.gun = gun;
+    send(c);
+    return v;
+}
+
+void Audio::fire_guns(Voice voice, const std::array<int, kMaxGunSlots>& rounds) {
+    if (!voice.valid() || voice.slot >= kHandles || gens_[voice.slot] != voice.gen) {
+        return;
+    }
+    Command c;
+    c.kind = Command::Kind::Fire;
+    c.handle = voice.slot;
+    c.values = rounds;
+    send(c);
+}
+
+bool Audio::ended(Voice voice) const noexcept {
+    return voice.valid() && voice.slot < kHandles && gens_[voice.slot] == voice.gen &&
+           ended_[voice.slot] == voice.gen;
 }
 
 bool Audio::has_engine(EngineFamily family) const noexcept {
@@ -536,16 +774,17 @@ bool Audio::has_engine(EngineFamily family) const noexcept {
 Voice Audio::start_engine(EngineFamily family, const EngineRow& row, int engines,
                           const std::array<std::uint32_t, 2>& seeds, const VoiceParams& params,
                           const PlayOptions& how) {
-    if (!live() || !has_engine(family) || free_.empty()) {
+    if (!live() || !has_engine(family)) {
         return {};
     }
-    const std::uint16_t slot = free_.back();
-    free_.pop_back();
-    std::uint16_t& gen = gens_[slot];
-    gen = next_gen(gen);
+    const Voice v = take_handle();
+    if (!v.valid()) {
+        return {};
+    }
     Command c;
     c.kind = Command::Kind::StartEngine;
-    c.handle = slot;
+    c.handle = v.slot;
+    c.gen = v.gen;
     c.sound = static_cast<std::int32_t>(family);
     c.params = params;
     c.how = how;
@@ -553,7 +792,7 @@ Voice Audio::start_engine(EngineFamily family, const EngineRow& row, int engines
     c.engines = engines;
     c.seeds = seeds;
     send(c);
-    return {slot, gen};
+    return v;
 }
 
 void Audio::set(Voice voice, const VoiceParams& params) {

@@ -27,6 +27,10 @@ inline constexpr int kHeightRules = 3;
 // forgiving and strict, which still read).
 [[nodiscard]] const char* height_rule_name(HeightRule r) noexcept;
 bool parse_height_rule(std::string_view text, HeightRule& out) noexcept;
+// The rule your own rounds are judged by, for your gauge and height bars to go by (#441): in a
+// multiplayer battle the host's Player Aiming Tolerance, else (and under User) `yours`, your own
+// Aiming Tolerance.
+[[nodiscard]] HeightRule your_height_rule(const World& w, HeightRule yours) noexcept;
 
 // What a round of each calibre does (design/planes.md, Guns by calibre). The cannons' damage keeps
 // the real calibres' proportions, and the machine guns' is the owner's balance tune (#429); speed
@@ -108,6 +112,9 @@ struct Round {
     // whether a gunner fired it (a client predicts its own guns, not its gunner's).
     std::uint32_t born = 0;
     bool gunner = false;
+    // The owner plane's gun slot it came from (0-3; 0 for flak), for its sound only: a near miss's
+    // and a hit's calibre, on a client too, where a round's damage isn't sent (#408, E2).
+    std::uint8_t gun = 0;
 
     friend constexpr bool operator==(const Round&, const Round&) = default;
 };
@@ -163,8 +170,8 @@ enum class EventKind : std::uint8_t {
     // Multiplayer (core/seats.hpp); `who` is a seat.
     SeatLanded,   // damage: what the landing banked; part: 1 for an SOS landing
     SeatTookOff,  // damage: the TakeOff kind
-    PlayerDown,   // by: what did it the most damage (a body, -2 flak, -1 nothing); damage: 1 for a
-                  // teamkill
+    PlayerDown,   // by: what sent it down, its last hit then (a body, -2 flak, -1 nothing, or not
+                  // sent down by damage, #423); damage: 1 for a teamkill
     SosAsked,     // who: the seat (a player or a bot) asking the others to confirm the SOS
     SosConfirmed, // who: a seat confirming it (a player holding SOS, or a bot's yes)
     SosLapsed,    // who: the seat that asked: not confirmed in time
@@ -181,6 +188,9 @@ struct Event {
     float z = 0.0f;
     float damage = 0.0f;
     std::int8_t part = -1; // a hit on a plane: the Part it landed on
+    // A round's hit on a plane: the shooter's gun slot it came from (its Round::gun), for the
+    // hit's sound (#408, E3); -1 for any other hit.
+    std::int8_t gun = -1;
 
     friend constexpr bool operator==(const Event&, const Event&) = default;
 };

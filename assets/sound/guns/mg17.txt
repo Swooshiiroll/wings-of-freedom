@@ -1,0 +1,14 @@
+gun 1
+# The MG 17 (#408; design/sound_guns.md, The guns in the game): the Luftwaffe's rifle-calibre gun,
+# a synchronised pair on the cowls of the Bf 109s and Fw 190A-3 at 1,000 rounds a minute, 1,200 in
+# the wing and nose. Like the Browning, drier; on the cowl right in front of you.
+name MG 17
+calibre rifle
+# 10.8 g at 775 m/s (S14): 3.24 kJ.
+energy 3.2
+# Recoil, a closed bolt (S3).
+action closed-bolt
+# G&W (S14): its ring at 2,220 Hz.
+weight 12.6
+# 1.3 x its bullet's momentum (10.8 g x 775 m/s).
+impulse 10.9

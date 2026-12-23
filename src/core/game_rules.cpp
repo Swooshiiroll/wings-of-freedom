@@ -177,18 +177,15 @@ std::string minutes(int s) {
     return std::to_string(s / 60) + (s % 60 != 0 ? ".5" : "") + " MIN";
 }
 
-bool ticked(const GameRules& r, std::uint8_t bit) noexcept {
-    return (r.enemy_nations & bit) != 0;
-}
-
 // The nations ticked, for the summary: one by its name, more by their tags.
 std::string nations_value(std::uint8_t nations) {
     const int count = ((nations & kEnemyUS) != 0) + ((nations & kEnemyGermany) != 0) +
-                      ((nations & kEnemyUK) != 0);
+                      ((nations & kEnemyUK) != 0) + ((nations & kEnemyJapan) != 0);
     if (count == 1) {
         return (nations & kEnemyUS) != 0        ? "UNITED STATES"
                : (nations & kEnemyGermany) != 0 ? "GERMANY"
-                                                : "UNITED KINGDOM";
+               : (nations & kEnemyUK) != 0      ? "UNITED KINGDOM"
+                                                : "JAPAN";
     }
     std::string out;
     const auto add = [&](std::uint8_t bit, const char* tag) {
@@ -199,6 +196,7 @@ std::string nations_value(std::uint8_t nations) {
     add(kEnemyUS, "US");
     add(kEnemyGermany, "DE");
     add(kEnemyUK, "UK");
+    add(kEnemyJapan, "JP");
     return out;
 }
 
@@ -254,6 +252,8 @@ std::uint8_t enemy_bit(Nation n) noexcept {
         return kEnemyGermany;
     case Nation::UK:
         return kEnemyUK;
+    case Nation::Japan:
+        return kEnemyJapan;
     default:
         return 0;
     }
@@ -263,8 +263,7 @@ bool rules_valid(const GameRules& r) noexcept {
     const auto one_of = [](int v, std::span<const int> choices) {
         return std::find(choices.begin(), choices.end(), v) != choices.end();
     };
-    return r.enemy_nations != 0 &&
-           (r.enemy_nations & ~(kEnemyUS | kEnemyGermany | kEnemyUK)) == 0 &&
+    return r.enemy_nations != 0 && (r.enemy_nations & ~kEnemyAll) == 0 &&
            one_of(r.delay_s, kDelayChoices) && one_of(r.runway_time_s, kRunwayTimeChoices) &&
            one_of(r.return_window_s, kReturnWindowChoices) &&
            one_of(r.cooldown_s, kCooldownChoices) && one_of(r.vote_s, kVoteChoices) &&
@@ -273,7 +272,7 @@ bool rules_valid(const GameRules& r) noexcept {
 
 std::vector<Nation> ticked_nations(const GameRules& r) {
     std::vector<Nation> out;
-    for (const Nation n : {Nation::US, Nation::Germany, Nation::UK}) {
+    for (const Nation n : kRosterNations) {
         if ((r.enemy_nations & enemy_bit(n)) != 0) {
             out.push_back(n);
         }
@@ -314,10 +313,24 @@ Penalty penalty_of(bool on) noexcept {
     return on ? Penalty::OneOne : Penalty::None;
 }
 
+std::uint8_t page_nations(const RulesContext& ctx) noexcept {
+    if (ctx.multiplayer) {
+        return kEnemyAll;
+    }
+    return static_cast<std::uint8_t>(ctx.allied_pilot ? kEnemyGermany | kEnemyJapan
+                                                      : kEnemyUS | kEnemyUK);
+}
+
+std::uint8_t page_ticks(const RulesContext& ctx, const GameRules& r) noexcept {
+    const std::uint8_t all = page_nations(ctx);
+    const auto on = static_cast<std::uint8_t>(r.enemy_nations & all);
+    return on != 0 ? on : all;
+}
+
 GameRules default_rules(const RulesContext& ctx) noexcept {
     GameRules r;
     if (!ctx.multiplayer) {
-        r.enemy_nations = kEnemyUS | kEnemyUK; // a German pilot's (an Allied one's is Germany)
+        r.enemy_nations = kEnemyAll; // a slot's pilots fight every nation of the other side
     }
     return r;
 }
@@ -350,14 +363,13 @@ std::vector<RuleLine> rules_lines(const RulesContext& ctx, const GameRules& r) {
         l.greyed = greyed;
         out.push_back(std::move(l));
     };
-    const auto tick = [&](RuleId id, const char* label, std::uint8_t bit, bool fixed = false) {
+    const auto tick = [&](RuleId id, const char* label, std::uint8_t bit) {
         RuleLine l;
         l.kind = RuleKind::Tick;
         l.id = id;
         l.label = label;
-        l.value = ticked(r, bit) || fixed ? "X" : "";
+        l.value = (page_ticks(ctx, r) & bit) != 0 ? "X" : "";
         l.sub = true;
-        l.fixed = fixed;
         out.push_back(std::move(l));
     };
 
@@ -373,9 +385,11 @@ std::vector<RuleLine> rules_lines(const RulesContext& ctx, const GameRules& r) {
         tick(RuleId::EnemyUS, "UNITED STATES", kEnemyUS);
         tick(RuleId::EnemyGermany, "GERMANY", kEnemyGermany);
         tick(RuleId::EnemyUK, "UNITED KINGDOM", kEnemyUK);
+        tick(RuleId::EnemyJapan, "JAPAN", kEnemyJapan);
     } else if (ctx.allied_pilot) {
-        tick(RuleId::EnemyGermany, "GERMANY", kEnemyGermany, true); // fixed (owner)
-    } else { // a German pilot: only the other side's nations
+        tick(RuleId::EnemyGermany, "GERMANY", kEnemyGermany);
+        tick(RuleId::EnemyJapan, "JAPAN", kEnemyJapan);
+    } else { // an Axis pilot: only the other side's nations
         tick(RuleId::EnemyUS, "UNITED STATES", kEnemyUS);
         tick(RuleId::EnemyUK, "UNITED KINGDOM", kEnemyUK);
     }
@@ -462,14 +476,10 @@ std::string rule_hint(const RulesContext& ctx, RuleId id, const GameRules& r) {
     case RuleId::EnemyUS:
     case RuleId::EnemyGermany:
     case RuleId::EnemyUK:
+    case RuleId::EnemyJapan:
         if (mp) {
             return "Each enemy fighter and flak gun picks one of the nations ticked. One always "
                    "stays ticked.";
-        }
-        if (ctx.allied_pilot) {
-            return ctx.read_only
-                       ? "An Allied pilot always fights Germany."
-                       : "An Allied pilot always fights Germany. A German pilot can choose here.";
         }
         return "Each run fights one of the nations ticked, picked at random. One always stays "
                "ticked.";
@@ -517,7 +527,8 @@ std::string rule_hint(const RulesContext& ctx, RuleId id, const GameRules& r) {
             return "+1:-1: the victim keeps their points, and takes up to the points they would "
                    "have lost from the guilty party.";
         case Penalty::None:
-            return "None: no points lost.";
+            return "None: the victim keeps their points and multiplier, and the guilty party "
+                   "loses none.";
         }
         return "";
     case RuleId::EnemyAim:
