@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,6 +16,8 @@
 #include "core/engine_spec.hpp"
 #include "core/gun_listen.hpp"
 #include "core/gun_spec.hpp"
+#include "core/hit_model.hpp"
+#include "core/hit_voice.hpp"
 #include "core/mixer.hpp"
 #include "core/sound_recipe.hpp"
 #include "core/sound_space.hpp"
@@ -116,8 +119,13 @@ class SoundLibrary {
     [[nodiscard]] const std::shared_ptr<const GunTableSet>& gun_tables() const noexcept {
         return gun_tables_;
     }
-    // The tables' lead and level spread (the tuning's, core/gun_listen.hpp gun_params_of): a
-    // change builds them again, and the version goes up.
+    // Every hit's samples (#408 build plan D, core/hit_model.hpp), built beside them; null before
+    // load.
+    [[nodiscard]] const std::shared_ptr<const HitTables>& hit_tables() const noexcept {
+        return hit_tables_;
+    }
+    // The tables' lead and level spread (the tuning's, core/gun_listen.hpp gun_params_of; the hits
+    // have the spread too): a change builds them again, and the version goes up.
     void set_gun_params(const GunSoundParams& p);
     [[nodiscard]] const std::vector<std::string>& music() const noexcept { return music_; }
     // A sound's place in sounds(), or -1.
@@ -133,6 +141,7 @@ class SoundLibrary {
     void read_engines(bool again);
     void read_guns(bool again);
     void build_guns();
+    void build_hits();
     // The engine specs' files as they stand: each one's path and time, so a change is seen.
     [[nodiscard]] std::string engines_stamp() const;
     [[nodiscard]] std::string guns_stamp() const;
@@ -144,6 +153,7 @@ class SoundLibrary {
     std::array<GunSpecEntry, kGunTypes> guns_{};
     std::string guns_stamp_;
     std::shared_ptr<const GunTableSet> gun_tables_;
+    std::shared_ptr<const HitTables> hit_tables_;
     GunSoundParams gun_params_;
     std::vector<std::string> music_;
     std::uint64_t version_ = 0;
@@ -235,6 +245,15 @@ class Audio {
                                    const PlayOptions& how = {});
     // A gun voice's new rounds, each slot's (core/gun_voice.hpp: the budget).
     void fire_guns(Voice voice, const std::array<int, kMaxGunSlots>& rounds);
+    // Whether the latest bank has the hits (#408 build plan D).
+    [[nodiscard]] bool has_hits() const noexcept;
+    // Starts a struck plane's hit stream (core/mixer.hpp play_hits) on the latest bank's hits, over
+    // `under`, two-sided if `wide`, its limiter the guns' numbers `gun`, at the Guns type volume.
+    // No voice (not valid) as start's, or if the bank has no hits.
+    [[nodiscard]] Voice start_hits(HitBody under, bool wide, const GunSoundParams& gun,
+                                   const VoiceParams& params, const PlayOptions& how = {});
+    // Hits for a stream, each landing when it says (core/hit_voice.hpp, HitShot).
+    void hit(Voice voice, std::span<const HitShot> shots);
     void set(Voice voice, const VoiceParams& params);
     // Whether the audio thread has said the voice is gone though it wasn't stopped (#408, The voice
     // limit: its notices): refused as it started (every voice louder, or no gun voice free), or

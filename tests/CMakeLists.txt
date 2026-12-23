@@ -87,6 +87,10 @@ add_executable(wof_tests
   test_gun_model.cpp
   test_gun_voice.cpp
   test_gun_listen.cpp
+  test_hit_model.cpp
+  test_hit_voice.cpp
+  test_hit_sound.cpp
+  test_hit_listen.cpp
   test_version.cpp
   test_fitting.cpp
   test_flak.cpp

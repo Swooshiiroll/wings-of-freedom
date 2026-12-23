@@ -123,7 +123,8 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   on voices, the intensity distances and hold time) are (start) values in the tuning file.
   - **Where:** `SoundParams` with `sound.*` keys, and `MusicParams` with `music.*` keys.
   - **Changing one:** bumps `kTuningFormat`.
-  - **The sound keys (#210, format 54; #407, formats 55, 56, 57 and 58; #408, formats 60, 61 and 63):**
+  - **The sound keys (#210, format 54; #407, formats 55, 56, 57 and 58; #408, formats 60, 61, 63 and
+    64):**
 
     | Key | Start | What |
     |---|---|---|
@@ -160,13 +161,17 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.gun_release_ms` | 40 | ... and back up over this (est.; 1 to 2000 ms) |
     | `sound.other_guns` | 1 | Other planes' guns, as a share of your own guns' loudness in the Sound Mode, before the distance and your canopy (format 65, #408; 0 to 2; Guns in flight) |
     | `sound.gun_voices` | 8 | Other planes' guns heard at once, the nearest firing planes, with your own on top (format 65; 0 to 16) |
-    | `sound.gun_far_hz` | 1500 | The air's low-pass on guns at `sound.range_u`, opening evenly by octaves to none at `sound.falloff_u`: a far gun is a thud (format 65; 100 to 20000 Hz) |
+    | `sound.gun_far_hz` | 1500 | The air's low-pass on guns and hits at `sound.range_u`, opening evenly by octaves to none at `sound.falloff_u`: a far gun is a thud (format 65; 100 to 20000 Hz) |
+    | `sound.hits_on_you` | 1.4 | Hits on your own plane, as a share of your guns' loudness in the Sound Mode (+3 dB; format 66, #408, as the next three: Hits in flight; 0 to 2) |
+    | `sound.your_hits` | 1 | Your hits on other planes, the same share however far away (3 dB under hits on you; 0 to 2) |
+    | `sound.other_hits` | 0.7 | Others' hits on others, the same share, then by distance and through your canopy (0 to 2) |
+    | `sound.hit_voices` | 6 | Planes others are hitting heard at once, the nearest, with the hits on you and yours on others on top (0 to 16) |
 
     The voice caps are read when the audio device opens: a change to them is heard after a
     restart. A change to `own_gunner` or a `gun_` key is heard once your guns' voice starts afresh,
-    2.5 s after their last shots (`gun_level_spread` builds the guns' tables again first; the
-    `gun_` keys of the voice itself are read by every plane's as it starts). The others apply at
-    once, format 65's among them.
+    2.5 s after their last shots (`gun_level_spread` builds the guns' and the hits' tables again
+    first; the `gun_` keys of the voice itself are read by every plane's as it starts, and by every
+    hit stream's). The others apply at once, format 65's and 66's among them.
 
 ### Engines in flight (#407)
 
@@ -243,8 +248,8 @@ fits, and never changes them.
     cockpit: open air, as ARCADE, the bed gone as ever. Gliding with your engine stopped is still
     your cockpit: the outside muffled through it, with no engine of yours (owner, 2026-12-19).
   - **One rule for every outside sound:** `Ear::outside` is what every sound from outside your
-    plane goes through. Other planes' guns do (#408, Guns in flight); hits, blasts and flak (#408,
-    #409) will as they come.
+    plane goes through. Other planes' guns and hits do (#408, Guns in flight, Hits in flight);
+    blasts and flak (#409) will as they come. Your own hits on others don't: they're a cue.
   - **Stacking** (`stack_muffles`): damage muffling (#410) will stack on the cockpit's in
     SIMULATION (the outside's, and your engine's own), alone in ARCADE. The losses multiply, and
     the two low-passes in a row are heard as one at the pair's own -3 dB point (the mixer's filter
@@ -332,6 +337,50 @@ unit-tested; `game/gun_sounds.*` plays the plan on `Audio`'s gun voices). The sp
   newest snapshot's, and the others' on the tick shown. The host sends no other plane's count of
   rounds, so theirs are counted from the rounds it does send (`RoundCounts`: each names its plane,
   its gun and the tick it was fired).
+- **The Guns volume** (Type volumes) scales them all, and at 0 none starts.
+
+### Hits in flight (#408)
+
+Rounds striking planes are heard (`core/hit_listen.*` plans them, pure and unit-tested;
+`game/hit_sounds.*` plays the plan on `Audio`'s hit streams). The spec is `design/sound_guns.md`,
+Hits; what each piece reads and sends is here.
+
+- **The events** (`HitSounds::collect`, once a tick, after the world has stepped): each
+  `RoundHitPlane` a gun fired. So a frame that runs several ticks misses none, and none is heard
+  twice. In a joined game they're the host's events, at the tick shown. A test key's damage, blasts,
+  collisions and drones aren't hits.
+- **What each is** (`core/hit_sound.*`):
+  - **its calibre,** the shooter's gun slot's; a light flak gun's, by its kind and nation. If the
+    shooter or its gun isn't there any more, a rifle round's;
+  - **its surface,** the part's in the construction table: fabric, metal, wood or an engine. Every
+    plane has a row, and a test fails on one without. Every third hit on the F4U's wings is fabric;
+  - **armour,** where the game's armour covers the part: a short tack off the plate with a trace of
+    its ring, over the skin's own hit 6 dB down.
+- **Whose, and so how loud** (each a share of your guns' loudness in the Sound Mode):
+
+  | Hits | Level | Heard |
+  |---|---|---|
+  | On you, from your cockpit | `sound.hits_on_you` | A wing's from its side, the rest centred; never muffled; in SIMULATION over the airframe's thud. One stream, never dropped |
+  | Yours on others, your gunner's too | `sound.your_hits` | The same however far off, panned with the plane; no Doppler, no muffle |
+  | Others' on others | `sound.other_hits` | As those planes' guns are: distance, pan, Doppler, the air and your canopy. The nearest `sound.hit_voices` planes |
+
+  - **From the camera** every hit is heard the third way, from there.
+  - **The hit that brings you down,** and those before it, are heard from your cockpit, though the
+    view has left it by then.
+- **The sounds** (`core/hit_model.*`): 9 calibres x 5 surfaces x 5 variants, built as the game
+  loads, beside the guns' tables, each calibre on a thread of its own.
+  - **Dry and real** (owner, 2026-12-23, "a little too cartoonish" of the first ones): a struck
+    plate is many modes close together, spread at random and soon dead, never a few clean notes,
+    and nothing in a hit glides in pitch. The spec's What a hit sounds like has the rest.
+  - **Five of each kind** differ in weight, brightness and length, so a burst is never one sound
+    repeated.
+  - **No clicks or ticks:** nothing in them starts at full height or stops short, and no two samples
+    running are further apart than 90% of the hit's peak. A peak that's too high is turned down
+    around it, never bent. A unit test holds every hit to it, and `--sound-sheet` too.
+- **Hit streams** (`core/hit_voice.*`): one voice for each plane struck, up to 12 hits sounding in
+  it. One more takes the oldest's place, which fades over 3 ms. It ends in the guns' limiter, so
+  fifty hits a second thicken instead of clipping. A tick's hits are spread evenly over the tick. A
+  stream stops half a second after its last hit has died away.
 - **The Guns volume** (Type volumes) scales them all, and at 0 none starts.
 
 ### Engine high-cut (owner, 2026-12-19)
@@ -462,8 +511,7 @@ every build has it.
   (`sound.own_engine`), and everything outside is heard plainly.
 - **SIMULATION:** heard from your cockpit.
   - **The outside is muffled** through the canopy and airframe: duller (a low-pass) and quieter.
-    - This covers other planes' engines and guns (#408) now, and later every outside sound: hits,
-      blasts and flak.
+    - This covers other planes' engines, guns and hits (#408) now, and later blasts and flak.
   - **Your engine dominates:** it's loud and close, as in a real cockpit, not a bed under the
     fight.
     - **You hear it through the firewall and the airframe** (owner, 2026-12-19): it's muffled too,
@@ -503,7 +551,8 @@ every build has it.
   - **The list:** the sounds (a custom one marked `*`, one with mistakes in red), then the
     tunes. Until M1 the music list says there are none yet. Then the GUNS rows (#408): every gun
     type by its id, amber where it plays its calibre's generic spec, red with none
-    (design/sound_guns.md, Build plan: B as built, and C).
+    (design/sound_guns.md, Build plan: B as built, and C). Last, the HITS rows (#408): a calibre
+    each, `hit-rifle` to `hit-cannon57` (design/sound_guns.md, Build plan, D).
   - **The picked sound:** its waveform (a one-shot's whole, a loop's preview), or a bad recipe's
     mistakes by line in its place, silent until it's fixed.
   - **Keys** (the menus' own: the arrows or W/A/S/D, Enter or Space, Esc; a pad's d-pad, A and B):
@@ -512,12 +561,12 @@ every build has it.
     |---|---|---|
     | Up / Down | d-pad | Pick a sound (what plays stops) |
     | Enter | A | Play it; a loop plays until Enter again. As a plane, as your engine at its Sound Mode's in-flight level (C); as written, at full loudness |
-    | F | X | Fly it past: from the left to the right over 6 s, 750 u each way, 40 u from you at its closest, at 250 u/s, with its pan, distance falloff and Doppler (`core/sound_space`, `fly_by_heard`). A GUNS row (#408): that gun, or the plane picked, past you firing as another plane's guns are heard in flight (Guns in flight); a gunner's in bursts |
+    | F | X | Fly it past: from the left to the right over 6 s, 750 u each way, 40 u from you at its closest, at 250 u/s, with its pan, distance falloff and Doppler (`core/sound_space`, `fly_by_heard`). A GUNS row (#408): that gun, or the plane picked, past you firing as another plane's guns are heard in flight (Guns in flight); a gunner's in bursts. A HITS row (#408): a plane past you, being hit |
     | M | Y | Muffle what plays (the low-pass at its worst, 625 Hz by default), gliding on and off (How the engine runs, What glides) |
     | Left / Right | d-pad | A loop's throttle, in tens of percent: its rpm share (`engine_share`): a recipe sounds as written at full throttle, a piston at a sixth of its pitch at idle, the jet at its `idle` share |
-    | Q / E | LB / RB | An engine recipe: play it as the previous or next plane and step that uses it, then back to as written (#407). A GUNS row: the planes and steps that fire it, a bomber's gunners among them, then alone (#408) |
-    | C | RT | As a plane: its Sound Mode for the preview, ARCADE (where it starts) or SIMULATION, gliding as in flight: Enter's level and F's cockpit (#407; nothing as written). On a GUNS row, the gun's preview (#408) |
-    | G (held) | LT (held) | A GUNS row (#408): fire that gun while it's held, alone or as the plane picked with Q and E, as yours in flight (a bomber's gunners as another plane's, right beside you); let go, its last shots ring out |
+    | Q / E | LB / RB | An engine recipe: play it as the previous or next plane and step that uses it, then back to as written (#407). A GUNS row: the planes and steps that fire it, a bomber's gunners among them, then alone (#408). A HITS row: what's struck, metal, fabric, an engine, armour (over metal) or wood |
+    | C | RT | As a plane: its Sound Mode for the preview, ARCADE (where it starts) or SIMULATION, gliding as in flight: Enter's level and F's cockpit (#407; nothing as written). On a GUNS or a HITS row, its preview (#408) |
+    | G (held) | LT (held) | A GUNS row (#408): fire that gun while it's held, alone or as the plane picked with Q and E, as yours in flight (a bomber's gunners as another plane's, right beside you); let go, its last shots ring out. A HITS row: that calibre's usual gun lands on you at its rate, every round, at `sound.hits_on_you` |
     | Esc | B | Back |
 
   - **As plane** (#407): an engine family's recipe plays as written (`AS WRITTEN, AT 3000 RPM`,
@@ -807,6 +856,8 @@ voice sine                   # a turbo: rises faster than the crank
 | Engines in flight | `core/engine_listen.*` | Which planes' engines are heard and how (#407, Engines in flight): the listener, the bed, the heard planes, each one's `VoiceParams`, and the voices' starts, sets and stops as a plan. Pure. (`wof-sound`) |
 | Engine voices | `game/engine_sounds.*` | Plays the plan on `Audio`'s voices, one a heard plane; reads the engine recipes from the library (`wof-sound`) |
 | Guns | `core/gun_spec.*`, `core/gun_model.*`, `core/gun_voice.*` | The gun spec format, the model that builds each gun's shot tables, and the voice that fires a plane's guns from them, with its body and limiter (#408, design/sound_guns.md). Integer-only, pinned by golden hashes. (`wof-sound`) |
+| Hits | `core/hit_model.*`, `core/hit_voice.*`, `core/hit_sound.*` | Every calibre's hit on every surface, built from the rounds' figures with the gun model's own parts (`core/shot_parts.*`); the stream that plays a struck plane's; each plane's construction, and what an event's hit is (#408, design/sound_guns.md, Hits). The first two integer-only, pinned by golden hashes. (`wof-sound`) |
+| Hits in flight | `core/hit_listen.*`, `game/hit_sounds.*` | Each tick's hits, whose they are and how they're heard, as a plan (pure), and what plays it on `Audio`'s hit streams (#408, Hits in flight). (`wof-sound`) |
 | Guns in flight | `core/gun_listen.*`, `game/gun_sounds.*` | Every firing plane's rounds and how its guns are heard, yours and the others', as a plan (pure), and what plays it on `Audio`'s gun voices (#408, Guns in flight). (`wof-sound`) |
 | Mixer | `core/mixer.*` | The voice pools, the effects and music buses, the volumes (squared, `volume_gain`) and the effects' type volumes (`Volume::Engines` to `WindCues`, `type_volume`, #407), the mute, the background fade and pausing the effects; the commands that drive it from the main thread (`MixerCommand`) and which may be thinned (`thin_commands`). Pure; `mix()` allocates nothing and takes no lock, as SDL's audio thread calls it. (`wof-sound`) |
 | Audio ring | `core/spsc_ring.hpp` | A fixed-size lock-free queue for one writer and one reader, the main thread's way to the audio thread and back. (`wof-sound`) |
@@ -821,22 +872,22 @@ voice sine                   # a turbo: rises faster than the crank
 
 - **Two threads:** the main thread reads the recipes and sends commands; SDL's audio thread
   calls `Audio`'s callback, which runs the commands and mixes.
-- **The command ring:** play, start (a sound, an engine model or a plane's guns), a gun voice's
-  rounds, change, stop, stop all, the volumes, the type volumes, the
+- **The command ring:** play, start (a sound, an engine model, a plane's guns or its hits), a gun
+  voice's rounds, a stream's hits, change, stop, stop all, the volumes, the type volumes, the
   mute, the background, pausing and a new bank go from the main thread to the audio thread through
   a lock-free ring (`core/spsc_ring.hpp`, 2048 commands) of plain values (`MixerCommand`,
   `core/mixer.hpp`). If it's full, commands wait on the main thread, in order, and go next frame.
 - **When the audio thread isn't keeping up** (8192 commands waiting, then each time what's left
   has doubled; `thin_commands`), only the stale ones go, logged once, and the rest keep their
   order:
-  - every play: a one-shot that late would sound at the wrong moment anyway;
+  - every play and every hit: a one-shot that late would sound at the wrong moment anyway;
   - a voice's change followed by a later change or the stop of the same voice;
   - the volumes, the type volumes, the mute, the background or the pause followed by a later one
     of its kind (the type volumes are their own kind, so the latest of each always goes through).
 
-  A start of any kind (`Start`, `StartEngine`, `StartGuns`), a gun voice's rounds (`Fire`), a stop,
-  stop all and a new bank are never dropped: a lost stop would leave a loop playing for good, lost
-  rounds would be shots never heard, and a lost bank would never be freed.
+  A start of any kind (`Start`, `StartEngine`, `StartGuns`, `StartHits`), a gun voice's rounds
+  (`Fire`), a stop, stop all and a new bank are never dropped: a lost stop would leave a loop
+  playing for good, lost rounds would be shots never heard, and a lost bank would never be freed.
 - **What glides, so nothing clicks** (`core/mixer.hpp`):
   - a voice's gain and pan: 256 samples (5.3 ms);
   - the muffle's cutoff: 256 samples, evenly in octaves. Coming on, it sweeps down from open
@@ -864,17 +915,18 @@ voice sine                   # a turbo: rises faster than the crank
   - **the quietest as heard goes:** each voice's own gain times its type's volume (Effects and
     Master are left out, as they turn every effect down alike). So one of a type at 0 goes first
     of all, then one already fading out, then the quietest; of equals, the oldest;
-  - **a kept voice never goes** (`PlayOptions::keep`): your own engine and your guns, and your hit
-    stream when it comes; at most three at once, so there's always room for the rest;
+  - **a kept voice never goes** (`PlayOptions::keep`): your own engine, your guns and the hits on
+    you; at most three at once, so there's always room for the rest;
   - **a new one quieter than all of them is refused,** unless it's to be kept itself;
   - **the main thread is told:** a notice of each voice dropped or refused comes back on a third
     ring (`Audio::ended`), and whoever held it lets it go. Your engine starts again at once, your
-    guns with their next rounds;
+    guns with their next rounds, the hits on you with the next hit;
   - **a way back for the others:** the audio thread says how many effects voices are free after each
     block it mixes (`Audio::room`, less the starts still on their way to it). While there's room the
-    nearest dropped engine starts again, one a tick; with none waiting, so do a dropped plane's guns,
-    with its next rounds. One that has come back doesn't again within a second, and with no room
-    nothing is tried, so a full mixer never has a voice started and dropped frame after frame.
+    nearest dropped engine starts again, one a tick; with none waiting, so do a dropped plane's
+    guns, with its next rounds, and a struck plane's hits, with its next hit. One that has come back
+    doesn't again within a second, and with no room nothing is tried, so a full mixer never has a
+    voice started and dropped frame after frame.
 - **The type volumes** (#407, Type volumes): a voice keeps its type from its start
   (`PlayOptions::kind`, which `Audio` sets from the recipe's `kind` line; the music's voices have
   none). The mixer adds each effect into its type's own sum (those that pause and those that don't

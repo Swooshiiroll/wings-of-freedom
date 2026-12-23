@@ -93,6 +93,28 @@ struct PulseLine {
 // 4,096-sample frame placed so the shot, starting at sample `at`, sits where the window is near 1.
 [[nodiscard]] double shot_centre_hz(const std::vector<std::int16_t>& samples, std::size_t at);
 
+// How much a sound rings (#408 build plan D; design/sound_guns.md, Hits: metal rings where fabric
+// rips), over one 4,096-sample frame (85 ms) from `from_s` on, past its impact: how far its lines
+// stand over the rest of its spectrum from 300 Hz to 4 kHz (the mean of its bins' power over their
+// geometric mean, dB: about 2.5 for noise, 10 and more for a ring), and the strongest line above
+// 300 Hz (0 Hz when it's silent).
+struct Ringing {
+    double db = 0.0;
+    double hz = 0.0;
+};
+[[nodiscard]] Ringing ringing(const std::vector<std::int16_t>& samples, double from_s);
+
+// How few notes a sound is made of (#408, decided 47): the share of its power from 300 Hz to 10 kHz
+// that its five strongest lines hold (59 Hz each), over the same kind of frame: about 0.1 for
+// noise, 0.16-0.41 for recordings of struck sheet metal, 0.9 for a plate of five clean modes, which
+// is a cartoon's clang. 0 when it's silent.
+[[nodiscard]] double lines_share(const std::vector<std::int16_t>& samples, double from_s);
+
+// The furthest apart two samples running are from the `from`th on, as a share of the whole sound's
+// peak: near 1 and over it's heard as a tick, and less does it where the sound has died away (#408,
+// decided 47). 0 when it's silent.
+[[nodiscard]] double biggest_step(const std::vector<std::int16_t>& samples, std::size_t from = 0);
+
 // A burst's shot rate (#408; design/sound_guns.md, Validation): the shots a second its loudness
 // comes at, a gun's rate of fire, which the pulse spectrum can't give (a gun's 10-20 shots a second
 // are below its 20 Hz, and a train of shots has every harmonic). The envelope (the RMS of each

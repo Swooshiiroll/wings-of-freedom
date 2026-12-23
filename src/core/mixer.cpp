@@ -109,7 +109,8 @@ Mixer::Mixer(int voice_cap, int music_voices)
       runs_(static_cast<std::size_t>(kEngineModelVoices)),
       run_out_(static_cast<std::size_t>(kMixChunk)),
       run_tmp_(static_cast<std::size_t>(kModelAhead)), guns_(static_cast<std::size_t>(kGunVoices)),
-      gun_buf_(static_cast<std::size_t>(kMixChunk)), acc_(kAccSize) {
+      gun_buf_(static_cast<std::size_t>(kMixChunk)), hits_(static_cast<std::size_t>(kHitVoices)),
+      side_buf_(static_cast<std::size_t>(kMixChunk)), acc_(kAccSize) {
     percent_.fill(100);
     for (Ramp& r : volume_) {
         r.jump(kUnity);
@@ -183,6 +184,8 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
     } else if (s.gun >= 0) {
         // A gun voice: its Doppler.
         guns_[static_cast<std::size_t>(s.gun)].voice.heard(pitch);
+    } else if (s.hit >= 0) {
+        hits_[static_cast<std::size_t>(s.hit)].voice.heard(pitch);
     } else if (s.continuous) {
         if (glide) {
             s.synth.set_pitch(pitch);
@@ -435,6 +438,58 @@ const GunVoice* Mixer::gun_voice(VoiceId id) const noexcept {
     return s != nullptr && s->gun >= 0 ? &guns_[static_cast<std::size_t>(s->gun)].voice : nullptr;
 }
 
+VoiceId Mixer::play_hits(const HitTables* tables, const GunSoundParams& gun, HitBody body,
+                         bool wide, const VoiceParams& params, const PlayOptions& how) noexcept {
+    // As a gun voice: a voice for it first, then its state from the pool, one ringing out giving
+    // its own up.
+    if (tables == nullptr || pick_slot(params, how) == nullptr) {
+        return {};
+    }
+    auto spare = std::find_if(hits_.begin(), hits_.end(), [](const HitRun& h) { return !h.used; });
+    if (spare == hits_.end()) {
+        for (Slot& s : slots_) {
+            if (s.active && s.hit >= 0 && s.stopping) {
+                const int at = s.hit;
+                end(s);
+                spare = hits_.begin() + at;
+                break;
+            }
+        }
+    }
+    if (spare == hits_.end()) {
+        return {};
+    }
+    const VoiceId id = start_slot(false, params, how);
+    Slot* s = find(id);
+    if (s == nullptr) {
+        return {};
+    }
+    s->owner = how.owner;
+    spare->used = true;
+    spare->voice.start(tables, gun, body, wide);
+    spare->voice.heard(to_q16(params.pitch, 0.125f, 8.0f));
+    spare->right_muffle = Svf{};
+    s->hit = static_cast<int>(spare - hits_.begin());
+    return id;
+}
+
+void Mixer::hit(VoiceId id, const HitShot& h) noexcept {
+    Slot* s = find(id);
+    if (s != nullptr && s->hit >= 0 && !s->stopping) {
+        hits_[static_cast<std::size_t>(s->hit)].voice.hit(h);
+    }
+}
+
+int Mixer::hits_playing() const noexcept {
+    return static_cast<int>(
+        std::count_if(hits_.begin(), hits_.end(), [](const HitRun& h) { return h.used; }));
+}
+
+const HitVoice* Mixer::hit_voice(VoiceId id) const noexcept {
+    const Slot* s = find(id);
+    return s != nullptr && s->hit >= 0 ? &hits_[static_cast<std::size_t>(s->hit)].voice : nullptr;
+}
+
 VoiceId Mixer::take_dropped() noexcept {
     const VoiceId d = dropped_;
     dropped_ = VoiceId{};
@@ -454,6 +509,10 @@ void Mixer::end(Slot& s) noexcept {
     if (s.gun >= 0) {
         guns_[static_cast<std::size_t>(s.gun)].used = false;
         s.gun = -1;
+    }
+    if (s.hit >= 0) {
+        hits_[static_cast<std::size_t>(s.hit)].used = false;
+        s.hit = -1;
     }
     s.active = false;
 }
@@ -503,8 +562,8 @@ void Mixer::render_run(EngineRun& r, int frames) noexcept {
 
 void Mixer::set(VoiceId id, const VoiceParams& params) noexcept {
     Slot* s = find(id);
-    if (s == nullptr || (s->stopping && !s->continuous && s->gun < 0)) {
-        return; // gone, or fading out (a gun voice ringing out is still heard as set)
+    if (s == nullptr || (s->stopping && !s->continuous && s->gun < 0 && s->hit < 0)) {
+        return; // gone, or fading out (a gun voice or hit stream ringing out is still heard as set)
     }
     apply(*s, params, true);
 }
@@ -518,6 +577,8 @@ void Mixer::stop(VoiceId id) noexcept {
     if (s->gun >= 0) {
         // No more shots; the last ring out (mix_voice ends it once they have).
         guns_[static_cast<std::size_t>(s->gun)].voice.cease();
+    } else if (s->hit >= 0) {
+        hits_[static_cast<std::size_t>(s->hit)].voice.cease();
     } else if (s->run >= 0) {
         // It fades out as it was (a plane out of range or out-ranked still runs; a dead engine has
         // already stopped firing by its inputs, note 7).
@@ -579,7 +640,11 @@ void Mixer::pause_effects(bool paused) noexcept {
 void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
     EngineRun* run = s.run >= 0 ? &runs_[static_cast<std::size_t>(s.run)] : nullptr;
     GunVoice* gun = s.gun >= 0 ? &guns_[static_cast<std::size_t>(s.gun)].voice : nullptr;
-    if (run != nullptr) {
+    HitRun* hit = s.hit >= 0 ? &hits_[static_cast<std::size_t>(s.hit)] : nullptr;
+    const bool wide = hit != nullptr && hit->voice.wide(); // its right side has a sound of its own
+    if (hit != nullptr) {
+        hit->voice.render(gun_buf_.data(), wide ? side_buf_.data() : nullptr, frames);
+    } else if (run != nullptr) {
         render_run(*run, frames);
     } else if (gun != nullptr) {
         gun->render(gun_buf_.data(), frames);
@@ -590,7 +655,7 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
         std::int32_t x = 0;
         if (run != nullptr) {
             x = run_out_[static_cast<std::size_t>(i)];
-        } else if (gun != nullptr) {
+        } else if (gun != nullptr || hit != nullptr) {
             x = gun_buf_[static_cast<std::size_t>(i)];
         } else if (s.continuous) {
             x = synth_buf_[static_cast<std::size_t>(i)];
@@ -608,14 +673,21 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
             x = a + static_cast<std::int32_t>((std::int64_t{b - a} * frac) >> 16);
             s.pos += s.pitch;
         }
+        std::int32_t side = wide ? side_buf_[static_cast<std::size_t>(i)] : 0;
         if (s.muffled) {
             const std::int32_t cut = s.cut.next();
             if (s.settle) {
                 s.muffle.settle(x);
+                if (wide) {
+                    hit->right_muffle.settle(side);
+                }
                 s.settle = false;
             }
             if (cut != s.muffle.cutoff()) {
                 s.muffle.set_cutoff(cut);
+            }
+            if (wide && cut != hit->right_muffle.cutoff()) {
+                hit->right_muffle.set_cutoff(cut);
             }
             const std::int32_t filtered = s.muffle.low(x);
             // Glided open, the filter still lags the plain sound a little (a tenth of a radian at
@@ -626,6 +698,11 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
             }
             const std::int32_t plain = s.plain.next();
             x = filtered + static_cast<std::int32_t>(((std::int64_t{x} - filtered) * plain) >> 16);
+            if (wide) {
+                const std::int32_t dull = hit->right_muffle.low(side);
+                side =
+                    dull + static_cast<std::int32_t>(((std::int64_t{side} - dull) * plain) >> 16);
+            }
             if (open && plain == kUnity && s.plain.still()) {
                 s.muffled = false; // the plain sound: the filter goes
             }
@@ -633,7 +710,7 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
         const std::int64_t l = s.left.next();
         const std::int64_t r = s.right.next();
         acc[2 * i] += static_cast<std::int32_t>((x * l) >> 16);
-        acc[2 * i + 1] += static_cast<std::int32_t>((x * r) >> 16);
+        acc[2 * i + 1] += static_cast<std::int32_t>(((wide ? side : x) * r) >> 16);
     }
     if (run != nullptr) {
         // Let go: gone once faded out, or sooner once every engine has stopped turning.
@@ -644,9 +721,9 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
         if (s.stopping && (run->fade == 0 || !turning)) {
             end(s);
         }
-    } else if (gun != nullptr) {
-        // Stopped: gone once its last shots have rung out.
-        if (gun->done()) {
+    } else if (gun != nullptr || hit != nullptr) {
+        // Stopped: gone once its last shots, or hits, have rung out.
+        if (gun != nullptr ? gun->done() : hit->voice.done()) {
             end(s);
         }
     } else if (s.continuous ? s.synth.finished()
@@ -730,6 +807,7 @@ void thin_commands(std::vector<MixerCommand>& waiting) {
         const MixerCommand& c = waiting[i];
         switch (c.kind) {
         case Kind::Play:
+        case Kind::Hits:
             drop[i] = true;
             break;
         case Kind::Set:
@@ -753,6 +831,7 @@ void thin_commands(std::vector<MixerCommand>& waiting) {
         case Kind::Start:
         case Kind::StartEngine:
         case Kind::StartGuns:
+        case Kind::StartHits:
         case Kind::Fire:
         case Kind::StopAll:
         case Kind::Bank:

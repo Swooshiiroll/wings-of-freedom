@@ -185,7 +185,10 @@ struct Tuning {
 // builds v0.1.2-pre.10 to 13 had these as 62 to 64, before main's skill ladder took 63 and 64; the
 // first two with sound.gun_merge_u, gone by decided 46: other planes' barrels keep their own
 // clocks however far off.)
-inline constexpr int kTuningFormat = 65;
+// 66 (#408): hits on planes: their loudness as a share of your guns', on you, yours on others and
+// others' on others (sound.hits_on_you 1.4, your_hits 1, decided 48 and 49; other_hits 0.7), and
+// how many planes others are hitting are heard at once (hit_voices).
+inline constexpr int kTuningFormat = 66;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

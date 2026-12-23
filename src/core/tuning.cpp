@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 380> kFloats = {{
+constexpr std::array<FloatKey, 383> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -602,6 +602,12 @@ constexpr std::array<FloatKey, 380> kFloats = {{
      "sound.other_guns", [](Tuning& t) -> float& { return t.sound.other_guns; }, 0.0f, 2.0f},
     {nullptr, "sound.gun_far_hz", [](Tuning& t) -> float& { return t.sound.gun_far_hz; }, 100.0f,
      20000.0f},
+    {"Hits (#408), each its loudness as a share of your own guns': on your plane; yours on others, "
+     "however far away; others' on others, then by distance",
+     "sound.hits_on_you", [](Tuning& t) -> float& { return t.sound.hits_on_you; }, 0.0f, 2.0f},
+    {nullptr, "sound.your_hits", [](Tuning& t) -> float& { return t.sound.your_hits; }, 0.0f, 2.0f},
+    {nullptr, "sound.other_hits", [](Tuning& t) -> float& { return t.sound.other_hits; }, 0.0f,
+     2.0f},
     {"The guns' sound (#408, design/sound_guns.md): the share of the real level spread between "
      "guns kept (0.5: a 57 mm 13 dB over a .303); a gun's barrels up to this share faster or "
      "slower than its rate; each barrel's first shot up to this late (ms); the gun voice's "
@@ -916,7 +922,7 @@ constexpr std::array<FloatKey, 380> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.price.priced_heavy_damage; }, 0.0f, 1000.0f},
 }};
 
-constexpr std::array<IntKey, 77> kInts = {{
+constexpr std::array<IntKey, 78> kInts = {{
     {"The SOS escort's fighters", "base.escorts",
      [](Tuning& t) -> int& { return t.rules.base.escorts; }, 0, 8},
     {"Network: the host sends the world this many times a second", "net.snapshot_hz",
@@ -1054,6 +1060,8 @@ constexpr std::array<IntKey, 77> kInts = {{
      [](Tuning& t) -> int& { return t.sound.engine_voices; }, 0, 32},
     {"Sound: other planes' guns heard at once, the nearest firing planes first (#408)",
      "sound.gun_voices", [](Tuning& t) -> int& { return t.sound.gun_voices; }, 0, 16},
+    {"Sound: planes struck by others heard at once, the nearest first (#408)", "sound.hit_voices",
+     [](Tuning& t) -> int& { return t.sound.hit_voices; }, 0, 16},
 }};
 
 void section(std::string& out, const char* name) {

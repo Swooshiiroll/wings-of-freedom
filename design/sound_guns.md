@@ -17,8 +17,8 @@
 - **One gun voice per firing plane**, not one per shot. Inside it, each real gun is a barrel with
   its own clock, a little off the others' rate and phase. Eight Brownings become eight rhythms
   drifting in and out of step: a thick roar. The shot count matches the simulation's exactly.
-- **Hits by calibre × surface:** fabric, metal, armour, and wood if the owner agrees (Q3). The
-  surface is chosen per part, from a construction table covering all 43 planes.
+- **Hits by calibre × surface:** fabric, metal, an engine's block, armour and wood. The surface is
+  chosen per part, from a construction table covering all 55 planes.
 - **Near misses** crack by calibre (the real N-wave), with a whizz on very close passes. **An
   empty-gun click** sounds in your cockpit.
 - **Most of it is derived in the front end** from what the simulation already sends. The main
@@ -583,20 +583,41 @@ Brownings against your engine at full throttle, its level reckoned as in design/
 
 ### What a hit sounds like (decided 4)
 
+- **Dry and real, not cartoonish** (decided 47). The first build rang each surface on 3 to 5 clean
+  notes, which is how a cartoon clang is made: its five strongest lines held 89% of a rifle hit's
+  energy over 300 Hz on metal, where recordings of struck sheet metal hold 16-41%. Nothing glides in
+  pitch, no hit is the same twice, and what rings is dense and damped.
 - **Every hit starts with an impact transient,** sized by the projectile's energy. The surface
   then answers:
 
   | Surface | What answers | Meant to be heard as |
   |---|---|---|
-  | **Fabric** (doped, drum-tight) | a skin pop (a fast-decaying drum mode, 800-2,500 Hz); for cannon, a tearing rip: band-passed noise sweeping down over 100-400 ms; a little ring from the frame's tubes | rips and snaps |
-  | **Metal** (stressed aluminium skin, 1-2 mm) | an inharmonic plate ring: 5 modes at the simply-supported plate's ratios (1, 2.5, 4, 5, 6.5 *nc*), 300 Hz-3 kHz, decaying in 50-200 ms; heavier for the engine (a cast block: lower, shorter, duller) | clangs and bangs |
-  | **Armour** (steel plate, 6-12 mm) | a long, high ring (2-4 kHz, 0.3-0.6 s): the ping; a dull thud under it for cannon | rings with a ping |
-  | **Wood** (Q3: the Mosquito's plywood) | a dry, hollow knock (300-800 Hz resonances, fast decay) and a splintering crackle | (if the owner agrees) |
+  | **Fabric** (doped, drum-tight) | a bullet goes through with a snap: a broad crack of noise and a few threads, over in about 55 ms; a shell tears a ragged hole: a rough, jerky rip of noise with no sweep in pitch, 100-130 ms for a 20 or 23 mm, up to about 340 for the 57 mm | snaps and rips |
+  | **Metal** (stressed aluminium skin, 1-2 mm) | the panel's many modes at once, densely and randomly spread (a 1.2 mm bay has some 40 a kHz), damped by its rivets and frames, blurring into noise higher up: a dry, coloured crack, not a note, 40 dB down in about 135 ms (170 for a 20 mm) | clangs and bangs |
+  | **Engine** (a cast block; metal's heavier tone) | the same, lower, shorter and duller: a solid clank with a thud under it | a heavy clank |
+  | **Armour** (steel plate, 6-12 mm) | a short, hard tack with a trace of ring: fewer modes than skin, but the plate is bolted down, so it doesn't chime (decided 47; until then a 0.3-0.6 s ping); a dull thud under it for cannon | a tack with a trace of ping |
+  | **Wood** (decided 12: the Mosquito's plywood) | a dry, hollow knock (resonances from about 210 to 800 Hz, fast decay) and a splintering crackle | knocks and splinters |
 
 - **Cannon shells burst.** HE and mine shells add a small blast, sized by their charge, and a
   rattle of fragments.
 - **Solid shot doesn't burst:** the 40 mm Vickers S and the 57 mm fired solid shot. They make an
   enormous clang or crash instead.
+- **No clicks** (as decided 45 for the guns): no part of a hit starts at full height. Each rises by
+  a smooth step (the impact over 600 µs × s, by the round's energy) before it's levelled, and
+  nothing in a hit stops short: a sound cut for another fades over 3 ms.
+- **No ticks:** no hit steps more than 90% of its own peak from one sample to the next, and its
+  energy over 6 kHz is at least 12 dB under the whole. From 30 ms on, no step is over 35% of the
+  peak, so no late tick stands alone. A peak held down is turned down around it, for 1 ms either
+  side, never bent. (With `sound.gun_level_spread` at 0.75 or more, over its 0.5, the biggest hits
+  pass full scale and are cut flat there, as the guns' tables are.)
+- **Body, not plinks** (as decided 26 for the guns): a hit on skin has the low thud of the panel
+  under its ring, and the ring is quieter than the impact.
+- **Five different hits of each kind** (three until decided 47): a plain one, one lighter and
+  shorter, three duller, two of those heavier, each with its own modes; shells have three bursts
+  between the five. Struck by hand, two hits in the recordings differ 1.2 to 2.3 times in brightness;
+  these, mostly 1.2 to 1.9.
+- **A shell's fragments** come within 10-30 ms (a mine shell's spread out several times longer),
+  thinned at random and mostly buried in its burst.
 
 ### The calibres' numbers
 
@@ -614,8 +635,11 @@ Hits use the game's calibre (the projectile), not the gun type.
 | Cannon40 | 1,361 g | 570 m/s | none (solid AP) |
 | Cannon57 | 2,860 g | 892 m/s | none (solid AP, [cal 12]) |
 
-- **The bank:** 9 calibres × 4 surfaces × 3 variants = 108 one-shots, built at load by the same
-  integer code.
+- **The bank:** 9 calibres × 5 answers (fabric, metal, engine, armour, wood) × 5 variants = 225
+  one-shots, built at load by the same integer code. (This spec first said 4 answers and 3 variants,
+  108.)
+- **How much louder a bigger round is:** by its energy, its shell's burst included, at half the real
+  spread in dB, as the guns are (`sound.gun_level_spread`).
 
 ### Construction by part (decided 5)
 
@@ -625,8 +649,10 @@ Hits use the game's calibre (the projectile), not the gun type.
   - Each part has one surface, its main covering by area.
   - Gunner positions take the fuselage's surface unless the table gives them their own (the
     Heyford).
+  - A hit on the pilot takes the fuselage's surface too (and the armour's tack where the pilot has some).
   - Engines are always metal, played with the engine's heavier tone.
-- **Mixed parts** are Q4.
+- **Mixed parts** (decided 13): one surface each, but for the F4U's wings, where every third hit on a
+  wing is fabric; and the Heyford's fuselage hits are fabric, its longer, after part (*nc*).
 - **Armour** is the next section.
 - **Where the table comes from:** the plane docs and their sources. *nc* marks a row or cell no
   source here confirms. Most are all-metal monoplanes whose covering is well known but uncited.
@@ -678,6 +704,18 @@ Hits use the game's calibre (the projectile), not the gun type.
 | Do 23G | metal | metal *nc* | metal *nc* | metal *nc* | none (no fits) | none found |
 | Heyford | metal | fabric (on a metal frame) | metal forward (the cockpit, the nose gunner); fabric aft (the dorsal and ventral gunners) | fabric *nc* | none (no fits) | S23 |
 | Blenheim I | metal | metal *nc* | metal *nc* | metal *nc* | none (no fits) | general |
+| A2N3 | metal | fabric | fabric (on a metal frame) | fabric *nc* | field plates only | J14 ("a fabric-covered metal fuselage and a similarly skinned wing") |
+| Ki-10-II | metal | fabric (on metal) | fabric (light alloy skin forward) | fabric *nc* | field plates only | J15 J16 |
+| A5M4 | metal | metal | metal | metal *nc* | field plates only | `a5m4.md` ("all-metal") |
+| Ki-27b | metal | metal *nc* | metal *nc* | metal *nc* | field plates only | general |
+| A6M2 | metal | metal | metal | metal *nc* | field plates only | J17 |
+| Ki-43-I | metal | metal | metal | metal *nc* | a real fit (the Ki-43-II's) | J18 ("all-metal") |
+| Ki-44-II | metal | metal | metal | metal | factory | J19 ("metal-skinned except for the control surfaces") |
+| Ki-45 | metal | metal *nc* | metal *nc* | metal *nc* | a real fit | general |
+| Ki-61-I | metal | metal | metal | metal *nc* | a real fit | J20 ("all-metal, semi-monocoque") |
+| A6M5 | metal | metal | metal | metal *nc* | a real fit (the 52c's) | J17 |
+| Ki-84-I | metal | metal | metal | metal | a real fit | J21 ("of all-metal construction, except for the fabric-covered control surfaces") |
+| N1K2-J | metal | metal | metal | metal | a real fit | J22 ("All-metal monocoque construction") |
 
 - **The pilot armour column** is from the armour ladder (`core/fit_data.cpp`, kArmour, the PILOT
   zone; `design/armour.md`):
@@ -685,31 +723,39 @@ Hits use the game's calibre (the projectile), not the gun type.
   - **a real fit:** an upgrade the plane really had.
   - **field plates only:** not real, the owner's fits for zones a plane never had armour for.
   - **none:** no fits.
-- **The table lives in sound data** (`core/gun_sound.cpp`, keyed by `PlaneId`). A test fails if
+- **The table lives in sound data** (`core/hit_sound.cpp`, keyed by `PlaneId`). A test fails if
   a plane has no row. A new plane gets its row from `wof-sound`, as its engine row is added
   today.
 
 ### Armour (decided 4 and 5)
 
-- **A hit pings when the game's armour covers the part it struck:** `armour_share(part, the
+- **A hit strikes armour (its tack, decided 47) when the game's armour covers the part it struck:** `armour_share(part, the
   target's DamageParams)` below 1, in any zone (engine, wings, tail, fuselage, and the pilot, the
   gunners included).
-  - The ping plays over a softer hit on the part's own surface: the plate behind the skin.
+  - The tack plays over a softer hit (6 dB down, start) on the part's own surface: the plate behind
+    the skin.
   - The damage in that case is halved, so the sound matches what the game did.
-- **Field plates on early planes ping too.** Whether they should, or only real armour, is Q5.
+- **Field plates on early planes count too.** Decided 14.
 
 ### Levels (decided 2 and 6)
 
-| Hit | Level (start) | Heard |
+**Each level is a share of your guns' loudness** in the Sound Mode (`own_guns` in ARCADE,
+`sim_own_guns` in SIMULATION from your cockpit), as others' guns' is (step C): this spec set them
+against your guns at 1.0, and decided 39 and 40 have turned those down since. The owner picked the
+first two by ear, from mixes, as decided 44 was (decided 48 and 49); the third is still a start.
+
+| Hit | Level | Heard |
 |---|---|---|
-| **On your plane** | `sound.hits_on_you` 1.0: the loudest | In your cockpit. Panned to the side of the part hit: left wing left, right wing right, the rest centred. Never muffled: it's your own plane. In SIMULATION it adds the airframe's thud. |
-| **Yours on others** | `sound.your_hits` 0.7 (−3 dB): clear, a bit under | At that set level, whatever the distance. Panned by the target's place on screen. No Doppler, never muffled, in both modes: a cue. |
-| **Others on others** | by distance | The outside rule: falloff, pan, Doppler, and the canopy muffle in SIMULATION from your cockpit. Air dulling by distance is Q8. |
+| **On your plane** | `sound.hits_on_you` 1.4 (decided 48): the loudest | In your cockpit. Panned to the side of the part hit: left wing left, right wing right, the rest centred. Never muffled: it's your own plane. In SIMULATION it adds the airframe's thud. |
+| **Yours on others** | `sound.your_hits` 1.0 (decided 49; −3 dB under hits on you): clear, a bit under | At that set level, whatever the distance. Panned by the target's place on screen. No Doppler, never muffled, in both modes: a cue. |
+| **Others on others** | `sound.other_hits` 0.7 (decided 50), then by distance | The outside rule: falloff, pan, Doppler, the air's dulling (decided 17, as their guns' is), and the canopy muffle in SIMULATION from your cockpit. |
 
 - **"Yours" is any round whose owner is your plane:** your fixed guns and your own gunner. A
   teammate's hits are others'.
 - **When you're watching from the camera** (down, spectating, going down; `ear_of`), everything
-  is by distance from the camera.
+  is by distance from the camera, hits on the plane it follows at full level.
+- **The hit that brings a plane down is heard as the ones before it:** yours from your cockpit, though
+  the view has left it by then; yours on others at their set level.
 
 ### Many hits: hit streams
 
@@ -717,13 +763,22 @@ Hits use the game's calibre (the projectile), not the gun type.
   A one-shot voice per hit would fill the voice cap in a tick.
 - **So each struck plane gets a hit stream:** the gun voice's playhead machinery, fed hit by hit
   (`Hit{handle, table, gain}`) instead of by barrel clocks. Up to 12 playheads; the oldest go
-  first.
+  first, fading over 3 ms.
+- **It ends in the guns' limiter,** so fifty hits a second thicken instead of clipping.
+- **Under it, a body:** in SIMULATION the hits on you ring your airframe (the thud: the guns' shared
+  body, `kGunBody`, louder); hits on others, the air's.
 - **One stream per struck plane:**
   - **Yours:** kept, never dropped.
   - **Each plane you're hitting:** at the set level.
   - **Others':** at most `sound.hit_voices` (start 6), the nearest first.
+  - **A plane struck by you and by others** at once has two, as they're heard differently: yours at
+    the set level, theirs by distance.
 - **A stream ends 0.5 s after its last hit's tail.** Several hits in one tick are spread evenly
   across the tick, so they don't land as one.
+- **The hits are collected tick by tick** (a frame can run several), each once, as the effects take
+  them. In a joined game they come as the host's events, at the tick shown (decided 25).
+- **What isn't a hit here:** bombs' and shells' blasts, collisions and drones (#409), and the test
+  keys' damage, which no gun fired.
 
 ## Near misses and the empty click (decided 7)
 
@@ -1013,7 +1068,7 @@ The spec:
   - a Hurricane I's eight Brownings: about 9 playheads, about 130 operations a sample: about
     0.2% of a core;
   - the busiest fit (WB 81 pods, 18 playheads): about 0.3%.
-- **Hit streams** are 1-4 playheads: about 0.05% each.
+- **Hit streams** are 1-4 playheads: about 0.05% each (as built 0.14-0.17%: the limiter and body).
 - **The near-miss stream** costs less than that.
 - **A 16-plane dogfight** (your guns plus the 8 nearest firing, 8 hit streams, near misses):
   - worst case about 3% of one core, every voice at the busiest fits;
@@ -1054,7 +1109,7 @@ come back when there's room. Q11 asks for 48.
 
 - **Gun tables:** 22 types × (close + outside + 1-3 cockpit installations) × 4 variants:
   about 5 MB.
-- **Hits:** 108 one-shots of about 250 ms: about 2.6 MB.
+- **Hits:** 225 one-shots of up to about 500 ms: about 6 MB (4.7 MB with three variants).
 - **Near misses and the click:** about 0.3 MB.
 - **Built at load:** about 4 M samples by integer code, est. 50-100 ms, on the loader beside the
   recipes.
@@ -1065,8 +1120,9 @@ come back when there's room. Q11 asks for 48.
     every rate a plane flies one at), built in 85-110 ms at load. Since decided 45 a gun's tables
     are the same at every rate, so 8 of the 30 repeat another (12 of 40 with Japan's); they're kept (decided 31), as the
     mechanism would need them again;
-  - a gun voice is **9,832 bytes** since step C (9,432 in B; its limiter over half of it), so the
-    pool of 24 is about 0.24 MB.
+  - a gun voice is **9,840 bytes** since step D (9,832 in C, 9,432 in B; its limiter over half of
+    it), so the pool of 24 is about 0.24 MB;
+  - a hit stream (step D) is **15,392 bytes**, so its pool of 26 is about 0.4 MB.
 
 ## Determinism and tests
 
@@ -1078,7 +1134,8 @@ come back when there's room. Q11 asks for 48.
   with its body and limiter (`tests/test_gun_voice.cpp`, since step B); each crack-led and
   thump-led. Since decided 45 each action is pinned with its mechanism turned back on too, so the
   model kept for it can't drift unheard. The synth's five hashes don't move. Step C adds one of an outside voice, passing with
-  its Doppler (`tests/test_gun_voice.cpp`).
+  its Doppler (`tests/test_gun_voice.cpp`). Step D adds the hits' bank, a hash a surface, and hit
+  streams' (`tests/test_hit_model.cpp`, `tests/test_hit_voice.cpp`).
 - **Tests:**
   - the budget: exact counts, including a single 57 mm shot;
   - barrel 0 lands on the game's shot times, and the detunes sum to zero;
@@ -1101,7 +1158,10 @@ sampled, as for the engines.
   - ground firing of a Browning .303, an MG 17, a .50 M2, an MG 151/20 and a Hispano
     (museum and airshow demonstrations, Wikimedia Commons, Freesound);
   - and, for near misses, range recordings of supersonic cracks.
-- **Not looked for yet:** this spec was written without them.
+- **For the hits (2026-12-23):** struck sheet metal, anvils, drums, cloth, wood and bullet impacts, all
+  CC0, from the Internet Archive (the USC / Sunset Editorial library; Nicholas A. Judy's The Designer's
+  Choice) and OpenGameArt (rubberduck, blacklodge, BMacZero). Measured only: how long they last, how
+  few lines hold their energy, how much two hits differ. The guns were built without any.
 - **`--ref-sheet` pictures them.** Its pulse measure gives a recording's firing rate, and its
   centre gives the report's.
 - **They're checks, not targets.** As the owner found with the engines, old recordings can be
@@ -1215,10 +1275,75 @@ what to listen for.
     within 0.4 dB of before (eight Brownings +5.9 dB over your engine in ARCADE, +0.8 in
     SIMULATION). Away from its shot, nothing above 4 kHz now stands more than 6.4 dB over what's
     around it; the Molins's click stood 49 dB over.
-- **D. Hits:** the hit model and bank, the construction table, armour, hit streams and the
-  levels. Sheet: `hit-<calibre>-<surface>.wav` for all 36 pairs, and `hit-armour-ping.wav`.
-  **Hear:** hits on you by part (a Hurricane's fuselage rips; its engine clangs; its armour
-  pings), your hits on others, others' far off.
+- **D. Hits** (`wof-sound`):
+  - `core/hit_model`: the bank (What a hit sounds like; The calibres' numbers), integer-only;
+  - `core/hit_sound`: the construction table, and an event's calibre, surface and armour (F4);
+  - the hit streams in `core/mixer`, and `core/hit_listen`, pure: whose hit it is, how it's heard and
+    which streams play (Levels; Many hits), with the voice limit's keep flag, notices and way back;
+  - `sound.hits_on_you`, `your_hits`, `other_hits` and `hit_voices` (tuning format 66);
+  - the board's HITS rows, after GUNS, one a calibre: Q and E pick what's struck, holding G lands
+    that calibre's usual gun on you at its rate, F flies a plane past you being hit, C is the
+    Sound Mode;
+  - no change to the simulation or the network: step 0 brought all the events need.
+
+  Sheet, each as played (the mixer, the limiter, the mode):
+  - `hit-<calibre>-<surface>.wav` for all 45 pairs: its five hits half a second apart, then a
+    second of that calibre's usual gun at its rate, all hitting. The armour's tack is over metal skin,
+    as in the game;
+  - `hit-armour-ping.wav`, a 20 mm on the plate alone;
+  - `hits-on-you-<plane>.wav` and `-sim`: your engine at full throttle, and rifle rounds, then 20 mm,
+    on each part in turn (fuselage, engine, a wing, the tail, the pilot's armour): the Hurricane I
+    (fabric and metal), the Spitfire IX (metal), the Mosquito VI (wood);
+  - `hits-yours.wav` and `-sim`: your eight Brownings firing at a Bf 109E 300 u ahead, two in five
+    hitting; and `hits-yours-cannon`, a Tempest V's four Hispanos;
+  - `hits-others.wav` and `-sim`: a fight 400 u off, then 1,200 u, its guns and hits.
+
+  `numbers.txt` gives each hit's peak, RMS, length and power by band, and each scene's hits against
+  your guns and your engine. Guards: a hit peaks under −1 dBFS; the calibres rise in level in their
+  energy order on every surface; a shell's fabric holds less in five
+  lines than its metal, and a bullet's dies sooner (about 55 ms against 140); the middle one of a
+  kind's five hits has at most half of its energy over 300 Hz in five lines on metal, 65% on armour
+  (decided 47; the MK 108 on armour left out, as its own boom leads); no hit passes the No ticks
+  limits; a hit stream costs under 0.2% of a core.
+
+  **Hear:** hits on you by part (a Hurricane's fuselage rips; its engine clanks; its armour
+  tacks), your hits on others, others' far off.
+
+  **As built:**
+  - **How loud a hit is:** a rifle round's hit is 3 dB under a .303's own shot. Level with it, the
+    limiter flattened the cannon's hits towards the rifle's.
+  - **Then decided 47 changed every hit:** the owner heard the first build as "a little too
+    cartoonish" and picked B of four versions. The clean rings, the tear's sweep (3.2 kHz to 700 Hz),
+    the falling thud, the crackles that stood out after a cannon hit and the armour's chime are gone.
+  - **The airframe's thud in SIMULATION** is the guns' body 14 dB louder: at 6 dB it added almost
+    nothing.
+  - **Hits on you are one stream with two sides,** so both wings can be struck at once.
+  - **The 2-pounder's flak is heard as the 37 mm:** its shell bursts, and the bank's 40 mm is the
+    Vickers S's solid shot. **A shooter or gun that's gone** counts as a rifle round.
+  - **The guards:** calibres within 40% of each other in energy (0.7 dB) may fall in either order, as
+    the limiter decides those; no sample steps more than twice a smooth rise to the hit's peak.
+  - **`hits-yours` and `hits-others` have no engine in them;** the mixes for the levels do.
+  - **Cost:** a stream of hits on you, all its playheads busy, 0.16% of a core; the others about 0.14%.
+    The bank is 6.0 MB, built a calibre to a thread at load: 80-115 ms on many cores, 160 on four, 330
+    on one. Everything at its absolute busiest (your guns,
+    8 others' and 7 hit streams, nine planes each firing 340 rounds a second) is 3.5%, over the
+    3% budget; nine planes with eight Brownings and 7 planes hit 60 times a second, 2.7%.
+  - **At the owner's levels** (decided 48 and 49), RMS while they land, against your eight Brownings /
+    your engine at full throttle:
+
+    | Hits | ARCADE | SIMULATION |
+    |---|---|---|
+    | On you, 12 rifle rounds a second | −8 to −9 / −2 to −3 dB | −4 to −6 / −3 to −5 dB |
+    | On you, five 20 mm a second | −4 to −6 / 0 to +2 dB | −1 to −3 / −2 to 0 dB |
+    | Yours, eight Brownings hitting | −4 / +2 dB | −3 / −2 dB |
+    | Others', 400 u off | −13 / −7 dB | −19 / −18 dB |
+    | Others', 1,200 u off | −19 / −13 dB | −25 / −24 dB |
+
+  - **Near full scale in SIMULATION:** the sheet's and the mixes' mono renders are 3 dB louder than what
+    each ear gets in the game, where most sounds sit in the middle. In the game's own mix, all volumes
+    at 100, your engine, your guns and five cannon hits a second never pass full scale; with two or
+    three others firing close and four engines round you, once in about 15 minutes, for 0.2 ms. ARCADE
+    never does (−1.5 dBFS at most).
 - **E. Near misses and the click.** Sheet:
   - `nearmiss-<calibre>-8u.wav`, `-20u.wav` and `-40u.wav`;
   - `nearmiss-<calibre>-whizz.wav`;
@@ -1240,6 +1365,15 @@ what to listen for.
 - the busiest fit's voice costs under 0.4% of a core.
 
 ## Open questions
+
+**Step D's** (2026-12-23), waiting on the owner:
+
+1. **How loud hits on you are.** Answered: decided 48.
+2. **How loud your hits on others are.** Answered: decided 49.
+3. **The CPU budget** in the case nobody should meet, 3.5% against 3%. **Recommended: accept it.**
+4. **A limiter on the final mix.** Explosions and flak (#409) will take the little room SIMULATION has
+   left. **Recommended: build it with #409:** the guns' look-ahead limiter on both sides together, no
+   drive, a ceiling of −0.3 dBFS, so every sound under it stays as it is, 1 ms later.
 
 **Step C's** (2026-12-22; 2 and 3 are still the owner's to answer):
 
@@ -1337,7 +1471,7 @@ They stay below for their reasoning.
 | 1 | Whose guns are heard? | Yours, other fighters' (enemies and teammates, by distance with Doppler), and bomber gunners'. | Gun voices for your plane and the nearest 8 firing planes, gunners included (F1). Others by `Ear::outside` with Doppler on the voice and its barrel clocks. Two-seaters' gunners: Q6. |
 | 2 | Which hits are heard? | Hits on your plane, your hits on others, and others hitting others. | Hit streams: yours (kept), each target you hit, and the nearest 6 others' (Levels). |
 | 3 | Several guns of one type (eight Brownings)? | Out of step, a thick roar; each gun its own rhythm, slightly apart. | One voice per plane, a barrel per real gun: barrel 0 at the game's rate, the rest detuned up to ±2% (summing to zero), started up to 25 ms apart, jittered 1%. Exact counts by budget. |
-| 4 | How do hits differ? | By calibre and surface: fabric rips and snaps, metal clangs and bangs, armour plate rings with a ping. | The hit model: 9 calibres × surfaces × 3 variants; HE bursts; solid shot's crash. |
+| 4 | How do hits differ? | By calibre and surface: fabric rips and snaps, metal clangs and bangs, armour plate rings with a ping. | The hit model: 9 calibres × surfaces × 5 variants (3 until decided 47); HE bursts; solid shot's crash. |
 
 ### Round 2 (2026-12-20)
 
@@ -1418,6 +1552,15 @@ step 0.
 | 45 | A click on the guns, clearest on the Molins (v0.1.2-pre.10) | "There's a click noise on the guns that can be removed". Of four versions (as now; without the mechanism; with a softer start to each shot; both), "D sounds the best": both. | The report; The mechanism's cycle; The shot tables. |
 | 46 | The far merge: past 1,500 u a plane's barrels became one steady beat (step C, v0.1.2-pre.11) | "Turn off blending". Far guns keep their churn. | Distance, Doppler and pan. |
 
+### After step D's first build (2026-12-23): the sound of hits
+
+| # | Question | The owner's answer | In this spec |
+|---|---|---|---|
+| 47 | How the hits sound (step D's first WAVs) | "The sounds feel a little too cartoonish". Of four versions (A as built; B dry and real; C, B with more thump, cannon hits led by the explosion; D, B dulled), "Yeah, B". Its armour is a short tack with a trace of ring, in place of decided 4's ping. | What a hit sounds like. |
+| 48 | How loud hits on you are, as a share of your guns' loudness | "C" of four mixes in each mode (0.5, 1, 1.4, 2): 1.4, in both. A rifle hit's loudest moment is then about 6 dB over your engine in ARCADE and 3 in SIMULATION. | Levels. |
+| 49 | How loud your hits on others are | "C" of four (0.35, 0.7, 1, 1.4): 1, in both modes, 3 dB under hits on you (decided 6). | Levels. |
+| 50 | The guns and hits in flight (v0.1.2-pre.12 to pre.15) | "I like the sounds", then "go ahead and merge": others' guns, the hits, and others' hits on others at 0.7 stay as built. | Levels. |
+
 ## Still unconfirmed
 
 - **Muzzle energy as the blast's measure,** and the .303's 1,600 Hz report centre. Both are
@@ -1430,12 +1573,17 @@ step 0.
   20 mm's, Madsen's and 6-pounder's), and the Vickers S's long recoil.
 - **The projectiles' lengths** used in the crack. The HE charges of the 20 mm (game average),
   23 mm, MK 101 and 37 mm.
-- **The plate-mode ratios** for metal; the wood surface's resonances.
+- **The panels' damping.** Real skin's loss factor is about 0.02-0.05 (general figures), so its high
+  modes die first. The hits' modes all last about as long as each other (metal's about 26 ms to 1/e),
+  as in the version the owner picked: by the real figures a rifle hit would last half as long and
+  ring on fewer notes.
+- **The panels' size** and the wood surface's resonances. No clean close recording of a bullet through aircraft skin or doped fabric was found.
 - **Every *nc* cell in the construction table.** In particular:
   - the Ar 65E, B-6A and Do 23G (no source read);
   - the P-12E's tail;
   - the Gladiator's fuselage;
-  - the Typhoon's and Tempest's wings.
+  - the Typhoon's and Tempest's wings;
+  - the Ki-27b and Ki-45 (no source read gives their covering), and the A2N3's and Ki-10's tails.
 - **The Vickers S's action,** and whether the P-51B fit's cannon were US-built.
 - **All levels and lengths marked "start".**
 
@@ -1564,7 +1712,7 @@ The Type 89 isn't shared: its longer round gives a tenth more energy than the .3
 - **Memory and load:** 36 types and rates in place of 30, 8.4 MB in place of 7.1, built in 56-59 ms
   in place of 51 on the machine that measured both. The planes' second
   rates since make it 40; not measured again.
-- **Left for later:** Japan's twelve have no rows yet in Construction by part, which the hits' sounds need.
+- **Their construction,** which the hits need, is in Construction by part (step D).
 
 ### Still unconfirmed about them
 
@@ -1579,7 +1727,7 @@ The Type 89 isn't shared: its longer round gives a tenth more energy than the .3
 
 ### Sources for them
 
-J1-J13 are this section's own. Wikipedia pages were read on 2026-12-22.
+J1-J22 are this section's own (J14-J22 are Construction by part's). Wikipedia pages were read on 2026-12-22.
 
 - **J1** Wikipedia: [Type 89 machine gun](https://en.wikipedia.org/wiki/Type_89_machine_gun) and [八九式固定機関銃](https://ja.wikipedia.org/wiki/八九式固定機関銃): a Vickers Class E built under licence for the 7.7 x 58 mm round; 820 m/s; 12.7 kg; 700-900 a minute.
 - **J2** Wikipedia: [九七式七粍七固定機銃](https://ja.wikipedia.org/wiki/九七式七粍七固定機銃): the Navy's Vickers, firing the .303 round; 745 m/s; 900 a minute, 600-700 synchronised.
@@ -1594,3 +1742,12 @@ J1-J13 are this section's own. Wikipedia pages were read on 2026-12-22.
 - **J11** Wikipedia: [ホ3 (機関砲)](https://ja.wikipedia.org/wiki/ホ3_(機関砲)): gas; 400 a minute; 800 m/s; 32.6 kg.
 - **J12** The same US catalogue, archived: [Modified Model 97](https://web.archive.org/web/20100526090655/http://www.lonesentry.com/ordnance/20-mm-aircraft-machine-gun-mod-type-97.html): gas, the sear holding the piston back; 74 lb; 300 a minute (est.).
 - **J13** [A. Williams and E. Gustin, WWII fighter gun effectiveness](https://web.archive.org/web/2015/http://www.quarryhs.co.uk/WW2guneffect.htm), archived: the 20 x 72RB round's 128 g at 600 m/s.
+- **J14** [All-Aero: Nakajima NY / A2N / Type 90](https://all-aero.com/2025/02/22/nakajima-ny-a2n-type-90): "a fabric-covered metal fuselage and a similarly skinned wing of mixed construction". Read 2026-12-22, as J15-J22 were.
+- **J15** [All-Aero: Kawasaki Ki-10](https://all-aero.com/2025/01/27/kawasaki-ki-10-type-95): "alloy sheet and fabric-covered", with "a flush riveted light alloy skin over the forward fuselage".
+- **J16** [Airpages: Ki-10](https://airpages.ru/eng/jp/ki10.shtml): wings of "fabric-covered metal"; the fuselage "a welded frame with a mixed metal-cloth covering".
+- **J17** [Wikipedia: Mitsubishi A6M Zero](https://en.wikipedia.org/wiki/Mitsubishi_A6M_Zero): "Most of the aircraft was built of a new top-secret aluminium alloy".
+- **J18** [Wikipedia: Nakajima Ki-43](https://en.wikipedia.org/wiki/Nakajima_Ki-43_Hayabusa): the army's first "all-metal" fighter with an enclosed cockpit and retracting undercarriage.
+- **J19** [Wikipedia: Nakajima Ki-44](https://en.wikipedia.org/wiki/Nakajima_Ki-44): "metal-skinned except for the control surfaces, which were fabric covered".
+- **J20** [Wikipedia: Kawasaki Ki-61](https://en.wikipedia.org/wiki/Kawasaki_Ki-61): "The all-metal, semi-monocoque fuselage"; three-spar wings; "fabric-covered ailerons, elevators and rudders".
+- **J21** [Wikipedia: Nakajima Ki-84](https://en.wikipedia.org/wiki/Nakajima_Ki-84): "of all-metal construction, except for the fabric-covered control surfaces".
+- **J22** [Smithsonian: Kawanishi N1K2-Ja](https://airandspace.si.edu/collection-objects/kawanishi-n1k2-ja-shiden-violet-lightning-kai-modified-george/nasm_A19830237000): "All-metal monocoque construction".

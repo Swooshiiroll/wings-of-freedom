@@ -12,6 +12,7 @@
 #include "core/engine_revs.hpp"
 #include "core/engine_sound.hpp"
 #include "core/gun_listen.hpp"
+#include "core/hit_model.hpp"
 #include "core/menu.hpp"
 #include "core/mixer.hpp"
 #include "core/settings.hpp"
@@ -58,9 +59,14 @@ namespace wof::game {
 // plane picked, past you firing as another plane does in flight (core/gun_listen.hpp,
 // outside_guns_heard): the outside mix at other_guns of your guns' loudness, by its distance and
 // Doppler, in SIMULATION through that plane's cockpit; gunners fire bursts, as they do.
-// It follows the Master, Effects and Music volumes, the type volumes (#407: a sound plays at its
-// recipe's type's, as in the game; the panel says which) and Quiet in Background (main.cpp sends
-// them to the audio every frame they change, board open or not), and plays even with Mute on
+// Its HITS rows (build plan D), a calibre each after the guns: Q and E pick what's struck (metal,
+// fabric, an engine, armour, wood), and holding G lands that calibre's usual gun on you at its
+// rate, every round, at hits_on_you of the mode's level (C). F flies a plane past you being hit so,
+// as others' hits are heard (core/hit_listen.hpp, outside_hits_heard; in SIMULATION through a
+// closed canopy). The waveform is one hit's, its first variant. It follows the Master, Effects and
+// Music volumes, the type volumes (#407: a sound plays at its recipe's type's, as in the game; the
+// panel says which) and Quiet in Background (main.cpp sends them to the audio every frame they
+// change, board open or not), and plays even with Mute on
 // ("MUTED IN GAME" shows). `rules` are the game's (the tuning's), for a plane's flight.
 //
 // `audio` is null in a shot (--sound-board --shot): it only draws.
@@ -74,7 +80,8 @@ class SoundBoard {
     // engine's, plays it as that plane (its step 0 without one). False if there's no such sound,
     // or the plane and step don't use it.
     // A gun type's id (browning-303) picks its GUNS row, and ID[:STEP] (or ID:gunner) plays it as
-    // that plane's fit.
+    // that plane's fit; hit-CALIBRE (hit-cannon20) its HITS row, on a surface (metal, fabric,
+    // engine, armour or wood).
     bool preselect(const SoundLibrary& library, std::string_view name, std::string_view as);
     // --board-mode arcade|simulation (#407): the preview's Sound Mode, heard as a plane.
     void preview_mode(HearMode mode) noexcept { mode_ = mode; }
@@ -143,7 +150,17 @@ class SoundBoard {
               bool trigger);
     void stop_guns(Audio* audio);
 
-    int row_ = 0;            // the picked row: the sounds, the tunes, then the guns
+    // The HITS rows (#408 build plan D): the calibre picked, if a HITS row is, and what it strikes.
+    [[nodiscard]] std::optional<Calibre> picked_hit(const SoundLibrary& library) const noexcept;
+    [[nodiscard]] HitSurface hit_surface() const noexcept;
+    [[nodiscard]] VoiceParams hits_heard(const SoundParams& p) const;
+    void start_hits(Audio* audio, const SoundLibrary& library, const SoundParams& p, bool fly);
+    // Holding G, or flown past: that calibre's usual gun landing by the board's clock.
+    void strike(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p,
+                bool trigger);
+    void stop_hits(Audio* audio);
+
+    int row_ = 0;            // the picked row: the sounds, the tunes, the guns, then the hits
     std::string row_name_;   // its name, kept as the list changes
     std::uint64_t seen_ = 0; // the library's version last looked at
     // A loop playing when the library changed: started again once the audio has that library.
@@ -163,7 +180,8 @@ class SoundBoard {
     float fly_s_ = 0.0f;
     bool muffle_ = false;
     int throttle_ = 100; // percent: a loop sounds as written at full throttle
-    int as_ = 0;         // an engine's: 0 as written, else its users' as_ - 1
+    int as_ = 0;         // an engine's: 0 as written, else its users' as_ - 1; a HITS row's: what's
+                         // struck (hit_surface)
     // As a plane, the preview's Sound Mode (C): it starts in ARCADE, never the game's Sound Mode
     // (owner, 2026-12-19; --board-mode may say SIMULATION), and is kept as the sound or plane
     // changes, heard only as a plane.
@@ -185,6 +203,15 @@ class SoundBoard {
     double age_s_ = 0.0;
     bool refused_ = false;
     bool gun_fly_ = false; // flown past, `fly_s_` in
+
+    // The hit stream G lands on (build plan D): as the guns' above.
+    Voice hits_;
+    bool hitting_ = false;
+    bool hit_fly_ = false;
+    std::int64_t landed_ = 0; // hits sent
+    double struck_s_ = 0.0;
+    int last_variant_ = -1;
+    bool hits_refused_ = false;
 };
 
 // --ref-sheet DIR (design/sound.md, The sound board, its --ref-sheet item): every *.wav in `dir`

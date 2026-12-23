@@ -91,7 +91,19 @@ them under its version (see CLAUDE.md, "Releasing").
   or a bomber's gunners past (F; `--board-fly S` for a shot), and `--sound-sheet` renders fly-bys.
   Tuning format 65. Every gun lost its click (the owner's pick by ear after v0.1.2-pre.10): the
   mechanism is off in every mix, and each shot's crack rises over 0.4 ms times its size instead of
-  starting at full height. Hits and near misses come next.
+  starting at full height.
+  **Step D, hits:** every round that strikes a plane is heard by its calibre and by what it struck:
+  fabric, metal, an engine, armour (where `armour_share` halves the damage) or the Mosquito's wood,
+  each part by the plane's real construction (`core/hit_sound`, all 55 planes, a test failing on a
+  missing row). The bank is integer-only and built at load (`core/hit_model`: 9 calibres, 5 surfaces,
+  5 different hits of each), dry and real after the owner found the first build "a little too
+  cartoonish": dense, damped rings, no pitch glides, no ticks (checked over every hit). Each struck
+  plane has a hit stream in the mixer (`core/hit_voice`), planned from each tick's events
+  (`core/hit_listen`): hits on you kept and panned to the wing they struck (`sound.hits_on_you` 1.4),
+  yours on others at a set level (`your_hits` 1.0), others' on others by distance (`other_hits`,
+  the `hit_voices` 6 nearest). The sound board has a HITS row for each calibre, and `--sound-sheet`
+  renders them. Nothing in the simulation or the messages changes. Tuning format 66. Near misses come
+  next.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),
