@@ -110,8 +110,9 @@ whatever the enemy-aim setting or the wave, and its kills are yours, with their 
   same arc serves an enemy's or an escort's Bf 110C and Ju 87D.
 - **What it fires at:** the nearest **enemy** plane in its arc within **160 u**
   (`gunner.range_u`), in the bombers' bursts (`gunner.burst_s`, `gunner.pause_s`). Never your
-  side: your escort's planes and other players' (co-op). It holds fire rather than hit another
-  player in the way; your escort is no reason to, as your rounds pass through it.
+  side: your escort's planes and other players' (co-op). It holds fire (saving no shots up)
+  rather than hit another player in the way; your escort is no reason to, as your rounds pass
+  through it.
 - **Aim:** halfway between the enemy's first and best (`ai.aim_error_first_deg` and
   `aim_error_best_deg`, `ai.reaction_first_s` and `reaction_best_s`): off by up to **5°**, looking
   again every **0.325 s**. Worked out from those keys, with no key of its own. It leads its target
@@ -637,7 +638,7 @@ fighters can catch them (owner, 2026-11-27).
   plane of the other side (you, or your escort) within **160 u** in their arcs, in **short bursts**
   (0.6 s on, 0.6 s off). They follow
   your enemy aim setting and sharpen with later waves. They hold fire rather than hit their own
-  side.
+  side, and save no shots up while they do (#451).
   - **They lead properly** (owner, 2026-12-05; every gunner, a fighter's rear gunner too, on both
     sides): their rounds carry their own plane's motion, as the pilot's rounds do, and they aim
     where the target will be when a round gets there, from its seen motion, climb or dive
@@ -680,8 +681,9 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   - Machine guns and cannon fire aimed streams at their real rate, every round a tracer.
   - Heavy guns fire timed shells to where you're heading. Bursts scatter **4 u** plus **0.15 u**
     per u of your height, and damage like a bomb's blast.
-- Guns fire only at players and hold fire rather than shoot through their own planes. A burst can
-  still catch an enemy that flies into it.
+- Guns fire only at players and hold fire rather than shoot through their own planes. Holding, they
+  save no shots up: when the way clears they fire at once if they were ready, then at their real
+  rate (#451). A burst can still catch an enemy that flies into it.
 - **Warning:** only what you see: flashes, tracers and black bursts.
 - **Destroying them:** strafe (rounds reaching the ground on the gun) or bomb. A machine gun has
   **20 HP**, a cannon **30**, a heavy **45**. Light guns are worth **50 points**, heavy ones
