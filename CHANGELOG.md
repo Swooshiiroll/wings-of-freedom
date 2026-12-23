@@ -5,7 +5,7 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
-## [0.1.1-3] - 2026-12-22
+## [0.1.1-3] - 2026-12-23
 
 - **Copy and paste in the text boxes** (#456; owner, 2026-12-23): save slots' and co-op saves'
   names, the pilot name, Join's address, both password boxes, the port, ADD IP, and a saved
