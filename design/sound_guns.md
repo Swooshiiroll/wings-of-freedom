@@ -583,15 +583,19 @@ Brownings against your engine at full throttle, its level reckoned as in design/
 
 ### What a hit sounds like (decided 4)
 
+- **Dry and real, not cartoonish** (decided 47). The first build rang each surface on 3 to 5 clean
+  notes, which is how a cartoon clang is made: its five strongest lines held 89% of a rifle hit's
+  energy over 300 Hz on metal, where recordings of struck sheet metal hold 16-41%. Nothing glides in
+  pitch, no hit is the same twice, and what rings is dense and damped.
 - **Every hit starts with an impact transient,** sized by the projectile's energy. The surface
   then answers:
 
   | Surface | What answers | Meant to be heard as |
   |---|---|---|
-  | **Fabric** (doped, drum-tight) | a skin pop (a fast-decaying drum mode, 800-2,500 Hz); for cannon, a tearing rip: band-passed noise sweeping down over 100-400 ms; a little ring from the frame's tubes | rips and snaps |
-  | **Metal** (stressed aluminium skin, 1-2 mm) | an inharmonic plate ring: 5 modes at the simply-supported plate's ratios (1, 2.5, 4, 5, 6.5 *nc*), 300 Hz-3 kHz, decaying in 50-200 ms | clangs and bangs |
-  | **Engine** (a cast block; metal's heavier tone) | the same kind of ring, lower, shorter and duller: a solid clank with a thud under it | a heavy clank |
-  | **Armour** (steel plate, 6-12 mm) | a long, high ring (2-4 kHz, 0.3-0.6 s): the ping; a dull thud under it for cannon | rings with a ping |
+  | **Fabric** (doped, drum-tight) | a bullet goes through with a snap: a skin pop (a fast-decaying drum mode, 800-2,500 Hz) and a few threads, over in about 55 ms; a shell tears a ragged hole: a rough, jerky rip of noise, 100-130 ms, with no sweep in pitch | snaps and rips |
+  | **Metal** (stressed aluminium skin, 1-2 mm) | the panel's many modes at once, densely and randomly spread (a 1.2 mm bay has some 40 a kHz), damped by its rivets and frames, blurring into noise higher up: a dry, coloured crack, not a note, 40 dB down in about 135 ms (170 for a 20 mm) | clangs and bangs |
+  | **Engine** (a cast block; metal's heavier tone) | the same, lower, shorter and duller: a solid clank with a thud under it | a heavy clank |
+  | **Armour** (steel plate, 6-12 mm) | a short, hard tack with a trace of ring: fewer modes than skin, but the plate is bolted down, so it doesn't chime (decided 47; until then a 0.3-0.6 s ping); a dull thud under it for cannon | a tack with a trace of ping |
   | **Wood** (decided 12: the Mosquito's plywood) | a dry, hollow knock (300-800 Hz resonances, fast decay) and a splintering crackle | knocks and splinters |
 
 - **Cannon shells burst.** HE and mine shells add a small blast, sized by their charge, and a
@@ -599,12 +603,17 @@ Brownings against your engine at full throttle, its level reckoned as in design/
 - **Solid shot doesn't burst:** the 40 mm Vickers S and the 57 mm fired solid shot. They make an
   enormous clang or crash instead.
 - **No clicks** (as decided 45 for the guns): no part of a hit starts at full height. Each rises by
-  a smooth step over the guns' crack rise (400 µs × s, by the round's energy) before it's levelled,
-  and nothing in a hit stops short: a sound cut for another fades over 3 ms.
+  a smooth step (the impact over 600 µs × s, by the round's energy) before it's levelled, and
+  nothing in a hit stops short: a sound cut for another fades over 3 ms.
+- **No ticks:** no hit steps more than 90% of its own peak from one sample to the next, and its
+  energy over 6 kHz is at least 12 dB under the whole (10 dB for a bullet's snap through fabric). A
+  peak held down is turned down around it, for 1 ms either side, never bent.
 - **Body, not plinks** (as decided 26 for the guns): a hit on skin has the low thud of the panel
   under its ring, and the ring is quieter than the impact.
-- **Three variants** differ in where the plate was struck (its modes' levels), its pitch (±6%) and
-  its noise, so a burst is never one sound repeated.
+- **Five different hits of each kind** (three until decided 47): a plain one, one lighter and
+  shorter, three duller, two of those heavier, each with its own modes and noise. Struck by hand, two
+  hits in the recordings differ 1.2 to 2.3 times in brightness; these, about 1.2 to 1.4.
+- **A shell's fragments** come within 10-30 ms, thinned at random and mostly buried in its burst.
 
 ### The calibres' numbers
 
@@ -622,9 +631,9 @@ Hits use the game's calibre (the projectile), not the gun type.
 | Cannon40 | 1,361 g | 570 m/s | none (solid AP) |
 | Cannon57 | 2,860 g | 892 m/s | none (solid AP, [cal 12]) |
 
-- **The bank:** 9 calibres × 5 answers (fabric, metal, engine, armour, wood) × 3 variants = 135
-  one-shots, built at load by the same integer code. (This spec first said 4 and 108, with the
-  engine's tone uncounted.)
+- **The bank:** 9 calibres × 5 answers (fabric, metal, engine, armour, wood) × 5 variants = 225
+  one-shots, built at load by the same integer code. (This spec first said 4 answers and 3 variants,
+  108.)
 - **How much louder a bigger round is:** by its energy, its shell's burst included, at half the real
   spread in dB, as the guns are (`sound.gun_level_spread`).
 
@@ -1096,7 +1105,7 @@ come back when there's room. Q11 asks for 48.
 
 - **Gun tables:** 22 types × (close + outside + 1-3 cockpit installations) × 4 variants:
   about 5 MB.
-- **Hits:** 135 one-shots of about 250 ms: about 3.2 MB (as built 4.7 MB).
+- **Hits:** 225 one-shots of up to about 500 ms: about 6 MB (4.7 MB with three variants).
 - **Near misses and the click:** about 0.3 MB.
 - **Built at load:** about 4 M samples by integer code, est. 50-100 ms, on the loader beside the
   recipes.
@@ -1145,7 +1154,10 @@ sampled, as for the engines.
   - ground firing of a Browning .303, an MG 17, a .50 M2, an MG 151/20 and a Hispano
     (museum and airshow demonstrations, Wikimedia Commons, Freesound);
   - and, for near misses, range recordings of supersonic cracks.
-- **Not looked for yet:** this spec was written without them.
+- **For the hits (2026-12-23):** struck sheet metal, anvils, drums, cloth, wood and bullet impacts, all
+  CC0, from the Internet Archive (the USC / Sunset Editorial library; Nicholas A. Judy's The Designer's
+  Choice) and OpenGameArt (rubberduck, blacklodge, BMacZero). Measured only: how long they last, how
+  few lines hold their energy, how much two hits differ. The guns were built without any.
 - **`--ref-sheet` pictures them.** Its pulse measure gives a recording's firing rate, and its
   centre gives the report's.
 - **They're checks, not targets.** As the owner found with the engines, old recordings can be
@@ -1284,8 +1296,9 @@ what to listen for.
 
   `numbers.txt` gives each hit's peak, RMS, length and power by band, and each scene's hits against
   your guns and your engine. Guards: a hit peaks under −1 dBFS; the calibres rise in level in their
-  energy order on every surface; fabric rings less than metal, and armour's ping sits at 2-4 kHz;
-  no sample steps more than its rise allows (no clicks); a hit stream costs under 0.2% of a core.
+  energy order on every surface; fabric rings less than metal; no more than half of a hit's energy
+  over 300 Hz is in five lines on metal, 65% on armour (decided 47); no hit passes the No ticks
+  limits; a hit stream costs under 0.2% of a core.
 
   **Hear:** hits on you by part (a Hurricane's fuselage rips; its engine clangs; its armour
   pings), your hits on others, others' far off.
@@ -1293,10 +1306,9 @@ what to listen for.
   **As built:**
   - **How loud a hit is:** a rifle round's hit is 3 dB under a .303's own shot. Level with it, the
     limiter flattened the cannon's hits towards the rifle's.
-  - **Rifle and .50 rounds tear fabric too,** for 30-45 ms after the pop; cannon rip it for 160-390 ms.
-  - **After a cannon hit come small crackles:** a shell's fragments on metal and engines, splinters on
-    wood. They're meant; they're also the nearest thing here to the guns' click (decided 45), so
-    they're the owner's to judge.
+  - **Then decided 47 changed every hit:** the owner heard the first build as "a little too
+    cartoonish" and picked B of four versions. The clean rings, the tear's sweep (3.2 kHz to 700 Hz),
+    the falling thud, the crackles that stood out after a cannon hit and the armour's chime are gone.
   - **The airframe's thud in SIMULATION** is the guns' body 14 dB louder: at 6 dB it added almost
     nothing.
   - **Hits on you are one stream with two sides,** so both wings can be struck at once.
@@ -1348,8 +1360,7 @@ what to listen for.
    SIMULATION.
 2. **How loud your hits on others are** (`sound.your_hits`): A 0.35, B 0.7, C 1, D 1.4.
    **Recommended: C with C above** (3 dB under hits on you, decided 6), else B.
-3. **The crackle after a cannon hit** (fragments, splinters): kept, softer, or gone?
-4. **The CPU budget** in the case nobody should meet, 3.5% against 3%. **Recommended: accept it.**
+3. **The CPU budget** in the case nobody should meet, 3.5% against 3%. **Recommended: accept it.**
 
 **Step C's** (2026-12-22; 2 and 3 are still the owner's to answer):
 
@@ -1528,6 +1539,12 @@ step 0.
 | 45 | A click on the guns, clearest on the Molins (v0.1.2-pre.10) | "There's a click noise on the guns that can be removed". Of four versions (as now; without the mechanism; with a softer start to each shot; both), "D sounds the best": both. | The report; The mechanism's cycle; The shot tables. |
 | 46 | The far merge: past 1,500 u a plane's barrels became one steady beat (step C, v0.1.2-pre.11) | "Turn off blending". Far guns keep their churn. | Distance, Doppler and pan. |
 
+### After step D's first build (2026-12-23): the sound of hits
+
+| # | Question | The owner's answer | In this spec |
+|---|---|---|---|
+| 47 | How the hits sound (step D's first WAVs) | "The sounds feel a little too cartoonish". Of four versions (A as built; B dry and real; C, B with more thump, cannon hits led by the explosion; D, B dulled), "Yeah, B". Its armour is a short tack with a trace of ring, in place of decided 4's ping. | What a hit sounds like. |
+
 ## Still unconfirmed
 
 - **Muzzle energy as the blast's measure,** and the .303's 1,600 Hz report centre. Both are
@@ -1540,7 +1557,8 @@ step 0.
   20 mm's, Madsen's and 6-pounder's), and the Vickers S's long recoil.
 - **The projectiles' lengths** used in the crack. The HE charges of the 20 mm (game average),
   23 mm, MK 101 and 37 mm.
-- **The plate-mode ratios** for metal; the wood surface's resonances.
+- **The panels' damping** (loss factor 0.02-0.05, general figures) and size; the wood surface's
+  resonances. No clean close recording of a bullet through aircraft skin or doped fabric was found.
 - **Every *nc* cell in the construction table.** In particular:
   - the Ar 65E, B-6A and Do 23G (no source read);
   - the P-12E's tail;
