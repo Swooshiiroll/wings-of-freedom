@@ -344,6 +344,10 @@ TEST_CASE("The escort is shared out over the players and their nations, the call
 
 TEST_CASE("Enemy fighters go for the escort first, then the player with the most kills") {
     Rules r;
+    // The machine guns at their damage before #429: at 3.5 and 6 the lone enemy shoots down all
+    // three hands-off players before the SOS escort comes, and this is about whom it picks.
+    r.weapon.calibres[static_cast<std::size_t>(Calibre::Rifle)].damage = 1.0f;
+    r.weapon.calibres[static_cast<std::size_t>(Calibre::Heavy)].damage = 2.5f;
     World w = game(r, 3);
     const int e = enemy(w, r);
     Pilot& p = w.pilots.back();

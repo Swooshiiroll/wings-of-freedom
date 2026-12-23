@@ -86,7 +86,7 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
     CHECK_FALSE(from_tuning("stand_in.speed_u_s = 110\ncamera.lead_u = 33\n", t, errors));
     CHECK(errors.find("line 1: unknown key stand_in.speed_u_s") != std::string::npos);
     CHECK(t.camera.lead_u == doctest::Approx(33.0f));
-    // Format 62's far merge (#408, decided 46), read as it stands: that line alone is let go.
+    // The test builds' far merge (#408, decided 46), read as it stands: that line alone is let go.
     errors.clear();
     CHECK_FALSE(
         from_tuning("format = 62\nsound.gun_merge_u = 1500\nsound.other_guns = 0.5\n", t, errors));
@@ -97,6 +97,8 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
     CHECK(text.find("format = 63\n") != std::string::npos);
+    CHECK(text.find("calibre.rifle.damage = 3.5\n") != std::string::npos); // (#429)
+    CHECK(text.find("price.priced_rifle_damage = 1\n") != std::string::npos);
     // Format 59 (#419): how fast engines turn, for the tachometer and the engines' sound.
     CHECK(text.find("revs.idle_share = 0.16666667\n") != std::string::npos);
     CHECK(text.find("revs.settle_s = 1\n") != std::string::npos);
@@ -131,7 +133,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("sound.gun_detune = 0.02\n") != std::string::npos);
     CHECK(text.find("sound.gun_start_ms = 25\n") != std::string::npos);
     CHECK(text.find("sound.gun_ceiling_db = -3\n") != std::string::npos);
-    // Format 62 (#408): other planes' guns.
+    // Format 63 (#408): other planes' guns.
     CHECK(text.find("sound.other_guns = 1\n") != std::string::npos);
     CHECK(text.find("sound.gun_voices = 8\n") != std::string::npos);
     CHECK(text.find("sound.gun_merge_u") == std::string::npos); // gone in 63 (decided 46)

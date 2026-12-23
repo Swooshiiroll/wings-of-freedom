@@ -13,6 +13,7 @@
 
 #include "core/camera.hpp"
 #include "core/fighter.hpp"
+#include "core/fitting.hpp"
 #include "core/hitbox.hpp"
 #include "core/look.hpp"
 #include "core/plane_rules.hpp"
@@ -336,9 +337,10 @@ TEST_CASE("Japan's other eleven fighters carry their reviewed figures (design/ja
         float turn_s;
         float hours;
         float ceiling;
-        float damage_s; // its fixed guns'
+        float damage_s; // its fixed guns', at the damage the shop prices them by (#429)
     };
     const Rules r;
+    const WeaponParams priced = priced_weapons(r.weapon, r.price);
     for (const Row& row : std::initializer_list<Row>{
              {PlaneId::Ki10, "Ki-10-II", 1937, 249.0f, 2600.0f, 63.0f, 15.0f, 3.2f, 32800.0f,
               28.3f},
@@ -373,7 +375,7 @@ TEST_CASE("Japan's other eleven fighters carry their reviewed figures (design/ja
         for (int g = 0; g < t.gun_count; ++g) {
             const GunSpec& gun = t.guns[static_cast<std::size_t>(g)];
             if (gun.mount == Mount::Fixed) {
-                const float hit = r.weapon.calibres[static_cast<std::size_t>(gun.calibre)].damage;
+                const float hit = priced.calibres[static_cast<std::size_t>(gun.calibre)].damage;
                 damage += gun.rpm / 60.0f * hit;
             }
         }

@@ -171,11 +171,13 @@ struct Tuning {
 // 61 (#408): your own guns turned down against your engine (decided 39 and 40): sound.own_guns
 // from 1 to 0.4, sim_own_guns from 1 to 0.63; and own_gunner is now a share of them, not a
 // loudness of its own.
-// 62 (#408): other planes' guns in flight: their loudness as a share of yours (sound.other_guns),
-// how many are heard at once (gun_voices), the air's low-pass far away (gun_far_hz) and, until 63,
-// how far off a gun entry's barrels merged (gun_merge_u).
-// 63 (#408): other planes' barrels keep their own clocks however far off (decided 46):
-// sound.gun_merge_u is gone.
+// 62 (#429, v0.1.1-3; 54 on release/0.1.1): the machine guns hit harder, the owner's balance tune:
+// calibre.rifle.damage 3.5 (was 1) and calibre.heavy.damage 6 (was 2.5); GUNS fits stay priced
+// and ordered at the old damage (price.priced_rifle_damage, priced_heavy_damage).
+// 63 (#408): other planes' guns in flight: their loudness as a share of yours (sound.other_guns),
+// how many are heard at once (gun_voices) and the air's low-pass far away (gun_far_hz). (Test
+// builds v0.1.2-pre.10 and 11 had these as 62, with sound.gun_merge_u, gone by decided 46: other
+// planes' barrels keep their own clocks however far off.)
 inline constexpr int kTuningFormat = 63;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from

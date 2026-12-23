@@ -158,6 +158,17 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [0.1.1-3] - 2026-12-22
 
+- **The battle keeps real time while someone is in the Hangar** (#424; owner, 2026-12-21: "The
+  multiplayer games lag when the host goes into the hangar (treat it like if anyone goes into
+  the hangar)").
+  - **The bug:** in a network battle, the front-screens branch (the Hangar at base, a late
+    joiner's, PAINT and fitting) counted the battle's ticks from `last` to `bg_now`, but reset
+    `last` after `present()`. So each frame's drawing and present wait never reached the clock,
+    and the battle ran slow: on the host, for everyone.
+  - **The fix:** the clock now runs on from `bg_now`, as in flight. Screens with no battle under
+    them still reset it after present.
+  - **Measured hidden** (temporary test code, not committed): 600 ticks in the host's Hangar took
+    16.9 s before the fix and 10.00 s after.
 - **Teamkill Penalty None costs the victim nothing** (#423; owner, 2026-12-21, "the killed party
   still loses their points when they shouldnt"). Under the game rules' Penalty None, a player
   shot down by a teammate or a bot used to lose their unbanked points as in any crash, as the
@@ -208,6 +219,15 @@ them under its version (see CLAUDE.md, "Releasing").
   Loose or Tight, the targeting gauge's green rim and the red level bars still went by your own
   Aiming Tolerance, though the host judged your rounds by the game's. Both now use the rule in force
   (`core/weapons`, `your_height_rule`). `kNetProtocol` stays for both: no message changed.
+- **The machine guns hit harder** (#429; the owner's balance tune, 2026-12-21, from the calibre
+  sheet). Damage a hit: rifle calibre (.30, .303, 7.92 mm) **3.5** (was 1), .50 and 13 mm **6**
+  (was 2.5); the cannons are unchanged. It goes for every plane's guns: yours, the bots', the
+  enemy fighters' and the gunners'. The ground flak keeps its own damage.
+  - **The shop stays as it was** (owner): GUNS fits are still priced and ordered by their fire at
+    the old 1 and 2.5, the new `price.priced_rifle_damage` and `price.priced_heavy_damage`. At the
+    new damage alone, 37 of the 58 gun fits' prices and 4 planes' GUNS lists would have moved.
+  - `kTuningFormat` 54 on release/0.1.1 (62 on main), so a kept `tuning.txt` with the old numbers
+    is set aside. No protocol bump: the host runs the battle and sends its `tuning.txt`.
 
 ## [0.1.1-2] - 2026-12-20
 

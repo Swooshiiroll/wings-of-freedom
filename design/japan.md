@@ -42,7 +42,8 @@ it but the lower health.** Nothing here is the owner's decision unless it says s
 | 12 | `n1k2` | Kawanishi N1K2-J Shiden Kai (Navy) | 1945 | 380 | 3,470 | 90 (est.) | 18 (est.) | 3.5 | 267 | 35,300 |
 
 - Damage a second is the fixed guns only: rounds a minute ÷ 60 × damage a hit (Rifle 1, Heavy 2.5,
-  Cannon20 8).
+  Cannon20 8). Every such figure here is at that scale, from before the machine guns' tune (#429,
+  v0.1.1-3: Rifle 3.5, Heavy 6 in a fight, Japan's too); the shop still prices guns by it.
 - The hangar's three pages get four planes each: 1931-39, 1940-42, 1943-45.
 - The line in code:
   `A2N3, Ki10, A5M4, Ki27b, A6M2, Ki43, Ki45, Ki44, Ki61, A6M5, Ki84, N1K2`.
