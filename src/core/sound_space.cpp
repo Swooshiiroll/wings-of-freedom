@@ -31,6 +31,12 @@ float distance_gain(float distance_u, const SoundParams& p) noexcept {
     return std::clamp(falloff / (falloff + d) * fade, 0.0f, 1.0f);
 }
 
+float still_loud(std::uint32_t age, std::uint32_t full, std::uint32_t length) noexcept {
+    const std::uint32_t falls = length > full ? length - full : 1;
+    const float share = static_cast<float>(age > full ? age - full : 0) / static_cast<float>(falls);
+    return std::pow(0.01f, std::clamp(share, 0.0f, 1.0f));
+}
+
 float sound_gain(const SoundPoint& listener, const SoundPoint& source,
                  const SoundParams& p) noexcept {
     return distance_gain(

@@ -11,9 +11,12 @@
 #include <string_view>
 #include <vector>
 
+#include "core/blast_model.hpp"
+#include "core/crash_model.hpp"
 #include "core/engine_model.hpp"
 #include "core/engine_sound.hpp"
 #include "core/engine_spec.hpp"
+#include "core/flak_model.hpp"
 #include "core/gun_listen.hpp"
 #include "core/gun_spec.hpp"
 #include "core/hit_model.hpp"
@@ -124,8 +127,21 @@ class SoundLibrary {
     [[nodiscard]] const std::shared_ptr<const HitTables>& hit_tables() const noexcept {
         return hit_tables_;
     }
-    // The tables' lead and level spread (the tuning's, core/gun_listen.hpp gun_params_of; the hits
-    // have the spread too): a change builds them again, and the version goes up.
+    // Every bomb's blast (#409, core/blast_model.hpp), the same way.
+    [[nodiscard]] const std::shared_ptr<const BlastTables>& blast_tables() const noexcept {
+        return blast_tables_;
+    }
+    // The heavy flak's bursts and guns (#409 step 3, core/flak_model.hpp).
+    [[nodiscard]] const std::shared_ptr<const FlakTables>& flak_tables() const noexcept {
+        return flak_tables_;
+    }
+    // And every crash's layers (#409 step 2, core/crash_model.hpp).
+    [[nodiscard]] const std::shared_ptr<const CrashTables>& crash_tables() const noexcept {
+        return crash_tables_;
+    }
+    // The tables' lead and level spread (the tuning's, core/gun_listen.hpp gun_params_of; the hits,
+    // the blasts and the flak have the spread too): a change builds them again, and the version
+    // goes up.
     void set_gun_params(const GunSoundParams& p);
     [[nodiscard]] const std::vector<std::string>& music() const noexcept { return music_; }
     // A sound's place in sounds(), or -1.
@@ -142,6 +158,9 @@ class SoundLibrary {
     void read_guns(bool again);
     void build_guns();
     void build_hits();
+    void build_blasts();
+    void build_crashes();
+    void build_flak();
     // The engine specs' files as they stand: each one's path and time, so a change is seen.
     [[nodiscard]] std::string engines_stamp() const;
     [[nodiscard]] std::string guns_stamp() const;
@@ -154,6 +173,9 @@ class SoundLibrary {
     std::string guns_stamp_;
     std::shared_ptr<const GunTableSet> gun_tables_;
     std::shared_ptr<const HitTables> hit_tables_;
+    std::shared_ptr<const BlastTables> blast_tables_;
+    std::shared_ptr<const CrashTables> crash_tables_;
+    std::shared_ptr<const FlakTables> flak_tables_;
     GunSoundParams gun_params_;
     std::vector<std::string> music_;
     std::uint64_t version_ = 0;
@@ -195,7 +217,10 @@ class Audio {
     void set_type_volumes(int engines, int guns, int explosions, int wind_cues);
     void set_muted(bool muted);
     void set_background(bool background);
-    void pause_effects(bool paused);
+    // The effects held (core/mixer.hpp, EffectsHold): under a menu they fade out at once and wait;
+    // over the death screen (Ending) they fade over `fade_s`, and one that rings
+    // (PlayOptions::rings) plays on.
+    void hold_effects(EffectsHold hold, float fade_s = 0.0f);
     // The sound board plays even with Mute on ("MUTED IN GAME" shows; design/sound.md, The sound
     // board): the mute is ignored while it's open.
     void ignore_mute(bool ignore);
@@ -237,7 +262,8 @@ class Audio {
     // Starts a plane's guns (#408, core/mixer.hpp play_guns): `count` slots `slots`, each on the
     // latest bank's tables for its gun type (`types`) and rate (GunSlotPlay::rpm, the nearest the
     // bank has; its `tables` ignored), seeded by `seeds`, with the voice's numbers `gun`, at the
-    // Guns type volume. No voice (not valid) as start's, or if the bank has no gun tables.
+    // Guns type volume, or the Explosions' for a flak gun's (`how.kind` Explosions). No voice (not
+    // valid) as start's, or if the bank has no gun tables.
     [[nodiscard]] Voice start_guns(const std::array<GunSlotPlay, kMaxGunSlots>& slots,
                                    const std::array<GunType, kMaxGunSlots>& types, int count,
                                    const std::array<std::uint32_t, kMaxGunSlots>& seeds,
@@ -254,6 +280,21 @@ class Audio {
                                    const VoiceParams& params, const PlayOptions& how = {});
     // Hits for a stream, each landing when it says (core/hit_voice.hpp, HitShot).
     void hit(Voice voice, std::span<const HitShot> shots);
+    // Whether the latest bank has the bombs' blasts (#409).
+    [[nodiscard]] bool has_blasts() const noexcept;
+    // Starts a bomb's blast: the latest bank's of that size and variant (core/blast_model.hpp), a
+    // one-shot, at the Explosions type volume. No voice (not valid) as start's, or if the bank has
+    // no blasts.
+    [[nodiscard]] Voice start_blast(int size, int variant, const VoiceParams& params,
+                                    const PlayOptions& how = {});
+    // A heavy flak shell's burst, or its gun's fire (#409 step 3), the same way.
+    [[nodiscard]] Voice start_burst(int shell, int variant, const VoiceParams& params,
+                                    const PlayOptions& how = {});
+    [[nodiscard]] Voice start_flak_fire(int shell, int variant, const VoiceParams& params,
+                                        const PlayOptions& how = {});
+    // Starts a crash (#409 step 2) the same way: `plan` on the latest bank's layers.
+    [[nodiscard]] Voice start_crash(const CrashPlan& plan, const VoiceParams& params,
+                                    const PlayOptions& how = {});
     void set(Voice voice, const VoiceParams& params);
     // Whether the audio thread has said the voice is gone though it wasn't stopped (#408, The voice
     // limit: its notices): refused as it started (every voice louder, or no gun voice free), or
@@ -281,6 +322,8 @@ class Audio {
     static constexpr std::size_t kBacklogMax = 8192;
 
     static void SDLCALL feed(void* user, SDL_AudioStream* stream, int additional, int total);
+    [[nodiscard]] Voice start_flak(int shell, int variant, bool fire, const VoiceParams& params,
+                                   const PlayOptions& how);
     // A handle for a start, its generation moved on (none: every handle out).
     [[nodiscard]] Voice take_handle();
     void send(const MixerCommand& c);

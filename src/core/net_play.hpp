@@ -114,7 +114,8 @@ class ClientSync {
 
     [[nodiscard]] const World& world() const noexcept { return world_; }
     [[nodiscard]] int you() const noexcept { return you_; }
-    // Your plane as drawn: where it's flown to, plus what's left of a correction being eased in.
+    // Your plane as drawn: where it's flown to, plus what's left of a correction being eased in
+    // while it flies.
     [[nodiscard]] Body drawn_own() const noexcept;
     // The world to aim in (#391): the others where they are at your plane's time. They're shown
     // kBehindTicks behind the newest snapshot, and your plane flies ahead of it by the commands

@@ -466,6 +466,11 @@ std::uint32_t ClientSync::ended(int body) const noexcept {
 
 Body ClientSync::drawn_own() const noexcept {
     Body b = world_.bodies[static_cast<std::size_t>(you_)];
+    // Down, it's where it lies: eased, it could be drawn over the ground on the tick it hit, and
+    // leave no crash site (hit_the_ground, core/wreck_site.hpp).
+    if (b.outcome != Outcome::Flying) {
+        return b;
+    }
     b.x += ease_x_;
     b.y += ease_y_;
     b.z += ease_z_;

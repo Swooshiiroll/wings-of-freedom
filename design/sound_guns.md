@@ -1006,7 +1006,8 @@ them.
 The spec:
 
 1. **A keep flag** (`PlayOptions::keep`) on your engine bed, your gun voice and your hit stream.
-   `pick_slot` never drops a kept voice. At most three are kept, so the cap always leaves room.
+   `pick_slot` never drops a kept voice. At most four are kept (your own crash is the fourth since
+   #409's step 2), so the cap always leaves room.
    Your own engine is never cut (#407).
 2. **Drop notices:**
    - When the mixer ends a voice to make room, it posts `Ended{handle, Dropped}` on its return
@@ -1099,11 +1100,27 @@ The spec:
 | Your guns (kept) + 8 heard firing planes | 9 |
 | Your hit stream (kept) + planes you're hitting + others' streams | 1 + 2 + 6 |
 | The near-miss stream; the click | 1 + rarely 1 |
-| Explosions, flak, wind, the rest (#409 and today's) | about 5 |
-| **Total** | **about 33** |
+| Blasts, crashes, flak bursts and heavy flak guns, your own crash (kept) among them; falling bombs (#409) | 12 + 6 |
+| Light flak guns (#409) | 4 |
+| **Total** | **about 51** |
 
-That's over today's 32: the farthest guns and hits would go first (by heard gain), and engines
-come back when there's room. Q11 asks for 48.
+- **It's past the 48** (Q11, decided 20) in the very busiest fight. Without near misses and the
+  click, which aren't built yet, it's 49. Crashes and flak's bursts share the blasts' 12
+  (design/sound_blasts.md, The mix); the light flak guns are 4 more. Wind and the cues (#410) will
+  add about 4 *est.*: some 55 with everything.
+- **What a higher cap would cost** (measured with every built voice above playing, this machine):
+  5.8% of a core at 48, and 6.1% at 56 with six more voices; 7.3% and 7.8% with every other plane a
+  twin. The cost is the sounds that play, not the cap: 64 costs what 56 does. It stays 48 until the
+  owner says.
+- **What goes first when it's full** is the quietest by its gain x its type's volume, a blast, crash
+  or burst by what's left of it too (#409, step 3): one all but died away, or a rush just let go, as
+  it comes in from nothing; then the farthest engines, guns (flak's too) and hits, whose gain is
+  their distance's. Your engine, your guns, the hits on you and your own crash never go. As places
+  free up the engines come back first, then the rest.
+- **What a blast is worth there** (`PlayOptions::level`, `full`, `length`; #409, step 3): its gain x
+  its table's own loudness (14 dB from the smallest bomb to the largest) x how far it has died away.
+  `core/blast_listen` ranks its own 12 the same way. Every other sound says neither, and is ranked
+  by its gain as before.
 
 ### Memory and load
 
@@ -1113,7 +1130,7 @@ come back when there's room. Q11 asks for 48.
 - **Near misses and the click:** about 0.3 MB.
 - **Built at load:** about 4 M samples by integer code, est. 50-100 ms, on the loader beside the
   recipes.
-- **Gun voices** come from a pool set aside when the mixer is made (`kGunVoices`, start 24), as
+- **Gun voices** come from a pool set aside when the mixer is made (`kGunVoices`, start 32), as
   engine models do: playhead state and the body's resonators, about 1 KB each.
 - **As built (step B):**
   - the tables come to **7.0 MB** (7.1 in step B): 30 gun types and rates (each gun type at its sheet rate, and
@@ -1121,7 +1138,7 @@ come back when there's room. Q11 asks for 48.
     are the same at every rate, so 8 of the 30 repeat another (12 of 40 with Japan's); they're kept (decided 31), as the
     mechanism would need them again;
   - a gun voice is **9,840 bytes** since step D (9,832 in C, 9,432 in B; its limiter over half of
-    it), so the pool of 24 is about 0.24 MB;
+    it), so the pool of 32 (24 until the light flak guns, #409) is about 0.31 MB;
   - a hit stream (step D) is **15,392 bytes**, so its pool of 26 is about 0.4 MB.
 
 ## Determinism and tests
@@ -1371,9 +1388,9 @@ what to listen for.
 1. **How loud hits on you are.** Answered: decided 48.
 2. **How loud your hits on others are.** Answered: decided 49.
 3. **The CPU budget** in the case nobody should meet, 3.5% against 3%. **Recommended: accept it.**
-4. **A limiter on the final mix.** Explosions and flak (#409) will take the little room SIMULATION has
-   left. **Recommended: build it with #409:** the guns' look-ahead limiter on both sides together, no
-   drive, a ceiling of −0.3 dBFS, so every sound under it stays as it is, 1 ms later.
+4. **A limiter on the final mix.** Built with #409's step 1 (`FinalLimiter`; design/sound_blasts.md,
+   Step 1 as built): both sides under one gain, a ceiling of −0.3 dBFS, and every sound under it as
+   it was, 1 ms later.
 
 **Step C's** (2026-12-22; 2 and 3 are still the owner's to answer):
 
