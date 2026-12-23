@@ -536,9 +536,12 @@ void apply_hit(Body& b, Part p, float damage, const DamageParams& d, bool armour
     }
 }
 
+bool engines_lost(const Damage& m) noexcept {
+    return m.engine <= 0.0f && (m.engines < 2 || m.engine2 <= 0.0f);
+}
+
 void start_engine_fall(Body& b) noexcept {
-    const Damage& m = b.damage;
-    if (m.engine <= 0.0f && (m.engines < 2 || m.engine2 <= 0.0f)) {
+    if (engines_lost(b.damage)) {
         go_down(b, Fall::Engine, Outcome::ShotDown, b.damage.spin);
     }
 }

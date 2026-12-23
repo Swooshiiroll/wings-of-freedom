@@ -8,27 +8,16 @@ namespace {
 
 // The actions' names in the file, in Action order.
 constexpr std::array<const char*, kActions> kFileNames = {
-    "turn_left",
-    "turn_right",
-    "dive",
-    "climb",
-    "throttle_up",
-    "throttle_down",
-    "guns",
-    "cannons",
-    "heavy",
-    "switch_heavy",
-    "next_wave",
-    "next_target",
-    "aim_forgiveness",
-    "auto_targeting",
-    "extinguish",
-    "zoom_in",
-    "zoom_out",
-    "sos",
-    "tight_turn",
-    "radar_range",
+    "turn_left",  "turn_right", "dive",     "climb",        "throttle_up", "throttle_down",
+    "guns",       "cannons",    "heavy",    "switch_heavy", "next_wave",   "next_target",
+    "extinguish", "zoom_in",    "zoom_out", "sos",          "tight_turn",  "radar_range",
 };
+
+// The aiming buttons, gone since #433 (an accidental press changed how you aim): an older file's
+// bindings for them are left behind, so their keys are free.
+[[nodiscard]] bool retired_action(std::string_view name) noexcept {
+    return name == "aim_forgiveness" || name == "auto_targeting";
+}
 
 constexpr int kMaxScancode = 511;
 
@@ -287,10 +276,6 @@ const char* action_name(Action a) noexcept {
         return "Next / sighted target";
     case Action::Cannons:
         return "Cannons";
-    case Action::AimForgiveness:
-        return "Aiming tolerance"; // the Gameplay settings' names (#358)
-    case Action::AutoTargeting:
-        return "Target assistance / aid";
     case Action::Extinguish:
         return "Extinguisher";
     case Action::ZoomIn:
@@ -321,8 +306,6 @@ PadBindings default_pad_buttons() noexcept {
     set(Action::NextTarget, PadButton::B);
     set(Action::ZoomIn, PadButton::DpadUp);
     set(Action::ZoomOut, PadButton::DpadDown);
-    set(Action::AimForgiveness, PadButton::DpadLeft);
-    set(Action::AutoTargeting, PadButton::DpadRight);
     set(Action::Extinguish, PadButton::LeftTrigger);
     set(Action::Sos, PadButton::Y);
     set(Action::NextWave, PadButton::LeftStick);
@@ -353,26 +336,24 @@ void clear_pad(PadSettings& pad, Action a) noexcept {
 
 KeyBindings default_keys() noexcept {
     KeyBindings k{};
-    k[static_cast<std::size_t>(Action::TurnLeft)] = {80, kNoKey};       // Left
-    k[static_cast<std::size_t>(Action::TurnRight)] = {79, kNoKey};      // Right
-    k[static_cast<std::size_t>(Action::Dive)] = {82, kNoKey};           // Up: stick forward
-    k[static_cast<std::size_t>(Action::Climb)] = {81, kNoKey};          // Down
-    k[static_cast<std::size_t>(Action::ThrottleUp)] = {225, 229};       // the Shifts
-    k[static_cast<std::size_t>(Action::ThrottleDown)] = {224, 228};     // the Ctrls
-    k[static_cast<std::size_t>(Action::Guns)] = {29, kNoKey};           // Z
-    k[static_cast<std::size_t>(Action::Cannons)] = {4, kNoKey};         // A
-    k[static_cast<std::size_t>(Action::AimForgiveness)] = {10, kNoKey}; // G
-    k[static_cast<std::size_t>(Action::AutoTargeting)] = {11, kNoKey};  // H
-    k[static_cast<std::size_t>(Action::Heavy)] = {27, kNoKey};          // X
-    k[static_cast<std::size_t>(Action::SwitchHeavy)] = {6, kNoKey};     // C
-    k[static_cast<std::size_t>(Action::NextWave)] = {17, kNoKey};       // N
-    k[static_cast<std::size_t>(Action::NextTarget)] = {23, kNoKey};     // T
-    k[static_cast<std::size_t>(Action::Extinguish)] = {9, kNoKey};      // F
-    k[static_cast<std::size_t>(Action::ZoomIn)] = {46, 87};             // = (+) and keypad +
-    k[static_cast<std::size_t>(Action::ZoomOut)] = {45, 86};            // - and keypad -
-    k[static_cast<std::size_t>(Action::Sos)] = {19, kNoKey};            // P
-    k[static_cast<std::size_t>(Action::TightTurn)] = {44, kNoKey};      // Space
-    k[static_cast<std::size_t>(Action::RadarRange)] = {25, kNoKey};     // V
+    k[static_cast<std::size_t>(Action::TurnLeft)] = {80, kNoKey};   // Left
+    k[static_cast<std::size_t>(Action::TurnRight)] = {79, kNoKey};  // Right
+    k[static_cast<std::size_t>(Action::Dive)] = {82, kNoKey};       // Up: stick forward
+    k[static_cast<std::size_t>(Action::Climb)] = {81, kNoKey};      // Down
+    k[static_cast<std::size_t>(Action::ThrottleUp)] = {225, 229};   // the Shifts
+    k[static_cast<std::size_t>(Action::ThrottleDown)] = {224, 228}; // the Ctrls
+    k[static_cast<std::size_t>(Action::Guns)] = {29, kNoKey};       // Z
+    k[static_cast<std::size_t>(Action::Cannons)] = {4, kNoKey};     // A
+    k[static_cast<std::size_t>(Action::Heavy)] = {27, kNoKey};      // X
+    k[static_cast<std::size_t>(Action::SwitchHeavy)] = {6, kNoKey}; // C
+    k[static_cast<std::size_t>(Action::NextWave)] = {17, kNoKey};   // N
+    k[static_cast<std::size_t>(Action::NextTarget)] = {23, kNoKey}; // T
+    k[static_cast<std::size_t>(Action::Extinguish)] = {9, kNoKey};  // F
+    k[static_cast<std::size_t>(Action::ZoomIn)] = {46, 87};         // = (+) and keypad +
+    k[static_cast<std::size_t>(Action::ZoomOut)] = {45, 86};        // - and keypad -
+    k[static_cast<std::size_t>(Action::Sos)] = {19, kNoKey};        // P
+    k[static_cast<std::size_t>(Action::TightTurn)] = {44, kNoKey};  // Space
+    k[static_cast<std::size_t>(Action::RadarRange)] = {25, kNoKey}; // V
     return k;
 }
 
@@ -612,6 +593,9 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
         } else if (key == "pad") {
             s.pad.name = std::string(value);
             ok = true;
+        } else if ((key.substr(0, 4) == "pad." || key.substr(0, 4) == "key.") &&
+                   retired_action(key.substr(4))) {
+            continue;
         } else if (key.substr(0, 4) == "pad.") {
             std::size_t i = 0;
             while (i < kActions && key.substr(4) != kFileNames[i]) {

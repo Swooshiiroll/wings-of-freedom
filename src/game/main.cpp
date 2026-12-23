@@ -110,11 +110,10 @@
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
 // Shift/Ctrl throttle up/down, Z guns, A cannons, X bombs (hold to ripple), C switch heavy weapon,
-// T next target further out (held: the one nearest the nose), G aim forgiveness, H auto-targeting
-// (held: the aid), F and P held 1 s for the extinguisher and SOS, Esc the pause menu. Pads:
-// design/controller.md. Developer keys: F1 overlay, F11 fullscreen; in Training only, F4 bomb
-// marker, F5/F6 take hits, F7 repair, the number pad damages single parts (9 starts a fire). When
-// a run ends, Enter or R starts a new one.
+// T next target further out (held: the one nearest the nose), F and P held 1 s for the extinguisher
+// and SOS, Esc the pause menu. Pads: design/controller.md. Developer keys: F1 overlay, F11
+// fullscreen; in Training only, F4 bomb marker, F5/F6 take hits, F7 repair, the number pad damages
+// single parts (9 starts a fire). When a run ends, Enter or R starts a new one.
 // The tuning file (tuning.txt next to the executable) is reloaded when it changes.
 
 #include <SDL3/SDL.h>
@@ -4688,11 +4687,9 @@ int main(int argc, char** argv) {
         std::array<bool, kActions> tapped{}; // pressed since the last tick
         struct Holds {
             HoldTimer target;
-            HoldTimer auto_aim;
             HoldTimer extinguish;
             HoldTimer sos;
         } holds;
-        std::string refused; // the banner that's shown in red
         bool overlay = opts.overlay;
         game::DashboardView dashboard(renderer, base_path != nullptr ? base_path : "");
 
@@ -5912,12 +5909,6 @@ int main(int argc, char** argv) {
             end_run();
         }
 
-        const auto say = [&](const SettingNotice& n) {
-            apply_menu(MenuAction::SettingsChanged);
-            banner = n.text;
-            banner_s = 2.0f;
-            refused = n.refused ? n.text : std::string{};
-        };
         const auto press = [&](Action a) {
             if (!intro_live(intro)) {
                 return; // the run's opening: no key or button does anything yet (#233)
@@ -5948,11 +5939,7 @@ int main(int argc, char** argv) {
             case Action::NextWave:
                 next_pressed = true;
                 break;
-            case Action::AimForgiveness:
-                say(cycle_aim(settings, forced_player_rule(world.match.rules))); // (#361)
-                break;
             case Action::NextTarget: // a tap or a hold: the tick's timers decide
-            case Action::AutoTargeting:
             case Action::Extinguish:
             case Action::Sos:
                 tapped[static_cast<std::size_t>(a)] = true;
@@ -6911,7 +6898,8 @@ int main(int argc, char** argv) {
                 extinguish_pressed = false;
                 sos_pressed = false;
             }
-            tuning.rules.height_rule = settings.your_aim;
+            // Your gauge goes by the rule your rounds do: the host's, or your own (#441).
+            tuning.rules.height_rule = your_height_rule(world, settings.your_aim);
             InputCommand scripted;
             scripted.guns = opts.hold_fire;
             scripted.cannons = opts.hold_fire;
@@ -6982,13 +6970,6 @@ int main(int argc, char** argv) {
                     const auto target = holds.target.update(down(Action::NextTarget), kTickSeconds);
                     target_pressed = target_pressed || target.tap;
                     sighted_pressed = target.hold;
-                    const auto aiming =
-                        holds.auto_aim.update(down(Action::AutoTargeting), kTickSeconds);
-                    if (aiming.tap) {
-                        say(cycle_auto_targeting(settings));
-                    } else if (aiming.hold) {
-                        say(toggle_targeting_aid(settings));
-                    }
                     extinguish_pressed =
                         holds.extinguish.update(down(Action::Extinguish), kTickSeconds).hold;
                     sos_pressed = holds.sos.update(down(Action::Sos), kTickSeconds).hold;
@@ -7290,7 +7271,8 @@ int main(int argc, char** argv) {
             // Its height chevrons (#394): on every plane and practice drone, near or far (#418),
             // where you are against each.
             if (settings.targeting && !opening && plane.outcome == Outcome::Flying) {
-                const float margin = height_aid_margin_u(tuning.rules.weapon, settings.your_aim);
+                const float margin = height_aid_margin_u(
+                    tuning.rules.weapon, your_height_rule(world, settings.your_aim));
                 const float full_u = tuning.look.height_aid_full_u;
                 const std::vector<int> aid = height_aid_sides(world, you);
                 for (std::size_t i = 0; i < aid.size() && i < drawn.size(); ++i) {
@@ -7415,7 +7397,6 @@ int main(int argc, char** argv) {
             }
             said.notice = banner;
             said.notice_s = banner_s;
-            said.notice_warns = !refused.empty() && banner == refused;
             said.status =
                 training
                     ? std::string("TRAINING RANGE")
@@ -7461,7 +7442,6 @@ int main(int argc, char** argv) {
                     runway_shut(world.base) &&
                         (sos_available(world, static_cast<int>(you)) || confirming));
             filling(holds.target, "SIGHTED TARGET", true);
-            filling(holds.auto_aim, "TARGETING AID", true);
             if (shot_mode) {
                 said.hold_name = opts.hold_name;
                 said.hold_share = opts.hold_share;

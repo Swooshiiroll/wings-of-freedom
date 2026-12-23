@@ -1,6 +1,7 @@
 #include "core/game_rules.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -174,24 +175,82 @@ TEST_CASE("Friendly Fire: teammates' weapons and collisions by its choice") {
 }
 
 TEST_CASE("Penalty +1:-1: the victim keeps theirs and takes as much again from the guilty") {
-    for (const Penalty p : {Penalty::PlusMinus, Penalty::None}) {
+    Rules r;
+    World w = game(r, 2);
+    w.match.rules.penalty = Penalty::PlusMinus;
+    w.seats[0].score.points = 400; // the owner's example
+    w.seats[0].score.chain = 3;
+    w.seats[0].score.chain_s = 10.0f;
+    w.seats[1].score.points = 300;
+    w.seats[0].last_hit = 1; // the teammate's hit sent it down
+    w.bodies[0].damage.going_down = true;
+    w.bodies[0].outcome = Outcome::ShotDown;
+    fly(w, r, kTickSeconds);
+    CHECK(w.seats[1].teamkills == 1);
+    CHECK(w.seats[0].score.points == 700);
+    CHECK(w.seats[1].score.points == 0);
+    CHECK(w.seats[0].score.chain == 0); // the multiplier resets, as on any death
+}
+
+TEST_CASE("Penalty None: a teammate's teamkill costs the victim nothing, and nobody else (#423)") {
+    for (const MultiplierRule m :
+         {MultiplierRule::Timed, MultiplierRule::PerWave, MultiplierRule::Persistent}) {
+        CAPTURE(static_cast<int>(m));
         Rules r;
-        World w = game(r, 2);
-        w.match.rules.penalty = p;
-        w.seats[0].score.points = 400; // the owner's example
+        World w = game(r, 3);
+        w.match.rules.penalty = Penalty::None;
+        w.match.rules.multiplier = m;
+        const float window = m == MultiplierRule::Timed ? 10.0f : 0.0f;
+        w.seats[0].score.points = 400;
+        w.seats[0].score.chain = 3;
+        w.seats[0].score.chain_s = window;
         w.seats[1].score.points = 300;
-        w.seats[0].hurt_by = {{1, 40.0f}};
+        w.seats[2].score.chain = 2;
+        w.seats[2].score.chain_s = window;
+        w.seats[0].last_hit = 1; // the teammate's hit sent it down
+        w.bodies[0].damage.going_down = true;
         w.bodies[0].outcome = Outcome::ShotDown;
         fly(w, r, kTickSeconds);
-        CAPTURE(static_cast<int>(p));
-        CHECK(w.seats[1].teamkills == 1);
-        if (p == Penalty::PlusMinus) {
-            CHECK(w.seats[0].score.points == 700);
-            CHECK(w.seats[1].score.points == 0);
-        } else {
-            CHECK(w.seats[0].score.points == 0); // lost, as in any crash
-            CHECK(w.seats[1].score.points == 300);
+        REQUIRE(w.seats[0].state == SeatState::Down);
+        CHECK(w.seats[0].deaths == 1);
+        CHECK(w.seats[1].teamkills == 1); // still counted
+        CHECK(w.seats[0].score.points == 400);
+        CHECK(w.seats[1].score.points == 300);
+        CHECK(w.seats[0].score.chain == 3); // kept, as on a landing
+        CHECK(w.seats[2].score.chain == 2); // under Persistent too: nobody's resets
+        if (m == MultiplierRule::Timed) {   // its timer runs on while you're down
+            fly(w, r, 5.0f);
+            REQUIRE(w.seats[0].state == SeatState::Down); // the default 10 s Delay
+            CHECK(w.seats[0].score.chain == 3);
+            CHECK(w.seats[0].score.chain_s == doctest::Approx(5.0f).epsilon(0.02));
+            fly(w, r, 5.0f);
+            CHECK(w.seats[0].score.chain == 0); // and ends the chain when it runs out
         }
+    }
+}
+
+TEST_CASE("Penalty None: a plane down with no teammate to blame loses all, as before (#423)") {
+    // Sent down with nothing recorded, by the plane's own bomb, or by flak's hit after a
+    // teammate's; or a teammate's hit last, but still flyable and into the ground: nobody's
+    // teamkill (the hit that sent it down decides, #423).
+    for (int how = 0; how < 4; ++how) {
+        CAPTURE(how);
+        Rules r;
+        World w = game(r, 2);
+        w.match.rules.penalty = Penalty::None;
+        w.match.rules.multiplier = MultiplierRule::Persistent;
+        w.seats[0].score.points = 400;
+        w.seats[0].score.chain = 3;
+        w.seats[1].score.chain = 2;
+        w.seats[0].last_hit = std::array{-1, 0, -2, 1}[static_cast<std::size_t>(how)];
+        w.bodies[0].damage.going_down = how != 3;
+        w.bodies[0].outcome = how == 3 ? Outcome::Crashed : Outcome::ShotDown;
+        fly(w, r, kTickSeconds);
+        CHECK(w.seats[0].score.points == 0);
+        CHECK(w.seats[0].score.chain == 0);
+        CHECK(w.seats[1].score.chain == 0); // Persistent: a player shot down resets everyone's
+        CHECK(w.seats[0].teamkills == 0);
+        CHECK(w.seats[1].teamkills == 0);
     }
 }
 

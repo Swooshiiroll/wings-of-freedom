@@ -205,18 +205,6 @@ TEST_CASE("A plane with both kinds fires each from its own button; one kind fire
     CHECK(fired(PlaneId::Spitfire5b, false, false) == 0);
 }
 
-TEST_CASE("Auto-targeting cycles only with the targeting aid on") {
-    Settings s;
-    CHECK(cycle_auto_targeting(s).text == "TARGET ASSISTANCE: slight"); // the owner's name (#358)
-    CHECK(s.auto_targeting == AutoTargeting::Slight);
-    CHECK_FALSE(toggle_targeting_aid(s).refused);
-    CHECK_FALSE(s.targeting);
-    const SettingNotice n = cycle_auto_targeting(s);
-    CHECK(n.refused);
-    CHECK(n.text == "TARGETING AID OFF");
-    CHECK(s.auto_targeting == AutoTargeting::Slight);
-}
-
 TEST_CASE("The pad's options are saved and read back") {
     Settings s;
     s.pad.invert = true;
@@ -300,20 +288,4 @@ TEST_CASE("The pad's stick sets where the nose goes; a stronger key moves it as 
     const InputCommand both = merge_commands(keys, stick);
     CHECK(both.pitch == kAxisFull);
     CHECK_FALSE(both.pitch_follows);
-}
-
-TEST_CASE("The aim key cycles your rule, unless the host's game rules set it (#361)") {
-    Settings s;
-    s.your_aim = HeightRule::Forgiving;
-    const SettingNotice next = cycle_aim(s);
-    CHECK(s.your_aim == HeightRule::Strict);
-    CHECK(next.text == "AIMING TOLERANCE: tight");
-    CHECK_FALSE(next.refused);
-    // Player Aiming Tolerance set by the host: nothing changes, and it says the game's rule.
-    const SettingNotice none = cycle_aim(s, HeightRule::AutoAim);
-    CHECK(s.your_aim == HeightRule::Strict);
-    CHECK(none.text == "AIMING TOLERANCE: none (GAME RULE)");
-    CHECK(none.refused);
-    CHECK(cycle_aim(s, HeightRule::Forgiving).text == "AIMING TOLERANCE: loose (GAME RULE)");
-    CHECK(s.your_aim == HeightRule::Strict);
 }

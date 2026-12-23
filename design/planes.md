@@ -881,6 +881,7 @@ Their game values (from the scale):
 | 30 mm MK 108 (#265) | 13 | 196 u/s + the plane's | 1.0 s |
 | 30 mm MK 101 (#265) | 11 | 356 u/s + the plane's | 0.8 s |
 | 37 mm BK 3,7 (#265) | 14 | 314 u/s + the plane's | 0.8 s |
+| 57 mm Molins (#265) | 23 | 346 u/s + the plane's | 0.8 s |
 
 - **The machine guns hit harder** (owner's balance tune, 2026-12-21, #429, v0.1.1-3): the rifle
   calibre 3.5 and the .50 6, from 1 and 2.5. The cannons keep the weight rule. Eight .303s now
@@ -888,7 +889,6 @@ Their game values (from the scale):
 - **The shop doesn't follow it** (owner, #429): GUNS fits are still priced and ordered by their
   fire at the old 1 and 2.5 (`price.priced_rifle_damage`, `priced_heavy_damage`), so no price or
   ladder moved.
-| 57 mm Molins (#265) | 23 | 346 u/s + the plane's | 0.8 s |
 
 The four calibres of #265 came with the researched fit ladders (`calibres.md`, owner
 2026-12-06): damage by the cube root of the shell's weight against the 20 mm's 8 at 0.12 kg (the
