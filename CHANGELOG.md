@@ -20,7 +20,21 @@ them under its version (see CLAUDE.md, "Releasing").
   - The bot panel's skill hints say what each is like. `kTuningFormat` 63: `skill.*` and
     `bots.*_level` replace `bots.*_wave`, `ace_aim_deg`, `ace_reaction_s` and the bots' per-skill
     `*_maneuver_deg`, `*_speed_margin`, `*_regain_pitch_deg` and `*_notice_s`. No protocol change: the
-    host flies every bot. Enemy pilots are as they were; their turn on the ladder comes next.
+    host flies every bot.
+- **Enemy skill by plane type** (#432, design/skill.md, The enemies; owner, 2026-12-22). A plane type
+  new to the waves starts with level 1 pilots, rising 1.5 levels a wave, each up to a level either way;
+  the last type of a line reaches level 10 in its 7th wave (`type_level`, `pilot_level`,
+  `enemy_skill`, `core/waves`). It was one skill for everyone by the wave, at its best from wave 7, and
+  hardly showed. A poor enemy misreads its shot, turns wide, eases off late, goes for the nearest player
+  and breaks off after 2 s; the best fires only when it would hit, turns with you and goes for the
+  biggest threat. Enemies still never use Maneuver.
+  - **Measured** (hits four Seasoned Hunters take in 6 minutes, 48 runs): 102 from level 1, 330 from
+    level 5 and 401 from level 10, against 379 before. Whole runs: from wave 1, 299 (447 before); from
+    wave 7, 310 (379); from waves 16 and 31 as before.
+  - The practice range's rookie, regular, veteran and ace are levels 1, 4, 7 and 10. Flak, the bombers'
+    gunners and the SOS escort still go by the wave. Nothing is saved or sent. `kTuningFormat` 64.
+  - `tests/test_net_play.cpp`: the auto-targeting check over the network averages four enemies' dice; it
+    hung on one.
 
 - **Japan, a fourth nation** (design/japan.md): twelve fighters, the A2N3 (1933) to the N1K2-J (1945), each
   with its model, markings, researched figures, upgrades and armour by zone (design/ladders). It has its

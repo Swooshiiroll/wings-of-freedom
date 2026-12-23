@@ -54,6 +54,16 @@ struct SkillParams {
     ByLevel chase_s{8.0f, 25.0f, 60.0f, 120.0f};
     ByLevel help_s{3.0f, 1.0f, 0.3f, 0.0f};
     ByLevel notice_s{2.0f, 1.0f, 0.6f, 0.3f};
+    // An enemy's: how long it presses an attack before it breaks off (s), and flies clear for
+    // clear_s; and, misreading its shot, it fires with its nose within enemy_cone_deg of where its
+    // own aim says.
+    ByLevel press_s{2.0f, 40.0f, 80.0f, 200.0f};
+    float clear_s = 7.0f;
+    float enemy_cone_deg = 6.0f;
+    // An enemy plane type's pilots start at level 1 and rise this much a wave (owner: about 1.5),
+    // each up to wave_mix above or below that.
+    float wave_step = 1.5f;
+    float wave_mix = 1.0f;
 
     friend constexpr bool operator==(const SkillParams&, const SkillParams&) = default;
 };
@@ -76,6 +86,7 @@ struct Skill {
     float chase_s = 120.0f;
     float help_s = 0.0f;
     float notice_s = 1.0f;
+    float press_s = 600.0f;
 };
 // Level `level`'s skill (clamped to 1..10), but for its collision look-ahead, which isn't on the
 // ladder: `avoid_frac` as given.

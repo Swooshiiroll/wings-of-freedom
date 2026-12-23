@@ -18,7 +18,6 @@ using namespace ai_parts;
 
 constexpr float kToDeg = 180.0f / std::numbers::pi_v<float>;
 constexpr float kToRad = std::numbers::pi_v<float> / 180.0f;
-constexpr float kMostTurn = 150.0f;    // no plane turns faster than this (degrees a second)
 constexpr float kNeedsManeuver = 1.2f; // tracking needs this many full turns: it takes Maneuver
 
 } // namespace
@@ -59,35 +58,8 @@ InputCommand bot_fight(Pilot& p, const World& world, const Rules& rules, Rng& rn
         return c;
     }
 
-    // A look at the target now and then (its skill's reaction), its aim off by up to its skill's
-    // error; between looks, the target is where it was heading.
-    p.look_s -= kTickSeconds;
-    p.seen_age_s += kTickSeconds;
-    if (p.look_s <= 0.0f) {
-        p.look_s = p.skill.reaction_s;
-        // How fast the target has turned since the last look at it (0 at the first).
-        p.seen_turn_deg_s =
-            p.seen_age_s > 0.0f && p.seen_body == p.target
-                ? std::clamp(wrap180(target.heading_deg - p.seen_heading_deg) / p.seen_age_s,
-                             -kMostTurn, kMostTurn)
-                : 0.0f;
-        p.seen_heading_deg = target.heading_deg;
-        p.seen_body = p.target;
-        p.seen_age_s = 0.0f;
-        const float h = target.heading_deg * kToRad;
-        const float pitch = target.pitch_deg * kToRad;
-        const float level = target.speed_u_s * std::cos(pitch);
-        p.seen_x = target.x;
-        p.seen_y = target.y;
-        p.seen_z = target.z;
-        p.seen_vx = std::sin(h) * level;
-        p.seen_vy = std::cos(h) * level;
-        p.seen_vz =
-            target.speed_u_s * std::sin(pitch) * plane_of(rules, target).flight.height_share;
-        p.aim_off_deg = (rng.next_float() * 2.0f - 1.0f) * p.skill.aim_error_deg;
-        p.aim_off_pitch_deg = (rng.next_float() * 2.0f - 1.0f) * p.skill.aim_error_deg * 0.5f;
-        p.reads_shot = rng.next_float() < how.judge;
-    }
+    // What it sees of its target, now and then (its skill's reaction).
+    watch(p, rules, target, rng);
     const float tx = p.seen_x + p.seen_vx * p.seen_age_s;
     const float ty = p.seen_y + p.seen_vy * p.seen_age_s;
     const float tz = p.seen_z + p.seen_vz * p.seen_age_s;
@@ -168,28 +140,14 @@ InputCommand bot_fight(Pilot& p, const World& world, const Rules& rules, Rng& rn
     const bool evading = evade(p, world, rules, self, w);
     keep_flying(p, self, plane, a, w);
     steer(c, w, self, f, to_axis(evading || !w.slow ? 1.0f : -1.0f));
-    // On its shot, a good pilot turns with its target instead of after it: nosing toward where the
-    // aim is alone would leave it trailing a turning enemy for good. `need`: the share of its full
-    // turn this takes.
-    float need = 0.0f;
-    if (tracking && !evading && p.doing == Phase::Pursue) {
-        const float h = self.heading_deg * kToRad;
-        const float level = self.speed_u_s * std::cos(self.pitch_deg * kToRad);
-        const float turn = p.seen_turn_deg_s * kToRad * lead.flight_s;
-        const float vx = p.seen_vx + p.seen_vy * turn - std::sin(h) * level;
-        const float vy = p.seen_vy - p.seen_vx * turn - std::cos(h) * level;
-        const float rx = ax - self.x;
-        const float ry = ay - self.y;
-        const float rate = (ry * vx - rx * vy) / (across * across) * kToDeg;
-        const float most = std::max(1.0f, turn_rate(f, self.speed_u_s));
-        need = wrap180(w.heading - self.heading_deg) / kFullTurnDeg + how.track * rate / most;
-        c.turn = to_axis(need);
-    }
+    // On its shot, turning with its target: `need`, the share of its full turn that takes.
+    const float need = tracking && !evading && p.doing == Phase::Pursue
+                           ? turn_with(c, p, w, self, f, ax, ay, lead.flight_s)
+                           : 0.0f;
     // A clumsy pilot never turns as hard as its plane can, but for its life (out of a collision's
     // way) or back from the edge.
     if (!evading && p.doing != Phase::Return) {
-        const auto most = static_cast<int>(to_axis(how.turn));
-        c.turn = static_cast<std::int8_t>(std::clamp(static_cast<int>(c.turn), -most, most));
+        turn_by_skill(c, how);
     }
 
     // Maneuver while it needs the turn (always in a break) and has the speed: not pulling up from

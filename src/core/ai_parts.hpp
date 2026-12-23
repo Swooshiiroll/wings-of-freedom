@@ -53,6 +53,18 @@ bool evade(Pilot& p, const World& world, const Rules& rules, const Body& self, W
 // A bot goes after another enemy, or one it had left: a look at it now, its turn not yet known,
 // and its chase afresh.
 void new_target(Pilot& p) noexcept;
+// A tick of watching its target: a look at it now and then (its skill's reaction), its aim off by
+// up to its skill's error and its shot read right or not (Skill::judge). Between looks the target
+// is where it was heading: Pilot::seen_*, seen_age_s.
+void watch(Pilot& p, const Rules& rules, const Body& target, Rng& rng) noexcept;
+// On its shot, a good pilot turns with its target instead of after it: nosing toward where the aim
+// is alone leaves it trailing a turning enemy for good. Sets the turn to hold the aim point
+// (ax, ay), a round's `flight_s` away, by its skill (Skill::track), and returns the share of its
+// full turn this takes, right positive.
+float turn_with(InputCommand& c, const Pilot& p, const Wish& w, const Body& self,
+                const FlightParams& f, float ax, float ay, float flight_s) noexcept;
+// A clumsy pilot never turns as hard as its plane can (Skill::turn).
+void turn_by_skill(InputCommand& c, const Skill& s) noexcept;
 // Another plane close enough in front to be in the way of this pilot's rounds: for a bot, a
 // teammate its rounds could hit.
 [[nodiscard]] bool friend_in_line(const World& w, const Pilot& p, const Body& self,

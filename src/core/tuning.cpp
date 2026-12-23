@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 370> kFloats = {{
+constexpr std::array<FloatKey, 378> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -435,6 +435,26 @@ constexpr std::array<FloatKey, 370> kFloats = {{
      0.0f, 10.0f},
     {nullptr, "skill.notice_s_10", [](Tuning& t) -> float& { return t.rules.skill.notice_s[3]; },
      0.0f, 10.0f},
+    {"Skill: how long an enemy presses an attack before it breaks off (s), and flies clear "
+     "for (s); and misreading its shot, it fires with its nose within this of its own aim "
+     "(degrees)",
+     "skill.press_s_1", [](Tuning& t) -> float& { return t.rules.skill.press_s[0]; }, 0.0f, 600.0f},
+    {nullptr, "skill.press_s_4", [](Tuning& t) -> float& { return t.rules.skill.press_s[1]; }, 0.0f,
+     600.0f},
+    {nullptr, "skill.press_s_7", [](Tuning& t) -> float& { return t.rules.skill.press_s[2]; }, 0.0f,
+     600.0f},
+    {nullptr, "skill.press_s_10", [](Tuning& t) -> float& { return t.rules.skill.press_s[3]; },
+     0.0f, 600.0f},
+    {nullptr, "skill.clear_s", [](Tuning& t) -> float& { return t.rules.skill.clear_s; }, 0.0f,
+     60.0f},
+    {nullptr, "skill.enemy_cone_deg",
+     [](Tuning& t) -> float& { return t.rules.skill.enemy_cone_deg; }, 0.0f, 45.0f},
+    {"Skill: an enemy plane type's pilots start at level 1 and rise this much a wave, each up to "
+     "this "
+     "much above or below that",
+     "skill.wave_step", [](Tuning& t) -> float& { return t.rules.skill.wave_step; }, 0.0f, 9.0f},
+    {nullptr, "skill.wave_mix", [](Tuning& t) -> float& { return t.rules.skill.wave_mix; }, 0.0f,
+     9.0f},
     {"Bots (#361, design/bots_and_rules.md): each skill's level on the skill ladder (#432), 1 to "
      "10; and \"low\", when a bot goes home to land: fuel under this share, or hit points under "
      "this "
@@ -674,8 +694,10 @@ constexpr std::array<FloatKey, 370> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.damage.fall.tail_roll_deg_s; }, 0.0f, 1440.0f},
     {nullptr, "damage.fall_tail_yaw_deg_s",
      [](Tuning& t) -> float& { return t.rules.damage.fall.tail_yaw_deg_s; }, 0.0f, 360.0f},
-    {"Enemy pilots: aim error (degrees, wave 1, the best, sharper each wave), reaction (s, "
-     "same), firing range (u) and cone (deg), the collision look-ahead (s) and width (u, times "
+    {"Pilots: flak's, the bombers' gunners' and your escort's aim error (degrees, wave 1, the "
+     "best, "
+     "sharper each wave) and reaction (s, same; the enemy fighters' are skill.*); firing range (u) "
+     "and your escort's cone (deg), the collision look-ahead (s) and width (u, times "
      "size), the dogfight range (u), the longest climb or line-up (s), the floor they keep above, "
      "how far inside the edges they turn back, the dive-and-climb height, the head-on run, extend "
      "time (s); the share of the look-ahead pilots see (wave 1, the best, more each wave); the "

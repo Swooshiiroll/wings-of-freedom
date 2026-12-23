@@ -74,7 +74,7 @@ enum class Team : std::uint8_t { Player, Escort, Enemy };
 
 // The pilots' numbers (tuning.txt `ai.*`), all (start) values.
 struct AiParams {
-    float aim_error_first_deg = 8.0f; // wave 1's rookies
+    float aim_error_first_deg = 8.0f; // wave 1's
     float aim_error_best_deg = 2.0f;  // never better than this
     float aim_error_step_deg = 1.0f;  // sharper by this each wave
     float reaction_first_s = 0.5f;    // how often it looks again
@@ -108,7 +108,8 @@ struct AiParams {
     friend constexpr bool operator==(const AiParams&, const AiParams&) = default;
 };
 
-// How good an enemy pilot of this wave is (Skill, core/skill.hpp).
+// How good this wave's flak, bombers' gunners and your SOS escort are, at their best by wave 7. (An
+// enemy fighter's skill is its plane type's: enemy_skill, core/waves.hpp, #432.)
 [[nodiscard]] Skill skill_of(const AiParams& p, int wave) noexcept;
 // How well a player's rear gunner aims, whatever the wave or settings: halfway between the
 // enemy's first and best aim, and the same for reaction (design/flight.md, Your rear gunner).
@@ -199,7 +200,13 @@ struct Pilot {
     float dry_s = 0.0f;
     float help_wait_s = 0.0f;
     float stale_s = 0.0f; // circling it, near, without a shot
-    int escort_by = -1;   // an escort plane that has damaged or rammed it
+    // An enemy's (#432): whether it picks the biggest threat or just the nearest (Skill::choice,
+    // settled as it arrives); how long it has pressed this attack, near; and what's left of flying
+    // clear after breaking it off.
+    bool picks_well = true;
+    float press_s = 0.0f;
+    float clear_s = 0.0f;
+    int escort_by = -1; // an escort plane that has damaged or rammed it
     // Multiplayer (core/seats.hpp): the player an escort covers, and how much damage each player
     // has done to this plane (its kill goes to whoever did the most).
     int ward = 0;
