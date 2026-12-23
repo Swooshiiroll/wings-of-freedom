@@ -1,7 +1,7 @@
 # Sound S2.3 and S2.4a: bombs, crashes, flak, dying engines and wounds (#409, #410)
 
-> **Status: confirmed by the owner (2026-12-23). Steps 0 and 1 are built and wait for the owner's
-> ear; the rest isn't built yet.** The owner asked for "an engine dying sound, crashing, bomb
+> **Status: confirmed by the owner (2026-12-23). Steps 0 and 1 are built, and the owner approved the
+> bombs' sounds from the recordings (decided 16); the rest isn't built yet.** The owner asked for "an engine dying sound, crashing, bomb
 > explosions, as well as sounds muffling when the pilot is hit", and answered four rounds of
 > questions (Decided, at the end). It ships in **v0.1.2**.
 > The audio engine is `design/sound.md`, the guns and hits `design/sound_guns.md`, the engines
@@ -233,8 +233,8 @@ and the stall buffet (the rest of #410); burning wrecks; menus (#212).
 
 ### Step 1 as built
 
-Bombs, their rush, the delay and the final limiter (#409). The levels and timings below are
-**(start)** values for the owner's ear.
+Bombs, their rush, the delay and the final limiter (#409). The owner approved the sounds and their
+levels from the recordings (decided 16); how they sit in a fight is still to be flown.
 
 - **The blast** (`core/blast_model.*`): eight tables of charges (1.4, 10.7, 26, 45.5, 110, 240, 530
   and 1,000 kg of TNT), four different blasts of each: a plain one, a duller and heavier, a sharper
@@ -415,3 +415,4 @@ How the 500 lb blast compares (each a sound's share of its energy by band, dB):
 | 13 | The shock's length, and the fatal wound | **About 4 seconds;** the fatal one is **heard clear, from outside** |
 | 14 | Collisions in the air | **Yes** |
 | 15 | Release | **v0.1.2** waits for these |
+| 16 | The bombs, as recorded for step 1 | **Approved** ("I like the way they sound now"): the blasts, the rush and their levels stay as built. So do the points raised with them, which the owner left as recommended: the wide spread by real charge, the two armour-piercing bombs sounding small, and in SIMULATION the rush stopping as the bomb bursts, before its late blast |
