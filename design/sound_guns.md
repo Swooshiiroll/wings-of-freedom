@@ -1566,8 +1566,8 @@ step 0.
 - **The panels' damping.** Real skin's loss factor is about 0.02-0.05 (general figures), so its high
   modes die first. The hits' modes all last about as long as each other (metal's about 26 ms to 1/e),
   as in the version the owner picked: by the real figures a rifle hit would last half as long and
-  ring on fewer notes. Their sizes;  the wood surface's
-  resonances. No clean close recording of a bullet through aircraft skin or doped fabric was found.
+  ring on fewer notes.
+- **The panels' size** and the wood surface's resonances. No clean close recording of a bullet through aircraft skin or doped fabric was found.
 - **Every *nc* cell in the construction table.** In particular:
   - the Ar 65E, B-6A and Do 23G (no source read);
   - the P-12E's tail;
