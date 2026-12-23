@@ -11,7 +11,9 @@
 
 // What the gun model (core/gun_model.hpp) and the hit model (core/hit_model.hpp) build their
 // tables from (#408, design/sound_guns.md): a blast's report, a thump through an airframe, and the
-// integer maths they share. Built at load, on the loader or the main thread (some of it allocates).
+// integer maths they share. Built at load, on the loader or the main thread, and the hit bank on
+// several threads at once, a calibre to each: so nothing here may keep or share any state that
+// changes (some of it allocates).
 // Integer only (Q16 and Q30 decays, the synth's sine table and filters, xorshift noise), so every
 // compiler builds the same tables; both models' golden hashes pin them.
 namespace wof::shot {

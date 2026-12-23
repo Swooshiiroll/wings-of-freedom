@@ -667,6 +667,9 @@ TEST_CASE("The biggest step between two samples, as a share of the peak: a tick'
     CHECK(biggest_step({0, 500, 1000, 600, 0}) == doctest::Approx(0.6));
     CHECK(biggest_step({1000, 900}) == doctest::Approx(1.0)); // begun at full height
     CHECK(biggest_step({0, 1000, -1000, 0}) == doctest::Approx(2.0));
+    // From a sample on, still over the whole's peak.
+    CHECK(biggest_step({0, 1000, 500, 400, 100}, 3) == doctest::Approx(0.3));
+    CHECK(biggest_step({0, 1000, 500}, 9) == 0.0);
     CHECK(biggest_step({0, 0, 0}) == 0.0);
     CHECK(biggest_step({}) == 0.0);
 }

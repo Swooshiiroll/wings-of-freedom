@@ -114,10 +114,10 @@ struct Fight {
 TEST_CASE("How loud hits are: shares of your guns' in the Sound Mode; yours and on you never "
           "muffled; others' by distance, the air and your cockpit") {
     const SoundParams p;
-    CHECK(hits_on_you_heard(HearMode::Arcade, p).gain == doctest::Approx(0.4f));
-    CHECK(hits_on_you_heard(HearMode::Simulation, p).gain == doctest::Approx(0.63f));
-    CHECK(your_hits_heard(HearMode::Arcade, p).gain == doctest::Approx(0.28f));
-    CHECK(your_hits_heard(HearMode::Simulation, p).gain == doctest::Approx(0.441f));
+    CHECK(hits_on_you_heard(HearMode::Arcade, p).gain == doctest::Approx(0.56f));
+    CHECK(hits_on_you_heard(HearMode::Simulation, p).gain == doctest::Approx(0.882f));
+    CHECK(your_hits_heard(HearMode::Arcade, p).gain == doctest::Approx(0.4f));
+    CHECK(your_hits_heard(HearMode::Simulation, p).gain == doctest::Approx(0.63f));
     for (const HearMode m : {HearMode::Arcade, HearMode::Simulation}) {
         CHECK(hits_on_you_heard(m, p).muffle_hz == kOpenHz);
         CHECK(your_hits_heard(m, p).muffle_hz == kOpenHz);
@@ -222,7 +222,7 @@ TEST_CASE("Hits on you: one kept stream from your cockpit, each from its part's 
     f.frame();
     REQUIRE(f.first(K::Start) != nullptr);
     CHECK(f.first(K::Start)->under == HitBody::Airframe);
-    CHECK(f.first(K::Start)->params.gain == doctest::Approx(0.63f));
+    CHECK(f.first(K::Start)->params.gain == doctest::Approx(0.882f));
     f.mode = HearMode::Arcade;
     f.hit(0, 1);
     f.frame();
@@ -251,7 +251,7 @@ TEST_CASE("Yours on others: at one level however far off, panned with the plane,
     CHECK_FALSE(yours.keep);
     CHECK_FALSE(yours.wide);
     CHECK(yours.under == HitBody::Air);
-    CHECK(yours.params.gain == doctest::Approx(0.28f));
+    CHECK(yours.params.gain == doctest::Approx(0.4f));
     const auto theirs = std::find_if(f.out.begin(), f.out.end(), [](const HitStreamAction& a) {
         return a.kind == K::Start && a.stream > kMaxYourTargets;
     });
@@ -270,7 +270,7 @@ TEST_CASE("Yours on others: at one level however far off, panned with the plane,
         set = a.kind == K::Set && a.stream == yours.stream ? &a : set;
     }
     REQUIRE(set != nullptr);
-    CHECK(set->params.gain == doctest::Approx(0.28f));
+    CHECK(set->params.gain == doctest::Approx(0.4f));
     CHECK(set->params.pan > 0.1f);
     CHECK(set->params.pitch == 1.0f);
     CHECK(set->params.muffle_hz == kOpenHz);
@@ -397,7 +397,7 @@ TEST_CASE("The hit that brings a plane down is heard as the ones before it") {
         f.hit(foe, 0);
         f.frame();
         CHECK(f.first(K::Start)->stream == 1);
-        CHECK(f.first(K::Start)->params.gain == doctest::Approx(0.28f));
+        CHECK(f.first(K::Start)->params.gain == doctest::Approx(0.4f));
     }
 }
 

@@ -19,7 +19,7 @@ namespace wof {
 // (the airframe's lowest modes: body, not plinks, decided 26), and then the surface's answer: its
 // plate, whose many modes, spread at random and as close together as a real panel's, run together
 // into a dry, coloured crack (decided 47: three to five clean notes were a cartoon's clang). Each
-// kind has a density, a top and a damping of its own:
+// kind has a density, a top and a length of its own:
 //   Fabric: a doped skin, dead in a few ms. A machine gun's round snaps through it, with a few
 //     threads after; a shell or solid shot tears a ragged hole, a rip in jerks at random (90-210
 //     ms), with no sweep in pitch;
@@ -36,13 +36,14 @@ namespace wof {
 // Every sound rises from nothing over 0.6 ms x s, by the round's energy (s, core/shot_parts.hpp),
 // and dies away before its table ends, so none clicks (decided 45); each fragment, thread and
 // splinter rises over 0.4 ms of its own. None ticks either (decided 47): no two samples running are
-// further apart than 90% of its peak, and what's over 6 kHz is 12 dB and more under the whole (10
-// for a bullet's snap through fabric), as its peaks are turned down and never bent. Its level is
+// further apart than 90% of its peak, or 35% from 30 ms on, and what's over 6 kHz is 12 dB and more
+// under the whole, as its peaks are turned down and never bent. Its level is
 // its energy's: spread x 10 log10(E / E of a rifle round) dB over a rifle round's, E the round's
 // and its burst's together, a rifle round's hit 3 dB under a .303's own shot.
 //
 // Five of each kind, so a burst is never one sound repeated: a plain one, one lighter and shorter,
-// three duller, two of those heavier, each with its own modes and noise. Integer maths only
+// three duller, two of those heavier, each with its own modes and noise (but a shell's five share
+// three bursts). Integer maths only
 // (tests/test_hit_model.cpp pins each surface with a golden hash). The figures are est., set by
 // ear.
 
@@ -103,7 +104,8 @@ struct HitTables {
 
 // One hit on its own, and all of them, at `level_spread` (Q16; the guns', sound.gun_level_spread).
 // Built on the loader or the main thread, never the audio thread (it allocates); the whole bank a
-// calibre to a thread, to the same samples.
+// calibre to a thread, to the same samples. So nothing it calls (core/shot_parts, core/synth) may
+// keep or share any state that changes.
 [[nodiscard]] std::vector<std::int16_t> build_hit(Calibre c, HitSurface s, int variant,
                                                   std::int32_t level_spread = kUnity / 2);
 [[nodiscard]] HitTables build_hit_tables(std::int32_t level_spread = kUnity / 2);

@@ -208,14 +208,21 @@ TEST_CASE("No clicks (decided 45): every hit rises from nothing over 0.6 ms x s,
 
 TEST_CASE(
     "No ticks (decided 47): no hit steps more than 90% of its peak from one sample to the next, "
-    "and over 6 kHz it's 12 dB and more under the whole") {
+    "or 35% from 30 ms on, and over 6 kHz it's 12 dB and more under the whole") {
+    constexpr std::size_t kLate = 1440;
     each([&](Calibre c, HitSurface s, int v) {
         const Samples h = hit(c, s, v);
         CHECK(biggest_step(h) <= 0.90);
-        // (a bullet's snap through fabric may have a little more)
-        CHECK(band_share_db(led(h), 6000.0, 24'001.0) <=
-              (s == HitSurface::Fabric && !shell(c) ? -10.0 : -12.0));
+        CHECK(biggest_step(h, kLate) <= 0.35);
+        CHECK(band_share_db(led(h), 6000.0, 24'001.0) <= -12.0);
     });
+    // A lone late tick is caught, though it's well under the hit's own steps: half its peak high,
+    // 60 ms in, where the hit has died away.
+    Samples ticks = hit(Calibre::Rifle, HitSurface::Metal, 0);
+    ticks[2880] = static_cast<std::int16_t>(ticks[2880] + peak(ticks) / 2);
+    CHECK(biggest_step(ticks) <= 0.90);
+    CHECK(band_share_db(led(ticks), 6000.0, 24'001.0) <= -12.0);
+    CHECK(biggest_step(ticks, kLate) > 0.35);
 }
 
 TEST_CASE("Body, not plinks (decided 26): a hit on a skin has its panel's thud, and its ring is "
@@ -260,16 +267,22 @@ TEST_CASE("Dry and real, not a cartoon's clang (decided 47): a plate's energy is
     }
 }
 
-TEST_CASE(
-    "Each surface answers its own way: a bullet snaps through fabric where metal rings on, an "
-    "engine is the dullest and armour the brightest, wood is dry") {
+TEST_CASE("Each surface answers its own way: of the five an engine is the dullest and armour the "
+          "brightest (but for the mine shell, all boom), a bullet snaps through fabric where metal "
+          "rings on, and wood is dry") {
     for (int ci = 0; ci < kCalibres; ++ci) {
         const auto c = static_cast<Calibre>(ci);
         CAPTURE(calibre_word(c));
         const auto centre = [c](HitSurface s) { return middle(c, s, centre_hz); };
         const auto lasts = [c](HitSurface s) { return middle(c, s, fallen_ms); };
-        CHECK(centre(HitSurface::Engine) < centre(HitSurface::Metal));
-        CHECK(centre(HitSurface::Metal) < centre(HitSurface::Armour));
+        for (const HitSurface s : {HitSurface::Fabric, HitSurface::Metal, HitSurface::Wood}) {
+            CAPTURE(surface_word(s));
+            CHECK(centre(HitSurface::Engine) < centre(s));
+            if (c != Calibre::Cannon30) {
+                CHECK(centre(s) < centre(HitSurface::Armour));
+            }
+        }
+        CHECK(centre(HitSurface::Engine) < centre(HitSurface::Armour));
         if (!shell(c)) {
             CHECK(lasts(HitSurface::Fabric) < lasts(HitSurface::Metal) / 2.0);
         }

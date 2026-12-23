@@ -78,10 +78,11 @@ struct SoundParams {
     float other_guns = 1.0f;
     float gun_far_hz = 1500.0f;
     // Hits (#408 build plan D; design/sound_guns.md, Levels), each a share of your guns' loudness
-    // as other_guns is: on your own plane, the loudest; yours on others, clear at this level
-    // however far away; and others' on others, by distance and through the air as their guns are.
-    float hits_on_you = 1.0f;
-    float your_hits = 0.7f;
+    // as other_guns is: on your own plane, the loudest (+3 dB, decided 48); yours on others, clear
+    // at this level however far away (decided 49); and others' on others, by distance and through
+    // the air as their guns are.
+    float hits_on_you = 1.4f;
+    float your_hits = 1.0f;
     float other_hits = 0.7f;
     // The gun model and voice (core/gun_model.hpp, core/gun_voice.hpp; GunSoundParams): the share
     // of the real level spread between guns the reports and thumps keep (0.5: a 57 mm 13 dB over a

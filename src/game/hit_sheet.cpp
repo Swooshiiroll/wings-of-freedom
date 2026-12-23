@@ -57,10 +57,12 @@ constexpr double kOrderTie = 0.40;
 constexpr double kMaxLinesMetal = 0.50;
 constexpr double kMaxLinesArmour = 0.65;
 // No ticks (decided 47): the most a hit may step between two samples, as a share of its peak, and
-// how far under the whole its power over 6 kHz must be, dB (a bullet's snap through fabric, less).
+// from 30 ms on, where it has died away; and how far under the whole its power over 6 kHz must be,
+// dB.
 constexpr double kMaxStep = 0.90;
+constexpr double kMaxLateStep = 0.35;
+constexpr std::size_t kLateSamples = kRate * 30 / 1000;
 constexpr double kMostTopDb = -12.0;
-constexpr double kMostSnapTopDb = -10.0;
 constexpr double kMaxStreamPercent = 0.2;
 constexpr double kMaxFightPercent = 3.0;
 // Your engine at full throttle, dBFS RMS, as the guns' sheet has it (game/gun_sheet.cpp).
@@ -236,15 +238,15 @@ OneHit render_hit(const Kit& kit, const SoundParams& p, Calibre c, HitSurface s,
     Scene scene(kit, p);
     const VoiceId id =
         scene.stream(hits_on_you_body(HearMode::Arcade), hits_on_you_heard(HearMode::Arcade, p));
-    const bool ping = s == HitSurface::Armour && !alone;
-    const HitSurface skin = ping ? HitSurface::Metal : s;
+    const bool plated = s == HitSurface::Armour && !alone; // the plate behind a metal skin
+    const HitSurface skin = plated ? HitSurface::Metal : s;
     const std::int32_t rpm = gun_sheet_rpm(usual_gun(c));
     int fired = 0;
     int last = -1;
     for (int t = 0; t < (alone ? kRunTick : kHitTicks); ++t) {
         const int into = t - kLeadTicks;
         if (into >= 0 && into < kHitVariants * kVariantTicks && into % kVariantTicks == 0) {
-            scene.hit(id, c, skin, ping, into / kVariantTicks);
+            scene.hit(id, c, skin, plated, into / kVariantTicks);
         }
         const int run = t - kRunTick;
         if (run >= 0 && run < kSecond && !alone) {
@@ -252,7 +254,7 @@ OneHit render_hit(const Kit& kit, const SoundParams& p, Calibre c, HitSurface s,
                 static_cast<int>(rounds_by_tick(rpm, run) - rounds_by_tick(rpm, run - 1));
             for (int k = 0; k < n; ++k) {
                 last = next_variant(0, 0, fired++, last);
-                scene.hit(id, c, skin, ping, last, k, n);
+                scene.hit(id, c, skin, plated, last, k, n);
             }
         }
         scene.tick();
@@ -304,9 +306,8 @@ struct HitRow {
     double body = 0.0;
     double high = 0.0;
     Ringing ring;
-    double lines = 0.0;   // the middle of the five's (lines_share), and of their ringing and falls
-    double rings = 0.0;   //
-    double dies = 0.0;    //
+    double lines = 0.0;   // the middle one of the five's: its five lines' share (lines_share)
+    double dies = 0.0;    // and how soon it's 40 dB down, ms
     double run_rms = 0.0; // over the second of hits
 };
 // The middle one of a kind's five hits, by `what`.
@@ -680,7 +681,6 @@ int save_hit_models(const std::string& base, const std::string& folder, std::str
             HitRow r = measure(one_hit(o.samples, 0));
             r.level = hit_level(o.samples);
             r.lines = middle(o.samples, [](const Samples& h) { return lines_share(h, 0.01); });
-            r.rings = middle(o.samples, [](const Samples& h) { return ringing(h, 0.01).db; });
             r.dies = middle(o.samples, fallen_ms);
             r.calibre = calibre;
             r.surface = surface;
@@ -701,10 +701,10 @@ int save_hit_models(const std::string& base, const std::string& folder, std::str
         }
     }
     const OneHit plate = render_hit(kit, p, Calibre::Cannon20, HitSurface::Armour, true);
-    const double ping_hz = ringing(one_hit(plate.samples, 0), 0.05).hz;
+    const double trace_hz = ringing(one_hit(plate.samples, 0), 0.05).hz;
     keep("hit-armour-ping", "20 MM ON ARMOUR PLATE ALONE",
          "on you, ARCADE: a 20 mm on the plate alone, five variants", plate.samples,
-         "  its ring " + fixed(ping_hz, 0) + " Hz");
+         "  its trace of ring " + fixed(trace_hz, 0) + " Hz");
 
     // ---- Hits in flight ----
     for (const PlaneId plane : {PlaneId::Hurricane1, PlaneId::Spitfire9, PlaneId::Mosquito6}) {
@@ -778,7 +778,7 @@ int save_hit_models(const std::string& base, const std::string& folder, std::str
         numbers += "  " + mode_word(mode) + ": your eight Brownings " + fixed(own, 1) + " dBFS\n";
         const auto say = [&](const std::string& what, const Samples& s, int at, int ticks) {
             const double level = rms_db(s, samples_at(at), samples_at(at + ticks));
-            numbers += "    " + pad_to(what, 58) + pad_to(fixed(level, 1) + " dBFS", 12) +
+            numbers += "    " + pad_to(what, 60) + pad_to(fixed(level, 1) + " dBFS", 12) +
                        pad_to(signed_db(level - own), 9) + " against your guns, " +
                        signed_db(level - engine) + " against your engine\n";
         };
@@ -831,8 +831,9 @@ int save_hit_models(const std::string& base, const std::string& folder, std::str
             }
             if (a.calibre == b.calibre && a.surface == HitSurface::Fabric &&
                 b.surface == HitSurface::Metal) {
-                // (a bullet's snap is over too soon to have lines to go by: it dies sooner)
-                const bool less = is_shell(a.calibre) ? a.rings < b.rings : a.dies < b.dies;
+                // (by its five lines' share; a bullet's snap is over too soon to have any: it dies
+                // sooner)
+                const bool less = is_shell(a.calibre) ? a.lines < b.lines : a.dies < b.dies;
                 if (!less) {
                     list(wrong_ring, calibre_word(a.calibre));
                 }
@@ -863,8 +864,8 @@ int save_hit_models(const std::string& base, const std::string& folder, std::str
     std::string most_over_id;
     double most_step = 0.0;
     std::string most_step_id;
-    double top_db = kSilentDb;  // the most over 6 kHz, against the whole
-    double snap_db = kSilentDb; // and of a bullet's snaps through fabric
+    double late_step = 0.0;    // the most from 30 ms on
+    double top_db = kSilentDb; // the most over 6 kHz, against the whole
     for (int c = 0; c < kCalibres; ++c) {
         for (int s = 0; s < kHitSurfaces; ++s) {
             for (int v = 0; v < kHitVariants; ++v) {
@@ -879,7 +880,9 @@ int save_hit_models(const std::string& base, const std::string& folder, std::str
                     most_over = over;
                     most_over_id = id;
                 }
-                const double step = biggest_step(Samples(at, at + t.length));
+                const Samples whole(at, at + t.length);
+                const double step = biggest_step(whole);
+                late_step = std::max(late_step, biggest_step(whole, kLateSamples));
                 if (step > most_step) {
                     most_step = step;
                     most_step_id = id;
@@ -887,9 +890,7 @@ int save_hit_models(const std::string& base, const std::string& folder, std::str
                 // (quiet before it, as measure has it)
                 Samples led(4096, 0);
                 led.insert(led.end(), at, at + t.length);
-                const bool snap = surface == HitSurface::Fabric && !is_shell(calibre);
-                double& top = snap ? snap_db : top_db;
-                top = std::max(top, band_share_db(led, 6000.0, kRate / 2.0 + 1.0));
+                top_db = std::max(top_db, band_share_db(led, 6000.0, kRate / 2.0 + 1.0));
             }
         }
     }
@@ -897,7 +898,7 @@ int save_hit_models(const std::string& base, const std::string& folder, std::str
     const bool order_ok = wrong_order.empty();
     const bool ring_ok = wrong_ring.empty();
     const bool lines_ok = wrong_lines.empty();
-    const bool tick_ok = most_step <= kMaxStep && top_db <= kMostTopDb && snap_db <= kMostSnapTopDb;
+    const bool tick_ok = most_step <= kMaxStep && late_step <= kMaxLateStep && top_db <= kMostTopDb;
     const bool rise_ok = most_over <= 1.0;
     const auto pass = [](bool ok) { return std::string(ok ? "pass" : "FAIL"); };
     numbers += "hits' guards (#408 build plan D)\n";
@@ -907,8 +908,8 @@ int save_hit_models(const std::string& base, const std::string& folder, std::str
                fixed(100.0 * kOrderTie, 0) + "% may fall either way): " + pass(order_ok) +
                (order_ok ? std::string() : " (" + wrong_order + ")") + "\n";
     numbers +=
-        "  fabric rings less than metal, calibre by calibre (a shell's by its lines; a bullet's "
-        "snap dies sooner): " +
+        "  fabric rings less than metal, calibre by calibre (a shell's by its five lines' share; a "
+        "bullet's snap dies sooner): " +
         pass(ring_ok) + (ring_ok ? std::string() : " (" + wrong_ring + ")") + "\n";
     numbers += "  dry, not a cartoon's clang: five lines hold at most " +
                fixed(100.0 * kMaxLinesMetal, 0) + "% of what's over 300 Hz on metal, " +
@@ -919,11 +920,11 @@ int save_hit_models(const std::string& base, const std::string& folder, std::str
                "%; not held to it, the mine shell on armour, " + fixed(100.0 * mine_shell, 0) +
                "%, whose own boom leads)\n";
     numbers += "  no hit ticks: none steps more than " + fixed(100.0 * kMaxStep, 0) +
-               "% of its peak between two samples, and over 6 kHz each is at least " +
-               fixed(-kMostTopDb, 0) + " dB under the whole, " + fixed(-kMostSnapTopDb, 0) +
-               " for a bullet through fabric: " + pass(tick_ok) + " (the most " +
-               fixed(100.0 * most_step, 0) + "%, " + most_step_id + "; " + fixed(-top_db, 1) +
-               " and " + fixed(-snap_db, 1) + " dB)\n";
+               "% of its peak between two samples, or " + fixed(100.0 * kMaxLateStep, 0) +
+               "% from 30 ms on, and over 6 kHz each is at least " + fixed(-kMostTopDb, 0) +
+               " dB under the whole: " + pass(tick_ok) + " (the most " +
+               fixed(100.0 * most_step, 0) + "%, " + most_step_id + "; " +
+               fixed(100.0 * late_step, 0) + "%; " + fixed(-top_db, 1) + " dB)\n";
     numbers +=
         "  no hit starts faster than its rise allows, and each ends at nothing: " + pass(rise_ok) +
         " (the nearest " + most_over_id + ", " + fixed(100.0 * most_over, 0) + "% of it)\n";

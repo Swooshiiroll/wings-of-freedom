@@ -815,13 +815,14 @@ double lines_share(const std::vector<std::int16_t>& s, double from_s) {
     return all > 0.0 ? held / all : 0.0;
 }
 
-double biggest_step(const std::vector<std::int16_t>& s) {
+double biggest_step(const std::vector<std::int16_t>& s, std::size_t from) {
     int peak = 0;
     int step = 0;
-    int before = 0;
-    for (const std::int16_t x : s) {
-        peak = std::max(peak, std::abs(static_cast<int>(x)));
-        step = std::max(step, std::abs(x - before));
+    int before = 0; // (silence before its first)
+    for (std::size_t i = 0; i < s.size(); ++i) {
+        const int x = s[i];
+        peak = std::max(peak, std::abs(x));
+        step = i >= from ? std::max(step, std::abs(x - before)) : step;
         before = x;
     }
     return peak > 0 ? static_cast<double>(step) / peak : 0.0;

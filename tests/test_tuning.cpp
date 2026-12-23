@@ -139,8 +139,8 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("sound.gun_merge_u") == std::string::npos); // gone in 63 (decided 46)
     CHECK(text.find("sound.gun_far_hz = 1500\n") != std::string::npos);
     // Format 64 (#408): hits.
-    CHECK(text.find("sound.hits_on_you = 1\n") != std::string::npos);
-    CHECK(text.find("sound.your_hits = 0.7\n") != std::string::npos);
+    CHECK(text.find("sound.hits_on_you = 1.4\n") != std::string::npos);
+    CHECK(text.find("sound.your_hits = 1\n") != std::string::npos);
     CHECK(text.find("sound.other_hits = 0.7\n") != std::string::npos);
     CHECK(text.find("sound.hit_voices = 6\n") != std::string::npos);
     CHECK(text.find("sound.voice_cap = 48\n") != std::string::npos);

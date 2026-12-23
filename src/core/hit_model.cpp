@@ -57,12 +57,15 @@ constexpr std::int64_t kStruck = 3'000;
 constexpr int kGrainRise = 19;
 // How slowly the slowest of a burst x its scale dies (core/shot_parts.hpp), us.
 constexpr std::int64_t kBurstUs = 10'000;
-// Bursts made for each calibre, its hits taking them in turn: they're a good share of what the bank
-// costs to build, and the rest of a hit tells two with the same one apart.
+// Bursts made for each shell, its five hits taking them in turn (so the first and the fourth share
+// one, and the second and the fifth): they're a good share of what the bank costs to build, and the
+// rest of a hit tells two with the same one apart.
 constexpr int kBursts = 3;
 
 // How a kind's five hits differ, as real ones do by where they land: a plain one, one lighter and
-// shorter, three duller, two of those heavier. None is sharper than the plain one: that ticked.
+// shorter, three duller, two of those heavier. None is given a higher top than the plain one's,
+// but the light one, with less thud under it, can still be a little the sharper: a rifle round's on
+// metal is.
 struct Character {
     std::int32_t cdb;             // its level, hundredths of a dB
     std::int32_t bright_permille; // the tops of its impact and its plate, x
@@ -79,17 +82,18 @@ constexpr std::array<Character, kHitVariants> kCharacter{{{0, 1000, 1000, 0, 0, 
                                                           {-120, 440, 850, -150, 400, -800, 250}}};
 
 // A struck plate or block: modes at random spacings, so close that they run together, each struck
-// and heard by where it is, so some are all but missing, and dying by its damping (1/e in 1 / (pi x
-// its pitch x the loss)). Real sheet has some 40 a kHz, where three or five rang as a cartoon's
-// clang does. Past kDenseMhz they're noise that dies the same way.
+// and heard by where it is, so some are all but missing. Real sheet has some 40 a kHz, where three
+// or five rang as a cartoon's clang does. How long they last is most_us, whatever their pitch: the
+// loss the metal itself has, by which the higher die sooner, is set next to nothing. Past kDenseMhz
+// they're noise that dies the same way.
 struct Plate {
     std::int32_t per_khz;    // modes in 1 kHz
     std::int32_t low_mhz;    // the lowest
     std::int32_t corner_mhz; // the blow's own top: past it they fall away
     std::int32_t tilt_low;   // how steeply they rise to it and fall from it (Q16 powers)
     std::int32_t tilt_high;
-    std::int32_t loss_ppm; // the damping, x 10^-6
-    std::int32_t most_us;  // the longest any lasts (1/e)
+    std::int32_t loss_ppb; // the metal's own loss, x 10^-9: too little to matter beside most_us
+    std::int32_t most_us;  // how long they last (1/e), before each one's own share by chance
 };
 constexpr std::int64_t kDenseMhz = 5'000'000;
 
@@ -283,16 +287,17 @@ void render_plate(Samples& out, const Plate& p, std::int64_t longer, std::uint32
         return mhz < p.corner_mhz ? ratio_pow(mhz, p.corner_mhz, p.tilt_low)
                                   : ratio_pow(p.corner_mhz, mhz, p.tilt_high);
     };
-    // 1 / (pi x mhz x loss), and never past most_us: the two losses together.
+    // most_us and the metal's own 1 / (pi x mhz x loss) together: within 5% of most_us, the second
+    // being a quarter of a second and more.
     const auto tau_us = [&p, longer](std::int64_t mhz) {
-        const std::int64_t t = 318'310'000'000'000LL / (mhz * p.loss_ppm / 1000);
+        const std::int64_t t = 318'310'000'000'000LL / (mhz * p.loss_ppb / 1000);
         return std::max<std::int64_t>(300, ((t * p.most_us / (t + p.most_us)) * longer) >> 16);
     };
     Modes modes(out);
     for (std::int64_t f = p.low_mhz; f < kDenseMhz;) {
         const std::int64_t struck = (level(f) * place(rng)) >> 16;
         const std::int64_t heard = (struck * place(rng)) >> 16;
-        const std::int64_t own = kUnity * 6 / 10 + xorshift(rng) * 8 / 10; // its damping, x 0.6-1.4
+        const std::int64_t own = kUnity * 6 / 10 + xorshift(rng) * 8 / 10; // how long it lasts, x
         const std::int64_t way = sign(rng);
         modes.add(f, (tau_us(f) * own) >> 16, way * ((heard * kStruck) >> 16));
         f += gap * 3 / 10 + ((gap * 14 / 10 * xorshift(rng)) >> 16);

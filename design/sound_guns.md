@@ -1328,16 +1328,22 @@ what to listen for.
     on one. Everything at its absolute busiest (your guns,
     8 others' and 7 hit streams, nine planes each firing 340 rounds a second) is 3.5%, over the
     3% budget; nine planes with eight Brownings and 7 planes hit 60 times a second, 2.7%.
-  - **At the starting levels,** RMS while they land, against your eight Brownings / your engine at full
-    throttle:
+  - **At the owner's levels** (decided 48 and 49), RMS while they land, against your eight Brownings /
+    your engine at full throttle:
 
     | Hits | ARCADE | SIMULATION |
     |---|---|---|
-    | On you, 12 rifle rounds a second | −11 to −12 / −5 to −6 dB | −7 to −9 / −6 to −8 dB |
-    | On you, five 20 mm a second | −7 to −9 / −1 to −3 dB | −4 to −6 / −3 to −5 dB |
-    | Yours, eight Brownings hitting | −7 / −1 dB | −6 / −5 dB |
+    | On you, 12 rifle rounds a second | −8 to −9 / −2 to −3 dB | −4 to −6 / −3 to −5 dB |
+    | On you, five 20 mm a second | −4 to −6 / 0 to +2 dB | −1 to −3 / −2 to 0 dB |
+    | Yours, eight Brownings hitting | −4 / +2 dB | −3 / −2 dB |
     | Others', 400 u off | −13 / −7 dB | −19 / −18 dB |
     | Others', 1,200 u off | −19 / −13 dB | −25 / −24 dB |
+
+  - **Near full scale in SIMULATION:** the sheet's and the mixes' mono renders are 3 dB louder than what
+    each ear gets in the game, where most sounds sit in the middle. In the game's own mix, all volumes
+    at 100, your engine, your guns and five cannon hits a second never pass full scale; with two or
+    three others firing close and four engines round you, once in about 15 minutes, for 0.2 ms. ARCADE
+    never does (−1.5 dBFS at most).
 - **E. Near misses and the click.** Sheet:
   - `nearmiss-<calibre>-8u.wav`, `-20u.wav` and `-40u.wav`;
   - `nearmiss-<calibre>-whizz.wav`;
@@ -1365,6 +1371,9 @@ what to listen for.
 1. **How loud hits on you are.** Answered: decided 48.
 2. **How loud your hits on others are.** Answered: decided 49.
 3. **The CPU budget** in the case nobody should meet, 3.5% against 3%. **Recommended: accept it.**
+4. **A limiter on the final mix.** Explosions and flak (#409) will take the little room SIMULATION has
+   left. **Recommended: build it with #409:** the guns' look-ahead limiter on both sides together, no
+   drive, a ceiling of −0.3 dBFS, so every sound under it stays as it is, 1 ms later.
 
 **Step C's** (2026-12-22; 2 and 3 are still the owner's to answer):
 
