@@ -589,29 +589,35 @@ ear.
   - **In ARCADE** a low-pass on everything: 7,000 Hz after the first wound and 2,500 Hz after the
     second (`wound_dull_hz`, `wound_dull_2_hz`).
   - **In SIMULATION** the four cutoffs of your cockpit (other sounds' and your own engine's, closed
-    and open) go down half an octave for each wound (`wound_cockpit`, in octaves).
+    and open) go down half an octave for each wound (`wound_cockpit`, in octaves). Hits on you, and
+    yours on others, aren't heard through the cockpit, so wounded they get a cutoff of their own, an
+    octave over your engine's: 2,830 Hz after the first wound and 2,000 Hz after the second under a
+    canopy, 6,360 and 4,500 Hz in an open cockpit. The shock opens to just there, so nothing jumps
+    as it ends.
 - **One place for it:** the mixer (`Mixer::set_hearing`), on the sum of everything that pauses with
   the game, not each planner and not each voice. So a sound that starts in the shock is muffled from
   its first sample, no planner has to know, and it costs one filter however much is playing. Music,
   menu sounds and the ringing are added after it. With clear hearing the stage is skipped
   altogether, so an unhurt mix is sample for sample what it was.
   - **SIMULATION's dullness is the exception.** Each voice there has its own cutoff, by its cockpit,
-    so `WoundListen::heard_with` lowers those four numbers once, before any planner reads them.
-  - **The sound board** has a hearing of its own, so trying a wound there never touches the game's.
+    so `WoundListen::heard_with` lowers those numbers once, before any planner reads them.
+  - **The sound board** has a hearing and a ringing of its own, so trying a wound there never
+    touches the game's.
 - **When:** from your own plane's count of wounds, on the game's own clock.
-  - **A pause, the base's panel or a menu** holds it, and it goes on after.
+  - **A pause or a menu** holds it, and it goes on after.
   - **A repair, a landing, a Restart, a new battle, a respawn, F7, the title and the hangar** clear
     it at once, in the middle of a shock or long after.
   - **The last wound** sends your plane down, and you hear it from the camera: no shock, no ringing
     and nothing dull over the howl and the crash.
   - **A teammate's wounds** change nothing, watching them included.
-  - **In a joined game** a wound is heard once, when the news of it comes. News more than half a
-    second late leaves the dullness with no shock, and so does joining or taking off wounded.
+  - **In a joined game** a wound is heard once, when the news of it comes, between two ticks too.
+    News more than half a second late leaves the dullness with no shock, and so does joining or
+    taking off wounded.
 - **Volumes:** the ringing is under Wind & Cues; everything else keeps its own.
 - **Voices:** the ringing has a place of its own outside the 48. It's never dropped, and it never
   puts out an engine or anything else.
-- **Cost:** the hearing and the ringing together, 0.25% of a core while a shock lasts (0.56%
-  measured on a busy machine).
+- **Cost:** the hearing and the ringing together, about 0.55% of a core while a shock lasts (0.25%
+  to 0.73% measured).
 - **Not built: cockpit damage.** `sound.muffle_from` and `muffle_depth` still change nothing in
   flight. The simulation has no cockpit part to read (a plane's parts are its engines, wings,
   fuselage, tail and pilot), so which damage dulls your hearing, and how much, is the owner's to

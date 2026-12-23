@@ -553,9 +553,11 @@ design/sound_blasts.md, Step 5 as built.
   second one of their own.
 - **The ringing** (`PlayOptions::ears`) is mixed after the hearing, in one slot of its own outside
   `voice_cap`. It pauses with the game and follows Wind & Cues. A second one takes the first's
-  place.
+  place; the sound board's, which doesn't pause, has a slot of its own.
 - **SIMULATION's lower cutoffs:** `WoundListen::heard_with` hands every other planner the sound
   numbers with your cockpit's four cutoffs lowered, so `main.cpp` updates the wounds before them.
+  Hits on you and yours on others have none of the four, and get one of their own
+  (`SoundParams::own_hits_hz`, which isn't a tuning key).
 
 ### Engine high-cut (owner, 2026-12-19)
 

@@ -330,7 +330,8 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
     int result = 0;
     const SoundParams p;
     const Kit kit = make_kit(base, p);
-    const Engines engines = load_engines(base);
+    Engines engines;
+    load_engines(base, engines);
     if (!engines.wind || !engines.prop) {
         numbers += "\nhurt-*  NOT RENDERED: glide-wind or glide-prop is missing or bad\n";
         return 1;

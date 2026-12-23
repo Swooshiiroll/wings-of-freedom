@@ -18,10 +18,11 @@ constexpr int kMaxTickDelay = 15;
 
 VoiceParams hits_on_you_heard(HearMode mode, const SoundParams& p) noexcept {
     // Your guns' loudness, from your cockpit (own_guns_heard), but never through it: it's your own
-    // plane that's struck.
+    // plane that's struck. Only your wounds dull it (SoundParams::own_hits_hz).
     VoiceParams v;
     v.gain = std::clamp(
         p.hits_on_you * (mode == HearMode::Simulation ? p.sim_own_guns : p.own_guns), 0.0f, 2.0f);
+    v.muffle_hz = p.own_hits_hz;
     return v;
 }
 
@@ -29,6 +30,7 @@ VoiceParams your_hits_heard(HearMode mode, const SoundParams& p) noexcept {
     VoiceParams v;
     v.gain = std::clamp(p.your_hits * (mode == HearMode::Simulation ? p.sim_own_guns : p.own_guns),
                         0.0f, 2.0f);
+    v.muffle_hz = p.own_hits_hz;
     return v;
 }
 

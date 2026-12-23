@@ -7783,11 +7783,15 @@ int main(int argc, char** argv) {
             const ClientSync* sync = mp_join && joined ? &join_link.sync() : nullptr;
             const auto world_tick = static_cast<std::uint32_t>(world.tick);
             const std::uint32_t own_tick = sync != nullptr ? sync->sequence() : world_tick;
+            // What gun_clocks() goes with: in a joined game the planes as the link has them now, as
+            // a snapshot can be in before the tick that copies it into `world`.
+            const World& fired = sync != nullptr ? sync->world() : world;
             // Your own wounds first (#410): the shock and the dullness on everything below, and the
-            // numbers it's all heard with (your cockpit's own cutoffs lower, in SIMULATION).
+            // numbers it's all heard with (your cockpit's own cutoffs lower, in SIMULATION). Your
+            // plane as the link has it, so a wound and how late its news is come together.
             const SoundParams heard_with =
-                wound_sounds.update(sound_out, drawn, listener, tuning.sound, settings.sound_mode,
-                                    gun_clocks(), settings.wind_cues_volume);
+                wound_sounds.update(sound_out, fired.bodies, listener, tuning.sound,
+                                    settings.sound_mode, gun_clocks(), settings.wind_cues_volume);
             if (settings.engines_volume > 0) {
                 engine_sounds.update(sound_out, sound_library, drawn, tuning.rules, listener,
                                      heard_with, settings.sound_mode,
@@ -7806,10 +7810,8 @@ int main(int argc, char** argv) {
             // Your guns (#408): your plane's rounds each tick, from the world as it stands (each
             // GunState::fired difference), heard from your cockpit; every other firing plane's by
             // where the view draws it; none at a Guns volume of 0. In a joined game your gunner's
-            // rounds come with the host's news of you, and the others' with the tick shown. The
-            // planes and the clocks both as the link has them now: a snapshot can be in before the
-            // tick that copies it into `world`.
-            const World& fired = sync != nullptr ? sync->world() : world;
+            // rounds come with the host's news of you, and the others' with the tick shown: the
+            // planes and the clocks both as the link has them now (`fired`, above).
             gun_sounds.update(sound_out, GunScene{fired.bodies, drawn, fired.rounds}, tuning.rules,
                               listener, heard_with, settings.sound_mode, gun_clocks(),
                               settings.guns_volume, engine_sounds.waiting());

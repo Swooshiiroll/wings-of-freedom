@@ -2009,8 +2009,7 @@ double loud_db(const std::vector<std::int16_t>& s, std::size_t from, std::size_t
 } // namespace
 
 TEST_CASE("Your hearing, open, isn't there: the mix is sample for sample as without it, and again "
-          "once it "
-          "has cleared") {
+          "once it has cleared") {
     Worldly plain;
     Worldly hurt;
     plain.run(48'000);
@@ -2031,8 +2030,7 @@ TEST_CASE("Your hearing, open, isn't there: the mix is sample for sample as with
 }
 
 TEST_CASE("The shock is on every sound of the world from its first sample, and nothing clicks as "
-          "it lands "
-          "or clears") {
+          "it lands or clears") {
     Worldly a;
     a.run(9'600);
     a.m.set_hearing({500.0f, 0.4f});
@@ -2143,6 +2141,39 @@ TEST_CASE(
     CHECK(level(true, 100, false) == doctest::Approx(level(false, 100, false)).epsilon(0.001));
     CHECK(level(true, 0, false) < -80.0);
     CHECK(level(true, 100, true) < -80.0);
+}
+
+TEST_CASE("The sound board's ringing and the game's have a place each: neither takes the other's, "
+          "and the game's is still there after") {
+    Mixer m(2, 1);
+    PlayOptions game;
+    game.ears = true;
+    game.kind = SoundKind::WindCues;
+    PlayOptions board = game;
+    board.pauses = false;
+    VoiceParams v;
+    v.gain = 0.5f;
+    const auto level = [&] {
+        std::vector<std::int16_t> out(2 * 9'600);
+        m.mix(out.data(), 9'600);
+        return loud_db(out, 9'600, 19'200);
+    };
+    const VoiceId mine = m.play_continuous(tone(5'000'000, kUnity / 4), v, game);
+    const double alone = level();
+    m.pause_effects(true); // a menu, in the middle of a shock
+    CHECK(level() < -80.0);
+    const VoiceId theirs = m.play_continuous(tone(5'000'000, kUnity / 4), v, board);
+    CHECK(m.playing(mine));
+    CHECK(m.playing(theirs));
+    CHECK_FALSE(m.take_dropped().valid());
+    CHECK(level() == doctest::Approx(alone).epsilon(0.01));
+    CHECK(m.free_voices(Bus::Effects) == 2);
+    CHECK(m.free_voices(Bus::Music) == 1);
+    m.stop(theirs);
+    CHECK(m.playing(mine));
+    m.pause_effects(false);
+    (void)level();
+    CHECK(level() == doctest::Approx(alone).epsilon(0.01));
 }
 
 TEST_CASE("Under a menu the shock holds with the game's sounds, and they come back under it") {

@@ -10,6 +10,9 @@ namespace wof {
 // the local player's view. Pure maths with floats: nothing here is hashed, and the front end turns
 // what it gives into the mixer's voice settings (core/mixer.hpp).
 
+// Open hearing: a muffle cutoff at or above it filters nothing.
+inline constexpr float kOpenHz = 20000.0f;
+
 // tuning.txt `sound.*`, all (start) values (design/sound.md, The numbers).
 struct SoundParams {
     // A sound this far away (u) is heard at half its loudness, falling as the distance grows (as
@@ -178,12 +181,13 @@ struct SoundParams {
     // The music's own voices on top, which effects never take (owner, 2026-12-19); past them the
     // music drops its own quietest note.
     int music_voices = 8;
+    // Not a tuning key: what hits on you, and yours on others, are heard through (Hz). Open, as
+    // it's your own plane that's struck, but for your wounds in SIMULATION
+    // (WoundListen::heard_with).
+    float own_hits_hz = kOpenHz;
 
     friend constexpr bool operator==(const SoundParams&, const SoundParams&) = default;
 };
-
-// Open hearing: a muffle cutoff at or above it filters nothing.
-inline constexpr float kOpenHz = 20000.0f;
 
 // Sound Mode as the sound maths takes it (design/sound.md, Sound Mode): Options > Audio's setting
 // (core/settings.hpp, SoundMode), passed in by the front end, so the sound needn't know the menus.

@@ -1,17 +1,25 @@
 #include "core/wound_listen.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
+#include "core/blast_listen.hpp"
 #include "core/damage.hpp"
+#include "core/engine_listen.hpp"
 #include "core/engine_sound.hpp"
+#include "core/glide_listen.hpp"
+#include "core/gun_listen.hpp"
+#include "core/hit_listen.hpp"
 #include "core/net_play.hpp"
 #include "core/seats.hpp"
+#include "core/tuning.hpp"
 #include "core/world.hpp"
 #include "core/wound_flight.hpp"
 
@@ -145,6 +153,7 @@ TEST_CASE(
         back.open_cockpit_hz = s.p.open_cockpit_hz;
         back.sim_own_canopy_hz = s.p.sim_own_canopy_hz;
         back.sim_own_open_cockpit_hz = s.p.sim_own_open_cockpit_hz;
+        back.own_hits_hz = s.p.own_hits_hz; // (below)
         CHECK(back == s.p);
         (void)s.clears();
         CHECK(clear(s.frame()));
@@ -156,6 +165,151 @@ TEST_CASE(
     const WoundHearing h = quiet.wound();
     CHECK(h.ringing == 0.0f);
     CHECK(h.ears.hz == doctest::Approx(500.0f));
+}
+
+TEST_CASE("In SIMULATION hits on you, and yours on others, are duller for each wound too, and the "
+          "shock opens to just there, so nothing jumps as it ends") {
+    // (a closed canopy, and an open cockpit)
+    for (const PlaneId plane : {PlaneId::Spitfire1, PlaneId::Gladiator1}) {
+        CAPTURE(static_cast<int>(plane));
+        Wounded a;
+        a.mode = HearMode::Simulation;
+        a.bodies[0].type = static_cast<std::uint8_t>(plane);
+        (void)a.frame();
+        // Unhurt they're open, as ever.
+        CHECK(hits_on_you_heard(a.mode, a.listen.heard_with(a.p, a.mode)).muffle_hz == kOpenHz);
+        CHECK(your_hits_heard(a.mode, a.listen.heard_with(a.p, a.mode)).muffle_hz == kOpenHz);
+        float before = kOpenHz;
+        for (int wounds = 1; wounds <= 2; ++wounds) {
+            CAPTURE(wounds);
+            (void)a.wound();
+            const SoundParams dull = a.listen.heard_with(a.p, a.mode);
+            const float hz = hits_on_you_heard(a.mode, dull).muffle_hz;
+            CHECK(your_hits_heard(a.mode, dull).muffle_hz == hz);
+            CHECK(hz ==
+                  doctest::Approx(2.0f * own_engine_muffle(a.mode, cockpit_of(plane), dull).hz));
+            CHECK(hz < before);
+            CHECK((wounds == 1 || hz == doctest::Approx(before * std::exp2(-0.5f))));
+            before = hz;
+            // The last of the shock is at that cutoff: let go there, it takes nothing off them.
+            WoundHearing last;
+            while (a.listen.shock() != 0) {
+                const WoundHearing h = a.frame();
+                last = a.listen.shock() != 0 ? h : last;
+            }
+            CHECK(last.ears.hz == doctest::Approx(hz).epsilon(0.02));
+            CHECK(last.ears.gain == doctest::Approx(1.0f).epsilon(0.02));
+        }
+        // From the camera, or patched up: open again.
+        a.bodies[0].damage = Damage{};
+        (void)a.frame();
+        CHECK(a.listen.heard_with(a.p, a.mode).own_hits_hz == kOpenHz);
+    }
+    // With nothing to stay (sound.wound_cockpit 0) they're left open, and the shock clears to that.
+    Wounded none;
+    none.mode = HearMode::Simulation;
+    none.p.wound_cockpit = 0.0f;
+    (void)none.frame();
+    (void)none.wound();
+    CHECK(none.listen.heard_with(none.p, none.mode) == none.p);
+    // In ARCADE everything of the world is duller at once, theirs with it.
+    CHECK(none.listen.heard_with(none.p, HearMode::Arcade).own_hits_hz == kOpenHz);
+}
+
+TEST_CASE("In SIMULATION nothing you hear from your cockpit slips round the dullness") {
+    const Rules rules;
+    const SoundParams p;
+    std::array<Recipe, kEngineFamilies + 1> kept{};
+    EngineRecipes recipes;
+    for (std::size_t k = 0; k < kept.size(); ++k) {
+        kept[k].loop = true;
+        recipes.recipe[k] = &kept[k];
+    }
+    // Every planner's voices in the busiest scene, wounded and unhurt: the brightest each starts.
+    struct Brightest {
+        float engines = 0.0f, glide = 0.0f, guns = 0.0f, hits = 0.0f, blasts = 0.0f;
+    };
+    const auto fly = [&](bool wounded, bool engine) {
+        WoundFlight f(rules, WoundScene::Busy);
+        WoundListen wounds;
+        EngineListen engines;
+        GlideListen glide;
+        GunListen guns;
+        OtherGuns others;
+        HitListen hits;
+        BlastListen blasts;
+        Brightest most;
+        const auto heard = [&](float& m, const auto& actions) {
+            for (const auto& a : actions) {
+                using Kind = typename std::decay_t<decltype(a)>::Kind;
+                m = a.kind == Kind::Stop ? m : std::max(m, a.params.muffle_hz);
+            }
+        };
+        while (f.seconds() < f.length_s(p)) {
+            f.tick();
+            const World& w = f.world();
+            std::vector<Body> bodies = w.bodies;
+            bodies[0].damage.wounds = wounded ? 1 : 0;
+            bodies[0].engine_on = engine;
+            const GunClocks clocks = GunClocks::world(f.clock());
+            const Listener l = f.listener(HearMode::Simulation);
+            const LookParams look;
+            hits.collect(w, rules, 0, 0, clocks);
+            blasts.collect(
+                w, f.before(), clocks,
+                {0, rules.weapon.blast_radius_u, look.wreck_steep_deg, look.wreck_shallow_deg, {}});
+            (void)wounds.plan(bodies, l, p, clocks);
+            const SoundParams heard_with = wounds.heard_with(p, HearMode::Simulation);
+            std::vector<EngineAction> e;
+            engines.plan(bodies, rules, l, recipes, heard_with, e, RevsClocks::world(f.clock()),
+                         RevsParams{}, 48);
+            heard(most.engines, e);
+            std::vector<GlideAction> g;
+            glide.plan(bodies, rules, l, heard_with, f.clock(), true, true, 4, 48, false, g);
+            heard(most.glide, g);
+            std::vector<GunVoiceAction> s;
+            guns.plan(bodies, rules, l, heard_with, clocks, true, s);
+            others.plan(GunScene{bodies, bodies, w.rounds}, rules, l, heard_with, clocks, true, 48,
+                        false, s);
+            for (const GunVoiceAction& a : s) {
+                if (a.kind == GunVoiceAction::Kind::Start || a.kind == GunVoiceAction::Kind::Set) {
+                    most.guns = std::max(most.guns, a.params.muffle_hz);
+                }
+            }
+            std::vector<HitStreamAction> h;
+            hits.plan(bodies, l, heard_with, clocks, true, 48, false, h);
+            for (const HitStreamAction& a : h) {
+                if (a.kind == HitStreamAction::Kind::Start ||
+                    a.kind == HitStreamAction::Kind::Set) {
+                    most.hits = std::max(most.hits, a.params.muffle_hz);
+                }
+            }
+            std::vector<BlastAction> b;
+            blasts.plan(bodies, w.bombs, clocks, l, heard_with,
+                        {rules.flight.gravity, rules.scale.u_per_mph, rules.weapon.blast_radius_u},
+                        true, 48, false, b);
+            heard(most.blasts, b);
+        }
+        return most;
+    };
+    for (const bool engine : {true, false}) { // (gliding too)
+        CAPTURE(engine);
+        const Brightest whole = fly(false, engine);
+        const Brightest hurt = fly(true, engine);
+        const auto duller = [](float was, float now) {
+            CHECK(was > 0.0f); // (it's in the scene)
+            CHECK(now > 0.0f);
+            // (half an octave, or less for what the air has already cut lower: a far blast)
+            CHECK(now < was * 0.95f);
+        };
+        duller(whole.engines, hurt.engines);
+        duller(whole.guns, hurt.guns);
+        duller(whole.hits, hurt.hits);
+        duller(whole.blasts, hurt.blasts);
+        if (!engine) {
+            duller(whole.glide, hurt.glide);
+        }
+    }
 }
 
 TEST_CASE("The last wound is heard clear, from outside: no shock, no ringing, and nothing dull") {
@@ -199,8 +353,7 @@ TEST_CASE(
 }
 
 TEST_CASE("It clears wherever it should, in the middle of a shock and long after: a repair, F7, a "
-          "landing, "
-          "a Restart, a new battle, a respawn, the title and the hangar") {
+          "landing, a Restart, a new battle, a respawn, the title and the hangar") {
     using Way = std::pair<const char*, std::function<void(Wounded&)>>;
     const auto whole = [](Wounded& a) { a.bodies[0] = Body{}; };
     const std::vector<Way> ways{
@@ -421,6 +574,72 @@ TEST_CASE("A joined game hears its wounds as the host deals them, once each, thr
         }
     });
     CHECK(h.shocks == 1);
+}
+
+TEST_CASE("In a joined game the news of a wound can come between two ticks, as it does on a quick "
+          "screen: held up, it still gives no shock, and in time, one") {
+    for (const int held_up : {12, 45, 120}) {
+        for (const bool between : {false, true}) {
+            CAPTURE(held_up);
+            CAPTURE(between);
+            Rules rules;
+            World w;
+            for (int s = 0; s < 2; ++s) {
+                rules.add_fit(Fit{PlaneId::Spitfire1, Outfit{}});
+            }
+            start_seats(w, rules, 2, 0b11u);
+            for (Body& b : w.bodies) {
+                b.z = 150.0f;
+            }
+            GameStart start;
+            start.seed = 5;
+            start.occupied = 0b11u;
+            start.rules = w.match.rules;
+            start.fits = rules.fits;
+            Rules theirs;
+            add_fits(theirs, start);
+            HostSync host(2);
+            ClientSync player;
+            player.start(start, 1, theirs);
+            WoundListen listen;
+            int shocks = 0;
+            int was = 0;
+            // What a frame of the game gives them: your plane and the clocks as the link has them.
+            const auto frame = [&] {
+                Listener l;
+                l.you = 1;
+                l.eye = 1;
+                l.view_w = 640.0f;
+                (void)listen.plan(
+                    player.world().bodies, l, {},
+                    GunClocks::client(player.sequence(), player.newest(), player.shown()));
+                shocks += listen.shock() > was ? 1 : 0;
+                was = listen.shock();
+            };
+            constexpr int kStalls = 100;
+            for (int t = 0; t < 300; ++t) {
+                const bool stalled = t >= kStalls && t < kStalls + held_up;
+                if (t == kStalls + 2) {
+                    ++w.bodies[1].damage.wounds;
+                }
+                host.inputs(1, player.tick(InputCommand{}, theirs));
+                step(w, host.commands(InputCommand{}), rules);
+                host.stepped(w);
+                Snapshot s;
+                const bool news = HostSync::snapshot_tick(w.tick, 30.0f) && !stalled &&
+                                  decode(encode(host.snapshot(w, 1)), s);
+                if (between) {
+                    frame(); // the tick's own
+                }
+                if (news) {
+                    player.on_snapshot(s, theirs);
+                }
+                frame(); // after the news, and before the next tick
+            }
+            CHECK(listen.wounds() == 1);
+            CHECK(shocks == (held_up < 30 ? 1 : 0));
+        }
+    }
 }
 
 TEST_CASE("The wound flight: each scene as the game leaves you, heard so") {

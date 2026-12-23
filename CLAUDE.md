@@ -202,8 +202,8 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   design/sound_blasts.md; every name is in design/sound.md): `blast-*`, `rush-*`, `bomb-*` and
   `bombs-*`, `crash-LOOK-PLANE`, `crash-yours*`, `crashes-busy`, `collision-*` and `flak-*`, with
   the same; and the hurt and dying engines (#410, the same doc): `hurt-TROUBLE-ENGINE` and `-sim`,
-  `hurt-howl-*`, `hurt-jet` and `hurt-busy`; and the wounds: `wound-*`. `--ref-sheet DIR` pictures every
-  48 kHz mono 16-bit
+  `hurt-howl-*`, `hurt-jet` and `hurt-busy`; and the wounds: `wound-*`. `--ref-sheet DIR`
+  pictures every 48 kHz mono 16-bit
   `*.wav` in DIR (real recordings, kept outside the repo; design/sound_engines.md) as `NAME.png`
   beside it, with a `numbers.txt` in DIR, in the same panels and numbers; `--ref-from S --ref-len
   S` pictures a window of each, `--ref-mark HZ` marks a frequency and its multiples dashed (and

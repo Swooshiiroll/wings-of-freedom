@@ -18,8 +18,7 @@ std::optional<Recipe> loop_of(const std::string& base, const std::string& name) 
     return parse.ok() && parse.recipe.loop ? std::optional(std::move(parse.recipe)) : std::nullopt;
 }
 
-Engines load_engines(const std::string& base) {
-    Engines e;
+void load_engines(const std::string& base, Engines& e) {
     const EngineSpecSource source = [&base](std::string_view family) {
         return read_text(asset_file(base, "sound/engines", std::string(family) + ".txt"));
     };
@@ -44,7 +43,6 @@ Engines load_engines(const std::string& base) {
     }
     e.wind = loop_of(base, "glide-wind");
     e.prop = loop_of(base, "glide-prop");
-    return e;
 }
 
 } // namespace wof::game

@@ -247,7 +247,8 @@ struct PlayOptions {
     bool rings = false;
     // Inside your own head (#410: a wound's ringing): heard past the hearing (Mixer::set_hearing),
     // in a place of its own outside the voice cap, one at a time (another takes it over). So it's
-    // never dropped, and no other voice is for it.
+    // never dropped, and no other voice is for it. One that doesn't pause (the sound board's) has
+    // another such place, so the two never take each other's.
     bool ears = false;
     // How loud it really is, for the drop order alone (#409: a blast, a crash, a flak burst), as
     // its gain says only how far off it is: its samples' own loudness against the others'
@@ -559,7 +560,8 @@ class Mixer {
     // A voice gone: its engines back to the pool.
     void end(Slot& s) noexcept;
 
-    std::vector<Slot> slots_; // the effects' voices, then the music's, then the ears' one
+    // The effects' voices, then the music's, then the ears' two: the board's, and the game's last.
+    std::vector<Slot> slots_;
     int effects_cap_ = 0;
     std::vector<std::int16_t> synth_buf_; // kMixChunk
     std::vector<EngineRun> runs_;         // kEngineModelVoices
@@ -572,7 +574,7 @@ class Mixer {
     std::vector<std::int16_t> side_buf_;  // kMixChunk: a wide hit stream's right side
     VoiceId dropped_;                     // ended for the last start (take_dropped)
     // kMixChunk frames x 2 sides: for each SoundKind (None first), the effects that pause, then
-    // those that don't; then the music, then the ears' voice, paused and not
+    // those that don't; then the music, then the ears' voices, the one that pauses and the other
     std::vector<std::int32_t> acc_;
     std::vector<std::int32_t> wide_; // kMixChunk frames x 2 sides: the finished mix (mix_wide)
     FinalLimiter limiter_;
@@ -661,11 +663,10 @@ struct MixerCommand {
 // When too many commands wait (the audio thread isn't keeping up), the stale ones go, the rest
 // keeping their order (design/sound.md, How the engine runs):
 // - every Play and every Hits: a one-shot or a hit that late would sound at the wrong moment
-// anyway;
+//   anyway;
 // - a Set followed by a later Set or Stop of the same handle;
 // - Volumes, TypeVolumes, Mute, Background, Pause or a Hearing followed by a later one of its kind
-// (the
-//   latest of each always stays).
+//   (the latest of each always stays).
 // A Start, a StartEngine, a StartGuns, a StartHits, a StartBlast, a StartCrash, a StartFlak, a
 // Fire, a Stop, StopAll and a Bank are never dropped: a lost stop would leave a loop playing for
 // good, a lost bank would never be freed, and a lost Fire would lose rounds the game fired

@@ -348,8 +348,11 @@ double hearing_percent(const Tables& t) {
 int save_wound_models(const std::string& base, const std::string& folder, std::string& numbers) {
     int result = 0;
     const SoundParams p;
-    const Tables t{make_kit(base, p), load_engines(base),
-                   build_hit_tables(gun_params_of(p).level_spread), loop_of(base, "wound-ringing")};
+    Tables t{make_kit(base, p),
+             {},
+             build_hit_tables(gun_params_of(p).level_spread),
+             loop_of(base, "wound-ringing")};
+    load_engines(base, t.engines);
     if (!t.ringing) {
         numbers += "\nwound-*  NOT RENDERED: wound-ringing is missing or bad\n";
         return 1;

@@ -28,11 +28,12 @@ struct Rules;
 // game they come as the host's events, at the tick shown (decided 25: a little after you fire).
 // Then, once a frame, plan has them heard:
 // - On your plane, while you hear from its cockpit (ear_of): hits_on_you of your guns' loudness,
-//   the loudest there is, each from the side of the part it struck, never muffled; in SIMULATION
-//   over the airframe's thud. One stream, kept (PlayOptions::keep).
+//   the loudest there is, each from the side of the part it struck, muffled by nothing but your
+//   wounds (core/wound_listen); in SIMULATION over the airframe's thud. One stream, kept
+//   (PlayOptions::keep).
 // - Yours on others, your own gunner's too: your_hits, whatever the distance, panned by where the
-//   view draws the plane, with no Doppler and no muffle, a cue. One stream for each plane you're
-//   hitting.
+//   view draws the plane, with no Doppler and no muffle but your wounds', a cue. One stream for
+//   each plane you're hitting.
 // - Others' on others, and every hit from the camera (the plane it follows at full loudness):
 //   other_hits, then as those planes' guns are heard (core/gun_listen.hpp, outside_shots_heard):
 //   distance, pan, Doppler, the air and your cockpit. The nearest hit_voices planes.

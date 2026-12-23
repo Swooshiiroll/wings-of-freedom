@@ -18,7 +18,9 @@ namespace wof {
 //   and your ears ring, faint and high, as long.
 // - What stays till you're patched up: in ARCADE a low-pass on everything (wound_dull_hz,
 //   wound_dull_2_hz); in SIMULATION, where your canopy cuts lower than that already, the cockpit's
-//   own cutoffs a little lower for each wound (heard_with).
+//   own cutoffs a little lower for each wound (heard_with). Hits on you, and yours on others, are
+//   never heard through the cockpit: wounded, they get a cutoff too, an octave over your engine's.
+//   That's where the shock leaves off, so nothing jumps as it ends.
 // - Only from your own cockpit, and only your own plane's: watching a teammate, or your own plane
 //   falling (the last wound sends it down), from the camera, your hearing is clear.
 //
@@ -44,8 +46,11 @@ inline constexpr std::uint32_t kWoundLateTicks = 30;
 
 class WoundListen {
   public:
-    // This frame: `bodies` and `listener` as the other planners have them (the listener's mode the
-    // Sound Mode), and `clocks` as the guns' (GunClocks: your own, and the newest news of you).
+    // This frame: `listener` as the other planners have it (its mode the Sound Mode), and `bodies`
+    // and `clocks` as your guns' (GunClocks: your own, and the newest news of you). Both from the
+    // same place and moment: in a joined game the link's own planes, not the copy a tick makes of
+    // them. A snapshot comes between two ticks, and its clock without its wound would have the
+    // wound, a tick later, look like fresh news.
     WoundHearing plan(std::span<const Body> bodies, const Listener& listener, const SoundParams& p,
                       const GunClocks& clocks) noexcept;
     // The numbers everything else is heard with: in SIMULATION, wounded, your cockpit's own cutoffs
@@ -62,6 +67,7 @@ class WoundListen {
   private:
     bool known_ = false; // `wounds_` is what you had when last heard from your cockpit
     int wounds_ = 0;
+    Cockpit cockpit_ = Cockpit::Closed; // your plane's
     GunClocks clocks_;
     int shock_ = 0;
     std::uint32_t at_ = 0; // when it landed, by your own clock
