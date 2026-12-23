@@ -87,7 +87,7 @@ TEST_CASE("Each choice shapes the range") {
         if (p.duty == Duty::Hunt) {
             CHECK(p.style == Style::HeadOn);
             CHECK(b.y == doctest::Approx(me.y + kRangeSpawnAheadU).epsilon(0.01));
-            CHECK(p.skill.aim_error_deg == doctest::Approx(r.ai.aim_error_best_deg));
+            CHECK(p.skill.level == kBestLevel); // the range's ace: level 10 (#432)
         }
     }
     REQUIRE(w.flak.guns.size() == 4u);

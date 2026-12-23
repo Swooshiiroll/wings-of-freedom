@@ -32,6 +32,7 @@ Skill skill_at(const SkillParams& p, float level, float avoid_frac) noexcept {
     s.chase_s = at_level(p.chase_s, s.level);
     s.help_s = at_level(p.help_s, s.level);
     s.notice_s = at_level(p.notice_s, s.level);
+    s.press_s = at_level(p.press_s, s.level);
     return s;
 }
 

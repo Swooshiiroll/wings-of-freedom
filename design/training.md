@@ -31,7 +31,7 @@ remembered in `settings.txt` (`training.*`).
 | Their nation | Shown only when there's more than one to fight (every plane, since Japan): Mixed, then the other side's nations: US, UK or Germany, Japan |
 | Their plane | Mixed, or any plane of the enemy line by name |
 | Their style | Mixed, turn-fighter, dive-and-climb, head-on |
-| Their skill | Rookie, regular, veteran, ace (pilots of waves 1, 4, 7, 12) |
+| Their skill | Rookie, regular, veteran, ace (levels 1, 4, 7 and 10, `skill.md`) |
 | They shoot | On, off |
 | Bombers | Off, or a formation of 1 to 5; escorts off or on (hidden for now, #283) |
 | Their bomber | Mixed, or any of the enemy's bombers by name (hidden for now, #283) |

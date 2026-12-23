@@ -123,8 +123,9 @@ float arrive(World& w, const Rules& rules, Side side, int index) {
     const PlaneId type = fighter_for(w, rules, w.waves.current);
     const float offset = (w.rng.next_float() * 2.0f - 1.0f) * p.height_spread_u;
     const Style style = style_for(w);
-    spawn_wave_fighter(w, rules, type, style, skill_of(rules.ai, w.waves.current), x, y,
-                       player.z + offset, heading);
+    const float level = pilot_level(rules, type, w.waves.current, w.rng);
+    spawn_wave_fighter(w, rules, type, style, enemy_skill(rules, level), x, y, player.z + offset,
+                       heading);
     return w.bodies.back().z;
 }
 
@@ -154,7 +155,14 @@ void raid(World& w, const Rules& rules, int n) {
     for (int e = 0; e < escorts; ++e) {
         guard.push_back(fighter_of(w, rules, n, nation)); // the raid's nation
     }
+    // The bombers' gunners go by the wave; each escort by its own type, as the wave's fighters.
+    const std::size_t before = w.pilots.size() + static_cast<std::size_t>(count);
     spawn_raid(w, rules, type, count, guard, skill_of(rules.ai, n), x, y, z, heading);
+    for (std::size_t e = 0; e < guard.size(); ++e) {
+        Pilot& pilot = w.pilots[before + e];
+        pilot.skill = enemy_skill(rules, pilot_level(rules, guard[e], n, w.rng));
+        pilot.picks_well = w.rng.next_float() < pilot.skill.choice;
+    }
     // who: the wave; by: its escorts; damage: its bombers; x, y, z: the formation.
     w.events.push_back(
         Event{EventKind::RaidArrived, n, escorts, x, y, z, static_cast<float>(count)});
@@ -167,6 +175,25 @@ void make_enemy(Body& b, const Rules& rules) noexcept {
 }
 
 } // namespace
+
+float type_level(const SkillParams& p, PlaneId type, int n, int every) noexcept {
+    const int first = std::max(0, line_step(type)) * std::max(1, every) + 1;
+    const auto waves = static_cast<float>(std::max(0, n - first));
+    return std::clamp(kWorstLevel + p.wave_step * waves, kWorstLevel, kBestLevel);
+}
+
+float pilot_level(const Rules& rules, PlaneId type, int n, Rng& rng) noexcept {
+    const float mix = (rng.next_float() * 2.0f - 1.0f) * rules.skill.wave_mix;
+    return std::clamp(type_level(rules.skill, type, n, rules.wave.tier_every) + mix, kWorstLevel,
+                      kBestLevel);
+}
+
+Skill enemy_skill(const Rules& rules, float level) noexcept {
+    const AiParams& a = rules.ai;
+    const float ahead =
+        a.avoid_first_frac + a.avoid_step_frac * (std::max(kWorstLevel, level) - kWorstLevel);
+    return skill_at(rules.skill, level, std::min(a.avoid_best_frac, ahead));
+}
 
 void spawn_fighter(World& w, const Rules& rules, PlaneId type, Style style, Skill skill, float x,
                    float y, float z, float heading_deg) {

@@ -556,11 +556,12 @@ then flak.
 | Dive-and-climb | Climbs above you, dives through, climbs away |
 | Head-on | Lines up for passes from the front |
 
-- **Rookies that sharpen** (owner, 2026-11-27): a wave-1 pilot's aim is off by up to **8°** and it
-  looks at you every **0.5 s**; each wave sharpens that, down to **2°** and **0.15 s**.
+- **Skill** (owner, 2026-12-22, #432; `skill.md`): ten levels. A plane type new to the waves starts
+  with level 1 pilots, who miss a lot, turn wide and soon break off; they rise about 1.5 levels a
+  wave, up to 10. It replaced one skill for everyone by wave, at its best from wave 7 (2026-11-27).
 - **Unlimited ammunition and fuel** (owner).
-- Every pilot leads its shots, fires whenever it has one (within **220 u**, its nose within **5°**
-  of its aim), pulls up before **40 u** (2,000 ft) and turns back **250 u** inside the edges.
+- Every pilot leads its shots, fires whenever it has one, or thinks so (within **220 u**, its nose within
+  **6°** of its own aim; `skill.md`), pulls up before **40 u** (2,000 ft) and turns back **250 u** inside the edges.
 - **Evading collisions** (owner, 2026-12-02, #198; replaces "never ramming you" of 2026-11-27):
   - **Who:** fighters and escorts evade; bombers hold their course, so the others avoid them.
   - **What:** any plane they could collide with: other fighters, escorts and bombers. **You are
@@ -578,8 +579,8 @@ then flak.
     danger, or if the same plane turns into it. It keeps shooting if its target is in its cone.
   - **Always:** evading beats turning back at the edges (which resumes after), and a fighter
     diving to blow out a fire, or your escort heading home, evades too.
-  - **Rookies slip, veterans don't:** a wave-1 pilot sees only **half** the look-ahead, a tenth
-    more each wave, and the full look-ahead from wave 6. So the odd collision still happens early
+  - **Rookies slip, veterans don't:** a level 1 pilot sees only **half** the look-ahead, a tenth
+    more each level, and the full look-ahead from level 6 (by the wave until #432). So the odd collision still happens early
     on, and two enemies colliding is still a kill for you.
   - **Tuning:** `ai.avoid_s`, `ai.avoid_u`, `ai.avoid_first_frac`, `ai.avoid_best_frac`,
     `ai.avoid_step_frac` and `ai.escape_pitch_deg` in tuning.txt. `ai.avoid_u = 0` switches
@@ -595,7 +596,7 @@ then flak.
   you, or two enemies running into each other, which counts for both (owner, 2026-11-29).
 - **Their rear gunners** (owner, C4, 2026-12-05): an enemy Bf 110C's or Ju 87D's rear gunner
   fires at you, or your escort, as a bomber's gunner does, in its plane's own arc (Your rear
-  gunner, above), aiming as well as **its own pilot**: sharper wave by wave, and cold on the
+  gunner, above), aiming as well as **its own pilot** (`skill.md`), and cold on the
   practice range when the enemy holds fire. Your escort's rear gunners fire only at the enemy.
 
 ### Bombers

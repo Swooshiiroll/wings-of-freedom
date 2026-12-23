@@ -177,7 +177,10 @@ struct Tuning {
 // 63 (#432): the skill ladder: every bot's shooting, flying and choosing by its level, 1 to 10
 // (skill.*), in place of the bots' own per-skill numbers (bots.*_wave, ace_*, *_maneuver_deg,
 // *_speed_margin, *_regain_pitch_deg and *_notice_s); each bot skill's level (bots.*_level).
-inline constexpr int kTuningFormat = 63;
+// 64 (#432): the enemies on it too: a new plane type starts at level 1 (skill.wave_step, wave_mix);
+// how long they press an attack and fly clear (skill.press_s_*, clear_s) and how near they need to
+// think they are to fire (skill.enemy_cone_deg).
+inline constexpr int kTuningFormat = 64;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

@@ -57,6 +57,17 @@ struct TierSpan {
     return {lo > last ? last : lo, stage > last ? last : stage};
 }
 
+// How good the pilots of `type` are on average in wave n (#432, owner): a type new to its nation's
+// line starts at level 1, and rises skill.wave_step a wave. Step k of a line first comes in wave
+// k x `every` + 1 (enemy_steps); its last type stays, up to level 10. A plane on no line (none
+// comes in the waves) goes by the wave.
+[[nodiscard]] float type_level(const SkillParams& p, PlaneId type, int n, int every) noexcept;
+// One pilot's level: that average, up to skill.wave_mix above or below it, at random.
+[[nodiscard]] float pilot_level(const Rules& rules, PlaneId type, int n, Rng& rng) noexcept;
+// An enemy pilot's skill at a level. How far it looks ahead for a collision grows with it as it
+// did with the wave (ai.avoid_*).
+[[nodiscard]] Skill enemy_skill(const Rules& rules, float level) noexcept;
+
 // The bombers wave n brings: none, a pair at the first raid (wave 3), a V of three at the second,
 // five after.
 [[nodiscard]] constexpr int raid_size(int n, int every) noexcept {
