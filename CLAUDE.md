@@ -289,8 +289,10 @@ talk to the owner.
 - **A new plane or engine fit** (from v0.3): after `wof-plane`'s second dispatch (or a new
   engine step in a ladder), dispatch `wof-sound` for its engine's rows in `core/engine_sound.cpp`
   (its real engine, family, rated rpm, prop; design/sound_engines.md), and a new
-  `assets/sound/engine-<family>.txt` only if its engine is a new family. A missing row fails a
-  test. The owner listens to it.
+  `assets/sound/engine-<family>.txt` only if its engine is a new family. **A new plane also needs
+  its row in `core/hit_sound.cpp`** (what its wings, fuselage and tail are made of: metal, fabric or
+  wood, from its real construction; design/sound_guns.md, Construction by part), so a hit on it
+  sounds right. A missing row of either fails a test. The owner listens to it.
 
 **Every area agent:**
 
