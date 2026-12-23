@@ -22,7 +22,7 @@ owner wants a pad to do everything the keyboard does, with a layout of their own
   for naming; rumble; the launcher's pad support.
 - **Also in, for the keyboard too:** the split between guns and cannons, and four more new actions
   (closest target, sighted target since #396; aim forgiveness, auto-targeting, the targeting
-  aid), each with a rebindable key.
+  aid), each with a rebindable key. (The three aiming ones went with #433, below.)
   The extinguisher and SOS become 1 s holds on the keyboard as well as the pad.
 - **Out:**
   - Co-op's pads (one each): later, with multiplayer's same-PC play (`multiplayer.md`, phase 4).
@@ -115,8 +115,7 @@ the Controls page (keys) and the Controller page (pad).
 | LB / L1 | Maneuver (tight turn; the dive brakes where fitted), held | Space |
 | B / Circle | Tap: next target, further out. Hold 1 s: sighted target, nearest the nose (#396; was the closest) | T (tap / hold) |
 | D-pad Up / Down | Zoom the play area in / out | + / - |
-| D-pad Left | Cycle Aiming Tolerance (aim forgiveness; new as a key) | **G** (was F3) |
-| D-pad Right | Tap: cycle Target Assistance (auto-targeting) strength. Hold 1 s: Targeting Aid on/off (new) | **H** (tap / hold) |
+| D-pad Left / Right | Nothing: free to bind (the aiming buttons until #433, below) | |
 | LT / L2 | Extinguisher, hold 1 s | F, hold 1 s |
 | Y / Triangle | SOS, hold 1 s | P, hold 1 s |
 | L3 (left stick click) | Next wave (singleplayer; in multiplayer, the quick-message wheel) | N |
@@ -202,8 +201,7 @@ Today every gun a plane carries fires on one key. Now (owner, 2026-12-09):
 ### Tap and hold
 
 - **One hold time:** 1 s for every hold (owner).
-- **A button with a tap and a hold job** (B and T: targets; D-pad Right and H: auto-targeting and
-  the aid):
+- **A button with a tap and a hold job** (B and T: targets):
   - The tap acts when you let go before 1 s.
   - The hold acts at 1 s, while the button is still held.
   - Letting go after a hold does nothing more.
@@ -222,19 +220,15 @@ Today every gun a plane carries fires on one key. Now (owner, 2026-12-09):
   hold's fill SIGHTED TARGET. Until #396 the two were the other way round: the hold was
   **Closest target**, jumping to the closest enemy plane by distance, and Next target stepped
   outwards from your nose.
-- **Aim forgiveness:** cycles your gun aim's height rule, as F3 does today. F3 is retired in favour
-  of G, so the developer keys stay F-keys only. The banner shows `GUN AIM: ...` as now. Since #358
-  the setting is **Aiming Tolerance** (`menus.md`, Gameplay settings): the action is `Aiming
-  tolerance` and the banner `AIMING TOLERANCE: ...`.
-- **Auto-targeting strength:** cycles Off, Slight, Hard, with a banner. Since #358 the setting is
-  **Target Assistance**: the action is `Target assistance / aid`, the banner `TARGET ASSISTANCE:
-  ...` and the button's job `ASSIST`.
-- **Targeting aid:** the targeting gauge, its bracket and its height chevrons (#394) on or off,
-  with a banner.
-- **With the targeting aid off,** cycling auto-targeting changes nothing; the banner says
-  `TARGETING AID OFF` in red (owner, 2026-12-09).
-- All three are your settings, the same ones the Options pages change. They are saved in
-  `settings.txt`.
+- **No aiming buttons** (#433; owner, 2026-12-22): Aiming Tolerance, Target Assistance and the
+  Targeting Aid change only in Options > Gameplay, which opens during a game too. Until v0.1.1-3,
+  G and D-pad Left cycled Aiming Tolerance, and H and D-pad Right cycled Target Assistance (held
+  1 s, the Targeting Aid on or off).
+  - **Why:** in multiplayer the settings changed by accident. One stray tap was enough, and D-pad
+    Right, which switches the teammate you watch while you wait to respawn, cycled Target
+    Assistance as well.
+  - **Older files:** a `settings.txt` that still binds them loads without a warning, and the lines
+    are gone at the next save. The three settings keep their values.
 
 ### In flight, other details
 
