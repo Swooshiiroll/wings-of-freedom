@@ -13,6 +13,7 @@
 #include "core/targeting.hpp"
 #include "core/waves.hpp"
 #include "core/world.hpp"
+#include "core/wreck_site.hpp"
 
 #include <doctest/doctest.h>
 
@@ -126,8 +127,12 @@ struct Pair {
         if (const auto f = host.flak(w)) {
             down.send(now, 8, encode(*f));
         }
-        if (HostSync::snapshot_tick(w.tick, 30.0f) && !lose(false)) {
-            down.send(now, delay(false), encode(host.snapshot(w, 1)));
+        if (HostSync::snapshot_tick(w.tick, 30.0f)) {
+            // Made whether or not it gets there: what the host sends twice goes by those made.
+            const auto snapshot = encode(host.snapshot(w, 1));
+            if (!lose(false)) {
+                down.send(now, delay(false), snapshot);
+            }
         }
         for (const auto& m : down.arrived(now)) {
             switch (msg_kind(m)) {
@@ -514,6 +519,96 @@ TEST_CASE("Your own guns are heard as your plane fires them, through late snapsh
     CHECK(heard[0] > 40);
 }
 
+TEST_CASE("Another player's guns are heard in a player's game as the host has them fired, every "
+          "round once, late snapshots and lost ones or not (#408)") {
+    for (const int loss : {0, 1, 2}) {
+        CAPTURE(loss);
+        Pair p;
+        const auto delay = [&](bool up) { return up ? 4 : loss == 2 && p.now % 14 < 7 ? 9 : 5; };
+        // Every third snapshot lost: each round goes in two.
+        int sent = 0;
+        const auto lost = [&](bool up) { return !up && loss == 1 && ++sent % 3 == 0; };
+        OtherGuns others;
+        const SoundParams sound;
+        Listener you;
+        you.you = 1;
+        you.eye = 1;
+        you.view_w = 640.0f;
+        std::array<int, kMaxGunSlots> heard{};
+        int most = 0;
+        int starts = 0;
+        for (int t = 0; t < 420; ++t) {
+            InputCommand host_own;
+            host_own.guns = t >= 60 && t < 360 && t % 80 < 50;
+            p.tick(InputCommand{}, host_own, delay, lost);
+            const World& w = p.player.world();
+            std::vector<GunVoiceAction> out;
+            others.plan(GunScene{w.bodies, w.bodies, w.rounds}, p.player_rules, you, sound,
+                        GunClocks::client(p.player.sequence(), p.player.newest(), p.player.shown()),
+                        true, 8, false, out);
+            // The snapshots bring no other plane's counts: only its rounds.
+            REQUIRE(w.bodies[0].loadout.guns[0].fired == 0);
+            for (const GunVoiceAction& a : out) {
+                CHECK(a.body == 0);
+                starts += a.kind == GunVoiceAction::Kind::Start ? 1 : 0;
+                for (std::size_t s = 0; s < heard.size() && a.kind == GunVoiceAction::Kind::Fire;
+                     ++s) {
+                    heard[s] += a.rounds[s];
+                    most = std::max(most, a.rounds[s]);
+                }
+            }
+        }
+        // Every one the host's plane fired.
+        for (std::size_t s = 0; s < heard.size(); ++s) {
+            CHECK(heard[s] == p.w.bodies[0].loadout.guns[s].fired);
+        }
+        CHECK(heard[0] > 50);
+        CHECK(most <= 3); // a snapshot or two's worth at once
+        CHECK(starts == 1);
+    }
+}
+
+TEST_CASE("Your plane crashes on the ground with a correction still being eased in (#409)") {
+    // Drawn above the ground on the tick it hit, it would leave no crash site and make no sound.
+    Rules r;
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    int crashes = 0;
+    for (int h = 1; h <= 16; ++h) { // how high the host has it, half a u at a time
+        CAPTURE(h);
+        World w;
+        start_seats(w, r, 1, 0b1u);
+        GameStart g;
+        g.fits = r.fits;
+        ClientSync c;
+        c.start(g, 0, r);
+        const std::vector<std::uint32_t> ended(w.bodies.size(), 0);
+        Body& own = w.bodies[0];
+        own.pitch_deg = -60.0f;
+        own.speed_u_s = 200.0f;
+        own.z = 30.0f;
+        w.tick = 100;
+        c.on_snapshot(make_snapshot(w, 0, 0, 0, ended), r);
+        const Inputs in = c.tick({}, r);
+        // The host has it lower than it was flown here: a small correction, eased in.
+        own = c.world().bodies[0];
+        own.z = 0.5f * static_cast<float>(h);
+        w.tick = 102;
+        c.on_snapshot(make_snapshot(w, 0, in.first, 0, ended), r);
+        Body before = c.drawn_own();
+        REQUIRE(before.z > own.z + 1.0f); // still drawn up there
+        for (int t = 0; t < 120 && before.outcome == Outcome::Flying; ++t) {
+            (void)c.tick({}, r);
+            const Body after = c.drawn_own();
+            if (after.outcome != Outcome::Flying) {
+                CHECK(hit_the_ground(before, after));
+                ++crashes;
+            }
+            before = after;
+        }
+    }
+    CHECK(crashes == 16);
+}
+
 TEST_CASE("Older snapshots, and one for another seat, change nothing") {
     Rules r;
     r.add_fit(Fit{PlaneId::P12E, Outfit{}});
@@ -702,8 +797,9 @@ struct Chase {
     int ticks = 0;
 };
 
-Chase chase(int up, int down) {
+Chase chase(int up, int down, std::uint64_t seed) {
     Pair p;
+    p.w.rng = Rng(seed); // the enemy's own dice: how it dodges about
     const auto delay = [up, down](bool going_up) { return going_up ? up : down; };
     const auto none = [](bool) { return false; };
     InputCommand open;
@@ -752,10 +848,17 @@ TEST_CASE("A player's auto-targeting lines up on a turning enemy where the host 
          {std::pair{0, 0}, std::pair{2, 2}, std::pair{4, 5}, std::pair{9, 9}}) {
         CAPTURE(up);
         CAPTURE(down);
-        const Chase c = chase(up, down);
+        // Four enemies' dice: one alone can dodge about more than most.
+        Chase c;
+        for (std::uint64_t seed = 1; seed <= 4; ++seed) {
+            const Chase one = chase(up, down, seed);
+            REQUIRE(one.ticks > 300); // locked throughout
+            c.mean_off_deg += one.mean_off_deg / 4.0f;
+            c.would_hit += one.would_hit;
+            c.ticks += one.ticks;
+        }
         MESSAGE("delay ", up, "/", down, ": ", c.mean_off_deg, " degrees off, ", c.would_hit,
                 " of ", c.ticks, " ticks would hit");
-        REQUIRE(c.ticks > 300); // locked throughout
         // Up to about 150 ms there and back it's a few degrees off and on target most ticks; at
         // 300 ms (9/9) it's further behind, but still often on.
         const bool slow = up + down > 10;

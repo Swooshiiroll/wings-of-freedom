@@ -760,6 +760,112 @@ double shot_centre_hz(const std::vector<std::int16_t>& s, std::size_t at) {
     return total > 0.0 ? weighted / total : 0.0;
 }
 
+Ringing ringing(const std::vector<std::int16_t>& s, double from_s) {
+    const std::vector<double> p =
+        frame_power(s, static_cast<std::ptrdiff_t>(std::lround(from_s * kSampleRate)), kSpectrumN);
+    Ringing r;
+    double sum = 0.0;
+    double logs = 0.0;
+    double strongest = 0.0;
+    int bins = 0;
+    for (std::size_t k = 0; k < p.size(); ++k) {
+        const double f = bin_hz(static_cast<double>(k), kSpectrumN);
+        if (f < 300.0) {
+            continue;
+        }
+        if (p[k] > strongest) {
+            strongest = p[k];
+            r.hz = f;
+        }
+        if (f < 4000.0) {
+            // (a floor far under a sample's last bit, so silence has a logarithm)
+            sum += p[k] + 1e-12;
+            logs += std::log10(p[k] + 1e-12);
+            ++bins;
+        }
+    }
+    r.db = bins > 0 ? 10.0 * (std::log10(sum / bins) - logs / bins) : 0.0;
+    return r;
+}
+
+double lines_share(const std::vector<std::int16_t>& s, double from_s) {
+    constexpr int kLines = 5;
+    constexpr std::size_t kReach = 2; // bins either side of a line's own
+    std::vector<double> p =
+        frame_power(s, static_cast<std::ptrdiff_t>(std::lround(from_s * kSampleRate)), kSpectrumN);
+    const auto bin = [](double hz) {
+        return static_cast<std::size_t>(std::lround(hz * static_cast<double>(kSpectrumN) / kRate));
+    };
+    const std::size_t lo = bin(300.0);
+    const std::size_t hi = bin(10'000.0);
+    double all = 0.0;
+    for (std::size_t k = lo; k < hi; ++k) {
+        all += p[k];
+    }
+    double held = 0.0;
+    for (int n = 0; n < kLines; ++n) {
+        const auto first = p.begin() + static_cast<std::ptrdiff_t>(lo);
+        const auto last = p.begin() + static_cast<std::ptrdiff_t>(hi);
+        const auto at = static_cast<std::size_t>(std::max_element(first, last) - p.begin());
+        for (std::size_t k = std::max(lo, at - kReach); k <= std::min(hi - 1, at + kReach); ++k) {
+            held += p[k];
+            p[k] = 0.0;
+        }
+    }
+    return all > 0.0 ? held / all : 0.0;
+}
+
+double held_note_db(const std::vector<std::int16_t>& s, double from_s) {
+    const auto bin = [](double hz) {
+        return static_cast<std::size_t>(std::lround(hz * static_cast<double>(kSpectrumN) / kRate));
+    };
+    std::vector<double> mean;
+    double first = 0.0;
+    for (auto at = static_cast<std::ptrdiff_t>(std::lround(from_s * kSampleRate));
+         at + static_cast<std::ptrdiff_t>(kSpectrumN) <= static_cast<std::ptrdiff_t>(s.size());
+         at += static_cast<std::ptrdiff_t>(kSpectrumN / 2)) {
+        const std::vector<double> p = frame_power(s, at, kSpectrumN);
+        double all = 0.0;
+        for (const double v : p) {
+            all += v;
+        }
+        if (all <= 0.0 || all < first * 1e-5) {
+            break;
+        }
+        first = first > 0.0 ? first : all;
+        mean.resize(p.size(), 0.0);
+        for (std::size_t k = 0; k < p.size(); ++k) {
+            mean[k] += p[k] / all;
+        }
+    }
+    double most = 0.0;
+    for (std::size_t k = bin(80.0); k < bin(5000.0) && k < mean.size(); ++k) {
+        const auto near = static_cast<std::size_t>(std::lround(static_cast<double>(k) * 0.26));
+        const std::size_t reach = std::max<std::size_t>(3, near);
+        const std::size_t lo = k > reach ? k - reach : 1;
+        const std::size_t hi = std::min(mean.size(), k + reach + 1);
+        std::vector<double> round(mean.begin() + static_cast<std::ptrdiff_t>(lo),
+                                  mean.begin() + static_cast<std::ptrdiff_t>(hi));
+        const auto middle = round.begin() + static_cast<std::ptrdiff_t>(round.size() / 2);
+        std::nth_element(round.begin(), middle, round.end());
+        most = *middle > 0.0 ? std::max(most, mean[k] / *middle) : most;
+    }
+    return most > 0.0 ? 10.0 * std::log10(most) : 0.0;
+}
+
+double biggest_step(const std::vector<std::int16_t>& s, std::size_t from) {
+    int peak = 0;
+    int step = 0;
+    int before = 0; // (silence before its first)
+    for (std::size_t i = 0; i < s.size(); ++i) {
+        const int x = s[i];
+        peak = std::max(peak, std::abs(x));
+        step = i >= from ? std::max(step, std::abs(x - before)) : step;
+        before = x;
+    }
+    return peak > 0 ? static_cast<double>(step) / peak : 0.0;
+}
+
 double shot_rate_hz(const std::vector<std::int16_t>& s, double lo_hz, double hi_hz) {
     constexpr std::size_t kStep = kSampleRate / 2000; // half a millisecond
     const std::size_t n = s.size() / kStep;

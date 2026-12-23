@@ -96,7 +96,7 @@ struct Listener {
 // - Nowhere: the view follows no plane. Nothing is heard.
 // How the outside reaches you (`outside`, core/sound_space.hpp outside_muffle): through your
 // plane's own cockpit (cockpit_of) in SIMULATION from the cockpit, else open air. Every sound from
-// outside your plane goes through it.
+// outside your plane goes through it: other planes' engines, and their guns (core/gun_listen.hpp).
 enum class HearFrom : std::uint8_t { Nowhere, Cockpit, Camera };
 struct Ear {
     HearFrom from = HearFrom::Nowhere;
@@ -216,9 +216,35 @@ struct HeardRank {
     int body = -1;
     float rank = 0.0f;
 };
+// The `cap` loudest of `ranked` (sorted as it goes), loudest first, equals by body index, into
+// `out` (choose_heard's last step, and core/gun_listen.hpp's).
+void take_loudest(std::vector<HeardRank>& ranked, int cap, std::vector<int>& out);
 void choose_heard(std::span<const Body> bodies, int bed, const SoundPoint& at,
                   std::span<const int> before, int cap, const SoundParams& p,
                   std::vector<HeardRank>& scratch, std::vector<int>& out);
+
+// The clocks the engines' revs follow, in ticks: each plane's the one it moves by
+// (design/sound_guns.md, Multiplayer, decided 43; as core/gun_listen.hpp's GunClocks). In a game on
+// this PC, and a host's, the world's tick for all. In a player's game, joined to a host's, your own
+// plane flies on its own ticks (ClientSync::sequence), so late snapshots never hold its revs still;
+// the others are at the tick shown (ClientSync::shown).
+struct RevsClocks {
+    std::uint32_t own = 0;
+    std::uint32_t shown = 0;
+
+    [[nodiscard]] static constexpr RevsClocks world(std::uint32_t tick) noexcept {
+        return {tick, tick};
+    }
+    [[nodiscard]] static constexpr RevsClocks client(std::uint32_t sequence,
+                                                     std::uint32_t shown) noexcept {
+        return {sequence, shown};
+    }
+};
+
+// The way back for a voice the mixer dropped or refused (#408; design/sound_guns.md, The voice
+// limit, 3): it starts again as soon as there's room, but one that came back and was gone again
+// waits this long after (1 s), so a full mixer never has one started and dropped over and over.
+inline constexpr std::uint32_t kBackAgainTicks = 60;
 
 // One change to the engines' voices, for the front end to carry out (game/engine_sounds).
 struct EngineAction {
@@ -259,7 +285,9 @@ class EngineListen {
         bool model = false; // on the engine model (EngineRecipes::on_model)
         EngineRevs revs;    // its plane's revs, followed while it's heard (cosmetic, decided 26)
         bool keep = false;  // started kept: your own engine (EngineAction::keep)
-        bool cut = false;   // its voice is gone (dropped): silent, and sent nothing
+        bool cut = false;   // its voice is gone (dropped): silent, waiting for room
+        bool back = false;  // it has come back from that, last at `back_at` (your own clock)
+        std::uint32_t back_at = 0;
     };
 
     EngineListen();
@@ -271,15 +299,18 @@ class EngineListen {
     // teammate to the next) keeps its voice, set to how it's heard now; so does every voice when
     // Sound Mode changes (one set each, which the mixer glides). `bodies` are the world's, as the
     // view draws them.
-    // On the engine model (build plan C), each plane heard follows its own revs (EngineRevs, at the
-    // world's `tick` with the tuning's `revs`, each engine idling at its spec's idle) and plays
+    // On the engine model (build plan C), each plane heard follows its own revs (EngineRevs, on its
+    // clock of `clocks` with the tuning's `revs`, each engine idling at its spec's idle) and plays
     // them (model_inputs). An engine that stops while it's heard (crashed, landed, out of fuel,
     // shot out) stops firing and is heard spinning down, from where it's heard, until its revs
     // have (kSpunDown); then it's let go. A twin's engine shot out spins down the same way, the
     // other playing on.
+    // With `room` in the mixer (its free effects voices, game/audio's Audio::room), the nearest of
+    // the planes heard whose voice was dropped starts again (dropped), one a tick of your own
+    // clock.
     void plan(std::span<const Body> bodies, const Rules& rules, const Listener& listener,
               const EngineRecipes& recipes, const SoundParams& p, std::vector<EngineAction>& out,
-              std::uint32_t tick = 0, const RevsParams& revs = {});
+              const RevsClocks& clocks = {}, const RevsParams& revs = {}, int room = 0);
     // No flight (the title, the hangar): every voice stops.
     void stop_all(std::vector<EngineAction>& out);
     // A Start the front end couldn't carry out (no voice came of it: game/audio's start_engine
@@ -290,11 +321,15 @@ class EngineListen {
     // limit; game/audio's Audio::ended): ended to make room for another, or refused as it started
     // (the effects bus full of louder voices, or every engine-model voice in use with none fading
     // out). Nothing more is sent for it, no Stop either. Your own engine, never cut, is started
-    // again by the next plan. Another plane's stays silent while it's still heard, and is started
-    // again once it's heard afresh (it had gone out of range or been out-ranked, or its engine had
-    // stopped) or its engine, recipe or spec changes: with the bus still full it'd only be refused
-    // or dropped again, frame after frame. Coming back as soon as there's room is build plan C's.
+    // again by the next plan. Another plane's stays silent while it's still heard, until there's
+    // room for it (plan: the nearest first, one a tick, none again within kBackAgainTicks of coming
+    // back): with the bus still full it'd only be refused or dropped again, frame after frame. One
+    // heard afresh (it had gone out of range or been out-ranked, or its engine had stopped), or
+    // whose engine, recipe or spec changes, starts like any other.
     void dropped(int slot) noexcept;
+    // Whether an engine waits for room, as the last plan left it: the guns' way back comes after
+    // the engines' (design/sound_guns.md, The voice limit).
+    [[nodiscard]] bool waiting() const noexcept;
 
     [[nodiscard]] std::span<const Voice> voices() const noexcept { return voices_; }
 
@@ -303,6 +338,8 @@ class EngineListen {
     std::vector<int> before_;
     std::vector<int> heard_;
     std::vector<HeardRank> ranked_;
+    bool came_back_ = false; // one came back, last at `back_at_` (one a tick)
+    std::uint32_t back_at_ = 0;
 };
 static_assert(kEngineSlots <= kEngineModelVoices,
               "the mixer has an engine-model voice for every engine slot");

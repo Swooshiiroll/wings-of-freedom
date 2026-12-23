@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 326> kFloats = {{
+constexpr std::array<FloatKey, 397> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -302,18 +302,170 @@ constexpr std::array<FloatKey, 326> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.mp.formation_back_u; }, 0.0f, 500.0f},
     {nullptr, "mp.countdown_s", [](Tuning& t) -> float& { return t.rules.mp.countdown_s; }, 0.0f,
      60.0f},
-    {"Bots (#361, design/bots_and_rules.md): the waves whose enemies Rookie, Seasoned and Veteran "
-     "fly as; Ace's aim error (degrees) and time between looks (s); and \"low\", when a bot goes "
-     "home to land: fuel under this share, or hit points under this share",
-     "bots.rookie_wave", [](Tuning& t) -> float& { return t.rules.bots.rookie_wave; }, 1.0f, 20.0f},
-    {nullptr, "bots.seasoned_wave", [](Tuning& t) -> float& { return t.rules.bots.seasoned_wave; },
-     1.0f, 20.0f},
-    {nullptr, "bots.veteran_wave", [](Tuning& t) -> float& { return t.rules.bots.veteran_wave; },
-     1.0f, 20.0f},
-    {nullptr, "bots.ace_aim_deg", [](Tuning& t) -> float& { return t.rules.bots.ace_aim_deg; },
-     0.0f, 20.0f},
-    {nullptr, "bots.ace_reaction_s",
-     [](Tuning& t) -> float& { return t.rules.bots.ace_reaction_s; }, 0.02f, 2.0f},
+    {"The skill ladder (#432, design/skill.md), at levels 1, 4, 7 and 10, in a straight line "
+     "between: "
+     "shooting: how far off its aim can be (degrees)",
+     "skill.aim_deg_1", [](Tuning& t) -> float& { return t.rules.skill.aim_deg[0]; }, 0.0f, 45.0f},
+    {nullptr, "skill.aim_deg_4", [](Tuning& t) -> float& { return t.rules.skill.aim_deg[1]; }, 0.0f,
+     45.0f},
+    {nullptr, "skill.aim_deg_7", [](Tuning& t) -> float& { return t.rules.skill.aim_deg[2]; }, 0.0f,
+     45.0f},
+    {nullptr, "skill.aim_deg_10", [](Tuning& t) -> float& { return t.rules.skill.aim_deg[3]; },
+     0.0f, 45.0f},
+    {"Skill: how often it looks at its target again (s)", "skill.reaction_s_1",
+     [](Tuning& t) -> float& { return t.rules.skill.reaction_s[0]; }, 0.02f, 2.0f},
+    {nullptr, "skill.reaction_s_4", [](Tuning& t) -> float& { return t.rules.skill.reaction_s[1]; },
+     0.02f, 2.0f},
+    {nullptr, "skill.reaction_s_7", [](Tuning& t) -> float& { return t.rules.skill.reaction_s[2]; },
+     0.02f, 2.0f},
+    {nullptr, "skill.reaction_s_10",
+     [](Tuning& t) -> float& { return t.rules.skill.reaction_s[3]; }, 0.02f, 2.0f},
+    {"Skill: the share of its looks in which it reads its shot right, firing only when it would "
+     "hit",
+     "skill.judge_1", [](Tuning& t) -> float& { return t.rules.skill.judge[0]; }, 0.0f, 1.0f},
+    {nullptr, "skill.judge_4", [](Tuning& t) -> float& { return t.rules.skill.judge[1]; }, 0.0f,
+     1.0f},
+    {nullptr, "skill.judge_7", [](Tuning& t) -> float& { return t.rules.skill.judge[2]; }, 0.0f,
+     1.0f},
+    {nullptr, "skill.judge_10", [](Tuning& t) -> float& { return t.rules.skill.judge[3]; }, 0.0f,
+     1.0f},
+    {"Skill: misreading its shot, it fires with its nose within this of where its own aim says "
+     "(degrees)",
+     "skill.think_deg", [](Tuning& t) -> float& { return t.rules.skill.think_deg; }, 0.0f, 45.0f},
+    {"Skill: flying: the share of a full turn it dares", "skill.turn_1",
+     [](Tuning& t) -> float& { return t.rules.skill.turn[0]; }, 0.1f, 1.0f},
+    {nullptr, "skill.turn_4", [](Tuning& t) -> float& { return t.rules.skill.turn[1]; }, 0.1f,
+     1.0f},
+    {nullptr, "skill.turn_7", [](Tuning& t) -> float& { return t.rules.skill.turn[2]; }, 0.1f,
+     1.0f},
+    {nullptr, "skill.turn_10", [](Tuning& t) -> float& { return t.rules.skill.turn[3]; }, 0.1f,
+     1.0f},
+    {"Skill: how far behind its target it starts to ease off, rather than overshoot (u)",
+     "skill.ease_u_1", [](Tuning& t) -> float& { return t.rules.skill.ease_u[0]; }, 0.0f, 1000.0f},
+    {nullptr, "skill.ease_u_4", [](Tuning& t) -> float& { return t.rules.skill.ease_u[1]; }, 0.0f,
+     1000.0f},
+    {nullptr, "skill.ease_u_7", [](Tuning& t) -> float& { return t.rules.skill.ease_u[2]; }, 0.0f,
+     1000.0f},
+    {nullptr, "skill.ease_u_10", [](Tuning& t) -> float& { return t.rules.skill.ease_u[3]; }, 0.0f,
+     1000.0f},
+    {"Skill: how well it turns with a target in its guns' reach, rather than after it (0 to 1)",
+     "skill.track_1", [](Tuning& t) -> float& { return t.rules.skill.track[0]; }, 0.0f, 1.0f},
+    {nullptr, "skill.track_4", [](Tuning& t) -> float& { return t.rules.skill.track[1]; }, 0.0f,
+     1.0f},
+    {nullptr, "skill.track_7", [](Tuning& t) -> float& { return t.rules.skill.track[2]; }, 0.0f,
+     1.0f},
+    {nullptr, "skill.track_10", [](Tuning& t) -> float& { return t.rules.skill.track[3]; }, 0.0f,
+     1.0f},
+    {"Skill: bots' Maneuver, held while the turn wanted is past this (degrees)",
+     "skill.maneuver_deg_1", [](Tuning& t) -> float& { return t.rules.skill.maneuver_deg[0]; },
+     0.0f, 180.0f},
+    {nullptr, "skill.maneuver_deg_4",
+     [](Tuning& t) -> float& { return t.rules.skill.maneuver_deg[1]; }, 0.0f, 180.0f},
+    {nullptr, "skill.maneuver_deg_7",
+     [](Tuning& t) -> float& { return t.rules.skill.maneuver_deg[2]; }, 0.0f, 180.0f},
+    {nullptr, "skill.maneuver_deg_10",
+     [](Tuning& t) -> float& { return t.rules.skill.maneuver_deg[3]; }, 0.0f, 180.0f},
+    {"Skill: Maneuver let go below this times the stall speed in a full Maneuver turn",
+     "skill.speed_margin_1", [](Tuning& t) -> float& { return t.rules.skill.speed_margin[0]; },
+     0.5f, 3.0f},
+    {nullptr, "skill.speed_margin_4",
+     [](Tuning& t) -> float& { return t.rules.skill.speed_margin[1]; }, 0.5f, 3.0f},
+    {nullptr, "skill.speed_margin_7",
+     [](Tuning& t) -> float& { return t.rules.skill.speed_margin[2]; }, 0.5f, 3.0f},
+    {nullptr, "skill.speed_margin_10",
+     [](Tuning& t) -> float& { return t.rules.skill.speed_margin[3]; }, 0.5f, 3.0f},
+    {"Skill: so slow, the nose at least this far down to win speed back (degrees)",
+     "skill.regain_deg_1", [](Tuning& t) -> float& { return t.rules.skill.regain_deg[0]; }, 0.0f,
+     30.0f},
+    {nullptr, "skill.regain_deg_4", [](Tuning& t) -> float& { return t.rules.skill.regain_deg[1]; },
+     0.0f, 30.0f},
+    {nullptr, "skill.regain_deg_7", [](Tuning& t) -> float& { return t.rules.skill.regain_deg[2]; },
+     0.0f, 30.0f},
+    {nullptr, "skill.regain_deg_10",
+     [](Tuning& t) -> float& { return t.rules.skill.regain_deg[3]; }, 0.0f, 30.0f},
+    {"Skill: a stalemate, circling its target this long without a shot, and it gets out (s): "
+     "slowing "
+     "and pulling past this (degrees) for this long to cut inside, then nose this far down "
+     "(degrees) "
+     "for this long to win speed back, by turns",
+     "skill.stale_s_1", [](Tuning& t) -> float& { return t.rules.skill.stale_s[0]; }, 0.0f, 600.0f},
+    {nullptr, "skill.stale_s_4", [](Tuning& t) -> float& { return t.rules.skill.stale_s[1]; }, 0.0f,
+     600.0f},
+    {nullptr, "skill.stale_s_7", [](Tuning& t) -> float& { return t.rules.skill.stale_s[2]; }, 0.0f,
+     600.0f},
+    {nullptr, "skill.stale_s_10", [](Tuning& t) -> float& { return t.rules.skill.stale_s[3]; },
+     0.0f, 600.0f},
+    {nullptr, "skill.cut_in_deg", [](Tuning& t) -> float& { return t.rules.skill.cut_in_deg; },
+     0.0f, 90.0f},
+    {nullptr, "skill.cut_in_s", [](Tuning& t) -> float& { return t.rules.skill.cut_in_s; }, 0.0f,
+     30.0f},
+    {nullptr, "skill.speed_up_deg", [](Tuning& t) -> float& { return t.rules.skill.speed_up_deg; },
+     0.0f, 45.0f},
+    {nullptr, "skill.speed_up_s", [](Tuning& t) -> float& { return t.rules.skill.speed_up_s; },
+     0.0f, 30.0f},
+    {"Skill: choosing: the share of its picks made well, else it takes the nearest enemy",
+     "skill.choice_1", [](Tuning& t) -> float& { return t.rules.skill.choice[0]; }, 0.0f, 1.0f},
+    {nullptr, "skill.choice_4", [](Tuning& t) -> float& { return t.rules.skill.choice[1]; }, 0.0f,
+     1.0f},
+    {nullptr, "skill.choice_7", [](Tuning& t) -> float& { return t.rules.skill.choice[2]; }, 0.0f,
+     1.0f},
+    {nullptr, "skill.choice_10", [](Tuning& t) -> float& { return t.rules.skill.choice[3]; }, 0.0f,
+     1.0f},
+    {"Skill: how long it chases without a shot before it tries another enemy (s)",
+     "skill.chase_s_1", [](Tuning& t) -> float& { return t.rules.skill.chase_s[0]; }, 0.0f, 600.0f},
+    {nullptr, "skill.chase_s_4", [](Tuning& t) -> float& { return t.rules.skill.chase_s[1]; }, 0.0f,
+     600.0f},
+    {nullptr, "skill.chase_s_7", [](Tuning& t) -> float& { return t.rules.skill.chase_s[2]; }, 0.0f,
+     600.0f},
+    {nullptr, "skill.chase_s_10", [](Tuning& t) -> float& { return t.rules.skill.chase_s[3]; },
+     0.0f, 600.0f},
+    {"Skill: how long an enemy attacks the player it guards before it goes to help (s)",
+     "skill.help_s_1", [](Tuning& t) -> float& { return t.rules.skill.help_s[0]; }, 0.0f, 30.0f},
+    {nullptr, "skill.help_s_4", [](Tuning& t) -> float& { return t.rules.skill.help_s[1]; }, 0.0f,
+     30.0f},
+    {nullptr, "skill.help_s_7", [](Tuning& t) -> float& { return t.rules.skill.help_s[2]; }, 0.0f,
+     30.0f},
+    {nullptr, "skill.help_s_10", [](Tuning& t) -> float& { return t.rules.skill.help_s[3]; }, 0.0f,
+     30.0f},
+    {"Skill: how long an enemy is on its own tail before it notices (s)", "skill.notice_s_1",
+     [](Tuning& t) -> float& { return t.rules.skill.notice_s[0]; }, 0.0f, 10.0f},
+    {nullptr, "skill.notice_s_4", [](Tuning& t) -> float& { return t.rules.skill.notice_s[1]; },
+     0.0f, 10.0f},
+    {nullptr, "skill.notice_s_7", [](Tuning& t) -> float& { return t.rules.skill.notice_s[2]; },
+     0.0f, 10.0f},
+    {nullptr, "skill.notice_s_10", [](Tuning& t) -> float& { return t.rules.skill.notice_s[3]; },
+     0.0f, 10.0f},
+    {"Skill: how long an enemy presses an attack before it breaks off (s), and flies clear "
+     "for (s); and misreading its shot, it fires with its nose within this of its own aim "
+     "(degrees)",
+     "skill.press_s_1", [](Tuning& t) -> float& { return t.rules.skill.press_s[0]; }, 0.0f, 600.0f},
+    {nullptr, "skill.press_s_4", [](Tuning& t) -> float& { return t.rules.skill.press_s[1]; }, 0.0f,
+     600.0f},
+    {nullptr, "skill.press_s_7", [](Tuning& t) -> float& { return t.rules.skill.press_s[2]; }, 0.0f,
+     600.0f},
+    {nullptr, "skill.press_s_10", [](Tuning& t) -> float& { return t.rules.skill.press_s[3]; },
+     0.0f, 600.0f},
+    {nullptr, "skill.clear_s", [](Tuning& t) -> float& { return t.rules.skill.clear_s; }, 0.0f,
+     60.0f},
+    {nullptr, "skill.enemy_cone_deg",
+     [](Tuning& t) -> float& { return t.rules.skill.enemy_cone_deg; }, 0.0f, 45.0f},
+    {"Skill: an enemy plane type's pilots start at level 1 and rise this much a wave, each up to "
+     "this "
+     "much above or below that",
+     "skill.wave_step", [](Tuning& t) -> float& { return t.rules.skill.wave_step; }, 0.0f, 9.0f},
+    {nullptr, "skill.wave_mix", [](Tuning& t) -> float& { return t.rules.skill.wave_mix; }, 0.0f,
+     9.0f},
+    {"Bots (#361, design/bots_and_rules.md): each skill's level on the skill ladder (#432), 1 to "
+     "10; and \"low\", when a bot goes home to land: fuel under this share, or hit points under "
+     "this "
+     "share",
+     "bots.rookie_level", [](Tuning& t) -> float& { return t.rules.bots.level[0]; }, 1.0f, 10.0f},
+    {nullptr, "bots.seasoned_level", [](Tuning& t) -> float& { return t.rules.bots.level[1]; },
+     1.0f, 10.0f},
+    {nullptr, "bots.veteran_level", [](Tuning& t) -> float& { return t.rules.bots.level[2]; }, 1.0f,
+     10.0f},
+    {nullptr, "bots.ace_level", [](Tuning& t) -> float& { return t.rules.bots.level[3]; }, 1.0f,
+     10.0f},
     {nullptr, "bots.low_fuel", [](Tuning& t) -> float& { return t.rules.bots.low_fuel; }, 0.0f,
      1.0f},
     {nullptr, "bots.low_hp", [](Tuning& t) -> float& { return t.rules.bots.low_hp; }, 0.0f, 1.0f},
@@ -336,41 +488,6 @@ constexpr std::array<FloatKey, 326> kFloats = {{
      "(s)",
      "bots.sos_retry_s", [](Tuning& t) -> float& { return t.rules.bots.sos_retry_s; }, 0.0f,
      600.0f},
-    {"Bots' fighting by skill (#375): Maneuver held while the turn wanted is past this (degrees); "
-     "let go below this times the stall speed in a full Maneuver turn; so slow, the nose at least "
-     "this far down to win speed back (degrees); an enemy on its tail noticed after this long (s)",
-     "bots.rookie_maneuver_deg", [](Tuning& t) -> float& { return t.rules.bots.maneuver_deg[0]; },
-     0.0f, 180.0f},
-    {nullptr, "bots.seasoned_maneuver_deg",
-     [](Tuning& t) -> float& { return t.rules.bots.maneuver_deg[1]; }, 0.0f, 180.0f},
-    {nullptr, "bots.veteran_maneuver_deg",
-     [](Tuning& t) -> float& { return t.rules.bots.maneuver_deg[2]; }, 0.0f, 180.0f},
-    {nullptr, "bots.ace_maneuver_deg",
-     [](Tuning& t) -> float& { return t.rules.bots.maneuver_deg[3]; }, 0.0f, 180.0f},
-    {nullptr, "bots.rookie_speed_margin",
-     [](Tuning& t) -> float& { return t.rules.bots.speed_margin[0]; }, 0.5f, 3.0f},
-    {nullptr, "bots.seasoned_speed_margin",
-     [](Tuning& t) -> float& { return t.rules.bots.speed_margin[1]; }, 0.5f, 3.0f},
-    {nullptr, "bots.veteran_speed_margin",
-     [](Tuning& t) -> float& { return t.rules.bots.speed_margin[2]; }, 0.5f, 3.0f},
-    {nullptr, "bots.ace_speed_margin",
-     [](Tuning& t) -> float& { return t.rules.bots.speed_margin[3]; }, 0.5f, 3.0f},
-    {nullptr, "bots.rookie_regain_pitch_deg",
-     [](Tuning& t) -> float& { return t.rules.bots.regain_pitch_deg[0]; }, 0.0f, 30.0f},
-    {nullptr, "bots.seasoned_regain_pitch_deg",
-     [](Tuning& t) -> float& { return t.rules.bots.regain_pitch_deg[1]; }, 0.0f, 30.0f},
-    {nullptr, "bots.veteran_regain_pitch_deg",
-     [](Tuning& t) -> float& { return t.rules.bots.regain_pitch_deg[2]; }, 0.0f, 30.0f},
-    {nullptr, "bots.ace_regain_pitch_deg",
-     [](Tuning& t) -> float& { return t.rules.bots.regain_pitch_deg[3]; }, 0.0f, 30.0f},
-    {nullptr, "bots.rookie_notice_s", [](Tuning& t) -> float& { return t.rules.bots.notice_s[0]; },
-     0.0f, 10.0f},
-    {nullptr, "bots.seasoned_notice_s",
-     [](Tuning& t) -> float& { return t.rules.bots.notice_s[1]; }, 0.0f, 10.0f},
-    {nullptr, "bots.veteran_notice_s", [](Tuning& t) -> float& { return t.rules.bots.notice_s[2]; },
-     0.0f, 10.0f},
-    {nullptr, "bots.ace_notice_s", [](Tuning& t) -> float& { return t.rules.bots.notice_s[3]; },
-     0.0f, 10.0f},
     {"Bots' targets (#375): an enemy is attacking a plane within this of it (u), its nose within "
      "this of it (degrees); a Hunter lets its target go past this (u), a Wingman past this share "
      "of the cover range from its player; each degree off the nose counts this far when picking "
@@ -480,6 +597,54 @@ constexpr std::array<FloatKey, 326> kFloats = {{
      2.0f},
     {nullptr, "sound.own_gunner", [](Tuning& t) -> float& { return t.sound.own_gunner; }, 0.0f,
      2.0f},
+    {"Other planes' guns (#408): their loudness as a share of your own guns'; and the air's "
+     "low-pass (Hz) at sound.range_u, open up to sound.falloff_u, so a far gun is a thud",
+     "sound.other_guns", [](Tuning& t) -> float& { return t.sound.other_guns; }, 0.0f, 2.0f},
+    {nullptr, "sound.gun_far_hz", [](Tuning& t) -> float& { return t.sound.gun_far_hz; }, 100.0f,
+     20000.0f},
+    {"Hits (#408), each its loudness as a share of your own guns': on your plane; yours on others, "
+     "however far away; others' on others, then by distance",
+     "sound.hits_on_you", [](Tuning& t) -> float& { return t.sound.hits_on_you; }, 0.0f, 2.0f},
+    {nullptr, "sound.your_hits", [](Tuning& t) -> float& { return t.sound.your_hits; }, 0.0f, 2.0f},
+    {nullptr, "sound.other_hits", [](Tuning& t) -> float& { return t.sound.other_hits; }, 0.0f,
+     2.0f},
+    {"Bombs (#409), yours too, each then by distance alone: how loud a blast is (1: a 500 lb bomb "
+     "1,000 ft below you about as loud as eight Brownings of yours in ARCADE); and the rush of "
+     "air over one falling",
+     "sound.blasts", [](Tuning& t) -> float& { return t.sound.blasts; }, 0.0f, 2.0f},
+    {nullptr, "sound.whistles", [](Tuning& t) -> float& { return t.sound.whistles; }, 0.0f, 2.0f},
+    {"The air's low-pass on bombs (Hz) at sound.falloff_u, an octave lower for each doubling of "
+     "the "
+     "distance, so a far blast only thuds",
+     "sound.blast_far_hz", [](Tuning& t) -> float& { return t.sound.blast_far_hz; }, 100.0f,
+     20000.0f},
+    {"Crashes (#409): how loud another plane's is, by its weight and its distance (1: a big "
+     "bomber's "
+     "about as loud as a 500 lb bomb as far off), and your own, never by distance; two planes "
+     "colliding in the air, and you with one; how long a shallow crash slides (s), all but level "
+     "and at look.wreck_shallow_deg; and how long the other effects take to fade as the death "
+     "screen comes up, after your crash or leaving the battle area (s)",
+     "sound.crashes", [](Tuning& t) -> float& { return t.sound.crashes; }, 0.0f, 2.0f},
+    {nullptr, "sound.own_crash", [](Tuning& t) -> float& { return t.sound.own_crash; }, 0.0f, 2.0f},
+    {nullptr, "sound.collisions", [](Tuning& t) -> float& { return t.sound.collisions; }, 0.0f,
+     2.0f},
+    {nullptr, "sound.own_collision", [](Tuning& t) -> float& { return t.sound.own_collision; },
+     0.0f, 2.0f},
+    {nullptr, "sound.slide_long_s", [](Tuning& t) -> float& { return t.sound.slide_long_s; }, 0.3f,
+     3.0f},
+    {nullptr, "sound.slide_short_s", [](Tuning& t) -> float& { return t.sound.slide_short_s; },
+     0.3f, 3.0f},
+    {nullptr, "sound.death_fade_s", [](Tuning& t) -> float& { return t.sound.death_fade_s; }, 0.0f,
+     5.0f},
+    {"Flak (#409, design/sound_blasts.md): how loud a heavy shell's burst is (1: an 8.8 cm's as "
+     "loud as a 500 lb bomb as far off); a heavy gun's own thud from the ground, and how far off "
+     "it fades to nothing (u; height counts sound.height_factor times); and the light guns' fire, "
+     "a share of your guns' loudness",
+     "sound.flak_bursts", [](Tuning& t) -> float& { return t.sound.flak_bursts; }, 0.0f, 2.0f},
+    {nullptr, "sound.flak_fire", [](Tuning& t) -> float& { return t.sound.flak_fire; }, 0.0f, 2.0f},
+    {nullptr, "sound.flak_near_u", [](Tuning& t) -> float& { return t.sound.flak_near_u; }, 0.0f,
+     6000.0f},
+    {nullptr, "sound.flak_guns", [](Tuning& t) -> float& { return t.sound.flak_guns; }, 0.0f, 2.0f},
     {"The guns' sound (#408, design/sound_guns.md): the share of the real level spread between "
      "guns kept (0.5: a 57 mm 13 dB over a .303); a gun's barrels up to this share faster or "
      "slower than its rate; each barrel's first shot up to this late (ms); the gun voice's "
@@ -577,8 +742,10 @@ constexpr std::array<FloatKey, 326> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.damage.fall.tail_roll_deg_s; }, 0.0f, 1440.0f},
     {nullptr, "damage.fall_tail_yaw_deg_s",
      [](Tuning& t) -> float& { return t.rules.damage.fall.tail_yaw_deg_s; }, 0.0f, 360.0f},
-    {"Enemy pilots: aim error (degrees, wave 1, the best, sharper each wave), reaction (s, "
-     "same), firing range (u) and cone (deg), the collision look-ahead (s) and width (u, times "
+    {"Pilots: flak's, the bombers' gunners' and your escort's aim error (degrees, wave 1, the "
+     "best, "
+     "sharper each wave) and reaction (s, same; the enemy fighters' are skill.*); firing range (u) "
+     "and your escort's cone (deg), the collision look-ahead (s) and width (u, times "
      "size), the dogfight range (u), the longest climb or line-up (s), the floor they keep above, "
      "how far inside the edges they turn back, the dive-and-climb height, the head-on run, extend "
      "time (s); the share of the look-ahead pilots see (wave 1, the best, more each wave); the "
@@ -792,7 +959,7 @@ constexpr std::array<FloatKey, 326> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.price.priced_heavy_damage; }, 0.0f, 1000.0f},
 }};
 
-constexpr std::array<IntKey, 76> kInts = {{
+constexpr std::array<IntKey, 81> kInts = {{
     {"The SOS escort's fighters", "base.escorts",
      [](Tuning& t) -> int& { return t.rules.base.escorts; }, 0, 8},
     {"Network: the host sends the world this many times a second", "net.snapshot_hz",
@@ -928,6 +1095,17 @@ constexpr std::array<IntKey, 76> kInts = {{
     {nullptr, "sound.music_voices", [](Tuning& t) -> int& { return t.sound.music_voices; }, 1, 64},
     {"Sound: other planes' engines heard at once, the nearest first (#407)", "sound.engine_voices",
      [](Tuning& t) -> int& { return t.sound.engine_voices; }, 0, 32},
+    {"Sound: other planes' guns heard at once, the nearest firing planes first (#408)",
+     "sound.gun_voices", [](Tuning& t) -> int& { return t.sound.gun_voices; }, 0, 16},
+    {"Sound: planes struck by others heard at once, the nearest first (#408)", "sound.hit_voices",
+     [](Tuning& t) -> int& { return t.sound.hit_voices; }, 0, 16},
+    {"Sound: bombs' blasts heard at once, the loudest first; and falling bombs, the nearest first "
+     "(#409)",
+     "sound.blast_voices", [](Tuning& t) -> int& { return t.sound.blast_voices; }, 0, 24},
+    {nullptr, "sound.whistle_voices", [](Tuning& t) -> int& { return t.sound.whistle_voices; }, 0,
+     16},
+    {"Sound: light flak guns heard at once, the nearest first (#409)", "sound.flak_voices",
+     [](Tuning& t) -> int& { return t.sound.flak_voices; }, 0, 8},
 }};
 
 void section(std::string& out, const char* name) {

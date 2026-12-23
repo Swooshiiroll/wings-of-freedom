@@ -169,15 +169,20 @@ TEST_CASE("Audio: volumes step by 10 and stop at the ends; mute and quiet flip (
     CHECK(s.guns_volume == 90);
     CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
     CHECK(s.guns_volume == 100);
-    for (const int coming : {kAudioExplosions, kAudioWindCues}) {
-        press(m, s, MenuInput::Down);
-        REQUIRE(audio_item(m, m.row) == coming); // the cursor still lands on it
-        CHECK(audio_volume(coming));
-        CHECK(audio_coming(coming));
-        CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::None);
-        CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::None);
-        CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
-    }
+    // Explosions too, now the bombs have landed (#409).
+    press(m, s, MenuInput::Down);
+    REQUIRE(audio_item(m, m.row) == kAudioExplosions);
+    CHECK_FALSE(audio_coming(kAudioExplosions));
+    CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
+    CHECK(s.explosions_volume == 90);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    press(m, s, MenuInput::Down);
+    REQUIRE(audio_item(m, m.row) == kAudioWindCues); // the cursor still lands on it
+    CHECK(audio_volume(kAudioWindCues));
+    CHECK(audio_coming(kAudioWindCues));
+    CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::None);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::None);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
     CHECK(s.guns_volume == 100);
     CHECK(s.explosions_volume == 100);
     CHECK(s.wind_cues_volume == 100);

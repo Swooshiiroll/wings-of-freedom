@@ -69,6 +69,7 @@ add_executable(wof_tests
   test_text.cpp
   test_releases.cpp
   test_self_update.cpp
+  test_skill.cpp
   test_slot_list.cpp
   test_slots.cpp
   test_sound_recipe.cpp
@@ -86,6 +87,16 @@ add_executable(wof_tests
   test_gun_model.cpp
   test_gun_voice.cpp
   test_gun_listen.cpp
+  test_hit_model.cpp
+  test_blast_model.cpp
+  test_blast_listen.cpp
+  test_bomb_flight.cpp
+  test_crash_model.cpp
+  test_flak_listen.cpp
+  test_flak_model.cpp
+  test_hit_voice.cpp
+  test_hit_sound.cpp
+  test_hit_listen.cpp
   test_version.cpp
   test_fitting.cpp
   test_flak.cpp

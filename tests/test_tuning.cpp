@@ -86,11 +86,17 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
     CHECK_FALSE(from_tuning("stand_in.speed_u_s = 110\ncamera.lead_u = 33\n", t, errors));
     CHECK(errors.find("line 1: unknown key stand_in.speed_u_s") != std::string::npos);
     CHECK(t.camera.lead_u == doctest::Approx(33.0f));
+    // The test builds' far merge (#408, decided 46), read as it stands: that line alone is let go.
+    errors.clear();
+    CHECK_FALSE(
+        from_tuning("format = 62\nsound.gun_merge_u = 1500\nsound.other_guns = 0.5\n", t, errors));
+    CHECK(errors == "line 2: unknown key sound.gun_merge_u\n");
+    CHECK(t.sound.other_guns == doctest::Approx(0.5f));
 }
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 62\n") != std::string::npos);
+    CHECK(text.find("format = 69\n") != std::string::npos);
     CHECK(text.find("calibre.rifle.damage = 3.5\n") != std::string::npos); // (#429)
     CHECK(text.find("price.priced_rifle_damage = 1\n") != std::string::npos);
     // Format 59 (#419): how fast engines turn, for the tachometer and the engines' sound.
@@ -127,16 +133,52 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("sound.gun_detune = 0.02\n") != std::string::npos);
     CHECK(text.find("sound.gun_start_ms = 25\n") != std::string::npos);
     CHECK(text.find("sound.gun_ceiling_db = -3\n") != std::string::npos);
+    // Format 65 (#408): other planes' guns.
+    CHECK(text.find("sound.other_guns = 1\n") != std::string::npos);
+    CHECK(text.find("sound.gun_voices = 8\n") != std::string::npos);
+    CHECK(text.find("sound.gun_merge_u") == std::string::npos); // gone (decided 46)
+    CHECK(text.find("sound.gun_far_hz = 1500\n") != std::string::npos);
+    // Format 66 (#408): hits.
+    CHECK(text.find("sound.hits_on_you = 1.4\n") != std::string::npos);
+    CHECK(text.find("sound.your_hits = 1\n") != std::string::npos);
+    CHECK(text.find("sound.other_hits = 0.7\n") != std::string::npos);
+    CHECK(text.find("sound.hit_voices = 6\n") != std::string::npos);
+    // Format 67 (#409): bombs.
+    CHECK(text.find("sound.blasts = 1\n") != std::string::npos);
+    CHECK(text.find("sound.whistles = 1\n") != std::string::npos);
+    CHECK(text.find("sound.blast_far_hz = 3500\n") != std::string::npos);
+    // Format 68 (#409): crashes.
+    CHECK(text.find("sound.crashes = 1\n") != std::string::npos);
+    CHECK(text.find("sound.own_crash = 1.6\n") != std::string::npos);
+    CHECK(text.find("sound.collisions = 1\n") != std::string::npos);
+    CHECK(text.find("sound.own_collision = 1.5\n") != std::string::npos);
+    CHECK(text.find("sound.slide_long_s = 2.5\n") != std::string::npos);
+    CHECK(text.find("sound.slide_short_s = 1.5\n") != std::string::npos);
+    CHECK(text.find("sound.death_fade_s = 1\n") != std::string::npos);
+    // Format 69 (#409): flak.
+    CHECK(text.find("sound.flak_bursts = 1\n") != std::string::npos);
+    CHECK(text.find("sound.flak_fire = 0.5\n") != std::string::npos);
+    CHECK(text.find("sound.flak_near_u = 900\n") != std::string::npos);
+    CHECK(text.find("sound.flak_guns = 1\n") != std::string::npos);
+    CHECK(text.find("sound.flak_voices = 4\n") != std::string::npos);
+    CHECK(text.find("sound.blast_voices = 12\n") != std::string::npos);
+    CHECK(text.find("sound.whistle_voices = 6\n") != std::string::npos);
     CHECK(text.find("sound.voice_cap = 48\n") != std::string::npos);
     CHECK(text.find("sound.music_voices = 8\n") != std::string::npos);
     CHECK(text.find("bots.sos_retry_s = 60\n") != std::string::npos);        // (#361 step 3B)
     CHECK(text.find("look.height_aid_full_u = 100\n") != std::string::npos); // (#394)
-    // The bots' fighting (#375): by skill, and their targets.
-    CHECK(text.find("bots.rookie_maneuver_deg = 60\n") != std::string::npos);
-    CHECK(text.find("bots.ace_maneuver_deg = 10\n") != std::string::npos);
-    CHECK(text.find("bots.seasoned_speed_margin = 1.2\n") != std::string::npos);
-    CHECK(text.find("bots.veteran_regain_pitch_deg = 4\n") != std::string::npos);
-    CHECK(text.find("bots.ace_notice_s = 0.3\n") != std::string::npos);
+    // The skill ladder (#432), and the bots' levels and targets (#375).
+    CHECK(text.find("skill.aim_deg_1 = 11\n") != std::string::npos);
+    CHECK(text.find("skill.judge_10 = 1\n") != std::string::npos);
+    CHECK(text.find("skill.maneuver_deg_1 = 60\n") != std::string::npos);
+    CHECK(text.find("skill.speed_margin_4 = 1.2\n") != std::string::npos);
+    CHECK(text.find("skill.regain_deg_7 = 4\n") != std::string::npos);
+    CHECK(text.find("skill.notice_s_10 = 0.3\n") != std::string::npos);
+    CHECK(text.find("skill.press_s_1 = 2\n") != std::string::npos);
+    CHECK(text.find("skill.wave_step = 1.5\n") != std::string::npos);
+    CHECK(text.find("bots.rookie_level = 1\n") != std::string::npos);
+    CHECK(text.find("bots.ace_level = 10\n") != std::string::npos);
+    CHECK(text.find("bots.rookie_wave") == std::string::npos); // gone
     CHECK(text.find("bots.attack_u = 300\n") != std::string::npos);
     CHECK(text.find("bots.drop_u = 2500\n") != std::string::npos);
     CHECK(text.find("bots.wing_drop_share = 1.5\n") != std::string::npos);
@@ -146,7 +188,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("bots.shot_deg = 30\n") != std::string::npos);
     CHECK(text.find("bots.tail_deg = 60\n") != std::string::npos);
     // The bots' skills and "low" (#361 step 3).
-    CHECK(text.find("bots.seasoned_wave = 4\n") != std::string::npos);
+    CHECK(text.find("bots.seasoned_level = 4\n") != std::string::npos);
     CHECK(text.find("bots.low_fuel = 0.25\n") != std::string::npos);
     // Multiplayer (#338): its numbers. The game rules (#361) set the time at base, the respawn,
     // the SOS vote, the runway's cooldown and the chain's window: those keys are gone.
@@ -255,6 +297,8 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(38 < kTuningFormat); // and the scorch-disc crashes' (look.scorch_fade_s, until format 39)
     CHECK(39 < kTuningFormat); // and crash sites A's, before the wrecks burned (look.wreck_fire_s)
     CHECK(42 < kTuningFormat); // and the one-step armour's (upgrade.armour_pilot, price.armour)
+    CHECK(62 < kTuningFormat); // and the far merge's (sound.gun_merge_u, until format 65)
+    CHECK(65 < kTuningFormat); // and the guns before the hits (#408)
     CHECK(text.find("flight.level_power = ") != std::string::npos);
     CHECK(text.find("damage.enemy_engine_share = 0.625\n") != std::string::npos);
     CHECK(text.find("hit.behind.tail = 25\n") != std::string::npos);

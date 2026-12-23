@@ -334,12 +334,46 @@ TEST_CASE("An engine's pitch follows its rpm: as written at full throttle, a six
     }
 }
 
+TEST_CASE("The air dulls a far gun: open up to falloff_u, then evenly by octaves to gun_far_hz at "
+          "range_u, with no loss of its own; it stacks with a cockpit's") {
+    const SoundParams p; // falloff 400, range 6000, gun_far_hz 1500
+    for (const float near : {0.0f, 40.0f, 400.0f}) {
+        CHECK(air_muffle(near, p) == Muffle{});
+    }
+    CHECK(air_muffle(6000.0f, p).hz == doctest::Approx(1500.0f));
+    CHECK(air_muffle(60'000.0f, p).hz == doctest::Approx(1500.0f)); // held there
+    // Halfway between, half the octaves: the two ends' middle by ratio.
+    CHECK(air_muffle(3200.0f, p).hz == doctest::Approx(std::sqrt(20000.0f * 1500.0f)));
+    float was = kOpenHz + 1.0f;
+    for (float d = 401.0f; d < 6000.0f; d += 100.0f) {
+        const Muffle m = air_muffle(d, p);
+        CHECK(m.hz < was);
+        CHECK(m.gain == 1.0f);
+        was = m.hz;
+    }
+    // Behind a closed canopy: a little under the canopy's own, and no louder.
+    const Muffle canopy = cockpit_muffle(Cockpit::Closed, p);
+    const Muffle both = stack_muffles(air_muffle(3000.0f, p), canopy);
+    CHECK(both.hz < canopy.hz);
+    CHECK(both.hz > canopy.hz * 0.8f);
+    CHECK(both.gain == canopy.gain);
+    // Set open, the air dulls nothing; a range within the falloff still gives a number.
+    SoundParams q;
+    q.gun_far_hz = 20000.0f;
+    CHECK(air_muffle(5000.0f, q).hz >= kOpenHz * 0.999f);
+    q.gun_far_hz = 1500.0f;
+    q.range_u = 100.0f;
+    CHECK(air_muffle(1000.0f, q).hz == doctest::Approx(1500.0f));
+}
+
 TEST_CASE("The fly-by comes in from the left, loudest and passing pitch in the middle, out right") {
     const SoundParams p;
     const Heard start = fly_by_heard(0.0f, p);
     const Heard middle = fly_by_heard(kFlyBySeconds * 0.5f, p);
     const Heard end = fly_by_heard(kFlyBySeconds, p);
     CHECK(kFlyBySeconds == doctest::Approx(6.0f));
+    CHECK(start.distance_u == doctest::Approx(std::sqrt(750.0f * 750.0f + 40.0f * 40.0f)));
+    CHECK(middle.distance_u == doctest::Approx(40.0f));
     // Pan: from the left edge, through the middle, to the right edge.
     CHECK(start.pan == doctest::Approx(-p.pan_edge));
     CHECK(middle.pan == doctest::Approx(0.0f));

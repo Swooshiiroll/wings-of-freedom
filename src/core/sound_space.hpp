@@ -71,6 +71,19 @@ struct SoundParams {
     float own_guns = 0.4f;
     float sim_own_guns = 0.63f;
     float own_gunner = 0.7f;
+    // Others' guns (#408 build plan C; design/sound_guns.md, Others' guns are a share of yours, and
+    // Distance, Doppler and pan): this share of your guns' loudness (own_guns, or sim_own_guns from
+    // your cockpit in SIMULATION), then by distance as every outside sound. And the air dulls them
+    // (air_muffle): open up to falloff_u, gun_far_hz at range_u.
+    float other_guns = 1.0f;
+    float gun_far_hz = 1500.0f;
+    // Hits (#408 build plan D; design/sound_guns.md, Levels), each a share of your guns' loudness
+    // as other_guns is: on your own plane, the loudest (+3 dB, decided 48); yours on others, clear
+    // at this level however far away (decided 49); and others' on others, by distance and through
+    // the air as their guns are.
+    float hits_on_you = 1.4f;
+    float your_hits = 1.0f;
+    float other_hits = 0.7f;
     // The gun model and voice (core/gun_model.hpp, core/gun_voice.hpp; GunSoundParams): the share
     // of the real level spread between guns the reports and thumps keep (0.5: a 57 mm 13 dB over a
     // .303, not 26); a slot's other barrels up to this share faster or slower; each barrel's first
@@ -90,6 +103,48 @@ struct SoundParams {
     // Other planes' engines heard at once (#407): the nearest, so the loudest, this many (up to
     // core/engine_listen.hpp's kMaxEngineVoices), with your own on top.
     int engine_voices = 8;
+    // Other planes' guns heard at once (#408, decided 20): the nearest firing planes, so the
+    // loudest, this many (up to core/gun_listen.hpp's kMaxOtherGuns), your own on top.
+    int gun_voices = 8;
+    // Planes struck by others heard at once (#408, decided 20): the nearest, this many (up to
+    // core/hit_listen.hpp's kMaxOtherHits), with the hits on you and yours on others on top.
+    int hit_voices = 6;
+    // Bombs (#409, design/sound_blasts.md, Bombs): how loud every blast is (1: a 500 lb bomb 1,000
+    // ft below you about as loud as eight Brownings of yours in ARCADE), and the rush of one
+    // falling (1: a 500 lb bomb at 375 mph right beside you as loud as they are); each by distance
+    // alone after, yours too. And how many are heard at once: the loudest blasts, up to
+    // core/blast_listen.hpp's kMaxBlastVoices, and the nearest falling, up to its kMaxRushVoices.
+    float blasts = 1.0f;
+    float whistles = 1.0f;
+    // The air's low-pass on them (core/blast_listen.hpp, blast_air): this at falloff_u, an octave
+    // lower for each doubling of the distance, so a far blast only thuds.
+    float blast_far_hz = 3500.0f;
+    // Crashes (#409 step 2, design/sound_blasts.md, Crashes): how loud another plane's is (1: a big
+    // bomber's about as loud as a 500 lb bomb's blast as far off, a fighter's 4 to 14 dB under it),
+    // by distance as a blast; your own, the loudest thing you hear, never by distance; and the
+    // same for two planes colliding in the air, and for one of them you. How long a shallow crash
+    // slides, all but level and at look.wreck_shallow_deg; and how long the other effects take to
+    // fade as the death screen comes up, after your crash or leaving the battle area.
+    float crashes = 1.0f;
+    float own_crash = 1.6f;
+    float collisions = 1.0f;
+    float own_collision = 1.5f;
+    float slide_long_s = 2.5f;
+    float slide_short_s = 1.5f;
+    float death_fade_s = 1.0f;
+    // Flak (#409 step 3, design/sound_blasts.md, Flak): how loud a heavy shell's burst is (1:
+    // an 8.8 cm's as loud as a 500 lb bomb's blast as far off, a 75 mm's 1.7 dB under it); a heavy
+    // gun's own fire, a thud from the ground (1: the same), fading to nothing at flak_near_u, so
+    // only low and near (900: about 2,000 ft off, straight up or across); and the light guns' fire,
+    // a share of your guns' loudness as other_guns is. The nearest light guns heard at once, up to
+    // core/flak_listen.hpp's kMaxFlakGuns; bursts and thuds are among the blast_voices.
+    float flak_bursts = 1.0f;
+    float flak_fire = 0.5f;
+    float flak_near_u = 900.0f;
+    float flak_guns = 1.0f;
+    int flak_voices = 4;
+    int blast_voices = 12;
+    int whistle_voices = 6;
     // The music's own voices on top, which effects never take (owner, 2026-12-19); past them the
     // music drops its own quietest note.
     int music_voices = 8;
@@ -129,12 +184,18 @@ struct Muffle {
 [[nodiscard]] Muffle cockpit_muffle(Cockpit c, const SoundParams& p) noexcept;
 
 // How the outside reaches you (design/sound.md, Sound Mode), the one rule for every sound from
-// outside your plane: other planes' engines now, and guns, hits, blasts and flak to come. In
+// outside your plane: other planes' engines, guns and hits, bombs, crashes and flak (#409). In
 // SIMULATION while you hear from your cockpit (`from_cockpit`), through it (cockpit_muffle); in
 // ARCADE, and from the camera in either mode, open air. Damage muffling (#410) stacks on it
 // (stack_muffles).
 [[nodiscard]] Muffle outside_muffle(HearMode mode, bool from_cockpit, Cockpit c,
                                     const SoundParams& p) noexcept;
+
+// What the air does to a sound that far away (heard_distance; #408 decided 17, guns and hits only
+// for now): a low-pass, open up to falloff_u, then falling evenly by octaves to gun_far_hz at
+// range_u and beyond, so a far gun is a thud. No loss of its own (distance_gain has it). It stacks
+// with the cockpit's (stack_muffles).
+[[nodiscard]] Muffle air_muffle(float distance_u, const SoundParams& p) noexcept;
 
 // Your own engine's loudness from your cockpit: own_engine's bed in ARCADE, sim_own_engine in
 // SIMULATION (0 to 2).
@@ -171,6 +232,13 @@ struct SoundPoint {
 // The loudness, 0 to 1, of a sound that far away (heard_distance): 1 at the listener, half at
 // falloff_u, and nothing from range_u.
 [[nodiscard]] float distance_gain(float distance_u, const SoundParams& p) noexcept;
+
+// How much of its loudness a sound that dies away has left, `age` into its `length` (both in ticks,
+// or both in frames): all of it up to `full` (a blast's 0, a crash's CrashPlan::full), then evenly
+// in dB to 40 dB down at its end. For which voice gives way to another (core/blast_listen.hpp, and
+// the mixer's, PlayOptions::level).
+[[nodiscard]] float still_loud(std::uint32_t age, std::uint32_t full,
+                               std::uint32_t length) noexcept;
 
 // The same, from the listener to the source.
 [[nodiscard]] float sound_gain(const SoundPoint& listener, const SoundPoint& source,
@@ -210,11 +278,13 @@ inline constexpr float kFlyByHalfU = 750.0f;
 inline constexpr float kFlyByPassU = 40.0f;
 inline constexpr float kFlyBySeconds = 2.0f * kFlyByHalfU / kFlyBySpeedUS;
 
-// How a sound is heard: its loudness (0 to 1), pan (-1 to 1) and pitch ratio.
+// How a sound is heard: its loudness (0 to 1), pan (-1 to 1) and pitch ratio, and how far away it
+// is (heard_distance).
 struct Heard {
     float gain = 1.0f;
     float pan = 0.0f;
     float pitch = 1.0f;
+    float distance_u = 0.0f;
 };
 // The fly-by `t` seconds in (0 to kFlyBySeconds, held there): its pan by where it is across the
 // screen (the screen's edges at kFlyByHalfU), its loudness by its distance and its Doppler pitch,

@@ -1,0 +1,33 @@
+sound 1
+# A bomb falling (#409, design/sound_blasts.md, The falling rush): wind tearing over its fins, a
+# breathy, rough rush with no note in it, never a film's whistle. Written as a 500 lb bomb at
+# 375 mph right beside you; the game plays it louder and faster as it falls faster, slower for a
+# heavier bomb (core/blast_listen.hpp, rush_gain and rush_pitch), each bomb from its own place in
+# the first 2 s. It's as long as the longest fall needs: a one-shot, as a loop would be made anew
+# for each bomb, at ten times the cost.
+kind explosions             # Options > Audio's Explosions volume
+length 10.0
+voice noise                 # the rush itself: broad, its fluttering uneven, as air coming off fins
+  pitch 24000
+  filter lowpass 1100
+  filter highpass 260
+  envelope attack 0.03 release 0.06
+  bark 19 width 0.5 depth 0.38 rise 0.5
+  rough 0.7
+  gain 0.5
+voice noise                 # the breath over it
+  pitch 24000
+  filter lowpass 3200
+  filter highpass 1000
+  envelope attack 0.03 release 0.06
+  bark 31 width 0.45 depth 0.5 rise 0.55
+  rough 0.8
+  gain 0.17
+voice noise                 # the wake's tumble under it
+  pitch 6000
+  filter lowpass 260
+  filter highpass 70
+  envelope attack 0.03 release 0.06
+  bark 7 width 0.5 depth 0.6 rise 0.5
+  rough 0.8
+  gain 0.45

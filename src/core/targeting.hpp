@@ -45,6 +45,9 @@ struct AimSolution {
 // are judged by (#375).
 [[nodiscard]] AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int target,
                                  HeightRule rule);
+// The same sum for any plane on any other, whoever's they are: an enemy pilot's shot at you (#432).
+[[nodiscard]] AimSolution aim_on(const Rules& rules, const Body& self, const Body& them,
+                                 HeightRule rule);
 
 // The lead (#375): where a plane at (x, y, z) moving at (vx, vy, vz) u/s will be when a round
 // from `self`'s first gun gets there (refined three times, from muzzle_u ahead of `self`), and

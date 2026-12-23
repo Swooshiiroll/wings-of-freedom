@@ -61,6 +61,9 @@ struct Rig {
     std::array<VoiceParams, kEngineSlots> heard{};
     std::array<EngineAction, kEngineSlots> started{}; // each voice's Start
     std::uint32_t tick = 0;                           // the world's, for the revs
+    std::uint32_t own = 0;                            // your own, in a `joined` game
+    bool joined = false;
+    int room = 0; // the mixer's free voices
     RevsParams revs;
 
     Rig() {
@@ -82,7 +85,8 @@ struct Rig {
 
     std::vector<EngineAction> plan(const Listener& l) {
         std::vector<EngineAction> out;
-        listen.plan(bodies, rules, l, recipes, p, out, tick, revs);
+        listen.plan(bodies, rules, l, recipes, p, out,
+                    joined ? RevsClocks::client(own, tick) : RevsClocks::world(tick), revs, room);
         carry_out(out);
         return out;
     }
@@ -1753,8 +1757,178 @@ TEST_CASE("Your own engine starts kept, on its recipe or the model; no other pla
 }
 
 TEST_CASE(
-    "An engine whose voice was dropped is let go: silent while it's heard, started again once "
-    "it's heard afresh; your own, at once") {
+    "In a joined game your own engine's revs run on your own ticks and every other plane's on "
+    "the tick shown, so late snapshots hold the others' alone (decided 43)") {
+    Rig rig;
+    on_model(rig, {EngineFamily::Merlin2Stage, EngineFamily::Db60x});
+    rig.joined = true;
+    rig.tick = 5000;
+    rig.own = 40;
+    rig.bodies = {flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f),
+                  flying(PlaneId::Bf109E3, 400.0f, 0.0f, 100.0f, 0.0f, 200.0f)};
+    (void)rig.frame();
+    const double yours = rpm_of(rig.of(0).model[0]);
+    const double theirs = rpm_of(rig.of(1).model[0]);
+    // Both throttles close; the tick shown stands still for half a second while you fly on.
+    rig.bodies[0].throttle = 0.0f;
+    rig.bodies[1].throttle = 0.0f;
+    for (int t = 0; t < 30; ++t) {
+        ++rig.own;
+        (void)rig.frame();
+    }
+    CHECK(rpm_of(rig.of(0).model[0]) < 0.5 * yours);
+    CHECK(rpm_of(rig.of(1).model[0]) == doctest::Approx(theirs));
+    // It moves on, two ticks at a time: theirs fall as they would have.
+    for (int t = 0; t < 30; ++t) {
+        ++rig.own;
+        rig.tick += 2;
+        (void)rig.frame();
+    }
+    CHECK(rpm_of(rig.of(1).model[0]) < 0.4 * theirs);
+    // On this PC, or hosting, one clock for all.
+    CHECK(RevsClocks::world(7).own == 7);
+    CHECK(RevsClocks::world(7).shown == 7);
+}
+
+TEST_CASE("Engines dropped come back once there's room, the nearest first, one a tick; your own "
+          "never waits") {
+    for (const bool model : {false, true}) {
+        CAPTURE(model);
+        Rig rig;
+        if (model) {
+            on_model(rig, {EngineFamily::Merlin2Stage, EngineFamily::Db60x});
+        }
+        rig.bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f)); // you
+        for (const float x : {900.0f, 300.0f, 600.0f}) {
+            rig.bodies.push_back(flying(PlaneId::Bf109E3, x, 0.0f, 100.0f, 0.0f, 200.0f));
+        }
+        (void)rig.frame();
+        REQUIRE(rig.playing() == 4);
+        CHECK_FALSE(rig.listen.waiting());
+        drop(rig, 1);
+        drop(rig, 2);
+        drop(rig, 3);
+        // No room: nothing, however long.
+        for (int t = 0; t < 100; ++t) {
+            ++rig.tick;
+            CHECK(count_kind(rig.frame(), EngineAction::Kind::Start) == 0);
+            CHECK(rig.listen.waiting());
+        }
+        // Room for them all: the nearest (body 2, 300 u off), and no other in the same tick,
+        // however many frames it's drawn for.
+        rig.room = 5;
+        ++rig.tick;
+        std::vector<EngineAction> out = rig.frame();
+        CHECK(count_kind(out, EngineAction::Kind::Start) == 1);
+        CHECK(count_kind(out, EngineAction::Kind::Start, 2) == 1);
+        CHECK_FALSE(start_of(rig, 2).keep);
+        CHECK(count_kind(rig.frame(), EngineAction::Kind::Start) == 0);
+        // The next tick the next nearest, then the last; then none waits.
+        ++rig.tick;
+        CHECK(count_kind(rig.frame(), EngineAction::Kind::Start, 3) == 1);
+        CHECK(rig.listen.waiting());
+        ++rig.tick;
+        CHECK(count_kind(rig.frame(), EngineAction::Kind::Start, 1) == 1);
+        CHECK_FALSE(rig.listen.waiting());
+        CHECK(rig.playing() == 4);
+        // Dropped again right after coming back: not before kBackAgainTicks have gone by, though
+        // there's room all along. One that hasn't come back lately isn't held up by it.
+        drop(rig, 1);
+        const std::uint32_t from = rig.tick;
+        while (rig.tick - from < kBackAgainTicks - 1) {
+            ++rig.tick;
+            CHECK(count_kind(rig.frame(), EngineAction::Kind::Start) == 0);
+        }
+        ++rig.tick;
+        CHECK(count_kind(rig.frame(), EngineAction::Kind::Start, 1) == 1);
+        // Your own: at once, with no room at all, kept.
+        rig.room = 0;
+        drop(rig, 0);
+        CHECK(count_kind(rig.frame(), EngineAction::Kind::Start, 0) == 1);
+        CHECK(start_of(rig, 0).keep);
+    }
+}
+
+TEST_CASE("Your own engine, dropped while you watch from the camera and silent there with no room, "
+          "comes back as soon as you hear from your cockpit, with no room still, kept") {
+    for (const bool model : {false, true}) {
+        CAPTURE(model);
+        Rig rig;
+        if (model) {
+            on_model(rig, {EngineFamily::Merlin2Stage, EngineFamily::Db60x});
+        }
+        rig.bodies = {flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f), // you
+                      flying(PlaneId::Bf109E3, 300.0f, 0.0f, 100.0f, 0.0f, 200.0f),
+                      flying(PlaneId::Bf109E3, 600.0f, 0.0f, 100.0f, 0.0f, 200.0f)};
+        // The view on another plane while yours flies: heard from the camera, yours is one of the
+        // others, so not kept.
+        (void)rig.frame(1);
+        REQUIRE(rig.playing() == 3);
+        CHECK_FALSE(start_of(rig, 0).keep);
+        drop(rig, 0);
+        for (int t = 0; t < 100; ++t) {
+            ++rig.tick;
+            CHECK(count_kind(rig.frame(1), EngineAction::Kind::Start) == 0);
+        }
+        CHECK(rig.listen.waiting());
+        // Back in your cockpit: the bed at once, with no room, kept and as loud as ever.
+        ++rig.tick;
+        std::vector<EngineAction> out = rig.frame(0);
+        CHECK(count_kind(out, EngineAction::Kind::Start) == 1);
+        REQUIRE(count_kind(out, EngineAction::Kind::Start, 0) == 1);
+        CHECK(start_of(rig, 0).keep);
+        CHECK(rig.of(0).gain == doctest::Approx(0.4f));
+        CHECK_FALSE(rig.listen.waiting());
+        // Once: nothing more for it while nothing moves.
+        CHECK(count_kind(rig.frame(0), EngineAction::Kind::Start) == 0);
+
+        // Nor does it wait its turn: back from the camera a moment before and dropped again, with
+        // another back this very tick.
+        Rig turn;
+        turn.recipes = rig.recipes;
+        turn.recipes.recipe.fill(&turn.recipe);
+        turn.bodies = rig.bodies;
+        (void)turn.frame(1);
+        drop(turn, 0);
+        turn.room = 1;
+        ++turn.tick;
+        REQUIRE(count_kind(turn.frame(1), EngineAction::Kind::Start, 0) == 1);
+        CHECK_FALSE(start_of(turn, 0).keep);
+        drop(turn, 0);
+        drop(turn, 2);
+        ++turn.tick;
+        REQUIRE(count_kind(turn.frame(1), EngineAction::Kind::Start, 2) == 1);
+        turn.room = 0;
+        out = turn.frame(0);
+        CHECK(count_kind(out, EngineAction::Kind::Start, 0) == 1);
+        CHECK(start_of(turn, 0).keep);
+    }
+}
+
+TEST_CASE("An engine back from being dropped is on its revs as they are now, not started over") {
+    Rig rig;
+    on_model(rig, {EngineFamily::Merlin2Stage, EngineFamily::Db60x});
+    rig.bodies = {flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f),
+                  flying(PlaneId::Bf109E3, 400.0f, 0.0f, 100.0f, 0.0f, 200.0f)};
+    (void)rig.frame();
+    const double full = rpm_of(rig.of(1).model[0]);
+    drop(rig, 1);
+    rig.bodies[1].throttle = 0.0f;
+    for (int t = 0; t < 12; ++t) {
+        ++rig.tick;
+        (void)rig.frame();
+    }
+    rig.room = 1;
+    ++rig.tick;
+    REQUIRE(count_kind(rig.frame(), EngineAction::Kind::Start, 1) == 1);
+    const double now = rpm_of(rig.of(1).model[0]);
+    CHECK(now < full * 0.9); // on their way down,
+    CHECK(now > full * 0.3); // not there yet
+}
+
+TEST_CASE(
+    "An engine whose voice was dropped is let go: silent while it's heard with no room, started "
+    "again once it's heard afresh; your own, at once") {
     for (const bool model : {false, true}) {
         CAPTURE(model);
         Rig rig;
@@ -1818,7 +1992,7 @@ TEST_CASE(
 
 TEST_CASE(
     "With the effects full of engines, none is started and dropped over and over; your own is "
-    "never cut") {
+    "never cut; and room lets one back") {
     Rig rig;
     rig.bodies.push_back(flying(PlaneId::Spitfire9, 0.0f, 0.0f, 100.0f, 0.0f, 200.0f)); // you
     for (int k = 1; k <= 8; ++k) {
@@ -1836,7 +2010,8 @@ TEST_CASE(
             const auto k = static_cast<float>(b);
             rig.bodies[b].x = 150.0f * k + 140.0f * std::sin(static_cast<float>(t) * 0.02f * k);
         }
-        std::vector<int> gone; // the slots the mixer's notices name
+        std::vector<int> gone;                  // the slots the mixer's notices name
+        rig.room = m.free_voices(Bus::Effects); // none, all along
         for (const EngineAction& a : rig.frame()) {
             VoiceId& id = ids[static_cast<std::size_t>(a.slot)];
             if (a.kind == EngineAction::Kind::Set) {
@@ -1874,5 +2049,34 @@ TEST_CASE(
         CAPTURE(b);
         CHECK(starts[b] == 1); // heard throughout: once each, and those with no voice left silent
     }
+    CHECK(rig.playing() == 4);
+    // One of those playing gone for good: its voice free once it's faded, one that was waiting
+    // takes it, and only one.
+    int left = 1;
+    while (rig.slot_of(left) < 0) {
+        ++left;
+    }
+    rig.bodies[static_cast<std::size_t>(left)].outcome = Outcome::Crashed;
+    int back = 0;
+    for (int t = 0; t < 240; ++t) {
+        ++rig.tick;
+        rig.room = m.free_voices(Bus::Effects);
+        for (const EngineAction& a : rig.frame()) {
+            VoiceId& id = ids[static_cast<std::size_t>(a.slot)];
+            if (a.kind == EngineAction::Kind::Set) {
+                m.set(id, a.params);
+            } else if (a.kind == EngineAction::Kind::Stop) {
+                m.stop(id);
+                id = VoiceId{};
+            } else {
+                id = m.play_continuous(rig.recipe, a.params);
+                REQUIRE(id.valid());
+                CHECK_FALSE(m.take_dropped().valid()); // nothing ended for it
+                ++back;
+            }
+        }
+        m.mix(out.data(), 256);
+    }
+    CHECK(back == 1);
     CHECK(rig.playing() == 4);
 }

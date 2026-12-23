@@ -5,6 +5,45 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Bot skill rework: one skill ladder** (#432, design/skill.md; owner, 2026-12-22). The bots' four
+  skills played almost the same, an Ace no better than a Veteran, and none ever wasted a shot. Now
+  every number that changes with skill sits on a ladder of ten levels (`core/skill`, `SkillParams`,
+  `Skill`), a mark at levels 1, 4, 7 and 10 and a straight line between; Rookie, Seasoned, Veteran and
+  Ace are those four. A low level misreads its shot and fires when it only thinks it's lined up, turns
+  wide, eases off too late, takes the nearest enemy, tires of a chase, and is late to see its player
+  under attack. A high level turns with its target instead of after it, which ends the circling
+  stalemates, and a Veteran or an Ace that still circles without a shot slows to cut inside, then wins
+  its speed back.
+  - **Measured** (seven alone for 6 minutes, 32 runs): Hunters 19.0, 37.3, 47.4 and 57.0 kills
+    (46, 54, 56 and 53 before); 19.5% to 74% of their rounds hit; a P-40E against a Bf 109F-4 is
+    finished in 2 minutes 99% and 100% of the time by a Veteran and an Ace.
+  - The bot panel's skill hints say what each is like. `kTuningFormat` 63: `skill.*` and
+    `bots.*_level` replace `bots.*_wave`, `ace_aim_deg`, `ace_reaction_s` and the bots' per-skill
+    `*_maneuver_deg`, `*_speed_margin`, `*_regain_pitch_deg` and `*_notice_s`. No protocol change: the
+    host flies every bot.
+- **Enemy skill by plane type** (#432, design/skill.md, The enemies; owner, 2026-12-22). A plane type
+  new to the waves starts with level 1 pilots, rising 1.5 levels a wave, each up to a level either way;
+  the last type of a line reaches level 10 in its 7th wave (`type_level`, `pilot_level`,
+  `enemy_skill`, `core/waves`). It was one skill for everyone by the wave, at its best from wave 7, and
+  hardly showed. A poor enemy misreads its shot, turns wide, eases off late, goes for the nearest player
+  and breaks off after 2 s; the best fires only when it would hit, turns with you and goes for the
+  biggest threat. Enemies still never use Maneuver.
+  - **Measured** (hits four Seasoned Hunters take in 6 minutes, 48 runs): 102 from level 1, 330 from
+    level 5 and 401 from level 10, against 379 before. Whole runs: from wave 1, 299 (447 before); from
+    wave 7, 310 (379); from waves 16 and 31 as before.
+  - The practice range's rookie, regular, veteran and ace are levels 1, 4, 7 and 10. Flak, the bombers'
+    gunners and the SOS escort still go by the wave. Nothing is saved or sent. `kTuningFormat` 64.
+  - `tests/test_net_play.cpp`: the auto-targeting check over the network averages four enemies' dice; it
+    hung on one.
+
+- **Fixed: flak guns and planes' gunners saved up shots while holding their fire** (#451). A gun with
+  one of its own side in the way kept counting down to its next shot, then fired everything it had
+  saved, one round a tick: a German MG 34 held for 2 s fired 45 rounds in the next second instead of
+  15, and an MG 15 rear gunner held for half a burst still got all of it off. Now it fires at once
+  if it was ready and carries on at its real rate (`fire`, `core/flak`; `fire_crew`,
+  `core/gunners`). A gun that never holds its fire is unchanged. No change to tuning, saves or
+  messages.
+
 - **Japan, a fourth nation** (design/japan.md): twelve fighters, the A2N3 (1933) to the N1K2-J (1945), each
   with its model, markings, researched figures, upgrades and armour by zone (design/ladders). It has its
   hangar tab, its progress in the saves (`jp`), five new engine sound families (Kotobuki, Sakae, Sakae
@@ -25,7 +64,7 @@ them under its version (see CLAUDE.md, "Releasing").
   **Step A, the gun model:** each gun is built from its real figures (muzzle energy, weight,
   action), as integer-only tables per gun type and rate (`core/gun_model`, pinned by golden
   hashes on MSVC and clang): a muzzle report whose pitch falls and length grows with the cube
-  root of its energy, its action's cycle (bolt, feed, slam) with a receiver ring, and the thump
+  root of its energy, its action's cycle (bolt, feed, slam; not heard since step C), and the thump
   into the airframe, in five mixes (close, cowl, wing, gunner, outside). The gun voice plays
   a plane's guns at exactly the game's rate, its barrels slightly apart. Specs in
   `assets/sound/guns/` (`core/gun_spec`, mistakes by line) for the Browning .303, MG 17,
@@ -43,10 +82,69 @@ them under its version (see CLAUDE.md, "Releasing").
   is 48. The pause fade applies one share to the types' sum. Specs for the other 17 guns, and a
   generic one for each calibre (`assets/sound/guns/`), with a test that every gun a plane or fit
   carries has its own. The sound board's GUNS rows fire any gun, or any plane's fit, while G (a pad's LT) is held;
-  `--sound-sheet` renders all 22 guns and every fighter's fits. `draft-gun-burst` is gone. Tuning
+  `--sound-sheet` renders every gun and every fighter's fits. `draft-gun-burst` is gone. Tuning
   format 61 (`sound.own_guns`, `sim_own_guns`, `own_gunner`, `gun_level_spread`, `gun_detune`,
-  `gun_start_ms`, `gun_drive_db`, `gun_ceiling_db`, `gun_attack_ms`, `gun_release_ms`). Other
-  planes' guns, hits and near misses come next.
+  `gun_start_ms`, `gun_drive_db`, `gun_ceiling_db`, `gun_attack_ms`, `gun_release_ms`).
+  **Step C, others' guns:** every other plane that fires is heard, fighters and their rear gunners,
+  teammates and bots (bombers' gunners too, once bombers are back in the game, #283), the 8
+  nearest at once (`sound.gun_voices`; `core/gun_listen`, `OtherGuns`):
+  one voice a plane in the outside mix, at a share of your guns' loudness (`other_guns`), by
+  distance with pan and Doppler, dulled by the air (`gun_far_hz`) and in SIMULATION by your canopy,
+  its barrels each on their own clock however far off. In a joined game they're counted from the rounds the
+  host sends (`RoundCounts`), so the messages don't change. Another plane's engine or guns dropped
+  in a crush come back as soon as there's room, engines first (`Audio::room`). A synchronised gun
+  has the cowl mix wherever it sits, so the Fw 190s' wing-root guns sound the same on every
+  version in SIMULATION. In a joined game your engine's revs, heard and on the rev counter, run on
+  your own ticks, so late snapshots no longer hold them still. The sound board flies a gun, a fit
+  or a bomber's gunners past (F; `--board-fly S` for a shot), and `--sound-sheet` renders fly-bys.
+  Tuning format 65. Every gun lost its click (the owner's pick by ear after v0.1.2-pre.10): the
+  mechanism is off in every mix, and each shot's crack rises over 0.4 ms times its size instead of
+  starting at full height.
+  **Step D, hits:** every round that strikes a plane is heard by its calibre and by what it struck:
+  fabric, metal, an engine, armour (where `armour_share` halves the damage) or the Mosquito's wood,
+  each part by the plane's real construction (`core/hit_sound`, all 55 planes, a test failing on a
+  missing row). The bank is integer-only and built at load (`core/hit_model`: 9 calibres, 5 surfaces,
+  5 different hits of each), dry and real after the owner found the first build "a little too
+  cartoonish": dense, damped rings, no pitch glides, no ticks (checked over every hit). Each struck
+  plane has a hit stream in the mixer (`core/hit_voice`), planned from each tick's events
+  (`core/hit_listen`): hits on you kept and panned to the wing they struck (`sound.hits_on_you` 1.4),
+  yours on others at a set level (`your_hits` 1.0), others' on others by distance (`other_hits`,
+  the `hit_voices` 6 nearest). The sound board has a HITS row for each calibre, and `--sound-sheet`
+  renders them. Nothing in the simulation or the messages changes. Tuning format 66. Near misses come
+  next.
+- **Sound S2.3, step 1: bombs** (#409, design/sound_blasts.md). Every bomb is heard falling and
+  bursting, yours too. Each of the roster's 23 weights has its real charge, researched with sources
+  (`bomb_charge_g`), and a blast built from it, integer-only (`core/blast_model`: 8 sizes, 4
+  different blasts of each, noise in layers, no note held, checked against free recordings kept
+  outside the repo). `core/blast_listen` plans them from the `Blast` events and the falling bombs:
+  by distance and height alone, the far ones' crack taken off by the air. In ARCADE a blast comes
+  with its flash; in SIMULATION its sound takes its time to reach you, and waits while the battle is
+  held. The rush of a falling bomb (`bomb-rush`) rises with its speed, with pan and Doppler.
+  **A final limiter** on what the device is fed (`FinalLimiter`, `core/mixer`): a crowded moment
+  that would pass full scale is turned down instead of crackling; under its ceiling every sample is
+  as it was, 1 ms later. **Options > Audio:** the Explosions volume is live. The sound board has a
+  BOMBS row for each weight, and `--sound-sheet` renders them. `draft-explosion` is gone. Nothing in
+  the simulation, the saves or the messages changes. Tuning format 67 (`sound.blasts`, `whistles`,
+  `blast_voices`, `whistle_voices`, `blast_far_hz`).
+  **Step 2, crashes:** every plane that hits the ground is heard by how it came in (the crash site's
+  own split), its real weight and what it's made of: a steep one's slam with the fuel going up, a
+  middle one's slam, tearing and fire, a shallow one's long scrape (`core/crash_model`, integer-only;
+  `core/crash_sound`, a weight for all 55 planes). A collision in the air crunches and tears by both
+  planes. Your own crash is never dropped and rings out over the death screen while everything else
+  fades over a second (`EffectsHold`, `Mixer::hold_effects`), as the sounds do when you leave the
+  battle area (`sounds_fade_out`). The sound board has CRASHES rows, and
+  `--sound-sheet` renders them. Tuning format 68 (`sound.crashes`, `own_crash`, `collisions`,
+  `own_collision`, `slide_long_s`, `slide_short_s`, `death_fade_s`).
+  **Step 3, flak:** heavy shells burst with a hard crack and a deep whump by their real charge
+  (`core/flak_model`, integer-only), their guns thud from the ground when you're low and near, and
+  the nearest 4 light guns fire with the gun model's sounds at their real rates (`core/flak_sound`,
+  `core/flak_listen`). In a joined game the shots are counted from what the host already sends. All
+  of it follows the Explosions volume. With every voice busy, a blast that has nearly died away now
+  gives way before a louder engine (`PlayOptions::level`). The sound board has FLAK rows, and
+  `--sound-sheet` renders them. Tuning format 69 (`sound.flak_bursts`, `flak_fire`, `flak_near_u`,
+  `flak_guns`, `flak_voices`).
+  **Fixed on the way:** in a joined game your own crash could leave no crash site (and so no sound),
+  when a height correction was still being eased in as you hit (`ClientSync::drawn_own`).
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),
@@ -144,6 +242,17 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [0.1.1-3] - 2026-12-22
 
+- **Copy and paste in the text boxes** (#456; owner, 2026-12-23): save slots' and co-op saves'
+  names, the pilot name, Join's address, both password boxes, the port, ADD IP, and a saved
+  server's name and address (design/menus.md, Text boxes).
+  - **Keys:** Ctrl+V adds at the end, Ctrl+C copies the box and Ctrl+X cuts it. Ctrl+A highlights
+    all of it, so the next key or paste replaces it, and Backspace or Delete clears it.
+  - **Passwords** are pasted in, never copied out (owner).
+  - **A paste** is the clipboard's first line with text on it (`paste_line`), kept to what the box
+    allows; the port takes only digits, or none of it.
+  - **Code:** the highlight is one state in core (`MpFront::selected_box`, `SlotList::selected`)
+    with `mp_select_all`, `mp_copy`, `mp_paste` and `slot_select_all`. The front end reads the keys
+    by the keyboard's layout (`edit_key`; AltGr still types) and calls SDL's clipboard.
 - **The battle keeps real time while someone is in the Hangar** (#424; owner, 2026-12-21: "The
   multiplayer games lag when the host goes into the hangar (treat it like if anyone goes into
   the hangar)").

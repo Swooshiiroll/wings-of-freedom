@@ -3,11 +3,21 @@ add_library(wof_core STATIC
   ai.cpp
   base.cpp
   blast_fx.cpp
+  blast_listen.cpp
+  blast_model.cpp
+  blast_parts.cpp
+  crash_model.cpp
+  flak_listen.cpp
+  flak_model.cpp
+  flak_sound.cpp
+  crash_sound.cpp
+  bomb_flight.cpp
   bomb_model.cpp
   bomb_sheet.cpp
   bot_ai.cpp
   bot_fight.cpp
   bots.cpp
+  skill.cpp
   camera.cpp
   canopy.cpp
   cockpit_damage.cpp
@@ -36,6 +46,10 @@ add_library(wof_core STATIC
   gun_model.cpp
   gun_spec.cpp
   gun_voice.cpp
+  hit_listen.cpp
+  hit_model.cpp
+  hit_sound.cpp
+  hit_voice.cpp
   flak.cpp
   flight.cpp
   game_rules.cpp
@@ -78,6 +92,7 @@ add_library(wof_core STATIC
   self_update.cpp
   settings.cpp
   slot_list.cpp
+  shot_parts.cpp
   slots.cpp
   sound_recipe.cpp
   sound_sheet.cpp
@@ -105,4 +120,8 @@ add_library(wof_core STATIC
   wreck_site.cpp)
 target_include_directories(wof_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_compile_features(wof_core PUBLIC cxx_std_20)
-target_link_libraries(wof_core PRIVATE wof_warnings)
+# The hit bank is built a calibre to a thread (core/hit_model, #408). Found for every directory, as
+# whatever links the core links it too.
+find_package(Threads REQUIRED)
+set_target_properties(Threads::Threads PROPERTIES IMPORTED_GLOBAL TRUE)
+target_link_libraries(wof_core PRIVATE wof_warnings PUBLIC Threads::Threads)

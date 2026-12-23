@@ -159,6 +159,7 @@ void fire(World& w, const Rules& rules, std::size_t index) {
     float ay = now_y + g.seen_vy * flight;
     float az = std::max(1.0f, now_z + g.seen_vz * flight);
     if (friend_in_way(w, rules, g.x, g.y, ax, ay, az)) {
+        g.wait_s = 0.0f; // still ready, but it can't save shots up while it holds its fire (#451)
         return;
     }
     if (g.kind == FlakKind::Heavy) {

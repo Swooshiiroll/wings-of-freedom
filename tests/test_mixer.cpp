@@ -867,6 +867,10 @@ TEST_CASE("Thinning waiting commands drops plays and stale settings, never a sta
         cmd(Kind::TypeVolumes, 0, 80), // kept: the latest type volumes
         cmd(Kind::StopAll),            // kept
         cmd(Kind::Play),               // dropped
+        cmd(Kind::StartHits, 3),       // kept: a hit stream
+        cmd(Kind::Hits, 3),            // dropped: hits that late
+        cmd(Kind::StartBlast, 4),      // kept: a bomb's blast, its handle taken
+        cmd(Kind::StartCrash, 5),      // kept: a crash
         cmd(Kind::Mute, 0, 0),         // kept
         cmd(Kind::Pause, 0, 1),        // kept
         cmd(Kind::Background, 0, 1),   // kept
@@ -880,7 +884,8 @@ TEST_CASE("Thinning waiting commands drops plays and stale settings, never a sta
     const std::vector<Want> want{
         {Kind::Stop, 1, 0},         {Kind::Start, 1, 0},      {Kind::Set, 1, 40},
         {Kind::Bank, 0, 0},         {Kind::Set, 2, 50},       {Kind::Volumes, 0, 60},
-        {Kind::TypeVolumes, 0, 80}, {Kind::StopAll, 0, 0},    {Kind::Mute, 0, 0},
+        {Kind::TypeVolumes, 0, 80}, {Kind::StopAll, 0, 0},    {Kind::StartHits, 3, 0},
+        {Kind::StartBlast, 4, 0},   {Kind::StartCrash, 5, 0}, {Kind::Mute, 0, 0},
         {Kind::Pause, 0, 1},        {Kind::Background, 0, 1},
     };
     REQUIRE(waiting.size() == want.size());
@@ -1136,7 +1141,7 @@ GunTables gun_click(std::int16_t value = 1000) {
 
 } // namespace
 
-TEST_CASE("A kept voice is never dropped for another; at most three are kept; with every voice "
+TEST_CASE("A kept voice is never dropped for another; at most kMaxKept are kept; with every voice "
           "kept a new one is refused") {
     const std::vector<std::int16_t> dc(48000, 1000);
     const auto n = static_cast<int>(dc.size());
@@ -1163,7 +1168,7 @@ TEST_CASE("A kept voice is never dropped for another; at most three are kept; wi
     CHECK_FALSE(m.play(dc.data(), n, at(0.01f)).valid());
     CHECK_FALSE(m.take_dropped().valid());
 
-    // At most kMaxKept at once: a fourth asked for isn't kept.
+    // At most kMaxKept at once: one more asked for isn't kept.
     Mixer many(6, 1);
     for (int k = 0; k < kMaxKept; ++k) {
         CHECK(many.kept(many.play(dc.data(), n, at(0.5f), kept_effect())));
@@ -1260,6 +1265,43 @@ TEST_CASE("The pause fade applies the share once: at 100 and every type at 100 t
     CHECK(mix(typed, 4800) == mix(plain, 4800));
 }
 
+TEST_CASE("The effects' free voices: those not in use, one ringing out not yet among them; the "
+          "music's are its own") {
+    const std::vector<std::int16_t> dc(48000, 1000);
+    Mixer m(3, 2);
+    CHECK(m.free_voices(Bus::Effects) == 3);
+    CHECK(m.free_voices(Bus::Music) == 2);
+    const VoiceId a = m.play(dc.data(), 48000, at(1.0f));
+    m.play(dc.data(), 48000, at(1.0f));
+    m.play(dc.data(), 48000, at(1.0f), kMusic);
+    CHECK(m.free_voices(Bus::Effects) == 1);
+    CHECK(m.free_voices(Bus::Music) == 1);
+    m.stop(a);
+    CHECK(m.free_voices(Bus::Effects) == 1); // fading out
+    (void)mix(m, 2 * kRampFrames);
+    CHECK(m.free_voices(Bus::Effects) == 2);
+}
+
+TEST_CASE("A gun voice's pitch is its Doppler ratio, from its start and as it's set; no other "
+          "voice's") {
+    const GunTables t = gun_click();
+    const std::array<GunSlotPlay, kMaxGunSlots> slots{{{&t, GunMix::Outside, 1200, 4}}};
+    GunSoundParams p;
+    p.body = false;
+    Mixer m(8, 2);
+    VoiceParams heard = at(0.5f);
+    heard.pitch = 1.25f;
+    const VoiceId id = m.play_guns(slots, 1, {3}, p, heard);
+    REQUIRE(m.gun_voice(id) != nullptr);
+    CHECK(m.gun_voice(id)->pace() == kUnity * 5 / 4);
+    heard.pitch = 0.75f;
+    m.set(id, heard);
+    CHECK(m.gun_voice(id)->pace() == kUnity * 3 / 4);
+    // Your own, at the defaults.
+    const VoiceId yours = m.play_guns(slots, 1, {3}, p, at(0.4f));
+    CHECK(m.gun_voice(yours)->pace() == kUnity);
+}
+
 TEST_CASE("A gun voice fires the rounds it's given; stopped, its shots ring out and it's gone; the "
           "pool's last free voice") {
     const GunTables t = gun_click();
@@ -1306,4 +1348,585 @@ TEST_CASE("A gun voice fires the rounds it's given; stopped, its shots ring out 
     CHECK(next.valid());
     CHECK_FALSE(pool.playing(ids[5]));
     CHECK(pool.guns_playing() == kGunVoices);
+}
+
+TEST_CASE(
+    "A hit stream plays the hits it's given; stopped, they ring out and it's gone; hits on you "
+    "keep their sides, muffled or not; the pool's last free stream") {
+    HitTables t;
+    t.sounds.assign(static_cast<std::size_t>(kCalibres * kHitSurfaces * kHitVariants), {0, 4800});
+    t.samples.assign(4800, 1000);
+    GunSoundParams p;
+    p.drive_cdb = 0;
+    p.ceiling_cdb = 0;
+    Mixer m(48, 4);
+    const VoiceId id = m.play_hits(&t, p, HitBody::None, true, at(1.0f), of_kind(SoundKind::Guns));
+    REQUIRE(id.valid());
+    CHECK(m.hits_playing() == 1);
+    REQUIRE(m.hit_voice(id) != nullptr);
+    CHECK(m.gun_voice(id) == nullptr);
+    std::vector<std::int16_t> out = mix(m, 1024);
+    CHECK(std::all_of(out.begin(), out.end(), [](std::int16_t v) { return v == 0; }));
+    // One in the middle: alike on both sides, at 0.707. One hard left: 1.41 of that there, nothing
+    // on the right.
+    HitShot h;
+    m.hit(id, h);
+    out = mix(m, 4096);
+    CHECK(left(out, 2000) == doctest::Approx(707).epsilon(0.005));
+    CHECK(left(out, 2000) == right(out, 2000));
+    mix(m, 4096);
+    h.pan = -kUnity;
+    m.hit(id, h);
+    out = mix(m, 2048);
+    CHECK(left(out, 1500) == doctest::Approx(1000).epsilon(0.005));
+    CHECK(std::abs(static_cast<int>(right(out, 1500))) <= 1);
+    // Muffled (damage's, one day), each side through its own filter.
+    VoiceParams dull = at(1.0f);
+    dull.muffle_hz = 600.0f;
+    m.set(id, dull);
+    mix(m, 1024);
+    out = mix(m, 256);
+    CHECK(left(out, 100) == doctest::Approx(1000).epsilon(0.02));
+    CHECK(std::abs(static_cast<int>(right(out, 100))) <= 2);
+    // Its pitch is its Doppler ratio.
+    dull.pitch = 1.5f;
+    m.set(id, dull);
+    CHECK(m.hit_voice(id)->pace() == kUnity * 3 / 2);
+    // Stopped: no more, and gone once rung out.
+    m.stop(id);
+    m.hit(id, h);
+    CHECK(m.playing(id));
+    mix(m, kSampleRate / 2);
+    CHECK_FALSE(m.playing(id));
+    CHECK(m.hits_playing() == 0);
+    // No tables, no stream; and only a stream takes hits.
+    CHECK_FALSE(m.play_hits(nullptr, p, HitBody::Air, false, at(1.0f)).valid());
+    const VoiceId other = m.play(t.samples.data(), 4800, at(1.0f));
+    m.hit(other, h);
+    CHECK(m.hit_voice(other) == nullptr);
+
+    Mixer pool(64, 4);
+    std::vector<VoiceId> ids;
+    for (int k = 0; k < kHitVoices; ++k) {
+        ids.push_back(pool.play_hits(&t, p, HitBody::Air, false, at(1.0f)));
+        CHECK(ids.back().valid());
+    }
+    CHECK_FALSE(pool.play_hits(&t, p, HitBody::Air, false, at(1.0f)).valid());
+    pool.stop(ids[3]);
+    CHECK(pool.play_hits(&t, p, HitBody::Air, false, at(1.0f)).valid());
+    CHECK_FALSE(pool.playing(ids[3]));
+    CHECK(pool.hits_playing() == kHitVoices);
+}
+
+TEST_CASE("A gun voice and a hit stream hold their banks: in use while they play and ring out, and "
+          "free once they're gone") {
+    const int guns = 0;
+    const int hits = 0;
+    const GunTables shots = gun_click();
+    const std::array<GunSlotPlay, kMaxGunSlots> slots{{{&shots, GunMix::Close, 1200, 1}}};
+    HitTables t;
+    t.sounds.assign(static_cast<std::size_t>(kCalibres * kHitSurfaces * kHitVariants), {0, 4800});
+    t.samples.assign(4800, 1000);
+    Mixer m(48, 4);
+    PlayOptions how = of_kind(SoundKind::Guns);
+    how.owner = &guns;
+    const VoiceId gun = m.play_guns(slots, 1, {3}, {}, at(1.0f), how);
+    how.owner = &hits;
+    const VoiceId hit = m.play_hits(&t, {}, HitBody::Air, false, at(1.0f), how);
+    REQUIRE(gun.valid());
+    REQUIRE(hit.valid());
+    m.fire(gun, {3});
+    m.hit(hit, {});
+    mix(m, 1024);
+    CHECK(m.uses(&guns));
+    CHECK(m.uses(&hits));
+    // Stopped, they still read their tables until the last shot and hit have rung out.
+    m.stop(gun);
+    m.stop(hit);
+    mix(m, 256);
+    CHECK(m.playing(gun));
+    CHECK(m.playing(hit));
+    CHECK(m.uses(&guns));
+    CHECK(m.uses(&hits));
+    mix(m, kSampleRate / 2);
+    CHECK_FALSE(m.playing(gun));
+    CHECK_FALSE(m.playing(hit));
+    CHECK_FALSE(m.uses(&guns));
+    CHECK_FALSE(m.uses(&hits));
+}
+
+TEST_CASE("Your engine, guns and hits are all kept, and a hit stream follows the Guns volume") {
+    HitTables t;
+    t.sounds.assign(static_cast<std::size_t>(kCalibres * kHitSurfaces * kHitVariants), {0, 48000});
+    t.samples.assign(48000, 1000);
+    Mixer m(4, 1);
+    const std::vector<std::int16_t> dc(48000, 1000);
+    PlayOptions keep = of_kind(SoundKind::Guns);
+    keep.keep = true;
+    std::array<VoiceId, 3> kept{m.play(dc.data(), 48000, at(0.01f), keep),
+                                m.play(dc.data(), 48000, at(0.01f), keep),
+                                m.play_hits(&t, {}, HitBody::None, true, at(0.01f), keep)};
+    for (int k = 0; k < 10; ++k) {
+        m.play(dc.data(), 48000, at(1.0f));
+    }
+    for (const VoiceId id : kept) {
+        CHECK(m.kept(id));
+        CHECK(m.playing(id));
+    }
+    Mixer quiet(4, 1);
+    const VoiceId id =
+        quiet.play_hits(&t, {}, HitBody::Air, false, at(1.0f), of_kind(SoundKind::Guns));
+    quiet.hit(id, {});
+    quiet.set_volume(Volume::Guns, 0);
+    mix(quiet, 1024);
+    const std::vector<std::int16_t> out = mix(quiet, 1024);
+    CHECK(std::all_of(out.begin(), out.end(), [](std::int16_t v) { return v == 0; }));
+}
+
+// ---- The final limiter (#409, design/sound_blasts.md, The mix) ----
+
+namespace {
+
+// Noise as a constant sound, at `peak` of full scale.
+std::vector<std::int16_t> noise(int length, int peak, std::uint32_t seed) {
+    std::vector<std::int16_t> s;
+    std::uint32_t x = seed;
+    for (int i = 0; i < length; ++i) {
+        x ^= x << 13u;
+        x ^= x >> 17u;
+        x ^= x << 5u;
+        s.push_back(static_cast<std::int16_t>(static_cast<int>(x % 65536u) * peak / 32768 - peak));
+    }
+    return s;
+}
+
+} // namespace
+
+TEST_CASE("The final limiter leaves a mix under its ceiling sample for sample unchanged, 1 ms "
+          "later") {
+    const std::vector<std::int16_t> a = noise(48'000, 15'000, 1);
+    const std::vector<std::int16_t> b = noise(48'000, 15'000, 2);
+    Mixer plain(8, 2);
+    Mixer played(8, 2);
+    for (Mixer* m : {&plain, &played}) {
+        (void)m->play(a.data(), static_cast<int>(a.size()), at(1.0f, -0.4f));
+        (void)m->play(b.data(), static_cast<int>(b.size()), at(0.9f, 0.7f), kMusic);
+    }
+    constexpr int kFrames = 40'000;
+    const std::vector<std::int16_t> want = mix(plain, kFrames);
+    std::vector<std::int16_t> got(static_cast<std::size_t>(kFrames) * 2);
+    // (in blocks of any size, as a device asks)
+    for (int done = 0, n = 1; done < kFrames; done += n, n = n * 7 % 997 + 1) {
+        n = std::min(n, kFrames - done);
+        played.play_out(got.data() + 2 * done, n);
+    }
+    for (int i = 0; i < 2 * kFinalLook; ++i) {
+        REQUIRE(got[static_cast<std::size_t>(i)] == 0);
+    }
+    const auto look = static_cast<std::ptrdiff_t>(2 * kFinalLook);
+    CHECK(std::equal(got.begin() + look, got.end(), want.begin()));
+    CHECK(played.limiter().limited() == 0);
+    CHECK(played.limiter().gain_q24() == 1 << 24);
+    CHECK(kFinalLook * 1000 / kSampleRate == 1); // all the lateness it adds, ms
+}
+
+TEST_CASE(
+    "The final limiter holds any mix under its ceiling, both sides by one gain, and is out of "
+    "the way again soon after") {
+    FinalLimiter l;
+    std::vector<std::array<std::int32_t, 2>> in;
+    const auto frame = [&](std::int32_t left, std::int32_t right) { in.push_back({left, right}); };
+    std::uint32_t x = 7;
+    const auto random = [&x](int most) {
+        x ^= x << 13u;
+        x ^= x >> 17u;
+        x ^= x << 5u;
+        return static_cast<std::int32_t>(x % static_cast<std::uint32_t>(2 * most)) - most;
+    };
+    for (int i = 0; i < 5000; ++i) {
+        frame(random(20'000), random(20'000));
+    }
+    const std::size_t loud = in.size();
+    for (int i = 0; i < 20'000; ++i) { // twelve blasts at once: three times full scale
+        frame(random(100'000), random(30'000));
+    }
+    frame(2'000'000'000, -2'000'000'000); // and one far past anything a mix makes
+    const std::size_t quiet = in.size();
+    for (int i = 0; i < 48'000; ++i) {
+        frame(random(20'000), random(20'000));
+    }
+    std::vector<std::array<std::int32_t, 2>> out;
+    std::int32_t last_gain = l.gain_q24();
+    std::int32_t biggest_up = 0;
+    for (const auto& f : in) {
+        std::int32_t a = f[0];
+        std::int32_t b = f[1];
+        l.next(a, b);
+        out.push_back({a, b});
+        biggest_up = std::max(biggest_up, l.gain_q24() - last_gain);
+        last_gain = l.gain_q24();
+        REQUIRE(std::abs(a) <= kFinalCeiling);
+        REQUIRE(std::abs(b) <= kFinalCeiling);
+    }
+    // Before the loud part, and a second after it: exactly as it went in.
+    const auto same = [&](std::size_t from, std::size_t to) {
+        for (std::size_t i = from; i < to; ++i) {
+            if (out[i + kFinalLook] != in[i]) {
+                return false;
+            }
+        }
+        return true;
+    };
+    CHECK(same(0, loud - kFinalLook));
+    CHECK_FALSE(same(loud, loud + 1000));
+    CHECK(l.gain_q24() == 1 << 24);
+    CHECK(same(quiet + 46'000, in.size() - kFinalLook));
+    CHECK(l.limited() > 20'000);
+    CHECK(l.lowest_q24() < (1 << 24) / 3);
+    // It lets go slowly: no more than a thousandth of its way a frame.
+    CHECK(biggest_up < (1 << 24) / 1000);
+    // One gain for both sides: nothing moves across.
+    for (std::size_t i = loud + 1000; i < loud + 2000; ++i) {
+        const auto& f = in[i];
+        const auto& g = out[i + kFinalLook];
+        if (std::abs(f[0]) > 10'000 && std::abs(f[1]) > 10'000) {
+            const double left_gain = static_cast<double>(g[0]) / f[0];
+            const double right_gain = static_cast<double>(g[1]) / f[1];
+            REQUIRE(left_gain == doctest::Approx(right_gain).epsilon(0.002));
+        }
+    }
+}
+
+TEST_CASE("Its gain doesn't follow a big bomb's 45 Hz: held steady through each cycle") {
+    FinalLimiter l;
+    // A 45 Hz sine half as loud again as the ceiling, for a second.
+    std::int32_t least = 1 << 24;
+    std::int32_t most = 0;
+    for (int i = 0; i < kSampleRate; ++i) {
+        const auto v = static_cast<std::int32_t>(
+            std::lround(47'000.0 * std::sin(2.0 * 3.14159265358979 * 45.0 * i / kSampleRate)));
+        std::int32_t a = v;
+        std::int32_t b = v;
+        l.next(a, b);
+        if (i > kSampleRate / 2) {
+            least = std::min(least, l.gain_q24());
+            most = std::max(most, l.gain_q24());
+        }
+    }
+    CHECK(20.0 * std::log10(static_cast<double>(most) / least) < 0.4); // dB
+}
+
+TEST_CASE("A one-shot can start part of the way in, held within its samples") {
+    std::vector<std::int16_t> steps;
+    for (int i = 0; i < 1000; ++i) {
+        steps.push_back(static_cast<std::int16_t>(i * 10));
+    }
+    const auto first = [&](std::int32_t from) {
+        Mixer m(4, 1);
+        PlayOptions how;
+        how.from = from;
+        (void)m.play(steps.data(), static_cast<int>(steps.size()), at(1.0f, -1.0f), how);
+        return left(mix(m, 1), 0);
+    };
+    CHECK(first(0) == 0);
+    CHECK(first(500) == doctest::Approx(5000).epsilon(0.001));
+    CHECK(first(-5) == 0);
+    CHECK(first(100'000) == doctest::Approx(9990).epsilon(0.001));
+}
+
+// ---- Crashes, and the death screen (#409 step 2, design/sound_blasts.md, Your own crash) ----
+
+namespace {
+
+const CrashTables& crash_bank() {
+    static const CrashTables t = build_crash_tables();
+    return t;
+}
+CrashPlan your_crash() {
+    CrashKind k;
+    k.look = CrashLook::Shallow; // the longest
+    k.angle_mdeg = 5'000;
+    k.yours = true;
+    return crash_plan(k, 0, 1);
+}
+PlayOptions ringing() {
+    PlayOptions how;
+    how.kind = SoundKind::Explosions;
+    how.keep = true;
+    how.rings = true;
+    return how;
+}
+double level(const std::vector<std::int16_t>& s, int from, int to) {
+    double sum = 0.0;
+    for (int i = 2 * from; i < 2 * to; ++i) {
+        const double v = s[static_cast<std::size_t>(i)];
+        sum += v * v;
+    }
+    return std::sqrt(sum / (2.0 * (to - from)));
+}
+
+} // namespace
+
+TEST_CASE(
+    "Over the death screen the effects fade over a second and hold; your crash plays on, sample "
+    "for sample as if nothing were held") {
+    const std::vector<std::int16_t> steady = noise(kSampleRate * 8, 8'000, 5);
+    Mixer both(8, 2);
+    Mixer alone(8, 2);
+    const VoiceId other = both.play(steady.data(), static_cast<int>(steady.size()), at(1.0f));
+    for (Mixer* m : {&both, &alone}) {
+        (void)m->play_crash(&crash_bank(), your_crash(), at(0.5f), ringing());
+    }
+    (void)mix(both, kSampleRate);
+    (void)mix(alone, kSampleRate);
+    both.hold_effects(EffectsHold::Ending, kSampleRate);
+    CHECK(both.effects_paused());
+    const std::vector<std::int16_t> a = mix(both, 2 * kSampleRate);
+    const std::vector<std::int16_t> b = mix(alone, 2 * kSampleRate);
+    // What's left once the crash is taken out: the other, evenly down to nothing over the second.
+    std::vector<std::int16_t> rest(a.size());
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        rest[i] = static_cast<std::int16_t>(a[i] - b[i]);
+    }
+    const double start = level(rest, 0, 480);
+    CHECK(level(rest, 23'760, 24'240) == doctest::Approx(start / 2).epsilon(0.1));
+    CHECK(level(rest, 47'000, 48'000) < 0.03 * start);
+    CHECK(level(rest, 48'100, 96'000) == 0.0); // and then only the crash, exactly
+    CHECK(level(b, 48'100, 96'000) > 0.0);
+    CHECK(both.playing(other)); // held, not gone
+    // It ends by itself, and the other goes on from where it was when the hold ends.
+    (void)mix(both, 4 * kSampleRate);
+    CHECK(both.active() == 1);
+    both.hold_effects(EffectsHold::None);
+    CHECK(level(mix(both, 4800), 480, 4800) > 0.5 * start);
+}
+
+TEST_CASE(
+    "A menu's pause holds your crash with everything else, at once, and it goes on from there") {
+    Mixer held(8, 2);
+    Mixer on(8, 2);
+    for (Mixer* m : {&held, &on}) {
+        (void)m->play_crash(&crash_bank(), your_crash(), at(0.5f), ringing());
+    }
+    (void)mix(held, 20'000);
+    (void)mix(on, 20'000);
+    held.pause_effects(true);
+    const std::vector<std::int16_t> out = mix(held, 10'000);
+    CHECK(level(out, kMixChunk + kRampFrames, 10'000) == 0.0);
+    held.pause_effects(false);
+    (void)mix(held, 2 * kMixChunk); // back in
+    // It lost no more than the block it faded out in.
+    (void)mix(on, 3 * kMixChunk);
+    const std::vector<std::int16_t> a = mix(held, 4000);
+    bool same = false;
+    for (int late = 0; late <= 2 && !same; ++late) {
+        Mixer again(8, 2);
+        (void)again.play_crash(&crash_bank(), your_crash(), at(0.5f), ringing());
+        (void)mix(again, 20'000 + (2 + late) * kMixChunk);
+        same = mix(again, 4000) == a;
+    }
+    CHECK(same);
+    // One started under the menu waits for it to close; over the death screen it's heard at once.
+    Mixer menu(8, 2);
+    menu.pause_effects(true);
+    (void)mix(menu, 1000);
+    (void)menu.play_crash(&crash_bank(), your_crash(), at(0.5f), ringing());
+    CHECK(level(mix(menu, 5000), 0, 5000) == 0.0);
+    menu.hold_effects(EffectsHold::Ending, 100);
+    CHECK(level(mix(menu, 5000), 1000, 5000) > 0.0);
+}
+
+TEST_CASE(
+    "Your crash stopped early fades out over a quarter of a second; any other sound at once") {
+    const auto after_stop = [](const PlayOptions& how) {
+        Mixer m(8, 2);
+        const VoiceId id = m.play_crash(&crash_bank(), your_crash(), at(1.0f), how);
+        (void)mix(m, 12'000);
+        m.stop(id);
+        const std::vector<std::int16_t> out = mix(m, 14'000);
+        CHECK_FALSE(m.playing(id));
+        CHECK(level(out, 13'000, 14'000) == 0.0);
+        return level(out, 5'000, 7'000);
+    };
+    CHECK(after_stop(ringing()) > 50.0);
+    PlayOptions plain = ringing();
+    plain.rings = false;
+    CHECK(after_stop(plain) == 0.0);
+    CHECK(kRingStopFrames == kSampleRate / 4);
+}
+
+TEST_CASE("Your engine, guns, hits and crash are all kept; a full mixer drops anything but them") {
+    Mixer m(6, 2);
+    const std::vector<std::int16_t> steady = noise(kSampleRate, 8'000, 5);
+    const auto play = [&](float gain, bool keep) {
+        PlayOptions how;
+        how.keep = keep;
+        return m.play(steady.data(), static_cast<int>(steady.size()), at(gain), how);
+    };
+    std::vector<VoiceId> kept;
+    for (int i = 0; i < 3; ++i) {
+        kept.push_back(play(0.01f, true));
+    }
+    kept.push_back(m.play_crash(&crash_bank(), your_crash(), at(0.01f), ringing()));
+    CHECK(m.kept(kept.back()));
+    for (int i = 0; i < 20; ++i) {
+        (void)play(1.0f, false);
+    }
+    for (const VoiceId id : kept) {
+        CHECK(m.playing(id));
+    }
+    CHECK(kMaxKept == 4);
+}
+
+TEST_CASE(
+    "Crash voices: from a pool given back, holding their bank, and none without tables or a plan") {
+    Mixer m(48, 2);
+    const int bank = 0;
+    PlayOptions how;
+    how.owner = &bank;
+    CHECK_FALSE(m.play_crash(nullptr, your_crash(), at(1.0f), how).valid());
+    CHECK_FALSE(m.play_crash(&crash_bank(), CrashPlan{}, at(1.0f), how).valid());
+    std::vector<VoiceId> all;
+    for (int i = 0; i < kCrashVoices; ++i) {
+        all.push_back(m.play_crash(&crash_bank(), your_crash(), at(0.1f), how));
+        REQUIRE(all.back().valid());
+    }
+    CHECK_FALSE(m.play_crash(&crash_bank(), your_crash(), at(1.0f), how).valid());
+    CHECK(m.uses(&bank));
+    m.stop_all();
+    (void)mix(m, 1000);
+    CHECK_FALSE(m.uses(&bank));
+    CHECK(m.active() == 0);
+    CHECK(m.play_crash(&crash_bank(), your_crash(), at(1.0f), how).valid());
+}
+
+TEST_CASE("A crash through the mixer is its voice's own samples, from nothing") {
+    Mixer m(8, 2);
+    (void)mix(m, 777); // (a mixer that has been running)
+    (void)m.play_crash(&crash_bank(), your_crash(), at(1.0f, -1.0f), ringing());
+    CrashVoice v;
+    v.start(&crash_bank(), your_crash());
+    constexpr int kFrames = 60'000;
+    std::vector<std::int32_t> own(kFrames);
+    v.render(own.data(), kFrames);
+    const std::vector<std::int16_t> out = mix(m, kFrames);
+    CHECK(left(out, 0) == 0);
+    int most = 0;
+    for (int i = 0; i < kFrames; ++i) {
+        most = std::max(most, std::abs(left(out, i) - std::clamp(own[static_cast<std::size_t>(i)],
+                                                                 -32768, 32767)));
+    }
+    CHECK(most <= 2); // (its gain's last bit)
+}
+
+TEST_CASE("A second crash of yours is kept while the first fades out under it, your engine, guns "
+          "and hits "
+          "kept too") {
+    Mixer m(5, 2);
+    const std::vector<std::int16_t> steady = noise(kSampleRate, 8'000, 5);
+    PlayOptions keep;
+    keep.keep = true;
+    std::vector<VoiceId> kept;
+    for (int i = 0; i < 3; ++i) {
+        kept.push_back(m.play(steady.data(), static_cast<int>(steady.size()), at(0.01f), keep));
+    }
+    const VoiceId first = m.play_crash(&crash_bank(), your_crash(), at(0.5f), ringing());
+    (void)mix(m, 12'000);
+    m.stop(first); // as the front end does: the first let go, then the second
+    const VoiceId second = m.play_crash(&crash_bank(), your_crash(), at(0.5f), ringing());
+    kept.push_back(second);
+    CHECK(m.playing(first));
+    CHECK(m.kept(second));
+    // Every other voice comes and goes: the first, let go, may be taken; those kept never are.
+    for (int i = 0; i < 10; ++i) {
+        (void)m.play(steady.data(), static_cast<int>(steady.size()), at(1.0f));
+        (void)mix(m, 100);
+    }
+    for (const VoiceId id : kept) {
+        CHECK(m.playing(id));
+    }
+    (void)mix(m, kRingStopFrames);
+    CHECK_FALSE(m.playing(first));
+    CHECK(m.playing(second));
+}
+
+TEST_CASE("With every voice busy a blast that has all but died away gives way before a quieter-set "
+          "engine, "
+          "and everything else is ranked as it was") {
+    const std::vector<std::int16_t> steady = noise(4 * kSampleRate, 8'000, 7);
+    const auto n = static_cast<int>(steady.size());
+    PlayOptions blast;
+    blast.kind = SoundKind::Explosions;
+    blast.length = 2 * kSampleRate;
+    PlayOptions engine;
+    engine.kind = SoundKind::Engines;
+    // A blast near you (gain 0.8) and 47 engines from 0.2 up: as it starts, the quietest engine
+    // goes for a newcomer; 1.6 s on, it's 32 dB down (0.02), and it goes, and no engine.
+    const auto dropped_after = [&](int frames, const PlayOptions& how) {
+        Mixer m(48, 2);
+        const VoiceId b = m.play(steady.data(), n, at(0.8f), how);
+        std::vector<VoiceId> engines;
+        for (int i = 0; i < 47; ++i) {
+            engines.push_back(
+                m.play(steady.data(), n, at(0.2f + 0.01f * static_cast<float>(i)), engine));
+        }
+        (void)mix(m, frames);
+        CHECK(m.play(steady.data(), n, at(0.3f), engine).valid());
+        if (!m.playing(b)) {
+            return -1; // the blast
+        }
+        for (int i = 0; i < 47; ++i) {
+            if (!m.playing(engines[static_cast<std::size_t>(i)])) {
+                return i;
+            }
+        }
+        return 99;
+    };
+    CHECK(dropped_after(0, blast) == 0);
+    CHECK(dropped_after(kSampleRate / 4, blast) == 0); // 5 dB down: still louder than any
+    CHECK(dropped_after(kSampleRate * 8 / 5, blast) == -1);
+    // One that doesn't say, as every other sound, is ranked by its gain to its end, as before.
+    PlayOptions plain;
+    plain.kind = SoundKind::Explosions;
+    CHECK(dropped_after(kSampleRate * 8 / 5, plain) == 0);
+    // A crash's slide counts as at its loudest until it's done (its `full`).
+    PlayOptions slide = blast;
+    slide.full = kSampleRate * 19 / 10;
+    CHECK(dropped_after(kSampleRate * 8 / 5, slide) == 0);
+    // And by its own loudness: a small bomb's far under a big one's at the same distance.
+    PlayOptions small = blast;
+    small.level = 0.2f;
+    CHECK(dropped_after(0, small) == -1);
+}
+
+TEST_CASE("A newcomer is ranked by its own loudness too, and a battle held holds what's left of a "
+          "blast") {
+    const std::vector<std::int16_t> steady = noise(4 * kSampleRate, 8'000, 7);
+    const auto n = static_cast<int>(steady.size());
+    Mixer m(4, 2);
+    for (int i = 0; i < 4; ++i) {
+        (void)m.play(steady.data(), n, at(0.5f));
+    }
+    PlayOptions quiet;
+    quiet.level = 0.5f; // 0.8 x 0.5: under every voice
+    quiet.length = kSampleRate;
+    CHECK_FALSE(m.play(steady.data(), n, at(0.8f), quiet).valid());
+    PlayOptions loud = quiet;
+    loud.level = 1.5f;
+    CHECK(m.play(steady.data(), n, at(0.4f), loud).valid());
+    // Paused half a second in, it has half its time left however long the menu's open.
+    Mixer held(2, 2);
+    PlayOptions how;
+    how.length = kSampleRate;
+    const VoiceId b = held.play(steady.data(), n, at(1.0f), how);
+    PlayOptions board;
+    board.pauses = false;
+    const VoiceId other = held.play(steady.data(), n, at(0.05f), board);
+    (void)mix(held, kSampleRate / 2); // 20 dB down: 0.1
+    held.pause_effects(true);
+    (void)mix(held, 3 * kSampleRate);
+    held.pause_effects(false);
+    CHECK(held.play(steady.data(), n, at(0.5f)).valid());
+    CHECK(held.playing(b));
+    CHECK_FALSE(held.playing(other));
 }

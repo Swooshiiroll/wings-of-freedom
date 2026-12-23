@@ -174,7 +174,30 @@ struct Tuning {
 // 62 (#429, v0.1.1-3; 54 on release/0.1.1): the machine guns hit harder, the owner's balance tune:
 // calibre.rifle.damage 3.5 (was 1) and calibre.heavy.damage 6 (was 2.5); GUNS fits stay priced
 // and ordered at the old damage (price.priced_rifle_damage, priced_heavy_damage).
-inline constexpr int kTuningFormat = 62;
+// 63 (#432): the skill ladder: every bot's shooting, flying and choosing by its level, 1 to 10
+// (skill.*), in place of the bots' own per-skill numbers (bots.*_wave, ace_*, *_maneuver_deg,
+// *_speed_margin, *_regain_pitch_deg and *_notice_s); each bot skill's level (bots.*_level).
+// 64 (#432): the enemies on it too: a new plane type starts at level 1 (skill.wave_step, wave_mix);
+// how long they press an attack and fly clear (skill.press_s_*, clear_s) and how near they need to
+// think they are to fire (skill.enemy_cone_deg).
+// 65 (#408): other planes' guns in flight: their loudness as a share of yours (sound.other_guns),
+// how many are heard at once (gun_voices) and the air's low-pass far away (gun_far_hz). (Test
+// builds v0.1.2-pre.10 to 13 had these as 62 to 64, before main's skill ladder took 63 and 64; the
+// first two with sound.gun_merge_u, gone by decided 46: other planes' barrels keep their own
+// clocks however far off.)
+// 66 (#408): hits on planes: their loudness as a share of your guns', on you, yours on others and
+// others' on others (sound.hits_on_you 1.4, your_hits 1, decided 48 and 49; other_hits 0.7), and
+// how many planes others are hitting are heard at once (hit_voices).
+// 67 (#409): bombs: how loud every blast is and the rush of one falling (sound.blasts, whistles),
+// the air's low-pass on them (blast_far_hz), and how many of each are heard at once (blast_voices,
+// whistle_voices).
+// 68 (#409): crashes: how loud another plane's and yours are, and a collision in the air
+// (sound.crashes, own_crash, collisions, own_collision), a shallow one's slide (slide_long_s,
+// slide_short_s), and the other effects' fade into the death screen (death_fade_s).
+// 69 (#409): flak: how loud a heavy shell's burst is, its gun's thud and how near it's heard, and
+// the light guns' fire (sound.flak_bursts, flak_fire, flak_near_u, flak_guns), and how many light
+// guns are heard at once (flak_voices).
+inline constexpr int kTuningFormat = 69;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

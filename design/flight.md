@@ -110,8 +110,9 @@ whatever the enemy-aim setting or the wave, and its kills are yours, with their 
   same arc serves an enemy's or an escort's Bf 110C and Ju 87D.
 - **What it fires at:** the nearest **enemy** plane in its arc within **160 u**
   (`gunner.range_u`), in the bombers' bursts (`gunner.burst_s`, `gunner.pause_s`). Never your
-  side: your escort's planes and other players' (co-op). It holds fire rather than hit another
-  player in the way; your escort is no reason to, as your rounds pass through it.
+  side: your escort's planes and other players' (co-op). It holds fire (saving no shots up)
+  rather than hit another player in the way; your escort is no reason to, as your rounds pass
+  through it.
 - **Aim:** halfway between the enemy's first and best (`ai.aim_error_first_deg` and
   `aim_error_best_deg`, `ai.reaction_first_s` and `reaction_best_s`): off by up to **5°**, looking
   again every **0.325 s**. Worked out from those keys, with no key of its own. It leads its target
@@ -557,11 +558,12 @@ then flak.
 | Dive-and-climb | Climbs above you, dives through, climbs away |
 | Head-on | Lines up for passes from the front |
 
-- **Rookies that sharpen** (owner, 2026-11-27): a wave-1 pilot's aim is off by up to **8°** and it
-  looks at you every **0.5 s**; each wave sharpens that, down to **2°** and **0.15 s**.
+- **Skill** (owner, 2026-12-22, #432; `skill.md`): ten levels. A plane type new to the waves starts
+  with level 1 pilots, who miss a lot, turn wide and soon break off; they rise about 1.5 levels a
+  wave, up to 10. It replaced one skill for everyone by wave, at its best from wave 7 (2026-11-27).
 - **Unlimited ammunition and fuel** (owner).
-- Every pilot leads its shots, fires whenever it has one (within **220 u**, its nose within **5°**
-  of its aim), pulls up before **40 u** (2,000 ft) and turns back **250 u** inside the edges.
+- Every pilot leads its shots, fires whenever it has one, or thinks so (within **220 u**, its nose within
+  **6°** of its own aim; `skill.md`), pulls up before **40 u** (2,000 ft) and turns back **250 u** inside the edges.
 - **Evading collisions** (owner, 2026-12-02, #198; replaces "never ramming you" of 2026-11-27):
   - **Who:** fighters and escorts evade; bombers hold their course, so the others avoid them.
   - **What:** any plane they could collide with: other fighters, escorts and bombers. **You are
@@ -579,8 +581,8 @@ then flak.
     danger, or if the same plane turns into it. It keeps shooting if its target is in its cone.
   - **Always:** evading beats turning back at the edges (which resumes after), and a fighter
     diving to blow out a fire, or your escort heading home, evades too.
-  - **Rookies slip, veterans don't:** a wave-1 pilot sees only **half** the look-ahead, a tenth
-    more each wave, and the full look-ahead from wave 6. So the odd collision still happens early
+  - **Rookies slip, veterans don't:** a level 1 pilot sees only **half** the look-ahead, a tenth
+    more each level, and the full look-ahead from level 6 (by the wave until #432). So the odd collision still happens early
     on, and two enemies colliding is still a kill for you.
   - **Tuning:** `ai.avoid_s`, `ai.avoid_u`, `ai.avoid_first_frac`, `ai.avoid_best_frac`,
     `ai.avoid_step_frac` and `ai.escape_pitch_deg` in tuning.txt. `ai.avoid_u = 0` switches
@@ -596,7 +598,7 @@ then flak.
   you, or two enemies running into each other, which counts for both (owner, 2026-11-29).
 - **Their rear gunners** (owner, C4, 2026-12-05): an enemy Bf 110C's or Ju 87D's rear gunner
   fires at you, or your escort, as a bomber's gunner does, in its plane's own arc (Your rear
-  gunner, above), aiming as well as **its own pilot**: sharper wave by wave, and cold on the
+  gunner, above), aiming as well as **its own pilot** (`skill.md`), and cold on the
   practice range when the enemy holds fire. Your escort's rear gunners fire only at the enemy.
 
 ### Bombers
@@ -637,7 +639,7 @@ fighters can catch them (owner, 2026-11-27).
   plane of the other side (you, or your escort) within **160 u** in their arcs, in **short bursts**
   (0.6 s on, 0.6 s off). They follow
   your enemy aim setting and sharpen with later waves. They hold fire rather than hit their own
-  side.
+  side, and save no shots up while they do (#451).
   - **They lead properly** (owner, 2026-12-05; every gunner, a fighter's rear gunner too, on both
     sides): their rounds carry their own plane's motion, as the pilot's rounds do, and they aim
     where the target will be when a round gets there, from its seen motion, climb or dive
@@ -680,8 +682,9 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   - Machine guns and cannon fire aimed streams at their real rate, every round a tracer.
   - Heavy guns fire timed shells to where you're heading. Bursts scatter **4 u** plus **0.15 u**
     per u of your height, and damage like a bomb's blast.
-- Guns fire only at players and hold fire rather than shoot through their own planes. A burst can
-  still catch an enemy that flies into it.
+- Guns fire only at players and hold fire rather than shoot through their own planes. Holding, they
+  save no shots up: when the way clears they fire at once if they were ready, then at their real
+  rate (#451). A burst can still catch an enemy that flies into it.
 - **Warning:** only what you see: flashes, tracers and black bursts.
 - **Destroying them:** strafe (rounds reaching the ground on the gun) or bomb. A machine gun has
   **20 HP**, a cannon **30**, a heavy **45**. Light guns are worth **50 points**, heavy ones

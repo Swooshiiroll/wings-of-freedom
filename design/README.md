@@ -12,6 +12,7 @@ Each doc has: purpose, rules and numbers, interactions, UI, edge cases, scope, a
 `base.md`: base visits, the runway and SOS in Escalation.
 `map_layout.md`: map layouts: what is where, designed or generated, drawn from an annotated map (#201).
 `sound.md`: sound and music, all synthesized by code, and how the owner listens (#209).
+`sound_blasts.md`: the sound of bombs, crashes, flak, dying engines and wounds (#409, #410).
 `bomb_effects.md`: the bomb model, its blast and its crater, in the game's pixel style (#220).
 `aircraft_roster.md`: the long tree of notable planes for the US, Germany and the UK, 1931 to 1945 (#242).
 `launcher.md`: the launcher: versions side by side in a game directory, release notes, updates, installers (#257).
@@ -20,4 +21,5 @@ Each doc has: purpose, rules and numbers, interactions, UI, edge cases, scope, a
 `controller.md`: controller support: pads in flight and every menu, pad prompts, the Controller page, a pad keyboard, rumble, the launcher (#307).
 `multiplayer.md`: multiplayer: Co-op Escalation, Versus free-for-all and Squadrons, up to 8 players, the host running the battle, multiplayer saves, chat (#336).
 `bots_and_rules.md`: AI teammates and the GAME RULES page, the lobby's and each save slot's (#361; Red-Settings removed, #389).
+`skill.md`: how well AI pilots shoot, fly and choose, on one ladder of ten levels (#432).
 `coop_saves.md`: co-op saves the host keeps, their rules fixed after the first battle, each player's data file in them, Banks Individual and Shared (#361, owner 2026-12-15).

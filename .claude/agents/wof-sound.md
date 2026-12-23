@@ -37,6 +37,20 @@ These arrived with #210 (S1). If `src/core/synth.*` isn't on your branch, stop a
   prop (design/sound_engines.md), and the resolver from a fit.
 - `src/core/engine_listen.*`: which planes' engines are heard and how (the bed, pan, falloff,
   Doppler), pure; `src/game/engine_sounds.*` carries it out on `game::Audio` each frame.
+- **The guns** (#408, design/sound_guns.md):
+  - `src/core/gun_spec.*` and `gun_model.*`: each real gun's spec file and the shot tables built
+    from it, integer-only; `shot_parts.*`, the parts they share with the hits.
+  - `src/core/gun_voice.*`: a firing plane's guns in the mixer; `gun_listen.*`: which are heard and
+    how, pure; `src/game/gun_sounds.*` carries it out.
+- **The hits** (#408, the same doc):
+  - `src/core/hit_model.*`: each calibre's hits on fabric, metal, an engine, armour and wood,
+    integer-only.
+  - `src/core/hit_sound.*`: what each plane's parts are made of, by its real construction (a test
+    fails on a plane without a row), and a hit's calibre, surface and armour.
+  - `src/core/hit_voice.*`: a struck plane's hits in the mixer; `hit_listen.*`: whose hit it is and
+    how it's heard, pure; `src/game/hit_sounds.*` carries it out.
+- `src/game/engine_sheet.*`, `gun_sheet.*`, `hit_sheet.*` and `sheet_files.*`: their parts of the
+  sound sheet.
 - `src/game/audio.*`: the SDL3 device stream, with the mixer in its callback, and the sound
   library.
   - **The music bus:** the bus `wof-music`'s player plays into.
@@ -53,13 +67,15 @@ These arrived with #210 (S1). If `src/core/synth.*` isn't on your branch, stop a
     `src/core/engine_sound.*` gives every plane and engine fit step its real engine, family,
     rated rpm and prop; its coverage test fails on a plane or step without a row. When
     `wof-plane` adds a plane or a ladder gains an engine step, the main session sends you for its
-    rows (and a recipe only for a new family).
+    rows (and a recipe only for a new family). A new plane's row in `src/core/hit_sound.cpp` comes
+    with them.
+  - **Guns:** `assets/sound/guns/<type>.txt`, one spec a real gun, from its real figures.
 - The numbers: `SoundParams` with its `sound.*` keys in `src/core/tuning.cpp` (falloff, height
   factor, Doppler strength, muffling depth, the voice caps). A changed default or key bumps
   `kTuningFormat`.
 - Their tests: `tests/test_synth.cpp`, `test_sound_recipe.cpp`, `test_sound_space.cpp`,
   `test_mixer.cpp`, `test_spsc_ring.cpp`, `test_sound_sheet.cpp`, `test_engine_sound.cpp`,
-  `test_engine_listen.cpp` and any you add.
+  `test_engine_listen.cpp`, `test_gun_*.cpp`, `test_hit_*.cpp` and any you add.
 - `design/sound_engines.md`: the engine research. Reference recordings stay outside the repo, in
   `../WingsOfFreedom-references/sound/`, free licences only (owner, 2026-12-19); never shipped,
   sampled or committed.

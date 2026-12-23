@@ -63,12 +63,18 @@ void hint(SDL_Renderer* r, int w, int h, const std::string& s) {
     centred(r, 0.0f, fw(w), fw(h) - 14.0f, tip(s), kDim);
 }
 
-// A line of typing in its box, with a caret.
-void field_box(SDL_Renderer* r, SDL_FRect box, const TextField& f, bool active, bool caret) {
+// A line of typing in its box, with a caret, or highlighted (`selected`, Ctrl+A, #456).
+void field_box(SDL_Renderer* r, SDL_FRect box, const TextField& f, bool active, bool caret,
+               bool selected) {
     fill(r, box, SDL_Color{255, 255, 255, 14});
     frame(r, box, active ? kTitle : kDim);
     const std::string shown = fit_text(field_shown(f), chars_in(box.w - 10.0f));
-    text(r, box.x + 4.0f, box.y + std::floor((box.h - kGlyph) * 0.5f), shown, kText);
+    const float y = box.y + std::floor((box.h - kGlyph) * 0.5f);
+    if (active && selected) {
+        text_selected(r, box.x + 4.0f, y, shown, box.y + 3.0f, box.y + box.h - 3.0f);
+        return;
+    }
+    text(r, box.x + 4.0f, y, shown, kText);
     if (active && caret) {
         fill(r, {box.x + 4.0f + width_of(shown), box.y + 3.0f, 1.0f, box.h - 6.0f}, kTitle);
     }
@@ -79,13 +85,19 @@ void field_box(SDL_Renderer* r, SDL_FRect box, const TextField& f, bool active, 
 // in a box a little wider than them, drawn as a field box is.
 constexpr std::size_t kHostBoxChars = 5;
 constexpr float kHostBoxW = 8.0f * kGlyph + 10.0f;
-void text_box(SDL_Renderer* r, SDL_FRect box, const TextField& f, bool active, bool caret) {
+void text_box(SDL_Renderer* r, SDL_FRect box, const TextField& f, bool active, bool caret,
+              bool selected) {
     fill(r, box, SDL_Color{255, 255, 255, 14});
     frame(r, box, active ? kTitle : kDim);
     std::string shown = field_shown(f);
     shown.resize(std::min(shown.size(), kHostBoxChars));
     const float x = box.x + std::floor((box.w - width_of(shown)) * 0.5f);
-    text(r, x, box.y + std::floor((box.h - kGlyph) * 0.5f), shown, kText);
+    const float y = box.y + std::floor((box.h - kGlyph) * 0.5f);
+    if (active && selected) {
+        text_selected(r, x, y, shown, box.y + 2.0f, box.y + box.h - 2.0f);
+        return;
+    }
+    text(r, x, y, shown, kText);
     if (active && caret) {
         fill(r, {x + width_of(shown), box.y + 2.0f, 1.0f, box.h - 4.0f}, kTitle);
     }
@@ -130,7 +142,7 @@ MpFront model_of(const MpSample& m) {
 void name_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
     backdrop(r, w, "MULTIPLAYER", "");
     centred(r, 0.0f, fw(w), 84.0f, "YOUR PILOT NAME", kText);
-    field_box(r, rect(mp_name_field(w)), m.name, true, caret);
+    field_box(r, rect(mp_name_field(w)), m.name, true, caret, m.selected);
     centred(r, 0.0f, fw(w), 124.0f, m.name_note, kDim);
     // OK is greyed, and never lit, until the name is one that can be used.
     button(r, rect(mp_name_button(w, 0)), "OK", m.name_button == 0 && field_ok(m.name),
@@ -184,7 +196,8 @@ void host_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
                     ? TextField{FieldKind::Password, m.settings.password}
                     : TextField{FieldKind::Address,
                                 m.settings.port > 0 ? std::to_string(m.settings.port) : ""};
-            text_box(r, {b.x + b.w - kHostBoxW - 2.0f, b.y, kHostBoxW, b.h}, t, lit, caret);
+            text_box(r, {b.x + b.w - kHostBoxW - 2.0f, b.y, kHostBoxW, b.h}, t, lit, caret,
+                     m.selected);
             continue;
         }
         const std::string value = steps ? "< " + rows[i].value + " >" : rows[i].value;
@@ -302,7 +315,9 @@ void join_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret, b
              fit_text(s.address, chars_in(fw(w) - 48.0f - width_of(name))), kDim);
     }
     text(r, x, 148.0f, "OR TYPE AN ADDRESS", kTitle);
-    field_box(r, rect(mp_join_address()), m.address, focus == JoinFocus::Address, caret);
+    // (Under the password's or a saved server's box, `keys` off, the highlight is that box's.)
+    field_box(r, rect(mp_join_address()), m.address, focus == JoinFocus::Address, caret,
+              keys && m.selected);
     // JOIN is lit with what it joins: the server lit, or the address being typed.
     const bool can_join = join_can_join(f);
     button(r, rect(mp_join_button(w, JoinFocus::Join)), "JOIN",
@@ -348,9 +363,10 @@ void server_dialog(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret)
     const MpBox name = mp_server_field(w, h, kServerName);
     const MpBox address = mp_server_field(w, h, kServerAddress);
     text(r, name.x, name.y - 10.0f, "NAME", kDim);
-    field_box(r, rect(name), m.server_name, m.server_row == kServerName, caret);
+    field_box(r, rect(name), m.server_name, m.server_row == kServerName, caret, m.selected);
     text(r, address.x, address.y - 10.0f, "ADDRESS (IP OR NAME, :PORT IF NOT 47815)", kDim);
-    field_box(r, rect(address), m.server_address, m.server_row == kServerAddress, caret);
+    field_box(r, rect(address), m.server_address, m.server_row == kServerAddress, caret,
+              m.selected);
     const bool ok = field_ok(m.server_name) && address_ok(m.server_address.text);
     button(r, rect(mp_dialog_button(w, h, MpPage::ServerEdit, 0)), "OK",
            ok && m.server_row == kServerOk, ok);
@@ -380,7 +396,7 @@ void password_dialog(SDL_Renderer* r, const MpSample& m, int w, int h, bool care
     join_screen(r, m, w, h, false, false); // (its keys are the box's)
     const SDL_FRect b = dialog(r, w, h, 260.0f, 90.0f);
     centred(r, b.x, b.w, b.y + 8.0f, "ENTER PASSWORD", kTitle);
-    field_box(r, rect(mp_password_field(w, h)), m.password, true, caret);
+    field_box(r, rect(mp_password_field(w, h)), m.password, true, caret, m.selected);
     button(r, rect(mp_dialog_button(w, h, MpPage::Password, 0)), "JOIN", m.dialog_button == 0,
            true);
     button(r, rect(mp_dialog_button(w, h, MpPage::Password, 1)), "BACK", m.dialog_button == 1,
@@ -733,7 +749,7 @@ void ip_add_dialog(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret)
     ip_list_screen(r, m, w, h);
     const SDL_FRect b = dialog(r, w, h, 260.0f, 90.0f);
     centred(r, b.x, b.w, b.y + 8.0f, m.settings.whitelist ? "LET AN IP IN" : "BAN AN IP", kTitle);
-    field_box(r, rect(mp_ip_add_field(w, h)), m.ip_typed, true, caret);
+    field_box(r, rect(mp_ip_add_field(w, h)), m.ip_typed, true, caret, m.selected);
     const bool ok = ip_ok(m.ip_typed.text); // greyed, never lit, until it's an IP
     button(r, rect(mp_dialog_button(w, h, MpPage::IpAdd, 0)), "OK", ok && m.ip_add_button == 0, ok);
     button(r, rect(mp_dialog_button(w, h, MpPage::IpAdd, 1)), "BACK", m.ip_add_button == 1, true);

@@ -237,6 +237,22 @@ TEST_CASE("A crash site is for a plane lost on the ground, not in the air or on 
     CHECK(!hit_the_ground(before, falling));
 }
 
+TEST_CASE("The sounds fade under the death screen after a crash or leaving the battle area") {
+    Body b = flying(-30.0f, 140.0f);
+    CHECK(!sounds_fade_out(b)); // still flying
+    b.outcome = Outcome::LeftArea;
+    CHECK(sounds_fade_out(b)); // wherever it was
+    b.outcome = Outcome::ReturnedHome;
+    CHECK(!sounds_fade_out(b)); // the base's panel holds them at once
+    for (const Outcome lost : {Outcome::Crashed, Outcome::ShotDown, Outcome::PilotKilled}) {
+        b.outcome = lost;
+        b.z = 80.0f;
+        CHECK(!sounds_fade_out(b)); // not down yet
+        b.z = 0.0f;
+        CHECK(sounds_fade_out(b));
+    }
+}
+
 TEST_CASE("The crash angle is the motion's, in the flight code's units (height share out)") {
     const FlightParams p;
     REQUIRE(p.height_share < 1.0f); // only a share of a dive becomes height
