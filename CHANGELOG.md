@@ -5,6 +5,23 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Bot skill rework: one skill ladder** (#432, design/skill.md; owner, 2026-12-22). The bots' four
+  skills played almost the same, an Ace no better than a Veteran, and none ever wasted a shot. Now
+  every number that changes with skill sits on a ladder of ten levels (`core/skill`, `SkillParams`,
+  `Skill`), a mark at levels 1, 4, 7 and 10 and a straight line between; Rookie, Seasoned, Veteran and
+  Ace are those four. A low level misreads its shot and fires when it only thinks it's lined up, turns
+  wide, eases off too late, takes the nearest enemy, tires of a chase, and is late to see its player
+  under attack. A high level turns with its target instead of after it, which ends the circling
+  stalemates, and a Veteran or an Ace that still circles without a shot slows to cut inside, then wins
+  its speed back.
+  - **Measured** (seven alone for 6 minutes, 32 runs): Hunters 19.0, 37.3, 47.4 and 57.0 kills
+    (46, 54, 56 and 53 before); 19.5% to 74% of their rounds hit; a P-40E against a Bf 109F-4 is
+    finished in 2 minutes 99% and 100% of the time by a Veteran and an Ace.
+  - The bot panel's skill hints say what each is like. `kTuningFormat` 63: `skill.*` and
+    `bots.*_level` replace `bots.*_wave`, `ace_aim_deg`, `ace_reaction_s` and the bots' per-skill
+    `*_maneuver_deg`, `*_speed_margin`, `*_regain_pitch_deg` and `*_notice_s`. No protocol change: the
+    host flies every bot. Enemy pilots are as they were; their turn on the ladder comes next.
+
 - **Japan, a fourth nation** (design/japan.md): twelve fighters, the A2N3 (1933) to the N1K2-J (1945), each
   with its model, markings, researched figures, upgrades and armour by zone (design/ladders). It has its
   hangar tab, its progress in the saves (`jp`), five new engine sound families (Kotobuki, Sakae, Sakae

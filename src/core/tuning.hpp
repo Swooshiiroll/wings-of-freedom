@@ -174,7 +174,10 @@ struct Tuning {
 // 62 (#429, v0.1.1-3; 54 on release/0.1.1): the machine guns hit harder, the owner's balance tune:
 // calibre.rifle.damage 3.5 (was 1) and calibre.heavy.damage 6 (was 2.5); GUNS fits stay priced
 // and ordered at the old damage (price.priced_rifle_damage, priced_heavy_damage).
-inline constexpr int kTuningFormat = 62;
+// 63 (#432): the skill ladder: every bot's shooting, flying and choosing by its level, 1 to 10
+// (skill.*), in place of the bots' own per-skill numbers (bots.*_wave, ace_*, *_maneuver_deg,
+// *_speed_margin, *_regain_pitch_deg and *_notice_s); each bot skill's level (bots.*_level).
+inline constexpr int kTuningFormat = 63;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

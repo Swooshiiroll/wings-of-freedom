@@ -69,6 +69,7 @@ add_executable(wof_tests
   test_text.cpp
   test_releases.cpp
   test_self_update.cpp
+  test_skill.cpp
   test_slot_list.cpp
   test_slots.cpp
   test_sound_recipe.cpp

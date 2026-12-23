@@ -8,6 +8,7 @@
 #include "core/gunners.hpp"
 #include "core/input.hpp"
 #include "core/rng.hpp"
+#include "core/skill.hpp"
 
 namespace wof {
 
@@ -107,12 +108,7 @@ struct AiParams {
     friend constexpr bool operator==(const AiParams&, const AiParams&) = default;
 };
 
-// How good a pilot is (the defaults are wave 1's).
-struct Skill {
-    float aim_error_deg = 8.0f; // the most its aim is off, each way
-    float reaction_s = 0.5f;    // between looks at its target
-    float avoid_frac = 0.5f;    // the share of the look-ahead (ai.avoid_s) it sees a collision in
-};
+// How good an enemy pilot of this wave is (Skill, core/skill.hpp).
 [[nodiscard]] Skill skill_of(const AiParams& p, int wave) noexcept;
 // How well a player's rear gunner aims, whatever the wave or settings: halfway between the
 // enemy's first and best aim, and the same for reaction (design/flight.md, Your rear gunner).
@@ -164,6 +160,10 @@ struct Pilot {
     float seen_vy = 0.0f;
     float seen_vz = 0.0f;
     float seen_age_s = 0.0f;
+    // (A bot's: how fast it was turning, by its heading at the look before.)
+    float seen_turn_deg_s = 0.0f;
+    float seen_heading_deg = 0.0f;
+    int seen_body = -1;
     float aim_off_deg = 0.0f; // its current error, across and up or down
     float aim_off_pitch_deg = 0.0f;
     float side = 1.0f;      // which way it breaks
@@ -181,12 +181,10 @@ struct Pilot {
     // the Hangar. It's in World::pilots, `friendly`, flown as the escort is (its orders
     // fly_bots's); `leaving` once that player takes off (neutral: home, and no enemy's target).
     int bot_seat = -1;
-    // A bot's fight (#375, core/bot_fight.hpp), the host's alone and never sent: its skill's
-    // level, which sets how it flies; the enemy on its tail, how long it's been there, and whether
-    // it has noticed it (and acted); what's left of its break, and the enemy it breaks from; and,
-    // on a wing, the enemy seen attacking the player it guards (`wing_ward`), that player's
-    // attacker till it's down or gone.
-    BotSkill bot_level = BotSkill::Seasoned;
+    // A bot's fight (#375, core/bot_fight.hpp), the host's alone and never sent: the enemy on its
+    // tail, how long it's been there, and whether it has noticed it (and acted); what's left of
+    // its break, and the enemy it breaks from; and, on a wing, the enemy seen attacking the player
+    // it guards (`wing_ward`), that player's attacker till it's down or gone.
     int attacker = -1;
     float attacker_s = 0.0f;
     bool noticed = false;
@@ -194,7 +192,14 @@ struct Pilot {
     int break_from = -1;
     int wing_threat = -1;
     int wing_ward = -1;
-    int escort_by = -1; // an escort plane that has damaged or rammed it
+    // By its skill (#432): whether it reads its shot right this look (Skill::judge); how long it
+    // has been after its target without firing; and how long an enemy has been attacking the player
+    // it guards.
+    bool reads_shot = true;
+    float dry_s = 0.0f;
+    float help_wait_s = 0.0f;
+    float stale_s = 0.0f; // circling it, near, without a shot
+    int escort_by = -1;   // an escort plane that has damaged or rammed it
     // Multiplayer (core/seats.hpp): the player an escort covers, and how much damage each player
     // has done to this plane (its kill goes to whoever did the most).
     int ward = 0;
