@@ -477,25 +477,33 @@ TEST_CASE("A bot in the air keeps nobody's multiplier going, nor the game") {
 TEST_CASE("A bot's teamkill is counted, but no points move to or from a bot") {
     for (const Penalty p : {Penalty::OneOne, Penalty::PlusMinus, Penalty::None}) {
         CAPTURE(static_cast<int>(p));
-        // The bot downs you: counted; you lose or keep yours as a victim does; it's docked nothing.
+        // The bot downs you: counted; you lose or keep yours as a victim does (lost under 1:1;
+        // kept under +1:-1, and under None your multiplier too, #423); it's docked nothing.
         Rules r;
         World w = game(r, 3);
         w.seats[1].bot = true;
         w.match.rules.penalty = p;
+        w.match.rules.multiplier = MultiplierRule::Persistent;
         w.seats[0].score.points = 400;
-        w.seats[0].hurt_by = {{1, 40.0f}};
+        w.seats[0].score.chain = 3;
+        w.seats[2].score.chain = 2;
+        w.seats[0].last_hit = 1; // the bot's hit sent it down
+        w.bodies[0].damage.going_down = true;
         w.bodies[0].outcome = Outcome::ShotDown;
         std::vector<InputCommand> cmds(3);
         step(w, cmds, r);
         CHECK(w.seats[1].teamkills == 1);
         CHECK(w.seats[1].score.points == 0);
-        CHECK(w.seats[0].score.points == (p == Penalty::PlusMinus ? 400 : 0));
+        CHECK(w.seats[0].score.points == (p == Penalty::OneOne ? 0 : 400));
+        CHECK(w.seats[0].score.chain == (p == Penalty::None ? 3 : 0));
+        CHECK(w.seats[2].score.chain == (p == Penalty::None ? 2 : 0)); // Persistent's reset
         // You down the bot: counted, and nothing taken from you.
         World v = game(r, 3);
         v.seats[1].bot = true;
         v.match.rules.penalty = p;
         v.seats[0].score.points = 300;
-        v.seats[1].hurt_by = {{0, 40.0f}};
+        v.seats[1].last_hit = 0;
+        v.bodies[1].damage.going_down = true;
         v.bodies[1].outcome = Outcome::ShotDown;
         step(v, cmds, r);
         CHECK(v.seats[0].teamkills == 1);

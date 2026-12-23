@@ -527,7 +527,8 @@ std::string rule_hint(const RulesContext& ctx, RuleId id, const GameRules& r) {
             return "+1:-1: the victim keeps their points, and takes up to the points they would "
                    "have lost from the guilty party.";
         case Penalty::None:
-            return "None: no points lost.";
+            return "None: the victim keeps their points and multiplier, and the guilty party "
+                   "loses none.";
         }
         return "";
     case RuleId::EnemyAim:
