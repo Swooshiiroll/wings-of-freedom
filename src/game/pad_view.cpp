@@ -172,7 +172,7 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
                              : !page.row_hint.empty() ? page.row_hint
                              : ui::tips()             ? keys
                                                       : std::string();
-    // Below the last of the rows (19 since the aiming buttons went, #433), inside the panel.
+    // Below the last of the rows (20 with Combined fire's, #444), inside the panel.
     prompt_centred(r, w * 0.5f, oy + 257.0f, hint, family, ui::kDim);
 }
 

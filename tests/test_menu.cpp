@@ -300,6 +300,14 @@ TEST_CASE("Controls: a slot waiting for a key takes a mouse button, and Reset re
     m.row = kControlsReset;
     press(m, s, MenuInput::Select);
     CHECK(s.keys == default_keys());
+    // A double-click on a slot starts its wait and doesn't bind LMB (owner): its second click comes
+    // within a third of a second. Other buttons, a later click and a wait a key started all count.
+    constexpr std::uint64_t kAt = 5'000'000'000;
+    CHECK(double_click(mouse_code(1), kAt, kAt + 100'000'000));
+    CHECK(double_click(mouse_code(1), kAt, kAt + 332'000'000));
+    CHECK_FALSE(double_click(mouse_code(1), kAt, kAt + 334'000'000));
+    CHECK_FALSE(double_click(mouse_code(3), kAt, kAt + 100'000'000));
+    CHECK_FALSE(double_click(mouse_code(1), 0, 100'000'000));
     // Not a pad's binding: the Controller tab waits for a pad button.
     m.page = MenuPage::Controller;
     m.row = kPadFirstAction;

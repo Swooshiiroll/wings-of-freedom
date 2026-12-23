@@ -539,7 +539,7 @@ constexpr float kEndPad = 6.0f;
     if (page == MenuPage::Training) {
         l.row_h = 12.0f; // up to eighteen rows
     } else if (page == MenuPage::Controls) {
-        l.row_h = 9.0f; // twenty-two
+        l.row_h = 9.0f; // twenty-one
     }
     l.x = static_cast<float>((view_w - static_cast<int>(l.w)) / 2);
     const float rows_h = static_cast<float>(rows) * l.row_h;
