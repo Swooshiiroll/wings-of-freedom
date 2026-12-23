@@ -1406,6 +1406,25 @@ enum class EditKey : std::uint8_t { None, SelectAll, Copy, Cut, Paste };
     }
 }
 
+// The keys that would move a cursor: in a text box they only drop its highlight. (Not every key:
+// a letter's press comes before the text it types, which replaces the highlighted text.)
+[[nodiscard]] bool cursor_key(SDL_Scancode key) noexcept {
+    switch (key) {
+    case SDL_SCANCODE_UP:
+    case SDL_SCANCODE_DOWN:
+    case SDL_SCANCODE_LEFT:
+    case SDL_SCANCODE_RIGHT:
+    case SDL_SCANCODE_HOME:
+    case SDL_SCANCODE_END:
+    case SDL_SCANCODE_PAGEUP:
+    case SDL_SCANCODE_PAGEDOWN:
+    case SDL_SCANCODE_TAB:
+        return true;
+    default:
+        return false;
+    }
+}
+
 // The clipboard's text ("" when it has none), and putting some there: whether it went.
 [[nodiscard]] std::string clipboard_text() {
     char* const held = SDL_GetClipboardText();
@@ -5517,7 +5536,8 @@ int main(int argc, char** argv) {
             }
         };
         // The Multiplayer screens' keys, typing and mouse (core/mp_front.hpp). While a line is
-        // typed into, letters are text: only the arrows, Enter, Esc, Tab and Backspace are keys.
+        // typed into, letters are text: only the arrows, Enter, Esc, Tab, Backspace, Delete on a
+        // highlighted line, and Ctrl with A, C, X and V (#456) are keys.
         const auto mp_event = [&](const SDL_Event& e) {
             const LobbyView v = lobby_view();
             mp.rules_area = rules_area(settings.nav_tips); // the GAME RULES page's list (#361)
@@ -5559,6 +5579,9 @@ int main(int argc, char** argv) {
                         mp_act(mp_backspace(mp));
                     }
                     return;
+                }
+                if (mp_typing(mp) && cursor_key(key)) {
+                    mp_deselect(mp);
                 }
                 std::optional<MenuInput> in;
                 if (key == SDL_SCANCODE_F11) {
@@ -5701,7 +5724,8 @@ int main(int argc, char** argv) {
             }
         };
         // The slot list's keys and mouse (core/slot_list.hpp). Names are typed as text; while one
-        // is, only Enter, Esc and Backspace are keys.
+        // is, only Enter, Esc, Backspace, Delete on a highlighted name, and Ctrl with A, C, X and V
+        // (#456) are keys.
         const auto slots_event = [&](const SDL_Event& e) {
             const int w = screen.fit.w;
             const int h = screen.fit.h;
@@ -5754,6 +5778,8 @@ int main(int argc, char** argv) {
                     if (key == SDL_SCANCODE_BACKSPACE || // held, it repeats
                         (key == SDL_SCANCODE_DELETE && slot_list.selected)) {
                         slot_backspace(slot_list);
+                    } else if (cursor_key(key)) {
+                        slot_list.selected = false;
                     } else if (edit == EditKey::SelectAll) { // copy and paste (#456)
                         slot_select_all(slot_list);
                     } else if (edit == EditKey::Paste) {

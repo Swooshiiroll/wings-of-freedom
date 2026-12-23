@@ -315,8 +315,9 @@ void join_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret, b
              fit_text(s.address, chars_in(fw(w) - 48.0f - width_of(name))), kDim);
     }
     text(r, x, 148.0f, "OR TYPE AN ADDRESS", kTitle);
+    // (Under the password's or a saved server's box, `keys` off, the highlight is that box's.)
     field_box(r, rect(mp_join_address()), m.address, focus == JoinFocus::Address, caret,
-              m.selected);
+              keys && m.selected);
     // JOIN is lit with what it joins: the server lit, or the address being typed.
     const bool can_join = join_can_join(f);
     button(r, rect(mp_join_button(w, JoinFocus::Join)), "JOIN",
