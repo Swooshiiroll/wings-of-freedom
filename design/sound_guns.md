@@ -606,13 +606,16 @@ Brownings against your engine at full throttle, its level reckoned as in design/
   a smooth step (the impact over 600 µs × s, by the round's energy) before it's levelled, and
   nothing in a hit stops short: a sound cut for another fades over 3 ms.
 - **No ticks:** no hit steps more than 90% of its own peak from one sample to the next, and its
-  energy over 6 kHz is at least 12 dB under the whole (10 dB for a bullet's snap through fabric). A
-  peak held down is turned down around it, for 1 ms either side, never bent.
+  energy over 6 kHz is at least 12 dB under the whole. From 30 ms on, no step is over 35% of the
+  peak, so no late tick stands alone. A peak held down is turned down around it, for 1 ms either
+  side, never bent. (With `sound.gun_level_spread` at 0.75 or more, over its 0.5, the biggest hits
+  pass full scale and are cut flat there, as the guns' tables are.)
 - **Body, not plinks** (as decided 26 for the guns): a hit on skin has the low thud of the panel
   under its ring, and the ring is quieter than the impact.
 - **Five different hits of each kind** (three until decided 47): a plain one, one lighter and
-  shorter, three duller, two of those heavier, each with its own modes and noise. Struck by hand, two
-  hits in the recordings differ 1.2 to 2.3 times in brightness; these, about 1.2 to 1.4.
+  shorter, three duller, two of those heavier, each with its own modes; shells have three bursts
+  between the five. Struck by hand, two hits in the recordings differ 1.2 to 2.3 times in brightness;
+  these, mostly 1.2 to 1.9.
 - **A shell's fragments** come within 10-30 ms (a mine shell's spread out several times longer),
   thinned at random and mostly buried in its burst.
 
@@ -646,7 +649,7 @@ Hits use the game's calibre (the projectile), not the gun type.
   - Each part has one surface, its main covering by area.
   - Gunner positions take the fuselage's surface unless the table gives them their own (the
     Heyford).
-  - A hit on the pilot takes the fuselage's surface too (and pings where the pilot has armour).
+  - A hit on the pilot takes the fuselage's surface too (and the armour's tack where the pilot has some).
   - Engines are always metal, played with the engine's heavier tone.
 - **Mixed parts** (decided 13): one surface each, but for the F4U's wings, where every third hit on a
   wing is fabric; and the Heyford's fuselage hits are fabric, its longer, after part (*nc*).
@@ -726,13 +729,13 @@ Hits use the game's calibre (the projectile), not the gun type.
 
 ### Armour (decided 4 and 5)
 
-- **A hit pings when the game's armour covers the part it struck:** `armour_share(part, the
+- **A hit strikes armour (its tack, decided 47) when the game's armour covers the part it struck:** `armour_share(part, the
   target's DamageParams)` below 1, in any zone (engine, wings, tail, fuselage, and the pilot, the
   gunners included).
-  - The ping plays over a softer hit (6 dB down, start) on the part's own surface: the plate behind
+  - The tack plays over a softer hit (6 dB down, start) on the part's own surface: the plate behind
     the skin.
   - The damage in that case is halved, so the sound matches what the game did.
-- **Field plates on early planes ping too.** Decided 14.
+- **Field plates on early planes count too.** Decided 14.
 
 ### Levels (decided 2 and 6)
 
@@ -1303,8 +1306,8 @@ what to listen for.
   (decided 47; the MK 108 on armour left out, as its own boom leads); no hit passes the No ticks
   limits; a hit stream costs under 0.2% of a core.
 
-  **Hear:** hits on you by part (a Hurricane's fuselage rips; its engine clangs; its armour
-  pings), your hits on others, others' far off.
+  **Hear:** hits on you by part (a Hurricane's fuselage rips; its engine clanks; its armour
+  tacks), your hits on others, others' far off.
 
   **As built:**
   - **How loud a hit is:** a rifle round's hit is 3 dB under a .303's own shot. Level with it, the
@@ -1459,7 +1462,7 @@ They stay below for their reasoning.
 | 1 | Whose guns are heard? | Yours, other fighters' (enemies and teammates, by distance with Doppler), and bomber gunners'. | Gun voices for your plane and the nearest 8 firing planes, gunners included (F1). Others by `Ear::outside` with Doppler on the voice and its barrel clocks. Two-seaters' gunners: Q6. |
 | 2 | Which hits are heard? | Hits on your plane, your hits on others, and others hitting others. | Hit streams: yours (kept), each target you hit, and the nearest 6 others' (Levels). |
 | 3 | Several guns of one type (eight Brownings)? | Out of step, a thick roar; each gun its own rhythm, slightly apart. | One voice per plane, a barrel per real gun: barrel 0 at the game's rate, the rest detuned up to ±2% (summing to zero), started up to 25 ms apart, jittered 1%. Exact counts by budget. |
-| 4 | How do hits differ? | By calibre and surface: fabric rips and snaps, metal clangs and bangs, armour plate rings with a ping. | The hit model: 9 calibres × surfaces × 3 variants; HE bursts; solid shot's crash. |
+| 4 | How do hits differ? | By calibre and surface: fabric rips and snaps, metal clangs and bangs, armour plate rings with a ping. | The hit model: 9 calibres × surfaces × 5 variants (3 until decided 47); HE bursts; solid shot's crash. |
 
 ### Round 2 (2026-12-20)
 
@@ -1560,7 +1563,10 @@ step 0.
   20 mm's, Madsen's and 6-pounder's), and the Vickers S's long recoil.
 - **The projectiles' lengths** used in the crack. The HE charges of the 20 mm (game average),
   23 mm, MK 101 and 37 mm.
-- **The panels' damping** (loss factor 0.02-0.05, general figures) and size; the wood surface's
+- **The panels' damping.** Real skin's loss factor is about 0.02-0.05 (general figures), so its high
+  modes die first. The hits' modes all last about as long as each other (metal's about 26 ms to 1/e),
+  as in the version the owner picked: by the real figures a rifle hit would last half as long and
+  ring on fewer notes. Their sizes;  the wood surface's
   resonances. No clean close recording of a bullet through aircraft skin or doped fabric was found.
 - **Every *nc* cell in the construction table.** In particular:
   - the Ar 65E, B-6A and Do 23G (no source read);
