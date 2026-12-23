@@ -20,6 +20,7 @@ changes the game adds a line under Unreleased.
 - You hear everyone else's guns too: fighters, their rear gunners and teammates, quieter and duller with distance, their pitch dropping as they fly past. In a crowded fight, an engine or gun that gets cut off comes back as soon as there's room.
 - Hits have sound: rounds striking your plane, yours striking others, and others' further off. Each part of all 55 planes sounds like what it was really made of: rounds snap and rip through fabric, crack against metal, clank on an engine, knock and splinter on the Mosquito's wood, and strike armour with a hard tack. Bigger guns hit louder, and explosive shells burst.
 - Bombs have sound: a rush of air as they fall, then a blast built from each bomb's real charge, from a 20 lb bomb's sharp bang to the biggest bomb's long, rolling boom. Far ones are quieter and duller, and in Simulation the sound reaches you after the flash.
+- Crashes have sound: a steep dive ends in one huge slam, a belly landing scrapes and tears along the ground, and metal, fabric and wood each break in their own way, bigger planes heavier and longer. Planes that collide crunch in the air, and your own crash rings out over the death screen.
 - In a multiplayer game you've joined, your engine's sound and rev counter no longer stop for a moment when the connection lags.
 
 ## [0.1.1-3] - 2026-12-22

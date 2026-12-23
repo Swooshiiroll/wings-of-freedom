@@ -33,19 +33,13 @@
 #include "game/asset_path.hpp"
 #include "game/audio.hpp"
 #include "game/sheet_files.hpp"
+#include "game/sheet_flight.hpp"
 
 namespace wof::game {
 namespace {
 
-using Samples = std::vector<std::int16_t>;
-
-constexpr int kRate = kSampleRate;
-constexpr int kTick = kGunTickSamples;
-constexpr int kSecond = kTicksPerSecond;
-constexpr float kFeetPerU = BombFlight::kFeetPerU;
 constexpr float kNearU = 1000.0f / kFeetPerU;
 constexpr float kFarU = 5000.0f / kFeetPerU;
-constexpr float kCruise = BombFlight::kCruise;
 constexpr int kTimings = 3; // each cost timed this often, the fastest kept
 // The guards: a blast may step this much between two samples, as a share of its peak, and this much
 // from 0.2 s on; and over 6 kHz it's this far under the whole (the hits' limits, #408 decided 47).
@@ -56,211 +50,6 @@ constexpr double kMostTopDb = -12.0;
 constexpr double kMaxHeldDb = 8.0;  // a line over those round it, through the tail
 constexpr double kMaxStartDb = 1.5; // a 500 lb bomb 1,000 ft below against your guns
 constexpr double kMaxPercent = 1.0; // of a core, everything new here at its busiest
-
-std::string mode_word(HearMode m) {
-    return m == HearMode::Simulation ? "SIMULATION" : "ARCADE";
-}
-std::string suffix(HearMode m) {
-    return m == HearMode::Simulation ? "-sim" : "";
-}
-constexpr std::array<HearMode, 2> kModes{HearMode::Arcade, HearMode::Simulation};
-
-std::size_t samples_at(double seconds) noexcept {
-    return static_cast<std::size_t>(seconds * kRate);
-}
-
-// What every render plays from: the blasts, the rush, a Hurricane I's Brownings and its engine.
-struct Kit {
-    BlastTables blasts;
-    Samples rush; // empty: its recipe is missing, bad or a loop
-    GunTableSet guns;
-    std::optional<EngineSpec> engine;
-    Rules rules;
-};
-
-Kit make_kit(const std::string& base, const SoundParams& p) {
-    Kit kit;
-    const GunSoundParams gun = gun_params_of(p);
-    kit.blasts = build_blast_tables(gun.level_spread);
-    if (const auto text = read_text(asset_file(base, "sound", "bomb-rush.txt"))) {
-        const RecipeParse parse = parse_recipe(*text);
-        if (parse.ok() && !parse.recipe.loop) {
-            kit.rush = render(parse.recipe);
-        }
-    }
-    const std::array<GunSpecEntry, kGunTypes> specs = read_gun_specs(base, false);
-    std::array<const GunSoundSpec*, kGunTypes> good{};
-    for (std::size_t t = 0; t < specs.size(); ++t) {
-        good[t] = specs[t].ok() ? &specs[t].parse.spec : nullptr;
-    }
-    kit.guns = build_gun_table_set(good, gun_table_keys(), gun);
-    const EngineSpecSource source = [&base](std::string_view family) {
-        return read_text(asset_file(base, "sound/engines", std::string(family) + ".txt"));
-    };
-    const EngineSound e = engine_sound(PlaneId::Hurricane1, Outfit{});
-    if (const auto text = source(family_id(e.family))) {
-        const EngineSpecParse parse = parse_engine_spec(*text, source);
-        if (parse.ok()) {
-            kit.engine = parse.spec;
-        }
-    }
-    return kit;
-}
-
-// How a flight's mix is kept: each voice hard left, or placed as in flight (its left side); and
-// through the final limiter, as the device plays it, or cut flat at full scale without it.
-struct Take {
-    bool placed = false;
-    bool limited = false;
-};
-
-// A flight as main.cpp has it: each tick BlastListen takes its blasts and plans the voices, played
-// here on the game's mixer.
-class Flight {
-  public:
-    Flight(const Kit& kit, const SoundParams& p, HearMode mode, float height_u, float speed,
-           Take take = {})
-        : kit_(kit), p_(p), mode_(mode), take_(take), mixer_(48, 8), flight_(height_u, speed) {}
-
-    [[nodiscard]] BombFlight& bombs() noexcept { return flight_; }
-
-    // Your engine at full throttle.
-    void engine() {
-        if (!kit_.engine) {
-            return;
-        }
-        const EngineSound e = engine_sound(PlaneId::Hurricane1, Outfit{});
-        const EngineRow row = engine_row(e);
-        VoiceParams v;
-        v.gain = own_engine_gain(mode_, p_);
-        v.muffle_hz = own_engine_muffle(mode_, cockpit_of(PlaneId::Hurricane1), p_).hz;
-        v.model[0] = {e.rpm * kUnity, kUnity, 0, 150, true, highcut_q16(p_.engine_highcut)};
-        const char* id = family_id(e.family);
-        (void)mixer_.play_engine(build_engine(*kit_.engine, row), row, 1,
-                                 {engine_seed(id, 0, 0), engine_seed(id, 1, 0)}, placed(v));
-    }
-
-    // Your eight Brownings, firing on each tick that says so.
-    void guns() {
-        fit_ = gun_fit_of(plane_type(PlaneId::Hurricane1));
-        std::array<GunSlotPlay, kMaxGunSlots> slots = own_slots(fit_, mode_, p_);
-        std::array<std::uint32_t, kMaxGunSlots> seeds{};
-        for (int s = 0; s < fit_.count; ++s) {
-            const auto i = static_cast<std::size_t>(s);
-            const int at = find_gun_table(kit_.guns.keys, fit_.slot[i].type, fit_.slot[i].rpm);
-            slots[i].tables = at >= 0 ? &kit_.guns.tables[static_cast<std::size_t>(at)] : nullptr;
-            seeds[i] = gun_seed(0, s);
-        }
-        guns_ = mixer_.play_guns(slots, fit_.count, seeds, gun_params_of(p_),
-                                 placed(own_guns_heard(mode_, Cockpit::Closed, p_)));
-    }
-
-    void tick(bool fire = false) {
-        flight_.tick(kit_.rules);
-        const float radius = kit_.rules.weapon.blast_radius_u;
-        listen_.collect(flight_.world(), flight_.clocks(), radius);
-        actions_.clear();
-        listen_.plan(flight_.world().bodies, flight_.world().bombs, flight_.listener(mode_), p_,
-                     {kit_.rules.flight.gravity, kit_.rules.scale.u_per_mph, radius}, true, 40,
-                     false, actions_);
-        for (const BlastAction& a : actions_) {
-            run(a);
-        }
-        held_ = fire ? held_ + 1 : 0;
-        if (fire) {
-            std::array<int, kMaxGunSlots> rounds{};
-            for (int s = 0; s < fit_.count; ++s) {
-                const GunFitSlot& g = fit_.slot[static_cast<std::size_t>(s)];
-                rounds[static_cast<std::size_t>(s)] =
-                    static_cast<int>(rounds_by_tick(g.rpm * g.guns, held_ - 1) -
-                                     rounds_by_tick(g.rpm * g.guns, held_ - 2));
-            }
-            mixer_.fire(guns_, rounds);
-        }
-        std::array<std::int16_t, 2 * kTick> stereo{};
-        if (take_.limited) {
-            mixer_.play_out(stereo.data(), kTick);
-        } else {
-            mixer_.mix(stereo.data(), kTick);
-        }
-        for (std::size_t i = 0; i < stereo.size(); i += 2) {
-            out_.push_back(stereo[i]);
-        }
-        for (const std::int16_t v : stereo) {
-            most_ = std::max(most_, std::abs(static_cast<int>(v)));
-            cut_ += v == 32767 || v == -32768 ? 1 : 0;
-        }
-    }
-    void run_for(double seconds) {
-        for (int t = 0; t < static_cast<int>(std::lround(seconds * kSecond)); ++t) {
-            tick();
-        }
-    }
-    // Each blast from here on in this variant, not the one the game would pick.
-    void in_variant(int variant) noexcept { variant_ = variant; }
-    // On until every bomb has burst and died away.
-    void run_out() {
-        while (!quiet()) {
-            tick();
-        }
-    }
-
-    [[nodiscard]] bool quiet() const noexcept {
-        return listen_.waiting() == 0 && listen_.blasts_playing() == 0 &&
-               flight_.world().bombs.empty();
-    }
-    [[nodiscard]] const FinalLimiter& limiter() const noexcept { return mixer_.limiter(); }
-    [[nodiscard]] int most() const noexcept { return most_; } // the highest sample, both sides
-    [[nodiscard]] std::int64_t cut() const noexcept { return cut_; } // samples at full scale
-    [[nodiscard]] Samples take() { return std::move(out_); }
-
-  private:
-    [[nodiscard]] VoiceParams placed(VoiceParams v) const noexcept {
-        v.pan = take_.placed ? v.pan : -1.0f;
-        return v;
-    }
-    void run(const BlastAction& a) {
-        VoiceId& id = voices_[static_cast<std::size_t>(a.slot)];
-        PlayOptions how;
-        how.from = a.from;
-        how.kind = SoundKind::Explosions;
-        switch (a.kind) {
-        case BlastAction::Kind::Blast:
-            if (const BlastTables::Sound* s =
-                    kit_.blasts.find(a.size, variant_ >= 0 ? variant_ : a.variant)) {
-                id = mixer_.play(kit_.blasts.at(*s), s->length, placed(a.params), how);
-            }
-            break;
-        case BlastAction::Kind::Rush:
-            id = mixer_.play(kit_.rush.data(), static_cast<int>(kit_.rush.size()), placed(a.params),
-                             how);
-            break;
-        case BlastAction::Kind::Set:
-            mixer_.set(id, placed(a.params));
-            break;
-        case BlastAction::Kind::Stop:
-            mixer_.stop(id);
-            break;
-        }
-    }
-
-    const Kit& kit_;
-    const SoundParams& p_;
-    HearMode mode_;
-    Take take_;
-    Mixer mixer_;
-    BombFlight flight_;
-    BlastListen listen_;
-    std::vector<BlastAction> actions_;
-    std::array<VoiceId, kBlastSlots> voices_{};
-    GunFit fit_;
-    VoiceId guns_;
-    int held_ = 0;
-    int variant_ = -1;
-    Samples out_;
-    int most_ = 0;
-    std::int64_t cut_ = 0;
-};
 
 // ---- One size ----
 
@@ -289,16 +78,6 @@ Samples render_size(const Kit& kit, const SoundParams& p, float weight_lb, float
         } while (!f.quiet());
     }
     return f.take();
-}
-
-// The loudest 125 ms of samples [from, to), dBFS: how loud a blast seems (a sound meter's "fast").
-double loudest_125(const Samples& s, std::size_t from, std::size_t to) {
-    const std::size_t window = samples_at(0.125);
-    double most = kSilentDb;
-    for (std::size_t i = from; i + window <= std::min(to, s.size()); i += window / 8) {
-        most = std::max(most, rms_db(s, i, i + window));
-    }
-    return most;
 }
 
 // How long until the energy still to come is `db` under the whole, s.

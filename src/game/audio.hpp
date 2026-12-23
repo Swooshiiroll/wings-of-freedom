@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/blast_model.hpp"
+#include "core/crash_model.hpp"
 #include "core/engine_model.hpp"
 #include "core/engine_sound.hpp"
 #include "core/engine_spec.hpp"
@@ -129,6 +130,10 @@ class SoundLibrary {
     [[nodiscard]] const std::shared_ptr<const BlastTables>& blast_tables() const noexcept {
         return blast_tables_;
     }
+    // And every crash's layers (#409 step 2, core/crash_model.hpp).
+    [[nodiscard]] const std::shared_ptr<const CrashTables>& crash_tables() const noexcept {
+        return crash_tables_;
+    }
     // The tables' lead and level spread (the tuning's, core/gun_listen.hpp gun_params_of; the hits
     // and the blasts have the spread too): a change builds them again, and the version goes up.
     void set_gun_params(const GunSoundParams& p);
@@ -148,6 +153,7 @@ class SoundLibrary {
     void build_guns();
     void build_hits();
     void build_blasts();
+    void build_crashes();
     // The engine specs' files as they stand: each one's path and time, so a change is seen.
     [[nodiscard]] std::string engines_stamp() const;
     [[nodiscard]] std::string guns_stamp() const;
@@ -161,6 +167,7 @@ class SoundLibrary {
     std::shared_ptr<const GunTableSet> gun_tables_;
     std::shared_ptr<const HitTables> hit_tables_;
     std::shared_ptr<const BlastTables> blast_tables_;
+    std::shared_ptr<const CrashTables> crash_tables_;
     GunSoundParams gun_params_;
     std::vector<std::string> music_;
     std::uint64_t version_ = 0;
@@ -203,6 +210,9 @@ class Audio {
     void set_muted(bool muted);
     void set_background(bool background);
     void pause_effects(bool paused);
+    // How they're held (core/mixer.hpp, EffectsHold): over the death screen (Ending) they fade over
+    // `fade_s`, and one that rings (PlayOptions::rings) plays on.
+    void hold_effects(EffectsHold hold, float fade_s = 0.0f);
     // The sound board plays even with Mute on ("MUTED IN GAME" shows; design/sound.md, The sound
     // board): the mute is ignored while it's open.
     void ignore_mute(bool ignore);
@@ -267,6 +277,9 @@ class Audio {
     // one-shot, at the Explosions type volume. No voice (not valid) as start's, or if the bank has
     // no blasts.
     [[nodiscard]] Voice start_blast(int size, int variant, const VoiceParams& params,
+                                    const PlayOptions& how = {});
+    // Starts a crash (#409 step 2) the same way: `plan` on the latest bank's layers.
+    [[nodiscard]] Voice start_crash(const CrashPlan& plan, const VoiceParams& params,
                                     const PlayOptions& how = {});
     void set(Voice voice, const VoiceParams& params);
     // Whether the audio thread has said the voice is gone though it wasn't stopped (#408, The voice

@@ -15,6 +15,8 @@
 
 #include "core/blast_listen.hpp"
 #include "core/blast_model.hpp"
+#include "core/crash_model.hpp"
+#include "core/crash_sound.hpp"
 #include "core/engine_listen.hpp"
 #include "core/engine_model.hpp"
 #include "core/engine_revs.hpp"
@@ -32,6 +34,7 @@
 #include "core/pad_icons.hpp"
 #include "core/planes.hpp"
 #include "core/sound_sheet.hpp"
+#include "core/tuning.hpp"
 #include "core/upgrades.hpp"
 #include "core/world.hpp"
 #include "game/ui_draw.hpp"
@@ -60,12 +63,16 @@ std::string cut(const std::string& s, std::size_t chars) {
 // (main.cpp maps X to the fly-by, Y to the muffle and RT to the mode on the board, and LT held
 // fires as G does); ui::prompt swaps the rest. A GUNS row's: G held fires it, a HITS row's lands it
 // (#408), and a BOMBS row's drops a stick (#409).
-std::vector<std::string> hints(bool gun, bool hit, bool bomb) {
+std::vector<std::string> hints(bool gun, bool hit, bool bomb, bool crash) {
     const bool pad = ui::prompting().has_value();
     const std::string fly = pad ? std::string(1, pad_token(PadButton::X)) : "F";
     const std::string muffle = pad ? std::string(1, pad_token(PadButton::Y)) : "M";
     const std::string mode = pad ? std::string(1, pad_token(PadButton::RightTrigger)) : "C";
     const std::string fire = pad ? std::string(1, pad_token(PadButton::LeftTrigger)) : "G";
+    if (crash) {
+        return {ui::prompt("UP/DOWN PICK   ENTER ONE   " + fire + " YOURS   " + fly + " PAST YOU"),
+                ui::prompt("Left/Right HOW FAR   Q/E PLANE   " + mode + " MODE   ESC BACK")};
+    }
     if (bomb) {
         return {ui::prompt("UP/DOWN PICK  ENTER ONE  HOLD " + fire + " A STICK  " + fly +
                            " ONE PAST YOU"),
@@ -133,8 +140,27 @@ std::string bomb_name(float lb) {
     return "bomb-" + weight_text(lb) + "lb";
 }
 
-// A row's name, kept as the lists change: a sound's, a tune's, a GUNS row's gun id, a HITS row's or
-// a BOMBS row's.
+// The CRASHES rows: each look, at an angle of its own; and how far off they're heard, feet below
+// you (a collision, as far across).
+struct CrashRow {
+    const char* name;
+    const char* title;
+    CrashLook look;
+    float angle_deg;
+};
+constexpr std::array<CrashRow, kCrashLooks> kCrashRows{
+    {{"crash-steep", "STEEP CRASH, 75 DEGREES", CrashLook::Steep, 75.0f},
+     {"crash-middle", "MIDDLE CRASH, 35 DEGREES", CrashLook::Middle, 35.0f},
+     {"crash-shallow", "SHALLOW CRASH, 7 DEGREES", CrashLook::Shallow, 7.0f},
+     {"crash-collision", "COLLISION WITH A BF 109E", CrashLook::Collision, 0.0f}}};
+constexpr std::array<float, 5> kCrashFeet{500.0f, 1000.0f, 2000.0f, 5000.0f, 10'000.0f};
+const CrashRow& crash_row(CrashLook look) noexcept {
+    return kCrashRows[static_cast<std::size_t>(
+        std::clamp(static_cast<int>(look), 0, kCrashLooks - 1))];
+}
+
+// A row's name, kept as the lists change: a sound's, a tune's, a GUNS row's gun id, a HITS row's, a
+// BOMBS row's or a CRASHES row's.
 std::string row_name_of(const SoundLibrary& library, int row) {
     const std::vector<SoundEntry>& sounds = library.sounds();
     const std::vector<std::string>& music = library.music();
@@ -154,7 +180,11 @@ std::string row_name_of(const SoundLibrary& library, int row) {
         return hit_name(kHitRows[hit]);
     }
     const std::size_t bomb = hit - kHitRows.size();
-    return bomb < bomb_charges().size() ? bomb_name(bomb_charges()[bomb].weight_lb) : std::string();
+    if (bomb < bomb_charges().size()) {
+        return bomb_name(bomb_charges()[bomb].weight_lb);
+    }
+    const std::size_t crash = bomb - bomb_charges().size();
+    return crash < kCrashRows.size() ? kCrashRows[crash].name : std::string();
 }
 
 // A gain as decibels, signed: "-6.0 DB".
@@ -248,7 +278,7 @@ void SoundBoard::close(Audio* audio) {
 
 int SoundBoard::rows(const SoundLibrary& library) const noexcept {
     return static_cast<int>(library.sounds().size() + library.music().size()) + kGunTypes +
-           kCalibres + static_cast<int>(bomb_charges().size());
+           kCalibres + static_cast<int>(bomb_charges().size()) + kCrashLooks;
 }
 
 std::optional<GunType> SoundBoard::picked_gun(const SoundLibrary& library) const noexcept {
@@ -568,6 +598,11 @@ void SoundBoard::drop_bombs(float dt, Audio* audio, const SoundLibrary& library,
     if (trigger && (!flight_ || past_)) {
         start_bombs(audio, library, rules, false);
     }
+    fly(dt, audio, p, rules, trigger ? *weight : 0.0f);
+}
+
+void SoundBoard::fly(float dt, Audio* audio, const SoundParams& p, const Rules& rules,
+                     float bomb_lb) {
     if (!flight_) {
         return;
     }
@@ -576,21 +611,88 @@ void SoundBoard::drop_bombs(float dt, Audio* audio, const SoundLibrary& library,
     const auto due = static_cast<int>(flown_s_ * kTicksPerSecond);
     for (; flown_ticks_ < due; ++flown_ticks_) {
         next_bomb_ = std::max(0, next_bomb_ - 1);
-        if (trigger && next_bomb_ == 0) {
-            flight_->drop(rules, *weight);
+        if (bomb_lb > 0.0f && next_bomb_ == 0) {
+            flight_->drop(rules, bomb_lb);
             ++dropped_;
             next_bomb_ = static_cast<int>(
                 std::lround(rules.weapon.bomb_interval_s * static_cast<float>(kTicksPerSecond)));
         }
         flight_->tick(rules);
-        bomb_sounds_.collect(audio, flight_->world(), rules, flight_->clocks());
+        bomb_sounds_.collect(audio, flight_->world(), flight_->before(), rules, LookParams{}, 0,
+                             flight_->clocks());
     }
     const World& w = flight_->world();
-    bomb_sounds_.update(audio, w.bodies, w, rules, flight_->listener(mode_), p,
+    bomb_sounds_.update(audio, w.bodies, w, rules, flight_->clocks(), flight_->listener(mode_), p,
                         mode_ == HearMode::Simulation ? SoundMode::Simulation : SoundMode::Arcade,
                         100, false);
-    if (!trigger && w.bombs.empty() && bomb_sounds_.waiting() == 0 && bomb_sounds_.playing() == 0) {
+    if (bomb_lb <= 0.0f && w.bombs.empty() && flown_ticks_ > 1 && bomb_sounds_.waiting() == 0 &&
+        bomb_sounds_.playing() == 0 && !bomb_sounds_.own_crash()) {
         stop_bombs(audio);
+    }
+}
+
+// ---- The CRASHES rows (#409 step 2) ----
+
+std::optional<CrashLook> SoundBoard::picked_crash(const SoundLibrary& library) const noexcept {
+    const int at = row_ - static_cast<int>(library.sounds().size() + library.music().size()) -
+                   kGunTypes - kCalibres - static_cast<int>(bomb_charges().size());
+    return at >= 0 && at < kCrashLooks
+               ? std::optional(kCrashRows[static_cast<std::size_t>(at)].look)
+               : std::nullopt;
+}
+
+PlaneId SoundBoard::crash_as() const noexcept {
+    return static_cast<PlaneId>(std::clamp(as_, 0, kPlaneTypes - 1));
+}
+
+CrashKind SoundBoard::crash_kind(CrashLook look) const noexcept {
+    CrashKind k;
+    k.look = look;
+    k.angle_mdeg = static_cast<std::int32_t>(std::lround(crash_row(look).angle_deg * 1000.0f));
+    k.plane = crash_plane(crash_as());
+    k.other = crash_plane(PlaneId::Bf109E3);
+    return k;
+}
+
+void SoundBoard::start_crash(Audio* audio, const SoundLibrary& library, CrashHow how) {
+    const std::optional<CrashLook> look = picked_crash(library);
+    if (audio == nullptr || !audio->has_blasts() || !look) {
+        return;
+    }
+    // Yours ends the flight it's on, and one you fly past needs its own height; another plane's
+    // joins those still sounding.
+    if (how != CrashHow::Other || past_ || bomb_sounds_.own_crash()) {
+        stop_bombs(audio);
+    }
+    const float feet = kCrashFeet[static_cast<std::size_t>(crash_far_)];
+    const bool air = *look == CrashLook::Collision;
+    if (!flight_) {
+        // (still over it, so only how far off it is changes it; a collision is level with you)
+        flight_.emplace((how == CrashHow::Past ? kPastYouFeet : feet) / BombFlight::kFeetPerU,
+                        how == CrashHow::Past ? BombFlight::kCruise : 0.0f, crash_as());
+        flown_s_ = 0.0;
+        flown_ticks_ = 0;
+        next_bomb_ = 0;
+        dropped_ = 0;
+    }
+    past_ = how == CrashHow::Past;
+    ++dropped_;
+    const float angle = crash_row(*look).angle_deg;
+    constexpr float kAhead = 160.0f; // under a second's flight
+    constexpr float kAside = 60.0f;
+    if (how == CrashHow::Yours) {
+        if (air) {
+            flight_->collide_you(PlaneId::Bf109E3);
+        } else {
+            flight_->crash_you(angle);
+        }
+    } else if (air) {
+        // (a u of height counts as 20 across: core/sound_space.hpp, height_factor)
+        const float off = feet / BombFlight::kFeetPerU * SoundParams{}.height_factor;
+        flight_->collide(crash_as(), PlaneId::Bf109E3, past_ ? kAhead : 0.0f, past_ ? kAside : off,
+                         0.0f);
+    } else {
+        flight_->crash(crash_as(), angle, past_ ? kAhead : 0.0f, past_ ? kAside : 0.0f);
     }
 }
 
@@ -756,6 +858,19 @@ bool SoundBoard::preselect_gun(const SoundLibrary& library, std::string_view nam
                                            [as](const BombFrom& f) { return as == f.id; });
             as_ = from != kBombFrom.end() ? static_cast<int>(from - kBombFrom.begin()) : 0;
             return as.empty() || from != kBombFrom.end();
+        }
+    }
+    for (std::size_t r = 0; r < kCrashRows.size(); ++r) {
+        if (name == kCrashRows[r].name) {
+            // A CRASHES row (#409), of the plane it's played as.
+            row_ = static_cast<int>(library.sounds().size() + library.music().size() +
+                                    bomb_charges().size() + r) +
+                   kGunTypes + kCalibres;
+            row_name_ = std::string(name);
+            PlaneId plane = PlaneId::P26A;
+            const bool found = as.empty() || find_plane(as, plane);
+            as_ = static_cast<int>(plane);
+            return found;
         }
     }
     int gun = -1;
@@ -951,6 +1066,13 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
     };
     // On the model the load moves at once and the revs follow over the next frames (update).
     const auto set_throttle = [&](int by) {
+        if (picked_crash(library)) {
+            // A CRASHES row: how far off the next one is.
+            crash_far_ = std::clamp(crash_far_ + (by > 0 ? 1 : -1), 0,
+                                    static_cast<int>(kCrashFeet.size()) - 1);
+            stop(audio);
+            return;
+        }
         throttle_ = std::clamp(throttle_ + by, 0, 100);
         if (playing_ && loop_ && audio != nullptr) {
             audio->set(voice_, heard(library, p, rules));
@@ -971,7 +1093,9 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
             set_throttle(10);
             break;
         case MenuInput::Select:
-            if (picked_bomb(library)) {
+            if (picked_crash(library)) {
+                start_crash(audio, library, CrashHow::Other);
+            } else if (picked_bomb(library)) {
                 // A BOMBS row: one from your plane, on the flight it's on.
                 start_bombs(audio, library, rules, false);
                 if (flight_) {
@@ -998,6 +1122,8 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
             start_hits(audio, library, p, true);
         } else if (picked_bomb(library)) {
             start_bombs(audio, library, rules, true);
+        } else if (picked_crash(library)) {
+            start_crash(audio, library, CrashHow::Past);
         } else {
             start(audio, library, p, rules, true);
         }
@@ -1011,6 +1137,16 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
         }
         if (hitting_ && audio != nullptr) {
             audio->set(hits_, hits_heard(p));
+        }
+    } else if (picked_crash(library) &&
+               (key == SDL_SCANCODE_C || key == SDL_SCANCODE_Q || key == SDL_SCANCODE_E)) {
+        // A CRASHES row: C its Sound Mode, those on their way coming as they'd have come; Q and E
+        // the plane.
+        if (key == SDL_SCANCODE_C) {
+            mode_ = mode_ == HearMode::Arcade ? HearMode::Simulation : HearMode::Arcade;
+        } else {
+            as_ = (as_ + (key == SDL_SCANCODE_E ? 1 : kPlaneTypes - 1)) % kPlaneTypes;
+            stop(audio);
         }
     } else if (picked_bomb(library) &&
                (key == SDL_SCANCODE_C || key == SDL_SCANCODE_Q || key == SDL_SCANCODE_E)) {
@@ -1106,10 +1242,11 @@ void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, con
         row_name_ = row_name_of(library, row_);
         // The same engine's plane kept (#407), if it's still the same sound; a gun's too.
         const std::optional<GunType> gun = picked_gun(library);
-        const int planes = picked_bomb(library)  ? static_cast<int>(kBombFrom.size()) - 1
-                           : picked_hit(library) ? kHitSurfaces - 1
-                                                 : static_cast<int>(gun ? gun_users(*gun).size()
-                                                                        : users(library).size());
+        const int planes = picked_crash(library)  ? kPlaneTypes - 1
+                           : picked_bomb(library) ? static_cast<int>(kBombFrom.size()) - 1
+                           : picked_hit(library)  ? kHitSurfaces - 1
+                                                  : static_cast<int>(gun ? gun_users(*gun).size()
+                                                                         : users(library).size());
         as_ = found >= 0 ? std::min(as_, planes) : 0;
         restart_ = restart_ || (playing_ && loop_ && !fly_);
     }
@@ -1117,6 +1254,14 @@ void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, con
     fire(dt, audio, library, p, trigger);
     strike(dt, audio, library, p, trigger);
     drop_bombs(dt, audio, library, p, rules, trigger);
+    if (picked_crash(library) && audio != nullptr) {
+        // A CRASHES row: G is yours, once a press.
+        if (trigger && !crash_held_) {
+            start_crash(audio, library, CrashHow::Yours);
+        }
+        fly(dt, audio, p, rules, 0.0f);
+    }
+    crash_held_ = trigger;
     // A loop playing starts again with its new recipe or spec once the audio has them (a new bank
     // can wait a while: Audio::update), so it never starts on the old.
     if (restart_ && audio != nullptr && audio->has_version(library.version())) {
@@ -1243,6 +1388,13 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
         lines.push_back({cut(bomb_name(bombs[b].weight_lb), chars), ui::kText,
                          gun_row + kGunTypes + kCalibres + static_cast<int>(b)});
     }
+    // The CRASHES rows (#409 step 2): each look, and a collision.
+    lines.push_back({"", ui::kDim, -1});
+    lines.push_back({"CRASHES (" + std::to_string(kCrashLooks) + ")", ui::kDim, -1});
+    for (int k = 0; k < kCrashLooks; ++k) {
+        lines.push_back({kCrashRows[static_cast<std::size_t>(k)].name, ui::kText,
+                         gun_row + kGunTypes + kCalibres + static_cast<int>(bombs.size()) + k});
+    }
     const int shown = std::max(1, static_cast<int>((bottom - top - 4.0f) / kLine));
     int lit_line = 0;
     for (std::size_t i = 0; i < lines.size(); ++i) {
@@ -1272,6 +1424,7 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     const std::optional<GunType> gun = picked_gun(library);
     const std::optional<Calibre> hit = picked_hit(library);
     const std::optional<float> bomb = picked_bomb(library);
+    const std::optional<CrashLook> crash = picked_crash(library);
     float y = top + 4.0f;
     const auto say = [&](const std::string& text, SDL_Color c) {
         ui::text(r, px + 6.0f, y, cut(text, wide), c);
@@ -1306,6 +1459,13 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
                 ? std::string("NO EXPLOSIVE: NO BURST")
                 : fixed(round.filler_dg / 10.0, 0) + " G OF EXPLOSIVE: IT BURSTS",
             ui::kDim);
+    } else if (crash) {
+        const CrashPlane plane = crash_plane(crash_as());
+        say(crash_row(*crash).title, ui::kTitle);
+        say(std::to_string(plane.mass_kg) + " KG OF " + upper(stuff_word(plane.body)) +
+                (plane.wings != plane.body ? ", " + upper(stuff_word(plane.wings)) + " WINGS"
+                                           : std::string()),
+            ui::kDim);
     } else if (bomb) {
         say(weight_text(*bomb) + " LB BOMB", ui::kTitle);
         say("ITS REAL CHARGE: " + fixed(bomb_charge_g(*bomb) / 1000.0, 1) + " KG OF TNT", ui::kDim);
@@ -1316,7 +1476,7 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     std::vector<std::pair<std::string, SDL_Color>> info;
     const auto note = [&](std::string text, SDL_Color c) { info.emplace_back(std::move(text), c); };
     const float cut_hz = muffle_hz(1.0f, 0.0f, p);
-    if (!bomb) { // (M is not for the bombs: the cockpit is)
+    if (!bomb && !crash) { // (M is not for the bombs or the crashes: the cockpit is)
         note(muffle_ ? "MUFFLE: ON, " + fixed(cut_hz, 0) + " HZ" : "MUFFLE: OFF",
              muffle_ ? ui::kWarn : ui::kText);
     }
@@ -1523,7 +1683,33 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
                  " DBFS",
              ui::kDim);
     }
-    if (bomb) {
+    if (crash) {
+        // A CRASHES row (#409 step 2): whose, how far off, and how it's heard from there.
+        const bool sim = mode_ == HearMode::Simulation;
+        const bool air = *crash == CrashLook::Collision;
+        const float feet = kCrashFeet[static_cast<std::size_t>(crash_far_)];
+        note("AS " + std::to_string(as_ + 1) + "/" + std::to_string(kPlaneTypes) + ": " +
+                 upper(model_name(crash_as())),
+             ui::kTitle);
+        const BombFlight still(feet / BombFlight::kFeetPerU, 0.0f, crash_as());
+        const Listener l = still.listener(mode_);
+        const Ear ear = ear_of(still.world().bodies, l, p);
+        const float off = feet / BombFlight::kFeetPerU * p.height_factor;
+        const VoiceParams now = air ? crash_heard(0.0f, off, ear.at.z, p.collisions, ear, l, p)
+                                    : crash_heard(0.0f, 0.0f, 0.0f, p.crashes, ear, l, p);
+        note(fixed(feet, 0) + (air ? " FT OFF: " : " FT BELOW: ") + decibels(now.gain) + ", " +
+                 fixed(now.muffle_hz, 0) + " HZ",
+             ui::kText);
+        note(sim ? "SIMULATION: HEARD " + fixed(off / std::max(1.0f, p.sound_speed_u_s), 1) +
+                       " S LATE"
+                 : std::string("ARCADE: HEARD AT ONCE"),
+             sim ? ui::kWarn : ui::kText);
+        note("YOURS " + decibels(air ? p.own_collision : p.own_crash) + ", AT ONCE", ui::kText);
+        note(flight_ ? std::to_string(dropped_) + " SO FAR, ON THEIR WAY " +
+                           std::to_string(bomb_sounds_.waiting())
+                     : std::string("NOTHING HEARD"),
+             flight_ ? ui::kGood : ui::kDim);
+    } else if (bomb) {
         // A BOMBS row (#409): where it falls from, and how its blast is heard straight below you.
         const BombFrom& from = bomb_from(as_);
         const bool sim = mode_ == HearMode::Simulation;
@@ -1607,7 +1793,7 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
         note(type_line(e->parse.recipe.kind, s), ui::kDim); // the type volume it plays at too
     } else if (gun || hit) {
         note(type_line(SoundKind::Guns, s), ui::kDim);
-    } else if (bomb) {
+    } else if (bomb || crash) {
         note(type_line(SoundKind::Explosions, s), ui::kDim);
     }
     note(std::string("QUIET IN BACKGROUND: ") + (s.quiet_in_background ? "ON" : "OFF"), ui::kDim);
@@ -1643,6 +1829,23 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
                 hits->find(static_cast<int>(*hit), static_cast<int>(hit_surface()), 0)) {
             shot.assign(hits->at(*one), hits->at(*one) + one->length);
         }
+    } else if (crash && library.crash_tables() != nullptr) {
+        // A crash's, one of them, as its voice plays it: made once, and kept while it's shown.
+        const int key = static_cast<int>(*crash) * kPlaneTypes + as_;
+        if (crash_shown_as_ != key) {
+            crash_shown_as_ = key;
+            crash_shown_.clear();
+            CrashVoice voice;
+            voice.start(library.crash_tables().get(), crash_plan(crash_kind(*crash), 0, 1));
+            std::array<std::int32_t, 256> block{};
+            while (!voice.done()) {
+                voice.render(block.data(), static_cast<int>(block.size()));
+                for (const std::int32_t x : block) {
+                    crash_shown_.push_back(static_cast<std::int16_t>(std::clamp(x, -32768, 32767)));
+                }
+            }
+        }
+        shot = crash_shown_;
     } else if (bomb && blasts != nullptr) {
         // A blast's: its table's plain variant (at its own rate, half the mixer's).
         const BlastPlay play = blast_play(bomb_charge_g(*bomb), blasts->level_spread);
@@ -1682,14 +1885,15 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
         if (wave == &shot) {
             ui::text_right(
                 r, bx + bw - 4.0f, by + 3.0f,
-                (bomb  ? "ONE BLAST, "
-                 : hit ? "ONE HIT, "
-                       : "ONE SHOT, CLOSE, ") +
+                (crash  ? "ONE CRASH, "
+                 : bomb ? "ONE BLAST, "
+                 : hit  ? "ONE HIT, "
+                        : "ONE SHOT, CLOSE, ") +
                     fixed(static_cast<double>(shot.size()) / (bomb ? kBlastRate : kSampleRate), 2) +
                     " S, X" + fixed(shot_scale, 1),
                 ui::kDim);
         }
-    } else if (gun || hit || bomb) {
+    } else if (gun || hit || bomb || crash) {
         ui::text(r, bx + 4.0f, by + 4.0f, "NO SHOT TO SHOW: NO TABLES FOR IT", ui::kWarn);
     } else if (e != nullptr && !e->read) {
         float ey = by + 4.0f;
@@ -1732,7 +1936,7 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     // The keys, as the menus show theirs (Navigation Tips).
     if (ui::tips()) {
         const std::vector<std::string> keys =
-            hints(gun.has_value(), hit.has_value(), bomb.has_value());
+            hints(gun.has_value(), hit.has_value(), bomb.has_value(), crash.has_value());
         ui::centred(r, 0.0f, w, h - 22.0f, keys[0], ui::kDim);
         ui::centred(r, 0.0f, w, h - 12.0f, keys[1], ui::kDim);
     }

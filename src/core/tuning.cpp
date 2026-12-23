@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 386> kFloats = {{
+constexpr std::array<FloatKey, 393> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -618,6 +618,24 @@ constexpr std::array<FloatKey, 386> kFloats = {{
      "distance, so a far blast only thuds",
      "sound.blast_far_hz", [](Tuning& t) -> float& { return t.sound.blast_far_hz; }, 100.0f,
      20000.0f},
+    {"Crashes (#409): how loud another plane's is, by its weight and its distance (1: a big "
+     "bomber's "
+     "about as loud as a 500 lb bomb as far off), and your own, never by distance; two planes "
+     "colliding in the air, and you with one; how long a shallow crash slides (s), all but level "
+     "and at look.wreck_shallow_deg; and how long the other effects take to fade as the death "
+     "screen comes up over your crash (s)",
+     "sound.crashes", [](Tuning& t) -> float& { return t.sound.crashes; }, 0.0f, 2.0f},
+    {nullptr, "sound.own_crash", [](Tuning& t) -> float& { return t.sound.own_crash; }, 0.0f, 2.0f},
+    {nullptr, "sound.collisions", [](Tuning& t) -> float& { return t.sound.collisions; }, 0.0f,
+     2.0f},
+    {nullptr, "sound.own_collision", [](Tuning& t) -> float& { return t.sound.own_collision; },
+     0.0f, 2.0f},
+    {nullptr, "sound.slide_long_s", [](Tuning& t) -> float& { return t.sound.slide_long_s; }, 0.3f,
+     3.0f},
+    {nullptr, "sound.slide_short_s", [](Tuning& t) -> float& { return t.sound.slide_short_s; },
+     0.3f, 3.0f},
+    {nullptr, "sound.death_fade_s", [](Tuning& t) -> float& { return t.sound.death_fade_s; }, 0.0f,
+     5.0f},
     {"The guns' sound (#408, design/sound_guns.md): the share of the real level spread between "
      "guns kept (0.5: a 57 mm 13 dB over a .303); a gun's barrels up to this share faster or "
      "slower than its rate; each barrel's first shot up to this late (ms); the gun voice's "

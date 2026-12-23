@@ -119,6 +119,19 @@ struct SoundParams {
     // The air's low-pass on them (core/blast_listen.hpp, blast_air): this at falloff_u, an octave
     // lower for each doubling of the distance, so a far blast only thuds.
     float blast_far_hz = 3500.0f;
+    // Crashes (#409 step 2, design/sound_blasts.md, Crashes): how loud another plane's is (1: a big
+    // bomber's about as loud as a 500 lb bomb's blast as far off, a fighter's 4 to 14 dB under it),
+    // by distance as a blast; your own, the loudest thing you hear, never by distance; and the
+    // same for two planes colliding in the air, and for one of them you. How long a shallow crash
+    // slides, all but level and at look.wreck_shallow_deg; and how long the other effects take to
+    // fade as the death screen comes up over your crash.
+    float crashes = 1.0f;
+    float own_crash = 1.6f;
+    float collisions = 1.0f;
+    float own_collision = 1.5f;
+    float slide_long_s = 2.5f;
+    float slide_short_s = 1.5f;
+    float death_fade_s = 1.0f;
     int blast_voices = 12;
     int whistle_voices = 6;
     // The music's own voices on top, which effects never take (owner, 2026-12-19); past them the

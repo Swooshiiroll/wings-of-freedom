@@ -5,6 +5,7 @@
 #include <cmath>
 #include <future>
 
+#include "core/blast_parts.hpp"
 #include "core/engine_model.hpp"
 #include "core/shot_parts.hpp"
 
@@ -54,9 +55,6 @@ constexpr std::size_t kFast = kBlastRate / 8;
 // long either side (4 ms: under a cycle of its body).
 constexpr std::int64_t kCrest = kUnity * 316 / 100;
 constexpr int kEaseReach = kBlastRate / 250;
-// A layer's level, before its own dB.
-constexpr std::int64_t kPart = 4'096;
-
 // How a size's variants differ.
 struct Character {
     std::int32_t cdb;             // its level, hundredths of a dB
@@ -70,159 +68,6 @@ constexpr std::array<Character, kBlastVariants> kCharacter{{{0, 1000, 1000, 0, 0
                                                             {60, 760, 1120, -450, 200, 100},
                                                             {-40, 1250, 800, 250, -150, -200},
                                                             {-20, 900, 1180, -200, -100, 350}}};
-
-// At the tables' rate: a time in samples, and as decay_of takes it; and a filter there.
-constexpr std::int64_t at_rate(std::int64_t us) noexcept {
-    return us * kBlastRate / 1'000'000;
-}
-constexpr std::int64_t tau_at_rate(std::int64_t us) noexcept {
-    return us * kBlastRate * 256 / 1'000'000;
-}
-Svf cut_there(std::int64_t mhz) noexcept {
-    return cut_at(std::clamp<std::int64_t>(mhz * (kSampleRate / kBlastRate), 20'000, 19'000'000));
-}
-
-// The RMS of x's loudest `window` samples (stepped by a quarter of it).
-std::int64_t loudest(const Samples& x, std::size_t window) {
-    std::uint64_t most = 0;
-    const std::size_t w = std::min(window, x.size());
-    for (std::size_t from = 0; from + w <= x.size(); from += std::max<std::size_t>(1, w / 4)) {
-        std::uint64_t sum = 0;
-        for (std::size_t i = from; i < from + w; ++i) {
-            const std::int64_t v = std::min<std::int64_t>(x[i] < 0 ? -x[i] : x[i], 1 << 22);
-            sum += static_cast<std::uint64_t>(v * v);
-        }
-        most = std::max(most, sum);
-    }
-    return w > 0 ? static_cast<std::int64_t>(isqrt(most / w)) : 0;
-}
-void to_level(Samples& x, std::int64_t level, std::size_t window) {
-    const std::int64_t is = loudest(x, window);
-    if (is > 0) {
-        for (std::int64_t& v : x) {
-            v = v * level / is;
-        }
-    }
-}
-
-// A layer: noise between two pitches, up over `rise_us` and dying over `tau_us` (1/e). With
-// `lump_us` it comes in lumps about that long, each at a height of its own from `floor` (Q16) up:
-// a blast's sound coming back off the ground a piece at a time.
-struct Layer {
-    std::int64_t low_mhz;
-    std::int64_t high_mhz;
-    std::int64_t rise_us;
-    std::int64_t tau_us;
-    std::int64_t lump_us = 0;
-    std::int64_t floor = kUnity;
-};
-void add_layer(Samples& out, const Layer& l, std::int32_t cdb, std::uint32_t& rng) {
-    const std::int64_t up = std::max<std::int64_t>(1, at_rate(l.rise_us));
-    // (seven times its dying: 60 dB down)
-    const auto count =
-        std::min(out.size(), static_cast<std::size_t>(up + at_rate(l.tau_us) * 7 + 1));
-    Samples part(count, 0);
-    std::array<Svf, 2> top{cut_there(l.high_mhz), cut_there(l.high_mhz)};
-    std::array<Svf, 2> bottom{cut_there(l.low_mhz), cut_there(l.low_mhz)};
-    const std::int64_t d = decay_of(tau_at_rate(l.tau_us));
-    std::int64_t env = kQ30;
-    const std::int64_t lump = at_rate(l.lump_us);
-    std::int64_t left = 0;      // samples of this lump
-    std::int64_t goal = kUnity; // its height
-    std::int64_t now = kUnity;  // where it is, Q16, gliding there over a fifth of a lump
-    std::int64_t glide = 0;
-    for (std::size_t i = 0; i < count; ++i) {
-        const auto n = static_cast<std::int32_t>((noise(rng) * env) >> 30);
-        std::int64_t x = bottom[1].high(bottom[0].high(top[1].low(top[0].low(n))));
-        const auto at = static_cast<std::int64_t>(i);
-        if (at < up) {
-            x = (x * smooth(at * kUnity / up)) >> 16;
-        } else {
-            env = (env * d) >> 30;
-        }
-        if (lump > 0) {
-            if (left-- <= 0) {
-                left = lump / 2 + ((lump * xorshift(rng)) >> 16);
-                goal = l.floor + (((kUnity - l.floor) * xorshift(rng)) >> 16);
-                glide = std::max<std::int64_t>(1, lump / 5);
-            }
-            now += (goal - now) / glide;
-            x = (x * now) >> 16;
-        }
-        part[i] = x;
-    }
-    to_level(part, (kPart * gain_of_cdb(cdb)) >> 16, at_rate(50'000));
-    fade_out(part, count / 8);
-    for (std::size_t i = 0; i < count; ++i) {
-        out[i] += part[i];
-    }
-}
-
-// The push of pressure itself: up, and over into a longer, shallower pull, once, at `mhz` (the
-// Friedlander wave's shape: (1 - t / T) e^(-t / T), T = 1 / (2 pi f)), its front over `rise_us`.
-void add_push(Samples& out, std::int64_t mhz, std::int64_t rise_us, std::int32_t cdb) {
-    const std::int64_t t_q8 = 1'000'000'000LL * 159 / mhz * kBlastRate / 1'000'000 * 256 / 1'000;
-    const std::int64_t d = decay_of(t_q8);
-    const std::int64_t high = (kPart * gain_of_cdb(cdb)) >> 16;
-    std::int64_t env = kQ30;
-    const std::int64_t up = std::max<std::int64_t>(1, at_rate(rise_us));
-    const auto count = std::min<std::int64_t>(static_cast<std::int64_t>(out.size()),
-                                              std::max<std::int64_t>(1, 14 * t_q8 / 256));
-    for (std::int64_t i = 0; i < count; ++i) {
-        const std::int64_t x = kQ30 - i * 256 * kQ30 / t_q8;
-        std::int64_t v = (((x >> 8) * (env >> 8)) >> 14) * high >> 30;
-        if (i < up) {
-            v = (v * smooth(i * kUnity / up)) >> 16;
-        }
-        out[static_cast<std::size_t>(i)] += v;
-        env = (env * d) >> 30;
-    }
-}
-
-// Earth and stones falling back: `count` of them at random round `mean` samples after `from`, few
-// at first, then many, then fewer and smaller, each a soft, broad patter of its own pitch, size and
-// length.
-void add_earth(Samples& out, int count, std::int64_t from, std::int64_t mean, std::int64_t high_mhz,
-               std::int32_t cdb, std::uint32_t& rng) {
-    Samples part(out.size(), 0);
-    constexpr std::int64_t kUp = kBlastRate / 500; // 2 ms
-    for (int k = 0; k < count; ++k) {
-        // (two by chance added, the first drawn out: a hump with a long tail, half by `mean`)
-        const std::int64_t u = xorshift(rng);
-        const std::int64_t late = ((squared(u) * 5 / 2) + xorshift(rng)) / 2;
-        const std::int64_t at = from + ((mean * late * 5 / 4) >> 16);
-        const std::int64_t mhz = 220'000 + (((high_mhz - 220'000) * squared(xorshift(rng))) >> 16);
-        const std::int64_t tau = at_rate(4'000) + ((at_rate(16'000) * xorshift(rng)) >> 16);
-        const std::int64_t size =
-            ((kUnity / 10 + squared(xorshift(rng)) * 9 / 10) * (kUnity - late / 2)) >> 16;
-        if (at + kUp >= static_cast<std::int64_t>(out.size())) {
-            continue;
-        }
-        Resonator band;
-        band.set(static_cast<std::int32_t>(mhz * (kSampleRate / kBlastRate)), kUnity * 6 / 10);
-        const std::int64_t d = decay_of(tau * 256);
-        std::int64_t env = kQ30;
-        const std::int64_t n =
-            std::min<std::int64_t>(static_cast<std::int64_t>(out.size()) - at, kUp + tau * 7);
-        for (std::int64_t i = 0; i < n; ++i) {
-            const std::int64_t up = smooth(std::min<std::int64_t>(kUnity, i * kUnity / kUp));
-            const std::int64_t y = band.band(noise(rng));
-            part[static_cast<std::size_t>(at + i)] +=
-                (((y * env) >> 30) * ((up * size) >> 16)) >> 16;
-            env = (env * d) >> 30;
-        }
-    }
-    // (what's over its pitches is a hiss, not earth)
-    std::array<Svf, 2> top{cut_there(high_mhz * 5 / 4), cut_there(high_mhz * 5 / 4)};
-    for (std::int64_t& v : part) {
-        v = top[1].low(top[0].low(
-            static_cast<std::int32_t>(std::clamp<std::int64_t>(v, -(1 << 22), 1 << 22))));
-    }
-    to_level(part, (kPart * gain_of_cdb(cdb)) >> 16, at_rate(50'000));
-    for (std::size_t i = 0; i < out.size(); ++i) {
-        out[i] += part[i];
-    }
-}
 
 // A charge's cube root (1 for 1 kg of TNT), Q16.
 std::int64_t scale_of_g(std::int64_t grams) noexcept {

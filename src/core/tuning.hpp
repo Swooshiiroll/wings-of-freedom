@@ -191,7 +191,10 @@ struct Tuning {
 // 67 (#409): bombs: how loud every blast is and the rush of one falling (sound.blasts, whistles),
 // the air's low-pass on them (blast_far_hz), and how many of each are heard at once (blast_voices,
 // whistle_voices).
-inline constexpr int kTuningFormat = 67;
+// 68 (#409): crashes: how loud another plane's and yours are, and a collision in the air
+// (sound.crashes, own_crash, collisions, own_collision), a shallow one's slide (slide_long_s,
+// slide_short_s), and the other effects' fade into the death screen (death_fade_s).
+inline constexpr int kTuningFormat = 68;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

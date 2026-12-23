@@ -7,6 +7,7 @@
 #include <set>
 #include <vector>
 
+#include "core/crash_sound.hpp"
 #include "core/iso.hpp"
 #include "core/world.hpp"
 
@@ -65,12 +66,19 @@ struct Battle {
     [[nodiscard]] GunClocks clocks() const {
         return newest == 0 ? GunClocks::world(tick) : GunClocks::client(tick + 20, newest, tick);
     }
+    // The planes as they were before the tick: those changed since, as it leaves them.
+    std::vector<Body> before;
+    int me = 0;
+    void collect() {
+        listen.collect(w, before, clocks(), {me, rules.weapon.blast_radius_u, 50.0f, 20.0f});
+    }
     // One tick with the events given since the last, which are then gone.
     void step() {
         ++tick;
         w.tick = tick;
-        listen.collect(w, clocks(), rules.weapon.blast_radius_u);
+        collect();
         w.events.clear();
+        before = w.bodies;
     }
     const std::vector<BlastAction>& plan() {
         out.clear();
@@ -81,7 +89,7 @@ struct Battle {
         l.xf = make_view(to_screen(b.x, b.y, b.z), b.z, 600.0f, 0.25f, 640, 360);
         l.view_w = 640.0f;
         l.mode = mode;
-        listen.plan(w.bodies, w.bombs, l, p,
+        listen.plan(w.bodies, w.bombs, clocks(), l, p,
                     {rules.flight.gravity, rules.scale.u_per_mph, rules.weapon.blast_radius_u},
                     allowed, room, engines_waiting, out);
         return out;
@@ -89,6 +97,36 @@ struct Battle {
     const std::vector<BlastAction>& frame() {
         step();
         return plan();
+    }
+    // Another plane, flying at (x, y), `z` u up; its body.
+    int plane(PlaneId type, float x, float y, float z = 1.0f) {
+        Body b;
+        b.type = static_cast<std::uint8_t>(type);
+        b.x = x;
+        b.y = y;
+        b.z = z;
+        b.speed_u_s = 200.0f;
+        b.pitch_deg = -70.0f;
+        w.bodies.push_back(b);
+        before = w.bodies;
+        return static_cast<int>(w.bodies.size()) - 1;
+    }
+    // It reaches the ground on the next tick.
+    void land(int body, Outcome how = Outcome::ShotDown) {
+        Body& b = w.bodies[static_cast<std::size_t>(body)];
+        b.outcome = how;
+        b.z = 0.0f;
+    }
+    void collide(int who, int by) {
+        const Body& a = w.bodies[static_cast<std::size_t>(std::max(who, by))];
+        Event e;
+        e.kind = EventKind::Collision;
+        e.who = who;
+        e.by = by;
+        e.x = a.x;
+        e.y = a.y;
+        e.z = a.z;
+        w.events.push_back(e);
     }
     [[nodiscard]] int count(K kind) const {
         return static_cast<int>(std::count_if(
@@ -249,7 +287,7 @@ TEST_CASE("On a joined client the host's blasts are heard once, at the tick show
     CHECK(b.count(K::Blast) == 1);
     // The host's news stands still: the clock shown with it, no events.
     for (int i = 0; i < 30; ++i) {
-        b.listen.collect(b.w, b.clocks(), b.rules.weapon.blast_radius_u);
+        b.collect();
         b.plan();
         CHECK(b.count(K::Blast) == 0);
     }
@@ -825,9 +863,257 @@ TEST_CASE("Bombs never change the battle: the world is only read") {
     b.bomb(0.0f, 0.0f, 15.0f);
     b.burst(0.0f, 0.0f);
     const World before = b.w;
-    b.listen.collect(b.w, b.clocks(), b.rules.weapon.blast_radius_u);
+    b.collect();
     b.plan();
     CHECK(b.w.bombs == before.bombs);
     CHECK(b.w.events.size() == before.events.size());
     CHECK(b.w.tick == before.tick);
+}
+
+// ---- Crashes (step 2) ----
+
+TEST_CASE(
+    "A plane reaching the ground is heard once, as its crash site appears, however it was lost; "
+    "one that left or got home isn't") {
+    for (const Outcome how : {Outcome::Crashed, Outcome::ShotDown, Outcome::PilotKilled}) {
+        Battle b;
+        const int i = b.plane(PlaneId::Bf109E3, 200.0f, 0.0f);
+        b.frame();
+        CHECK(b.count(K::Crash) == 0);
+        b.land(i, how);
+        b.frame();
+        REQUIRE(b.count(K::Crash) == 1);
+        CHECK(b.first(K::Crash)->slot < kMaxBlastVoices);
+        CHECK(b.first(K::Crash)->plan.count > 0);
+        for (int t = 0; t < 20; ++t) {
+            b.frame();
+            CHECK(b.count(K::Crash) == 0);
+        }
+    }
+    for (const Outcome how : {Outcome::LeftArea, Outcome::ReturnedHome}) {
+        Battle b;
+        const int i = b.plane(PlaneId::Bf109E3, 200.0f, 0.0f);
+        b.land(i, how);
+        b.frame();
+        CHECK(b.count(K::Crash) == 0);
+    }
+    // Lost in the air: no crash site, no crash.
+    Battle b;
+    const int i = b.plane(PlaneId::Bf109E3, 200.0f, 0.0f, 50.0f);
+    b.w.bodies[static_cast<std::size_t>(i)].outcome = Outcome::ShotDown;
+    b.frame();
+    CHECK(b.count(K::Crash) == 0);
+}
+
+TEST_CASE("Several crashes in a tick, and several ticks in a frame, as a joined client catches up: "
+          "each heard once") {
+    Battle b;
+    b.newest = 400;
+    b.p.blast_voices = 24;
+    std::vector<int> all;
+    for (int i = 0; i < 6; ++i) {
+        all.push_back(b.plane(PlaneId::Bf109E3, 60.0f * static_cast<float>(i), 100.0f));
+    }
+    b.frame();
+    b.land(all[0]);
+    b.land(all[1]);
+    b.step();
+    b.step();
+    b.land(all[2]);
+    b.step();
+    for (int t = 0; t < 30; ++t) {
+        if (t == 7) {
+            b.land(all[3]);
+        }
+        b.step();
+    }
+    b.plan();
+    CHECK(b.count(K::Crash) == 4);
+    // A plane that joins the battle where one crashed isn't its crash again.
+    b.w.bodies[static_cast<std::size_t>(all[0])].outcome = Outcome::Flying;
+    b.w.bodies[static_cast<std::size_t>(all[0])].z = 80.0f;
+    b.frame();
+    CHECK(b.count(K::Crash) == 0);
+}
+
+TEST_CASE("Another plane's crash is as loud, as dull, as far across and as late as a blast there") {
+    for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
+        Battle blast(mode, 60.0f);
+        blast.burst(700.0f, -400.0f);
+        const int as_blast = blast.frames_to_blast(900);
+        const VoiceParams from = blast.first(K::Blast)->params;
+        Battle crash(mode, 60.0f);
+        const int i = crash.plane(PlaneId::He111B2, 700.0f, -400.0f);
+        crash.land(i);
+        int frames = 1;
+        while (crash.frame(), crash.count(K::Crash) == 0) {
+            REQUIRE(++frames < 900);
+        }
+        CHECK(frames == as_blast);
+        const VoiceParams heard = crash.first(K::Crash)->params;
+        CHECK(heard.pan == from.pan);
+        CHECK(heard.muffle_hz == from.muffle_hz);
+        const float own = blast_play(bomb_charge_g(500.0f)).gain;
+        CHECK(heard.gain == doctest::Approx(from.gain / own * crash.p.crashes / crash.p.blasts));
+    }
+    // And never from 15,000 ft up.
+    Battle high(HearMode::Arcade, 300.0f);
+    high.land(high.plane(PlaneId::He111B2, 0.0f, 0.0f));
+    high.frame();
+    CHECK(high.count(K::Crash) == 0);
+}
+
+TEST_CASE(
+    "Your own crash: at once in either Sound Mode, in the middle, clear, at one level wherever the "
+    "view goes") {
+    for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
+        Battle b(mode, 1.0f);
+        const int mate = b.plane(PlaneId::Spitfire1, 3000.0f, 2000.0f, 80.0f);
+        b.frame();
+        b.land(0);
+        b.frame();
+        REQUIRE(b.count(K::Crash) == 1);
+        const BlastAction a = *b.first(K::Crash);
+        CHECK(a.slot == kOwnCrashSlot);
+        CHECK(a.params.gain == b.p.own_crash);
+        CHECK(a.params.pan == 0.0f);
+        CHECK(a.params.muffle_hz == kOpenHz);
+        CHECK(b.listen.own_crash_playing());
+        // A game that goes on: the view leaves for a teammate far off. The crash plays on as it
+        // was, to its end.
+        std::swap(b.w.bodies[0], b.w.bodies[static_cast<std::size_t>(mate)]);
+        b.before = b.w.bodies;
+        b.me = mate;
+        int ticks = 0;
+        while (b.listen.own_crash_playing()) {
+            b.frame();
+            for (const BlastAction& x : b.out) {
+                CHECK((x.slot != kOwnCrashSlot || x.kind == K::Stop));
+            }
+            REQUIRE(++ticks < 600);
+        }
+        CHECK(ticks == doctest::Approx(a.plan.frames / 800.0 + 15).epsilon(0.02));
+    }
+}
+
+TEST_CASE(
+    "Your crash takes one of the blast_voices, gives none back while it plays, and nothing takes "
+    "its place") {
+    Battle b(HearMode::Arcade, 1.0f);
+    b.p.blast_voices = 4;
+    for (int i = 0; i < 4; ++i) {
+        b.burst(100.0f * static_cast<float>(i), 0.0f, 2000.0f);
+    }
+    b.frame();
+    CHECK(b.listen.blasts_playing() == 4);
+    b.land(0);
+    b.frame();
+    CHECK(b.count(K::Crash) == 1);
+    CHECK(b.count(K::Stop) == 1); // the quietest of them, the furthest
+    CHECK(b.listen.blasts_playing() == 3);
+    // A dozen big bombs on top of you: they take each other's places, never your crash's.
+    for (int i = 0; i < 12; ++i) {
+        b.burst(0.0f, 0.0f, 3968.0f);
+        b.frame();
+        CHECK(b.listen.own_crash_playing());
+        CHECK(b.listen.blasts_playing() <= 3);
+        for (const BlastAction& a : b.out) {
+            CHECK(a.slot != kOwnCrashSlot);
+        }
+    }
+}
+
+TEST_CASE("Which crashes and blasts are heard goes by how loud each really is") {
+    Battle b;
+    b.p.blast_voices = 1;
+    b.burst(0.0f, 0.0f, 20.0f);
+    b.frame();
+    b.land(b.plane(PlaneId::He111B2, 300.0f, 0.0f)); // a big bomber over a 20 lb bomb
+    b.frame();
+    CHECK(b.count(K::Crash) == 1);
+    CHECK(b.count(K::Stop) == 1);
+    b.land(b.plane(PlaneId::P12E, 0.0f, 0.0f)); // and not the lightest fighter over the bomber
+    b.frame();
+    CHECK(b.count(K::Crash) == 0);
+}
+
+TEST_CASE("Two planes colliding in the air are heard from there; you and one, at once and clear") {
+    for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
+        Battle b(mode, 100.0f);
+        b.you().speed_u_s = 0.0f;
+        const int one = b.plane(PlaneId::Bf109E3, 976.0f, 0.0f, 100.0f);
+        const int two = b.plane(PlaneId::Spitfire1, 980.0f, 0.0f, 100.0f);
+        b.frame();
+        b.collide(one, two);
+        int frames = 1;
+        while (b.frame(), b.count(K::Crash) == 0) {
+            REQUIRE(++frames < 300);
+        }
+        // Level with you: 980 u, 2 s in SIMULATION.
+        CHECK(std::abs(frames - (mode == HearMode::Simulation ? 121 : 1)) <= 1);
+        CHECK(b.first(K::Crash)->params.gain < 0.5f * b.p.collisions);
+        CHECK(b.first(K::Crash)->slot != kOwnCrashSlot);
+        for (const auto& [who, by] : {std::pair{0, two}, std::pair{two, 0}}) {
+            b.collide(who, by);
+            b.frame();
+            REQUIRE(b.count(K::Crash) == 1);
+            CHECK(b.first(K::Crash)->params.gain == b.p.own_collision);
+            CHECK(b.first(K::Crash)->params.muffle_hz == kOpenHz);
+        }
+        // Both broken: the event names one, you're the other.
+        b.w.bodies[static_cast<std::size_t>(one)].x = 5.0f;
+        b.before = b.w.bodies;
+        Event e;
+        e.kind = EventKind::Collision;
+        e.who = -1;
+        e.by = one;
+        e.x = 2.5f;
+        e.z = 100.0f;
+        b.w.events.push_back(e);
+        b.frame();
+        REQUIRE(b.count(K::Crash) == 1);
+        CHECK(b.first(K::Crash)->params.gain == b.p.own_collision);
+    }
+}
+
+TEST_CASE(
+    "A new battle that hasn't ticked yet stops your crash, and forgets the crashes on their way") {
+    Battle b(HearMode::Simulation, 1.0f);
+    const int far = b.plane(PlaneId::Bf109E3, 1500.0f, 0.0f);
+    b.land(0);
+    b.land(far);
+    b.frame();
+    CHECK(b.listen.own_crash_playing());
+    CHECK(b.listen.waiting() == 1);
+    // The death screen: frames with no tick. It plays on, and what's on its way waits.
+    for (int i = 0; i < 300; ++i) {
+        b.plan();
+        REQUIRE(b.out.empty());
+    }
+    CHECK(b.listen.waiting() == 1);
+    // The new battle's opening: its clock from the start, no tick yet.
+    b.tick = 0;
+    b.plan();
+    REQUIRE(b.count(K::Stop) == 1);
+    CHECK(b.first(K::Stop)->slot == kOwnCrashSlot);
+    CHECK(b.listen.waiting() == 0);
+    CHECK_FALSE(b.listen.own_crash_playing());
+}
+
+TEST_CASE("With the Explosions volume at 0 no crash plays, yours neither; dropped, yours is gone") {
+    Battle b(HearMode::Arcade, 1.0f);
+    b.allowed = false;
+    b.frame();
+    b.land(0);
+    b.frame();
+    CHECK(b.out.empty());
+    Battle c(HearMode::Arcade, 1.0f);
+    c.frame();
+    c.land(0);
+    c.frame();
+    CHECK(c.listen.own_crash_playing());
+    c.listen.dropped(kOwnCrashSlot);
+    CHECK_FALSE(c.listen.own_crash_playing());
+    c.frame();
+    CHECK(c.out.empty());
 }

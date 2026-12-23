@@ -117,7 +117,15 @@ them under its version (see CLAUDE.md, "Releasing").
   as it was, 1 ms later. **Options > Audio:** the Explosions volume is live. The sound board has a
   BOMBS row for each weight, and `--sound-sheet` renders them. `draft-explosion` is gone. Nothing in
   the simulation, the saves or the messages changes. Tuning format 67 (`sound.blasts`, `whistles`,
-  `blast_voices`, `whistle_voices`, `blast_far_hz`). Crashes and flak come next.
+  `blast_voices`, `whistle_voices`, `blast_far_hz`).
+  **Step 2, crashes:** every plane that hits the ground is heard by how it came in (the crash site's
+  own split), its real weight and what it's made of: a steep one's slam with the fuel going up, a
+  middle one's slam, tearing and fire, a shallow one's long scrape (`core/crash_model`, integer-only;
+  `core/crash_sound`, a weight for all 55 planes). A collision in the air crunches and tears by both
+  planes. Your own crash is never dropped and rings out over the death screen while everything else
+  fades over a second (`EffectsHold`, `Mixer::hold_effects`). The sound board has CRASHES rows, and
+  `--sound-sheet` renders them. Tuning format 68 (`sound.crashes`, `own_crash`, `collisions`,
+  `own_collision`, `slide_long_s`, `slide_short_s`, `death_fade_s`). Flak comes next.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

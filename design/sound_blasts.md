@@ -1,7 +1,8 @@
 # Sound S2.3 and S2.4a: bombs, crashes, flak, dying engines and wounds (#409, #410)
 
-> **Status: confirmed by the owner (2026-12-23). Steps 0 and 1 are built, and the owner approved the
-> bombs' sounds from the recordings (decided 16); the rest isn't built yet.** The owner asked for "an engine dying sound, crashing, bomb
+> **Status: confirmed by the owner (2026-12-23). Steps 0 to 2 are built. The owner approved the
+> bombs' sounds from the recordings (decided 16); the crashes wait for the owner's ear, and the rest
+> isn't built yet.** The owner asked for "an engine dying sound, crashing, bomb
 > explosions, as well as sounds muffling when the pilot is hit", and answered four rounds of
 > questions (Decided, at the end). It ships in **v0.1.2**.
 > The audio engine is `design/sound.md`, the guns and hits `design/sound_guns.md`, the engines
@@ -286,6 +287,95 @@ levels from the recordings (decided 16); how they sit in a fight is still to be 
   (its loudest 125 ms against their RMS).
 - **To listen:** the sound board's BOMBS rows (`design/sound.md`, The sound board), and
   `--sound-sheet`'s `blast-`, `rush-`, `bombs-` and `bomb-near-you` WAVs.
+
+### Step 2 as built
+
+Crashes, collisions in the air, and your own crash over the death screen (#409). Every number below
+is a **(start)** value for the owner's ear.
+
+- **A crash is a plan of layers** (`core/crash_model.*`): seven, all noise in many small pieces,
+  each a few short tables. The thud (the ground), the slam, the tear, the slide, the bits, the fuel,
+  and for a collision the crunch, which has no ground in it. The plan says which, when, how loud and
+  how fast each is read, and one mixer voice plays it all.
+  - **By look,** the crash site's own (`core/wreck_site`, by its tuned split):
+    - **Steep:** thud and slam together, the fuel on top of them, bits falling after.
+    - **Middle:** a slam, tearing from 0.14 s, the other half landing at about 0.4 s, the fuel at
+      about 0.8 s, bits.
+    - **Shallow:** the slide, 2.5 s all but level to 1.5 s at 20 degrees, catching and skipping,
+      with bits and tears along it and a smaller burst of fire near its end.
+  - **By weight** (The planes' weights): a heavier plane's layers are read slower, so they're deeper
+    and longer, and play louder.
+  - **By stuff,** from the hits' construction table: the fuselage's in the first blow and the slide,
+    the wings' mostly in the tears and the bits. So a Hurricane goes in as fabric, and its wings
+    tear as metal.
+  - **Never the same twice running:** the variants go round, and each crash has its own small
+    differences in time, loudness and pitch.
+- **The fuel is a soft whoomp:** up over a tenth of a second, all but nothing over 500 Hz.
+- **When:** as the crash site appears (`hit_the_ground`), once, for every plane, in a game of your
+  own, hosted or joined. A plane lost in the air has no crash site, so no crash.
+- **How it's heard:** as a blast there would be: by distance and height, dulled by the air and your
+  canopy, late in SIMULATION, among the same 12 voices, the loudest first by how loud each really
+  is.
+- **How loud** (`sound.crashes`), 1,000 ft below you against a 500 lb bomb's blast there:
+
+  | | Gladiator, 2.1 t | P-51D, 4.6 t | Mosquito, 9.5 t | He 111, 10 t |
+  |---|---|---|---|---|
+  | Steep | -9 dB | -4 dB | 0 dB | +1 dB |
+  | Middle | -11 dB | -6 dB | -1 dB | -1 dB |
+  | Shallow | -14 dB | -10 dB | -4 dB | -4 dB |
+
+- **Your own crash** (`sound.own_crash`) is the loudest thing you hear, 6 to 13 dB over eight
+  Brownings of yours whatever you fly and however you go in. It's in the middle and clear, never
+  late, and stays so when a game that goes on moves the view to a teammate.
+  - **It's never dropped:** a fourth kept voice (`kMaxKept`), beside your engine, your guns and the
+    hits on you. It takes one of the 12, so the most voices at once stays as it was.
+  - **Over the death screen** it plays to its end, while everything else fades over a second
+    (`sound.death_fade_s`) and holds. That goes by the crash: leaving the battle area brings the
+    death screen too, and there the effects still fade at once.
+  - **Leaving early,** by the hangar, the title or a new battle, fades it out in a quarter of a
+    second.
+  - **A pause menu** holds it at once with everything else, and it goes on from there.
+- **Collisions** (`sound.collisions`, `own_collision`): both planes' crunch, each by its weight and
+  stuff, then their tears and bits. One of yours is heard as your crash is. When both planes break,
+  the event names only one of them, and the other is the one nearest to where it must have been.
+- **No clicks, no ticks, no note held:** the hits' and the blasts' limits, held by a unit test for
+  every plane in every look, and by the sheet for the finished mixes too.
+- **Cost:** about 1% of a core at the very busiest, 12 crashes at once with 6 falling bombs and the
+  final limiter (0.96 to 1.06% by the run); six crashes among six blasts, the same. 4.2 MB of
+  layers, built in about 60 ms on worker threads.
+- **Tuning** (format 68): `sound.crashes`, `own_crash`, `collisions`, `own_collision`,
+  `slide_long_s`, `slide_short_s` and `death_fade_s`.
+- **Against the recordings** (share of the energy by band, dB; ours from 60 to 400 ms in):
+
+  | | 20-60 Hz | 60-120 | 120-250 | 250-500 | 500-1k | 1-2k | 2-4k | 4-8k | over 8k |
+  |---|---|---|---|---|---|---|---|---|---|
+  | Ours, a P-51D, middle | -19 | -12 | -10 | -6 | -5 | -8 | -12 | -20 | -33 |
+  | Recorded "big heavy car crash" | -17 | -9 | -6 | -6 | -7 | -11 | -14 | -16 | -19 |
+  | Ours, the fuel alone | -8 | -6 | -4 | -10 | -16 | -22 | -30 | -48 | -58 |
+  | Recorded "napalm" | -18 | -3 | -3 | -12 | -23 | -29 | -34 | -49 | -60 |
+  | Ours, wood tearing | -34 | -29 | -15 | -7 | -5 | -7 | -8 | -12 | -18 |
+  | Recorded "wooden fence" | -42 | -31 | -10 | -10 | -8 | -7 | -6 | -8 | -17 |
+
+  - **Where ours differs:** less over 4 kHz than a car crash close by, so less glass and sheet metal
+    in it; and the recorded skids are tyres on a road, squealing on a note, which ours never does.
+    No recording of a real aeroplane hitting the ground was found free.
+- **To listen:** the sound board's CRASHES rows, and `--sound-sheet`'s `crash-`, `collision-` and
+  `crashes-busy` WAVs.
+
+## The planes' weights
+
+A crash goes by the real plane's loaded weight, as the game's own `size` is the same for every
+single-engined fighter. Only its sound uses it (`core/crash_sound.cpp`); a new plane needs a row,
+and a test fails without one. Each is the loaded figure in that plane's own page in
+`design/planes/`, to the nearest 10 kg, but for these, which have no page or no figure there:
+
+| Plane | Weight | From |
+|---|---|---|
+| B-10B | 14,700 lb gross (6,670 kg) | [Martin B-10](https://en.wikipedia.org/wiki/Martin_B-10) |
+| B-6A | 13,350 lb gross (6,060 kg) | [Keystone B-6](https://en.wikipedia.org/wiki/Keystone_B-6) |
+| Do 23G | 8,750 kg gross | [Dornier Do 23](https://en.wikipedia.org/wiki/Dornier_Do_23) |
+| He 111B-2 | 10,000 kg at most | [He 111 B-2](https://airpages.ru/eng/lw/he111b2.shtml) |
+| F-22A | 64,840 lb gross (29,410 kg) | [F-22 Raptor](https://en.wikipedia.org/wiki/Lockheed_Martin_F-22_Raptor) |
 
 ## The bombs' charges
 

@@ -32,7 +32,8 @@ constexpr std::uint16_t next_gen(std::uint16_t gen) noexcept {
 constexpr bool starts_voice(const Command& c) noexcept {
     return c.kind == Command::Kind::Play || c.kind == Command::Kind::Start ||
            c.kind == Command::Kind::StartEngine || c.kind == Command::Kind::StartGuns ||
-           c.kind == Command::Kind::StartHits || c.kind == Command::Kind::StartBlast;
+           c.kind == Command::Kind::StartHits || c.kind == Command::Kind::StartBlast ||
+           c.kind == Command::Kind::StartCrash;
 }
 
 // A voice the audio thread ended unasked (#408, design/sound_guns.md, The voice limit): its handle
@@ -260,6 +261,15 @@ void SoundLibrary::build_blasts() {
     blast_tables_ = std::move(blasts);
 }
 
+void SoundLibrary::build_crashes() {
+    const Uint64 from = SDL_GetTicksNS();
+    auto crashes = std::make_shared<CrashTables>(build_crash_tables());
+    SDL_Log("crash tables: %zu layers, %.1f MB, built in %.0f ms", crashes->sounds.size(),
+            static_cast<double>(crashes->samples.size()) * 2.0 / 1e6,
+            static_cast<double>(SDL_GetTicksNS() - from) / 1e6);
+    crash_tables_ = std::move(crashes);
+}
+
 void SoundLibrary::set_gun_params(const GunSoundParams& p) {
     if (p.lead == gun_params_.lead && p.level_spread == gun_params_.level_spread) {
         return;
@@ -289,6 +299,7 @@ void SoundLibrary::load() {
     read_guns(false);
     build_hits();
     build_blasts();
+    build_crashes();
     music_ = asset_names(base_, "music", ".txt");
     const auto bad =
         std::count_if(sounds_.begin(), sounds_.end(), [](const SoundEntry& e) { return !e.ok(); });
@@ -390,6 +401,7 @@ struct Audio::Bank {
     // Every hit's samples, and every bomb's blast (#409), the same way.
     std::shared_ptr<const HitTables> hits;
     std::shared_ptr<const BlastTables> blasts;
+    std::shared_ptr<const CrashTables> crashes;
 };
 
 // The audio thread's side. Everything is set aside up front; nothing here allocates.
@@ -530,6 +542,14 @@ void Audio::Engine::run(const Command& c) noexcept {
         started(c, b != nullptr ? mixer.play(blasts->at(*b), b->length, c.params, how) : VoiceId{});
         break;
     }
+    case Command::Kind::StartCrash: {
+        PlayOptions how = c.how;
+        how.owner = bank;
+        how.kind = SoundKind::Explosions;
+        started(c, bank != nullptr ? mixer.play_crash(bank->crashes.get(), c.crash, c.params, how)
+                                   : VoiceId{});
+        break;
+    }
     case Command::Kind::Hits:
         for (int h = 0; h < std::min(c.hit_count, static_cast<int>(c.hits.size())); ++h) {
             mixer.hit(voices[c.handle], c.hits[static_cast<std::size_t>(h)]);
@@ -563,7 +583,7 @@ void Audio::Engine::run(const Command& c) noexcept {
         mixer.set_background(c.flag);
         break;
     case Command::Kind::Pause:
-        mixer.pause_effects(c.flag);
+        mixer.hold_effects(static_cast<EffectsHold>(c.values[0]), c.values[1]);
         break;
     case Command::Kind::Bank:
         // The old bank waits until nothing plays from it (the main thread never has more out
@@ -737,6 +757,7 @@ void Audio::update(const SoundLibrary& library) {
         bank->guns = library.gun_tables();
         bank->hits = library.hit_tables();
         bank->blasts = library.blast_tables();
+        bank->crashes = library.crash_tables();
         Command c;
         c.kind = Command::Kind::Bank;
         c.bank = bank.get();
@@ -910,6 +931,25 @@ Voice Audio::start_blast(int size, int variant, const VoiceParams& params, const
     return v;
 }
 
+Voice Audio::start_crash(const CrashPlan& plan, const VoiceParams& params, const PlayOptions& how) {
+    if (!live() || published_ == nullptr || published_->crashes == nullptr) {
+        return {};
+    }
+    const Voice v = take_handle();
+    if (!v.valid()) {
+        return {};
+    }
+    Command c;
+    c.kind = Command::Kind::StartCrash;
+    c.handle = v.slot;
+    c.gen = v.gen;
+    c.crash = plan;
+    c.params = params;
+    c.how = how;
+    send(c);
+    return v;
+}
+
 bool Audio::ended(Voice voice) const noexcept {
     return voice.valid() && voice.slot < kHandles && gens_[voice.slot] == voice.gen &&
            ended_[voice.slot] == voice.gen;
@@ -1023,9 +1063,14 @@ void Audio::set_background(bool background) {
 }
 
 void Audio::pause_effects(bool paused) {
+    hold_effects(paused ? EffectsHold::Paused : EffectsHold::None);
+}
+
+void Audio::hold_effects(EffectsHold hold, float fade_s) {
     Command c;
     c.kind = Command::Kind::Pause;
-    c.flag = paused;
+    c.values[0] = static_cast<int>(hold);
+    c.values[1] = static_cast<int>(std::lround(std::clamp(fade_s, 0.0f, 60.0f) * kSampleRate));
     send(c);
 }
 

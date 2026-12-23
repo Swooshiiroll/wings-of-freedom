@@ -13,6 +13,8 @@ add_executable(wof
   gun_sounds.cpp
   blast_sheet.cpp
   blast_sounds.cpp
+  crash_sound_sheet.cpp
+  sheet_flight.cpp
   hit_sheet.cpp
   hit_sounds.cpp
   front_view.cpp

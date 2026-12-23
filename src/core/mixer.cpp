@@ -47,7 +47,7 @@ void Mixer::Ramp::jump(std::int32_t v) noexcept {
     left = 0;
 }
 
-void Mixer::Ramp::to(std::int32_t v) noexcept {
+void Mixer::Ramp::to(std::int32_t v, int frames) noexcept {
     target = v;
     const std::int64_t want = std::int64_t{v} * kRampFrames;
     if (want == fine) {
@@ -55,8 +55,9 @@ void Mixer::Ramp::to(std::int32_t v) noexcept {
         left = 0;
         return;
     }
-    step = (want - fine) / kRampFrames; // from a still value, exact
-    left = kRampFrames;
+    // (from a still value over kRampFrames, exact; any other, its last frame lands on it)
+    left = std::max(1, frames);
+    step = (want - fine) / left;
 }
 
 std::int32_t Mixer::Ramp::value() const noexcept {
@@ -110,6 +111,7 @@ Mixer::Mixer(int voice_cap, int music_voices)
       run_out_(static_cast<std::size_t>(kMixChunk)),
       run_tmp_(static_cast<std::size_t>(kModelAhead)), guns_(static_cast<std::size_t>(kGunVoices)),
       gun_buf_(static_cast<std::size_t>(kMixChunk)), hits_(static_cast<std::size_t>(kHitVoices)),
+      crashes_(static_cast<std::size_t>(kCrashVoices)),
       side_buf_(static_cast<std::size_t>(kMixChunk)), acc_(kAccSize),
       wide_(static_cast<std::size_t>(2 * kMixChunk)) {
     percent_.fill(100);
@@ -187,6 +189,8 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
         guns_[static_cast<std::size_t>(s.gun)].voice.heard(pitch);
     } else if (s.hit >= 0) {
         hits_[static_cast<std::size_t>(s.hit)].voice.heard(pitch);
+    } else if (s.crash >= 0) {
+        crashes_[static_cast<std::size_t>(s.crash)].voice.heard(pitch);
     } else if (s.continuous) {
         if (glide) {
             s.synth.set_pitch(pitch);
@@ -301,6 +305,9 @@ VoiceId Mixer::start_slot(bool continuous, const VoiceParams& params,
     pick->continuous = continuous;
     pick->bus = how.bus;
     pick->pauses = how.pauses;
+    // One that rings has a share of its own while the effects are held: none under a menu.
+    pick->rings = how.rings && how.bus == Bus::Effects && how.pauses;
+    pick->hold.jump(hold_ == EffectsHold::Paused ? 0 : kUnity);
     // The music has no types; a kind past SoundKind's is none.
     pick->kind = how.bus == Bus::Effects && static_cast<int>(how.kind) < kSoundKinds
                      ? how.kind
@@ -516,6 +523,10 @@ void Mixer::end(Slot& s) noexcept {
         hits_[static_cast<std::size_t>(s.hit)].used = false;
         s.hit = -1;
     }
+    if (s.crash >= 0) {
+        crashes_[static_cast<std::size_t>(s.crash)].used = false;
+        s.crash = -1;
+    }
     s.active = false;
 }
 
@@ -588,8 +599,9 @@ void Mixer::stop(VoiceId id) noexcept {
     } else if (s->continuous) {
         s->synth.release();
     } else {
-        s->left.to(0);
-        s->right.to(0);
+        const int frames = s->rings ? kRingStopFrames : kRampFrames;
+        s->left.to(0, frames);
+        s->right.to(0, frames);
     }
 }
 
@@ -632,10 +644,38 @@ void Mixer::set_background(bool background) noexcept {
     background_ = background;
 }
 
-void Mixer::pause_effects(bool paused) noexcept {
-    if (paused != paused_) {
-        paused_ = paused;
-        pause_.to(paused ? 0 : kUnity);
+VoiceId Mixer::play_crash(const CrashTables* tables, const CrashPlan& plan,
+                          const VoiceParams& params, const PlayOptions& how) noexcept {
+    if (tables == nullptr || plan.count <= 0 || pick_slot(params, how) == nullptr) {
+        return {};
+    }
+    const auto spare =
+        std::find_if(crashes_.begin(), crashes_.end(), [](const CrashRun& r) { return !r.used; });
+    if (spare == crashes_.end()) {
+        return {};
+    }
+    const VoiceId id = start_slot(false, params, how);
+    if (Slot* s = find(id)) {
+        s->crash = static_cast<int>(spare - crashes_.begin());
+        s->owner = how.owner;
+        spare->used = true;
+        spare->voice.start(tables, plan);
+        spare->voice.heard(to_q16(params.pitch, 0.125f, 8.0f));
+    }
+    return id;
+}
+
+void Mixer::hold_effects(EffectsHold hold, int fade) noexcept {
+    if (hold == hold_) {
+        return;
+    }
+    hold_ = hold;
+    pause_.to(hold == EffectsHold::None ? kUnity : 0,
+              hold == EffectsHold::Ending ? std::max(1, fade) : kRampFrames);
+    for (Slot& s : slots_) {
+        if (s.active && s.rings) {
+            s.hold.to(hold == EffectsHold::Paused ? 0 : kUnity);
+        }
     }
 }
 
@@ -643,9 +683,12 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
     EngineRun* run = s.run >= 0 ? &runs_[static_cast<std::size_t>(s.run)] : nullptr;
     GunVoice* gun = s.gun >= 0 ? &guns_[static_cast<std::size_t>(s.gun)].voice : nullptr;
     HitRun* hit = s.hit >= 0 ? &hits_[static_cast<std::size_t>(s.hit)] : nullptr;
+    CrashVoice* crash = s.crash >= 0 ? &crashes_[static_cast<std::size_t>(s.crash)].voice : nullptr;
     const bool wide = hit != nullptr && hit->voice.wide(); // its right side has a sound of its own
     if (hit != nullptr) {
         hit->voice.render(gun_buf_.data(), wide ? side_buf_.data() : nullptr, frames);
+    } else if (crash != nullptr) {
+        crash->render(run_out_.data(), frames);
     } else if (run != nullptr) {
         render_run(*run, frames);
     } else if (gun != nullptr) {
@@ -655,7 +698,7 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
     }
     for (int i = 0; i < frames; ++i) {
         std::int32_t x = 0;
-        if (run != nullptr) {
+        if (run != nullptr || crash != nullptr) {
             x = run_out_[static_cast<std::size_t>(i)];
         } else if (gun != nullptr || hit != nullptr) {
             x = gun_buf_[static_cast<std::size_t>(i)];
@@ -709,8 +752,13 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
                 s.muffled = false; // the plain sound: the filter goes
             }
         }
-        const std::int64_t l = s.left.next();
-        const std::int64_t r = s.right.next();
+        std::int64_t l = s.left.next();
+        std::int64_t r = s.right.next();
+        if (s.rings) {
+            const std::int64_t share = s.hold.next();
+            l = (l * share) >> 16;
+            r = (r * share) >> 16;
+        }
         acc[2 * i] += static_cast<std::int32_t>((x * l) >> 16);
         acc[2 * i + 1] += static_cast<std::int32_t>(((wide ? side : x) * r) >> 16);
     }
@@ -721,6 +769,11 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
             turning = turning || !run->model[static_cast<std::size_t>(e)].silent();
         }
         if (s.stopping && (run->fade == 0 || !turning)) {
+            end(s);
+        }
+    } else if (crash != nullptr) {
+        // Gone once its last layer has died away, or it has faded out.
+        if (crash->done() || (s.stopping && s.left.still() && s.right.still())) {
             end(s);
         }
     } else if (gun != nullptr || hit != nullptr) {
@@ -808,13 +861,15 @@ void Mixer::mix_wide(int n) noexcept {
     std::fill(acc_.begin(), acc_.end(), 0);
     // Paused and faded right out: the effects that pause hold their place (unplayed), and one
     // stopped meanwhile is gone at once (it's silent anyway).
-    const bool holding = paused_ && pause_.still() && pause_.value() == 0;
+    const bool holding = effects_paused() && pause_.still() && pause_.value() == 0;
     for (Slot& s : slots_) {
         if (!s.active) {
             continue;
         }
-        const bool pausing = s.bus == Bus::Effects && s.pauses;
-        if (pausing && holding) {
+        // One that rings goes by its own share, held only under a menu.
+        const bool pausing = s.bus == Bus::Effects && s.pauses && !s.rings;
+        const bool held = s.rings ? hold_ == EffectsHold::Paused && s.hold.still() : holding;
+        if ((pausing || s.rings) && held) {
             if (s.stopping) {
                 end(s);
             }
@@ -898,6 +953,7 @@ void thin_commands(std::vector<MixerCommand>& waiting) {
         case Kind::StartGuns:
         case Kind::StartHits:
         case Kind::StartBlast:
+        case Kind::StartCrash:
         case Kind::Fire:
         case Kind::StopAll:
         case Kind::Bank:

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/bomb_flight.hpp"
+#include "core/crash_model.hpp"
 #include "core/engine_revs.hpp"
 #include "core/engine_sound.hpp"
 #include "core/gun_listen.hpp"
@@ -72,7 +73,11 @@ namespace wof::game {
 // Brownings firing over it. F has another plane's fall past you and burst close by. All of it is
 // the game's own (game/blast_sounds, on a little flight of the board's, core/bomb_flight): the
 // rush, the blast's loudness by its distance, and in SIMULATION (C) how late it comes. The waveform
-// is one blast's, its plain variant. It follows the Master, Effects and Music volumes, the type
+// is one blast's, its plain variant. Its CRASHES rows (#409 step 2), the three
+// looks and a collision after the bombs: Q and E pick the plane, any there is, so its weight and
+// what it's made of, and Left and Right how far off. Enter is another plane's crash (a collision,
+// with a Bf 109E), G yours, and F one you fly past at 500 ft; all of it the game's own, as the
+// bombs' are. The waveform is one crash. It follows the Master, Effects and Music volumes, the type
 // volumes (#407: a sound plays at its recipe's type's, as in the game; the panel says which) and
 // Quiet in Background (main.cpp sends them to the audio every frame they change, board open or
 // not), and plays even with Mute on
@@ -92,6 +97,7 @@ class SoundBoard {
     // that plane's fit; hit-CALIBRE (hit-cannon20) its HITS row, on a surface (metal, fabric,
     // engine, armour or wood); bomb-WEIGHTlb (bomb-500lb) its BOMBS row, from a height (1000ft,
     // 2000ft, 5000ft, 10000ft, 500ft) or with your guns firing (guns).
+    // crash-LOOK (crash-steep, -middle, -shallow, -collision) its CRASHES row, a plane's (p51d).
     bool preselect(const SoundLibrary& library, std::string_view name, std::string_view as);
     // --board-mode arcade|simulation (#407): the preview's Sound Mode, heard as a plane.
     void preview_mode(HearMode mode) noexcept { mode_ = mode; }
@@ -181,7 +187,17 @@ class SoundBoard {
                     const Rules& rules, bool trigger);
     void stop_bombs(Audio* audio);
 
-    // The picked row: the sounds, the tunes, the guns, the hits, then the bombs.
+    // The CRASHES rows (#409 step 2): the look picked, if one is, and the plane (`as_`).
+    [[nodiscard]] std::optional<CrashLook> picked_crash(const SoundLibrary& library) const noexcept;
+    [[nodiscard]] PlaneId crash_as() const noexcept;
+    [[nodiscard]] CrashKind crash_kind(CrashLook look) const noexcept;
+    enum class CrashHow { Other, Yours, Past };
+    void start_crash(Audio* audio, const SoundLibrary& library, CrashHow how);
+    // The board's flight's ticks, heard as the game hears them: with `bomb_lb` over 0 dropping a
+    // stick of those.
+    void fly(float dt, Audio* audio, const SoundParams& p, const Rules& rules, float bomb_lb);
+
+    // The picked row: the sounds, the tunes, the guns, the hits, the bombs, then the crashes.
     int row_ = 0;
     std::string row_name_;   // its name, kept as the list changes
     std::uint64_t seen_ = 0; // the library's version last looked at
@@ -242,7 +258,13 @@ class SoundBoard {
     int flown_ticks_ = 0;
     int next_bomb_ = 0; // ticks until the stick's next
     int dropped_ = 0;
-    bool past_ = false; // one falling past you
+    bool past_ = false; // one falling past you, or a crash you fly past
+    // The CRASHES rows': how far off (kCrashFeet), whether G was down, and the picked one's samples
+    // for its waveform, kept while it's shown.
+    int crash_far_ = 1;
+    bool crash_held_ = false;
+    mutable std::vector<std::int16_t> crash_shown_;
+    mutable int crash_shown_as_ = -1;
 };
 
 // --ref-sheet DIR (design/sound.md, The sound board, its --ref-sheet item): every *.wav in `dir`

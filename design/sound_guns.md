@@ -1006,7 +1006,8 @@ them.
 The spec:
 
 1. **A keep flag** (`PlayOptions::keep`) on your engine bed, your gun voice and your hit stream.
-   `pick_slot` never drops a kept voice. At most three are kept, so the cap always leaves room.
+   `pick_slot` never drops a kept voice. At most four are kept (your own crash is the fourth since
+   #409's step 2), so the cap always leaves room.
    Your own engine is never cut (#407).
 2. **Drop notices:**
    - When the mixer ends a voice to make room, it posts `Ended{handle, Dropped}` on its return
@@ -1099,16 +1100,16 @@ The spec:
 | Your guns (kept) + 8 heard firing planes | 9 |
 | Your hit stream (kept) + planes you're hitting + others' streams | 1 + 2 + 6 |
 | The near-miss stream; the click | 1 + rarely 1 |
-| Bombs' blasts and falling bombs (#409, step 1) | 12 + 6 |
+| Blasts and crashes, your own crash (kept) among them; falling bombs (#409) | 12 + 6 |
 | **Total** | **about 47** |
 
 - **It fits the 48** (Q11, decided 20), only just. Without near misses and the click, which aren't
-  built yet, it's 45. Crashes will share the blasts' 12 (design/sound_blasts.md, The mix), but
+  built yet, it's 45. Crashes share the blasts' 12 (design/sound_blasts.md, The mix), but
   flak's guns (#409, step 3), wind and the cues (#410) will take it past 48 in the busiest fight.
-- **What goes first when it's full** is the quietest by its gain x its type's volume: a rush just let
-  go, as it comes in from nothing; then the farthest engines, guns and hits, whose gain is their
-  distance's. Your engine, your guns and the hits on you never go. As places free up the engines
-  come back first, then the rest.
+- **What goes first when it's full** is the quietest by its gain x its type's volume: a rush just
+  let go, as it comes in from nothing; then the farthest engines, guns and hits, whose gain is their
+  distance's. Your engine, your guns, the hits on you and your own crash never go. As places free up
+  the engines come back first, then the rest.
 - **Blasts are ranked by their distance alone there.** The mixer doesn't know a table's own loudness
   (14 dB from the smallest bomb to the largest), nor how far a blast has died away, so a near one
   keeps its place to its end while an engine that's louder by then goes. `core/blast_listen` counts
