@@ -315,7 +315,8 @@ is a **(start)** value for the owner's ear.
   own, hosted or joined. A plane lost in the air has no crash site, so no crash.
 - **How it's heard:** as a blast there would be: by distance and height, dulled by the air and your
   canopy, late in SIMULATION, among the same 12 voices, the loudest first by how loud each really
-  is.
+  is. A crash counts as at its loudest until its last main layer has had its say, so a long slide
+  isn't cut off in the middle.
 - **How loud** (`sound.crashes`), 1,000 ft below you against a 500 lb bomb's blast there:
 
   | | Gladiator, 2.1 t | P-51D, 4.6 t | Mosquito, 9.5 t | He 111, 10 t |
@@ -334,10 +335,14 @@ is a **(start)** value for the owner's ear.
     death screen too, and there the effects still fade at once.
   - **Leaving early,** by the hangar, the title or a new battle, fades it out in a quarter of a
     second.
-  - **A pause menu** holds it at once with everything else, and it goes on from there.
+  - **A pause** before the death screen holds it at once with everything else, and it goes on from
+    there. Once that screen is up nothing holds it: a page opened from the end menu, Options say,
+    leaves it ringing.
 - **Collisions** (`sound.collisions`, `own_collision`): both planes' crunch, each by its weight and
   stuff, then their tears and bits. One of yours is heard as your crash is. When both planes break,
-  the event names only one of them, and the other is the one nearest to where it must have been.
+  the event names only one of them, and the other is the one nearest to where it must have been, if
+  there's one near enough to have been in it. With none, it sounds as two of the one named, and
+  it's yours only if that one is you.
 - **No clicks, no ticks, no note held:** the hits' and the blasts' limits, held by a unit test for
   every plane in every look, and by the sheet for the finished mixes too.
 - **Cost:** about 1% of a core at the very busiest, 12 crashes at once with 6 falling bombs and the

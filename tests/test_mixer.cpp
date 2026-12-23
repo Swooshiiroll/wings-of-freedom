@@ -1818,3 +1818,34 @@ TEST_CASE("A crash through the mixer is its voice's own samples, from nothing") 
     }
     CHECK(most <= 2); // (its gain's last bit)
 }
+
+TEST_CASE("A second crash of yours is kept while the first fades out under it, your engine, guns "
+          "and hits "
+          "kept too") {
+    Mixer m(5, 2);
+    const std::vector<std::int16_t> steady = noise(kSampleRate, 8'000, 5);
+    PlayOptions keep;
+    keep.keep = true;
+    std::vector<VoiceId> kept;
+    for (int i = 0; i < 3; ++i) {
+        kept.push_back(m.play(steady.data(), static_cast<int>(steady.size()), at(0.01f), keep));
+    }
+    const VoiceId first = m.play_crash(&crash_bank(), your_crash(), at(0.5f), ringing());
+    (void)mix(m, 12'000);
+    m.stop(first); // as the front end does: the first let go, then the second
+    const VoiceId second = m.play_crash(&crash_bank(), your_crash(), at(0.5f), ringing());
+    kept.push_back(second);
+    CHECK(m.playing(first));
+    CHECK(m.kept(second));
+    // Every other voice comes and goes: the first, let go, may be taken; those kept never are.
+    for (int i = 0; i < 10; ++i) {
+        (void)m.play(steady.data(), static_cast<int>(steady.size()), at(1.0f));
+        (void)mix(m, 100);
+    }
+    for (const VoiceId id : kept) {
+        CHECK(m.playing(id));
+    }
+    (void)mix(m, kRingStopFrames);
+    CHECK_FALSE(m.playing(first));
+    CHECK(m.playing(second));
+}

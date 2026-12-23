@@ -6,6 +6,7 @@
 #include <cstddef>
 
 #include "core/hit_sound.hpp"
+#include "core/world.hpp"
 #include "core/wreck_site.hpp"
 
 namespace wof {
@@ -78,7 +79,8 @@ CrashKind ground_crash(const Body& before, const Body& after, float steep_deg,
     return k;
 }
 
-Colliders colliders_of(const Event& e, std::span<const Body> bodies) noexcept {
+Colliders colliders_of(const Event& e, std::span<const Body> bodies,
+                       const CollisionReach& reach) noexcept {
     const auto there = [&bodies](int i) {
         return i >= 0 && static_cast<std::size_t>(i) < bodies.size() ? i : -1;
     };
@@ -95,10 +97,22 @@ Colliders colliders_of(const Event& e, std::span<const Body> bodies) noexcept {
         if (static_cast<int>(i) == c.one || bodies[i].outcome != Outcome::Flying) {
             continue;
         }
+        const Body& b = bodies[i];
+        const float size = plane_type(type_of(a)).size + plane_type(type_of(b)).size;
+        const auto was_there = [&](const Body& p) {
+            // (in a dive it drops a u of height or so a tick)
+            constexpr auto kSlack = static_cast<float>(kCollisionSlackTicks);
+            const float flown =
+                std::abs(p.speed_u_s) * kSlack / static_cast<float>(kTicksPerSecond);
+            return std::hypot(p.x - e.x, p.y - e.y) <= reach.radius_u * size * 0.5f + flown &&
+                   std::abs(p.z - e.z) <= reach.height_u * 0.5f + kSlack;
+        };
+        if (!was_there(a) || !was_there(b)) {
+            continue;
+        }
         // (a u of height is about 20 across)
-        const float off =
-            std::hypot(bodies[i].x - (2.0f * e.x - a.x), bodies[i].y - (2.0f * e.y - a.y),
-                       (bodies[i].z - (2.0f * e.z - a.z)) * 20.0f);
+        const float off = std::hypot(b.x - (2.0f * e.x - a.x), b.y - (2.0f * e.y - a.y),
+                                     (b.z - (2.0f * e.z - a.z)) * 20.0f);
         if (c.other < 0 || off < nearest) {
             c.other = static_cast<int>(i);
             nearest = off;

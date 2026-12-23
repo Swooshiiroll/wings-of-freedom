@@ -152,9 +152,12 @@ void Flight::tick(bool fire) {
     if (!frozen_) {
         flight_.tick(kit_.rules);
         const LookParams look;
-        listen_.collect(
-            flight_.world(), flight_.before(), flight_.clocks(),
-            {0, kit_.rules.weapon.blast_radius_u, look.wreck_steep_deg, look.wreck_shallow_deg});
+        listen_.collect(flight_.world(), flight_.before(), flight_.clocks(),
+                        {0,
+                         kit_.rules.weapon.blast_radius_u,
+                         look.wreck_steep_deg,
+                         look.wreck_shallow_deg,
+                         {}});
     }
     plan();
     held_ = fire ? held_ + 1 : 0;

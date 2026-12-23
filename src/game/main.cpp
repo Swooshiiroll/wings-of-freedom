@@ -3023,7 +3023,7 @@ int main(int argc, char** argv) {
         };
         // The world's sounds pause while the game does (a menu holding the battle, or a
         // singleplayer world waiting under the base panel or the end screens), and resume after
-        // (Audio::pause_effects, sent only as it changes).
+        // (Audio::hold_effects, sent only as it changes).
         // Over the death screen after a crash of yours they fade over about a second instead, and
         // the crash rings out (#409, decided 9).
         EffectsHold effects_held = EffectsHold::None;

@@ -47,9 +47,12 @@ void BlastSounds::collect(const Audio* audio, const World& world, std::span<cons
                           const Rules& rules, const LookParams& look, int you,
                           const GunClocks& clocks) {
     if (audio != nullptr && audio->live()) {
-        listen_.collect(
-            world, before, clocks,
-            {you, rules.weapon.blast_radius_u, look.wreck_steep_deg, look.wreck_shallow_deg});
+        listen_.collect(world, before, clocks,
+                        {you,
+                         rules.weapon.blast_radius_u,
+                         look.wreck_steep_deg,
+                         look.wreck_shallow_deg,
+                         {rules.damage.collision_radius_u, rules.damage.collision_height_u}});
     }
 }
 

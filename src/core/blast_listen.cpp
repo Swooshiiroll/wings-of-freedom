@@ -68,6 +68,12 @@ bool blast_arrived(float x, float y, std::uint32_t age_ticks, const Ear& ear, co
     return ticks_s(age_ticks) * std::max(1.0f, p.sound_speed_u_s) >= away_from(ear, x, y, z, p);
 }
 
+float still_loud(std::uint32_t age, std::uint32_t full, std::uint32_t length) noexcept {
+    const std::uint32_t falls = length > full ? length - full : 1;
+    const float share = static_cast<float>(age > full ? age - full : 0) / static_cast<float>(falls);
+    return std::pow(0.01f, std::clamp(share, 0.0f, 1.0f));
+}
+
 BombAir bomb_air(const Bomb& b, float gravity, float u_per_mph) noexcept {
     // Falling h u of height, the game's bomb has v^2 = 2 g h, a real one 2 x 32.2 ft/s^2 x 50 h ft.
     const float u_per_ft_s = kMphPerFtS * u_per_mph;
@@ -149,7 +155,7 @@ void BlastListen::collect(const World& world, std::span<const Body> before, cons
             b.tnt_g = bomb_charge_g(bomb_weight_lb(e.damage, tick.radius_100lb_u));
             add(b);
         } else if (e.kind == EventKind::Collision) {
-            const Colliders who = colliders_of(e, world.bodies);
+            const Colliders who = colliders_of(e, world.bodies, tick.reach);
             if (who.one < 0 && who.other < 0) {
                 continue;
             }
@@ -240,10 +246,7 @@ void BlastListen::dropped(int slot) noexcept {
 }
 
 float BlastListen::left_of(const BlastVoice& v) const noexcept {
-    // About 40 dB down by its end, evenly (core/blast_model.hpp).
-    const float share =
-        static_cast<float>(now_ - v.from) / static_cast<float>(std::max(1u, v.length));
-    return std::pow(0.01f, std::clamp(share, 0.0f, 1.0f));
+    return still_loud(now_ - v.from, v.full, v.length);
 }
 
 int BlastListen::take_voice(float loud, int cap, int most, bool anyway,
@@ -333,6 +336,7 @@ bool BlastListen::start_crash(const Late& b, const VoiceParams& heard, int cap,
     v.collision = collision;
     v.level = level;
     v.from = now_;
+    v.full = static_cast<std::uint32_t>(plan.full / (kSampleRate / kTicksPerSecond));
     v.length =
         static_cast<std::uint32_t>(plan.frames / (kSampleRate / kTicksPerSecond)) + kAfterTicks;
     v.sent = heard;

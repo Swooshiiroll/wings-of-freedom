@@ -119,6 +119,7 @@ struct CrashPlan {
     std::array<CrashPart, kMaxCrashParts> parts{};
     int count = 0;
     std::int32_t frames = 0;     // how long it all plays
+    std::int32_t full = 0;       // until its last main layer stops being loud (not its quiet tail)
     std::int32_t level = kUnity; // how loud it is against a 500 lb bomb's blast (blast_level), Q16
 
     friend constexpr bool operator==(const CrashPlan&, const CrashPlan&) = default;

@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "core/blast_listen.hpp"
 #include "core/crash_sound.hpp"
 #include "core/hash.hpp"
 #include "core/hit_sound.hpp"
@@ -381,6 +382,92 @@ TEST_CASE("A collision's two planes, also when both broke and the event names on
     e.who = 2;
     CHECK(collision_crash(colliders_of(e, bodies), bodies).other == crash_plane(PlaneId::He111B2));
     CHECK(collision_crash({-1, -1}, bodies).look == CrashLook::Collision);
+}
+
+TEST_CASE("Both broke, and the one the event doesn't name is far off by now: nobody else is taken "
+          "for it") {
+    std::vector<Body> bodies(3);
+    for (std::size_t i = 0; i < bodies.size(); ++i) {
+        bodies[i].type = static_cast<std::uint8_t>(PlaneId::Bf109E3);
+        bodies[i].z = 100.0f;
+        bodies[i].speed_u_s = 200.0f;
+    }
+    Event e;
+    e.kind = EventKind::Collision;
+    e.who = -1;
+    e.by = 0;
+    e.z = 100.0f;
+    bodies[0].x = -4.0f; // the one named, 4 u short of the place: the other was 4 past it
+    const auto other_at = [&](float x, float z) {
+        bodies[1].x = x;
+        bodies[1].z = z;
+        bodies[2].x = 5000.0f;
+        return colliders_of(e, bodies).other;
+    };
+    CHECK(other_at(4.0f, 100.0f) == 1);  // where it was
+    CHECK(other_at(20.0f, 101.0f) == 1); // flown on a few ticks
+    CHECK(other_at(300.0f, 100.0f) == -1);
+    CHECK(other_at(4.0f, 160.0f) == -1); // right over it, far up
+    // A hitch: half a second on, the one named has gone 100 u, the other the other way.
+    bodies[0].x = -104.0f;
+    CHECK(other_at(-96.0f, 100.0f) == -1);
+    // And whoever is where that would put the other now isn't it, nor who is right at the place.
+    CHECK(other_at(104.0f, 100.0f) == -1);
+    CHECK(other_at(4.0f, 100.0f) == -1);
+    bodies[0].x = -4.0f;
+    // What's left of the two is played, as two of the one there is.
+    CHECK(other_at(300.0f, 100.0f) == -1);
+    const CrashKind k = collision_crash(colliders_of(e, bodies), bodies);
+    CHECK(k.plane == crash_plane(PlaneId::Bf109E3));
+    CHECK(k.other == k.plane);
+    // A tuned reach counts.
+    CHECK(other_at(45.0f, 100.0f) == -1);
+    CHECK(colliders_of(e, bodies, {30.0f, 6.0f}).other == 1);
+}
+
+TEST_CASE("A crash is ranked by how loud it still is, never far under what's really heard") {
+    for (const CrashLook look : kEvery) {
+        for (int i = 0; i < kPlaneTypes; i += 3) {
+            const auto plane = static_cast<PlaneId>(i);
+            CAPTURE(static_cast<int>(look));
+            CAPTURE(std::string(plane_type(plane).id));
+            const CrashPlan plan = crash_plan(of(look, plane), i, static_cast<std::uint32_t>(i));
+            CHECK(plan.full > 0);
+            CHECK(plan.full < plan.frames);
+            const Samples s = play(plan);
+            // Each 125 ms against the loudest of them.
+            constexpr std::size_t kWindow = kSampleRate / 8;
+            std::vector<double> level;
+            for (std::size_t at = 0; at + kWindow <= s.size(); at += kWindow / 4) {
+                double sum = 1.0;
+                for (std::size_t n = at; n < at + kWindow; ++n) {
+                    sum += static_cast<double>(s[n]) * s[n];
+                }
+                level.push_back(10.0 * std::log10(sum));
+            }
+            const double top = *std::max_element(level.begin(), level.end());
+            double under = 0.0; // while it's within 10 dB of its loudest
+            for (std::size_t n = 0; n < level.size(); ++n) {
+                const auto age = static_cast<std::uint32_t>(n * (kWindow / 4) / 800);
+                const double ranked =
+                    20.0 * std::log10(static_cast<double>(
+                               still_loud(age, static_cast<std::uint32_t>(plan.full / 800),
+                                          static_cast<std::uint32_t>(plan.frames / 800) + 15)));
+                if (level[n] > top - 10.0) {
+                    under = std::max(under, (level[n] - top) - ranked);
+                }
+            }
+            CHECK(under < 3.0);
+        }
+    }
+    // A blast's, as it was: evenly down to 40 dB from its start.
+    CHECK(still_loud(0, 0, 100) == 1.0f);
+    CHECK(still_loud(50, 0, 100) == doctest::Approx(0.1f));
+    CHECK(still_loud(100, 0, 100) == doctest::Approx(0.01f));
+    CHECK(still_loud(500, 0, 100) == doctest::Approx(0.01f));
+    CHECK(still_loud(60, 60, 100) == 1.0f);
+    CHECK(still_loud(80, 60, 100) == doctest::Approx(0.1f));
+    CHECK(still_loud(5, 9, 9) == 1.0f); // (nothing left to fall over)
 }
 
 TEST_CASE("The crashes are the same samples on every compiler (golden hashes)") {

@@ -448,7 +448,8 @@ A plane hitting the ground, and two colliding in the air, are heard by the same 
   wherever the view goes. Your crash has a place of its own among the `sound.blast_voices`: nothing
   takes it.
 - **The death screen** (`EffectsHold::Ending`, How the engine runs): your crash rings out over it
-  while the rest fades over `sound.death_fade_s`. A menu holds it with everything else.
+  while the rest fades over `sound.death_fade_s`. Only a pause before that screen holds it, with
+  everything else: a page opened from the end menu, Options say, doesn't.
 - **A new battle** stops it from its first frame, before its first tick, as does the title or the
   hangar: it fades over a quarter of a second.
 

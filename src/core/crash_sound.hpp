@@ -33,14 +33,25 @@ struct PlaneWeight {
 [[nodiscard]] CrashKind ground_crash(const Body& before, const Body& after, float steep_deg,
                                      float shallow_deg) noexcept;
 
-// The two planes of a Collision event, as body numbers (-1: not there any more). With both broken
-// the event names only one: the other is the one nearest to where it must have been, as far past
-// the event's place as the first is short of it.
+// How near two planes collide (core/world.cpp; DamageParams::collision_radius_u, times both planes'
+// sizes, and collision_height_u).
+struct CollisionReach {
+    float radius_u = 7.0f;
+    float height_u = 6.0f;
+};
+// The planes may have flown on this long since the event (a joined game shows its events a tick or
+// two from the planes), and no more: after a hitch old events meet planes far from where they were.
+inline constexpr int kCollisionSlackTicks = 6;
+// The two planes of a Collision event, as body numbers (-1: not there any more, or not known). With
+// both broken the event names only one. Its place is halfway between them, so the other is the one
+// nearest to as far past it as the first is short of it, with both still within half a collision's
+// reach of the place, and what each can have flown since. With none, nobody else is taken for it.
 struct Colliders {
     int one = -1;
     int other = -1;
 };
-[[nodiscard]] Colliders colliders_of(const Event& e, std::span<const Body> bodies) noexcept;
+[[nodiscard]] Colliders colliders_of(const Event& e, std::span<const Body> bodies,
+                                     const CollisionReach& reach = {}) noexcept;
 // And what it sounds like (with one of them gone, two of the other).
 [[nodiscard]] CrashKind collision_crash(const Colliders& c, std::span<const Body> bodies) noexcept;
 

@@ -8,6 +8,7 @@
 #include "core/blast_model.hpp"
 #include "core/body.hpp"
 #include "core/crash_model.hpp"
+#include "core/crash_sound.hpp"
 #include "core/engine_listen.hpp"
 #include "core/gun_listen.hpp"
 #include "core/mixer.hpp"
@@ -36,14 +37,13 @@ struct World; // core/world.hpp
 //   when the battle goes on. A blast keeps the rule it burst under: switch Sound Mode, and the ones
 //   on their way still arrive in their own time, not all at once.
 // - Which: the loudest sound.blast_voices, by their size as well as how far off they are. One more
-//   takes the place of the one with the least left in it, if it's louder than that.
+//   takes the place of the one with the least left in it (still_loud), if it's louder than that.
 // Crashes (step 2) go the same way, among the same voices: a plane reaching the ground, as its
 // crash site appears (core/wreck_site.hpp, hit_the_ground), and two colliding in the air (the
 // Collision event), each by its weight, its stuff and how it came in (core/crash_sound.hpp).
-// - Yours (decided 9): your own crash, and a collision of yours, are heard at one level wherever
-// the
-//   view goes, never late. Your crash has a place of its own among the sound.blast_voices, is never
-//   dropped (PlayOptions::keep) and rings out over the death screen (PlayOptions::rings).
+// - Yours (decided 9): your own crash, and a collision of yours, are heard at one level, at once,
+//   wherever the view goes. Your crash has a place of its own among the sound.blast_voices, is
+//   never dropped (PlayOptions::keep) and rings out over the death screen (PlayOptions::rings).
 // The bombs still falling, every one, yours too (decided 6), rush through the air: louder and
 // higher the faster they fall, lower the heavier, by distance, pan and Doppler, coming in over half
 // a second (kRushInS) and stopping as they burst. The nearest sound.whistle_voices. They aren't
@@ -105,6 +105,11 @@ inline constexpr int kRushFrom = 2 * kSampleRate;
                                      const Ear& ear, const Listener& listener,
                                      const SoundParams& p) noexcept;
 
+// How much of its loudness a blast or a crash has left, `age` ticks into its `length`: all of it up
+// to `full` (a blast's 0, a crash's CrashPlan::full), then evenly in dB to 40 dB down at its end.
+[[nodiscard]] float still_loud(std::uint32_t age, std::uint32_t full,
+                               std::uint32_t length) noexcept;
+
 // One change to a voice, for the front end to carry out.
 struct BlastAction {
     enum class Kind : std::uint8_t {
@@ -133,6 +138,7 @@ class BlastListen {
         float radius_100lb_u = 20.0f;
         float steep_deg = 50.0f;
         float shallow_deg = 20.0f;
+        CollisionReach reach; // how near two planes collide
     };
     // This tick's blasts and crashes: `world` just stepped (or as a joined game shows it), `before`
     // its bodies as they were before that, `clocks` its ticks. Call it once a tick, after the step,
@@ -191,6 +197,7 @@ class BlastListen {
         bool collision = false; // its loudness is the collisions', not the crashes'
         float level = 1.0f;     // its table's own loudness (blast_level), which `sent` doesn't say
         std::uint32_t from = 0;
+        std::uint32_t full = 0;   // ticks it stays as loud (still_loud)
         std::uint32_t length = 0; // ticks
         VoiceParams sent;
     };
@@ -226,7 +233,7 @@ class BlastListen {
     [[nodiscard]] static VoiceParams heard_now(const BlastVoice& v, const Ear& ear,
                                                const Listener& listener,
                                                const SoundParams& p) noexcept;
-    // How much of a blast's loudness is left by now (1 as it starts).
+    // How much of its loudness is left by now (1 as it starts).
     [[nodiscard]] float left_of(const BlastVoice& v) const noexcept;
     void plan_rushes(std::span<const Bomb> bombs, const Ear& ear, const Listener& listener,
                      const SoundParams& p, const Fall& fall, bool allowed, int room,

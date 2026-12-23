@@ -1062,10 +1062,6 @@ void Audio::set_background(bool background) {
     send(c);
 }
 
-void Audio::pause_effects(bool paused) {
-    hold_effects(paused ? EffectsHold::Paused : EffectsHold::None);
-}
-
 void Audio::hold_effects(EffectsHold hold, float fade_s) {
     Command c;
     c.kind = Command::Kind::Pause;

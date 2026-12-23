@@ -209,9 +209,9 @@ class Audio {
     void set_type_volumes(int engines, int guns, int explosions, int wind_cues);
     void set_muted(bool muted);
     void set_background(bool background);
-    void pause_effects(bool paused);
-    // How they're held (core/mixer.hpp, EffectsHold): over the death screen (Ending) they fade over
-    // `fade_s`, and one that rings (PlayOptions::rings) plays on.
+    // The effects held (core/mixer.hpp, EffectsHold): under a menu they fade out at once and wait;
+    // over the death screen (Ending) they fade over `fade_s`, and one that rings
+    // (PlayOptions::rings) plays on.
     void hold_effects(EffectsHold hold, float fade_s = 0.0f);
     // The sound board plays even with Mute on ("MUTED IN GAME" shows; design/sound.md, The sound
     // board): the mute is ignored while it's open.

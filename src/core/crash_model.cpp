@@ -310,8 +310,8 @@ CrashTables build_crash_tables() {
         const auto layer = static_cast<CrashLayer>(l);
         for (int s = 0; s < (by_stuff(layer) ? kCrashStuffs : 1); ++s) {
             for (int v = 0; v < crash_variants(layer); ++v) {
-                built.push_back(std::async(std::launch::async, build_crash_layer, layer,
-                                           static_cast<CrashStuff>(s), v));
+                built.push_back(
+                    std::async(build_crash_layer, layer, static_cast<CrashStuff>(s), v));
             }
         }
     }
@@ -343,6 +343,28 @@ namespace {
 
 constexpr std::int32_t frames_of(std::int64_t ms) noexcept {
     return static_cast<std::int32_t>(ms * kSampleRate / 1000);
+}
+
+// How long a layer's table stays within about 10 dB of its loudest, us (measured); the slide, all
+// it plays; the bits never lead.
+constexpr std::int64_t loud_us(CrashLayer l) noexcept {
+    switch (l) {
+    case CrashLayer::Thud:
+        return 250'000;
+    case CrashLayer::Slam:
+        return 470'000;
+    case CrashLayer::Tear:
+        return 1'020'000;
+    case CrashLayer::Slide:
+        return layer_us(CrashLayer::Slide);
+    case CrashLayer::Bits:
+        return 0;
+    case CrashLayer::Fuel:
+        return 580'000;
+    case CrashLayer::Crunch:
+        return 380'000;
+    }
+    return 0;
 }
 
 // A plan being written: each part jittered a little by the seed.
@@ -379,6 +401,10 @@ class Writer {
         const std::int64_t whole = (layer_us(l) * kCrashRate / 1'000'000 * kUnity) / p.step;
         const std::int64_t plays = p.length > 0 ? std::min<std::int64_t>(p.length, whole) : whole;
         plan_.frames = std::max(plan_.frames, p.at + static_cast<std::int32_t>(plays));
+        const std::int64_t loud = (loud_us(l) * kCrashRate / 1'000'000 * kUnity) / p.step;
+        const std::size_t at = static_cast<std::size_t>(plan_.count) - 1;
+        cdb_[at] = cdb;
+        loud_until_[at] = loud > 0 ? p.at + static_cast<std::int32_t>(std::min(loud, plays)) : 0;
     }
     [[nodiscard]] std::int64_t between(std::int64_t low, std::int64_t high) noexcept {
         return low + (((high - low) * xorshift(rng_)) >> 16);
@@ -386,11 +412,22 @@ class Writer {
     [[nodiscard]] CrashPlan done(std::int32_t level_cdb, std::int32_t loudness) noexcept {
         plan_.level =
             static_cast<std::int32_t>((std::int64_t{gain_of_cdb(level_cdb)} * loudness) >> 16);
+        // Its main layers: those within 10 dB of the one it plays the loudest.
+        const auto count = static_cast<std::size_t>(plan_.count);
+        const std::int32_t top =
+            *std::max_element(cdb_.begin(), cdb_.begin() + static_cast<std::ptrdiff_t>(count));
+        for (std::size_t i = 0; i < count; ++i) {
+            if (cdb_[i] >= top - 1'000) {
+                plan_.full = std::max(plan_.full, loud_until_[i]);
+            }
+        }
         return plan_;
     }
 
   private:
     CrashPlan plan_;
+    std::array<std::int32_t, kMaxCrashParts> cdb_{};
+    std::array<std::int32_t, kMaxCrashParts> loud_until_{};
     int variant_;
     std::uint32_t rng_;
     bool yours_;
@@ -465,7 +502,7 @@ CrashPlan crash_plan(const CrashKind& what, int variant, std::uint32_t seed,
         return w.done(own_cdb, std::max(loud(a), loud(b)));
     }
     }
-    return w.done(0, kUnity);
+    return CrashPlan{};
 }
 
 // ---- The voice ----
