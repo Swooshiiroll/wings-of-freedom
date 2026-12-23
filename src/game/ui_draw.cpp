@@ -136,6 +136,12 @@ void text(SDL_Renderer* r, float x, float y, const std::string& s, SDL_Color c) 
     write(r, x, y, s, c);
 }
 
+void text_selected(SDL_Renderer* r, float x, float y, const std::string& s, float top,
+                   float bottom) {
+    fill(r, {x - 1.0f, top, width_of(s) + 2.0f, bottom - top}, kTitle);
+    text(r, x, y, s, kBackground);
+}
+
 void text_right(SDL_Renderer* r, float right, float y, const std::string& s, SDL_Color c) {
     text(r, right - width_of(s), y, s, c);
 }

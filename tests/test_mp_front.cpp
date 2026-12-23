@@ -1556,3 +1556,172 @@ TEST_CASE("The co-op saves' mouse: as the slot list's, then Host setup's BACK to
     CHECK(mp_point(f, mid_x(back), mid_y(back), true, 1, {}, kW, kH) == MpAction::CoopSaves);
     CHECK(f.page == MpPage::CoopSaves);
 }
+
+TEST_CASE("Paste adds at the end, or replaces a highlighted box; copy takes all of it (#456)") {
+    MpFront f = at_menu();
+    f.page = MpPage::Join;
+    f.join_focus = JoinFocus::Address;
+    f.join_typed = false;
+    f.address.text = "192.168.0.20";
+    CHECK(mp_copy(f) == "192.168.0.20");
+    CHECK_FALSE(mp_selected(f));
+    CHECK(mp_paste(f, ":47815\n") == MpAction::None);
+    CHECK(f.address.text == "192.168.0.20:47815"); // no highlight: on the end
+    CHECK(f.join_typed);
+
+    mp_select_all(f);
+    CHECK(mp_selected(f));
+    CHECK(front_sample(f, nullptr, 0).selected);
+    mp_paste(f, " \n\n"); // nothing in it: the box and its highlight stay
+    mp_paste(f, "@@@");
+    CHECK(f.address.text == "192.168.0.20:47815");
+    CHECK(mp_selected(f));
+    mp_paste(f, "  203.0.113.7:47816 \r\nsecond line");
+    CHECK(f.address.text == "203.0.113.7:47816");
+    CHECK_FALSE(mp_selected(f));
+    mp_select_all(f);
+    mp_type(f, "h"); // a key typed replaces it too
+    CHECK(f.address.text == "h");
+    mp_select_all(f);
+    mp_backspace(f);
+    CHECK(f.address.text.empty());
+    CHECK_FALSE(mp_selected(f));
+    mp_select_all(f);
+    CHECK_FALSE(mp_selected(f)); // nothing to highlight
+    CHECK(mp_copy(f).empty());
+
+    // On the server list, nothing is typed into: no copy, no paste.
+    f.address.text = "wren.example";
+    f.join_focus = JoinFocus::List;
+    CHECK(mp_copy(f).empty());
+    mp_select_all(f);
+    CHECK_FALSE(mp_selected(f));
+    mp_paste(f, "x");
+    CHECK(f.address.text == "wren.example");
+}
+
+TEST_CASE("Another key, Tab, a click or another box drops the highlight (#456)") {
+    MpFront f = at_menu();
+    f.page = MpPage::ServerEdit;
+    f.server_row = kServerName;
+    f.server_name.text = "THURSDAY CREW";
+    f.server_address.text = "203.0.113.7";
+    mp_select_all(f);
+    REQUIRE(mp_selected(f));
+    mp_tab(f); // to the address
+    CHECK_FALSE(mp_selected(f));
+    mp_type(f, ":1");
+    CHECK(f.server_address.text == "203.0.113.7:1"); // added, not replaced
+    mp_select_all(f);
+    f.server_row = kServerName; // however the box changes
+    CHECK_FALSE(mp_selected(f));
+    mp_select_all(f);
+    key(f, MenuInput::Down);
+    key(f, MenuInput::Up);
+    CHECK(f.server_row == kServerName);
+    CHECK_FALSE(mp_selected(f)); // back on it: gone for good
+    mp_select_all(f);
+    mp_point(f, 0.0f, 0.0f, false, 0, {}, kW, kH);
+    CHECK(mp_selected(f)); // pointing doesn't
+    mp_point(f, 0.0f, 0.0f, true, 1, {}, kW, kH);
+    CHECK_FALSE(mp_selected(f)); // a click does
+    mp_select_all(f);
+    mp_deselect(f); // Home, End and the Page keys
+    CHECK_FALSE(mp_selected(f));
+}
+
+TEST_CASE("The mouse moving Host setup to another row drops the highlight for good (#456)") {
+    MpFront f = at_menu();
+    f.page = MpPage::Host;
+    f.host_row = kHostPassword;
+    f.settings.password = "hawk";
+    f.settings.port = 47815;
+    mp_select_all(f);
+    const MpBox own = mp_host_row(kHostPassword);
+    const MpBox port = mp_host_row(kHostPort);
+    mp_point(f, mid_x(own), mid_y(own), false, 0, {}, kW, kH);
+    CHECK(mp_selected(f)); // over its own row, it stays
+    mp_point(f, mid_x(port), mid_y(port), false, 0, {}, kW, kH);
+    REQUIRE(f.host_row == kHostPort);
+    CHECK_FALSE(mp_selected(f));
+    mp_point(f, mid_x(own), mid_y(own), false, 0, {}, kW, kH);
+    REQUIRE(f.host_row == kHostPassword);
+    CHECK_FALSE(mp_selected(f)); // back again: still gone
+    mp_backspace(f);
+    CHECK(f.settings.password == "haw"); // one star, not all of it
+}
+
+TEST_CASE("A password is pasted in, never copied out (#456, owner)") {
+    MpFront f = at_menu();
+    f.page = MpPage::Password;
+    mp_paste(f, " hawk \n");
+    CHECK(f.password.text == "hawk");
+    CHECK(mp_copy(f).empty());
+    mp_select_all(f);
+    CHECK(mp_selected(f)); // it can still be replaced whole
+    CHECK(mp_copy(f).empty());
+    mp_paste(f, "osprey");
+    CHECK(f.password.text == "osprey");
+
+    // Host setup's too, and its changes are kept as typed ones are.
+    f.page = MpPage::Host;
+    f.host_row = kHostPassword;
+    f.settings.password = "old";
+    mp_select_all(f);
+    CHECK(mp_paste(f, "new") == MpAction::HostSaved);
+    CHECK(f.settings.password == "new");
+    CHECK(mp_copy(f).empty());
+    mp_select_all(f);
+    CHECK(mp_backspace(f) == MpAction::HostSaved);
+    CHECK(f.settings.password.empty());
+    CHECK(mp_paste(f, "  ") == MpAction::None);
+}
+
+TEST_CASE("The port takes a paste of digits only, or none of it (#456)") {
+    MpFront f = at_menu();
+    f.page = MpPage::Host;
+    f.host_row = kHostPort;
+    f.settings.port = 47815;
+    CHECK(mp_copy(f) == "47815");
+    mp_select_all(f);
+    CHECK(mp_paste(f, "203.0.113.7:5000") == MpAction::None); // an address, not a port
+    CHECK(f.settings.port == 47815);
+    CHECK(mp_selected(f));
+    CHECK(mp_paste(f, "5000\n") == MpAction::HostSaved);
+    CHECK(f.settings.port == 5000);
+    mp_select_all(f);
+    CHECK(mp_backspace(f) == MpAction::HostSaved);
+    CHECK(f.settings.port == 0);
+    CHECK(mp_copy(f).empty()); // an empty box, not "0"
+}
+
+TEST_CASE(
+    "The other boxes copy and paste as well: pilot name, ADD IP, a co-op save's name (#456)") {
+    MpFront f = at_menu();
+    f.page = MpPage::Name;
+    f.name.text = "KESTREL";
+    mp_select_all(f);
+    mp_paste(f, "Red Leader");
+    CHECK(f.name.text == "Red Leader");
+    CHECK(mp_copy(f) == "Red Leader");
+    f.page = MpPage::IpAdd;
+    f.ip_typed.text.clear();
+    mp_paste(f, "198.51.100.20");
+    CHECK(mp_copy(f) == "198.51.100.20");
+
+    f.page = MpPage::CoopSaves;
+    CHECK(mp_copy(f).empty()); // the list: no name being typed
+    slot_begin_new(f.coop);
+    mp_select_all(f);
+    CHECK(mp_selected(f));
+    CHECK(mp_copy(f) == f.coop.text);
+    mp_paste(f, "THURSDAY CREW");
+    CHECK(f.coop.text == "THURSDAY CREW");
+    CHECK_FALSE(mp_selected(f));
+    mp_select_all(f);
+    mp_tab(f); // Tab drops it here too
+    CHECK_FALSE(mp_selected(f));
+    mp_select_all(f);
+    mp_backspace(f);
+    CHECK(f.coop.text.empty());
+}

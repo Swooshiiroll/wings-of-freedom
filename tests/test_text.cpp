@@ -31,3 +31,12 @@ TEST_CASE("Capitals: digits, punctuation and pad button tokens are kept") {
     CHECK(is_pad_token(shown[0]));
     CHECK(shown.substr(1) == ": NEXT");
 }
+
+TEST_CASE("A paste takes the clipboard's first line with text on it, without its spaces (#456)") {
+    CHECK(std::string(paste_line("203.0.113.7:47815")) == "203.0.113.7:47815");
+    CHECK(std::string(paste_line("  203.0.113.7:47815 \r\n")) == "203.0.113.7:47815");
+    CHECK(std::string(paste_line("\r\n\n  hawk\nand a second line")) == "hawk");
+    CHECK(std::string(paste_line("Red Leader")) == "Red Leader"); // the spaces inside stay
+    CHECK(paste_line("").empty());
+    CHECK(paste_line(" \t\r\n \n").empty());
+}

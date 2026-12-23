@@ -1634,6 +1634,64 @@ constexpr SDL_KeyboardID kGameKeys = 0x574F4600u; // "WOF"
     }
 }
 
+// The text boxes' keys (#456): Ctrl with A, C, X or V, by the keyboard's layout. AltGr counts as
+// Ctrl and Alt on some systems, and types characters: not these.
+enum class EditKey : std::uint8_t { None, SelectAll, Copy, Cut, Paste };
+[[nodiscard]] EditKey edit_key(const SDL_KeyboardEvent& k) noexcept {
+    if ((k.mod & SDL_KMOD_CTRL) == 0 || (k.mod & (SDL_KMOD_ALT | SDL_KMOD_MODE)) != 0) {
+        return EditKey::None;
+    }
+    switch (k.key) {
+    case SDLK_A:
+        return EditKey::SelectAll;
+    case SDLK_C:
+        return EditKey::Copy;
+    case SDLK_X:
+        return EditKey::Cut;
+    case SDLK_V:
+        return EditKey::Paste;
+    default:
+        return EditKey::None;
+    }
+}
+
+// The keys that would move a cursor: in a text box they only drop its highlight. (Not every key:
+// a letter's press comes before the text it types, which replaces the highlighted text.)
+[[nodiscard]] bool cursor_key(SDL_Scancode key) noexcept {
+    switch (key) {
+    case SDL_SCANCODE_UP:
+    case SDL_SCANCODE_DOWN:
+    case SDL_SCANCODE_LEFT:
+    case SDL_SCANCODE_RIGHT:
+    case SDL_SCANCODE_HOME:
+    case SDL_SCANCODE_END:
+    case SDL_SCANCODE_PAGEUP:
+    case SDL_SCANCODE_PAGEDOWN:
+    case SDL_SCANCODE_TAB:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// The clipboard's text ("" when it has none), and putting some there: whether it went.
+[[nodiscard]] std::string clipboard_text() {
+    char* const held = SDL_GetClipboardText();
+    std::string text = held != nullptr ? held : "";
+    SDL_free(held);
+    return text;
+}
+[[nodiscard]] bool to_clipboard(const std::string& text) {
+    if (text.empty()) {
+        return false; // an empty box, or a password: the clipboard keeps what it has
+    }
+    if (!SDL_SetClipboardText(text.c_str())) {
+        SDL_Log("clipboard: %s", SDL_GetError());
+        return false;
+    }
+    return true;
+}
+
 [[nodiscard]] SDL_Event game_key(SDL_Scancode key) noexcept {
     SDL_Event e{};
     e.type = SDL_EVENT_KEY_DOWN;
@@ -5857,7 +5915,8 @@ int main(int argc, char** argv) {
             }
         };
         // The Multiplayer screens' keys, typing and mouse (core/mp_front.hpp). While a line is
-        // typed into, letters are text: only the arrows, Enter, Esc, Tab and Backspace are keys.
+        // typed into, letters are text: only the arrows, Enter, Esc, Tab, Backspace, Delete on a
+        // highlighted line, and Ctrl with A, C, X and V (#456) are keys.
         const auto mp_event = [&](const SDL_Event& e) {
             const LobbyView v = lobby_view();
             mp.rules_area = rules_area(settings.nav_tips); // the GAME RULES page's list (#361)
@@ -5880,12 +5939,28 @@ int main(int argc, char** argv) {
                                 screen.fit.h));
             } else if (e.type == SDL_EVENT_KEY_DOWN) {
                 const SDL_Scancode key = e.key.scancode;
-                if (key == SDL_SCANCODE_BACKSPACE) { // held, it repeats
+                if (key == SDL_SCANCODE_BACKSPACE || // held, it repeats
+                    (key == SDL_SCANCODE_DELETE && mp_selected(mp))) {
                     mp_act(mp_backspace(mp));
                     return;
                 }
                 if (e.key.repeat) {
                     return;
+                }
+                if (const EditKey edit = edit_key(e.key);
+                    edit != EditKey::None && mp_typing(mp)) { // copy and paste (#456)
+                    if (edit == EditKey::SelectAll) {
+                        mp_select_all(mp);
+                    } else if (edit == EditKey::Paste) {
+                        mp_act(mp_paste(mp, clipboard_text()));
+                    } else if (to_clipboard(mp_copy(mp)) && edit == EditKey::Cut) {
+                        mp_select_all(mp);
+                        mp_act(mp_backspace(mp));
+                    }
+                    return;
+                }
+                if (mp_typing(mp) && cursor_key(key)) {
+                    mp_deselect(mp);
                 }
                 std::optional<MenuInput> in;
                 if (key == SDL_SCANCODE_F11) {
@@ -6028,7 +6103,8 @@ int main(int argc, char** argv) {
             }
         };
         // The slot list's keys and mouse (core/slot_list.hpp). Names are typed as text; while one
-        // is, only Enter, Esc and Backspace are keys.
+        // is, only Enter, Esc, Backspace, Delete on a highlighted name, and Ctrl with A, C, X and V
+        // (#456) are keys.
         const auto slots_event = [&](const SDL_Event& e) {
             const int w = screen.fit.w;
             const int h = screen.fit.h;
@@ -6068,16 +6144,30 @@ int main(int argc, char** argv) {
                         slot_do(slot_choose(slot_list, 1));
                     }
                     break;
-                case SlotMode::Naming:
-                    break; // Enter or Esc
+                case SlotMode::Naming: // Enter or Esc; a click only drops the highlight (#456)
+                    slot_list.selected = slot_list.selected && !click;
+                    break;
                 }
             } else if (e.type == SDL_EVENT_KEY_DOWN) {
                 const SDL_Scancode key = e.key.scancode;
                 if (key == SDL_SCANCODE_F11 && !e.key.repeat) {
                     toggle_fullscreen();
                 } else if (slot_list.mode == SlotMode::Naming) {
-                    if (key == SDL_SCANCODE_BACKSPACE) { // held, it repeats
+                    const EditKey edit = e.key.repeat ? EditKey::None : edit_key(e.key);
+                    if (key == SDL_SCANCODE_BACKSPACE || // held, it repeats
+                        (key == SDL_SCANCODE_DELETE && slot_list.selected)) {
                         slot_backspace(slot_list);
+                    } else if (cursor_key(key)) {
+                        slot_list.selected = false;
+                    } else if (edit == EditKey::SelectAll) { // copy and paste (#456)
+                        slot_select_all(slot_list);
+                    } else if (edit == EditKey::Paste) {
+                        slot_type(slot_list, paste_line(clipboard_text()));
+                    } else if (edit != EditKey::None) {
+                        if (to_clipboard(slot_list.text) && edit == EditKey::Cut) {
+                            slot_select_all(slot_list);
+                            slot_backspace(slot_list);
+                        }
                     } else if (!e.key.repeat &&
                                (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER)) {
                         closed_by = static_cast<int>(key);

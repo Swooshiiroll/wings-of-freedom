@@ -28,6 +28,7 @@ changes the game adds a line under Unreleased.
 
 ## [0.1.1-3] - 2026-12-22
 
+- You can copy and paste in the text boxes: save names, your pilot name, server names and addresses, the IP list's addresses, passwords and the port. Ctrl+V pastes, Ctrl+C copies the box, Ctrl+X cuts it, and Ctrl+A highlights it so the next thing you type or paste replaces it. Passwords can be pasted in but not copied out.
 - Multiplayer no longer slows down while someone is in the Hangar: the battle keeps going at full speed, whether the host or another player is in there.
 - With the teamkill Penalty set to None, a player shot down by a teammate (or a bot) now keeps their unbanked points and their multiplier, and the one who downed them loses nothing.
 - A teamkill now goes by the hit that sent the plane down: it counts only when a teammate's shot, bomb or collision was the last hit before the plane started going down (a wing or the tail off, the pilot killed, every engine destroyed, or the tank run dry while leaking). A plane a teammate only nicked, which then flies into the ground, is no longer anyone's teamkill.

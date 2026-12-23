@@ -57,8 +57,10 @@ struct TextField {
 };
 [[nodiscard]] std::size_t field_max(FieldKind kind) noexcept;
 [[nodiscard]] bool field_char_ok(FieldKind kind, char c) noexcept;
-// Types what it can of `typed` (SDL's text input) into the field; returns whether any went in.
-bool field_type(TextField& f, std::string_view typed);
+// Types what it can of `typed` (SDL's text input) into the field, or in place of all it holds
+// (`replace`: it's highlighted, #456); returns whether any went in. When none does, the field
+// stays.
+bool field_type(TextField& f, std::string_view typed, bool replace = false);
 void field_backspace(TextField& f) noexcept;
 // What the field shows: a password as stars.
 [[nodiscard]] std::string field_shown(const TextField& f);
@@ -305,6 +307,7 @@ inline constexpr int kMpScreens = 37;
 // Everything the mock-ups draw: sample players and games.
 struct MpSample {
     std::string version = "0.1.1"; // this build's
+    bool selected = false;         // the box being typed into is highlighted (Ctrl+A, #456)
     TextField name{FieldKind::Name, "KESTREL"};
     TextField address{FieldKind::Address, "203.0.113.7:47815"};
     TextField password{FieldKind::Password, "hawk"};
