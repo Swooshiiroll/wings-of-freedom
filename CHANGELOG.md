@@ -144,6 +144,34 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [0.1.1-3] - 2026-12-22
 
+- **Teamkill Penalty None costs the victim nothing** (#423; owner, 2026-12-21, "the killed party
+  still loses their points when they shouldnt"). Under the game rules' Penalty None, a player
+  shot down by a teammate or a bot used to lose their unbanked points as in any crash, as the
+  design said, though the page's hint read "no points lost". Now they keep their unbanked points
+  and their multiplier, as on a landing (owner). Under Timed its timer runs on while they're down,
+  and the multiplier still carries on only while a player is in the air. The guilty party loses
+  nothing, the teamkill is still counted, and under Persistent the death resets nobody's
+  multiplier. 1:1 and +1:-1 are unchanged, and a plane down with no teammate to blame loses all
+  as before. The hint reads "None: the victim keeps their points and multiplier, and the guilty
+  party loses none." The host decides, so `kNetProtocol` stays (`core/seats`, `crashed`;
+  `core/game_rules`).
+- **A teamkill goes by the hit that sent the plane down** (#423; owner, 2026-12-21, "If the last
+  bullet was a teammate"). It went by whoever did the plane the most damage in that life, so a
+  player nicked once by a teammate who then flew into the ground counted as teamkilled. Now a
+  teamkill is a plane that damage sent down when the last hit before that was a teammate's
+  (rounds, blasts and collisions; a hit doing no damage doesn't count; owner). Sent down means
+  falling (a wing or the tail off, the pilot killed), every engine destroyed (from the moment the
+  last one dies, though a player's plane glides and may still land, which clears it), or the tank
+  run dry while leaking (owner). Hits on a plane already sent down don't count, and a plane flown
+  into the ground still flyable, or run dry without a leak, is nobody's. Once a tank has run dry
+  with no leak, only a fall sends the plane down, not a later hole or a hit on its stopped engine
+  (owner; `Seat::ran_dry`). It's the one rule for the
+  scoreboard's count and every Penalty; an enemy's kill still goes by the most damage. Each seat
+  keeps `last_hit`, fixed into `sent_down_by` when damage first sends the plane down, in place of
+  `hurt_by`; both stay on the host. The tick's round and blast hits are taken before the
+  collisions (`seats_hits`, run by `step()` after the projectiles move), so a ram comes after
+  them as it does in the game (`core/seats`; `core/damage`'s `engines_lost`; `PlayerDown`'s `by`
+  is now what sent it down).
 - **No button changes how you aim** (#433; owner, 2026-12-22: in multiplayer testing "the target
   assistance and aim tolerances would randomly change during our games"). The Aiming tolerance
   button (G, D-pad Left) and the Target assistance / aid button (H, D-pad Right; held 1 s, the

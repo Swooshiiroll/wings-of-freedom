@@ -168,8 +168,8 @@ enum class EventKind : std::uint8_t {
     // Multiplayer (core/seats.hpp); `who` is a seat.
     SeatLanded,   // damage: what the landing banked; part: 1 for an SOS landing
     SeatTookOff,  // damage: the TakeOff kind
-    PlayerDown,   // by: what did it the most damage (a body, -2 flak, -1 nothing); damage: 1 for a
-                  // teamkill
+    PlayerDown,   // by: what sent it down, its last hit then (a body, -2 flak, -1 nothing, or not
+                  // sent down by damage, #423); damage: 1 for a teamkill
     SosAsked,     // who: the seat (a player or a bot) asking the others to confirm the SOS
     SosConfirmed, // who: a seat confirming it (a player holding SOS, or a bot's yes)
     SosLapsed,    // who: the seat that asked: not confirmed in time
