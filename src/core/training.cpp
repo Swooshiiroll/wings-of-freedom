@@ -18,8 +18,8 @@ constexpr int kBatteryGuns = 4;
 constexpr float kBatterySpreadU = 60.0f;
 constexpr float kSpacingU = 120.0f; // between the fighters of a lot
 
-// The wave whose pilots each skill flies like (rookie, regular, veteran, ace).
-constexpr std::array<int, kRangeSkills> kSkillWave = {1, 4, 7, 12};
+// Each skill's level on the ladder (#432): rookie, regular, veteran, ace.
+constexpr std::array<float, kRangeSkills> kSkillLevel = {1.0f, 4.0f, 7.0f, 10.0f};
 
 // A point `ahead` of body 0 along its heading and `right` of that, kept on the map.
 void ahead_of(const Rules& rules, const Body& me, float ahead, float right, float& x, float& y) {
@@ -42,7 +42,7 @@ void ahead_of(const Rules& rules, const Body& me, float ahead, float right, floa
 
 [[nodiscard]] Skill range_skill(const Rules& rules, const RangeSetup& s) noexcept {
     const int level = std::clamp(s.skill, 0, kRangeSkills - 1);
-    return skill_of(rules.ai, kSkillWave[static_cast<std::size_t>(level)]);
+    return enemy_skill(rules, kSkillLevel[static_cast<std::size_t>(level)]);
 }
 
 // The chosen enemies, ahead of you: fighters coming at you, bombers flying your way.

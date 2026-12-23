@@ -8,6 +8,7 @@ add_library(wof_core STATIC
   bot_ai.cpp
   bot_fight.cpp
   bots.cpp
+  skill.cpp
   camera.cpp
   canopy.cpp
   cockpit_damage.cpp

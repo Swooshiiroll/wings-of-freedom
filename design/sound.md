@@ -159,10 +159,10 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.gun_ceiling_db` | -3 | ... which holds it under this peak (est.; -24 to 0 dBFS) |
     | `sound.gun_attack_ms` | 1 | ... its gain coming down over this look-ahead (est.; 0.02 to 5 ms) |
     | `sound.gun_release_ms` | 40 | ... and back up over this (est.; 1 to 2000 ms) |
-    | `sound.other_guns` | 1 | Other planes' guns, as a share of your own guns' loudness in the Sound Mode, before the distance and your canopy (format 63, #408; 0 to 2; Guns in flight) |
-    | `sound.gun_voices` | 8 | Other planes' guns heard at once, the nearest firing planes, with your own on top (format 63; 0 to 16) |
-    | `sound.gun_far_hz` | 1500 | The air's low-pass on guns and hits at `sound.range_u`, opening evenly by octaves to none at `sound.falloff_u`: a far gun is a thud (format 63; 100 to 20000 Hz) |
-    | `sound.hits_on_you` | 1.4 | Hits on your own plane, as a share of your guns' loudness in the Sound Mode (+3 dB; format 64, #408, as the next three: Hits in flight; 0 to 2) |
+    | `sound.other_guns` | 1 | Other planes' guns, as a share of your own guns' loudness in the Sound Mode, before the distance and your canopy (format 65, #408; 0 to 2; Guns in flight) |
+    | `sound.gun_voices` | 8 | Other planes' guns heard at once, the nearest firing planes, with your own on top (format 65; 0 to 16) |
+    | `sound.gun_far_hz` | 1500 | The air's low-pass on guns and hits at `sound.range_u`, opening evenly by octaves to none at `sound.falloff_u`: a far gun is a thud (format 65; 100 to 20000 Hz) |
+    | `sound.hits_on_you` | 1.4 | Hits on your own plane, as a share of your guns' loudness in the Sound Mode (+3 dB; format 66, #408, as the next three: Hits in flight; 0 to 2) |
     | `sound.your_hits` | 1 | Your hits on other planes, the same share however far away (3 dB under hits on you; 0 to 2) |
     | `sound.other_hits` | 0.7 | Others' hits on others, the same share, then by distance and through your canopy (0 to 2) |
     | `sound.hit_voices` | 6 | Planes others are hitting heard at once, the nearest, with the hits on you and yours on others on top (0 to 16) |
@@ -171,7 +171,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     restart. A change to `own_gunner` or a `gun_` key is heard once your guns' voice starts afresh,
     2.5 s after their last shots (`gun_level_spread` builds the guns' and the hits' tables again
     first; the `gun_` keys of the voice itself are read by every plane's as it starts, and by every
-    hit stream's). The others apply at once, format 63's and 64's among them.
+    hit stream's). The others apply at once, format 65's and 66's among them.
 
 ### Engines in flight (#407)
 

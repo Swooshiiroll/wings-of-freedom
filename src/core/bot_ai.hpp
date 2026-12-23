@@ -14,10 +14,10 @@ namespace wof {
 // (pay, the multiplier, the game's end) are core/seats.cpp's. (A bot whose seat a joiner took
 // flies on as a loose bot, a friendly pilot in World::pilots: displace_bot, step 3C.)
 
-// How well a bot flies (owner): Rookie, Seasoned and Veteran aim and react as the enemies of the
-// waves `bots.*_wave` (skill_of); Ace a step past any enemy. Every level looks ahead for collisions
-// by bots.avoid_share of ai.avoid_s (#375, owner: the same for all).
-[[nodiscard]] Skill bot_skill(const BotParams& b, const AiParams& ai, BotSkill s) noexcept;
+// How well a bot flies (#432): its skill's level on the ladder (bots.*_level, core/skill.hpp),
+// fixed for the game. Every level looks ahead for collisions by bots.avoid_share of ai.avoid_s
+// (#375, owner: the same for all).
+[[nodiscard]] Skill bot_skill(const Rules& rules, BotSkill s) noexcept;
 // Enemy plane `enemy` is attacking plane `plane` (#375): within bots.attack_u of it, with its nose
 // within bots.attack_deg of it.
 [[nodiscard]] bool attacking(const World& w, const Rules& rules, int enemy, int plane) noexcept;

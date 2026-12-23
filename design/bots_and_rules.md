@@ -595,7 +595,8 @@ before.
     7 Wingmen, kills were 165 / 188 / 161 for Seasoned / Veteran / Ace that way, and
     161 / 212 / 190 fighting on.
 - **It aims like the targeting gauge.** It uses the same lead sum players see, and fires when the
-  gauge says the shot would hit, out to its guns' real reach. Its skill sets how far off it is.
+  gauge says the shot would hit, out to its guns' real reach. Its skill sets how far off it is, and
+  since #432 how often it misreads its shot (`skill.md`).
 - **It defends itself.** With an enemy on its tail, it breaks hard with Maneuver, turns the fight
   round and takes that enemy as its target. Its skill sets how soon it notices.
   - **It finishes the shot first** (owner, 2026-12-17). While its own target is in its sights
@@ -623,28 +624,16 @@ before.
 
 ### Skill
 
-- **How enemy skill works today** (`skill_of`, `core/ai`): an enemy pilot's aim, reaction and
-  collision look-ahead depend only on the wave number, and are at their best by wave 7. The plane
-  doesn't change them. Separately, every 3 waves the enemy climbs its nation's line of planes.
-- **Four fixed levels** (owner): a bot's skill doesn't change with the waves, and its plane is
-  the copied player's, whatever the wave.
-  - **Rookie:** as wave 1's enemies.
-  - **Seasoned:** as wave 4's.
-  - **Veteran:** as wave 7's, the best an enemy gets.
-  - **Ace:** a step past any enemy (owner): (start) 1° aim error and 0.1 s reaction. It had the
-    full collision look-ahead until #375; every level now has the bots' own look-ahead (above).
-  - Tuning keys, (start) values. Training's rookie to ace levels are unchanged (`training.md`).
-- **Skill sets how it flies too** (owner, 2026-12-16, #375). A Rookie uses Maneuver late and
-  clumsily. Each level uses it better and minds its speed more, up to an Ace that flies like a
-  good player. All of these are (start) values, as `bots.<level>_*` tuning keys:
-
-  | | Rookie | Seasoned | Veteran | Ace |
-  |---|---|---|---|---|
-  | Aim error / look (as above) | 8° / 0.5 s | 5° / 0.29 s | 2° / 0.15 s | 1° / 0.1 s |
-  | Maneuver when the turn is past | 60° | 30° | 20° | 10° |
-  | Lets go of it below (× stall speed) | 1.05 | 1.2 | 1.3 | 1.4 |
-  | Nose down to win speed back | 0° | 0° | 4° | 6° |
-  | Notices an enemy on its tail after | 2.0 s | 1.0 s | 0.6 s | 0.3 s |
+- **One ladder of ten levels** (owner, 2026-12-22, #432; `skill.md` has every number and what each
+  level does badly). It replaced the numbers here: Rookie, Seasoned and Veteran aimed as the enemies
+  of waves 1, 4 and 7, an Ace a step past any, and each had its own Maneuver, speed and noticing.
+  All four played almost the same, and none ever wasted a shot.
+- **Four fixed levels** (owner): Rookie 1, Seasoned 4, Veteran 7, Ace 10. A bot's skill doesn't
+  change with the waves, and its plane is the copied player's, whatever the wave.
+- **An Ace gets about 3 times a Rookie's kills** (owner).
+- **The panel's hints** say what each is like: "Misses a lot, flies clumsily and picks its fights
+  badly.", "About as good as an average player.", "Shoots straight, flies well and helps where it's
+  needed." and "Rarely misses, and stays on a tail once it's there."
 
   The shared (start) values:
   - an enemy is **attacking** a plane within 300 u of it with its nose within 30° of it. The
@@ -796,8 +785,8 @@ The owner's rule (2026-12-14):
     `mp.respawn_s` (Delay), `mp.sos_confirm_s` (Vote Timer), `base.closed_s` (Runway Cooldown) and
     `score.chain_window_s` (Mult. Timer). `mp.wave_per_player` stays: each player's add, before
     Wave Scaling.
-  - New keys: the bots' four skill levels (the waves Rookie, Seasoned and Veteran fly as, and Ace's
-    aim and reaction) and their "low" thresholds.
+  - New keys: the bots' four skill levels (`bots.*_level` on the skill ladder since #432) and their
+    "low" thresholds.
   - `kTuningFormat` goes up, with its history line.
 - **The network:** the lobby's message carries the rules and the bots; the game's start carries
   the rules. The protocol number goes up.

@@ -74,13 +74,13 @@ std::string bot_behaviour_hint(BotBehaviour b) {
 std::string bot_skill_hint(BotSkill s) {
     switch (s) {
     case BotSkill::Rookie:
-        return "Flies like wave 1's enemies.";
+        return "Misses a lot, flies clumsily and picks its fights badly.";
     case BotSkill::Seasoned:
-        return "Flies like wave 4's enemies.";
+        return "About as good as an average player.";
     case BotSkill::Veteran:
-        return "Flies like wave 7's enemies, the best an enemy gets.";
+        return "Shoots straight, flies well and helps where it's needed.";
     case BotSkill::Ace:
-        return "Better than any enemy.";
+        return "Rarely misses, and stays on a tail once it's there.";
     }
     return "";
 }

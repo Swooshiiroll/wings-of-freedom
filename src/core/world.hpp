@@ -61,6 +61,7 @@ struct Rules {
     DamageParams damage;
     PlaneScale scale;
     AiParams ai;
+    SkillParams skill; // the skill ladder (#432)
     WaveParams wave;
     GunnerParams gunner;
     FlakParams flak;

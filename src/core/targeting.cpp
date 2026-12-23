@@ -121,12 +121,14 @@ AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int targe
 
 AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int target,
                    HeightRule rule) {
-    AimSolution s;
     if (me >= w.bodies.size() || !lockable(w, me, target)) {
-        return s;
+        return {};
     }
-    const Body& self = w.bodies[me];
-    const Body& them = w.bodies[static_cast<std::size_t>(target)];
+    return aim_on(rules, w.bodies[me], w.bodies[static_cast<std::size_t>(target)], rule);
+}
+
+AimSolution aim_on(const Rules& rules, const Body& self, const Body& them, HeightRule rule) {
+    AimSolution s;
     s.locked = true;
     s.range_u = std::hypot(them.x - self.x, them.y - self.y);
 
