@@ -520,6 +520,7 @@ std::string to_settings(const Settings& s) {
         out += std::string("pad.") + kFileNames[i] + " = " +
                (b < 0 || b >= kPadButtons ? "none" : kPadWords[static_cast<std::size_t>(b)]) + "\n";
     }
+    out += std::string("combined_fire = ") + (s.combined_fire ? "on" : "off") + "\n";
     out += "keys_version = " + std::to_string(kKeysVersion) + "\n";
     out += "# Keys: SDL scancode numbers, main and second (0 = none)\n";
     for (std::size_t i = 0; i < kActions; ++i) {
@@ -594,6 +595,8 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
                     ok = true;
                 }
             }
+        } else if (key == "combined_fire") {
+            ok = parse_switch(value, s.combined_fire);
         } else if (key == "panel_size") {
             ok = true; // the size option of before the pixel dashboard: ignored
         } else if (key == "nation") {

@@ -168,10 +168,11 @@ enum AudioRow : int {
 enum class ControlsTab : std::uint8_t { Keyboard, Controller };
 // At base: a campaign run's rows. In training: Take off, then Leave training.
 enum BaseRow : int { kBaseTakeOff, kBaseShop, kBaseStandDown, kBaseRows };
-// Controls: one row per action, then reset and back.
-inline constexpr int kControlsReset = static_cast<int>(kActions);
-inline constexpr int kControlsBack = static_cast<int>(kActions) + 1;
-inline constexpr int kControlsRows = static_cast<int>(kActions) + 2;
+// Controls: one row per action, then Combined fire (#444), reset and back.
+inline constexpr int kControlsCombined = static_cast<int>(kActions);
+inline constexpr int kControlsReset = kControlsCombined + 1;
+inline constexpr int kControlsBack = kControlsReset + 1;
+inline constexpr int kControlsRows = kControlsBack + 1;
 
 // Controller: the pad, its options, the flying actions with their buttons, then reset and back.
 // Rumble joins the options with the rumble itself (phase 4).
@@ -179,13 +180,15 @@ inline constexpr std::array<Action, 12> kPadActions{
     Action::Guns,       Action::Cannons,    Action::Heavy,    Action::SwitchHeavy,
     Action::TightTurn,  Action::NextTarget, Action::ZoomIn,   Action::ZoomOut,
     Action::Extinguish, Action::Sos,        Action::NextWave, Action::RadarRange};
-// The stick layout's row sits just below the pad's (#399).
+// The stick layout's row sits just below the pad's (#399), and Combined fire's just above Fire guns
+// (#444: the Keyboard tab's setting too).
 enum ControllerRow : int {
     kPadRow,
     kPadLayout,
     kPadInvert,
     kPadDeadZone,
     kPadResponse,
+    kPadCombined,
     kPadFirstAction
 };
 inline constexpr int kPadReset = kPadFirstAction + static_cast<int>(kPadActions.size());

@@ -173,6 +173,9 @@ struct Settings {
     bool mute = false;
     bool quiet_in_background = true; // silent while the game's window isn't focused
     SoundMode sound_mode = SoundMode::Arcade;
+    // Combined fire (#444, owner 2026-12-22): either fire button, key or pad, fires the machine
+    // guns and the cannons. One setting for both, on both of the Controls page's tabs.
+    bool combined_fire = false;
     KeyBindings keys = default_keys();
     PadSettings pad;
 

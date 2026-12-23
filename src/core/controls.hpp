@@ -43,6 +43,9 @@ struct PadState {
 [[nodiscard]] InputCommand merge_commands(const InputCommand& keys,
                                           const InputCommand& pad) noexcept;
 
+// Combined fire (#444): while it's `on`, either fire button fires the machine guns and the cannons.
+[[nodiscard]] InputCommand combine_fire(InputCommand c, bool on) noexcept;
+
 inline constexpr float kHoldS = 1.0f;     // how long a hold takes
 inline constexpr float kHoldShowS = 0.2f; // and when its bar shows, so a tap doesn't flash it
 

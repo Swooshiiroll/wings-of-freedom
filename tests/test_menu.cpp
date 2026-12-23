@@ -1004,6 +1004,65 @@ TEST_CASE("The Controller tab's stick layout, below the pad: Classic and Twin st
     CHECK(s.pad.layout == StickLayout::Twin);
 }
 
+TEST_CASE("Combined fire is one setting on both Controls tabs, kept by their resets (#444)") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    m.row = kOptionsControls;
+    press(m, s, MenuInput::Select);
+    REQUIRE(m.page == MenuPage::Controls);
+    // The Keyboard tab: below the keys, above Reset.
+    CHECK(kControlsCombined == static_cast<int>(kActions));
+    CHECK(kControlsReset == kControlsCombined + 1);
+    m.row = static_cast<int>(kActions) - 1;
+    press(m, s, MenuInput::Down);
+    REQUIRE(m.row == kControlsCombined);
+    CHECK_FALSE(s.combined_fire);
+    const int slot = m.slot;
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(s.combined_fire);
+    CHECK(menu_input(m, MenuInput::Left, s) == MenuAction::SettingsChanged);
+    CHECK_FALSE(s.combined_fire);
+    CHECK(m.slot == slot); // not the keys' two columns
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
+    CHECK(s.combined_fire);
+    CHECK_FALSE(m.capturing); // a setting, not a key to bind
+    CHECK(menu_input(m, MenuInput::Clear, s) == MenuAction::None);
+    CHECK(s.combined_fire);
+    CHECK(s.keys == default_keys());
+    // A click changes it too, on either arrow.
+    CHECK(menu_click(m, kControlsCombined, 1, s, -1) == MenuAction::SettingsChanged);
+    CHECK_FALSE(s.combined_fire);
+    CHECK(menu_click(m, kControlsCombined, 1, s, 1) == MenuAction::SettingsChanged);
+    CHECK(s.combined_fire);
+    m.row = kControlsReset;
+    press(m, s, MenuInput::Select);
+    CHECK(s.combined_fire);
+    // The Controller tab: the same setting, just above Fire guns.
+    menu_tab(m, ControlsTab::Controller);
+    REQUIRE(m.page == MenuPage::Controller);
+    CHECK(kPadCombined + 1 == kPadFirstAction);
+    CHECK(kPadActions[0] == Action::Guns);
+    m.row = kPadCombined;
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK_FALSE(s.combined_fire);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
+    CHECK(s.combined_fire);
+    CHECK_FALSE(m.capturing);
+    m.row = kPadReset;
+    press(m, s, MenuInput::Select);
+    CHECK(s.combined_fire);
+    CHECK(s.pad.buttons == default_pad_buttons());
+}
+
+TEST_CASE("The Controls tabs' rows and hints fit the smallest view (#444)") {
+    const MenuLayout keys = menu_layout(MenuPage::Controls, 480, 270);
+    CHECK(keys.y + static_cast<float>(kControlsRows) * keys.row_h + 18.0f <= 270.0f);
+    // The Controller tab's rows end above its hint line, 257 px down (game/pad_view.cpp).
+    const MenuLayout pad = menu_layout(MenuPage::Controller, 480, 270);
+    CHECK(pad.y + static_cast<float>(kPadRows) * pad.row_h <= 257.0f);
+}
+
 TEST_CASE("A Controller row's value too wide for its label drops its arrows' spaces (#399)") {
     const float w = menu_layout(MenuPage::Controller, 480, 270).w;
     CHECK(value_tight(12, 10, w));      // STICK LAYOUT <TWIN STICK>

@@ -110,6 +110,14 @@ InputCommand merge_commands(const InputCommand& keys, const InputCommand& pad) n
     return c;
 }
 
+InputCommand combine_fire(InputCommand c, bool on) noexcept {
+    if (on) {
+        c.guns = c.guns || c.cannons;
+        c.cannons = c.guns;
+    }
+    return c;
+}
+
 HoldTimer::Result HoldTimer::update(bool down, float dt) noexcept {
     Result r;
     if (down) {

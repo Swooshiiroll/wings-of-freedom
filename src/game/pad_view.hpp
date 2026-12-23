@@ -31,6 +31,7 @@ struct ControllerPage {
     bool tabs = false;    // the Controls page's tab (#358): its tabs, drawn over it, are the title
     bool on_tabs = false; // the cursor on the tabs
     StickLayout layout = StickLayout::Classic; // the sticks' captions (#399)
+    bool combined_fire = false;                // both fire buttons' words are ALL GUNS (#444)
     std::string row_hint; // the lit row's hint, in place of the keys; "" for the keys
 };
 
