@@ -74,7 +74,7 @@ struct Snapshot {
     WaveState waves;
     BaseState base;
     Match match;
-    std::vector<Seat> seats; // every seat (its hurt_by stays the host's)
+    std::vector<Seat> seats; // every seat (its last_hit, sent_down_by and ran_dry stay the host's)
     Body own;
     // The other planes flying, a player's always, and any that stopped flying in the last 2 s.
     std::vector<OtherBody> others;

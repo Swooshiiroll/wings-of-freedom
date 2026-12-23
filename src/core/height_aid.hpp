@@ -19,8 +19,8 @@ enum class HeightRule : std::uint8_t; // core/weapons.hpp
 // are against it: it's above you, they sit low; below you, high; level, the middle. Inside your
 // gun margin they become flat bars there, red for a target at any range.
 
-// The gun margin they turn level inside: your Aiming Tolerance's (Loose band_forgiving_u, Tight
-// band_strict_u, Auto autoaim_height_u).
+// The gun margin they turn level inside, of the rule your rounds are judged by (core/weapons.hpp
+// your_height_rule): Loose band_forgiving_u, Tight band_strict_u, Auto autoaim_height_u.
 [[nodiscard]] float height_aid_margin_u(const WeaponParams& w, HeightRule rule) noexcept;
 
 // Where the chevrons sit on a plane's sides.

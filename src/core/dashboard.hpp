@@ -250,8 +250,7 @@ struct MessageInput {
     bool edge_warning = false;
     std::string notice;
     float notice_s = 0.0f;
-    bool notice_warns = false; // the notice is a refusal, in red
-    std::string hold_name;     // a button being held (core/controls.hpp): over everything
+    std::string hold_name; // a button being held (core/controls.hpp): over everything
     float hold_share = 0.0f;
     std::string offer;           // the next wave, yours to call
     bool turning_back = false;   // over a closed runway

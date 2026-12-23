@@ -198,6 +198,8 @@ struct Handling {
     float leak_per_s = 0.0f;      // the fuselage: share of a full tank lost per second
     FallParams fall;              // going down: how each kind of fall moves
 };
+// Every engine the plane has is destroyed.
+[[nodiscard]] bool engines_lost(const Damage& m) noexcept;
 // Starts an enemy whose engines are all destroyed falling (a player's plane glides home).
 void start_engine_fall(Body& b) noexcept;
 

@@ -127,9 +127,8 @@ value, hint and `settings.txt` key (the Targeting Aid's hint names its height ch
 (#361, `bots_and_rules.md`: Enemy Aim and Collisions left this page for each save slot's GAME
 RULES; settings.txt keeps their keys, which a slot from before them reads once.)
 
-- **The new names are used everywhere:** the Controls action names (`Aiming tolerance`,
-  `Target assistance / aid`), the in-flight banners (`AIMING TOLERANCE:`, `TARGET ASSISTANCE:`),
-  the Controller tab's button jobs (`ASSIST`) and these docs.
+- **The new names are used everywhere,** these docs too. Aiming Tolerance, the Targeting Aid and
+  Target Assistance change only here: their buttons went with #433 (`controller.md`).
 - **Navigation Tips Off** hides the key-prompt lines along the bottom of the menu screens: the
   title and its menus, the hangar, the fitting screen, the Hangar (PAINT), the multiplayer screens
   and every menu page (the pause menu, Options and its pages, Training Options and the base). A

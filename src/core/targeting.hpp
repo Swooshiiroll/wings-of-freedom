@@ -38,7 +38,8 @@ struct AimSolution {
 
 // How body `me` lines up on body `target` (-1 or gone: nothing locked). Out of gun reach it points
 // at the plane; in reach, at where the plane will be when a round gets there. Whether a shot would
-// hit is judged by the singleplayer gunnery rule (Rules::height_rule).
+// hit is judged by Rules::height_rule, which the game sets for you (core/weapons.hpp
+// your_height_rule).
 [[nodiscard]] AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int target);
 // The same, judged by height rule `rule`: a bot's is the Enemy Aiming Tolerance, which its rounds
 // are judged by (#375).
