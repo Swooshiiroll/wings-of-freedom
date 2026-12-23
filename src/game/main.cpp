@@ -4983,10 +4983,10 @@ int main(int argc, char** argv) {
         // pressed in flight this frame.
         PadGate mouse_gate;
         std::uint32_t mouse_new = 0;
-        // Whether the pointer is kept in the window, hidden; and, once it's let go, whether clicks
-        // wait for the mouse to move: a menu that opens by itself mid-burst takes none unseen.
+        // Whether the pointer is kept in the window, hidden; and, once it's let go, the clicks that
+        // wait for it to move: a menu that opens by itself mid-burst takes none unseen.
         bool pointer_kept = false;
-        bool clicks_wait = false;
+        ClickWait clicks_wait;
         std::uint64_t wait_click_ns = 0; // the click that started a key slot's wait
         // Menus by pad, and the game's own repeat for a direction key held (#320): both reach
         // the screens as key presses from kGameKeys, through the same handlers as real keys.
@@ -6317,13 +6317,17 @@ int main(int argc, char** argv) {
             };
             // Each event, real or the game's own (kGameKeys), goes to the screen showing.
             const auto on_event = [&](const SDL_Event& e) {
-                if (e.type == SDL_EVENT_MOUSE_MOTION &&
-                    (e.motion.xrel != 0.0f || e.motion.yrel != 0.0f)) {
-                    clicks_wait = false;
-                } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && clicks_wait) {
-                    return; // the pointer has only just come back (#445)
-                }
                 const bool in_menu = menu.page != MenuPage::Closed;
+                // As a menu takes over from flight, clicks wait for the pointer to move (#445). Not
+                // on a key's slot that waits for one, nor a touch, which is aimed as it's made.
+                if (e.type == SDL_EVENT_MOUSE_MOTION) {
+                    clicks_wait.moved(e.motion.x, e.motion.y);
+                } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                           (clicks_wait.on || (pointer_kept && busy())) &&
+                           e.button.which != SDL_TOUCH_MOUSEID &&
+                           !(menu.capturing && menu.page == MenuPage::Controls)) {
+                    return;
+                }
                 pads.handle(e);
                 // The pointer hides while the keyboard or a pad is used, back when the mouse
                 // moves (#320).
@@ -6336,7 +6340,8 @@ int main(int argc, char** argv) {
                     if (!pointer_kept) { // flying with the mouse's buttons, it stays hidden (#445)
                         SDL_ShowCursor();
                     }
-                } else if (e.type == SDL_EVENT_KEY_DOWN && e.key.which != kGameKeys) {
+                } else if (e.type == SDL_EVENT_KEY_DOWN && e.key.which != kGameKeys &&
+                           !(clicks_wait.on && e.key.repeat)) { // a key held from flight (#445)
                     SDL_HideCursor();
                 }
                 // A direction key pressed in a menu repeats while held, timed by the game.
@@ -6542,32 +6547,39 @@ int main(int argc, char** argv) {
             };
             // Whether the window has the keyboard: out of it, no mouse button is flight input, as
             // no key is (SDL lets the keys go, but may miss a button let go elsewhere).
-            const auto focused = [&]() {
+            const auto has_focus = [&]() {
                 return (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
             };
             // The mouse's gate (#445): a button held as a menu closes, or as the window comes
             // back, waits to be let go, so the click that chose Resume doesn't fire.
             const auto gate_mouse = [&]() {
+                if (!has_focus()) {
+                    mouse_new = 0;
+                }
                 const std::uint32_t held = SDL_GetMouseState(nullptr, nullptr);
                 mouse_gate.begin(held);
-                mouse_gate.settle(busy() || !focused(), held, mouse_new);
+                mouse_gate.settle(busy() || !has_focus(), held, mouse_new);
             };
             // While you fly with a mouse button bound, the pointer stays in the window, hidden: a
             // click outside it would go to another window, and pause. In a network game that's the
             // whole battle, at base and waiting to respawn too (owner). As a menu takes over, the
             // pointer shows, and clicks wait for it to move.
             const auto keep_pointer = [&]() {
-                const bool keep = !tool_mode && !busy() && !battle_over() && focused() &&
+                const bool keep = !tool_mode && !busy() && !battle_over() && has_focus() &&
                                   mouse_bound(settings.keys);
                 if (keep == pointer_kept) {
                     return;
                 }
                 pointer_kept = keep;
-                clicks_wait = !keep;
                 SDL_SetWindowMouseGrab(window, keep);
                 if (keep) {
+                    clicks_wait.stop();
                     SDL_HideCursor();
                 } else {
+                    float x = 0.0f;
+                    float y = 0.0f;
+                    SDL_GetMouseState(&x, &y);
+                    clicks_wait.start(x, y);
                     SDL_ShowCursor();
                 }
             };
@@ -7387,7 +7399,7 @@ int main(int argc, char** argv) {
             // the Hangar at base may have closed since, its time up).
             gate_mouse();
             const std::uint32_t mouse_held =
-                focused() ? mouse_gate.flight(SDL_GetMouseState(nullptr, nullptr)) : 0u;
+                has_focus() ? mouse_gate.flight(SDL_GetMouseState(nullptr, nullptr)) : 0u;
             for (int b = 1; b <= kMouseButtons; ++b) {
                 keys[static_cast<std::size_t>(mouse_code(b))] =
                     (mouse_held & SDL_BUTTON_MASK(b)) != 0u;
