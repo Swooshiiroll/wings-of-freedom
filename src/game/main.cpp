@@ -6898,7 +6898,8 @@ int main(int argc, char** argv) {
                 extinguish_pressed = false;
                 sos_pressed = false;
             }
-            tuning.rules.height_rule = settings.your_aim;
+            // Your gauge goes by the rule your rounds do: the host's, or your own (#441).
+            tuning.rules.height_rule = your_height_rule(world, settings.your_aim);
             InputCommand scripted;
             scripted.guns = opts.hold_fire;
             scripted.cannons = opts.hold_fire;
@@ -7270,7 +7271,8 @@ int main(int argc, char** argv) {
             // Its height chevrons (#394): on every plane and practice drone, near or far (#418),
             // where you are against each.
             if (settings.targeting && !opening && plane.outcome == Outcome::Flying) {
-                const float margin = height_aid_margin_u(tuning.rules.weapon, settings.your_aim);
+                const float margin = height_aid_margin_u(
+                    tuning.rules.weapon, your_height_rule(world, settings.your_aim));
                 const float full_u = tuning.look.height_aid_full_u;
                 const std::vector<int> aid = height_aid_sides(world, you);
                 for (std::size_t i = 0; i < aid.size() && i < drawn.size(); ++i) {

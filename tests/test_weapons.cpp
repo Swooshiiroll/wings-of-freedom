@@ -12,6 +12,7 @@
 #include "core/ai.hpp"
 #include "core/base.hpp"
 #include "core/fire.hpp"
+#include "core/height_aid.hpp"
 #include "core/hitbox.hpp"
 #include "core/iso.hpp"
 #include "core/score.hpp"
@@ -619,6 +620,29 @@ TEST_CASE("Player Aiming Tolerance: the host's rule for every player's rounds, o
         CAPTURE(static_cast<int>(c.rule));
         CAPTURE(static_cast<int>(c.own));
         CHECK((w.targets[0].hits > 0) == c.hits);
+        // The level bars beside it say the same (#441): red only when a round would hit.
+        const float margin = height_aid_margin_u(r.weapon, your_height_rule(w, c.own));
+        CHECK(chevron_place(w.bodies[0].z, w.targets[0].z, margin, 100.0f).level == c.hits);
+    }
+}
+
+TEST_CASE("Your gauge goes by the rule your rounds do: the host's, or your own (#441)") {
+    World w = one_plane(fifty_rules());
+    for (const HeightRule own : {HeightRule::Forgiving, HeightRule::Strict, HeightRule::AutoAim}) {
+        CAPTURE(static_cast<int>(own));
+        // Singleplayer has no seats, and no Player Aiming Tolerance.
+        w.seats.clear();
+        w.match.rules.player_aim = PlayerAim::Tight;
+        CHECK(your_height_rule(w, own) == own);
+        // A multiplayer battle: the game's rule, or under User your own.
+        w.seats.resize(1);
+        CHECK(your_height_rule(w, own) == HeightRule::Strict);
+        w.match.rules.player_aim = PlayerAim::Loose;
+        CHECK(your_height_rule(w, own) == HeightRule::Forgiving);
+        w.match.rules.player_aim = PlayerAim::None;
+        CHECK(your_height_rule(w, own) == HeightRule::AutoAim);
+        w.match.rules.player_aim = PlayerAim::User;
+        CHECK(your_height_rule(w, own) == own);
     }
 }
 
