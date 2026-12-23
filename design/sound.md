@@ -158,15 +158,15 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.gun_ceiling_db` | -3 | ... which holds it under this peak (est.; -24 to 0 dBFS) |
     | `sound.gun_attack_ms` | 1 | ... its gain coming down over this look-ahead (est.; 0.02 to 5 ms) |
     | `sound.gun_release_ms` | 40 | ... and back up over this (est.; 1 to 2000 ms) |
-    | `sound.other_guns` | 1 | Other planes' guns, as a share of your own guns' loudness in the Sound Mode, before the distance and your canopy (format 63, #408; 0 to 2; Guns in flight) |
-    | `sound.gun_voices` | 8 | Other planes' guns heard at once, the nearest firing planes, with your own on top (format 63; 0 to 16) |
-    | `sound.gun_far_hz` | 1500 | The air's low-pass on guns at `sound.range_u`, opening evenly by octaves to none at `sound.falloff_u`: a far gun is a thud (format 63; 100 to 20000 Hz) |
+    | `sound.other_guns` | 1 | Other planes' guns, as a share of your own guns' loudness in the Sound Mode, before the distance and your canopy (format 65, #408; 0 to 2; Guns in flight) |
+    | `sound.gun_voices` | 8 | Other planes' guns heard at once, the nearest firing planes, with your own on top (format 65; 0 to 16) |
+    | `sound.gun_far_hz` | 1500 | The air's low-pass on guns at `sound.range_u`, opening evenly by octaves to none at `sound.falloff_u`: a far gun is a thud (format 65; 100 to 20000 Hz) |
 
     The voice caps are read when the audio device opens: a change to them is heard after a
     restart. A change to `own_gunner` or a `gun_` key is heard once your guns' voice starts afresh,
     2.5 s after their last shots (`gun_level_spread` builds the guns' tables again first; the
     `gun_` keys of the voice itself are read by every plane's as it starts). The others apply at
-    once, format 63's among them.
+    once, format 65's among them.
 
 ### Engines in flight (#407)
 

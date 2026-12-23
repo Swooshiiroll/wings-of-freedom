@@ -755,8 +755,9 @@ struct Chase {
     int ticks = 0;
 };
 
-Chase chase(int up, int down) {
+Chase chase(int up, int down, std::uint64_t seed) {
     Pair p;
+    p.w.rng = Rng(seed); // the enemy's own dice: how it dodges about
     const auto delay = [up, down](bool going_up) { return going_up ? up : down; };
     const auto none = [](bool) { return false; };
     InputCommand open;
@@ -805,10 +806,17 @@ TEST_CASE("A player's auto-targeting lines up on a turning enemy where the host 
          {std::pair{0, 0}, std::pair{2, 2}, std::pair{4, 5}, std::pair{9, 9}}) {
         CAPTURE(up);
         CAPTURE(down);
-        const Chase c = chase(up, down);
+        // Four enemies' dice: one alone can dodge about more than most.
+        Chase c;
+        for (std::uint64_t seed = 1; seed <= 4; ++seed) {
+            const Chase one = chase(up, down, seed);
+            REQUIRE(one.ticks > 300); // locked throughout
+            c.mean_off_deg += one.mean_off_deg / 4.0f;
+            c.would_hit += one.would_hit;
+            c.ticks += one.ticks;
+        }
         MESSAGE("delay ", up, "/", down, ": ", c.mean_off_deg, " degrees off, ", c.would_hit,
                 " of ", c.ticks, " ticks would hit");
-        REQUIRE(c.ticks > 300); // locked throughout
         // Up to about 150 ms there and back it's a few degrees off and on target most ticks; at
         // 300 ms (9/9) it's further behind, but still often on.
         const bool slow = up + down > 10;

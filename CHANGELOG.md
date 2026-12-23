@@ -5,6 +5,37 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Bot skill rework: one skill ladder** (#432, design/skill.md; owner, 2026-12-22). The bots' four
+  skills played almost the same, an Ace no better than a Veteran, and none ever wasted a shot. Now
+  every number that changes with skill sits on a ladder of ten levels (`core/skill`, `SkillParams`,
+  `Skill`), a mark at levels 1, 4, 7 and 10 and a straight line between; Rookie, Seasoned, Veteran and
+  Ace are those four. A low level misreads its shot and fires when it only thinks it's lined up, turns
+  wide, eases off too late, takes the nearest enemy, tires of a chase, and is late to see its player
+  under attack. A high level turns with its target instead of after it, which ends the circling
+  stalemates, and a Veteran or an Ace that still circles without a shot slows to cut inside, then wins
+  its speed back.
+  - **Measured** (seven alone for 6 minutes, 32 runs): Hunters 19.0, 37.3, 47.4 and 57.0 kills
+    (46, 54, 56 and 53 before); 19.5% to 74% of their rounds hit; a P-40E against a Bf 109F-4 is
+    finished in 2 minutes 99% and 100% of the time by a Veteran and an Ace.
+  - The bot panel's skill hints say what each is like. `kTuningFormat` 63: `skill.*` and
+    `bots.*_level` replace `bots.*_wave`, `ace_aim_deg`, `ace_reaction_s` and the bots' per-skill
+    `*_maneuver_deg`, `*_speed_margin`, `*_regain_pitch_deg` and `*_notice_s`. No protocol change: the
+    host flies every bot.
+- **Enemy skill by plane type** (#432, design/skill.md, The enemies; owner, 2026-12-22). A plane type
+  new to the waves starts with level 1 pilots, rising 1.5 levels a wave, each up to a level either way;
+  the last type of a line reaches level 10 in its 7th wave (`type_level`, `pilot_level`,
+  `enemy_skill`, `core/waves`). It was one skill for everyone by the wave, at its best from wave 7, and
+  hardly showed. A poor enemy misreads its shot, turns wide, eases off late, goes for the nearest player
+  and breaks off after 2 s; the best fires only when it would hit, turns with you and goes for the
+  biggest threat. Enemies still never use Maneuver.
+  - **Measured** (hits four Seasoned Hunters take in 6 minutes, 48 runs): 102 from level 1, 330 from
+    level 5 and 401 from level 10, against 379 before. Whole runs: from wave 1, 299 (447 before); from
+    wave 7, 310 (379); from waves 16 and 31 as before.
+  - The practice range's rookie, regular, veteran and ace are levels 1, 4, 7 and 10. Flak, the bombers'
+    gunners and the SOS escort still go by the wave. Nothing is saved or sent. `kTuningFormat` 64.
+  - `tests/test_net_play.cpp`: the auto-targeting check over the network averages four enemies' dice; it
+    hung on one.
+
 - **Japan, a fourth nation** (design/japan.md): twelve fighters, the A2N3 (1933) to the N1K2-J (1945), each
   with its model, markings, researched figures, upgrades and armour by zone (design/ladders). It has its
   hangar tab, its progress in the saves (`jp`), five new engine sound families (Kotobuki, Sakae, Sakae
@@ -58,7 +89,7 @@ them under its version (see CLAUDE.md, "Releasing").
   version in SIMULATION. In a joined game your engine's revs, heard and on the rev counter, run on
   your own ticks, so late snapshots no longer hold them still. The sound board flies a gun, a fit
   or a bomber's gunners past (F; `--board-fly S` for a shot), and `--sound-sheet` renders fly-bys.
-  Tuning format 63. Every gun lost its click (the owner's pick by ear after v0.1.2-pre.10): the
+  Tuning format 65. Every gun lost its click (the owner's pick by ear after v0.1.2-pre.10): the
   mechanism is off in every mix, and each shot's crack rises over 0.4 ms times its size instead of
   starting at full height. Hits and near misses come next.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
