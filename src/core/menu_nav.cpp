@@ -60,6 +60,12 @@ void PadGate::settle(bool busy, std::uint32_t held, std::uint32_t pressed) noexc
     was_busy = busy;
 }
 
+void ClickWait::moved(float x, float y) noexcept {
+    if (std::hypot(x - from_x, y - from_y) >= kClickMovePx) {
+        on = false;
+    }
+}
+
 bool pad_dir_held(const PadState& pad, NavKey dir) noexcept {
     const bool upright = std::abs(pad.left_y) >= std::abs(pad.left_x);
     switch (dir) {

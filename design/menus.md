@@ -160,7 +160,9 @@ RULES; settings.txt keeps their keys, which a slot from before them reads once.)
     the base panel and the waits to respawn or join too (owner). It's free in menus, the Hangar and
     the end screens, while the window isn't focused, and with none bound.
   - **As a menu takes over** (the end screen or the base menu can open mid-burst), the pointer shows
-    and clicks do nothing until the mouse moves (owner). Keys and pads work at once.
+    and clicks do nothing until it has clearly moved: about 12 pixels from where it was, so a nudge
+    from clicking isn't enough (owner). Keys and pads work at once, and a key slot the player sets
+    waiting takes a mouse button at once.
   - **Out of the window** (alt-tab in a network game), no mouse button is a flight input, as no key
     is, and one held as you come back waits to be let go.
   - **Saved** as codes past SDL's scancodes, 512 to 516 in SDL's order (left, middle, right, the
