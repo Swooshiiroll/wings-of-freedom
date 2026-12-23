@@ -112,16 +112,20 @@
 //                     (#408) fire a gun type while G (the pad's LT) is held, alone or (Q/E) as a
 //                     plane's fit: --board-sound GUN-ID picks one, and --board-as
 //                     ID[:STEP|:gunner] plays that plane's fit or its rear gunner (a bomber's
-//                     gunners); F flies it past you firing. --board-fly S (with --shot) shows
-//                     the picked sound S seconds into its fly-by
+//                     gunners); F flies it past you firing. Its HITS rows (#408), a calibre
+//                     each, land that calibre's usual gun on you while G is held, on what Q/E
+//                     pick: --board-sound hit-cannon20 --board-as fabric (metal, fabric, engine,
+//                     armour or wood). --board-fly S (with --shot) shows the picked sound S
+//                     seconds into its fly-by
 //     --sound-sheet DIR  developer tool: render every recipe in assets/sound/ (custom/sound/
 //                     overrides) into DIR as NAME.wav (48 kHz mono 16-bit; a loop its length's
 //                     preview) and NAME.png (waveform and spectrum), with numbers.txt (length,
 //                     peak, RMS, pitch for each) and exit; needs no window and plays nothing. It
 //                     also renders the engine model's specs (model-*.wav) and the gun model's
 //                     28 guns and every fighter's fit at every GUNS step, ARCADE and SIMULATION,
-//                     and guns, fits and bombers' gunners flown past you (gun-*.wav, #408), with
-//                     their measures and guards
+//                     and guns, fits and bombers' gunners flown past you (gun-*.wav, #408), and
+//                     each calibre's hits on each surface and in flight (hit-*.wav, hits-*.wav),
+//                     with their measures and guards
 //     --ref-sheet DIR developer tool: picture every *.wav in DIR (48 kHz mono 16-bit, a real
 //                     recording to match a recipe against) as NAME.png like the sound sheet's,
 //                     with numbers.txt, and exit; --ref-from S and --ref-len S picture a stretch
@@ -245,6 +249,8 @@
 #include "game/gun_sheet.hpp"
 #include "game/gun_sounds.hpp"
 #include "game/hangar_view.hpp"
+#include "game/hit_sheet.hpp"
+#include "game/hit_sounds.hpp"
 #include "game/menu_view.hpp"
 #include "game/mp_view.hpp"
 #include "game/pad_view.hpp"
@@ -1278,10 +1284,10 @@ int save_crash_sheet(const char* out_path) {
 
 // --sound-sheet: renders every recipe beside the game (assets/sound/, custom/sound/ taking a
 // name's place) into `dir`: NAME.wav, NAME.png (its waveform and spectrum) and numbers.txt, a line
-// for each (core/sound_sheet.hpp), then the engine model's renders (game/engine_sheet.hpp, #419)
-// and the gun model's (game/gun_sheet.hpp, #408). Plays nothing. A recipe, engine spec or gun spec
-// with mistakes is listed by line and left out. 0 if every recipe and spec was good, the gun
-// guards held and every file saved, as the process's exit code.
+// for each (core/sound_sheet.hpp), then the engine model's renders (game/engine_sheet.hpp, #419),
+// the gun model's (game/gun_sheet.hpp, #408) and the hits' (game/hit_sheet.hpp). Plays nothing. A
+// recipe, engine spec or gun spec with mistakes is listed by line and left out. 0 if every recipe
+// and spec was good, the gun guards held and every file saved, as the process's exit code.
 int save_sound_sheet(const char* dir) {
     const char* base = SDL_GetBasePath();
     game::SoundLibrary library(base != nullptr ? base : "");
@@ -1343,6 +1349,10 @@ int save_sound_sheet(const char* dir) {
     }
     // The gun model's renders (#408): the 28 guns, every fighter's fits, and others' flown past.
     if (game::save_gun_models(base != nullptr ? base : "", folder, numbers) != 0) {
+        result = 1;
+    }
+    // The hit model's (#408 build plan D): every calibre on every surface, and hits in flight.
+    if (game::save_hit_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
     const std::string numbers_path = folder + "numbers.txt";
@@ -2956,8 +2966,8 @@ int main(int argc, char** argv) {
                 !sound_board.preselect(sound_library, opts.board_sound,
                                        opts.board_as != nullptr ? opts.board_as : "")) {
                 std::fprintf(stderr,
-                             "--board-sound %s%s%s: no such sound, or that plane and step don't "
-                             "play it%s\n",
+                             "--board-sound %s%s%s: no such sound, or that plane and step (or a "
+                             "hit's surface) don't play it%s\n",
                              opts.board_sound, opts.board_as != nullptr ? " --board-as " : "",
                              opts.board_as != nullptr ? opts.board_as : "",
                              shot_mode ? "; no shot saved" : "");
@@ -2981,6 +2991,18 @@ int main(int argc, char** argv) {
         // heard from your cockpit, and every other's, from there or the camera; none with no
         // flight under the screen.
         game::GunSounds gun_sounds;
+        // The hits in flight (#408 build plan D): taken each tick from the world's events, heard
+        // each frame, on your plane, yours on others and others' on others.
+        game::HitSounds hit_sounds;
+        // The ticks the guns' rounds and the hits are counted on (core/gun_listen.hpp, GunClocks):
+        // the world's, or in a joined game your plane's own, the newest snapshot's and the tick
+        // shown.
+        const auto gun_clocks = [&]() {
+            const ClientSync* sync = mp_join && joined ? &join_link.sync() : nullptr;
+            return sync != nullptr
+                       ? GunClocks::client(sync->sequence(), sync->newest(), sync->shown())
+                       : GunClocks::world(static_cast<std::uint32_t>(world.tick));
+        };
         // The world's sounds pause while the game does (a menu holding the battle, or a
         // singleplayer world waiting under the base panel or the end screens), and resume after
         // (Audio::pause_effects, sent only as it changes).
@@ -7189,6 +7211,7 @@ int main(int argc, char** argv) {
                 // held.
                 engine_sounds.stop(sound_out);
                 gun_sounds.stop(sound_out);
+                hit_sounds.stop(sound_out);
                 hold_effects(false);
                 SDL_SetRenderTarget(renderer, screen.target);
                 if (at_front && opts.show_mp) {
@@ -7473,6 +7496,9 @@ int main(int argc, char** argv) {
                 effects.add(world.events, tuning.rules.weapon.blast_radius_u,
                             static_cast<int>(std::lround(tuning.look.crater_max)));
                 effects.tick(kTickSeconds);
+                // The tick's hits, for their sound (#408).
+                hit_sounds.collect(sound_out, world, tuning.rules, static_cast<int>(you),
+                                   static_cast<int>(view_body()), gun_clocks());
                 own_blast_s = std::max(0.0f, own_blast_s - kTickSeconds);
                 for (const Event& ev : world.events) {
                     if (ev.kind == EventKind::BlastHitPlane && ev.who == static_cast<int>(you) &&
@@ -7723,11 +7749,12 @@ int main(int argc, char** argv) {
             // tick that copies it into `world`.
             const World& fired = sync != nullptr ? sync->world() : world;
             gun_sounds.update(sound_out, GunScene{fired.bodies, drawn, fired.rounds}, tuning.rules,
-                              listener, tuning.sound, settings.sound_mode,
-                              sync != nullptr
-                                  ? GunClocks::client(own_tick, sync->newest(), sync->shown())
-                                  : GunClocks::world(world_tick),
+                              listener, tuning.sound, settings.sound_mode, gun_clocks(),
                               settings.guns_volume, engine_sounds.waiting());
+            // And the hits of the frame's ticks (#408), after the guns: on you, yours on others,
+            // others' on others by where the view draws them.
+            hit_sounds.update(sound_out, drawn, listener, tuning.sound, settings.sound_mode,
+                              gun_clocks(), settings.guns_volume, engine_sounds.waiting());
             draw_scene(renderer, xf, world, shown, drawn, you, sprites, bomb_sprites, effects,
                        tuning, marker && !opening, scene_alpha);
             if (overlay) {

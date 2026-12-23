@@ -434,10 +434,14 @@ GunSoundParams outside_gun_params(const SoundParams& p) noexcept {
 
 VoiceParams outside_guns_heard(float distance_u, HearMode mode, bool from_cockpit,
                                const Muffle& outside, const SoundParams& p) noexcept {
+    return outside_shots_heard(p.other_guns, distance_u, mode, from_cockpit, outside, p);
+}
+
+VoiceParams outside_shots_heard(float share, float distance_u, HearMode mode, bool from_cockpit,
+                                const Muffle& outside, const SoundParams& p) noexcept {
     VoiceParams v;
     const float yours = mode == HearMode::Simulation && from_cockpit ? p.sim_own_guns : p.own_guns;
-    v.gain =
-        std::clamp(p.other_guns * yours, 0.0f, 2.0f) * distance_gain(distance_u, p) * outside.gain;
+    v.gain = std::clamp(share * yours, 0.0f, 2.0f) * distance_gain(distance_u, p) * outside.gain;
     v.muffle_hz = stack_muffles(air_muffle(distance_u, p), outside).hz;
     return v;
 }

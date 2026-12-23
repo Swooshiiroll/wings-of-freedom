@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 #include <vector>
@@ -89,10 +90,19 @@ inline constexpr std::int32_t kGunLagSamples = kSampleRate / 100;
 // so the gain is down before each peak arrives and no sample ever passes the ceiling.
 class GunLimiter {
   public:
+    // A side's driven sound, look + 1 deep: the limiter's own, and a second side's its caller
+    // keeps.
+    using Delay = std::array<std::int32_t, kMaxGunLook + 1>;
+
     // Sets it from the params and clears it.
     void set(const GunSoundParams& p) noexcept;
     // The next sample out for `x` in (the voice's sum before the drive): `look` samples late.
     [[nodiscard]] std::int16_t next(std::int32_t x) noexcept;
+    // The same for two sides (a hit stream on you, core/hit_voice.hpp), both under the gain the
+    // louder needs, so neither moves the other: `left` becomes its sample out, and the right's is
+    // returned. The right's delay is the caller's, cleared as the limiter is set.
+    [[nodiscard]] std::int16_t next_pair(std::int32_t& left, std::int32_t right,
+                                         Delay& right_delay) noexcept;
 
     [[nodiscard]] int look() const noexcept { return look_; }
     // The gain on the sample just out (Q24) and the least since set.
@@ -102,6 +112,12 @@ class GunLimiter {
     [[nodiscard]] std::int64_t limited() const noexcept { return limited_; }
 
   private:
+    // The gain on the sample going out, held_, for one coming in `ax` at its loudest (driven).
+    void hold(std::int64_t ax) noexcept;
+    // `driven` into a side's delay, and that side's sample out at held_.
+    [[nodiscard]] std::int16_t pass(std::int64_t driven, Delay& delay) const noexcept;
+    void step() noexcept; // a sample on
+
     std::int64_t drive_ = kUnity; // Q16
     std::int64_t ceiling_ = 0;    // sample units
     int look_ = 1;
@@ -109,7 +125,7 @@ class GunLimiter {
     std::int64_t n_ = 0;       // samples in
     int in_ = 0;               // where this one goes: in delay_ (n_ round its length),
     int smooth_in_ = 0;        // and in smooth_ (n_ round look_)
-    std::array<std::int32_t, kMaxGunLook + 1> delay_{}; // the driven sound, look + 1 deep
+    Delay delay_{};            // the driven sound
     // The running minimum: (sample, gain) pairs, their gains rising, the oldest first: at most one
     // for each sample of the window, look + 1 (every need above the last).
     std::array<std::int64_t, kMaxGunLook + 1> min_at_{};
@@ -119,9 +135,44 @@ class GunLimiter {
     std::int32_t released_ = 1 << 24;                // after the release, Q24
     std::array<std::int32_t, kMaxGunLook> smooth_{}; // its last `look`, for the average
     std::int64_t smooth_sum_ = 0;
+    int steady_ = 0; // samples since a need in the window, or the gain, last moved
     std::int32_t held_ = 1 << 24;
     std::int32_t lowest_ = 1 << 24;
     std::int64_t limited_ = 0;
+};
+
+// A shot (or a hit, core/hit_voice.hpp) sounding: where it is in its table.
+struct ShotHead {
+    const std::int16_t* table = nullptr;
+    std::int64_t pos_q16 = 0; // into the table at the block's start (below 0: starts in it)
+    std::int32_t length = 0;
+    std::int32_t gain = kUnity;
+
+    [[nodiscard]] bool over() const noexcept { return (pos_q16 >> 16) >= length; }
+};
+// Its next `n` samples (at most kGunBlock) added to `acc`, read at `pace` (Q16, the Doppler
+// ratio: a straight line between the table's samples; at kUnity, as the table has them), and its
+// place moved on.
+void add_shot(ShotHead& ph, std::int32_t pace, std::int32_t* acc, int n) noexcept;
+
+// The shared body: two resonances (kGunBody, kGunAir) rung by the voice's sum, under it.
+class ShotBody {
+  public:
+    // Its modes, each `lift_cdb` over its level.
+    void set(const std::array<GunBodyMode, kGunBody.size()>& modes,
+             std::int32_t lift_cdb = 0) noexcept;
+    // What it adds to the voice for `x`, the voice's sum.
+    [[nodiscard]] std::int32_t next(std::int32_t x) noexcept {
+        std::int64_t body = 0;
+        for (std::size_t m = 0; m < modes_.size(); ++m) {
+            body += std::int64_t{modes_[m].band(x)} * gain_[m];
+        }
+        return static_cast<std::int32_t>(body >> 16);
+    }
+
+  private:
+    std::array<Resonator, kGunBody.size()> modes_{};
+    std::array<std::int32_t, kGunBody.size()> gain_{};
 };
 
 // What a gun voice did (the sheet's and the tests'): rounds given, shots fired and dropped, and its
@@ -193,18 +244,10 @@ class GunVoice {
         bool running = false;
         bool fresh = false; // its burst's first shot is next
     };
-    struct Playhead {
-        const std::int16_t* table = nullptr;
-        std::int64_t pos_q16 = 0; // into the table at the block's start (below 0: starts in it)
-        std::int32_t length = 0;
-        std::int32_t gain = kUnity;
-    };
 
     void restart(int slot) noexcept;
     void shoot(Barrel& b, std::int64_t at, std::int64_t block_start) noexcept;
     void settle_block() noexcept; // at a block's end: stop late barrels, fire early ones
-    // A shot's next `n` samples into acc_, read at the pace.
-    void add_paced(const Playhead& ph, int n) noexcept;
     std::int32_t next_random(int slot) noexcept; // 0..65535, a slot's own stream
 
     std::array<GunSlotPlay, kMaxGunSlots> slots_{};
@@ -214,13 +257,12 @@ class GunVoice {
     std::array<Barrel, kMaxGunSlots * kMaxGunsPerSlot> barrels_{};
     int barrel_count_ = 0;
     std::int64_t delay_most_ = 0;
-    std::array<Playhead, kMaxGunPlayheads> heads_{}; // oldest first
+    std::array<ShotHead, kMaxGunPlayheads> heads_{}; // oldest first
     int head_count_ = 0;
     std::array<std::int32_t, kGunBlock> acc_{};
     std::int32_t pace_ = kUnity;
     bool body_ = true;
-    std::array<Resonator, kGunBody.size()> modes_{};
-    std::array<std::int32_t, kGunBody.size()> mode_gain_{};
+    ShotBody shared_;
     GunLimiter limiter_;
     std::int64_t now_ = 0;
     std::int64_t rounds_ = 0;

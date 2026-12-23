@@ -760,6 +760,34 @@ double shot_centre_hz(const std::vector<std::int16_t>& s, std::size_t at) {
     return total > 0.0 ? weighted / total : 0.0;
 }
 
+Ringing ringing(const std::vector<std::int16_t>& s, double from_s) {
+    const std::vector<double> p =
+        frame_power(s, static_cast<std::ptrdiff_t>(std::lround(from_s * kSampleRate)), kSpectrumN);
+    Ringing r;
+    double sum = 0.0;
+    double logs = 0.0;
+    double strongest = 0.0;
+    int bins = 0;
+    for (std::size_t k = 0; k < p.size(); ++k) {
+        const double f = bin_hz(static_cast<double>(k), kSpectrumN);
+        if (f < 300.0) {
+            continue;
+        }
+        if (p[k] > strongest) {
+            strongest = p[k];
+            r.hz = f;
+        }
+        if (f < 4000.0) {
+            // (a floor far under a sample's last bit, so silence has a logarithm)
+            sum += p[k] + 1e-12;
+            logs += std::log10(p[k] + 1e-12);
+            ++bins;
+        }
+    }
+    r.db = bins > 0 ? 10.0 * (std::log10(sum / bins) - logs / bins) : 0.0;
+    return r;
+}
+
 double shot_rate_hz(const std::vector<std::int16_t>& s, double lo_hz, double hi_hz) {
     constexpr std::size_t kStep = kSampleRate / 2000; // half a millisecond
     const std::size_t n = s.size() / kStep;

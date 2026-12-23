@@ -178,7 +178,10 @@ struct Tuning {
 // how many are heard at once (gun_voices) and the air's low-pass far away (gun_far_hz). (Test
 // builds v0.1.2-pre.10 and 11 had these as 62, with sound.gun_merge_u, gone by decided 46: other
 // planes' barrels keep their own clocks however far off.)
-inline constexpr int kTuningFormat = 63;
+// 64 (#408): hits on planes: their loudness as a share of your guns', on you, yours on others and
+// others' on others (sound.hits_on_you, your_hits, other_hits), and how many planes others are
+// hitting are heard at once (hit_voices).
+inline constexpr int kTuningFormat = 64;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

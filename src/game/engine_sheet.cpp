@@ -18,6 +18,7 @@
 #include "core/planes.hpp"
 #include "core/sound_sheet.hpp"
 #include "game/asset_path.hpp"
+#include "game/sheet_files.hpp"
 
 namespace wof::game {
 namespace {
@@ -69,43 +70,6 @@ constexpr int kRate = 48000;
 constexpr int kSettle = kRate / 4; // let go before each render
 constexpr int kSeconds = 6;
 constexpr int kFade = kRate / 50; // 20 ms each end of the WAV, so it doesn't click
-
-std::string fixed(double v, int places) {
-    char buf[32];
-    std::snprintf(buf, sizeof buf, "%.*f", places, v);
-    return buf;
-}
-
-std::string upper(std::string s) {
-    std::transform(s.begin(), s.end(), s.begin(), [](char c) {
-        return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
-    });
-    return s;
-}
-
-std::optional<std::string> read_text(const std::string& path) {
-    std::size_t size = 0;
-    void* data = SDL_LoadFile(path.c_str(), &size);
-    if (data == nullptr) {
-        return std::nullopt;
-    }
-    std::string text(static_cast<const char*>(data), size);
-    SDL_free(data);
-    return text;
-}
-
-bool save_picture(const Canvas& picture, const std::string& path) {
-    std::vector<Colour> pixels = picture.pixels();
-    SDL_Surface* s =
-        SDL_CreateSurfaceFrom(picture.width(), picture.height(), SDL_PIXELFORMAT_ARGB8888,
-                              pixels.data(), picture.width() * 4);
-    const bool ok = s != nullptr && SDL_SavePNG(s, path.c_str());
-    if (!ok) {
-        SDL_Log("saving %s failed: %s", path.c_str(), SDL_GetError());
-    }
-    SDL_DestroySurface(s);
-    return ok;
-}
 
 } // namespace
 

@@ -77,6 +77,12 @@ struct SoundParams {
     // (air_muffle): open up to falloff_u, gun_far_hz at range_u.
     float other_guns = 1.0f;
     float gun_far_hz = 1500.0f;
+    // Hits (#408 build plan D; design/sound_guns.md, Levels), each a share of your guns' loudness
+    // as other_guns is: on your own plane, the loudest; yours on others, clear at this level
+    // however far away; and others' on others, by distance and through the air as their guns are.
+    float hits_on_you = 1.0f;
+    float your_hits = 0.7f;
+    float other_hits = 0.7f;
     // The gun model and voice (core/gun_model.hpp, core/gun_voice.hpp; GunSoundParams): the share
     // of the real level spread between guns the reports and thumps keep (0.5: a 57 mm 13 dB over a
     // .303, not 26); a slot's other barrels up to this share faster or slower; each barrel's first
@@ -99,6 +105,9 @@ struct SoundParams {
     // Other planes' guns heard at once (#408, decided 20): the nearest firing planes, so the
     // loudest, this many (up to core/gun_listen.hpp's kMaxOtherGuns), your own on top.
     int gun_voices = 8;
+    // Planes struck by others heard at once (#408, decided 20): the nearest, this many (up to
+    // core/hit_listen.hpp's kMaxOtherHits), with the hits on you and yours on others on top.
+    int hit_voices = 6;
     // The music's own voices on top, which effects never take (owner, 2026-12-19); past them the
     // music drops its own quietest note.
     int music_voices = 8;
@@ -138,7 +147,7 @@ struct Muffle {
 [[nodiscard]] Muffle cockpit_muffle(Cockpit c, const SoundParams& p) noexcept;
 
 // How the outside reaches you (design/sound.md, Sound Mode), the one rule for every sound from
-// outside your plane: other planes' engines and guns now, and hits, blasts and flak to come. In
+// outside your plane: other planes' engines, guns and hits now, and blasts and flak to come. In
 // SIMULATION while you hear from your cockpit (`from_cockpit`), through it (cockpit_muffle); in
 // ARCADE, and from the camera in either mode, open air. Damage muffling (#410) stacks on it
 // (stack_muffles).

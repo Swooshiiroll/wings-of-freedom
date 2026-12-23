@@ -6,6 +6,7 @@
 
 #include "core/engine_model.hpp"
 #include "core/gun_voice.hpp"
+#include "core/hit_voice.hpp"
 #include "core/sound_recipe.hpp"
 #include "core/sound_space.hpp"
 #include "core/synth.hpp"
@@ -52,6 +53,11 @@ namespace wof {
 // is its Doppler ratio, kept within a half and 2, taken at once as a one-shot's (its shots read
 // faster or slower, their waves unbroken). Stopping it fires nothing more and lets its shots ring
 // out; it's gone once they have (GunVoice::done).
+//
+// A fifth plays the hits on a plane (#408 build plan D; core/hit_voice.hpp): a hit stream from a
+// pool of kHitVoices, on a bank's hit tables, given each hit as it lands (hit). Its pitch and its
+// stopping are a gun voice's. The stream of hits on you has two sides, each hit's own pan in them,
+// which this voice's pan and muffle then take together.
 //
 // Two buses, effects and music, each with its own voices (the music's are kept for it: effects
 // never take them, owner 2026-12-19) and its volume; then the master volume, the mute, and the
@@ -116,6 +122,9 @@ inline constexpr int kModelAhead = 2 * kMixChunk + 8;
 // Gun voices at once (#408; design/sound_guns.md, Memory and load): your own, the nearest firing
 // planes' (sound.gun_voices, at most 16) and room for some ringing out.
 inline constexpr int kGunVoices = 24;
+// Hit streams at once (#408 build plan D): on you, on the planes you're hitting, on others
+// (sound.hit_voices, at most 16; core/hit_listen.hpp, kHitStreams) and room for some ringing out.
+inline constexpr int kHitVoices = 26;
 // Voices kept at once (PlayOptions::keep): your engine bed, your guns and your hit stream.
 inline constexpr int kMaxKept = 3;
 
@@ -222,6 +231,18 @@ class Mixer {
     // tests' and the sheet's.
     [[nodiscard]] int guns_playing() const noexcept;
     [[nodiscard]] const GunVoice* gun_voice(VoiceId id) const noexcept;
+    // Starts a struck plane's hit stream (#408, core/hit_voice.hpp) on `tables` (which must stay
+    // put and unchanged while it plays: the bank `how.owner` names), its limiter the guns' numbers
+    // `gun`, over `body`, with two sides if it's `wide`; silent until hit gives it one. With every
+    // stream busy, one ringing out goes; if none is, it isn't started (its id isn't valid).
+    VoiceId play_hits(const HitTables* tables, const GunSoundParams& gun, HitBody body, bool wide,
+                      const VoiceParams& params, const PlayOptions& how = {}) noexcept;
+    // A hit for a hit stream (HitVoice::hit); nothing for any other voice.
+    void hit(VoiceId id, const HitShot& h) noexcept;
+    // Hit streams in use (ringing out counts), and one's state (nullptr for none): the tests' and
+    // the sheet's.
+    [[nodiscard]] int hits_playing() const noexcept;
+    [[nodiscard]] const HitVoice* hit_voice(VoiceId id) const noexcept;
     // The voice ended to make room for the last one started (its id; not valid if none was), and
     // forgotten: game/audio tells its owner (design/sound_guns.md, The voice limit: drop notices).
     [[nodiscard]] VoiceId take_dropped() noexcept;
@@ -319,6 +340,7 @@ class Mixer {
         ContinuousVoice synth;
         int run = -1; // an engine-model voice's engines (runs_); -1 for any other
         int gun = -1; // a gun voice's (guns_); -1 for any other
+        int hit = -1; // a hit stream's (hits_); -1 for any other
         bool keep = false;
     };
 
@@ -326,6 +348,14 @@ class Mixer {
     struct GunRun {
         bool used = false;
         GunVoice voice;
+    };
+
+    // A hit stream (play_hits), from the pool, and its right side's muffle filter (the slot's is
+    // its left's).
+    struct HitRun {
+        bool used = false;
+        HitVoice voice;
+        Svf right_muffle;
     };
 
     // An engine-model voice's engines (play_engine), from the pool.
@@ -369,6 +399,8 @@ class Mixer {
     std::vector<std::int16_t> run_tmp_;   // kModelAhead: one model's samples
     std::vector<GunRun> guns_;            // kGunVoices
     std::vector<std::int16_t> gun_buf_;   // kMixChunk
+    std::vector<HitRun> hits_;            // kHitVoices
+    std::vector<std::int16_t> side_buf_;  // kMixChunk: a wide hit stream's right side
     VoiceId dropped_;                     // ended for the last start (take_dropped)
     // kMixChunk frames x 2 sides: for each SoundKind (None first), the effects that pause, then
     // those that don't; then the music
@@ -412,6 +444,11 @@ struct MixerCommand {
         StartGuns,
         // `handle`'s gun voice: `values`, each slot's new rounds (Mixer::fire)
         Fire,
+        // The hits on a plane (#408 build plan D), their stream kept in `handle`'s place: on the
+        // bank's hit tables, over `hit_body`, two-sided if `flag`, with `gun` (Mixer::play_hits)
+        StartHits,
+        // `handle`'s hit stream: `hit_count` of `hits` (Mixer::hit)
+        Hits,
     };
     Kind kind = Kind::Play;
     std::uint16_t handle = 0;
@@ -432,19 +469,24 @@ struct MixerCommand {
     std::array<GunType, kMaxGunSlots> gun_types{};
     int gun_count = 0;
     std::array<std::uint32_t, kMaxGunSlots> gun_seeds{};
-    GunSoundParams gun;
+    GunSoundParams gun; // and StartHits'
+    // StartHits' and Hits'.
+    HitBody hit_body = HitBody::None;
+    std::array<HitShot, 8> hits{};
+    int hit_count = 0;
 };
 
 // When too many commands wait (the audio thread isn't keeping up), the stale ones go, the rest
 // keeping their order (design/sound.md, How the engine runs):
-// - every Play: a one-shot that late would sound at the wrong moment anyway;
+// - every Play and every Hits: a one-shot or a hit that late would sound at the wrong moment
+// anyway;
 // - a Set followed by a later Set or Stop of the same handle;
 // - Volumes, TypeVolumes, Mute, Background or Pause followed by a later one of its kind (the
 //   latest of each always stays).
-// A Start, a StartEngine, a StartGuns, a Fire, a Stop, StopAll and a Bank are never dropped: a lost
-// stop would leave a loop playing for good, a lost bank would never be freed, and a lost Fire would
-// lose rounds the game fired (design/sound_guns.md, Exact shot counts). Main thread only (it
-// allocates).
+// A Start, a StartEngine, a StartGuns, a StartHits, a Fire, a Stop, StopAll and a Bank are never
+// dropped: a lost stop would leave a loop playing for good, a lost bank would never be freed, and a
+// lost Fire would lose rounds the game fired (design/sound_guns.md, Exact shot counts). Main thread
+// only (it allocates).
 void thin_commands(std::vector<MixerCommand>& waiting);
 
 } // namespace wof

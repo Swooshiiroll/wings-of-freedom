@@ -273,6 +273,11 @@ class RoundCounts {
 // (Ear::outside).
 [[nodiscard]] VoiceParams outside_guns_heard(float distance_u, HearMode mode, bool from_cockpit,
                                              const Muffle& outside, const SoundParams& p) noexcept;
+// The same for any shots or hits outside your plane at `share` of your guns' loudness (other_guns;
+// other_hits, core/hit_listen.hpp).
+[[nodiscard]] VoiceParams outside_shots_heard(float share, float distance_u, HearMode mode,
+                                              bool from_cockpit, const Muffle& outside,
+                                              const SoundParams& p) noexcept;
 // Another plane's, `b` as the view draws it, from `ear`: with its pan by its place on the view and
 // its Doppler. The plane the camera rides with is at full loudness, with none.
 [[nodiscard]] VoiceParams other_guns_heard(const Body& b, const Ear& ear, const Listener& listener,

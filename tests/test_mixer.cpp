@@ -867,6 +867,8 @@ TEST_CASE("Thinning waiting commands drops plays and stale settings, never a sta
         cmd(Kind::TypeVolumes, 0, 80), // kept: the latest type volumes
         cmd(Kind::StopAll),            // kept
         cmd(Kind::Play),               // dropped
+        cmd(Kind::StartHits, 3),       // kept: a hit stream
+        cmd(Kind::Hits, 3),            // dropped: hits that late
         cmd(Kind::Mute, 0, 0),         // kept
         cmd(Kind::Pause, 0, 1),        // kept
         cmd(Kind::Background, 0, 1),   // kept
@@ -878,10 +880,10 @@ TEST_CASE("Thinning waiting commands drops plays and stale settings, never a sta
         int value;
     };
     const std::vector<Want> want{
-        {Kind::Stop, 1, 0},         {Kind::Start, 1, 0},      {Kind::Set, 1, 40},
-        {Kind::Bank, 0, 0},         {Kind::Set, 2, 50},       {Kind::Volumes, 0, 60},
-        {Kind::TypeVolumes, 0, 80}, {Kind::StopAll, 0, 0},    {Kind::Mute, 0, 0},
-        {Kind::Pause, 0, 1},        {Kind::Background, 0, 1},
+        {Kind::Stop, 1, 0},         {Kind::Start, 1, 0},   {Kind::Set, 1, 40},
+        {Kind::Bank, 0, 0},         {Kind::Set, 2, 50},    {Kind::Volumes, 0, 60},
+        {Kind::TypeVolumes, 0, 80}, {Kind::StopAll, 0, 0}, {Kind::StartHits, 3, 0},
+        {Kind::Mute, 0, 0},         {Kind::Pause, 0, 1},   {Kind::Background, 0, 1},
     };
     REQUIRE(waiting.size() == want.size());
     for (std::size_t i = 0; i < want.size(); ++i) {
@@ -1343,4 +1345,100 @@ TEST_CASE("A gun voice fires the rounds it's given; stopped, its shots ring out 
     CHECK(next.valid());
     CHECK_FALSE(pool.playing(ids[5]));
     CHECK(pool.guns_playing() == kGunVoices);
+}
+
+TEST_CASE(
+    "A hit stream plays the hits it's given; stopped, they ring out and it's gone; hits on you "
+    "keep their sides, muffled or not; the pool's last free stream") {
+    HitTables t;
+    t.sounds.assign(static_cast<std::size_t>(kCalibres * kHitSurfaces * kHitVariants), {0, 4800});
+    t.samples.assign(4800, 1000);
+    GunSoundParams p;
+    p.drive_cdb = 0;
+    p.ceiling_cdb = 0;
+    Mixer m(48, 4);
+    const VoiceId id = m.play_hits(&t, p, HitBody::None, true, at(1.0f), of_kind(SoundKind::Guns));
+    REQUIRE(id.valid());
+    CHECK(m.hits_playing() == 1);
+    REQUIRE(m.hit_voice(id) != nullptr);
+    CHECK(m.gun_voice(id) == nullptr);
+    std::vector<std::int16_t> out = mix(m, 1024);
+    CHECK(std::all_of(out.begin(), out.end(), [](std::int16_t v) { return v == 0; }));
+    // One in the middle: alike on both sides, at 0.707. One hard left: 1.41 of that there, nothing
+    // on the right.
+    HitShot h;
+    m.hit(id, h);
+    out = mix(m, 4096);
+    CHECK(left(out, 2000) == doctest::Approx(707).epsilon(0.005));
+    CHECK(left(out, 2000) == right(out, 2000));
+    mix(m, 4096);
+    h.pan = -kUnity;
+    m.hit(id, h);
+    out = mix(m, 2048);
+    CHECK(left(out, 1500) == doctest::Approx(1000).epsilon(0.005));
+    CHECK(std::abs(static_cast<int>(right(out, 1500))) <= 1);
+    // Muffled (damage's, one day), each side through its own filter.
+    VoiceParams dull = at(1.0f);
+    dull.muffle_hz = 600.0f;
+    m.set(id, dull);
+    mix(m, 1024);
+    out = mix(m, 256);
+    CHECK(left(out, 100) == doctest::Approx(1000).epsilon(0.02));
+    CHECK(std::abs(static_cast<int>(right(out, 100))) <= 2);
+    // Its pitch is its Doppler ratio.
+    dull.pitch = 1.5f;
+    m.set(id, dull);
+    CHECK(m.hit_voice(id)->pace() == kUnity * 3 / 2);
+    // Stopped: no more, and gone once rung out.
+    m.stop(id);
+    m.hit(id, h);
+    CHECK(m.playing(id));
+    mix(m, kSampleRate / 2);
+    CHECK_FALSE(m.playing(id));
+    CHECK(m.hits_playing() == 0);
+    // No tables, no stream; and only a stream takes hits.
+    CHECK_FALSE(m.play_hits(nullptr, p, HitBody::Air, false, at(1.0f)).valid());
+    const VoiceId other = m.play(t.samples.data(), 4800, at(1.0f));
+    m.hit(other, h);
+    CHECK(m.hit_voice(other) == nullptr);
+
+    Mixer pool(64, 4);
+    std::vector<VoiceId> ids;
+    for (int k = 0; k < kHitVoices; ++k) {
+        ids.push_back(pool.play_hits(&t, p, HitBody::Air, false, at(1.0f)));
+        CHECK(ids.back().valid());
+    }
+    CHECK_FALSE(pool.play_hits(&t, p, HitBody::Air, false, at(1.0f)).valid());
+    pool.stop(ids[3]);
+    CHECK(pool.play_hits(&t, p, HitBody::Air, false, at(1.0f)).valid());
+    CHECK_FALSE(pool.playing(ids[3]));
+    CHECK(pool.hits_playing() == kHitVoices);
+}
+
+TEST_CASE("Your engine, guns and hits are all kept, and a hit stream follows the Guns volume") {
+    HitTables t;
+    t.sounds.assign(static_cast<std::size_t>(kCalibres * kHitSurfaces * kHitVariants), {0, 48000});
+    t.samples.assign(48000, 1000);
+    Mixer m(4, 1);
+    const std::vector<std::int16_t> dc(48000, 1000);
+    PlayOptions keep = of_kind(SoundKind::Guns);
+    keep.keep = true;
+    std::array<VoiceId, 3> kept{m.play(dc.data(), 48000, at(0.01f), keep),
+                                m.play(dc.data(), 48000, at(0.01f), keep),
+                                m.play_hits(&t, {}, HitBody::None, true, at(0.01f), keep)};
+    for (int k = 0; k < 10; ++k) {
+        m.play(dc.data(), 48000, at(1.0f));
+    }
+    for (const VoiceId id : kept) {
+        CHECK(m.kept(id));
+        CHECK(m.playing(id));
+    }
+    Mixer quiet(4, 1);
+    const VoiceId id =
+        quiet.play_hits(&t, {}, HitBody::Air, false, at(1.0f), of_kind(SoundKind::Guns));
+    quiet.hit(id, {});
+    quiet.set_volume(Volume::Guns, 0);
+    mix(quiet, 1024);
+    const std::vector<std::int16_t> out = mix(quiet, 1024);
+    CHECK(std::all_of(out.begin(), out.end(), [](std::int16_t v) { return v == 0; }));
 }

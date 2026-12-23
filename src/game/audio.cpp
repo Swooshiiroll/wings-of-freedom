@@ -31,7 +31,8 @@ constexpr std::uint16_t next_gen(std::uint16_t gen) noexcept {
 // Whether a command starts a voice (Audio::room counts them, sent and run).
 constexpr bool starts_voice(const Command& c) noexcept {
     return c.kind == Command::Kind::Play || c.kind == Command::Kind::Start ||
-           c.kind == Command::Kind::StartEngine || c.kind == Command::Kind::StartGuns;
+           c.kind == Command::Kind::StartEngine || c.kind == Command::Kind::StartGuns ||
+           c.kind == Command::Kind::StartHits;
 }
 
 // A voice the audio thread ended unasked (#408, design/sound_guns.md, The voice limit): its handle
@@ -241,14 +242,27 @@ void SoundLibrary::build_guns() {
     gun_tables_ = std::move(set);
 }
 
+void SoundLibrary::build_hits() {
+    const Uint64 from = SDL_GetTicksNS();
+    auto hits = std::make_shared<HitTables>(build_hit_tables(gun_params_.level_spread));
+    SDL_Log("hit tables: %zu hits, %.1f MB, built in %.0f ms", hits->sounds.size(),
+            static_cast<double>(hits->samples.size()) * 2.0 / 1e6,
+            static_cast<double>(SDL_GetTicksNS() - from) / 1e6);
+    hit_tables_ = std::move(hits);
+}
+
 void SoundLibrary::set_gun_params(const GunSoundParams& p) {
     if (p.lead == gun_params_.lead && p.level_spread == gun_params_.level_spread) {
         return;
     }
+    const bool spread = p.level_spread != gun_params_.level_spread;
     gun_params_.lead = p.lead;
     gun_params_.level_spread = p.level_spread;
     if (gun_tables_ != nullptr) {
         build_guns();
+        if (spread) {
+            build_hits();
+        }
         ++version_;
     }
 }
@@ -263,6 +277,7 @@ void SoundLibrary::load() {
     }
     read_engines(false);
     read_guns(false);
+    build_hits();
     music_ = asset_names(base_, "music", ".txt");
     const auto bad =
         std::count_if(sounds_.begin(), sounds_.end(), [](const SoundEntry& e) { return !e.ok(); });
@@ -361,6 +376,8 @@ struct Audio::Bank {
     // Every gun's shot tables (#408): the library's, shared with the banks after it until a spec
     // changes; a gun voice holds its bank (PlayOptions::owner) while it plays.
     std::shared_ptr<const GunTableSet> guns;
+    // Every hit's samples, the same way.
+    std::shared_ptr<const HitTables> hits;
 };
 
 // The audio thread's side. Everything is set aside up front; nothing here allocates.
@@ -481,6 +498,20 @@ void Audio::Engine::run(const Command& c) noexcept {
     }
     case Command::Kind::Fire:
         mixer.fire(voices[c.handle], c.values);
+        break;
+    case Command::Kind::StartHits: {
+        PlayOptions how = c.how;
+        how.owner = bank;
+        how.kind = SoundKind::Guns;
+        started(c, bank != nullptr
+                       ? mixer.play_hits(bank->hits.get(), c.gun, c.hit_body, c.flag, c.params, how)
+                       : VoiceId{});
+        break;
+    }
+    case Command::Kind::Hits:
+        for (int h = 0; h < std::min(c.hit_count, static_cast<int>(c.hits.size())); ++h) {
+            mixer.hit(voices[c.handle], c.hits[static_cast<std::size_t>(h)]);
+        }
         break;
     case Command::Kind::Set:
         mixer.set(voices[c.handle], c.params);
@@ -682,6 +713,7 @@ void Audio::update(const SoundLibrary& library) {
             }
         }
         bank->guns = library.gun_tables();
+        bank->hits = library.hit_tables();
         Command c;
         c.kind = Command::Kind::Bank;
         c.bank = bank.get();
@@ -787,6 +819,48 @@ void Audio::fire_guns(Voice voice, const std::array<int, kMaxGunSlots>& rounds) 
     c.handle = voice.slot;
     c.values = rounds;
     send(c);
+}
+
+bool Audio::has_hits() const noexcept {
+    return published_ != nullptr && published_->hits != nullptr;
+}
+
+Voice Audio::start_hits(HitBody under, bool wide, const GunSoundParams& gun,
+                        const VoiceParams& params, const PlayOptions& how) {
+    if (!live() || !has_hits()) {
+        return {};
+    }
+    const Voice v = take_handle();
+    if (!v.valid()) {
+        return {};
+    }
+    Command c;
+    c.kind = Command::Kind::StartHits;
+    c.handle = v.slot;
+    c.gen = v.gen;
+    c.params = params;
+    c.how = how;
+    c.gun = gun;
+    c.hit_body = under;
+    c.flag = wide;
+    send(c);
+    return v;
+}
+
+void Audio::hit(Voice voice, std::span<const HitShot> shots) {
+    if (!voice.valid() || voice.slot >= kHandles || gens_[voice.slot] != voice.gen) {
+        return;
+    }
+    Command c;
+    c.kind = Command::Kind::Hits;
+    c.handle = voice.slot;
+    while (!shots.empty()) {
+        const std::size_t n = std::min(shots.size(), c.hits.size());
+        std::copy_n(shots.begin(), n, c.hits.begin());
+        c.hit_count = static_cast<int>(n);
+        send(c);
+        shots = shots.subspan(n);
+    }
 }
 
 bool Audio::ended(Voice voice) const noexcept {

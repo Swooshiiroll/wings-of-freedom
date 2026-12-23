@@ -36,6 +36,10 @@ add_library(wof_core STATIC
   gun_model.cpp
   gun_spec.cpp
   gun_voice.cpp
+  hit_listen.cpp
+  hit_model.cpp
+  hit_sound.cpp
+  hit_voice.cpp
   flak.cpp
   flight.cpp
   game_rules.cpp
@@ -78,6 +82,7 @@ add_library(wof_core STATIC
   self_update.cpp
   settings.cpp
   slot_list.cpp
+  shot_parts.cpp
   slots.cpp
   sound_recipe.cpp
   sound_sheet.cpp

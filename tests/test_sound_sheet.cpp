@@ -638,3 +638,23 @@ TEST_CASE("Engine measures: the comb's strongest line, and its lines in the soun
     CHECK(toned.comb_signal[5] > toned.comb_signal[4] + 20.0);
     CHECK(toned.comb_signal[5] > toned.comb_signal[6] + 20.0);
 }
+
+TEST_CASE("Ringing: a struck plate's lines stand far over noise's, and the strongest is found") {
+    std::vector<std::int16_t> ring(9600);
+    std::vector<std::int16_t> hiss(9600);
+    std::uint32_t x = 1;
+    for (std::size_t i = 0; i < ring.size(); ++i) {
+        const double t = static_cast<double>(i) / 48000.0;
+        ring[i] = static_cast<std::int16_t>(8000.0 * std::exp(-t / 0.05) *
+                                            std::sin(2.0 * 3.14159265358979 * 1500.0 * t));
+        x ^= x << 13u;
+        x ^= x >> 17u;
+        x ^= x << 5u;
+        hiss[i] = static_cast<std::int16_t>(static_cast<int>(x >> 17u) - 16384);
+    }
+    CHECK(ringing(ring, 0.01).db > 20.0);
+    CHECK(ringing(ring, 0.01).hz == doctest::Approx(1500.0).epsilon(0.01));
+    CHECK(ringing(hiss, 0.01).db < 5.0);
+    CHECK(ringing(std::vector<std::int16_t>(9600, 0), 0.01).hz == 0.0);
+    CHECK(ringing(ring, 1.0).hz == 0.0); // past its end
+}

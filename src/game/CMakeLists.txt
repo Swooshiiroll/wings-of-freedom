@@ -11,6 +11,8 @@ add_executable(wof
   ground_view.cpp
   gun_sheet.cpp
   gun_sounds.cpp
+  hit_sheet.cpp
+  hit_sounds.cpp
   front_view.cpp
   showcase_view.cpp
   game_dir.cpp
@@ -21,6 +23,7 @@ add_executable(wof
   mp_view.cpp
   pad_view.cpp
   rules_view.cpp
+  sheet_files.cpp
   slots_view.cpp
   sound_board.cpp
   ui_draw.cpp)

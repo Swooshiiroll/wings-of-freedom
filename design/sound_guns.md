@@ -1055,7 +1055,7 @@ The spec:
   - a Hurricane I's eight Brownings: about 9 playheads, about 130 operations a sample: about
     0.2% of a core;
   - the busiest fit (WB 81 pods, 18 playheads): about 0.3%.
-- **Hit streams** are 1-4 playheads: about 0.05% each.
+- **Hit streams** are 1-4 playheads: about 0.05% each (as built 0.14-0.17%: the limiter and body).
 - **The near-miss stream** costs less than that.
 - **A 16-plane dogfight** (your guns plus the 8 nearest firing, 8 hit streams, near misses):
   - worst case about 3% of one core, every voice at the busiest fits;
@@ -1096,7 +1096,7 @@ come back when there's room. Q11 asks for 48.
 
 - **Gun tables:** 22 types × (close + outside + 1-3 cockpit installations) × 4 variants:
   about 5 MB.
-- **Hits:** 135 one-shots of about 250 ms: about 3.2 MB.
+- **Hits:** 135 one-shots of about 250 ms: about 3.2 MB (as built 4.7 MB).
 - **Near misses and the click:** about 0.3 MB.
 - **Built at load:** about 4 M samples by integer code, est. 50-100 ms, on the loader beside the
   recipes.
@@ -1287,6 +1287,36 @@ what to listen for.
 
   **Hear:** hits on you by part (a Hurricane's fuselage rips; its engine clangs; its armour
   pings), your hits on others, others' far off.
+
+  **As built:**
+  - **How loud a hit is:** a rifle round's hit is 3 dB under a .303's own shot. Level with it, the
+    limiter flattened the cannon's hits towards the rifle's.
+  - **Rifle and .50 rounds tear fabric too,** for 30-45 ms after the pop; cannon rip it for 160-390 ms.
+  - **After a cannon hit come small crackles:** a shell's fragments on metal and engines, splinters on
+    wood. They're meant; they're also the nearest thing here to the guns' click (decided 45), so
+    they're the owner's to judge.
+  - **The airframe's thud in SIMULATION** is the guns' body 14 dB louder: at 6 dB it added almost
+    nothing.
+  - **Hits on you are one stream with two sides,** so both wings can be struck at once.
+  - **The 2-pounder's flak is heard as the 37 mm:** its shell bursts, and the bank's 40 mm is the
+    Vickers S's solid shot. **A shooter or gun that's gone** counts as a rifle round.
+  - **The guards:** calibres within 40% of each other in energy (0.7 dB) may fall in either order, as
+    the limiter decides those; no sample steps more than twice a smooth rise to the hit's peak.
+  - **`hits-yours` and `hits-others` have no engine in them;** the mixes for the levels do.
+  - **Cost:** a stream of hits on you, all its playheads busy, 0.17% of a core; the others about 0.14%.
+    The bank is 4.7 MB, built in about 115 ms at load. Everything at its absolute busiest (your guns,
+    8 others' and 7 hit streams, nine planes each firing 340 rounds a second) is 3.5%, over the 3%
+    budget; nine planes with eight Brownings and 7 planes hit 60 times a second, 2.7%.
+  - **At the starting levels,** RMS while they land, against your eight Brownings / your engine at full
+    throttle:
+
+    | Hits | ARCADE | SIMULATION |
+    |---|---|---|
+    | On you, 12 rifle rounds a second | −11 to −12 / −5 to −6 dB | −7 to −10 / −6 to −9 dB |
+    | On you, five 20 mm a second | −7 to −9 / −1 to −3 dB | −4 to −5 / −3 to −4 dB |
+    | Yours, eight Brownings hitting | −7 / −1 dB | −6 / −5 dB |
+    | Others', 400 u off | −13 / −7 dB | −20 / −19 dB |
+    | Others', 1,200 u off | −19 / −13 dB | −26 / −25 dB |
 - **E. Near misses and the click.** Sheet:
   - `nearmiss-<calibre>-8u.wav`, `-20u.wav` and `-40u.wav`;
   - `nearmiss-<calibre>-whizz.wav`;
@@ -1308,6 +1338,16 @@ what to listen for.
 - the busiest fit's voice costs under 0.4% of a core.
 
 ## Open questions
+
+**Step D's** (2026-12-23), waiting on the owner:
+
+1. **How loud hits on you are** (`sound.hits_on_you`): of four mixes in each mode, A 0.5, B 1, C 1.4,
+   D 2. **Recommended: C.** At B a rifle hit hardly stands out of your engine; D reaches full scale in
+   SIMULATION.
+2. **How loud your hits on others are** (`sound.your_hits`): A 0.35, B 0.7, C 1, D 1.4.
+   **Recommended: C with C above** (3 dB under hits on you, decided 6), else B.
+3. **The crackle after a cannon hit** (fragments, splinters): kept, softer, or gone?
+4. **The CPU budget** in the case nobody should meet, 3.5% against 3%. **Recommended: accept it.**
 
 **Step C's** (2026-12-22; 2 and 3 are still the owner's to answer):
 
