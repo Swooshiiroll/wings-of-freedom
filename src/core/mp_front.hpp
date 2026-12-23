@@ -83,6 +83,9 @@ inline constexpr bool kMpHangarOpen = kMpHangarWired;
 
 struct MpFront {
     MpPage page = MpPage::Menu;
+    // The box highlighted by Ctrl+A (#456), by its page and row (mp_selected; 0 for none). A co-op
+    // save's name has its own (SlotList::selected).
+    int selected_box = 0;
     bool first_name = false; // the name screen came before any name: its Back leaves Multiplayer
     int menu_row = kMpMenuHost;
     std::string pilot;                   // your name as kept (multiplayer.txt)
@@ -287,9 +290,19 @@ void mp_lobby_seen(MpFront& f, const GameRules& rules, bool ready);
 MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby);
 // Tab: on Join, to the address and back.
 void mp_tab(MpFront& f) noexcept;
-// Text typed (SDL's text input) into the line showing, and Backspace.
+// Text typed (SDL's text input) into the line showing, and Backspace. On a highlighted box, text
+// replaces what's there (unless none of it fits: then the box stays), and Backspace clears it.
 MpAction mp_type(MpFront& f, std::string_view text);
 MpAction mp_backspace(MpFront& f);
+// The text boxes' copy and paste (#456, owner 2026-12-23), on the box being typed into:
+// Ctrl+A highlights all of it, if there's any; a key, Tab, a click or another box drops that.
+void mp_select_all(MpFront& f);
+[[nodiscard]] bool mp_selected(const MpFront& f) noexcept;
+void mp_deselect(MpFront& f) noexcept; // for the keys that do nothing else here (Home, End...)
+// What Ctrl+C and Ctrl+X take: all of the box, or "" for none, or a password (never copied out).
+[[nodiscard]] std::string mp_copy(const MpFront& f);
+// Ctrl+V: the clipboard's line (paste_line), typed. The port takes only digits, or none of it.
+MpAction mp_paste(MpFront& f, std::string_view clipboard);
 // Whether a line is being typed into: letters are text then, not keys.
 [[nodiscard]] bool mp_typing(const MpFront& f) noexcept;
 // The line being typed into, for its caret ("" for none).
