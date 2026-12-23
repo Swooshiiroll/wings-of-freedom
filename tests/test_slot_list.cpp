@@ -438,3 +438,41 @@ TEST_CASE("A double click plays a slot; a click on + NEW SLOT names a new one") 
     CHECK(slot_click_row(broken, 0, 2).what == SlotDo::None);
     CHECK(broken.mode == SlotMode::Browse);
 }
+
+TEST_CASE("A slot's name can be highlighted: typing replaces it, Backspace clears it (#456)") {
+    SlotList l = open_slot_list({}, "0.1.1");
+    slot_select_all(l);
+    CHECK_FALSE(l.selected); // nothing is being named
+    slot_begin_new(l);
+    REQUIRE(l.mode == SlotMode::Naming);
+    REQUIRE_FALSE(l.text.empty()); // a suggested name
+
+    slot_select_all(l);
+    CHECK(l.selected);
+    const std::string kept = l.text;
+    slot_type(l, "@#/"); // none of it allowed: the name and its highlight stay
+    CHECK(l.text == kept);
+    CHECK(l.selected);
+    slot_type(l, "Battle of Britain");
+    CHECK(l.text == "Battle of Britain");
+    CHECK_FALSE(l.selected);
+    slot_type(l, " 2"); // on the end again
+    CHECK(l.text == "Battle of Britain 2");
+
+    slot_backspace(l);
+    CHECK(l.text == "Battle of Britain ");
+    slot_select_all(l);
+    slot_backspace(l);
+    CHECK(l.text.empty());
+    CHECK_FALSE(l.selected);
+    slot_select_all(l);
+    CHECK_FALSE(l.selected); // an empty name has nothing to highlight
+
+    // A paste past the limit keeps what fits; Esc drops the highlight with the name.
+    slot_type(l, std::string(40, 'x'));
+    CHECK(l.text.size() == kSlotNameMax);
+    slot_select_all(l);
+    (void)slot_input(l, MenuInput::Back);
+    CHECK_FALSE(l.selected);
+    CHECK(l.mode == SlotMode::Browse);
+}

@@ -53,14 +53,18 @@ bool field_char_ok(FieldKind kind, char c) noexcept {
     return false;
 }
 
-bool field_type(TextField& f, std::string_view typed) {
+bool field_type(TextField& f, std::string_view typed, bool replace) {
+    std::string text = replace ? std::string{} : f.text;
     bool any = false;
     for (const char c : typed) {
-        if (f.text.size() >= field_max(f.kind) || !field_char_ok(f.kind, c)) {
+        if (text.size() >= field_max(f.kind) || !field_char_ok(f.kind, c)) {
             continue;
         }
-        f.text += c;
+        text += c;
         any = true;
+    }
+    if (any) {
+        f.text = std::move(text);
     }
     return any;
 }
