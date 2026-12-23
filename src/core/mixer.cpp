@@ -108,7 +108,8 @@ Mixer::Mixer(int voice_cap, int music_voices)
       synth_buf_(static_cast<std::size_t>(kMixChunk)),
       runs_(static_cast<std::size_t>(kEngineModelVoices)),
       run_out_(static_cast<std::size_t>(kMixChunk)),
-      run_tmp_(static_cast<std::size_t>(kModelAhead)), acc_(kAccSize) {
+      run_tmp_(static_cast<std::size_t>(kModelAhead)), guns_(static_cast<std::size_t>(kGunVoices)),
+      gun_buf_(static_cast<std::size_t>(kMixChunk)), acc_(kAccSize) {
     percent_.fill(100);
     for (Ramp& r : volume_) {
         r.jump(kUnity);
@@ -209,31 +210,62 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
     }
 }
 
+std::int64_t Mixer::heard_gain(std::int64_t gain, SoundKind kind) const noexcept {
+    if (kind == SoundKind::None || static_cast<int>(kind) >= kSoundKinds) {
+        return gain;
+    }
+    return (gain * volume_[index_of(type_volume(kind))].target) >> 16;
+}
+
+bool Mixer::keeps(const PlayOptions& how) const noexcept {
+    if (!how.keep || how.bus != Bus::Effects) {
+        return false;
+    }
+    const auto kept_now = std::count_if(slots_.begin(), slots_.end(), [](const Slot& s) {
+        return s.active && s.keep && !s.stopping;
+    });
+    return kept_now < kMaxKept;
+}
+
 Mixer::Slot* Mixer::pick_slot(const VoiceParams& params, const PlayOptions& how) noexcept {
     // Each bus picks from its own voices: the effects' first, then the music's.
     const auto from = static_cast<std::size_t>(how.bus == Bus::Effects ? 0 : effects_cap_);
     const auto to =
         how.bus == Bus::Effects ? static_cast<std::size_t>(effects_cap_) : slots_.size();
-    const std::int64_t mine = to_q16(params.gain, 0.0f, 2.0f);
+    const SoundKind kind = how.bus == Bus::Effects ? how.kind : SoundKind::None;
+    const std::int64_t mine = heard_gain(to_q16(params.gain, 0.0f, 2.0f), kind);
     for (std::size_t i = from; i < to; ++i) {
         if (!slots_[i].active) {
             return &slots_[i];
         }
     }
-    // Every voice is busy: the quietest goes (one fading out first), the oldest of equals; unless
-    // the new one would be the quietest.
+    // Every voice is busy: the quietest as heard goes, the oldest of equals, never a kept one;
+    // unless the new one would be the quietest and isn't kept itself. One heard at nothing (its
+    // type at 0, or its own gain) goes first of all (#408, Type volumes in the drop order), then
+    // one fading out, which its holder has let go of already.
     Slot* pick = nullptr;
     std::int64_t quietest = 0;
+    bool pick_fading = false;
     for (std::size_t i = from; i < to; ++i) {
         Slot& s = slots_[i];
-        const std::int64_t a = s.stopping ? 0 : s.gain;
-        if (pick == nullptr || a < quietest ||
-            (a == quietest && static_cast<std::int32_t>(s.serial - pick->serial) < 0)) {
+        if (s.keep && !s.stopping) {
+            continue;
+        }
+        const std::int64_t heard = heard_gain(s.gain, s.kind);
+        const std::int64_t a = s.stopping ? 0 : heard;
+        const bool fading = s.stopping && heard > 0; // still heard, for now
+        if (pick == nullptr || a < quietest || (a == quietest && pick_fading && !fading) ||
+            (a == quietest && fading == pick_fading &&
+             static_cast<std::int32_t>(s.serial - pick->serial) < 0)) {
             pick = &s;
             quietest = a;
+            pick_fading = fading;
         }
     }
-    return mine < quietest ? nullptr : pick;
+    if (pick == nullptr) {
+        return nullptr; // every voice kept (a cap under kMaxKept + 1)
+    }
+    return mine < quietest && !keeps(how) ? nullptr : pick;
 }
 
 VoiceId Mixer::start_slot(bool continuous, const VoiceParams& params,
@@ -242,9 +274,15 @@ VoiceId Mixer::start_slot(bool continuous, const VoiceParams& params,
     if (pick == nullptr) {
         return {};
     }
+    const bool keep = keeps(how);
+    // One playing ended to make room is told (a voice already stopping has been let go).
+    dropped_ = pick->active && !pick->stopping
+                   ? VoiceId{static_cast<std::uint32_t>(pick - slots_.data()), pick->serial}
+                   : VoiceId{};
     end(*pick); // its engines back, if it had any
     *pick = Slot{};
     pick->active = true;
+    pick->keep = keep;
     pick->continuous = continuous;
     pick->bus = how.bus;
     pick->pauses = how.pauses;
@@ -333,10 +371,77 @@ int Mixer::engines_playing() const noexcept {
         std::count_if(runs_.begin(), runs_.end(), [](const EngineRun& r) { return r.used; }));
 }
 
+VoiceId Mixer::play_guns(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int slot_count,
+                         const std::array<std::uint32_t, kMaxGunSlots>& seeds,
+                         const GunSoundParams& gun, const VoiceParams& params,
+                         const PlayOptions& how) noexcept {
+    // A voice for it first: none (its bus full of louder voices), and nothing is ended for it.
+    if (pick_slot(params, how) == nullptr) {
+        return {};
+    }
+    // Its state from the pool; all in use, one ringing out gives its own up.
+    auto spare = std::find_if(guns_.begin(), guns_.end(), [](const GunRun& g) { return !g.used; });
+    if (spare == guns_.end()) {
+        for (Slot& s : slots_) {
+            if (s.active && s.gun >= 0 && s.stopping) {
+                const int at = s.gun;
+                end(s);
+                spare = guns_.begin() + at;
+                break;
+            }
+        }
+    }
+    if (spare == guns_.end()) {
+        return {};
+    }
+    const VoiceId id = start_slot(false, params, how);
+    Slot* s = find(id);
+    if (s == nullptr) {
+        return {};
+    }
+    s->owner = how.owner;
+    spare->used = true;
+    spare->voice.start(slots, slot_count, seeds, gun);
+    s->gun = static_cast<int>(spare - guns_.begin());
+    return id;
+}
+
+void Mixer::fire(VoiceId id, const std::array<int, kMaxGunSlots>& rounds) noexcept {
+    Slot* s = find(id);
+    if (s != nullptr && s->gun >= 0 && !s->stopping) {
+        guns_[static_cast<std::size_t>(s->gun)].voice.fire(rounds);
+    }
+}
+
+int Mixer::guns_playing() const noexcept {
+    return static_cast<int>(
+        std::count_if(guns_.begin(), guns_.end(), [](const GunRun& g) { return g.used; }));
+}
+
+const GunVoice* Mixer::gun_voice(VoiceId id) const noexcept {
+    const Slot* s = find(id);
+    return s != nullptr && s->gun >= 0 ? &guns_[static_cast<std::size_t>(s->gun)].voice : nullptr;
+}
+
+VoiceId Mixer::take_dropped() noexcept {
+    const VoiceId d = dropped_;
+    dropped_ = VoiceId{};
+    return d;
+}
+
+bool Mixer::kept(VoiceId id) const noexcept {
+    const Slot* s = find(id);
+    return s != nullptr && s->keep;
+}
+
 void Mixer::end(Slot& s) noexcept {
     if (s.run >= 0) {
         runs_[static_cast<std::size_t>(s.run)].used = false;
         s.run = -1;
+    }
+    if (s.gun >= 0) {
+        guns_[static_cast<std::size_t>(s.gun)].used = false;
+        s.gun = -1;
     }
     s.active = false;
 }
@@ -386,8 +491,8 @@ void Mixer::render_run(EngineRun& r, int frames) noexcept {
 
 void Mixer::set(VoiceId id, const VoiceParams& params) noexcept {
     Slot* s = find(id);
-    if (s == nullptr || (s->stopping && !s->continuous)) {
-        return; // gone, or fading out
+    if (s == nullptr || (s->stopping && !s->continuous && s->gun < 0)) {
+        return; // gone, or fading out (a gun voice ringing out is still heard as set)
     }
     apply(*s, params, true);
 }
@@ -398,7 +503,10 @@ void Mixer::stop(VoiceId id) noexcept {
         return;
     }
     s->stopping = true;
-    if (s->run >= 0) {
+    if (s->gun >= 0) {
+        // No more shots; the last ring out (mix_voice ends it once they have).
+        guns_[static_cast<std::size_t>(s->gun)].voice.cease();
+    } else if (s->run >= 0) {
         // It fades out as it was (a plane out of range or out-ranked still runs; a dead engine has
         // already stopped firing by its inputs, note 7).
         runs_[static_cast<std::size_t>(s->run)].releasing = true;
@@ -458,8 +566,11 @@ void Mixer::pause_effects(bool paused) noexcept {
 
 void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
     EngineRun* run = s.run >= 0 ? &runs_[static_cast<std::size_t>(s.run)] : nullptr;
+    GunVoice* gun = s.gun >= 0 ? &guns_[static_cast<std::size_t>(s.gun)].voice : nullptr;
     if (run != nullptr) {
         render_run(*run, frames);
+    } else if (gun != nullptr) {
+        gun->render(gun_buf_.data(), frames);
     } else if (s.continuous) {
         s.synth.render(synth_buf_.data(), frames);
     }
@@ -467,6 +578,8 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
         std::int32_t x = 0;
         if (run != nullptr) {
             x = run_out_[static_cast<std::size_t>(i)];
+        } else if (gun != nullptr) {
+            x = gun_buf_[static_cast<std::size_t>(i)];
         } else if (s.continuous) {
             x = synth_buf_[static_cast<std::size_t>(i)];
         } else {
@@ -519,6 +632,11 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
         if (s.stopping && (run->fade == 0 || !turning)) {
             end(s);
         }
+    } else if (gun != nullptr) {
+        // Stopped: gone once its last shots have rung out.
+        if (gun->done()) {
+            end(s);
+        }
     } else if (s.continuous ? s.synth.finished()
                             : s.stopping && s.left.still() && s.right.still()) {
         end(s);
@@ -568,12 +686,17 @@ void Mixer::mix(std::int16_t* out, int frames) noexcept {
             const std::int64_t all = (master * (std::int64_t{fade_} * kUnity / kFadeFrames)) >> 16;
             for (int side = 0; side < 2; ++side) {
                 const auto k = static_cast<std::size_t>(2 * i + side);
-                std::int64_t fx = 0;
+                // Each type at its volume, the held (pausing) and free sums apart; the pause's
+                // share then once, on the held sum (#408, The pause fade): so at full share and
+                // every type at 100 it's the plain sum, exactly, however many types sound.
+                std::int64_t held = 0;
+                std::int64_t unheld = 0;
                 for (std::size_t kind = 0; kind < type.size(); ++kind) {
                     const std::size_t at = kind * kKindAcc + k;
-                    const std::int64_t part = ((acc[at] * share) >> 16) + acc[at + kFreeAcc];
-                    fx += kind == 0 ? part : (part * type[kind]) >> 16;
+                    held += acc[at] * type[kind];
+                    unheld += acc[at + kFreeAcc] * type[kind];
                 }
+                const std::int64_t fx = (((held >> 16) * share) >> 16) + (unheld >> 16);
                 const std::int64_t mixed = (fx * ve + music[k] * vm) >> 16;
                 out[2 * (done + i) + side] = saturate16((mixed * all) >> 16);
             }
@@ -617,6 +740,8 @@ void thin_commands(std::vector<MixerCommand>& waiting) {
         }
         case Kind::Start:
         case Kind::StartEngine:
+        case Kind::StartGuns:
+        case Kind::Fire:
         case Kind::StopAll:
         case Kind::Bank:
             break; // never dropped

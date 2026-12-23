@@ -1,10 +1,13 @@
 #include "game/sound_board.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -14,6 +17,10 @@
 #include "core/engine_revs.hpp"
 #include "core/engine_spec.hpp"
 #include "core/fit_data.hpp"
+#include "core/gun_listen.hpp"
+#include "core/gun_model.hpp"
+#include "core/gun_spec.hpp"
+#include "core/gun_voice.hpp"
 #include "core/pad_icons.hpp"
 #include "core/planes.hpp"
 #include "core/sound_sheet.hpp"
@@ -41,16 +48,44 @@ std::string cut(const std::string& s, std::size_t chars) {
     return s.size() <= chars ? s : s.substr(0, chars > 0 ? chars - 1 : 0) + "~";
 }
 
-// The key-hint lines, with the pad's X, Y and RT for F, M and C while a pad is prompting (main.cpp
-// maps X to the fly-by, Y to the muffle and RT to the mode on the board); ui::prompt swaps the
-// rest.
-std::vector<std::string> hints() {
+// The key-hint lines, with the pad's X, Y, RT and LT for F, M, C and G while a pad is prompting
+// (main.cpp maps X to the fly-by, Y to the muffle and RT to the mode on the board, and LT held
+// fires as G does); ui::prompt swaps the rest. A GUNS row's: G held fires it (#408).
+std::vector<std::string> hints(bool gun) {
     const bool pad = ui::prompting().has_value();
     const std::string fly = pad ? std::string(1, pad_token(PadButton::X)) : "F";
     const std::string muffle = pad ? std::string(1, pad_token(PadButton::Y)) : "M";
     const std::string mode = pad ? std::string(1, pad_token(PadButton::RightTrigger)) : "C";
+    const std::string fire = pad ? std::string(1, pad_token(PadButton::LeftTrigger)) : "G";
+    if (gun) {
+        return {ui::prompt("UP/DOWN PICK   HOLD " + fire + " FIRE   " + muffle + " MUFFLE"),
+                ui::prompt("Q/E AS PLANE   " + mode + " MODE   ESC BACK")};
+    }
     return {ui::prompt("UP/DOWN PICK   ENTER PLAY   " + fly + " FLY-BY   " + muffle + " MUFFLE"),
             ui::prompt("Left/Right THROTTLE   Q/E AS PLANE   " + mode + " MODE   ESC BACK")};
+}
+
+// A board gun voice's seed for each slot (core/gun_voice.hpp: a name, never the clock).
+constexpr const char* kBoardGuns = "sound-board";
+
+// The kept time a gun voice plays at least (s), so a tap's first shot is heard before it's let go.
+constexpr double kGunHoldS = 0.1;
+
+// A row's name, kept as the lists change: a sound's, a tune's, or a GUNS row's gun id.
+std::string row_name_of(const SoundLibrary& library, int row) {
+    const std::vector<SoundEntry>& sounds = library.sounds();
+    const std::vector<std::string>& music = library.music();
+    const auto at = static_cast<std::size_t>(std::max(0, row));
+    if (at < sounds.size()) {
+        return sounds[at].name;
+    }
+    if (at - sounds.size() < music.size()) {
+        return music[at - sounds.size()];
+    }
+    const std::size_t gun = at - sounds.size() - music.size();
+    return gun < static_cast<std::size_t>(kGunTypes)
+               ? std::string(gun_type_id(static_cast<GunType>(gun)))
+               : std::string();
 }
 
 // A gain as decibels, signed: "-6.0 DB".
@@ -143,7 +178,162 @@ void SoundBoard::close(Audio* audio) {
 }
 
 int SoundBoard::rows(const SoundLibrary& library) const noexcept {
-    return static_cast<int>(library.sounds().size() + library.music().size());
+    return static_cast<int>(library.sounds().size() + library.music().size()) + kGunTypes;
+}
+
+std::optional<GunType> SoundBoard::picked_gun(const SoundLibrary& library) const noexcept {
+    const int at = row_ - static_cast<int>(library.sounds().size() + library.music().size());
+    return at >= 0 && at < kGunTypes ? std::optional(static_cast<GunType>(at)) : std::nullopt;
+}
+
+std::vector<SoundBoard::GunUser> SoundBoard::gun_users(GunType type) {
+    // The planes you fly (a bomber's gunners are build plan C's), as the sound sheet renders
+    // them: each GUNS step whose trigger fires it, then the plane's own gunner, if it fires it.
+    std::vector<GunUser> out;
+    for (int pi = 0; pi < kPlaneTypes; ++pi) {
+        const auto plane = static_cast<PlaneId>(pi);
+        if (plane_type(plane).role != Role::Fighter) {
+            continue;
+        }
+        const int steps = std::max(1, ladder_steps(plane, FitPart::Guns));
+        for (int step = 0; step <= steps; ++step) {
+            const bool gunner = step == steps;
+            if (gunner && !takes_rear_gunner(plane)) {
+                break;
+            }
+            const GunFit fit =
+                gun_fit_of(fitted_type(plane, outfit_with(FitPart::Guns, gunner ? 0 : step)));
+            for (int s = 0; s < fit.count; ++s) {
+                const GunFitSlot& g = fit.slot[static_cast<std::size_t>(s)];
+                if (g.gunner == gunner && g.rpm > 0 && g.type == type) {
+                    out.push_back({plane, gunner ? 0 : step, gunner});
+                    break;
+                }
+            }
+        }
+    }
+    return out;
+}
+
+std::optional<SoundBoard::GunUser> SoundBoard::gun_as(const SoundLibrary& library) const {
+    const std::optional<GunType> gun = picked_gun(library);
+    if (!gun || as_ <= 0) {
+        return std::nullopt;
+    }
+    const std::vector<GunUser> u = gun_users(*gun);
+    return as_ <= static_cast<int>(u.size()) ? std::optional(u[static_cast<std::size_t>(as_ - 1)])
+                                             : std::nullopt;
+}
+
+SoundBoard::GunPlay SoundBoard::gun_play(const SoundLibrary& library) const {
+    GunPlay play;
+    const std::optional<GunType> gun = picked_gun(library);
+    if (!gun) {
+        return play;
+    }
+    const std::optional<GunUser> as = gun_as(library);
+    if (!as) {
+        // Alone: one gun at its sheet rate (the sound sheet's gun-ID-burst).
+        play.fit.count = 1;
+        play.fit.slot[0] = {*gun, 1, gun_sheet_rpm(*gun), GunMix::Close, false};
+        play.fires[0] = true;
+        return play;
+    }
+    // That plane's fit: its trigger's guns at that step, or its gunner's alone.
+    play.fit = gun_fit_of(fitted_type(as->plane, outfit_with(FitPart::Guns, as->step)));
+    for (int s = 0; s < play.fit.count; ++s) {
+        const GunFitSlot& g = play.fit.slot[static_cast<std::size_t>(s)];
+        play.fires[static_cast<std::size_t>(s)] = g.gunner == as->gunner && g.rpm > 0;
+    }
+    return play;
+}
+
+VoiceParams SoundBoard::gun_heard(const SoundLibrary& library, const SoundParams& p) const {
+    // Alone, at full loudness in the open; as a plane, yours at the mode's level through its
+    // cockpit as in flight (core/gun_listen.hpp, own_guns_heard). M's muffle stacks on either.
+    VoiceParams v;
+    Muffle through{muffle_ ? muffle_hz(1.0f, 0.0f, p) : kOpenHz, 1.0f};
+    if (const std::optional<GunUser> as = gun_as(library)) {
+        const VoiceParams own = own_guns_heard(mode_, cockpit_of(as->plane), p);
+        v.gain = own.gain;
+        through = stack_muffles(Muffle{own.muffle_hz, 1.0f}, through);
+    }
+    v.gain *= through.gain;
+    v.muffle_hz = through.hz;
+    return v;
+}
+
+void SoundBoard::stop_guns(Audio* audio) {
+    if (audio != nullptr) {
+        audio->stop(guns_); // its last shots ring out
+    }
+    guns_ = Voice{};
+    firing_ = false;
+}
+
+void SoundBoard::fire(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p,
+                      bool trigger) {
+    if (audio == nullptr) {
+        return;
+    }
+    // Refused, or dropped for another voice (its notice): not asked for again until G is let go.
+    if (guns_.valid() && audio->ended(guns_)) {
+        stop_guns(audio);
+        refused_ = true;
+    }
+    refused_ = refused_ && trigger;
+    if (!firing_ && trigger && !refused_ && picked_gun(library) && audio->has_guns()) {
+        fired_play_ = gun_play(library);
+        const GunFit& fit = fired_play_.fit;
+        const HearMode mode = gun_as(library) ? mode_ : HearMode::Arcade;
+        std::array<GunType, kMaxGunSlots> types{};
+        std::array<std::uint32_t, kMaxGunSlots> seeds{};
+        for (int s = 0; s < fit.count; ++s) {
+            types[static_cast<std::size_t>(s)] = fit.slot[static_cast<std::size_t>(s)].type;
+            seeds[static_cast<std::size_t>(s)] = gun_seed(kBoardGuns, s);
+        }
+        PlayOptions how;
+        how.pauses = false; // the board plays on over a paused game
+        how.keep = true;    // your guns, as in flight
+        guns_ = audio->start_guns(own_slots(fit, mode, p), types, fit.count, seeds,
+                                  gun_params_of(p), gun_heard(library, p), how);
+        firing_ = guns_.valid();
+        refused_ = !firing_;
+        sent_ = {};
+        rounds_ = 0;
+        held_s_ = 0.0;
+        age_s_ = 0.0;
+    }
+    if (!firing_) {
+        return;
+    }
+    if (trigger) {
+        // Each slot's rounds by this tick of the hold, as the game's ticks fire them (the first
+        // at the press: core/gun_voice.hpp, rounds_by_tick).
+        const auto tick = static_cast<std::int64_t>(held_s_ * kTicksPerSecond);
+        std::array<int, kMaxGunSlots> rounds{};
+        bool any = false;
+        for (int s = 0; s < fired_play_.fit.count; ++s) {
+            const auto i = static_cast<std::size_t>(s);
+            if (!fired_play_.fires[i]) {
+                continue;
+            }
+            const GunFitSlot& g = fired_play_.fit.slot[i];
+            const std::int64_t due = rounds_by_tick(g.rpm * g.guns, tick);
+            rounds[i] = static_cast<int>(due - sent_[i]);
+            sent_[i] = due;
+            rounds_ += rounds[i];
+            any = any || rounds[i] > 0;
+        }
+        if (any) {
+            audio->fire_guns(guns_, rounds);
+        }
+        held_s_ += std::min(static_cast<double>(dt), 0.1); // a stalled frame isn't a burst
+    } else if (age_s_ >= kGunHoldS) {
+        stop_guns(audio);
+        return;
+    }
+    age_s_ += static_cast<double>(dt);
 }
 
 const SoundEntry* SoundBoard::picked(const SoundLibrary& library) const noexcept {
@@ -178,7 +368,7 @@ bool SoundBoard::preselect(const SoundLibrary& library, std::string_view name,
     const auto it = std::find_if(sounds.begin(), sounds.end(),
                                  [&](const SoundEntry& e) { return e.name == name; });
     if (it == sounds.end()) {
-        return false;
+        return preselect_gun(library, name, as);
     }
     row_ = static_cast<int>(it - sounds.begin());
     row_name_ = it->name;
@@ -205,6 +395,48 @@ bool SoundBoard::preselect(const SoundLibrary& library, std::string_view name,
     const std::vector<const EngineEntry*> u = users(library);
     for (std::size_t i = 0; i < u.size(); ++i) {
         if (u[i]->plane == plane && u[i]->step == step) {
+            as_ = static_cast<int>(i) + 1;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool SoundBoard::preselect_gun(const SoundLibrary& library, std::string_view name,
+                               std::string_view as) {
+    int gun = -1;
+    for (int t = 0; t < kGunTypes; ++t) {
+        gun = name == gun_type_id(static_cast<GunType>(t)) ? t : gun;
+    }
+    if (gun < 0) {
+        return false;
+    }
+    row_ = static_cast<int>(library.sounds().size() + library.music().size()) + gun;
+    row_name_ = std::string(name);
+    as_ = 0;
+    if (as.empty()) {
+        return true;
+    }
+    // ID, ID:STEP or ID:gunner.
+    const std::size_t colon = as.find(':');
+    PlaneId plane = PlaneId::P26A;
+    if (!find_plane(as.substr(0, colon), plane)) {
+        return false;
+    }
+    const std::string_view after =
+        colon != std::string_view::npos ? as.substr(colon + 1) : std::string_view("0");
+    const bool gunner = after == "gunner";
+    int step = 0;
+    if (!gunner) {
+        if (after.empty() || after.size() > 2 ||
+            !std::all_of(after.begin(), after.end(), [](char c) { return c >= '0' && c <= '9'; })) {
+            return false;
+        }
+        step = std::stoi(std::string(after));
+    }
+    const std::vector<GunUser> u = gun_users(static_cast<GunType>(gun));
+    for (std::size_t i = 0; i < u.size(); ++i) {
+        if (u[i].plane == plane && u[i].gunner == gunner && (gunner || u[i].step == step)) {
             as_ = static_cast<int>(i) + 1;
             return true;
         }
@@ -303,6 +535,7 @@ void SoundBoard::stop(Audio* audio) {
     playing_ = false;
     fly_ = false;
     model_ = false;
+    stop_guns(audio);
 }
 
 void SoundBoard::start(Audio* audio, const SoundLibrary& library, const SoundParams& p,
@@ -357,10 +590,7 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
             stop(audio);
             row_ = to;
             as_ = 0; // another sound: as written
-            const auto at = static_cast<std::size_t>(row_);
-            row_name_ = at < library.sounds().size()
-                            ? library.sounds()[at].name
-                            : library.music()[at - library.sounds().size()];
+            row_name_ = row_name_of(library, row_);
         }
     };
     // On the model the load moves at once and the revs follow over the next frames (update).
@@ -405,6 +635,25 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
         if (playing_ && audio != nullptr) {
             audio->set(voice_, heard(library, p, rules));
         }
+        if (firing_ && audio != nullptr) {
+            audio->set(guns_, gun_heard(library, p));
+        }
+    } else if (const std::optional<GunType> gun = picked_gun(library);
+               gun && (key == SDL_SCANCODE_C || key == SDL_SCANCODE_Q || key == SDL_SCANCODE_E)) {
+        // A GUNS row (#408): C its Sound Mode as a plane; Q and E alone, then each plane that
+        // fires it. Each stops what fires (its slots' mixes change), G still held firing anew.
+        if (key == SDL_SCANCODE_C) {
+            if (gun_as(library)) {
+                mode_ = mode_ == HearMode::Arcade ? HearMode::Simulation : HearMode::Arcade;
+                stop_guns(audio);
+            }
+        } else {
+            const int planes = static_cast<int>(gun_users(*gun).size());
+            if (planes > 0) {
+                as_ = (as_ + (key == SDL_SCANCODE_E ? 1 : planes)) % (planes + 1);
+                stop_guns(audio);
+            }
+        }
     } else if (key == SDL_SCANCODE_C) {
         // As a plane, Sound Mode for the preview (#407): ARCADE or SIMULATION, gliding as in
         // flight.
@@ -435,30 +684,26 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
 }
 
 void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p,
-                        const Rules& rules, const RevsParams& revs) {
+                        const Rules& rules, const RevsParams& revs, bool trigger) {
     clock_s_ += static_cast<double>(dt);
     revs_params_ = revs;
     // The lists changed (a recipe read again, one added): the same row by name.
     if (library.version() != seen_) {
         seen_ = library.version();
-        const std::vector<SoundEntry>& sounds = library.sounds();
-        const std::vector<std::string>& music = library.music();
         int found = -1;
-        for (std::size_t i = 0; i < sounds.size() && found < 0; ++i) {
-            found = sounds[i].name == row_name_ ? static_cast<int>(i) : -1;
-        }
-        for (std::size_t i = 0; i < music.size() && found < 0; ++i) {
-            found = music[i] == row_name_ ? static_cast<int>(sounds.size() + i) : -1;
+        for (int i = 0; i < rows(library) && found < 0; ++i) {
+            found = row_name_of(library, i) == row_name_ ? i : -1;
         }
         row_ = found >= 0 ? found : std::clamp(row_, 0, std::max(0, rows(library) - 1));
-        const auto at = static_cast<std::size_t>(row_);
-        row_name_ = at < sounds.size()                  ? sounds[at].name
-                    : at - sounds.size() < music.size() ? music[at - sounds.size()]
-                                                        : std::string();
-        // The same engine's plane kept (#407), if it's still the same sound.
-        as_ = found >= 0 ? std::min(as_, static_cast<int>(users(library).size())) : 0;
+        row_name_ = row_name_of(library, row_);
+        // The same engine's plane kept (#407), if it's still the same sound; a gun's too.
+        const std::optional<GunType> gun = picked_gun(library);
+        const int planes = static_cast<int>(gun ? gun_users(*gun).size() : users(library).size());
+        as_ = found >= 0 ? std::min(as_, planes) : 0;
         restart_ = restart_ || (playing_ && loop_ && !fly_);
     }
+    // A GUNS row: G held fires it (#408).
+    fire(dt, audio, library, p, trigger);
     // A loop playing starts again with its new recipe or spec once the audio has them (a new bank
     // can wait a while: Audio::update), so it never starts on the old.
     if (restart_ && audio != nullptr && audio->has_version(library.version())) {
@@ -555,6 +800,21 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     for (std::size_t i = 0; i < music.size(); ++i) {
         lines.push_back({cut(music[i], chars), ui::kText, static_cast<int>(sounds.size() + i)});
     }
+    // The GUNS rows (#408): each gun type by its id; * a custom spec, amber one playing its
+    // calibre's generic spec, red one with none to play.
+    lines.push_back({"", ui::kDim, -1});
+    lines.push_back({"GUNS (" + std::to_string(kGunTypes) + ")", ui::kDim, -1});
+    const int gun_row = static_cast<int>(sounds.size() + music.size());
+    for (int t = 0; t < kGunTypes; ++t) {
+        const GunSpecEntry& g = library.gun_specs()[static_cast<std::size_t>(t)];
+        const std::string name =
+            (g.custom ? "*" : "") + std::string(gun_type_id(static_cast<GunType>(t)));
+        lines.push_back({cut(name, chars),
+                         !g.ok()     ? ui::kBad
+                         : g.generic ? ui::kWarn
+                                     : ui::kText,
+                         gun_row + t});
+    }
     const int shown = std::max(1, static_cast<int>((bottom - top - 4.0f) / kLine));
     int lit_line = 0;
     for (std::size_t i = 0; i < lines.size(); ++i) {
@@ -581,6 +841,7 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     const SoundEntry* e = picked(library);
     const auto at = static_cast<std::size_t>(row_);
     const bool tune = e == nullptr && at >= sounds.size() && at - sounds.size() < music.size();
+    const std::optional<GunType> gun = picked_gun(library);
     float y = top + 4.0f;
     const auto say = [&](const std::string& text, SDL_Color c) {
         ui::text(r, px + 6.0f, y, cut(text, wide), c);
@@ -597,6 +858,16 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     } else if (tune) {
         say(music[at - sounds.size()], ui::kTitle);
         say("TUNE: PLAYS FROM M1 (#213)", ui::kDim);
+    } else if (gun) {
+        // A gun type (#408): its spec's name, and which spec plays.
+        const GunSpecEntry& g = library.gun_specs()[static_cast<std::size_t>(*gun)];
+        say(g.ok() ? g.parse.spec.name + (g.custom ? " (CUSTOM)" : "") : upper(gun_type_id(*gun)),
+            ui::kTitle);
+        say(!g.ok() ? std::string("GUN: NO SPEC TO PLAY: SILENT")
+            : g.generic
+                ? "GUN: PLAYS THE " + upper(calibre_word(g.parse.spec.calibre)) + " GENERIC SPEC"
+                : "GUN: " + upper(gun_type_id(*gun)) + ", ITS OWN SPEC",
+            g.ok() && !g.generic ? ui::kDim : ui::kWarn);
     } else {
         say("NOTHING TO PICK", ui::kDim);
     }
@@ -705,7 +976,85 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
             }
         }
     }
-    if (fly_) {
+    const GunSpecEntry* gun_spec =
+        gun ? &library.gun_specs()[static_cast<std::size_t>(*gun)] : nullptr;
+    if (gun_spec != nullptr && gun_spec->ok()) {
+        // A gun type (#408): its figures and what the model makes of them, then what G fires.
+        const GunSoundSpec& g = gun_spec->parse.spec;
+        note(upper(calibre_word(g.calibre)) + ", " + fixed(g.energy_j / 1000.0, 1) + " KJ, " +
+                 fixed(g.weight_g / 1000.0, 1) + " KG",
+             ui::kText);
+        note("ACTION: " + upper(action_word(g.action)), ui::kText);
+        note("REPORT " + fixed(report_mhz_of(g) / 1000.0, 0) + "  RING " +
+                 fixed(ring_mhz_of(g) / 1000.0, 0) + "  KNOCK " +
+                 fixed(knock_mhz_of(g) / 1000.0, 0) + " HZ",
+             ui::kText);
+        const GunPlay play = gun_play(library);
+        const std::optional<GunUser> as = gun_as(library);
+        const int planes = static_cast<int>(gun_users(*gun).size());
+        if (!as) {
+            note("ALONE: 1 GUN AT " + std::to_string(gun_sheet_rpm(*gun)) + " RPM, CLOSE MIX",
+                 ui::kText);
+            note(planes == 0   ? std::string("NO PLANE YOU FLY FIRES IT")
+                 : planes == 1 ? std::string("1 PLANE FIRES IT")
+                               : std::to_string(planes) + " PLANES AND STEPS FIRE IT",
+                 ui::kDim);
+        } else {
+            note("AS " + std::to_string(as_) + "/" + std::to_string(planes) + ": " +
+                     upper(model_name(as->plane)) +
+                     (as->gunner ? std::string(" GUNNER") : " STEP " + std::to_string(as->step)),
+                 ui::kTitle);
+            // The guns that fire, in the mode's mix: slots alike (type, rate and mix) on one line.
+            const std::array<GunSlotPlay, kMaxGunSlots> slots = own_slots(play.fit, mode_, p);
+            static constexpr std::array<const char*, kGunMixes> kMix{"CLOSE", "COWL", "WING",
+                                                                     "GUNNER", "OUTSIDE"};
+            std::array<bool, kMaxGunSlots> told{};
+            for (int k = 0; k < play.fit.count; ++k) {
+                const auto i = static_cast<std::size_t>(k);
+                if (!play.fires[i] || told[i]) {
+                    continue;
+                }
+                const GunFitSlot& f = play.fit.slot[i];
+                int guns = 0;
+                for (int o = k; o < play.fit.count; ++o) {
+                    const auto j = static_cast<std::size_t>(o);
+                    const GunFitSlot& other = play.fit.slot[j];
+                    if (play.fires[j] && other.type == f.type && other.rpm == f.rpm &&
+                        slots[j].mix == slots[i].mix) {
+                        guns += other.guns;
+                        told[j] = true;
+                    }
+                }
+                note(std::to_string(guns) + " X " + upper(gun_type_id(f.type)) + ", " +
+                         std::to_string(f.rpm) + " RPM, " +
+                         kMix[static_cast<std::size_t>(slots[i].mix)] +
+                         // your gunner's under your guns (own_gunner)
+                         (slots[i].gain != kUnity
+                              ? " " + decibels(static_cast<float>(slots[i].gain) / kUnity)
+                              : std::string()),
+                     ui::kText);
+            }
+            // Yours at the mode's level, through that cockpit in SIMULATION.
+            const VoiceParams own = own_guns_heard(mode_, cockpit_of(as->plane), p);
+            const bool sim = mode_ == HearMode::Simulation;
+            note(std::string(sim ? "SIMULATION, " : "ARCADE, ") + "YOU " + decibels(own.gain) +
+                     (own.muffle_hz < kOpenHz ? " " + fixed(own.muffle_hz, 0) + " HZ" : ""),
+                 sim ? ui::kWarn : ui::kText);
+        }
+        const GunSoundParams gp = gun_params_of(p);
+        const std::shared_ptr<const GunTableSet>& set = library.gun_tables();
+        note(upper(lead_word(set != nullptr ? set->params.lead : gp.lead)) + "-LED, DRIVE " +
+                 fixed(gp.drive_cdb / 100.0, 1) + " DB TO " + fixed(gp.ceiling_cdb / 100.0, 1) +
+                 " DBFS",
+             ui::kDim);
+    }
+    if (gun) {
+        const std::string fire_key =
+            ui::prompting() ? std::string(1, pad_token(PadButton::LeftTrigger)) : "G";
+        note(firing_ ? "FIRING: " + std::to_string(rounds_) + " ROUNDS"
+                     : "HOLD " + fire_key + " TO FIRE",
+             firing_ ? ui::kGood : ui::kDim);
+    } else if (fly_) {
         note("FLY-BY: " + fixed(fly_s_, 1) + " OF " + fixed(kFlyBySeconds, 1) + " S", ui::kGood);
     } else if (playing_) {
         note(loop_ ? "PLAYING (ENTER STOPS IT)" : "PLAYING", ui::kGood);
@@ -717,6 +1066,8 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
          ui::kDim);
     if (e != nullptr && e->ok()) {
         note(type_line(e->parse.recipe.kind, s), ui::kDim); // the type volume it plays at too
+    } else if (gun) {
+        note(type_line(SoundKind::Guns, s), ui::kDim);
     }
     note(std::string("QUIET IN BACKGROUND: ") + (s.quiet_in_background ? "ON" : "OFF"), ui::kDim);
     if (!has_audio) {
@@ -731,9 +1082,33 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     const float bh =
         std::max(40.0f, std::min(std::floor((bottom - top) * 0.42f), std::floor(room)));
     ui::fill(r, {bx, by, bw, bh}, kBox);
-    if (e != nullptr && e->ok()) {
+    // A gun's: one shot, its close mix's first variant at its sheet rate, as the bank has it,
+    // scaled to its peak to be seen (its table is quieter than the voice that drives it).
+    std::vector<std::int16_t> shot;
+    double shot_scale = 1.0;
+    const std::shared_ptr<const GunTableSet>& set = library.gun_tables();
+    if (gun && set != nullptr) {
+        const int k = find_gun_table(set->keys, *gun, gun_sheet_rpm(*gun));
+        const GunTables* t = k >= 0 ? &set->tables[static_cast<std::size_t>(k)] : nullptr;
+        if (t != nullptr && t->length > 0 && t->variants > 0) {
+            const std::int16_t* from = t->table(GunMix::Close, 0);
+            shot.assign(from, from + t->length);
+            int peak = 1;
+            for (const std::int16_t v : shot) {
+                peak = std::max(peak, std::abs(static_cast<int>(v)));
+            }
+            shot_scale = 32767.0 / peak;
+            for (std::int16_t& v : shot) {
+                v = static_cast<std::int16_t>(std::lround(v * shot_scale));
+            }
+        }
+    }
+    const std::vector<std::int16_t>* wave = e != nullptr && e->ok() ? &e->samples
+                                            : !shot.empty()         ? &shot
+                                                                    : nullptr;
+    if (wave != nullptr) {
         ui::fill(r, {bx, by + std::floor(bh * 0.5f), bw, 1.0f}, kMid);
-        const std::vector<WaveColumn> cols = wave_columns(e->samples, static_cast<int>(bw));
+        const std::vector<WaveColumn> cols = wave_columns(*wave, static_cast<int>(bw));
         const float half = std::floor(bh * 0.5f) - 1.0f;
         for (std::size_t i = 0; i < cols.size(); ++i) {
             const float hi = std::round(static_cast<float>(cols[i].high) / 32768.0f * half);
@@ -747,6 +1122,15 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
             const float x = bx + std::floor(std::min(1.0f, played_s_ / length_s_) * (bw - 1.0f));
             ui::fill(r, {x, by, 1.0f, bh}, ui::kTitle);
         }
+        if (wave == &shot) {
+            ui::text_right(r, bx + bw - 4.0f, by + 3.0f,
+                           "ONE SHOT, CLOSE, " +
+                               fixed(static_cast<double>(shot.size()) / kSampleRate, 2) + " S, X" +
+                               fixed(shot_scale, 1),
+                           ui::kDim);
+        }
+    } else if (gun) {
+        ui::text(r, bx + 4.0f, by + 4.0f, "NO SHOT TO SHOW: NO TABLES FOR IT", ui::kWarn);
     } else if (e != nullptr && !e->read) {
         float ey = by + 4.0f;
         for (const std::string& part : ui::wrap("CAN'T READ " + e->path, wide - 1)) {
@@ -787,7 +1171,7 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
 
     // The keys, as the menus show theirs (Navigation Tips).
     if (ui::tips()) {
-        const std::vector<std::string> keys = hints();
+        const std::vector<std::string> keys = hints(gun.has_value());
         ui::centred(r, 0.0f, w, h - 22.0f, keys[0], ui::kDim);
         ui::centred(r, 0.0f, w, h - 12.0f, keys[1], ui::kDim);
     }

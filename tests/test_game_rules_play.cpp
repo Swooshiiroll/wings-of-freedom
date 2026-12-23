@@ -552,7 +552,7 @@ TEST_CASE("Every default rule is one of its choices, and nothing else is") {
     r.enemy_nations = 0;
     CHECK_FALSE(rules_valid(r));
     r = GameRules{};
-    r.enemy_nations = 8; // no such nation
+    r.enemy_nations = 16; // no such nation
     CHECK_FALSE(rules_valid(r));
     for (int* v : {&r.delay_s, &r.runway_time_s, &r.return_window_s, &r.cooldown_s, &r.vote_s,
                    &r.sos_window_s, &r.mult_timer_s}) {

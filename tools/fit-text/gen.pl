@@ -21,7 +21,11 @@ my %id = (
     'Bf 109G-6' => 'Bf109G6', 'Fw 190A-8' => 'Fw190A8', 'Fw 190F-8' => 'Fw190F8',
     'Fw 190D-9' => 'Fw190D9', 'Typhoon Ib' => 'Typhoon1b', 'Spitfire IX' => 'Spitfire9',
     'Mosquito FB.VI' => 'Mosquito6', 'Tempest V' => 'Tempest5', 'P-47D' => 'P47D', 'F6F-3' => 'F6F3',
-    'P-51B' => 'P51B', 'F4U-1D' => 'F4U1D', 'P-51D' => 'P51D');
+    'P-51B' => 'P51B', 'F4U-1D' => 'F4U1D', 'P-51D' => 'P51D',
+    # Japan's (design/japan.md).
+    'A2N3' => 'A2N3', 'Ki-10-II' => 'Ki10', 'A5M4' => 'A5M4', 'Ki-27b' => 'Ki27b',
+    'A6M2' => 'A6M2', 'Ki-43-I' => 'Ki43', 'Ki-45' => 'Ki45', 'Ki-44-II' => 'Ki44',
+    'Ki-61-I' => 'Ki61', 'A6M5' => 'A6M5', 'Ki-84-I' => 'Ki84', 'N1K2-J' => 'N1K2');
 # The fitting screen's parts (FitPart, core/fit_data.hpp).
 my %part = ('ENGINE' => 0, 'GUNS' => 1, 'FUEL' => 2, 'ARMOUR' => 3, 'BOMBS' => 4, 'WING FLAPS' => 5,
     'AMMUNITION' => 6, 'BOMB SIGHT' => 7, 'FIRE SUPPRESSION' => 8, 'REAR GUNNER' => 9);

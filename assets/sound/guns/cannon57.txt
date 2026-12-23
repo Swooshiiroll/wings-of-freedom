@@ -1,0 +1,6 @@
+gun 1
+# The 57 mm guns' generic spec (#408; design/sound_guns.md, The gun spec files):
+# a gun type of this calibre with no spec of its own, or one with mistakes, plays this, so it
+# always sounds. The Molins 6-pounder's.
+like molins-57
+name 57 MM GUN

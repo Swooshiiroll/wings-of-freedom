@@ -1,0 +1,15 @@
+gun 1
+# The 20 mm Ho-5 (design/sound_guns.md, Japan's guns): the Japanese
+# Army's Browning grown to 20 mm, 750 rounds a minute in the Ki-84's wings, 560 (est.) through the
+# propeller. A light shell at a quick beat: a fast, hard hammering, nearer a heavy machine gun than
+# a Hispano.
+name HO-5 20 MM
+calibre cannon20
+# 96 g at 715 m/s, its shells' average (S14): 24.5 kJ.
+energy 24.5
+# Short recoil, a closed bolt: the Ho-103 made bigger (J9, J10).
+action closed-bolt
+# G&W (S14; J9 the same): its ring at 1,550 Hz.
+weight 37
+# 1.3 x its shell's momentum (96 g x 715 m/s).
+impulse 89.2

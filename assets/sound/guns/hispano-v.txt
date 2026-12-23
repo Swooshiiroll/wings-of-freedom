@@ -1,0 +1,13 @@
+gun 1
+# The Hispano Mk V (#408; design/sound_guns.md, The guns in the game): the Tempest V's four at GUNS
+# 1, 750 rounds a minute. The Mk II's sound on a shorter barrel and a quicker beat.
+name HISPANO MK V
+calibre cannon20
+# 130 g at 840 m/s (S5, S14): 45.9 kJ.
+energy 45.9
+# Gas-unlocked delayed blowback, a closed bolt (S5).
+action delayed-blowback
+# G&W (S14): 42 kg.
+weight 42
+# 1.3 x its shell's momentum (130 g x 840 m/s).
+impulse 142

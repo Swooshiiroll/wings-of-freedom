@@ -72,8 +72,9 @@ TEST_CASE("The rules' defaults are today's game") {
     // default), and Training keeps today's 2 min.
     CHECK(static_cast<float>(r.mult_timer_s) == ScoreParams{}.chain_window_s);
     CHECK(static_cast<float>(r.cooldown_s) == kTrainingRunwayS);
-    // A slot's German pilot fights both Allied nations by default (owner).
-    CHECK(default_rules(single()).enemy_nations == (kEnemyUS | kEnemyUK));
+    // A slot's pilots fight every nation of the other side by default (owner, for a
+    // German pilot; an Allied one's since Japan, the owner's confirmation pending).
+    CHECK(default_rules(single()).enemy_nations == kEnemyAll);
 }
 
 TEST_CASE("The page has the three sections in the spec's order, RESET TO DEFAULTS above BACK") {
@@ -88,6 +89,7 @@ TEST_CASE("The page has the three sections in the spec's order, RESET TO DEFAULT
                                              "UNITED STATES",
                                              "GERMANY",
                                              "UNITED KINGDOM",
+                                             "JAPAN",
                                              "ENEMY FIGHTING STYLE",
                                              "WAVE SCALING",
                                              "FRIENDLY FIRE",
@@ -191,13 +193,13 @@ TEST_CASE("A row that applies only to some of its parent's choices is greyed, or
     CHECK(line_choosable(*find(lines, RuleId::EnemyUS)));
 }
 
-TEST_CASE("Singleplayer's page: its own rows, the other side's nations, Germany fixed for Allies") {
+TEST_CASE("Singleplayer's page: its own rows, the other side's nations") {
     const RulesContext german = single(false);
     const std::vector<RuleLine> lines = rules_lines(german, default_rules(german));
-    for (RuleId id :
-         {RuleId::FriendlyFire, RuleId::Penalty, RuleId::PlayerAim, RuleId::Life, RuleId::Delay,
-          RuleId::RunwayTime, RuleId::ReturnWindow, RuleId::Voting, RuleId::VoteTimer,
-          RuleId::SosWindow, RuleId::Points, RuleId::Banks, RuleId::EnemyGermany}) {
+    for (RuleId id : {RuleId::FriendlyFire, RuleId::Penalty, RuleId::PlayerAim, RuleId::Life,
+                      RuleId::Delay, RuleId::RunwayTime, RuleId::ReturnWindow, RuleId::Voting,
+                      RuleId::VoteTimer, RuleId::SosWindow, RuleId::Points, RuleId::Banks,
+                      RuleId::EnemyGermany, RuleId::EnemyJapan}) {
         CAPTURE(static_cast<int>(id));
         CHECK(find(lines, id) == nullptr);
     }
@@ -215,9 +217,18 @@ TEST_CASE("Singleplayer's page: its own rows, the other side's nations, Germany 
     const std::vector<RuleLine> theirs = rules_lines(allied, default_rules(allied));
     const RuleLine* germany = find(theirs, RuleId::EnemyGermany);
     REQUIRE(germany != nullptr);
-    CHECK(germany->fixed);
     CHECK(germany->value == "X");
+    REQUIRE(find(theirs, RuleId::EnemyJapan) != nullptr);
+    CHECK(find(theirs, RuleId::EnemyJapan)->value == "X");
     CHECK(find(theirs, RuleId::EnemyUS) == nullptr);
+    CHECK(find(theirs, RuleId::EnemyUK) == nullptr);
+    // A slot from before Japan ticked only the Allies: an Allied pilot meets both Axis nations.
+    GameRules before = default_rules(allied);
+    before.enemy_nations = kEnemyUS | kEnemyUK;
+    CHECK(page_ticks(allied, before) == (kEnemyGermany | kEnemyJapan));
+    CHECK(find(rules_lines(allied, before), RuleId::EnemyJapan)->value == "X");
+    before.enemy_nations = kEnemyUS | kEnemyJapan;
+    CHECK(page_ticks(allied, before) == kEnemyJapan);
 
     // An older slot's imports show there too (owner): Tight, Enemies Only.
     GameRules r = default_rules(german);

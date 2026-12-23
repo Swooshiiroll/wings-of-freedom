@@ -1,0 +1,15 @@
+gun 1
+# The 20 mm Type 99 Mark 2 (design/sound_guns.md, Japan's guns): the
+# Oerlikon FFL built in Japan, the later Zeros' and the N1K2-J's wing cannon, 480 rounds a minute
+# from a drum, 500 from a belt. The MG FF's slow, thudding blowback with half as much again behind
+# each shell.
+name TYPE 99 MK 2 20 MM
+calibre cannon20
+# 128 g at 750 m/s (S14; J7 the same): 36.0 kJ.
+energy 36.0
+# Advanced primer ignition blowback: the heavy bolt fires as it closes (J7).
+action blowback
+# The drum-fed gun, the Navy's own figure (J7; 34 kg in S14): its ring at 1,550 Hz.
+weight 37
+# 1.3 x its shell's momentum (128 g x 750 m/s).
+impulse 125

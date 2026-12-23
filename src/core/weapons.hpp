@@ -106,6 +106,9 @@ struct Round {
     // whether a gunner fired it (a client predicts its own guns, not its gunner's).
     std::uint32_t born = 0;
     bool gunner = false;
+    // The owner plane's gun slot it came from (0-3; 0 for flak), for its sound only: a near miss's
+    // and a hit's calibre, on a client too, where a round's damage isn't sent (#408, E2).
+    std::uint8_t gun = 0;
 
     friend constexpr bool operator==(const Round&, const Round&) = default;
 };
@@ -179,6 +182,9 @@ struct Event {
     float z = 0.0f;
     float damage = 0.0f;
     std::int8_t part = -1; // a hit on a plane: the Part it landed on
+    // A round's hit on a plane: the shooter's gun slot it came from (its Round::gun), for the
+    // hit's sound (#408, E3); -1 for any other hit.
+    std::int8_t gun = -1;
 
     friend constexpr bool operator==(const Event&, const Event&) = default;
 };

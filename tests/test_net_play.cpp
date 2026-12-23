@@ -1,10 +1,13 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <map>
 #include <vector>
 
+#include "core/gun_listen.hpp"
 #include "core/net_play.hpp"
 #include "core/seats.hpp"
 #include "core/targeting.hpp"
@@ -454,6 +457,61 @@ TEST_CASE("A tick's events reach the player's game once, as the time shown reach
         }
     }
     CHECK(seen == 1);
+}
+
+TEST_CASE("Your own guns are heard as your plane fires them, through late snapshots (#408)") {
+    Pair p;
+    const auto fixed = [](bool up) { return up ? 4 : 5; };
+    GunListen listen;
+    const SoundParams sound;
+    Listener you;
+    you.you = 1;
+    you.eye = 1;
+    std::array<int, kMaxGunSlots> heard{};
+    std::array<int, kMaxGunSlots> first{};
+    bool flying = false;
+    std::uint32_t was = 0;
+    int stood = 0;  // ticks the others stood still while you fired
+    int caught = 0; // and moved on two
+    for (int t = 0; t < 420; ++t) {
+        InputCommand mine;
+        mine.guns = t % 60 < 45;
+        // Snapshots lost: a long gap (the time shown then jumps), then short ones (it stands
+        // still, then catches up two ticks at a time).
+        const auto lost = [t](bool up) {
+            return !up && ((t >= 120 && t < 160) || (t >= 180 && t % 40 < 10));
+        };
+        p.tick(mine, InputCommand{}, fixed, lost);
+        const std::uint32_t shown = p.player.shown();
+        stood += flying && mine.guns && shown == was ? 1 : 0;
+        caught += flying && shown == was + 2 ? 1 : 0;
+        was = shown;
+        const std::vector<Body>& bodies = p.player.world().bodies;
+        std::vector<GunVoiceAction> out;
+        listen.plan(bodies, p.player_rules, you, sound,
+                    GunClocks::client(p.player.sequence(), p.player.newest(), shown), true, out);
+        const Loadout& mine_now = bodies[1].loadout;
+        if (!flying && bodies[1].outcome == Outcome::Flying) {
+            flying = true; // in the air: counted from here
+            for (std::size_t s = 0; s < first.size(); ++s) {
+                first[s] = mine_now.guns[s].fired;
+            }
+        }
+        for (const GunVoiceAction& a : out) {
+            for (std::size_t s = 0; s < heard.size() && a.kind == GunVoiceAction::Kind::Fire; ++s) {
+                heard[s] += a.rounds[s];
+                CHECK(a.rounds[s] <= 1); // never a burst
+            }
+        }
+        for (std::size_t s = 0; s < heard.size(); ++s) {
+            REQUIRE(heard[s] == mine_now.guns[s].fired - first[s]); // each round, as it's fired
+        }
+    }
+    CHECK(flying);
+    CHECK(p.player.corrections() == 0);
+    CHECK(stood > 10);
+    CHECK(caught > 5);
+    CHECK(heard[0] > 40);
 }
 
 TEST_CASE("Older snapshots, and one for another seat, change nothing") {

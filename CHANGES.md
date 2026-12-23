@@ -6,18 +6,21 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- Japan joins the war: twelve fighters to fly, from the A2N3 biplane to the Zero, the Hayate and the Shiden Kai, each with its own upgrades, its real engine's and guns' sounds, and two paint looks to unlock. Most are built lighter than their rivals, so they break sooner. Flying for the US or the UK, you now meet Germany or Japan; choose which in a new save's Rules.
 - Sound is on its way: Options > Audio now opens, with Master, Effects and Music volumes, Mute, and Quiet in Background (silent while you're in another window). Test builds also have a Sound Board there to try the first test sounds; the game's own sounds come next.
-- Engines: every plane now sounds like its real engine, synthesized (19 engine types, from the Kestrel to the jet). Yours hums steadily under the fight and follows your throttle; other planes sweep past by distance with Doppler, and twins and bombers throb. An engine upgrade that swaps the engine changes the sound.
+- Engines: every plane now sounds like its real engine, synthesized (24 engine types, from the Kestrel to the jet). Yours hums steadily under the fight and follows your throttle; other planes sweep past by distance with Doppler, and twins and bombers throb. An engine upgrade that swaps the engine changes the sound.
 - Options > Audio has a Sound Mode: Arcade (open air, every sound clear) or Simulation (heard from the cockpit: the outside muffled through the canopy, less in an open cockpit, and your engine loud).
-- Options > Audio has a volume for each type of sound under Effects: Engines now, with Guns, Explosions and Wind & Cues greyed out until those sounds arrive.
+- Options > Audio has a volume for each type of sound under Effects: Engines and Guns now, with Explosions and Wind & Cues greyed out until those sounds arrive.
 - Engines sound rounder and warmer, without their buzz, rasp and scratchy hiss (each keeps its own rhythm and note), and in Simulation your own engine is heard through the cockpit: still the loudest thing, but duller, and less so in an open cockpit.
 - The rev counter now reads each engine's own revs: the needle follows the throttle, idling at the first notch up and reaching the last tick at full throttle on every plane, the Sabre's Typhoon and Tempest and the radials included.
 - A new engine sound for the Merlin, Daimler-Benz, BMW 801 and Double Wasp planes (Spitfires, Hurricanes, Mosquitoes, Mustangs, the Bf 109E, F and G, the Bf 110 and He 111, the radial Fw 190s, Hellcats, Corsairs and the P-47). It's built from each engine's own firing, exhaust and propeller, so every plane has its own voice, and its revs move with the rev counter. Chopping the throttle pops and crackles, and so does throttling back at speed or in a dive. The other planes keep their engine sounds for now.
+- Your guns have sound. Each of the 28 real guns has its own, built from its real power, weight and action, from the .303 Browning's rattle to the Mosquito's 57 mm boom, and you hear every shot at the gun's true rate, all your guns together, over your engine without drowning it. A gun upgrade changes the sound. In Simulation you hear them through the cockpit. Other planes' guns and hits come next.
 
-## [0.1.1-3] - 2026-12-21
+## [0.1.1-3] - 2026-12-22
 
 - With the teamkill Penalty set to None, a player shot down by a teammate (or a bot) now keeps their unbanked points and their multiplier, and the one who downed them loses nothing.
 - A teamkill now goes by the hit that sent the plane down: it counts only when a teammate's shot, bomb or collision was the last hit before the plane started going down (a wing or the tail off, the pilot killed, every engine destroyed, or the tank run dry while leaking). A plane a teammate only nicked, which then flies into the ground, is no longer anyone's teamkill.
+- Your aiming settings no longer change by accident during a game: the buttons for Aiming Tolerance (G, D-pad Left) and Target Assistance (H, D-pad Right, which also switched the Targeting Aid) are gone. Change all three in Options > Gameplay, which you can open mid-game. Those keys and buttons are free for you to bind.
 
 ## [0.1.1-2] - 2026-12-20
 

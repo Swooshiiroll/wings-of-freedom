@@ -45,6 +45,44 @@ inline constexpr int kCalibres = 9;
 // Where a gun is: fixed, firing along the nose (the pilot's), or a gunner's position.
 enum class Mount : std::uint8_t { Fixed, Nose, Dorsal, Ventral };
 
+// The real gun a gun entry stands for, for its sound only (#408, design/sound_guns.md, The gun
+// types): a Rifle entry could be a Vickers, a Lewis, a Browning or an MG 17. Nothing in the
+// simulation reads it.
+enum class GunType : std::uint8_t {
+    Browning303, // Browning .303 Mk II
+    Vickers303,  // Vickers .303 (aircraft)
+    Lewis303,    // Lewis (aircraft)
+    VickersK,    // Vickers K (VGO)
+    Browning30,  // .30 Browning M2
+    Browning50,  // .50 Browning AN/M2
+    Mg17,
+    Mg15,
+    Mg81,  // MG 81 and MG 81Z
+    Mg131, // MG 131
+    MgFf,  // MG FF and FF/M
+    Mg151_20,
+    HispanoII,
+    HispanoV,
+    AnM2_20, // US M1 and AN/M2 20 mm
+    Madsen23,
+    Mk108,
+    Mk101,
+    Bk37,     // BK 3,7
+    VickersS, // Vickers S 40 mm
+    Molins57, // Molins 6-pdr
+    M61a2,
+    // Japan's (design/sound_guns.md, Japan's guns).
+    Type89,   // the Army's 7.7 mm Type 89 (fixed)
+    Ho103,    // 12.7 mm Ho-103
+    Type3_13, // 13.2 mm Type 3
+    Type99_2, // 20 mm Type 99 Mark 2
+    Ho5,      // 20 mm Ho-5
+    Ho3,      // 20 mm Ho-3
+};
+inline constexpr int kGunTypes = 28;
+// Its id, which names its sound's spec file: "browning-303", "mg151-20" ... "m61a2".
+[[nodiscard]] const char* gun_type_id(GunType t) noexcept;
+
 struct GunSpec {
     Calibre calibre = Calibre::Rifle;
     float rpm = 1000.0f; // real rounds per minute
@@ -55,6 +93,10 @@ struct GunSpec {
     // rate and rounds of one gun (owner, #250). Only the hangar's count reads it.
     int barrels = 1;
     bool tracer = false; // every round a tracer (the Hurricane IID's aiming Brownings)
+    // The sound's: the real gun, and whether it fired through the propeller (a cowl gun timed to
+    // miss the blades, #408). The simulation never reads them.
+    GunType type = GunType::Browning303;
+    bool synced = false;
 
     friend constexpr bool operator==(const GunSpec&, const GunSpec&) = default;
 };
@@ -114,9 +156,22 @@ enum class ModelId : std::uint8_t {
     P51B,
     // The second batch (#247): the F4U-1D and the P-51D.
     Corsair,
-    P51D
+    P51D,
+    // Japan's fighters (design/japan.md), from the Nakajima A2N3 to the Kawanishi N1K2-J.
+    A2N,
+    Ki10,
+    A5M,
+    Ki27,
+    A6M2,
+    Ki43,
+    Ki44,
+    Ki45,
+    Ki61,
+    A6M5,
+    Ki84,
+    N1K2
 };
-inline constexpr int kModels = 43;
+inline constexpr int kModels = 55;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -177,9 +232,23 @@ enum class PlaneId : std::uint8_t {
     P51B,
     // The second batch (#247): the F4U-1D and the P-51D.
     F4U1D,
-    P51D
+    P51D,
+    // Japan's fighters (design/japan.md), from the A2N3 to the N1K2-J; kJapaneseLine has
+    // them in the line's order.
+    A2N3,
+    Ki10,
+    A5M4,
+    Ki27b,
+    A6M2,
+    Ki43,
+    Ki44,
+    Ki45,
+    Ki61,
+    A6M5,
+    Ki84,
+    N1K2
 };
-inline constexpr int kPlaneTypes = 43;
+inline constexpr int kPlaneTypes = 55;
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {
@@ -253,7 +322,8 @@ inline constexpr bool kBombersInGame = false;
 [[nodiscard]] std::span<const PlaneId> bomber_line(Nation n) noexcept;
 
 // The nations in the order of the plane screen's tabs.
-inline constexpr std::array<Nation, 3> kRosterNations{Nation::US, Nation::Germany, Nation::UK};
+inline constexpr std::array<Nation, 4> kRosterNations{Nation::US, Nation::Germany, Nation::UK,
+                                                      Nation::Japan};
 // The Allies (US, UK, USSR) against the Axis (Germany, Italy, Japan).
 enum class Alliance : std::uint8_t { Allied, Axis };
 [[nodiscard]] Alliance alliance_of(Nation n) noexcept;
@@ -273,7 +343,8 @@ struct Foes {
 
 // A nation's bombers: the early one the first raids bring, and the later one that takes over
 // (design/flight.md, Bombers). US: B-6A, then B-10B. Germany: Do 23G, then He 111B-2. UK: Heyford,
-// then Blenheim I.
+// then Blenheim I. Japan has none yet, so it would send Germany's, its ally's: it needs its own
+// before bombers come back (kBombersInGame).
 struct Bombers {
     PlaneId early = PlaneId::Do23G;
     PlaneId later = PlaneId::He111B2;

@@ -127,7 +127,7 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 ### Gameplay
 
 - **Enemy Nation(s):** a tick for each nation the enemy can be: United States, Germany, United
-  Kingdom. Default: **Germany**.
+  Kingdom, Japan (the owner's confirmation pending). Default: **Germany**.
   - On the page (owner): a heading row, then an indented row for each nation with its box; Enter
     or Left/Right ticks the lit one.
   - With more than one ticked, **each enemy fighter** picks one of them at random (owner), so a
@@ -173,10 +173,8 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     needed.
   - **Loose** and **Tight:** every player's rounds follow that rule, whatever their own Options say.
   - **User:** each player's own Options > Gameplay > Aiming Tolerance, as today.
-  - Under None, Loose or Tight, the G key (which cycles your own rule) does nothing, and its notice
-    names the host's rule (owner): **AIMING TOLERANCE: <RULE> (GAME RULE)**, where `<RULE>` is the
-    page's name for it (NONE, LOOSE or TIGHT), e.g. AIMING TOLERANCE: TIGHT (GAME RULE). AIMING, as
-    today's banner and the Options row say (owner).
+  - Under None, Loose or Tight, your own Aiming Tolerance waits in Options until a game under User.
+    (The G key, which cycled it and named the host's rule instead, went with #433.)
   - This puts the players' aim rule in the lobby, which `multiplayer.md` had left to each player
     (owner, 2026-12-12); User keeps that as the default.
   - **Bots' rounds** follow the Enemy Aiming Tolerance, as every AI pilot's do today, the SOS
@@ -423,13 +421,14 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   2026-12-15: the slot's page has no THIS SAVE SLOT'S RULES line).
 - **Its rows:**
   - Enemy Nation(s): only the other side's nations (owner).
-    - Today the United States and the United Kingdom fight only Germany, so the list offers a
-      choice only to a German pilot: the United States, the United Kingdom, or both. Default:
+    - An Axis pilot chooses the United States, the United Kingdom, or both; an Allied one, since
+      Japan flies (`japan.md`; the owner's confirmation pending), Germany, Japan, or both. Default:
       both.
     - **One nation per run** (owner): with both ticked, a run picks one of them at random and
       fights only it, as today. (Multiplayer mixes them fighter by fighter, above.)
-    - A slot flies every nation (the plane screen's nation tab), so the slot keeps the Axis
-      pilot's ticks; for an Allied pilot the row shows Germany, unchangeable (owner).
+    - A slot flies every nation (the plane screen's nation tab), so it keeps both sides' ticks. A
+      slot from before Japan has none for an Allied pilot, so it counts as both ticked, its rules
+      fixed or not. (Until Japan, the row showed Germany, unchangeable: owner.)
   - Enemy Fighting Style, Wave Scaling, Enemy Aiming Tolerance and Collisions, as above.
   - Runway Usage (no Return Window: one pilot) and Runway Cooldown.
   - SOS: Disabled / Once per Game / Every Wave / Unlimited.
@@ -479,7 +478,7 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 ### Aim rule names
 
 - **Forgiving becomes Loose, Strict becomes Tight, everywhere** (owner): Options > Gameplay's
-  Aiming Tolerance, the G key's notice, the game rules. Options' third choice for your own aim
+  Aiming Tolerance, the game rules. Options' third choice for your own aim
   stays AUTO-AIM; the enemy's Auto-aim goes (above).
 - `settings.txt` and `--height-rule` read the old names too, so nothing kept breaks, and files are
   written with the new names (owner).

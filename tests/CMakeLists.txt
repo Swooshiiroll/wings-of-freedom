@@ -43,6 +43,7 @@ add_executable(wof_tests
   test_raster.cpp
   test_looks.cpp
   test_looks_de.cpp
+  test_looks_jp.cpp
   test_looks_uk.cpp
   test_looks_us.cpp
   test_unlocks.cpp
@@ -81,6 +82,10 @@ add_executable(wof_tests
   test_engine_spec.cpp
   test_engine_model.cpp
   test_engine_revs.cpp
+  test_gun_spec.cpp
+  test_gun_model.cpp
+  test_gun_voice.cpp
+  test_gun_listen.cpp
   test_version.cpp
   test_fitting.cpp
   test_flak.cpp
@@ -89,6 +94,7 @@ add_executable(wof_tests
   test_ground.cpp
   test_height_aid.cpp
   test_insignia.cpp
+  test_japan.cpp
   test_iso.cpp
   test_rng.cpp
   test_settings.cpp

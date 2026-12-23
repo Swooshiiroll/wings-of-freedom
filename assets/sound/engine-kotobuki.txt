@@ -1,0 +1,45 @@
+sound 1
+# The Nakajima Kotobuki and the Army's Ha-1 (design/sound_engines.md, 20. Kotobuki): the A2N3, the
+# A5M4 and the Ki-27b. A nine-cylinder radial, 24.1 L, at 2,600 rpm (the A2N3's 2,300: each engine
+# its own), firing 195 Hz into a collector ring; a nine's unevenness from a quieter voice at 2.5
+# times the crank (half the firing, 97.5 Hz, would wobble against the 3-blade prop's beat 8 times a
+# second); a 3-blade prop at 11:16 beating 89 Hz (each plane its own). Warm, as every engine
+# since 2026-12-20: rounded tones and a dark, soft bark, their filters following the rpm (track). No
+# supercharger voice: the owner's no-whine rule (decided 38). Played only if its engine-model spec
+# (assets/sound/engines/kotobuki.txt) can't be. Asked for by the contributor, 2026-12-22; set by
+# numbers alone (nobody has listened yet).
+loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+highcut 14000               # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
+rpm 2600
+voice noise                 # the exhaust through the collector ring: a soft, rough thump
+  pitch 3500
+  bark 195 width 0.5 depth 0.7 rise 0.12
+  rough 0.45
+  filter lowpass 850 track 0.35
+  filter highpass 120 track 0.35
+  swell 0.25
+  envelope attack 0.3 release 0.4
+  gain 0.45
+voice square                # the nine cylinders firing, softened: rounded off at twice its pitch
+  pitch 195
+  duty 0.4
+  filter lowpass 390 track 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.118
+voice sine                  # 2.5 times the crank: a nine's half orders, uneven
+  pitch 108.33
+  rough 0.35
+  envelope attack 0.3 release 0.4
+  gain 0.075
+voice triangle              # the prop: 3 blades at 0.6875, 89 Hz, round
+  pitch 89.38
+  prop 1
+  filter lowpass 225 track
+  envelope attack 0.3 release 0.4
+  gain 0.08
+voice sine                  # the crank's turn: the body
+  pitch 43.33
+  envelope attack 0.3 release 0.4
+  gain 0.03

@@ -45,9 +45,15 @@ enum class EngineFamily : std::uint8_t {
     DoubleWasp,
     DoubleWaspTurbo,
     Cyclone,
+    // Japan's (2026-12-22).
+    Kotobuki, // and the Ha-1
+    Sakae,    // and the Ha-25, with a collector ring; the Ha-102 too
+    SakaeStacks,
+    Ha109,
+    Homare, // the Ha-45
     Jet,
 };
-inline constexpr int kEngineFamilies = 19;
+inline constexpr int kEngineFamilies = 24;
 
 // Its id, the recipe's name after "engine-": "merlin-2stage".
 [[nodiscard]] const char* family_id(EngineFamily f) noexcept;

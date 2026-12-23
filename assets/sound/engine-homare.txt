@@ -1,0 +1,44 @@
+sound 1
+# The Nakajima Homare, the Army's Ha-45 (design/sound_engines.md, 24. Homare): the Ki-84 and the
+# N1K2 (as built held to 2,900 rpm: each engine plays its own). An 18-cylinder two-row radial, only
+# 35.8 L, written at its full 3,000 rpm: a smooth, dense, high firing note at 450 Hz from separate
+# stubs, a half-rate voice at 225 under it, and a 4-blade prop at 0.5 beating 100 Hz. Warm, as every
+# engine since 2026-12-20: rounded tones and a dark, soft bark, their filters following the rpm
+# (track). No supercharger voice: the owner's no-whine rule (decided 38). Played only if its
+# engine-model spec (assets/sound/engines/homare.txt) can't be. Asked for by the contributor,
+# 2026-12-22; set by numbers alone (nobody has listened yet).
+loop
+kind engines                # its type: Options > Audio's Engines volume (#407)
+length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
+highcut 8000                # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
+rpm 3000
+voice noise                 # the exhaust bark: smooth, close, soft thumps
+  pitch 5500
+  bark 450 width 0.5 depth 0.55 rise 0.12
+  rough 0.2
+  filter lowpass 1350 track 0.35
+  filter highpass 180 track 0.35
+  swell 0.25
+  envelope attack 0.3 release 0.4
+  gain 0.4
+voice square                # the eighteen cylinders firing: rounded off at twice its pitch
+  pitch 450
+  duty 0.3
+  filter lowpass 900 track 0.5
+  envelope attack 0.3 release 0.4
+  gain 0.085
+voice sine                  # half the firing: one row, a little uneven
+  pitch 225
+  rough 0.15
+  envelope attack 0.3 release 0.4
+  gain 0.12
+voice triangle              # the prop: 4 blades at 0.5, 100 Hz, big and round
+  pitch 100
+  prop 1
+  filter lowpass 250 track
+  envelope attack 0.3 release 0.4
+  gain 0.062
+voice sine                  # the crank's turn: the body
+  pitch 50
+  envelope attack 0.3 release 0.4
+  gain 0.026

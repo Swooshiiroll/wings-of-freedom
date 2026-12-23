@@ -23,7 +23,11 @@ my @planes = (
     ['bf109g6', 'Bf109G6'], ['fw190a8', 'Fw190A8'], ['fw190f8', 'Fw190F8'], ['fw190d9', 'Fw190D9'],
     ['typhoon1b', 'Typhoon1b'], ['spitfire9', 'Spitfire9'], ['mosquito6', 'Mosquito6'],
     ['tempest5', 'Tempest5'], ['p47d', 'P47D'], ['f6f3', 'F6F3'], ['p51b', 'P51B'], ['f4u1d', 'F4U1D'],
-    ['p51d', 'P51D']);
+    ['p51d', 'P51D'],
+    # Japan's (design/japan.md).
+    ['a2n', 'A2N3'], ['ki10', 'Ki10'], ['a5m4', 'A5M4'], ['ki27b', 'Ki27b'],
+    ['a6m2', 'A6M2'], ['ki43', 'Ki43'], ['ki45', 'Ki45'], ['ki44', 'Ki44'],
+    ['ki61', 'Ki61'], ['a6m5', 'A6M5'], ['ki84', 'Ki84'], ['n1k2', 'N1K2']);
 my %enum = map { $_->[0] => $_->[1] } @planes;
 # The researched parts, as the fitting screen numbers them (core/fit_data.hpp).
 my %part = ('ENGINE' => 0, 'GUNS' => 1, 'FUEL' => 2, 'BOMBS' => 4, 'WING FLAPS' => 5);
@@ -32,6 +36,20 @@ my @zones = qw(PILOT ENGINE WINGS TAIL FUSELAGE TANKS);
 my %zone = map { $zones[$_] => $_ } 0 .. $#zones;
 my $first_zone_part = 10;
 my %calibre = map { $_ => 1 } qw(Rifle Heavy Cannon20 Cannon40 Cannon23 Cannon30 Cannon30L Cannon37 Cannon57);
+# A gun's id (design/sound_guns.md, The gun types) and its GunType.
+my %gun_type = (
+    'browning-303' => 'Browning303', 'vickers-303' => 'Vickers303', 'lewis-303' => 'Lewis303',
+    'vickers-k'    => 'VickersK',    'browning-30' => 'Browning30', 'browning-50' => 'Browning50',
+    'mg17'         => 'Mg17',        'mg15'        => 'Mg15',       'mg81'        => 'Mg81',
+    'mg131'        => 'Mg131',       'mg-ff'       => 'MgFf',       'mg151-20'    => 'Mg151_20',
+    'hispano-ii'   => 'HispanoII',   'hispano-v'   => 'HispanoV',   'an-m2-20'    => 'AnM2_20',
+    'madsen-23'    => 'Madsen23',    'mk108'       => 'Mk108',      'mk101'       => 'Mk101',
+    'bk37'         => 'Bk37',        'vickers-s'   => 'VickersS',   'molins-57'   => 'Molins57',
+    'm61a2'        => 'M61a2',
+    # Japan's (design/sound_guns.md, Japan's guns).
+    'type89'       => 'Type89',      'ho103'       => 'Ho103',      'type3-13'    => 'Type3_13',
+    'type99-2'     => 'Type99_2',    'ho5'         => 'Ho5',        'ho3'         => 'Ho3',
+);
 
 sub cq {
     my $s = shift;
@@ -205,19 +223,22 @@ for my $p (@planes) {
                 $first = scalar @guns;
                 for my $e (split /\s*;\s*/, $v[0]) {
                     my @w = split /\s+/, $e;
-                    my ($cal, $rpm, $rounds, $side) = splice @w, 0, 4;
+                    my ($cal, $rpm, $rounds, $side, $gun) = splice @w, 0, 5;
                     die "$figures: $key: calibre $cal\n" unless $calibre{$cal};
-                    my ($barrels, $tracer) = (1, 'false');
+                    die "$figures: $key: gun " . ($gun // '(none)') . "\n"
+                        unless defined $gun && $gun_type{$gun};
+                    my ($barrels, $tracer, $sync) = (1, 'false', 'false');
                     for (@w) {
                         if (/^x(\d+)$/) { $barrels = $1; }
                         elsif ($_ eq 'tracer') { $tracer = 'true'; }
+                        elsif ($_ eq 'sync') { $sync = 'true'; }
                         else { die "$figures: $key: $_\n"; }
                     }
                     my @sides = ($side =~ /^\x{b1}(.*)$/) ? ("-$1", $1) : ($side);
                     for my $s (@sides) {
                         $s = "0" if $s eq '-0';
                         push @guns, "    {Calibre::$cal, " . fl($rpm) . ", $rounds, " . fl($s)
-                            . ", $barrels, $tracer},";
+                            . ", $barrels, $tracer, GunType::$gun_type{$gun}, $sync},";
                     }
                 }
                 $count = scalar(@guns) - $first;
