@@ -118,9 +118,9 @@ TEST_CASE("Each gun fires at its real rate: the P-26A's .30 at ~1,000 and .50 at
     run(w, fire(true), 1, r);
     REQUIRE(w.rounds.size() == 2u); // both guns open fire at once
     CHECK(w.rounds[0].x < 1440.0f); // the .30 on the left
-    CHECK(w.rounds[0].damage == doctest::Approx(1.0f));
+    CHECK(w.rounds[0].damage == doctest::Approx(3.5f));
     CHECK(w.rounds[1].x > 1440.0f); // the .50 on the right
-    CHECK(w.rounds[1].damage == doctest::Approx(2.5f));
+    CHECK(w.rounds[1].damage == doctest::Approx(6.0f));
     run(w, fire(true), 6 * kTicksPerSecond - 1, r);
     CHECK(gun(w, 0).fired == doctest::Approx(100.0).epsilon(0.02)); // 6 s at 1,000 a minute
     CHECK(gun(w, 1).fired == doctest::Approx(60.0).epsilon(0.03));  // 6 s at 600 a minute
@@ -140,11 +140,29 @@ TEST_CASE("The guns stop when their rounds run out") {
     CHECK(rounds_left(w.bodies[0], plane_of(r, w.bodies[0]), Calibre::Heavy) == 0);
 }
 
+TEST_CASE("The machine guns hit harder: the owner's balance tune (#429)") {
+    const WeaponParams p;
+    const auto cal = [&p](Calibre c) { return p.calibres[static_cast<std::size_t>(c)]; };
+    CHECK(cal(Calibre::Rifle).damage == 3.5f);
+    CHECK(cal(Calibre::Heavy).damage == 6.0f);
+    // The cannons keep the weight rule's numbers: the 20 mm still out-hits the .50.
+    CHECK(cal(Calibre::Cannon20).damage == 8.0f);
+    CHECK(cal(Calibre::Cannon57).damage == 23.0f);
+    // A fired round carries its calibre's damage.
+    const Rules r = fifty_rules();
+    World w = one_plane(r);
+    run(w, fire(true), 2, r);
+    REQUIRE_FALSE(w.rounds.empty());
+    for (const Round& round : w.rounds) {
+        CHECK((round.damage == 3.5f || round.damage == 6.0f));
+    }
+}
+
 TEST_CASE("Every 3rd round from each gun is a tracer") {
     const Rules r = fifty_rules();
     World w = one_plane(r);
     run(w, fire(true), 30, r); // none expired yet
-    for (const float calibre_damage : {1.0f, 2.5f}) {
+    for (const float calibre_damage : {3.5f, 6.0f}) {
         int i = 0;
         for (const Round& round : w.rounds) {
             if (round.damage != calibre_damage) {
@@ -338,7 +356,7 @@ TEST_CASE("Rounds fly along the nose at their calibre's speed plus the plane's, 
     CHECK(w.rounds.size() == 2u);
     run(w, fire(false), 6, r); // the .30 (0.8 s) has gone; the .50 (0.9 s) flies on
     REQUIRE(w.rounds.size() == 1u);
-    CHECK(w.rounds[0].damage == doctest::Approx(2.5f));
+    CHECK(w.rounds[0].damage == doctest::Approx(6.0f));
     run(w, fire(false), 6, r);
     CHECK(w.rounds.empty());
 }
@@ -395,9 +413,9 @@ TEST_CASE("A plane's own rounds never hit it, but they hit other planes") {
     REQUIRE(run_until(w, fire(true), 20, r, EventKind::RoundHitPlane, hit));
     CHECK(hit.who == 1);
     CHECK(hit.by == 0);
-    CHECK((hit.damage == doctest::Approx(1.0f) || hit.damage == doctest::Approx(2.5f)));
+    CHECK((hit.damage == doctest::Approx(3.5f) || hit.damage == doctest::Approx(6.0f)));
     // The hit names the gun it came from, for its sound (#408): the .30 is slot 0, the .50 slot 1.
-    CHECK(hit.gun == (hit.damage == doctest::Approx(1.0f) ? 0 : 1));
+    CHECK(hit.gun == (hit.damage == doctest::Approx(3.5f) ? 0 : 1));
 }
 
 TEST_CASE("Each round carries the gun slot it came from, for its sound (#408)") {
@@ -409,7 +427,7 @@ TEST_CASE("Each round carries the gun slot it came from, for its sound (#408)") 
     CHECK(w.rounds[1].gun == 1); // the .50
     run(w, fire(true), 30, r);
     for (const Round& round : w.rounds) {
-        CHECK(round.gun == (round.damage == doctest::Approx(1.0f) ? 0 : 1));
+        CHECK(round.gun == (round.damage == doctest::Approx(3.5f) ? 0 : 1));
     }
 }
 

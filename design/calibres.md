@@ -23,8 +23,8 @@ from a forum, a blog or a game's page.
 
 | Calibre | Damage a hit | Round speed (u/s, on top of the plane's) | Life (s) | Reach (speed x life, u) |
 |---|---|---|---|---|
-| Rifle (.30, .303, 7.92 mm) | 1 | 360 | 0.8 | 288 |
-| Heavy (.50, 13 mm) | 2.5 | 380 | 0.9 | 342 |
+| Rifle (.30, .303, 7.92 mm) | 1 (3.5 since #429) | 360 | 0.8 | 288 |
+| Heavy (.50, 13 mm) | 2.5 (6 since #429) | 380 | 0.9 | 342 |
 | 20 mm | 8 | 340 | 0.8 | 272 |
 | 40 mm (the Hurricane IID's Vickers S) | 18 | 221 | 1.0 | 221 |
 

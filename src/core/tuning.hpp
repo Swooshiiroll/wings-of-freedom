@@ -171,7 +171,10 @@ struct Tuning {
 // 61 (#408): your own guns turned down against your engine (decided 39 and 40): sound.own_guns
 // from 1 to 0.4, sim_own_guns from 1 to 0.63; and own_gunner is now a share of them, not a
 // loudness of its own.
-inline constexpr int kTuningFormat = 61;
+// 62 (#429, v0.1.1-3; 54 on release/0.1.1): the machine guns hit harder, the owner's balance tune:
+// calibre.rifle.damage 3.5 (was 1) and calibre.heavy.damage 6 (was 2.5); GUNS fits stay priced
+// and ordered at the old damage (price.priced_rifle_damage, priced_heavy_damage).
+inline constexpr int kTuningFormat = 62;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

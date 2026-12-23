@@ -205,6 +205,15 @@ them under its version (see CLAUDE.md, "Releasing").
   Loose or Tight, the targeting gauge's green rim and the red level bars still went by your own
   Aiming Tolerance, though the host judged your rounds by the game's. Both now use the rule in force
   (`core/weapons`, `your_height_rule`). `kNetProtocol` stays for both: no message changed.
+- **The machine guns hit harder** (#429; the owner's balance tune, 2026-12-21, from the calibre
+  sheet). Damage a hit: rifle calibre (.30, .303, 7.92 mm) **3.5** (was 1), .50 and 13 mm **6**
+  (was 2.5); the cannons are unchanged. It goes for every plane's guns: yours, the bots', the
+  enemy fighters' and the gunners'. The ground flak keeps its own damage.
+  - **The shop stays as it was** (owner): GUNS fits are still priced and ordered by their fire at
+    the old 1 and 2.5, the new `price.priced_rifle_damage` and `price.priced_heavy_damage`. At the
+    new damage alone, 37 of the 58 gun fits' prices and 4 planes' GUNS lists would have moved.
+  - `kTuningFormat` 54 on release/0.1.1 (62 on main), so a kept `tuning.txt` with the old numbers
+    is set aside. No protocol bump: the host runs the battle and sends its `tuning.txt`.
 
 ## [0.1.1-2] - 2026-12-20
 

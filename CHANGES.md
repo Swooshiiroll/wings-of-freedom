@@ -24,6 +24,7 @@ changes the game adds a line under Unreleased.
 - Your aiming settings no longer change by accident during a game: the buttons for Aiming Tolerance (G, D-pad Left) and Target Assistance (H, D-pad Right, which also switched the Targeting Aid) are gone. Change all three in Options > Gameplay, which you can open mid-game. Those keys and buttons are free for you to bind.
 - In multiplayer, your Aiming Tolerance no longer goes back to Loose when you rejoin a battle while your old plane is still falling.
 - When a multiplayer game sets everyone's Aiming Tolerance, the targeting gauge's green light and the red level bars now go by that setting, so they only light up when your shots would hit.
+- Machine guns hit harder: a .30, .303 or 7.92 mm round now does 3.5 damage (was 1), and a .50 or 13 mm round 6 (was 2.5). This goes for the enemy's guns too. Gun upgrades cost the same as before.
 
 ## [0.1.1-2] - 2026-12-20
 

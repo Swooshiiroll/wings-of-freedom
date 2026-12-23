@@ -30,6 +30,11 @@ struct Prices {
     float gain_fuel = 0.45f;      // +45% endurance
     float gain_bombs_lb = 500.0f; // 500 lb more carried
     float fit_floor = 0.25f;      // no fit costs less than this share of its part's base price
+    // The machine guns' damage a GUNS fit's fire is priced and ordered at (#429): the owner's
+    // balance tune made them hit harder in a fight (3.5 and 6), not cost more, so the shop keeps
+    // the damage they had before it.
+    float priced_rifle_damage = 1.0f;
+    float priced_heavy_damage = 2.5f;
     // Armour by zone (#315, design/armour.md): each zone a fit covers, and sealed tanks.
     int armour_zone = 500;
     int sealed_tanks = 700;
