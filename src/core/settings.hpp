@@ -148,6 +148,9 @@ struct Settings {
     bool vsync = true;
     bool needle_wag = true; // the dashboard's needles wag (design/dashboard.md)
     bool nav_tips = true;   // the menus' key-prompt lines (Navigation Tips, #358)
+    // Combined fire (#444, owner 2026-12-22): either fire button, key or pad, fires the machine
+    // guns and the cannons. One setting for both, on both of the Controls page's tabs.
+    bool combined_fire = false;
     KeyBindings keys = default_keys();
     PadSettings pad;
 

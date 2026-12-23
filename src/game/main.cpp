@@ -284,6 +284,7 @@ struct Options {
     bool targeting_off = false;    // --targeting off: the Targeting Aid off, for a shot (#394)
     bool has_stick_layout = false; // --stick-layout classic|twin: the pad's (#399)
     StickLayout stick_layout = StickLayout::Classic;
+    bool combined_fire = false;        // --combined-fire on: Combined fire on, for a shot (#444)
     float intro_s = -1.0f;             // --intro S: a shot S seconds into the mission intro
     bool sos = false;                  // --sos: call it at the start
     bool hold_fire = false;            // --shot: hold the guns
@@ -576,6 +577,13 @@ int parse_options(int argc, char** argv, Options& out) {
             out.has_stick_layout = true;
             out.stick_layout =
                 std::strcmp(argv[i], "twin") == 0 ? StickLayout::Twin : StickLayout::Classic;
+        } else if (std::strcmp(argv[i], "--combined-fire") == 0 && has_value) {
+            ++i;
+            if (std::strcmp(argv[i], "on") != 0 && std::strcmp(argv[i], "off") != 0) {
+                std::fprintf(stderr, "--combined-fire takes on or off\n");
+                return 2;
+            }
+            out.combined_fire = std::strcmp(argv[i], "on") == 0;
         } else if (std::strcmp(argv[i], "--sos") == 0) {
             out.sos = true;
         } else if (std::strcmp(argv[i], "--range") == 0 && has_value) {
@@ -2675,6 +2683,9 @@ int main(int argc, char** argv) {
         }
         if (opts.has_stick_layout) {
             settings.pad.layout = opts.stick_layout;
+        }
+        if (opts.combined_fire) {
+            settings.combined_fire = true;
         }
         Menu menu;
         menu.home = nation;
@@ -6982,10 +6993,12 @@ int main(int argc, char** argv) {
                         holds.extinguish.update(down(Action::Extinguish), kTickSeconds).hold;
                     sos_pressed = holds.sos.update(down(Action::Sos), kTickSeconds).hold;
                     tapped = {};
-                    asked = merge_commands(game::read_command(settings, keys.data(), switch_pressed,
-                                                              next_pressed, extinguish_pressed,
-                                                              sos_pressed, pads.any()),
-                                           pad_command(pad, settings.pad));
+                    asked = combine_fire(
+                        merge_commands(game::read_command(settings, keys.data(), switch_pressed,
+                                                          next_pressed, extinguish_pressed,
+                                                          sos_pressed, pads.any()),
+                                       pad_command(pad, settings.pad)),
+                        settings.combined_fire);
                 }
                 // Yours in your seat's place; in a --seats shot the others fly hands-off.
                 std::vector<InputCommand> commands(std::max(world.seats.size(), you + 1));

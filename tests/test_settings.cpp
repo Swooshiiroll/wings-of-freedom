@@ -174,6 +174,27 @@ TEST_CASE("Navigation Tips: on by default, saved, and on for a file from before 
     CHECK(bad.nav_tips);
 }
 
+TEST_CASE("Combined fire is off, saved, and off in a file from before it (#444)") {
+    const Settings s;
+    CHECK_FALSE(s.combined_fire);
+    CHECK(to_settings(s).find("combined_fire = off\n") != std::string::npos);
+    Settings on;
+    on.combined_fire = true;
+    const std::string text = to_settings(on);
+    CHECK(text.find("combined_fire = on\n") != std::string::npos);
+    Settings back;
+    std::string errors;
+    CHECK(from_settings(text, back, errors));
+    CHECK(back.combined_fire);
+    CHECK(back == on);
+    Settings old;
+    CHECK(from_settings("navigation_tips = on\n", old, errors));
+    CHECK_FALSE(old.combined_fire);
+    Settings bad;
+    CHECK_FALSE(from_settings("combined_fire = maybe\n", bad, errors));
+    CHECK_FALSE(bad.combined_fire);
+}
+
 TEST_CASE("The target button carries the owner's name (#396)") {
     CHECK(std::string(action_name(Action::NextTarget)) == "Next / sighted target");
 }
