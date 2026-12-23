@@ -815,6 +815,44 @@ double lines_share(const std::vector<std::int16_t>& s, double from_s) {
     return all > 0.0 ? held / all : 0.0;
 }
 
+double held_note_db(const std::vector<std::int16_t>& s, double from_s) {
+    const auto bin = [](double hz) {
+        return static_cast<std::size_t>(std::lround(hz * static_cast<double>(kSpectrumN) / kRate));
+    };
+    std::vector<double> mean;
+    double first = 0.0;
+    for (auto at = static_cast<std::ptrdiff_t>(std::lround(from_s * kSampleRate));
+         at + static_cast<std::ptrdiff_t>(kSpectrumN) <= static_cast<std::ptrdiff_t>(s.size());
+         at += static_cast<std::ptrdiff_t>(kSpectrumN / 2)) {
+        const std::vector<double> p = frame_power(s, at, kSpectrumN);
+        double all = 0.0;
+        for (const double v : p) {
+            all += v;
+        }
+        if (all <= 0.0 || all < first * 1e-5) {
+            break;
+        }
+        first = first > 0.0 ? first : all;
+        mean.resize(p.size(), 0.0);
+        for (std::size_t k = 0; k < p.size(); ++k) {
+            mean[k] += p[k] / all;
+        }
+    }
+    double most = 0.0;
+    for (std::size_t k = bin(80.0); k < bin(5000.0) && k < mean.size(); ++k) {
+        const auto near = static_cast<std::size_t>(std::lround(static_cast<double>(k) * 0.26));
+        const std::size_t reach = std::max<std::size_t>(3, near);
+        const std::size_t lo = k > reach ? k - reach : 1;
+        const std::size_t hi = std::min(mean.size(), k + reach + 1);
+        std::vector<double> round(mean.begin() + static_cast<std::ptrdiff_t>(lo),
+                                  mean.begin() + static_cast<std::ptrdiff_t>(hi));
+        const auto middle = round.begin() + static_cast<std::ptrdiff_t>(round.size() / 2);
+        std::nth_element(round.begin(), middle, round.end());
+        most = *middle > 0.0 ? std::max(most, mean[k] / *middle) : most;
+    }
+    return most > 0.0 ? 10.0 * std::log10(most) : 0.0;
+}
+
 double biggest_step(const std::vector<std::int16_t>& s, std::size_t from) {
     int peak = 0;
     int step = 0;

@@ -45,6 +45,13 @@ inline constexpr float kOnGroundU = 1.0f;
     return lost_plane(b.outcome) && b.z <= kOnGroundU;
 }
 
+// Whether the battle's sounds fade away under your death screen (Audio::hold_effects,
+// EffectsHold::Ending), instead of stopping at once as under the base's panel: you crashed on the
+// ground, or left the battle area (#409, decided 9 and 21).
+[[nodiscard]] constexpr bool sounds_fade_out(const Body& b) noexcept {
+    return crashed_on_ground(b) || b.outcome == Outcome::LeftArea;
+}
+
 // Whether a tick brought a plane down onto the ground: flying before it, crashed on the ground
 // after.
 [[nodiscard]] constexpr bool hit_the_ground(const Body& before, const Body& after) noexcept {

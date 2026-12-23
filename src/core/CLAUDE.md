@@ -17,9 +17,13 @@ Rules for this directory, on top of the root CLAUDE.md.
 - **The sprite baker's thread calls these functions,** so anything it uses (the models,
   `core/raster`) stays pure: no shared mutable state, no SDL.
 - **The synth is integer-only too** (`core/synth`, `core/sound_recipe`: no float, `sin`, `exp` or
-  `pow`), so a recipe gives the same samples on MSVC and GCC; the golden hashes in
-  `tests/test_synth.cpp` pin it. A deliberate change updates them in the same pull request and
-  says why (`design/sound.md`).
-- **SDL's audio thread calls the mixer** (`Mixer::mix`, `ContinuousVoice`, the synth's filters,
-  `core/spsc_ring`): no memory allocation, no locks and no freeing on that path (#210,
-  `src/game/CLAUDE.md`).
+  `pow`), and so are the samples the sound models make (`core/engine_model`, `gun_model`,
+  `hit_model`, `blast_model`, `crash_model`, `flak_model`; which sound to play and how loud may use
+  floats), so each is the same on MSVC and GCC; the golden hashes in their tests pin them. A
+  deliberate change updates them in the same pull request and says why (`design/sound.md`).
+- **SDL's audio thread calls the mixer** (`Mixer::mix`, `Mixer::play_out`, the models' voices, the
+  synth's filters, `core/spsc_ring`): no memory allocation, no locks and no freeing on that path
+  (#210, `src/game/CLAUDE.md`).
+- **The hits', blasts', crashes' and flak's tables are built on worker threads** (`std::async`, a
+  task for each table, or each calibre's hits), and whoever asked waits for them all. So what a table is built from
+  (`core/shot_parts`, `core/blast_parts`, `core/synth`) stays pure: no shared mutable state.

@@ -188,7 +188,16 @@ struct Tuning {
 // 66 (#408): hits on planes: their loudness as a share of your guns', on you, yours on others and
 // others' on others (sound.hits_on_you 1.4, your_hits 1, decided 48 and 49; other_hits 0.7), and
 // how many planes others are hitting are heard at once (hit_voices).
-inline constexpr int kTuningFormat = 66;
+// 67 (#409): bombs: how loud every blast is and the rush of one falling (sound.blasts, whistles),
+// the air's low-pass on them (blast_far_hz), and how many of each are heard at once (blast_voices,
+// whistle_voices).
+// 68 (#409): crashes: how loud another plane's and yours are, and a collision in the air
+// (sound.crashes, own_crash, collisions, own_collision), a shallow one's slide (slide_long_s,
+// slide_short_s), and the other effects' fade into the death screen (death_fade_s).
+// 69 (#409): flak: how loud a heavy shell's burst is, its gun's thud and how near it's heard, and
+// the light guns' fire (sound.flak_bursts, flak_fire, flak_near_u, flak_guns), and how many light
+// guns are heard at once (flak_voices).
+inline constexpr int kTuningFormat = 69;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

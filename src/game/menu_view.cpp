@@ -290,8 +290,6 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     if (m.page == MenuPage::Audio) {
         const int item = audio_item(m, m.row);
         switch (item) { // a type whose sounds haven't landed says when they come, muted or not
-        case kAudioExplosions:
-            return "Bombs, blasts and flak: coming with the explosions";
         case kAudioWindCues:
             return "Wind, SOS, low fuel, stall buffet: coming with the wind";
         default:
@@ -309,6 +307,8 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
             return "Every engine: yours and the other planes'";
         case kAudioGuns:
             return "Every gun and every hit: yours and the other planes'";
+        case kAudioExplosions:
+            return "Bombs, crashes and flak";
         case kAudioMusic:
             return "The music: coming after the effects";
         case kAudioMode:
