@@ -1,10 +1,9 @@
 # Sound S2.3 and S2.4a: bombs, crashes, flak, dying engines and wounds (#409, #410)
 
 > **Status: confirmed by the owner (2026-12-23). Steps 0 to 2 are built. The owner approved the
-> bombs' sounds from the recordings (decided 16); the crashes wait for the owner's ear, and the rest
-> isn't built yet.** The owner asked for "an engine dying sound, crashing, bomb
-> explosions, as well as sounds muffling when the pilot is hit", and answered four rounds of
-> questions (Decided, at the end). It ships in **v0.1.2**.
+> bombs' and the crashes' sounds (decided 16 and 17); the rest isn't built yet.** The owner asked for
+> "an engine dying sound, crashing, bomb explosions, as well as sounds muffling when the pilot is
+> hit", and answered four rounds of questions (Decided, at the end). It ships in **v0.1.2**.
 > The audio engine is `design/sound.md`, the guns and hits `design/sound_guns.md`, the engines
 > `design/sound_engine_model.md`. Numbers marked **(start)** are tuning values the owner judges by
 > ear; *est.* is not yet sourced.
@@ -290,8 +289,8 @@ levels from the recordings (decided 16); how they sit in a fight is still to be 
 
 ### Step 2 as built
 
-Crashes, collisions in the air, and your own crash over the death screen (#409). Every number below
-is a **(start)** value for the owner's ear.
+Crashes, collisions in the air, and your own crash over the death screen (#409). The owner approved
+the sounds and their levels (decided 17).
 
 - **A crash is a plan of layers** (`core/crash_model.*`): seven, all noise in many small pieces,
   each a few short tables. The thud (the ground), the slam, the tear, the slide, the bits, the fuel,
@@ -518,3 +517,4 @@ How the 500 lb blast compares (each a sound's share of its energy by band, dB):
 | 14 | Collisions in the air | **Yes** |
 | 15 | Release | **v0.1.2** waits for these |
 | 16 | The bombs, as recorded for step 1 | **Approved** ("I like the way they sound now"): the blasts, the rush and their levels stay as built. So do the points raised with them, which the owner left as recommended: the wide spread by real charge, the two armour-piercing bombs sounding small, and in SIMULATION the rush stopping as the bomb bursts, before its late blast |
+| 17 | The crashes, as recorded for step 2 | **Approved** ("yes, I like the sounds"): the steep, middle and shallow crashes, the collisions, your own crash and their levels stay as built |
