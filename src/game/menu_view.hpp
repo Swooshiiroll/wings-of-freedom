@@ -20,7 +20,7 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
 // Whether a row's value is drawn "<value>", its arrows tight (core/menu.hpp, value_tight; #399).
 [[nodiscard]] bool menu_value_tight(const Menu& m, const Settings& s, int row);
 
-// A scancode's name for the player's keyboard layout, or "-" for none.
+// A scancode's name for the player's keyboard layout, a mouse button's (#445), or "-" for none.
 [[nodiscard]] std::string key_label(int scancode);
 
 } // namespace wof::game

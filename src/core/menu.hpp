@@ -168,6 +168,14 @@ enum AudioRow : int {
 enum class ControlsTab : std::uint8_t { Keyboard, Controller };
 // At base: a campaign run's rows. In training: Take off, then Leave training.
 enum BaseRow : int { kBaseTakeOff, kBaseShop, kBaseStandDown, kBaseRows };
+// A left click this soon after the one that started a key slot's wait is a double-click's second,
+// not a binding (#445, owner 2026-12-22): "about a third of a second". Times in ns, SDL's; no
+// click started it, 0.
+inline constexpr std::uint64_t kDoubleClickNs = 333'000'000;
+[[nodiscard]] constexpr bool double_click(int code, std::uint64_t started_ns,
+                                          std::uint64_t now_ns) noexcept {
+    return code == mouse_code(1) && started_ns != 0 && now_ns - started_ns < kDoubleClickNs;
+}
 // Controls: one row per action, then Combined fire (#444), reset and back.
 inline constexpr int kControlsCombined = static_cast<int>(kActions);
 inline constexpr int kControlsReset = kControlsCombined + 1;
@@ -278,8 +286,8 @@ void open_options(Menu& m) noexcept;
 [[nodiscard]] int training_line(const Menu& m, int item) noexcept;
 
 MenuAction menu_input(Menu& m, MenuInput in, Settings& s);
-// A key pressed while capturing: it's bound (Esc cancels, Delete clears, reserved keys are
-// ignored).
+// A key pressed, or a mouse button (mouse_code, #445), while capturing: it's bound (Esc cancels,
+// Delete clears, reserved keys are ignored).
 MenuAction menu_key(Menu& m, int scancode, Settings& s);
 // A pad button pressed while the Controller page waits for one: it's bound (Start cancels).
 MenuAction menu_pad(Menu& m, PadButton b, Settings& s);

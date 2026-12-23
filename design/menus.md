@@ -179,12 +179,18 @@ Settled with the owner on 2026-12-19 (#210, `sound.md`).
   - **Any action, either slot.** None are bound at first. One button an action, Delete clears it
     and Reset to defaults removes them. Holds and taps work as a key's.
   - **While a slot waits for a key,** any mouse button is bound to it, wherever it's clicked, so a
-    click on another row doesn't cancel the wait. Esc does.
+    click on another row doesn't cancel the wait. Esc does. A double-click on a slot only starts the
+    wait: a left click within a third of a second of the one that started it is ignored (owner).
   - **In the menus** the mouse works as ever. A click that closes one (Resume) isn't a flight input
     until it's let go.
   - **The pointer** stays inside the window, hidden, while you fly with one bound: a click outside
-    a windowed game would go to another window, and pause. It's free in menus, the Hangar and the
-    end screens, and with none bound.
+    a windowed game would go to another window, and pause. In multiplayer that's the whole battle,
+    the base panel and the waits to respawn or join too (owner). It's free in menus, the Hangar and
+    the end screens, while the window isn't focused, and with none bound.
+  - **As a menu takes over** (the end screen or the base menu can open mid-burst), the pointer shows
+    and clicks do nothing until the mouse moves (owner). Keys and pads work at once.
+  - **Out of the window** (alt-tab in a network game), no mouse button is a flight input, as no key
+    is, and one held as you come back waits to be let go.
   - **Saved** as codes past SDL's scancodes, 512 to 516 in SDL's order (left, middle, right, the
     side buttons). v0.1.1 to v0.1.1-2 can't read them: the action gets its default key there, and
     the button is gone once they save (owner: fine).

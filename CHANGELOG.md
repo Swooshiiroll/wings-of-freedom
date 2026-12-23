@@ -198,7 +198,10 @@ them under its version (see CLAUDE.md, "Releasing").
     does.
   - **Between the menus and flight:** a click that closes a menu isn't a flight input until it's let
     go (`PadGate`, the pad's). While you fly with one bound the pointer stays inside the window,
-    hidden, so a click can't land on another window and pause.
+    hidden, so a click can't land on another window and pause. As a menu takes over it shows, and
+    clicks wait for the mouse to move, so firing as the end screen opens can't choose a row (owner).
+    Out of focus, no mouse button fires.
+  - **A double-click on a slot** starts its wait without binding LMB (owner; `double_click`).
   - **Codes:** 512 to 516, past SDL's scancodes (`core/settings`, `mouse_code`). v0.1.1 to v0.1.1-2
     don't read them: that action has its default key there.
 - **No button changes how you aim** (#433; owner, 2026-12-22: in multiplayer testing "the target
