@@ -33,7 +33,7 @@ constexpr bool starts_voice(const Command& c) noexcept {
     return c.kind == Command::Kind::Play || c.kind == Command::Kind::Start ||
            c.kind == Command::Kind::StartEngine || c.kind == Command::Kind::StartGuns ||
            c.kind == Command::Kind::StartHits || c.kind == Command::Kind::StartBlast ||
-           c.kind == Command::Kind::StartCrash;
+           c.kind == Command::Kind::StartCrash || c.kind == Command::Kind::StartFlak;
 }
 
 // A voice the audio thread ended unasked (#408, design/sound_guns.md, The voice limit): its handle
@@ -270,6 +270,15 @@ void SoundLibrary::build_crashes() {
     crash_tables_ = std::move(crashes);
 }
 
+void SoundLibrary::build_flak() {
+    const Uint64 from = SDL_GetTicksNS();
+    auto flak = std::make_shared<FlakTables>(build_flak_tables(gun_params_.level_spread));
+    SDL_Log("flak tables: %zu bursts and guns, %.1f MB, built in %.0f ms", flak->sounds.size(),
+            static_cast<double>(flak->samples.size()) * 2.0 / 1e6,
+            static_cast<double>(SDL_GetTicksNS() - from) / 1e6);
+    flak_tables_ = std::move(flak);
+}
+
 void SoundLibrary::set_gun_params(const GunSoundParams& p) {
     if (p.lead == gun_params_.lead && p.level_spread == gun_params_.level_spread) {
         return;
@@ -282,6 +291,7 @@ void SoundLibrary::set_gun_params(const GunSoundParams& p) {
         if (spread) {
             build_hits();
             build_blasts();
+            build_flak();
         }
         ++version_;
     }
@@ -300,6 +310,7 @@ void SoundLibrary::load() {
     build_hits();
     build_blasts();
     build_crashes();
+    build_flak();
     music_ = asset_names(base_, "music", ".txt");
     const auto bad =
         std::count_if(sounds_.begin(), sounds_.end(), [](const SoundEntry& e) { return !e.ok(); });
@@ -402,6 +413,7 @@ struct Audio::Bank {
     std::shared_ptr<const HitTables> hits;
     std::shared_ptr<const BlastTables> blasts;
     std::shared_ptr<const CrashTables> crashes;
+    std::shared_ptr<const FlakTables> flak;
 };
 
 // The audio thread's side. Everything is set aside up front; nothing here allocates.
@@ -516,7 +528,8 @@ void Audio::Engine::run(const Command& c) noexcept {
         }
         PlayOptions how = c.how;
         how.owner = bank;
-        how.kind = SoundKind::Guns;
+        // (a flak gun's fire goes with the flak: #409)
+        how.kind = c.how.kind == SoundKind::Explosions ? SoundKind::Explosions : SoundKind::Guns;
         started(c, mixer.play_guns(slots, count, c.gun_seeds, c.gun, c.params, how));
         break;
     }
@@ -540,6 +553,17 @@ void Audio::Engine::run(const Command& c) noexcept {
         how.owner = bank;
         how.kind = SoundKind::Explosions;
         started(c, b != nullptr ? mixer.play(blasts->at(*b), b->length, c.params, how) : VoiceId{});
+        break;
+    }
+    case Command::Kind::StartFlak: {
+        const FlakTables* flak = bank != nullptr ? bank->flak.get() : nullptr;
+        const FlakTables::Sound* f = flak == nullptr ? nullptr
+                                     : c.flag        ? flak->fire(c.sound, c.values[0])
+                                                     : flak->burst(c.sound, c.values[0]);
+        PlayOptions how = c.how;
+        how.owner = bank;
+        how.kind = SoundKind::Explosions;
+        started(c, f != nullptr ? mixer.play(flak->at(*f), f->length, c.params, how) : VoiceId{});
         break;
     }
     case Command::Kind::StartCrash: {
@@ -758,6 +782,7 @@ void Audio::update(const SoundLibrary& library) {
         bank->hits = library.hit_tables();
         bank->blasts = library.blast_tables();
         bank->crashes = library.crash_tables();
+        bank->flak = library.flak_tables();
         Command c;
         c.kind = Command::Kind::Bank;
         c.bank = bank.get();
@@ -929,6 +954,38 @@ Voice Audio::start_blast(int size, int variant, const VoiceParams& params, const
     c.how = how;
     send(c);
     return v;
+}
+
+Voice Audio::start_flak(int shell, int variant, bool fire, const VoiceParams& params,
+                        const PlayOptions& how) {
+    if (!live() || published_ == nullptr || published_->flak == nullptr) {
+        return {};
+    }
+    const Voice v = take_handle();
+    if (!v.valid()) {
+        return {};
+    }
+    Command c;
+    c.kind = Command::Kind::StartFlak;
+    c.handle = v.slot;
+    c.gen = v.gen;
+    c.sound = shell;
+    c.values[0] = variant;
+    c.flag = fire;
+    c.params = params;
+    c.how = how;
+    send(c);
+    return v;
+}
+
+Voice Audio::start_burst(int shell, int variant, const VoiceParams& params,
+                         const PlayOptions& how) {
+    return start_flak(shell, variant, false, params, how);
+}
+
+Voice Audio::start_flak_fire(int shell, int variant, const VoiceParams& params,
+                             const PlayOptions& how) {
+    return start_flak(shell, variant, true, params, how);
 }
 
 Voice Audio::start_crash(const CrashPlan& plan, const VoiceParams& params, const PlayOptions& how) {

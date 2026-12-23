@@ -1248,3 +1248,180 @@ TEST_CASE(
         REQUIRE(b.listen.own_crash_playing());
     }
 }
+
+namespace {
+
+// A heavy flak gun of `n`'s in the battle, `u` along and across from you; and one of its shells
+// bursting.
+int heavy_gun(Battle& b, Nation n, float x, float y) {
+    FlakGun g;
+    g.kind = FlakKind::Heavy;
+    g.nation = n;
+    g.x = x;
+    g.y = y;
+    b.w.flak.guns.push_back(g);
+    return static_cast<int>(b.w.flak.guns.size()) - 1;
+}
+void shell_bursts(Battle& b, int gun, float x, float y, float z) {
+    Event e;
+    e.kind = EventKind::FlakBurst;
+    e.who = gun;
+    e.x = x;
+    e.y = y;
+    e.z = z;
+    e.damage = 16.0f;
+    b.w.events.push_back(e);
+}
+
+} // namespace
+
+TEST_CASE(
+    "A heavy flak shell's burst is heard from where it is in the air, by whose gun fired it") {
+    Battle b(HearMode::Arcade, 100.0f);
+    const int de = heavy_gun(b, Nation::Germany, 0.0f, 100.0f);
+    const int uk = heavy_gun(b, Nation::UK, 0.0f, 100.0f);
+    shell_bursts(b, de, 0.0f, 0.0f, 100.0f);
+    b.frame();
+    REQUIRE(b.count(K::Burst) == 1);
+    const BlastAction close = *b.first(K::Burst);
+    CHECK(close.size == flak_shell_of(Nation::Germany));
+    CHECK(close.params.gain > 0.85f); // right by you, a decibel either way
+    CHECK(close.params.gain < 1.15f);
+    CHECK(close.params.muffle_hz >= kOpenHz); // and it cracks
+    CHECK(close.level == 1.0f);
+    CHECK(close.length > kSampleRate / 2);
+    CHECK(close.length < kSampleRate * 7 / 10);
+    // 8 u of height over you is 400 ft: 160 u off, as its events are drawn.
+    shell_bursts(b, uk, 0.0f, 0.0f, 108.0f);
+    b.frame();
+    REQUIRE(b.count(K::Burst) == 1);
+    CHECK(b.first(K::Burst)->size == flak_shell_of(Nation::UK));
+    CHECK(b.first(K::Burst)->params.gain == doctest::Approx(400.0f / 560.0f).epsilon(0.13));
+    CHECK(b.first(K::Burst)->level < 1.0f);
+    // A mile off it only thuds.
+    shell_bursts(b, de, 2304.0f, 0.0f, 100.0f);
+    b.frame();
+    REQUIRE(b.count(K::Burst) == 1);
+    CHECK(b.first(K::Burst)->params.muffle_hz < 700.0f);
+    CHECK(b.first(K::Burst)->params.pan > 0.5f);
+    // A gun that's not there any more: the field's nation, never a wild shell.
+    b.w.flak.nation = Nation::Japan;
+    shell_bursts(b, 999, 0.0f, 0.0f, 100.0f);
+    b.frame();
+    REQUIRE(b.count(K::Burst) == 1);
+    CHECK(b.first(K::Burst)->size == flak_shell_of(Nation::Japan));
+    // None with the volume at 0, and none kept for later.
+    b.allowed = false;
+    shell_bursts(b, de, 0.0f, 0.0f, 100.0f);
+    b.frame();
+    b.allowed = true;
+    b.frame();
+    CHECK(b.count(K::Burst) == 0);
+}
+
+TEST_CASE(
+    "In SIMULATION a flak burst comes when its sound does; its gun's fire, a gun's, at once") {
+    Battle b(HearMode::Simulation, 20.0f);
+    const int gun = heavy_gun(b, Nation::Germany, 300.0f, 0.0f);
+    shell_bursts(b, gun, 976.0f, 0.0f, 20.0f); // two seconds away at 488 u/s
+    b.w.flak.guns[0].since_fired_s = 0.0f;
+    b.frame();
+    CHECK(b.count(K::Fire) == 1);
+    CHECK(b.count(K::Burst) == 0);
+    b.w.flak.guns[0].since_fired_s = 1.0f;
+    int frames = 1;
+    while (b.count(K::Burst) == 0 && frames < 300) {
+        b.frame();
+        ++frames;
+    }
+    CHECK(frames >= 119);
+    CHECK(frames <= 122);
+    CHECK(b.first(K::Burst)->params.muffle_hz < 1200.0f); // through the canopy too
+}
+
+TEST_CASE(
+    "A heavy gun's own fire is heard only low and near, once a shot, and never the same twice "
+    "running") {
+    const auto at = [](float height_u, float x) {
+        Battle b(HearMode::Arcade, height_u);
+        heavy_gun(b, Nation::US, x, 0.0f);
+        b.w.flak.guns[0].since_fired_s = 0.0f;
+        b.frame();
+        const BlastAction* a = b.first(K::Fire);
+        return a != nullptr ? a->params.gain : 0.0f;
+    };
+    CHECK(at(2.0f, 0.0f) > 0.35f);
+    CHECK(at(20.0f, 0.0f) > 0.15f); // 1,000 ft up
+    CHECK(at(20.0f, 0.0f) < at(10.0f, 0.0f));
+    CHECK(at(46.0f, 0.0f) == 0.0f);   // 2,300 ft up
+    CHECK(at(2.0f, 1000.0f) == 0.0f); // or as far across
+    CHECK(flak_near(0.0f, SoundParams{}) == 1.0f);
+    CHECK(flak_near(450.0f, SoundParams{}) == 1.0f);
+    CHECK(flak_near(675.0f, SoundParams{}) == doctest::Approx(0.5f));
+    CHECK(flak_near(900.0f, SoundParams{}) == 0.0f);
+
+    Battle b(HearMode::Arcade, 4.0f);
+    heavy_gun(b, Nation::US, 30.0f, 0.0f);
+    int last = -1;
+    int last_burst = -1;
+    for (int shot = 0; shot < 30; ++shot) {
+        shell_bursts(b, 0, 40.0f, 0.0f, 4.0f);
+        b.w.flak.guns[0].since_fired_s = 0.0f;
+        b.frame();
+        REQUIRE(b.count(K::Fire) == 1);
+        REQUIRE(b.count(K::Burst) == 1);
+        CHECK(b.first(K::Fire)->variant != last);
+        CHECK(b.first(K::Burst)->variant != last_burst);
+        CHECK(b.first(K::Fire)->variant < kFlakFireVariants);
+        CHECK(b.first(K::Burst)->variant < kBurstVariants);
+        last = b.first(K::Fire)->variant;
+        last_burst = b.first(K::Burst)->variant;
+        for (int t = 1; t < 60; ++t) {
+            b.w.flak.guns[0].since_fired_s = static_cast<float>(t) * kTickSeconds;
+            b.frame();
+            CHECK(b.count(K::Fire) == 0); // once a shot
+        }
+        CHECK(b.listen.blasts_playing() == 0); // each gives its voice back
+    }
+    // A light gun's fire isn't this listener's.
+    b.w.flak.guns[0].kind = FlakKind::Cannon;
+    b.w.flak.guns[0].since_fired_s = 0.0f;
+    b.frame();
+    CHECK(b.count(K::Fire) == 0);
+}
+
+TEST_CASE("Flak bursts are among the twelve blasts, the loudest first by how loud each still is") {
+    Battle b(HearMode::Arcade, 20.0f);
+    const int gun = heavy_gun(b, Nation::Germany, 4000.0f, 0.0f);
+    for (int k = 0; k < 12; ++k) {
+        b.burst(0.0f, 0.0f, 2000.0f);
+    }
+    b.frame();
+    CHECK(b.listen.blasts_playing() == 12);
+    // A mile off: under every bomb's. By you: over the ones dying away, one gives way.
+    shell_bursts(b, gun, 2304.0f, 0.0f, 20.0f);
+    b.frame();
+    CHECK(b.count(K::Burst) == 0);
+    for (int t = 0; t < 120; ++t) {
+        b.frame();
+    }
+    shell_bursts(b, gun, 20.0f, 0.0f, 20.0f);
+    b.frame();
+    CHECK(b.count(K::Burst) == 1);
+    CHECK(b.count(K::Stop) == 1);
+    CHECK(b.listen.blasts_playing() == 12);
+    // And each tells the mixer how loud it is: a big bomb's more than the shell's.
+    Battle c;
+    c.burst(0.0f, 0.0f, 2000.0f);
+    c.frame();
+    REQUIRE(c.count(K::Blast) == 1);
+    CHECK(c.first(K::Blast)->level > 1.3f);
+    CHECK(c.first(K::Blast)->full == 0);
+    CHECK(c.first(K::Blast)->length > 3 * kSampleRate);
+    c.land(c.plane(PlaneId::P51D, 50.0f, 0.0f));
+    c.frame();
+    REQUIRE(c.count(K::Crash) == 1);
+    CHECK(c.first(K::Crash)->full > 0);
+    CHECK(c.first(K::Crash)->length == c.first(K::Crash)->plan.frames);
+    CHECK(c.first(K::Crash)->level < 1.0f);
+}

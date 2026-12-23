@@ -194,7 +194,10 @@ struct Tuning {
 // 68 (#409): crashes: how loud another plane's and yours are, and a collision in the air
 // (sound.crashes, own_crash, collisions, own_collision), a shallow one's slide (slide_long_s,
 // slide_short_s), and the other effects' fade into the death screen (death_fade_s).
-inline constexpr int kTuningFormat = 68;
+// 69 (#409): flak: how loud a heavy shell's burst is, its gun's thud and how near it's heard, and
+// the light guns' fire (sound.flak_bursts, flak_fire, flak_near_u, flak_guns), and how many light
+// guns are heard at once (flak_voices).
+inline constexpr int kTuningFormat = 69;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <utility>
 
+#include "core/flak.hpp"
 #include "core/iso.hpp"
 #include "core/planes.hpp"
 #include "core/view_xf.hpp"
@@ -100,6 +101,53 @@ void BombFlight::collide_you(PlaneId other) {
     due_.push_back(Event{EventKind::Collision, b, 0, you.x + 3.0f, you.y, you.z, 0.0f});
 }
 
+int BombFlight::silent_gun(Nation n, FlakKind kind) {
+    std::vector<FlakGun>& guns = world_.flak.guns;
+    const auto at = std::find_if(guns.begin(), guns.end(), [n, kind](const FlakGun& g) {
+        return !g.alive && g.nation == n && g.kind == kind;
+    });
+    if (at != guns.end()) {
+        return static_cast<int>(at - guns.begin());
+    }
+    FlakGun g;
+    g.kind = kind;
+    g.nation = n;
+    g.alive = false;
+    guns.push_back(g);
+    return static_cast<int>(guns.size()) - 1;
+}
+
+void BombFlight::flak_burst(Nation n, float along, float across, float up) {
+    const Body& you = world_.bodies[0];
+    due_.push_back(Event{EventKind::FlakBurst, silent_gun(n, FlakKind::Heavy), -1, you.x + along,
+                         you.y + across, std::max(1.0f, you.z + up),
+                         flak_stats(n, FlakKind::Heavy).burst_u});
+}
+
+void BombFlight::flak_fire(Nation n, FlakKind kind, float along, float across) {
+    const int i = silent_gun(n, kind);
+    FlakGun& g = world_.flak.guns[static_cast<std::size_t>(i)];
+    g.x = world_.bodies[0].x + along;
+    g.y = world_.bodies[0].y + across;
+    firing_.push_back(i);
+}
+
+void BombFlight::flak_gun(Nation n, FlakKind kind, float along, float across) {
+    FlakGun g;
+    g.kind = kind;
+    g.nation = n;
+    g.x = world_.bodies[0].x + along;
+    g.y = world_.bodies[0].y + across;
+    g.hp = flak_stats(n, kind).hp;
+    world_.flak.places.push_back(FlakPlace{g.x, g.y, true, false});
+    world_.flak.guns.push_back(g);
+}
+
+void BombFlight::clear_flak() {
+    world_.flak = FlakField{};
+    firing_.clear();
+}
+
 void BombFlight::tick(const Rules& rules) {
     ++world_.tick;
     before_ = world_.bodies;
@@ -110,6 +158,21 @@ void BombFlight::tick(const Rules& rules) {
     }
     landing_.clear();
     world_.events = std::exchange(due_, {});
+    if (world_.flak.places.empty()) {
+        for (FlakGun& g : world_.flak.guns) {
+            g.since_fired_s += kTickSeconds;
+        }
+    } else {
+        // Their shells burst by the game's own rule, and whatever they do to you is undone: you
+        // fly on. Their rounds go nowhere.
+        const std::vector<Body> whole = world_.bodies;
+        update_flak(world_, rules);
+        world_.bodies = whole;
+        world_.rounds.clear();
+    }
+    for (const int i : std::exchange(firing_, {})) {
+        world_.flak.guns[static_cast<std::size_t>(i)].since_fired_s = 0.0f;
+    }
     Body& you = world_.bodies[0];
     if (you.outcome == Outcome::Flying) {
         you.x += you.speed_u_s / static_cast<float>(kTicksPerSecond);

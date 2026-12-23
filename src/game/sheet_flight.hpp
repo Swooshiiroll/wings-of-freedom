@@ -13,6 +13,8 @@
 #include "core/bomb_flight.hpp"
 #include "core/crash_model.hpp"
 #include "core/engine_spec.hpp"
+#include "core/flak_listen.hpp"
+#include "core/flak_model.hpp"
 #include "core/gun_listen.hpp"
 #include "core/gun_voice.hpp"
 #include "core/mixer.hpp"
@@ -21,9 +23,9 @@
 
 namespace wof::game {
 
-// What the bombs' sheet (game/blast_sheet) and the crashes' (game/crash_sound_sheet) render with: a
-// little flight (core/bomb_flight) heard as the game hears it (core/blast_listen) and mixed by its
-// mixer.
+// What the bombs' sheet (game/blast_sheet), the crashes' (game/crash_sound_sheet) and the flak's
+// (game/flak_sheet) render with: a little flight (core/bomb_flight) heard as the game hears it
+// (core/blast_listen) and mixed by its mixer.
 
 using Samples = std::vector<std::int16_t>;
 
@@ -41,11 +43,12 @@ inline constexpr std::array<HearMode, 2> kModes{HearMode::Arcade, HearMode::Simu
     return static_cast<std::size_t>(seconds * kRate);
 }
 
-// What every render plays from: the blasts, the crashes, the rush, a Hurricane I's Brownings and
-// its engine.
+// What every render plays from: the blasts, the crashes, the flak, the rush, a Hurricane I's
+// Brownings and its engine.
 struct Kit {
     BlastTables blasts;
     CrashTables crashes;
+    FlakTables flak;
     Samples rush; // empty: its recipe is missing, bad or a loop
     GunTableSet guns;
     std::optional<EngineSpec> engine;
@@ -103,9 +106,13 @@ class Flight {
 
     [[nodiscard]] bool quiet() const noexcept {
         return listen_.waiting() == 0 && listen_.blasts_playing() == 0 &&
-               !listen_.own_crash_playing() && flight_.world().bombs.empty();
+               !listen_.own_crash_playing() && flight_.world().bombs.empty() &&
+               flight_.world().flak.shells.empty();
     }
     [[nodiscard]] const FinalLimiter& limiter() const noexcept { return mixer_.limiter(); }
+    // Flak bursts and light flak rounds heard so far.
+    [[nodiscard]] int bursts() const noexcept { return bursts_; }
+    [[nodiscard]] int flak_rounds() const noexcept { return flak_rounds_; }
     [[nodiscard]] int most() const noexcept { return most_; } // the highest sample, both sides
     [[nodiscard]] std::int64_t cut() const noexcept { return cut_; } // samples at full scale
     [[nodiscard]] Samples take() { return std::move(out_); }
@@ -116,6 +123,7 @@ class Flight {
         return v;
     }
     void run(const BlastAction& a);
+    void run_gun(const GunVoiceAction& a);
     void plan();
     void fire_rounds(VoiceId id, int held);
 
@@ -128,6 +136,9 @@ class Flight {
     BlastListen listen_;
     std::vector<BlastAction> actions_;
     std::array<VoiceId, kBlastSlots> voices_{};
+    FlakGuns flak_;
+    std::vector<GunVoiceAction> gun_actions_;
+    std::array<VoiceId, kMaxFlakGuns> flak_voices_{};
     GunFit fit_;
     VoiceId engine_;
     VoiceId guns_;
@@ -136,6 +147,8 @@ class Flight {
     int others_held_ = 0;
     bool frozen_ = false; // held
     int variant_ = -1;
+    int bursts_ = 0;
+    int flak_rounds_ = 0;
     Samples out_;
     int most_ = 0;
     std::int64_t cut_ = 0;

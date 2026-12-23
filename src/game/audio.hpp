@@ -16,6 +16,7 @@
 #include "core/engine_model.hpp"
 #include "core/engine_sound.hpp"
 #include "core/engine_spec.hpp"
+#include "core/flak_model.hpp"
 #include "core/gun_listen.hpp"
 #include "core/gun_spec.hpp"
 #include "core/hit_model.hpp"
@@ -130,6 +131,10 @@ class SoundLibrary {
     [[nodiscard]] const std::shared_ptr<const BlastTables>& blast_tables() const noexcept {
         return blast_tables_;
     }
+    // The heavy flak's bursts and guns (#409 step 3, core/flak_model.hpp).
+    [[nodiscard]] const std::shared_ptr<const FlakTables>& flak_tables() const noexcept {
+        return flak_tables_;
+    }
     // And every crash's layers (#409 step 2, core/crash_model.hpp).
     [[nodiscard]] const std::shared_ptr<const CrashTables>& crash_tables() const noexcept {
         return crash_tables_;
@@ -154,6 +159,7 @@ class SoundLibrary {
     void build_hits();
     void build_blasts();
     void build_crashes();
+    void build_flak();
     // The engine specs' files as they stand: each one's path and time, so a change is seen.
     [[nodiscard]] std::string engines_stamp() const;
     [[nodiscard]] std::string guns_stamp() const;
@@ -168,6 +174,7 @@ class SoundLibrary {
     std::shared_ptr<const HitTables> hit_tables_;
     std::shared_ptr<const BlastTables> blast_tables_;
     std::shared_ptr<const CrashTables> crash_tables_;
+    std::shared_ptr<const FlakTables> flak_tables_;
     GunSoundParams gun_params_;
     std::vector<std::string> music_;
     std::uint64_t version_ = 0;
@@ -254,7 +261,8 @@ class Audio {
     // Starts a plane's guns (#408, core/mixer.hpp play_guns): `count` slots `slots`, each on the
     // latest bank's tables for its gun type (`types`) and rate (GunSlotPlay::rpm, the nearest the
     // bank has; its `tables` ignored), seeded by `seeds`, with the voice's numbers `gun`, at the
-    // Guns type volume. No voice (not valid) as start's, or if the bank has no gun tables.
+    // Guns type volume, or the Explosions' for a flak gun's (`how.kind` Explosions). No voice (not
+    // valid) as start's, or if the bank has no gun tables.
     [[nodiscard]] Voice start_guns(const std::array<GunSlotPlay, kMaxGunSlots>& slots,
                                    const std::array<GunType, kMaxGunSlots>& types, int count,
                                    const std::array<std::uint32_t, kMaxGunSlots>& seeds,
@@ -278,6 +286,11 @@ class Audio {
     // no blasts.
     [[nodiscard]] Voice start_blast(int size, int variant, const VoiceParams& params,
                                     const PlayOptions& how = {});
+    // A heavy flak shell's burst, or its gun's fire (#409 step 3), the same way.
+    [[nodiscard]] Voice start_burst(int shell, int variant, const VoiceParams& params,
+                                    const PlayOptions& how = {});
+    [[nodiscard]] Voice start_flak_fire(int shell, int variant, const VoiceParams& params,
+                                        const PlayOptions& how = {});
     // Starts a crash (#409 step 2) the same way: `plan` on the latest bank's layers.
     [[nodiscard]] Voice start_crash(const CrashPlan& plan, const VoiceParams& params,
                                     const PlayOptions& how = {});
@@ -308,6 +321,8 @@ class Audio {
     static constexpr std::size_t kBacklogMax = 8192;
 
     static void SDLCALL feed(void* user, SDL_AudioStream* stream, int additional, int total);
+    [[nodiscard]] Voice start_flak(int shell, int variant, bool fire, const VoiceParams& params,
+                                   const PlayOptions& how);
     // A handle for a start, its generation moved on (none: every handle out).
     [[nodiscard]] Voice take_handle();
     void send(const MixerCommand& c);

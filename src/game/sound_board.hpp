@@ -77,10 +77,15 @@ namespace wof::game {
 // looks and a collision after the bombs: Q and E pick the plane, any there is, so its weight and
 // what it's made of, and Left and Right how far off. Enter is another plane's crash (a collision,
 // with a Bf 109E), G yours, and F one you fly past at 500 ft; all of it the game's own, as the
-// bombs' are. The waveform is one crash. It follows the Master, Effects and Music volumes, the type
-// volumes (#407: a sound plays at its recipe's type's, as in the game; the panel says which) and
-// Quiet in Background (main.cpp sends them to the audio every frame they change, board open or
-// not), and plays even with Mute on
+// bombs' are. The waveform is one crash. Its FLAK rows (#409 step 3), each nation's heavy gun,
+// light cannon and machine gun after the crashes: Left and Right how far off. A heavy gun's: Enter
+// is a shell's burst level with you, G its gun's own fire 300 ft under you, and F you fly over
+// three of them firing at you, by the game's own rule. A light gun's: Enter fires it for a second
+// under you, G for as long as it's held, and F you fly over three of them at 500 ft. The waveform
+// is one burst, or one shot of the gun it plays as. It follows the Master, Effects and Music
+// volumes, the type volumes (#407: a sound plays at its recipe's type's, as in the game; the panel
+// says which) and Quiet in Background (main.cpp sends them to the audio every frame they change,
+// board open or not), and plays even with Mute on
 // ("MUTED IN GAME" shows). `rules` are the game's (the tuning's), for a plane's flight.
 //
 // `audio` is null in a shot (--sound-board --shot): it only draws.
@@ -98,6 +103,8 @@ class SoundBoard {
     // engine, armour or wood); bomb-WEIGHTlb (bomb-500lb) its BOMBS row, from a height (1000ft,
     // 2000ft, 5000ft, 10000ft, 500ft) or with your guns firing (guns).
     // crash-LOOK (crash-steep, -middle, -shallow, -collision) its CRASHES row, a plane's (p51d).
+    // flak-NATION-GUN (flak-de-heavy, -cannon, -mg; us, uk, jp) its FLAK row, that far off
+    // (2000ft).
     bool preselect(const SoundLibrary& library, std::string_view name, std::string_view as);
     // --board-mode arcade|simulation (#407): the preview's Sound Mode, heard as a plane.
     void preview_mode(HearMode mode) noexcept { mode_ = mode; }
@@ -193,11 +200,25 @@ class SoundBoard {
     [[nodiscard]] CrashKind crash_kind(CrashLook look) const noexcept;
     enum class CrashHow { Other, Yours, Past };
     void start_crash(Audio* audio, const SoundLibrary& library, CrashHow how);
+    // The FLAK rows (#409 step 3): whose gun, and which, if one is picked.
+    struct FlakPick {
+        Nation nation = Nation::US;
+        FlakKind kind = FlakKind::Heavy;
+    };
+    [[nodiscard]] std::optional<FlakPick> picked_flak(const SoundLibrary& library) const noexcept;
+    // How far off, feet: a heavy shell's burst level with you, a light gun under you.
+    [[nodiscard]] float flak_feet(FlakKind kind) const noexcept;
+    enum class FlakHow { One, Gun, Past };
+    void start_flak(Audio* audio, const SoundLibrary& library, FlakHow how);
+    // Each frame: a light gun firing while `trigger`'s held or its second lasts.
+    void fire_flak(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p,
+                   const Rules& rules, bool trigger);
     // The board's flight's ticks, heard as the game hears them: with `bomb_lb` over 0 dropping a
-    // stick of those.
-    void fly(float dt, Audio* audio, const SoundParams& p, const Rules& rules, float bomb_lb);
+    // stick of those, and `light` the light flak gun firing while it has ticks left (flak_left_).
+    void fly(float dt, Audio* audio, const SoundParams& p, const Rules& rules, float bomb_lb,
+             const FlakPick* light = nullptr);
 
-    // The picked row: the sounds, the tunes, the guns, the hits, the bombs, then the crashes.
+    // The picked row: the sounds, the tunes, the guns, the hits, the bombs, the crashes, the flak.
     int row_ = 0;
     std::string row_name_;   // its name, kept as the list changes
     std::uint64_t seen_ = 0; // the library's version last looked at
@@ -265,6 +286,12 @@ class SoundBoard {
     bool crash_held_ = false;
     mutable std::vector<std::int16_t> crash_shown_;
     mutable int crash_shown_as_ = -1;
+    // The FLAK rows': how far off (its place in their list), a light gun's ticks firing so far and
+    // still to come, and the ticks a battery you fly over has left.
+    int flak_far_ = 1;
+    int flak_fired_ = 0;
+    int flak_left_ = 0;
+    int battery_left_ = 0;
 };
 
 // --ref-sheet DIR (design/sound.md, The sound board, its --ref-sheet item): every *.wav in `dir`

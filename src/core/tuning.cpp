@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 393> kFloats = {{
+constexpr std::array<FloatKey, 397> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -636,6 +636,15 @@ constexpr std::array<FloatKey, 393> kFloats = {{
      0.3f, 3.0f},
     {nullptr, "sound.death_fade_s", [](Tuning& t) -> float& { return t.sound.death_fade_s; }, 0.0f,
      5.0f},
+    {"Flak (#409, design/sound_blasts.md): how loud a heavy shell's burst is (1: an 8.8 cm's as "
+     "loud as a 500 lb bomb as far off); a heavy gun's own thud from the ground, and how far off "
+     "it fades to nothing (u; height counts sound.height_factor times); and the light guns' fire, "
+     "a share of your guns' loudness",
+     "sound.flak_bursts", [](Tuning& t) -> float& { return t.sound.flak_bursts; }, 0.0f, 2.0f},
+    {nullptr, "sound.flak_fire", [](Tuning& t) -> float& { return t.sound.flak_fire; }, 0.0f, 2.0f},
+    {nullptr, "sound.flak_near_u", [](Tuning& t) -> float& { return t.sound.flak_near_u; }, 0.0f,
+     6000.0f},
+    {nullptr, "sound.flak_guns", [](Tuning& t) -> float& { return t.sound.flak_guns; }, 0.0f, 2.0f},
     {"The guns' sound (#408, design/sound_guns.md): the share of the real level spread between "
      "guns kept (0.5: a 57 mm 13 dB over a .303); a gun's barrels up to this share faster or "
      "slower than its rate; each barrel's first shot up to this late (ms); the gun voice's "
@@ -950,7 +959,7 @@ constexpr std::array<FloatKey, 393> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.price.priced_heavy_damage; }, 0.0f, 1000.0f},
 }};
 
-constexpr std::array<IntKey, 80> kInts = {{
+constexpr std::array<IntKey, 81> kInts = {{
     {"The SOS escort's fighters", "base.escorts",
      [](Tuning& t) -> int& { return t.rules.base.escorts; }, 0, 8},
     {"Network: the host sends the world this many times a second", "net.snapshot_hz",
@@ -1095,6 +1104,8 @@ constexpr std::array<IntKey, 80> kInts = {{
      "sound.blast_voices", [](Tuning& t) -> int& { return t.sound.blast_voices; }, 0, 24},
     {nullptr, "sound.whistle_voices", [](Tuning& t) -> int& { return t.sound.whistle_voices; }, 0,
      16},
+    {"Sound: light flak guns heard at once, the nearest first (#409)", "sound.flak_voices",
+     [](Tuning& t) -> int& { return t.sound.flak_voices; }, 0, 8},
 }};
 
 void section(std::string& out, const char* name) {

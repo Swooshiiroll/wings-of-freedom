@@ -248,6 +248,7 @@
 #include "game/effects.hpp"
 #include "game/engine_sheet.hpp"
 #include "game/engine_sounds.hpp"
+#include "game/flak_sheet.hpp"
 #include "game/front_view.hpp"
 #include "game/game_dir.hpp"
 #include "game/gamepad.hpp"
@@ -1368,6 +1369,10 @@ int save_sound_sheet(const char* dir) {
     }
     // The crashes' (#409 step 2): each look of four planes, yours, and collisions.
     if (game::save_crash_models(base != nullptr ? base : "", folder, numbers) != 0) {
+        result = 1;
+    }
+    // The flak's (#409 step 3): each nation's heavy bursts and light guns, and a barrage.
+    if (game::save_flak_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
     const std::string numbers_path = folder + "numbers.txt";

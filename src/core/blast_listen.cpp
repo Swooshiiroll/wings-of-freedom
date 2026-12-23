@@ -5,6 +5,7 @@
 
 #include "core/bomb_model.hpp"
 #include "core/crash_sound.hpp"
+#include "core/flak_sound.hpp"
 #include "core/hash.hpp"
 #include "core/world.hpp"
 #include "core/wreck_site.hpp"
@@ -63,15 +64,25 @@ VoiceParams crash_heard(float x, float y, float z, float share, const Ear& ear,
     return heard_from(x, y, z, share, 1.0f, ear, listener, p);
 }
 
+VoiceParams burst_heard(float x, float y, float z, const BlastPlay& play, const Ear& ear,
+                        const Listener& listener, const SoundParams& p) noexcept {
+    return heard_from(x, y, z, p.flak_bursts * play.gain, play.pitch, ear, listener, p);
+}
+
+float flak_near(float distance_u, const SoundParams& p) noexcept {
+    const float half = std::max(1.0f, p.flak_near_u) * 0.5f;
+    return std::clamp((2.0f * half - distance_u) / half, 0.0f, 1.0f);
+}
+
+VoiceParams flak_fire_heard(float x, float y, const BlastPlay& play, const Ear& ear,
+                            const Listener& listener, const SoundParams& p) noexcept {
+    const float near = flak_near(away_from(ear, x, y, 0.0f, p), p);
+    return heard_from(x, y, 0.0f, p.flak_fire * near * play.gain, play.pitch, ear, listener, p);
+}
+
 bool blast_arrived(float x, float y, std::uint32_t age_ticks, const Ear& ear, const SoundParams& p,
                    float z) noexcept {
     return ticks_s(age_ticks) * std::max(1.0f, p.sound_speed_u_s) >= away_from(ear, x, y, z, p);
-}
-
-float still_loud(std::uint32_t age, std::uint32_t full, std::uint32_t length) noexcept {
-    const std::uint32_t falls = length > full ? length - full : 1;
-    const float share = static_cast<float>(age > full ? age - full : 0) / static_cast<float>(falls);
-    return std::pow(0.01f, std::clamp(share, 0.0f, 1.0f));
 }
 
 BombAir bomb_air(const Bomb& b, float gravity, float u_per_mph) noexcept {
@@ -120,6 +131,7 @@ VoiceParams rush_heard(const Bomb& b, float weight_lb, float gravity, float u_pe
 void BlastListen::forget_all() noexcept {
     late_.clear();
     started_ = false;
+    collecting_ = false;
 }
 
 void BlastListen::see(const GunClocks& clocks) noexcept {
@@ -160,9 +172,28 @@ void BlastListen::collect(const World& world, std::span<const Body> before, cons
                 continue;
             }
             b.z = e.z;
-            b.crash = true;
+            b.kind = What::Crash;
             b.what = collision_crash(who, world.bodies);
             b.what.yours = tick.you >= 0 && (who.one == tick.you || who.other == tick.you);
+            add(b);
+        } else if (e.kind == EventKind::FlakBurst) {
+            b.z = e.z;
+            b.kind = What::Burst;
+            b.shell = flak_shell_of(flak_nation(world.flak, e.who));
+            add(b);
+        }
+    }
+    // The heavy guns that have fired since the last tick collected.
+    const std::uint32_t passed = collecting_ ? clocks.shown - collected_ : 1;
+    collected_ = clocks.shown;
+    collecting_ = true;
+    for (const FlakGun& g : world.flak.guns) {
+        if (g.kind == FlakKind::Heavy && flak_fired(g, passed)) {
+            Late b;
+            b.x = g.x;
+            b.y = g.y;
+            b.kind = What::Fire;
+            b.shell = flak_shell_of(g.nation);
             add(b);
         }
     }
@@ -175,7 +206,7 @@ void BlastListen::collect(const World& world, std::span<const Body> before, cons
         Late b;
         b.x = after.x;
         b.y = after.y;
-        b.crash = true;
+        b.kind = What::Crash;
         b.what = ground_crash(before[i], after, tick.steep_deg, tick.shallow_deg);
         b.what.yours = static_cast<int>(i) == tick.you;
         add(b);
@@ -280,8 +311,14 @@ int BlastListen::take_voice(float loud, int cap, int most, bool anyway,
 
 VoiceParams BlastListen::heard_now(const BlastVoice& v, const Ear& ear, const Listener& listener,
                                    const SoundParams& p) noexcept {
-    if (!v.crash) {
+    if (v.kind == What::Bomb) {
         return blast_heard(v.x, v.y, v.play, ear, listener, p);
+    }
+    if (v.kind == What::Burst) {
+        return burst_heard(v.x, v.y, v.z, v.play, ear, listener, p);
+    }
+    if (v.kind == What::Fire) {
+        return flak_fire_heard(v.x, v.y, v.play, ear, listener, p);
     }
     if (v.yours) {
         VoiceParams at; // in the middle, clear, wherever the view goes
@@ -331,7 +368,7 @@ bool BlastListen::start_crash(const Late& b, const VoiceParams& heard, int cap,
     v.x = b.x;
     v.y = b.y;
     v.z = b.z;
-    v.crash = true;
+    v.kind = What::Crash;
     v.yours = b.what.yours;
     v.collision = collision;
     v.level = level;
@@ -345,6 +382,9 @@ bool BlastListen::start_crash(const Late& b, const VoiceParams& heard, int cap,
     a.slot = slot;
     a.plan = plan;
     a.params = heard;
+    a.level = level;
+    a.full = plan.full;
+    a.length = plan.frames;
     out.push_back(a);
     return true;
 }
@@ -380,7 +420,63 @@ bool BlastListen::start_blast(const Late& b, const BlastPlay& play, float level,
     a.size = play.size;
     a.variant = last_variant_;
     a.params = heard;
+    a.level = level;
+    a.length = static_cast<std::int32_t>(blast_seconds(play) * static_cast<float>(kSampleRate));
     out.push_back(a);
+    return true;
+}
+
+BlastPlay BlastListen::flak_play(const Late& b) const noexcept {
+    const bool burst = b.kind == What::Burst;
+    const auto r = static_cast<std::uint32_t>(
+        hash2(burst ? 0x6275727374ull : 0x66697265ull,
+              static_cast<int>((burst ? bursts_ : fires_) % 65536), b.shell, 13));
+    const auto share = [](std::uint32_t bits) {
+        return static_cast<float>(bits & 0xffu) / 127.5f - 1.0f;
+    };
+    BlastPlay play;
+    play.size = b.shell;
+    play.pitch = kBlastStep * (1.0f + 0.05f * share(r));
+    play.gain = std::exp2(0.166f * share(r >> 8u)); // 1 dB either way
+    return play;
+}
+
+bool BlastListen::start_flak(const Late& b, const BlastPlay& play, float level,
+                             const VoiceParams& heard, int cap, std::vector<BlastAction>& out) {
+    const int at = take_voice(heard.gain * level, cap, cap - (own_.on ? 1 : 0), false, out);
+    if (at < 0) {
+        return false;
+    }
+    const bool burst = b.kind == What::Burst;
+    std::uint32_t& count = burst ? bursts_ : fires_;
+    const int variants = burst ? kBurstVariants : kFlakFireVariants;
+    const int table = burst ? flak_burst_length(b.shell) : flak_fire_length(b.shell);
+    const float frames = static_cast<float>(table) / std::max(0.01f, play.pitch);
+    BlastVoice& v = blasts_[static_cast<std::size_t>(at)];
+    v = BlastVoice{};
+    v.on = true;
+    v.x = b.x;
+    v.y = b.y;
+    v.z = b.z;
+    v.play = play;
+    v.kind = b.kind;
+    v.level = level;
+    v.from = now_;
+    v.length = static_cast<std::uint32_t>(std::ceil(frames * static_cast<float>(kTicksPerSecond) /
+                                                    static_cast<float>(kSampleRate))) +
+               kAfterTicks;
+    v.sent = heard;
+    BlastAction a;
+    a.kind = burst ? BlastAction::Kind::Burst : BlastAction::Kind::Fire;
+    a.slot = at;
+    a.size = b.shell;
+    a.variant = static_cast<int>(count % static_cast<std::uint32_t>(variants));
+    a.params = heard;
+    a.level = level;
+    a.length = static_cast<std::int32_t>(frames);
+    out.push_back(a);
+    // (never the same twice running: the variants go round by one, now and then two)
+    count += 1 + (count % 7 == 6 ? 1 : 0);
     return true;
 }
 
@@ -436,7 +532,8 @@ void BlastListen::plan(std::span<const Body> drawn, std::span<const Bomb> bombs,
     std::erase_if(late_, [&](Late& b) {
         if (!b.ruled) {
             b.ruled = true;
-            b.delayed = listener.mode == HearMode::Simulation && !b.what.yours;
+            b.delayed =
+                listener.mode == HearMode::Simulation && !b.what.yours && b.kind != What::Fire;
         }
         if (ear.from == HearFrom::Nowhere && !b.what.yours) {
             return true;
@@ -446,17 +543,34 @@ void BlastListen::plan(std::span<const Body> drawn, std::span<const Bomb> bombs,
             // (past sound.range_u there's nothing left of it to hear)
             return ticks_s(age) * std::max(1.0f, p.sound_speed_u_s) >= std::max(1.0f, p.range_u);
         }
-        if (b.crash) {
+        if (b.kind == What::Crash) {
             BlastVoice as;
             as.x = b.x;
             as.y = b.y;
             as.z = b.z;
-            as.crash = true;
+            as.kind = What::Crash;
             as.yours = b.what.yours;
             as.collision = b.what.look == CrashLook::Collision;
             const VoiceParams heard = heard_now(as, ear, listener, p);
             if (allowed && heard.gain >= kStartGain &&
                 start_crash(b, heard, cap, p, shallow_deg_, out)) {
+                --left;
+            }
+            return true;
+        }
+        if (b.kind != What::Bomb) {
+            const bool burst = b.kind == What::Burst;
+            BlastVoice as;
+            as.x = b.x;
+            as.y = b.y;
+            as.z = b.z;
+            as.kind = b.kind;
+            as.play = flak_play(b);
+            const VoiceParams heard = heard_now(as, ear, listener, p);
+            const float level =
+                burst ? flak_burst_level(b.shell, spread) : flak_fire_level(b.shell, spread);
+            if (allowed && heard.gain >= kStartGain &&
+                start_flak(b, as.play, level, heard, cap, out)) {
                 --left;
             }
             return true;

@@ -132,6 +132,17 @@ struct SoundParams {
     float slide_long_s = 2.5f;
     float slide_short_s = 1.5f;
     float death_fade_s = 1.0f;
+    // Flak (#409 step 3, design/sound_blasts.md, Flak): how loud a heavy shell's burst is (1:
+    // an 8.8 cm's as loud as a 500 lb bomb's blast as far off, a 75 mm's 1.7 dB under it); a heavy
+    // gun's own fire, a thud from the ground (1: the same), fading to nothing at flak_near_u, so
+    // only low and near (900: about 2,000 ft off, straight up or across); and the light guns' fire,
+    // a share of your guns' loudness as other_guns is. The nearest light guns heard at once, up to
+    // core/flak_listen.hpp's kMaxFlakGuns; bursts and thuds are among the blast_voices.
+    float flak_bursts = 1.0f;
+    float flak_fire = 0.5f;
+    float flak_near_u = 900.0f;
+    float flak_guns = 1.0f;
+    int flak_voices = 4;
     int blast_voices = 12;
     int whistle_voices = 6;
     // The music's own voices on top, which effects never take (owner, 2026-12-19); past them the
@@ -173,7 +184,7 @@ struct Muffle {
 [[nodiscard]] Muffle cockpit_muffle(Cockpit c, const SoundParams& p) noexcept;
 
 // How the outside reaches you (design/sound.md, Sound Mode), the one rule for every sound from
-// outside your plane: other planes' engines, guns and hits, and bombs (#409); flak to come. In
+// outside your plane: other planes' engines, guns and hits, bombs, crashes and flak (#409). In
 // SIMULATION while you hear from your cockpit (`from_cockpit`), through it (cockpit_muffle); in
 // ARCADE, and from the camera in either mode, open air. Damage muffling (#410) stacks on it
 // (stack_muffles).
@@ -221,6 +232,13 @@ struct SoundPoint {
 // The loudness, 0 to 1, of a sound that far away (heard_distance): 1 at the listener, half at
 // falloff_u, and nothing from range_u.
 [[nodiscard]] float distance_gain(float distance_u, const SoundParams& p) noexcept;
+
+// How much of its loudness a sound that dies away has left, `age` into its `length` (both in ticks,
+// or both in frames): all of it up to `full` (a blast's 0, a crash's CrashPlan::full), then evenly
+// in dB to 40 dB down at its end. For which voice gives way to another (core/blast_listen.hpp, and
+// the mixer's, PlayOptions::level).
+[[nodiscard]] float still_loud(std::uint32_t age, std::uint32_t full,
+                               std::uint32_t length) noexcept;
 
 // The same, from the listener to the source.
 [[nodiscard]] float sound_gain(const SoundPoint& listener, const SoundPoint& source,

@@ -14,6 +14,7 @@ add_executable(wof
   blast_sheet.cpp
   blast_sounds.cpp
   crash_sound_sheet.cpp
+  flak_sheet.cpp
   sheet_flight.cpp
   hit_sheet.cpp
   hit_sounds.cpp

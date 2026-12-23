@@ -1100,20 +1100,27 @@ The spec:
 | Your guns (kept) + 8 heard firing planes | 9 |
 | Your hit stream (kept) + planes you're hitting + others' streams | 1 + 2 + 6 |
 | The near-miss stream; the click | 1 + rarely 1 |
-| Blasts and crashes, your own crash (kept) among them; falling bombs (#409) | 12 + 6 |
-| **Total** | **about 47** |
+| Blasts, crashes, flak bursts and heavy flak guns, your own crash (kept) among them; falling bombs (#409) | 12 + 6 |
+| Light flak guns (#409) | 4 |
+| **Total** | **about 51** |
 
-- **It fits the 48** (Q11, decided 20), only just. Without near misses and the click, which aren't
-  built yet, it's 45. Crashes share the blasts' 12 (design/sound_blasts.md, The mix), but
-  flak's guns (#409, step 3), wind and the cues (#410) will take it past 48 in the busiest fight.
-- **What goes first when it's full** is the quietest by its gain x its type's volume: a rush just
-  let go, as it comes in from nothing; then the farthest engines, guns and hits, whose gain is their
-  distance's. Your engine, your guns, the hits on you and your own crash never go. As places free up
-  the engines come back first, then the rest.
-- **Blasts are ranked by their distance alone there.** The mixer doesn't know a table's own loudness
-  (14 dB from the smallest bomb to the largest), nor how far a blast has died away, so a near one
-  keeps its place to its end while an engine that's louder by then goes. `core/blast_listen` counts
-  both among its own 12.
+- **It's past the 48** (Q11, decided 20) in the very busiest fight. Without near misses and the
+  click, which aren't built yet, it's 49. Crashes and flak's bursts share the blasts' 12
+  (design/sound_blasts.md, The mix); the light flak guns are 4 more. Wind and the cues (#410) will
+  add about 4 *est.*: some 55 with everything.
+- **What a higher cap would cost** (measured with every built voice above playing, this machine):
+  5.8% of a core at 48, and 6.1% at 56 with six more voices; 7.3% and 7.8% with every other plane a
+  twin. The cost is the sounds that play, not the cap: 64 costs what 56 does. It stays 48 until the
+  owner says.
+- **What goes first when it's full** is the quietest by its gain x its type's volume, a blast, crash
+  or burst by what's left of it too (#409, step 3): one all but died away, or a rush just let go, as
+  it comes in from nothing; then the farthest engines, guns (flak's too) and hits, whose gain is
+  their distance's. Your engine, your guns, the hits on you and your own crash never go. As places
+  free up the engines come back first, then the rest.
+- **What a blast is worth there** (`PlayOptions::level`, `full`, `length`; #409, step 3): its gain x
+  its table's own loudness (14 dB from the smallest bomb to the largest) x how far it has died away.
+  `core/blast_listen` ranks its own 12 the same way. Every other sound says neither, and is ranked
+  by its gain as before.
 
 ### Memory and load
 

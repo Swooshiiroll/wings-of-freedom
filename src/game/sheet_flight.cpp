@@ -32,6 +32,7 @@ Kit make_kit(const std::string& base, const SoundParams& p) {
     const GunSoundParams gun = gun_params_of(p);
     kit.blasts = build_blast_tables(gun.level_spread);
     kit.crashes = build_crash_tables();
+    kit.flak = build_flak_tables(gun.level_spread);
     if (const auto text = read_text(asset_file(base, "sound", "bomb-rush.txt"))) {
         const RecipeParse parse = parse_recipe(*text);
         if (parse.ok() && !parse.recipe.loop) {
@@ -133,6 +134,12 @@ void Flight::plan() {
     for (const BlastAction& a : actions_) {
         run(a);
     }
+    gun_actions_.clear();
+    flak_.plan(flight_.world().bodies, flight_.world(), flight_.clocks(), flight_.listener(mode_),
+               p_, true, 40, false, gun_actions_);
+    for (const GunVoiceAction& a : gun_actions_) {
+        run_gun(a);
+    }
 }
 
 void Flight::hold(EffectsHold how) {
@@ -146,6 +153,11 @@ void Flight::leave() {
     for (const BlastAction& a : actions_) {
         run(a);
     }
+    gun_actions_.clear();
+    flak_.stop_all(gun_actions_);
+    for (const GunVoiceAction& a : gun_actions_) {
+        run_gun(a);
+    }
 }
 
 void Flight::tick(bool fire) {
@@ -158,6 +170,7 @@ void Flight::tick(bool fire) {
                          look.wreck_steep_deg,
                          look.wreck_shallow_deg,
                          {}});
+        flak_.collect(flight_.world(), flight_.clocks());
     }
     plan();
     held_ = fire ? held_ + 1 : 0;
@@ -182,11 +195,40 @@ void Flight::tick(bool fire) {
     }
 }
 
+// As the front end does (game/blast_sounds, run_guns).
+void Flight::run_gun(const GunVoiceAction& a) {
+    VoiceId& id = flak_voices_[static_cast<std::size_t>(a.voice)];
+    switch (a.kind) {
+    case GunVoiceAction::Kind::Start: {
+        std::array<GunSlotPlay, kMaxGunSlots> slots = a.slots;
+        const int at = find_gun_table(kit_.guns.keys, a.fit.slot[0].type, a.fit.slot[0].rpm);
+        slots[0].tables = at >= 0 ? &kit_.guns.tables[static_cast<std::size_t>(at)] : nullptr;
+        PlayOptions how;
+        how.kind = SoundKind::Explosions;
+        id = mixer_.play_guns(slots, a.fit.count, a.seeds, a.gun, placed(a.params), how);
+        break;
+    }
+    case GunVoiceAction::Kind::Fire:
+        mixer_.fire(id, a.rounds);
+        flak_rounds_ += a.rounds[0];
+        break;
+    case GunVoiceAction::Kind::Set:
+        mixer_.set(id, placed(a.params));
+        break;
+    case GunVoiceAction::Kind::Stop:
+        mixer_.stop(id);
+        break;
+    }
+}
+
 void Flight::run(const BlastAction& a) {
     VoiceId& id = voices_[static_cast<std::size_t>(a.slot)];
     PlayOptions how;
     how.from = a.from;
     how.kind = SoundKind::Explosions;
+    how.level = a.level;
+    how.full = a.full;
+    how.length = a.length;
     switch (a.kind) {
     case BlastAction::Kind::Blast:
         if (const BlastTables::Sound* s =
@@ -200,6 +242,16 @@ void Flight::run(const BlastAction& a) {
         how.rings = how.keep;
         id = mixer_.play_crash(&kit_.crashes, a.plan, placed(a.params), how);
         break;
+    case BlastAction::Kind::Burst:
+    case BlastAction::Kind::Fire: {
+        const bool burst = a.kind == BlastAction::Kind::Burst;
+        if (const FlakTables::Sound* s =
+                burst ? kit_.flak.burst(a.size, a.variant) : kit_.flak.fire(a.size, a.variant)) {
+            id = mixer_.play(kit_.flak.at(*s), s->length, placed(a.params), how);
+        }
+        bursts_ += burst ? 1 : 0;
+        break;
+    }
     case BlastAction::Kind::Rush:
         id = mixer_.play(kit_.rush.data(), static_cast<int>(kit_.rush.size()), placed(a.params),
                          how);

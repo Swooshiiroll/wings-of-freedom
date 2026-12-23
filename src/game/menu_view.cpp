@@ -308,7 +308,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         case kAudioGuns:
             return "Every gun and every hit: yours and the other planes'";
         case kAudioExplosions:
-            return "Bombs, crashes and collisions";
+            return "Bombs, crashes and flak";
         case kAudioMusic:
             return "The music: coming after the effects";
         case kAudioMode:

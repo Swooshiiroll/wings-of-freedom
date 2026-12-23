@@ -125,7 +125,15 @@ them under its version (see CLAUDE.md, "Releasing").
   planes. Your own crash is never dropped and rings out over the death screen while everything else
   fades over a second (`EffectsHold`, `Mixer::hold_effects`). The sound board has CRASHES rows, and
   `--sound-sheet` renders them. Tuning format 68 (`sound.crashes`, `own_crash`, `collisions`,
-  `own_collision`, `slide_long_s`, `slide_short_s`, `death_fade_s`). Flak comes next.
+  `own_collision`, `slide_long_s`, `slide_short_s`, `death_fade_s`).
+  **Step 3, flak:** heavy shells burst with a hard crack and a deep whump by their real charge
+  (`core/flak_model`, integer-only), their guns thud from the ground when you're low and near, and
+  the nearest 4 light guns fire with the gun model's sounds at their real rates (`core/flak_sound`,
+  `core/flak_listen`). In a joined game the shots are counted from what the host already sends. All
+  of it follows the Explosions volume. With every voice busy, a blast that has nearly died away now
+  gives way before a louder engine (`PlayOptions::level`). The sound board has FLAK rows, and
+  `--sound-sheet` renders them. Tuning format 69 (`sound.flak_bursts`, `flak_fire`, `flak_near_u`,
+  `flak_guns`, `flak_voices`).
   **Fixed on the way:** in a joined game your own crash could leave no crash site (and so no sound),
   when a height correction was still being eased in as you hit (`ClientSync::drawn_own`).
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from

@@ -10,6 +10,7 @@
 #include "core/crash_model.hpp"
 #include "core/crash_sound.hpp"
 #include "core/engine_listen.hpp"
+#include "core/flak_model.hpp"
 #include "core/gun_listen.hpp"
 #include "core/mixer.hpp"
 #include "core/sound_space.hpp"
@@ -19,10 +20,10 @@ namespace wof {
 
 struct World; // core/world.hpp
 
-// The bombs and the crashes in flight (#409; design/sound_blasts.md, Bombs and Crashes): which
-// blasts and crashes are heard, how loud and how late, and the rush of the bombs still falling.
-// Pure: the front end (game/blast_sounds) carries the plan out on Audio's voices. It reads the
-// world and its events, and never changes them.
+// The bombs, the crashes and the heavy flak in flight (#409; design/sound_blasts.md, Bombs, Crashes
+// and Flak): which blasts and crashes are heard, how loud and how late, and the rush of the bombs
+// still falling. Pure: the front end (game/blast_sounds) carries the plan out on Audio's voices. It
+// reads the world and its events, and never changes them.
 //
 // Each tick, collect takes that tick's Blast events, once: a frame can run several ticks, and in a
 // joined game they come as the host's events, at the tick shown. Then, once a frame, plan has them
@@ -44,6 +45,14 @@ struct World; // core/world.hpp
 // - Yours (decided 9): your own crash, and a collision of yours, are heard at one level, at once,
 //   wherever the view goes. Your crash has a place of its own among the sound.blast_voices, is
 //   never dropped (PlayOptions::keep) and rings out over the death screen (PlayOptions::rings).
+// Heavy flak (step 3) goes the same way too, among the same voices:
+// - A shell's burst (the FlakBurst event), by whose gun fired it (core/flak_model.hpp) and where in
+//   the air it is, late in SIMULATION as a blast is.
+// - Its gun's fire, as it fires (FlakGun::since_fired_s, which a joined game has from the flashes
+// in
+//   the host's snapshots): a thud from the ground, only low and near (flak_near). A gun's sound, so
+//   it's never late.
+// The light guns' fire is core/flak_listen.hpp's.
 // The bombs still falling, every one, yours too (decided 6), rush through the air: louder and
 // higher the faster they fall, lower the heavier, by distance, pan and Doppler, coming in over half
 // a second (kRushInS) and stopping as they burst. The nearest sound.whistle_voices. They aren't
@@ -76,6 +85,16 @@ inline constexpr std::size_t kMaxLateBlasts = 256;
 // full loudness (sound.crashes or collisions).
 [[nodiscard]] VoiceParams crash_heard(float x, float y, float z, float share, const Ear& ear,
                                       const Listener& listener, const SoundParams& p) noexcept;
+// A heavy flak shell's burst at (x, y), `z` u of height up: `play` its table's pitch and gain, a
+// little its own.
+[[nodiscard]] VoiceParams burst_heard(float x, float y, float z, const BlastPlay& play,
+                                      const Ear& ear, const Listener& listener,
+                                      const SoundParams& p) noexcept;
+// A heavy gun's fire at (x, y) on the ground; and its share, on top of the distance's, that far
+// away (heard_distance): all of it to half of flak_near_u, evenly down to none there.
+[[nodiscard]] float flak_near(float distance_u, const SoundParams& p) noexcept;
+[[nodiscard]] VoiceParams flak_fire_heard(float x, float y, const BlastPlay& play, const Ear& ear,
+                                          const Listener& listener, const SoundParams& p) noexcept;
 // Whether a sound has reached `ear`, `age_ticks` after it was made at (x, y), `z` u of height up.
 [[nodiscard]] bool blast_arrived(float x, float y, std::uint32_t age_ticks, const Ear& ear,
                                  const SoundParams& p, float z = 0.0f) noexcept;
@@ -105,16 +124,13 @@ inline constexpr int kRushFrom = 2 * kSampleRate;
                                      const Ear& ear, const Listener& listener,
                                      const SoundParams& p) noexcept;
 
-// How much of its loudness a blast or a crash has left, `age` ticks into its `length`: all of it up
-// to `full` (a blast's 0, a crash's CrashPlan::full), then evenly in dB to 40 dB down at its end.
-[[nodiscard]] float still_loud(std::uint32_t age, std::uint32_t full,
-                               std::uint32_t length) noexcept;
-
 // One change to a voice, for the front end to carry out.
 struct BlastAction {
     enum class Kind : std::uint8_t {
         Blast, // a blast in `slot`: size `size`, variant `variant`, heard as `params`
         Crash, // a crash in `slot`: `plan`, heard as `params`; yours, if it's kOwnCrashSlot
+        Burst, // a flak shell's burst in `slot`: shell `size`, variant `variant`, as `params`
+        Fire,  // a heavy flak gun's own fire, the same way
         Rush,  // a falling bomb's rush in `slot`, from sample `from` of it, heard as `params`
         Set,   // `slot`'s voice: `params`
         Stop,  // `slot`'s voice, let go
@@ -126,6 +142,10 @@ struct BlastAction {
     int from = 0;
     VoiceParams params;
     CrashPlan plan;
+    // How loud one really is, for the mixer's drop order (PlayOptions::level), its times in frames.
+    float level = 1.0f;
+    std::int32_t full = 0;
+    std::int32_t length = 0;
 };
 
 class BlastListen {
@@ -140,9 +160,9 @@ class BlastListen {
         float shallow_deg = 20.0f;
         CollisionReach reach; // how near two planes collide
     };
-    // This tick's blasts and crashes: `world` just stepped (or as a joined game shows it), `before`
-    // its bodies as they were before that, `clocks` its ticks. Call it once a tick, after the step,
-    // and not while the battle is held.
+    // This tick's blasts, crashes and heavy flak: `world` just stepped (or as a joined game shows
+    // it), `before` its bodies as they were before that, `clocks` its ticks. Call it once a tick,
+    // after the step, and not while the battle is held.
     void collect(const World& world, std::span<const Body> before, const GunClocks& clocks,
                  const Tick& tick);
 
@@ -174,14 +194,16 @@ class BlastListen {
     [[nodiscard]] bool own_crash_playing() const noexcept { return own_.on; }
 
   private:
+    enum class What : std::uint8_t { Bomb, Crash, Burst, Fire }; // (a collision is a Crash)
     // A blast that has burst, or a crash, and isn't heard yet.
     struct Late {
         float x = 0.0f;
         float y = 0.0f;
         float z = 0.0f;
         std::int32_t tnt_g = 0; // a blast's
-        bool crash = false;     // a crash, or a collision: `what`
-        CrashKind what;
+        What kind = What::Bomb;
+        int shell = 0;  // a flak shell's, or its gun's (core/flak_model.hpp)
+        CrashKind what; // a crash's
         std::uint32_t at = 0;
         bool ruled = false; // `delayed` has been set, by the Sound Mode it burst in
         bool delayed = false;
@@ -191,8 +213,8 @@ class BlastListen {
         float x = 0.0f;
         float y = 0.0f;
         float z = 0.0f;
-        BlastPlay play;
-        bool crash = false;     // then `what`'s, not `play`
+        BlastPlay play; // but for a crash; a flak shell's its `size`
+        What kind = What::Bomb;
         bool yours = false;     // heard at one level wherever you are
         bool collision = false; // its loudness is the collisions', not the crashes'
         float level = 1.0f;     // its table's own loudness (blast_level), which `sent` doesn't say
@@ -226,6 +248,11 @@ class BlastListen {
                      int cap, std::vector<BlastAction>& out);
     bool start_crash(const Late& b, const VoiceParams& heard, int cap, const SoundParams& p,
                      float shallow_deg, std::vector<BlastAction>& out);
+    bool start_flak(const Late& b, const BlastPlay& play, float level, const VoiceParams& heard,
+                    int cap, std::vector<BlastAction>& out);
+    // How the next burst, or a gun's fire, plays: its table read a little faster or slower and a
+    // little louder or softer, so no two running are the same.
+    [[nodiscard]] BlastPlay flak_play(const Late& b) const noexcept;
     // A voice for one as loud as `loud`: a free one, while fewer than `most` of the first `cap`
     // play, else the one with the least left in it if this is louder (or `anyway`), stopped; -1 if
     // there's none.
@@ -250,8 +277,12 @@ class BlastListen {
     int last_variant_ = -1;
     bool came_back_ = false; // a rush has, last at `back_at_`
     std::uint32_t back_at_ = 0;
-    std::uint32_t heard_ = 0; // blasts so far, for the variants
-    int crashes_ = 0;         // and crashes
+    std::uint32_t heard_ = 0;  // blasts so far, for the variants
+    int crashes_ = 0;          // and crashes
+    std::uint32_t bursts_ = 0; // and flak bursts, and guns' fire
+    std::uint32_t fires_ = 0;
+    std::uint32_t collected_ = 0; // the clock shown at the last tick collected
+    bool collecting_ = false;     // `collected_` is a count's
     float shallow_deg_ = 20.0f;
     std::vector<HeardRank> ranked_;
     std::vector<int> chosen_;

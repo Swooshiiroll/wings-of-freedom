@@ -6,6 +6,7 @@
 
 #include "core/blast_listen.hpp"
 #include "core/body.hpp"
+#include "core/flak_listen.hpp"
 #include "core/settings.hpp"
 #include "core/sound_space.hpp"
 #include "game/audio.hpp"
@@ -18,17 +19,18 @@ struct LookParams;
 
 namespace wof::game {
 
-// The bombs and crashes in flight (#409, design/sound_blasts.md): core/blast_listen takes each
-// tick's blasts and crashes from the world and plans the voices that play them, and the rush of the
-// bombs still falling; this carries the plan out on Audio's voices, the rush from the recipe
-// bomb-rush. It reads the world and never changes it. Main thread only; with no audio (a tool mode,
-// no device) it does nothing at all.
+// The bombs, crashes and flak in flight (#409, design/sound_blasts.md): core/blast_listen takes
+// each tick's blasts, crashes and heavy flak from the world and plans the voices that play them,
+// and the rush of the bombs still falling; core/flak_listen the light flak guns' fire; this carries
+// the plans out on Audio's voices, the rush from the recipe bomb-rush. It reads the world and never
+// changes it. Main thread only; with no audio (a tool mode, no device) it does nothing at all.
 class BlastSounds {
   public:
     // `pauses`: they're a world's sounds, holding with the effects as the game pauses. The sound
     // board's play on.
     explicit BlastSounds(bool pauses = true) : pauses_(pauses) {
         actions_.reserve(2 * kBlastSlots);
+        gun_actions_.reserve(3 * kMaxFlakGuns);
     }
 
     // Once a tick, after the world has stepped and before its events are the next tick's, as
@@ -48,14 +50,20 @@ class BlastSounds {
     [[nodiscard]] int waiting() const noexcept { return listen_.waiting(); }
     [[nodiscard]] int playing() const noexcept { return listen_.blasts_playing(); }
     [[nodiscard]] bool own_crash() const noexcept { return listen_.own_crash_playing(); }
+    // Light flak guns heard now.
+    [[nodiscard]] int flak_guns() const noexcept { return guns_.playing(); }
 
   private:
     void run(Audio& audio);
+    void run_guns(Audio& audio);
 
     bool pauses_ = true;
     BlastListen listen_;
     std::vector<BlastAction> actions_;
     std::array<Voice, kBlastSlots> voices_{}; // by BlastAction::slot
+    FlakGuns guns_;
+    std::vector<GunVoiceAction> gun_actions_;
+    std::array<Voice, kMaxFlakGuns> gun_voices_{}; // by GunVoiceAction::voice
 };
 
 } // namespace wof::game

@@ -178,14 +178,19 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.slide_long_s` | 2.5 | How long a shallow crash slides, all but level, s (0.3 to 3) |
     | `sound.slide_short_s` | 1.5 | And at `look.wreck_shallow_deg`, s (0.3 to 3) |
     | `sound.death_fade_s` | 1 | How long the other effects take to fade as the death screen comes up over your crash, s (0 to 5) |
-    | `sound.blast_voices` | 12 | Blasts and crashes heard at once, the loudest (0 to 24) |
+    | `sound.flak_bursts` | 1 | How loud a heavy flak shell's burst is, by its charge, before its distance: at 1, an 8.8 cm's is as loud as a 500 lb bomb as far off, a 75 mm's 1.7 dB under it (format 69, #409, as the next four: Flak in flight; 0 to 2) |
+    | `sound.flak_fire` | 0.5 | A heavy flak gun's own fire, a thud from the ground, on the same scale (0 to 2) |
+    | `sound.flak_near_u` | 900 | ... fading to nothing this far off (u; about 2,000 ft across, 2,250 ft of height), so only low and near (0 to 6000) |
+    | `sound.flak_guns` | 1 | Light flak guns' fire, as a share of your own guns' loudness, as `other_guns` is (0 to 2) |
+    | `sound.flak_voices` | 4 | Light flak guns heard at once, the nearest firing (0 to 8) |
+    | `sound.blast_voices` | 12 | Blasts, crashes, flak bursts and heavy flak guns heard at once, the loudest (0 to 24) |
     | `sound.whistle_voices` | 6 | Falling bombs heard at once, the nearest (0 to 16) |
 
     The voice caps are read when the audio device opens: a change to them is heard after a restart.
     A change to `own_gunner` or a `gun_` key is heard once your guns' voice starts afresh, 2.5 s
     after their last shots (`gun_level_spread` builds the guns' and the hits' tables, and the
     blasts', again first; the `gun_` keys of the voice itself are read by every plane's as it
-    starts, and by every hit stream's). The others apply at once, format 65's to 68's among them.
+    starts, and by every hit stream's). The others apply at once, format 65's to 69's among them.
 
 ### Engines in flight (#407)
 
@@ -263,7 +268,8 @@ fits, and never changes them.
     your cockpit: the outside muffled through it, with no engine of yours (owner, 2026-12-19).
   - **One rule for every outside sound:** `Ear::outside` is what every sound from outside your
     plane goes through. Other planes' guns and hits do (#408, Guns in flight, Hits in flight);
-    and so do bombs (#409, Blasts in flight); flak will as it comes. Your own hits on others don't: they're a cue.
+    and so do bombs, crashes and flak (#409, Blasts, Crashes and Flak in flight). Your own hits on
+    others don't: they're a cue.
   - **Stacking** (`stack_muffles`): damage muffling (#410) will stack on the cockpit's in
     SIMULATION (the outside's, and your engine's own), alone in ARCADE. The losses multiply, and
     the two low-passes in a row are heard as one at the pair's own -3 dB point (the mixer's filter
@@ -453,6 +459,33 @@ A plane hitting the ground, and two colliding in the air, are heard by the same 
 - **A new battle** stops it from its first frame, before its first tick, as does the title or the
   hangar: it fades over a quarter of a second.
 
+### Flak in flight (#409)
+
+The guns on the ground, as the simulation has them (`core/flak.*`, which nothing here changes). The
+spec, and what was built of it, is `design/sound_blasts.md`.
+
+- **The heavy shells' bursts** go with the blasts (`core/blast_listen.*`): each `FlakBurst` event,
+  where it is in the air, by the shell of the gun that fired it (`core/flak_model.*`). They follow a
+  blast's rules in everything, late in SIMULATION and among the `sound.blast_voices` too.
+- **The heavy guns' own fire** goes with them, but is never late, as a gun's never is. It fades to
+  nothing at `sound.flak_near_u`.
+- **The light guns' fire** has a planner of its own (`core/flak_listen.*`): the nearest
+  `sound.flak_voices` guns firing, each on a gun voice (Guns in flight) as another plane's guns are:
+  the outside mix, distance, pan and Doppler, the air, your cockpit. A voice stops 2.5 s after its
+  gun's last round. One the mixer drops comes back as a plane's guns do.
+- **The shots are counted, never guessed.**
+  - **In a game on this PC, or a host's:** a gun has fired when `FlakGun::since_fired_s` is 0 after
+    the tick.
+  - **In a joined game** the light guns' rounds are counted from the host's snapshots, each with its
+    gun and its tick (`Round::owner`, `born`), as other planes' are. The heavy guns' shots, whose
+    shells aren't sent, come from the guns' flashes in those snapshots. The bursts are the host's
+    events. A shot is missed only if both snapshots that carry it are lost, or a round hits
+    something within about two ticks. A light gun's rounds come up to 2 ticks (33 ms) late, and its
+    own clock spaces them out again.
+- **All of it plays at the Explosions volume** (`Audio::start_guns` takes the type for this). At 0
+  none starts.
+- **`game/blast_sounds` carries both plans out,** so the game loop has nothing new to call.
+
 ### Engine high-cut (owner, 2026-12-19)
 
 "Lets put a noise filter for high frequencies. Engines like the BMW801 have a lot of scratchy
@@ -560,7 +593,8 @@ others, 0 to 100 in steps of 10, default 100. Mute holds them like the other vol
 - **One slider per type:** yours and other planes' sounds alike.
   - **Engines:** every engine, your bed and other planes'.
   - **Guns:** gunfire and hits (#408).
-  - **Explosions:** bombs, planes blowing up and flak (#409).
+  - **Explosions:** bombs, planes blowing up and all flak, the light guns' fire too (#409). Their
+    rounds hitting you are hits, so Guns.
   - **Wind & Cues:** wind, bracing wires, cockpit noise, and the SOS call, low-fuel alarm and
     stall buffet (#410).
 - **A type with no sounds yet is greyed out.** Its row shows, dimmed with no arrows, and can't be
@@ -581,7 +615,7 @@ every build has it.
   (`sound.own_engine`), and everything outside is heard plainly.
 - **SIMULATION:** heard from your cockpit.
   - **The outside is muffled** through the canopy and airframe: duller (a low-pass) and quieter.
-    - This covers other planes' engines, guns and hits (#408) now, and later blasts and flak.
+    - This covers other planes' engines, guns and hits (#408), and bombs, crashes and flak (#409).
   - **Your engine dominates:** it's loud and close, as in a real cockpit, not a bed under the
     fight.
     - **You hear it through the firewall and the airframe** (owner, 2026-12-19): it's muffled too,
@@ -623,8 +657,9 @@ every build has it.
     its id, amber where it plays its calibre's generic spec, red with none (design/sound_guns.md,
     Build plan: B as built, and C). Then the HITS rows (#408): a calibre each, `hit-rifle` to
     `hit-cannon57` (design/sound_guns.md, Build plan, D). Then the BOMBS rows (#409): each weight
-    the roster drops, `bomb-20lb` to `bomb-3968lb`; and the CRASHES rows, `crash-steep`, `-middle`,
-    `-shallow` and `-collision`.
+    the roster drops, `bomb-20lb` to `bomb-3968lb`; the CRASHES rows, `crash-steep`, `-middle`,
+    `-shallow` and `-collision`; and the FLAK rows, `flak-us-heavy`, `-cannon` and `-mg`, and the
+    same for `de`, `uk` and `jp`.
   - **The picked sound:** its waveform (a one-shot's whole, a loop's preview), or a bad recipe's
     mistakes by line in its place, silent until it's fixed.
   - **Keys** (the menus' own: the arrows or W/A/S/D, Enter or Space, Esc; a pad's d-pad, A and B):
@@ -632,13 +667,13 @@ every build has it.
     | Key | Pad | What |
     |---|---|---|
     | Up / Down | d-pad | Pick a sound (what plays stops) |
-    | Enter | A | Play it; a loop plays until Enter again. As a plane, as your engine at its Sound Mode's in-flight level (C); as written, at full loudness. A BOMBS row (#409): drop one from your plane, in level flight at the height picked. A CRASHES row (#409): the plane picked crashes, as far off as picked |
-    | F | X | Fly it past: from the left to the right over 6 s, 750 u each way, 40 u from you at its closest, at 250 u/s, with its pan, distance falloff and Doppler (`core/sound_space`, `fly_by_heard`). A GUNS row (#408): that gun, or the plane picked, past you firing as another plane's guns are heard in flight (Guns in flight); a gunner's in bursts. A HITS row (#408): a plane past you, being hit. A BOMBS row (#409): you're at 500 ft, and another plane's falls past you and bursts close by. A CRASHES row: one you fly past at 500 ft |
-    | M | Y | Muffle what plays (the low-pass at its worst, 625 Hz by default), gliding on and off (How the engine runs, What glides). Not on a BOMBS or a CRASHES row |
-    | Left / Right | d-pad | A loop's throttle, in tens of percent: its rpm share (`engine_share`): a recipe sounds as written at full throttle, a piston at a sixth of its pitch at idle, the jet at its `idle` share. A CRASHES row: how far off, 500 to 10,000 ft |
+    | Enter | A | Play it; a loop plays until Enter again. As a plane, as your engine at its Sound Mode's in-flight level (C); as written, at full loudness. A BOMBS row (#409): drop one from your plane, in level flight at the height picked. A CRASHES row (#409): the plane picked crashes, as far off as picked. A FLAK row (#409): a heavy shell bursts that far off, level with you, or a light gun fires for a second that far under you |
+    | F | X | Fly it past: from the left to the right over 6 s, 750 u each way, 40 u from you at its closest, at 250 u/s, with its pan, distance falloff and Doppler (`core/sound_space`, `fly_by_heard`). A GUNS row (#408): that gun, or the plane picked, past you firing as another plane's guns are heard in flight (Guns in flight); a gunner's in bursts. A HITS row (#408): a plane past you, being hit. A BOMBS row (#409): you're at 500 ft, and another plane's falls past you and bursts close by. A CRASHES row: one you fly past at 500 ft. A FLAK row: you fly over three of the guns firing at you by the game's own rule, at 3,000 ft (heavy) or 500 ft |
+    | M | Y | Muffle what plays (the low-pass at its worst, 625 Hz by default), gliding on and off (How the engine runs, What glides). Not on a BOMBS, a CRASHES or a FLAK row |
+    | Left / Right | d-pad | A loop's throttle, in tens of percent: its rpm share (`engine_share`): a recipe sounds as written at full throttle, a piston at a sixth of its pitch at idle, the jet at its `idle` share. A CRASHES row: how far off, 500 to 10,000 ft. A FLAK row: the same, 30 to 10,000 ft for a heavy shell, 500 to 5,000 ft for a light gun |
     | Q / E | LB / RB | An engine recipe: play it as the previous or next plane and step that uses it, then back to as written (#407). A GUNS row: the planes and steps that fire it, a bomber's gunners among them, then alone (#408). A HITS row: what's struck, metal, fabric, an engine, armour (over metal) or wood. A BOMBS row: where they fall from, 1,000, 2,000, 5,000, 10,000 or 500 ft, or 1,000 ft with your eight Brownings firing over a stick. A CRASHES row: which plane, any of them |
-    | C | RT | As a plane: its Sound Mode for the preview, ARCADE (where it starts) or SIMULATION, gliding as in flight: Enter's level and F's cockpit (#407; nothing as written). On a GUNS or a HITS row, its preview (#408), and on a BOMBS or a CRASHES row (#409) |
-    | G (held) | LT (held) | A GUNS row (#408): fire that gun while it's held, alone or as the plane picked with Q and E, as yours in flight (a bomber's gunners as another plane's, right beside you); let go, its last shots ring out. A HITS row: that calibre's usual gun lands on you at its rate, every round, at `sound.hits_on_you`. A BOMBS row (#409): a stick, one every `weapon.bomb_interval_s`. A CRASHES row: your own crash, once a press |
+    | C | RT | As a plane: its Sound Mode for the preview, ARCADE (where it starts) or SIMULATION, gliding as in flight: Enter's level and F's cockpit (#407; nothing as written). On a GUNS or a HITS row, its preview (#408), and on a BOMBS, a CRASHES or a FLAK row (#409) |
+    | G (held) | LT (held) | A GUNS row (#408): fire that gun while it's held, alone or as the plane picked with Q and E, as yours in flight (a bomber's gunners as another plane's, right beside you); let go, its last shots ring out. A HITS row: that calibre's usual gun lands on you at its rate, every round, at `sound.hits_on_you`. A BOMBS row (#409): a stick, one every `weapon.bomb_interval_s`. A CRASHES row: your own crash, once a press. A FLAK row: a heavy gun's own fire from 300 ft over it, once a press; a light gun, for as long as it's held |
     | Esc | B | Back |
 
   - **As plane** (#407): an engine family's recipe plays as written (`AS WRITTEN, AT 3000 RPM`,
@@ -704,6 +739,10 @@ every build has it.
   - **A CRASHES row** (#409) uses the same little flight. The panel shows the plane's weight and
     what it's made of, how loud and how late it's heard from there, and how loud yours is. In a
     shot: `--board-sound crash-steep --board-as p51d`.
+  - **A FLAK row** (#409) uses it too. The panel shows a heavy gun's shell, or which gun's sound a
+    light one plays and its rate; how loud and how late it's heard from there; and, for a heavy gun,
+    how loud its own fire is and where it ends. In a shot: `--board-sound flak-de-heavy --board-as
+    5000ft`.
   - **`--board-fly S`** (with `--board-sound` and `--shot`) shows the picked sound S seconds into its
     fly-by, for a shot (#408).
   - **`--board-sound NAME [--board-as ID[:STEP]]`** opens the board on that sound, played as that
@@ -769,6 +808,11 @@ every build has it.
     `crash-yours-shallow` and `crash-yours-leaving`, into the death screen; `collision-yours` and
     `-sim`, `collision-others`; and `crashes-busy` and `-sim`, bombs, guns and crashes at once. Then
     their measures, their loudness against a bomb and your guns, their cost, and the spec's guards.
+  - **The flak's renders** (#409, `game/flak_sheet`): `flak-burst-NATION` and `-sim`, each nation's
+    heavy shell close, 1,000 ft and 5,000 ft off; `flak-guns-NATION`, its light guns firing at you
+    as you pass and fly over; `flak-heavy-guns`, the heavy guns' own fire; `flak-barrage` and
+    `-sim`; and `flak-busy`, bombs, guns, a crash and flak at once. Then their measures, their
+    loudness against your guns, their cost, and the spec's guards.
   - It needs no window and plays nothing. A recipe with mistakes is listed by line and left out,
     and the run ends with exit code 1.
 - **`--ref-sheet DIR`** (#407): pictures every `*.wav` in DIR, real recordings kept outside the
@@ -1011,6 +1055,10 @@ voice sine                   # a turbo: rises faster than the crank
   - **the quietest as heard goes:** each voice's own gain times its type's volume (Effects and
     Master are left out, as they turn every effect down alike). So one of a type at 0 goes first
     of all, then one already fading out, then the quietest; of equals, the oldest;
+  - **a blast, a crash or a flak burst counts as what's left of it** (#409, `PlayOptions::level`,
+    `full`, `length`): its gain says only how far off it is, so it also tells the mixer how loud its
+    own samples are and how it dies away. One that has all but gone gives way before an engine.
+    Every other sound is ranked by its gain, as before;
   - **a kept voice never goes** (`PlayOptions::keep`): your own engine, your guns, the hits on
     you and your crash; at most four at once, so there's always room for the rest;
   - **a new one quieter than all of them is refused,** unless it's to be kept itself;

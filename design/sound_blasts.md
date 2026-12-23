@@ -1,7 +1,8 @@
 # Sound S2.3 and S2.4a: bombs, crashes, flak, dying engines and wounds (#409, #410)
 
-> **Status: confirmed by the owner (2026-12-23). Steps 0 to 2 are built. The owner approved the
-> bombs' and the crashes' sounds (decided 16 and 17); the rest isn't built yet.** The owner asked for
+> **Status: confirmed by the owner (2026-12-23). Steps 0 to 3 are built. The owner approved the
+> bombs' and the crashes' sounds (decided 16 and 17); the flak waits for the owner's ear, and the
+> rest isn't built yet.** The owner asked for
 > "an engine dying sound, crashing, bomb explosions, as well as sounds muffling when the pilot is
 > hit", and answered four rounds of questions (Decided, at the end). It ships in **v0.1.2**.
 > The audio engine is `design/sound.md`, the guns and hits `design/sound_guns.md`, the engines
@@ -366,6 +367,84 @@ the sounds and their levels (decided 17).
 - **To listen:** the sound board's CRASHES rows, and `--sound-sheet`'s `crash-`, `collision-` and
   `crashes-busy` WAVs.
 
+### Step 3 as built
+
+Flak (#409): the heavy shells' bursts, their guns' own fire, and the light guns' fire. Every number
+below is a **(start)** value for the owner's ear.
+
+- **A heavy burst** (`core/flak_model.*`): a bang (the shock wave, and the steel case tearing), a
+  whump a little behind it, and a short, smooth tail. All of it is noise, on the blasts' parts, with
+  no earth and nothing coming back off the ground.
+  - **By its charge,** as the bombs are: 0.50 to 0.62 s long, its pitch 161 to 187 Hz, with most of
+    the whump below that. The 8.8 cm is the longest, lowest and loudest.
+  - **By its calibre:** a thicker case tears a little duller.
+  - **Near and far:** the air's low-pass takes the bang first, so a mile off only the thud is left.
+  - **Never the same twice running:** five variants of each, and each burst up to 5% higher or lower
+    and 1 dB louder or softer.
+- **How loud** (`sound.flak_bursts`), against your eight Brownings in ARCADE (a burst's loudest
+  125 ms against their RMS):
+
+  | | 30 ft off | 400 ft over you | 800 ft over you | 1,000 ft off | 5,000 ft off |
+  |---|---|---|---|---|---|
+  | 8.8 cm Flak 18 | +5 dB | +3 dB | 0 dB | -1 dB | -12 dB |
+  | 3-inch 20 cwt | +4 dB | +1 dB | -1 dB | -2 dB | -13 dB |
+  | 3-inch M3, 75 mm Type 88 | +3 dB | 0 dB | -2 dB | -3 dB | -14 dB |
+
+  - **It's set against your guns, not the bombs.** By its charge an 8.8 cm shell would be about
+    10 dB under a 500 lb bomb, and never over your guns. At 1 it's as loud as that bomb, and far
+    shorter.
+  - **The game's burst reaches 800 ft up but only 37 ft across,** and sound counts height 20 times.
+    So one that hurts you from right overhead can be no louder than your guns.
+  - **A barrage** of six 8.8 cm guns, 12 bursts in ten seconds, is louder than another plane firing
+    150 u behind you 12% of the time, and never by 6 dB.
+- **The heavy guns' own fire** (`sound.flak_fire`, `flak_near_u`): a dull thud, nearly nothing over
+  700 Hz, by the energy the shell leaves with (The flak shells). **Low and near** is within 900 u:
+  about 2,000 ft across, or 2,250 ft straight up. It's at its full level to half of that and fades
+  evenly to nothing. The 8.8 cm's is 3 dB under your guns from 300 ft over it, and 12 under from
+  1,500 ft. It's never late, as guns aren't.
+- **The light guns** (`core/flak_listen.*`, `sound.flak_guns`, `flak_voices`): the nearest 4 firing,
+  each one gun at its real rate on the gun model, heard as another plane's guns are. Three of a kind
+  as you fly over them at 500 ft are 7 to 11 dB under your own guns.
+  - **None of them has a spec of its own,** so each plays the nearest of the planes' guns, at its
+    own rate:
+
+    | Flak gun | Rate | Plays | Why |
+    |---|---|---|---|
+    | US .50 cal | 500 | .50 Browning | The same gun |
+    | US 37 mm M1 | 90 | BK 3,7 | 217 kJ a shot, the M1's 191 |
+    | German MG 34 | 900 | MG 17 | The same round; 12.6 kg against 12.1 |
+    | German 2 cm Flak 30 | 120 | Hispano II | 50 kJ, the Flak 30's 49 |
+    | UK Vickers .303 | 475 | Vickers .303 | The same gun |
+    | UK 2-pdr pom-pom | 96 | Vickers S | A 40 mm too: 221 kJ, the pom-pom's 156 |
+    | Japanese 13 mm Type 93 | 450 | Type 3 | The same round |
+    | Japanese 20 mm Type 98 | 120 | Ho-3 | 47 kJ, the Type 98's 47; both gas-operated |
+
+  - **Every round is played:** exactly the simulation's in your own game or a host's, and what the
+    snapshots bring in a joined one (`design/sound.md`, Flak in flight).
+- **All flak is under the Explosions slider,** the light guns' fire too. Their rounds hitting you
+  are hits, under Guns.
+- **Voices:** bursts and the heavy guns' fire share the blasts' 12, so flak adds only the light
+  guns' 4. The busiest fight now asks for 49 of the 48 (`design/sound_guns.md`, The voice limit).
+- **When every voice is busy** a blast, crash or burst now counts as what's left of it, not only as
+  how far off it is. So one that has all but died away gives way before an engine still heard.
+- **Cost:** 12 bursts are 0.5% of a core, and 4 machine guns firing 0.4 to 0.5%. With 12
+  bombs, 6 rushes and the final limiter, all at once, 1.4%. 0.8 MB of tables, built in
+  about 20 ms.
+- **No clicks, no ticks, no note held:** the blasts' limits, held by a unit test for every burst and
+  gun, and by the sheet for the finished mixes.
+- **Tuning** (format 69): `sound.flak_bursts`, `flak_fire`, `flak_near_u`, `flak_guns` and
+  `flak_voices`.
+- **Against a recording** (share of the energy by band, dB):
+
+  | | 20-60 Hz | 60-120 | 120-250 | 250-500 | 500-1k | 1-2k | 2-4k | 4-8k | over 8k |
+  |---|---|---|---|---|---|---|---|---|---|
+  | Ours, the 8.8 cm | -18 | -8 | -6 | -5 | -11 | -10 | -12 | -26 | -25 |
+  | Recorded "grenade explodes" | -27 | -13 | -6 | -4 | -8 | -9 | -16 | -28 | -51 |
+
+  - **Where ours differs:** a deeper whump and a harder top close by, as the spec asks. No recording
+    of a real flak shell bursting was among the free ones.
+- **To listen:** the sound board's FLAK rows, and `--sound-sheet`'s `flak-` WAVs.
+
 ## The planes' weights
 
 A crash goes by the real plane's loaded weight, as the game's own `size` is the same for every
@@ -430,8 +509,7 @@ the 1,600 lb sounds smaller than a 500 lb bomb, and the 1,600 kg smaller than th
 
 ## The flak shells
 
-For step 3 (step 0's figures; nothing is built from them yet). Rates are the game's
-(`core/flak.cpp`).
+What step 3's sounds are built from. Rates are the game's (`core/flak.cpp`).
 
 | Gun | Shell | Explosive | Fuze | Rate |
 |---|---|---|---|---|
@@ -445,13 +523,26 @@ For step 3 (step 0's figures; nothing is built from them yet). Rates are the gam
 | Japanese 20 mm Type 98 | 4.54 oz (129 g) | RDX, no weight given [3]; about 5 g *est.* | Contact | 120 |
 | .50 cal, MG 34, Vickers .303, 13 mm Type 93 | Bullets | None | None | 500, 900, 475, 450 |
 
+- **How fast the heavy ones leave their guns** (step 3, for the guns' own thud): the 3-inch M3's M42
+  at 853 m/s (2,800 ft/s) [6]; the 8.8 cm's at 820 m/s [7]; the 3-inch 20 cwt's 16 lb at 610 m/s
+  (2,000 ft/s) [2]; the Type 88's at 720 m/s [8]. That's 504, 739, 324 and 402 g of TNT's worth.
 - **Heavy shells are small beside bombs:** 0.39 to 0.86 kg, about an SC 10's charge. A flak burst is
   a hard bang with a short whump, 0.5 to 0.6 s long by the bombs' rule.
 - **Sources:** [U] and TM 9-1985 as above; [1] [the 8.8 cm shells' figures](https://ww2data.blogspot.com/2017/06/german-projectiles-88mm-projectiles.html);
   [2] [QF 3-inch 20 cwt](https://en.wikipedia.org/wiki/QF_3-inch_20_cwt);
   [3] TM 9-1985-5, Japanese Explosive Ordnance, 1953 (archive.org);
   [4] [2 cm KwK 30](https://en.wikipedia.org/wiki/2_cm_KwK_30), the Flak 30's own ammunition;
-  [5] [the 2-pounder Mark VIII](http://www.navweaps.com/Weapons/WNBR_2pounder_m8.php).
+  [5] [the 2-pounder Mark VIII](http://www.navweaps.com/Weapons/WNBR_2pounder_m8.php);
+  [6] 2,800 ft/s for the M42 in an Army ballistics report on the 76 mm and 3-inch guns
+  ([ADA955369](https://apps.dtic.mil/sti/pdfs/ADA955369.pdf)); the 3-inch M3's own firing table
+  wasn't seen;
+  [7] [8.8 cm Flak](https://en.wikipedia.org/wiki/8.8_cm_Flak_18/36/37/41);
+  [8] [Type 88](https://en.wikipedia.org/wiki/Type_88_75_mm_AA_gun).
+- **The light guns' speeds** (Step 3 as built, what each plays) are from [5] and the pages of the
+  [2 cm Flak 30](https://en.wikipedia.org/wiki/2_cm_Flak_30/38/Flakvierling),
+  the [37 mm M1](https://en.wikipedia.org/wiki/37_mm_gun_M1),
+  the [MG 34](https://en.wikipedia.org/wiki/MG_34) and
+  the [Type 98](https://en.wikipedia.org/wiki/Type_98_20_mm_AA_machine_cannon).
 
 ## Recordings
 

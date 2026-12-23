@@ -236,6 +236,16 @@ std::int64_t Mixer::heard_gain(std::int64_t gain, SoundKind kind) const noexcept
     return (gain * volume_[index_of(type_volume(kind))].target) >> 16;
 }
 
+std::int64_t Mixer::heard_loud(std::int64_t gain, SoundKind kind, float level, std::uint32_t played,
+                               std::uint32_t full, std::uint32_t length) const noexcept {
+    const std::int64_t heard = heard_gain(gain, kind);
+    if (level == 1.0f && length == 0) {
+        return heard;
+    }
+    const float left = length > 0 ? still_loud(played, full, length) : 1.0f;
+    return std::llround(static_cast<float>(heard) * std::clamp(level, 0.0f, 16.0f) * left);
+}
+
 bool Mixer::keeps(const PlayOptions& how) const noexcept {
     if (!how.keep || how.bus != Bus::Effects) {
         return false;
@@ -252,7 +262,7 @@ Mixer::Slot* Mixer::pick_slot(const VoiceParams& params, const PlayOptions& how)
     const auto to =
         how.bus == Bus::Effects ? static_cast<std::size_t>(effects_cap_) : slots_.size();
     const SoundKind kind = how.bus == Bus::Effects ? how.kind : SoundKind::None;
-    const std::int64_t mine = heard_gain(to_q16(params.gain, 0.0f, 2.0f), kind);
+    const std::int64_t mine = heard_loud(to_q16(params.gain, 0.0f, 2.0f), kind, how.level, 0, 0, 0);
     for (std::size_t i = from; i < to; ++i) {
         if (!slots_[i].active) {
             return &slots_[i];
@@ -270,7 +280,8 @@ Mixer::Slot* Mixer::pick_slot(const VoiceParams& params, const PlayOptions& how)
         if (s.keep && !s.stopping) {
             continue;
         }
-        const std::int64_t heard = heard_gain(s.gain, s.kind);
+        const std::int64_t heard =
+            heard_loud(s.gain, s.kind, s.loud, s.played, s.loud_full, s.loud_length);
         const std::int64_t a = s.stopping ? 0 : heard;
         const bool fading = s.stopping && heard > 0; // still heard, for now
         if (pick == nullptr || a < quietest || (a == quietest && pick_fading && !fading) ||
@@ -305,6 +316,9 @@ VoiceId Mixer::start_slot(bool continuous, const VoiceParams& params,
     pick->continuous = continuous;
     pick->bus = how.bus;
     pick->pauses = how.pauses;
+    pick->loud = how.level;
+    pick->loud_full = static_cast<std::uint32_t>(std::max(0, how.full));
+    pick->loud_length = static_cast<std::uint32_t>(std::max(0, how.length));
     // One that rings has a share of its own while the effects are held: none under a menu.
     pick->rings = how.rings && how.bus == Bus::Effects && how.pauses;
     pick->hold.jump(hold_ == EffectsHold::Paused ? 0 : kUnity);
@@ -680,6 +694,7 @@ void Mixer::hold_effects(EffectsHold hold, int fade) noexcept {
 }
 
 void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
+    s.played += static_cast<std::uint32_t>(frames);
     EngineRun* run = s.run >= 0 ? &runs_[static_cast<std::size_t>(s.run)] : nullptr;
     GunVoice* gun = s.gun >= 0 ? &guns_[static_cast<std::size_t>(s.gun)].voice : nullptr;
     HitRun* hit = s.hit >= 0 ? &hits_[static_cast<std::size_t>(s.hit)] : nullptr;
@@ -954,6 +969,7 @@ void thin_commands(std::vector<MixerCommand>& waiting) {
         case Kind::StartHits:
         case Kind::StartBlast:
         case Kind::StartCrash:
+        case Kind::StartFlak:
         case Kind::Fire:
         case Kind::StopAll:
         case Kind::Bank:

@@ -1849,3 +1849,84 @@ TEST_CASE("A second crash of yours is kept while the first fades out under it, y
     CHECK_FALSE(m.playing(first));
     CHECK(m.playing(second));
 }
+
+TEST_CASE("With every voice busy a blast that has all but died away gives way before a quieter-set "
+          "engine, "
+          "and everything else is ranked as it was") {
+    const std::vector<std::int16_t> steady = noise(4 * kSampleRate, 8'000, 7);
+    const auto n = static_cast<int>(steady.size());
+    PlayOptions blast;
+    blast.kind = SoundKind::Explosions;
+    blast.length = 2 * kSampleRate;
+    PlayOptions engine;
+    engine.kind = SoundKind::Engines;
+    // A blast near you (gain 0.8) and 47 engines from 0.2 up: as it starts, the quietest engine
+    // goes for a newcomer; 1.6 s on, it's 32 dB down (0.02), and it goes, and no engine.
+    const auto dropped_after = [&](int frames, const PlayOptions& how) {
+        Mixer m(48, 2);
+        const VoiceId b = m.play(steady.data(), n, at(0.8f), how);
+        std::vector<VoiceId> engines;
+        for (int i = 0; i < 47; ++i) {
+            engines.push_back(
+                m.play(steady.data(), n, at(0.2f + 0.01f * static_cast<float>(i)), engine));
+        }
+        (void)mix(m, frames);
+        CHECK(m.play(steady.data(), n, at(0.3f), engine).valid());
+        if (!m.playing(b)) {
+            return -1; // the blast
+        }
+        for (int i = 0; i < 47; ++i) {
+            if (!m.playing(engines[static_cast<std::size_t>(i)])) {
+                return i;
+            }
+        }
+        return 99;
+    };
+    CHECK(dropped_after(0, blast) == 0);
+    CHECK(dropped_after(kSampleRate / 4, blast) == 0); // 5 dB down: still louder than any
+    CHECK(dropped_after(kSampleRate * 8 / 5, blast) == -1);
+    // One that doesn't say, as every other sound, is ranked by its gain to its end, as before.
+    PlayOptions plain;
+    plain.kind = SoundKind::Explosions;
+    CHECK(dropped_after(kSampleRate * 8 / 5, plain) == 0);
+    // A crash's slide counts as at its loudest until it's done (its `full`).
+    PlayOptions slide = blast;
+    slide.full = kSampleRate * 19 / 10;
+    CHECK(dropped_after(kSampleRate * 8 / 5, slide) == 0);
+    // And by its own loudness: a small bomb's far under a big one's at the same distance.
+    PlayOptions small = blast;
+    small.level = 0.2f;
+    CHECK(dropped_after(0, small) == -1);
+}
+
+TEST_CASE("A newcomer is ranked by its own loudness too, and a battle held holds what's left of a "
+          "blast") {
+    const std::vector<std::int16_t> steady = noise(4 * kSampleRate, 8'000, 7);
+    const auto n = static_cast<int>(steady.size());
+    Mixer m(4, 2);
+    for (int i = 0; i < 4; ++i) {
+        (void)m.play(steady.data(), n, at(0.5f));
+    }
+    PlayOptions quiet;
+    quiet.level = 0.5f; // 0.8 x 0.5: under every voice
+    quiet.length = kSampleRate;
+    CHECK_FALSE(m.play(steady.data(), n, at(0.8f), quiet).valid());
+    PlayOptions loud = quiet;
+    loud.level = 1.5f;
+    CHECK(m.play(steady.data(), n, at(0.4f), loud).valid());
+    // Paused half a second in, it has half its time left however long the menu's open.
+    Mixer held(2, 2);
+    PlayOptions how;
+    how.length = kSampleRate;
+    const VoiceId b = held.play(steady.data(), n, at(1.0f), how);
+    PlayOptions board;
+    board.pauses = false;
+    const VoiceId other = held.play(steady.data(), n, at(0.05f), board);
+    (void)mix(held, kSampleRate / 2); // 20 dB down: 0.1
+    held.pause_effects(true);
+    (void)mix(held, 3 * kSampleRate);
+    held.pause_effects(false);
+    CHECK(held.play(steady.data(), n, at(0.5f)).valid());
+    CHECK(held.playing(b));
+    CHECK_FALSE(held.playing(other));
+}

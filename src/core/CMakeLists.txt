@@ -7,6 +7,9 @@ add_library(wof_core STATIC
   blast_model.cpp
   blast_parts.cpp
   crash_model.cpp
+  flak_listen.cpp
+  flak_model.cpp
+  flak_sound.cpp
   crash_sound.cpp
   bomb_flight.cpp
   bomb_model.cpp
