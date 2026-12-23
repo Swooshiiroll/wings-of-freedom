@@ -568,8 +568,8 @@ TEST_CASE("Its Doppler changing mid-block, mid-burst and between bursts, a voice
             given += r[0] + r[1];
             v.fire(r);
             for (int k = 0; k < 8; ++k, ++part) {
-                if (part % (every * 5) == 0) {
-                    v.heard(kUnity * (80 + 5 * (part % 11)) / 100);
+                if (part % (every * 5) == 0) { // each time another of the eleven, out of order
+                    v.heard(kUnity * (80 + 5 * (part / (every * 5) * 7 % 11)) / 100);
                 }
                 v.render(out.data(), 100);
             }
