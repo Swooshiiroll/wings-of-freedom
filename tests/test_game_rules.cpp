@@ -246,6 +246,9 @@ TEST_CASE("Every line that can be lit says what its choice does") {
     CHECK(rule_hint(RulesContext{}, RuleId::Waves, r) == "1:2: half the enemies.");
     r.life = LifeRule::Permadeath;
     CHECK(rule_hint(RulesContext{}, RuleId::Life, r) == "Permadeath: no respawning.");
+    r.penalty = Penalty::None; // #423
+    CHECK(rule_hint(RulesContext{}, RuleId::Penalty, r) ==
+          "None: the victim keeps their points and multiplier, and the guilty party loses none.");
 }
 
 TEST_CASE("The lobby's summary: only what's changed, and + N MORE past the panel") {
