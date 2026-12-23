@@ -160,6 +160,19 @@ struct SoundParams {
     float glide_prop = 1.0f;
     float glide_prop_rpm = 130.0f;
     float glide_wind = 1.0f;
+    // Your own wounds (#410, design/sound_blasts.md, Wounds). The shock as one lands: everything
+    // you hear through a low-pass this low, this much quieter, clearing over so long after your
+    // first and after your second (s). Then what stays till you're patched up: in ARCADE a low-pass
+    // on everything, after one wound and after two; in SIMULATION your cockpit's own cutoffs this
+    // many octaves lower for each. And how loud the ringing in your ears is (0: none).
+    float wound_hz = 500.0f;
+    float wound_loss_db = 8.0f;
+    float wound_first_s = 4.0f;
+    float wound_second_s = 5.0f;
+    float wound_dull_hz = 7000.0f;
+    float wound_dull_2_hz = 2500.0f;
+    float wound_cockpit = 0.5f;
+    float wound_ringing = 1.0f;
     int blast_voices = 12;
     int whistle_voices = 6;
     // The music's own voices on top, which effects never take (owner, 2026-12-19); past them the

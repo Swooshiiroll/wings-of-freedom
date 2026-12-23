@@ -9,7 +9,9 @@
 
 #include "core/engine_model.hpp"
 #include "core/engine_spec.hpp"
+#include "core/hash.hpp"
 #include "core/sound_recipe.hpp"
+#include "core/sound_sheet.hpp"
 #include "core/synth.hpp"
 
 #include <doctest/doctest.h>
@@ -1929,4 +1931,265 @@ TEST_CASE("A newcomer is ranked by its own loudness too, and a battle held holds
     CHECK(held.play(steady.data(), n, at(0.5f)).valid());
     CHECK(held.playing(b));
     CHECK_FALSE(held.playing(other));
+}
+
+// ---- Your hearing (#410 step 5) ----
+
+namespace {
+
+// A busy little mix of the world's: a noise loop, and one-shots starting every 100 ms.
+struct Worldly {
+    Mixer m{8, 1};
+    std::vector<std::int16_t> click;
+    std::vector<std::int16_t> out;
+    int at = 0;
+
+    explicit Worldly(bool pauses = true) : click(4'800) {
+        Recipe r;
+        r.loop = true;
+        r.length = 48'000;
+        RecipeVoice v;
+        v.wave = Wave::Noise;
+        v.gain = kUnity / 8;
+        r.voices.push_back(v);
+        PlayOptions how;
+        how.pauses = pauses;
+        (void)m.play_continuous(r, {}, how);
+        std::uint32_t x = 7;
+        for (std::size_t i = 0; i < click.size(); ++i) {
+            x = x * 1'664'525u + 1'013'904'223u;
+            click[i] = static_cast<std::int16_t>(static_cast<int>(x >> 17u) - 16'384);
+            click[i] = static_cast<std::int16_t>(click[i] * static_cast<int>(click.size() - i) /
+                                                 static_cast<int>(click.size()));
+        }
+        pauses_ = pauses;
+    }
+    void run(int frames) {
+        for (int done = 0; done < frames; done += 480) {
+            if (at % 4'800 == 0) {
+                PlayOptions how;
+                how.pauses = pauses_;
+                VoiceParams p;
+                p.gain = 0.5f;
+                (void)m.play(click.data(), static_cast<int>(click.size()), p, how);
+            }
+            std::vector<std::int16_t> block(960);
+            m.mix(block.data(), 480);
+            for (std::size_t i = 0; i < block.size(); i += 2) {
+                out.push_back(block[i]);
+            }
+            at += 480;
+        }
+    }
+
+  private:
+    bool pauses_ = true;
+};
+
+Recipe tone(std::int32_t mhz, std::int32_t gain) {
+    Recipe r;
+    r.loop = true;
+    r.length = 48'000;
+    RecipeVoice v;
+    v.wave = Wave::Sine;
+    v.pitch = {mhz, mhz, 0};
+    v.gain = gain;
+    r.voices.push_back(v);
+    return r;
+}
+
+double loud_db(const std::vector<std::int16_t>& s, std::size_t from, std::size_t to) {
+    double sum = 1e-9;
+    for (std::size_t i = from; i < to; ++i) {
+        sum += static_cast<double>(s[i]) * s[i];
+    }
+    return 10.0 * std::log10(sum / static_cast<double>(to - from) / (32768.0 * 32768.0));
+}
+
+} // namespace
+
+TEST_CASE("Your hearing, open, isn't there: the mix is sample for sample as without it, and again "
+          "once it "
+          "has cleared") {
+    Worldly plain;
+    Worldly hurt;
+    plain.run(48'000);
+    hurt.m.set_hearing({});
+    CHECK_FALSE(hurt.m.hearing());
+    hurt.run(48'000);
+    CHECK(plain.out == hurt.out);
+    hurt.m.set_hearing({500.0f, 0.4f});
+    CHECK(hurt.m.hearing());
+    hurt.run(48'000);
+    plain.run(48'000);
+    CHECK(loud_db(hurt.out, 50'000, 96'000) < loud_db(plain.out, 50'000, 96'000) - 14.0);
+    hurt.m.set_hearing({});
+    hurt.run(48'000);
+    plain.run(48'000);
+    CHECK_FALSE(hurt.m.hearing());
+    CHECK(std::equal(plain.out.end() - 47'000, plain.out.end(), hurt.out.end() - 47'000));
+}
+
+TEST_CASE("The shock is on every sound of the world from its first sample, and nothing clicks as "
+          "it lands "
+          "or clears") {
+    Worldly a;
+    a.run(9'600);
+    a.m.set_hearing({500.0f, 0.4f});
+    a.run(24'000); // (five of the one-shots start under it)
+    const std::vector<std::int16_t> under(a.out.begin() + 9'600 + 480, a.out.end());
+    CHECK(band_share_db(under, 2'000.0, 24'001.0) < -18.0);
+    // A steady tone, so a click would stand out: no step bigger than its own.
+    Mixer m(4, 1);
+    (void)m.play_continuous(tone(200'000, kUnity / 2), {});
+    std::vector<std::int16_t> out;
+    const auto run = [&](int frames) {
+        std::vector<std::int16_t> block(static_cast<std::size_t>(2 * frames));
+        m.mix(block.data(), frames);
+        for (std::size_t i = 0; i < block.size(); i += 2) {
+            out.push_back(block[i]);
+        }
+    };
+    run(12'060); // (the tone at its peak as the shock lands)
+    const double own = biggest_step(out, 4'000);
+    m.set_hearing({500.0f, 0.4f});
+    run(12'000);
+    for (int t = 0; t < 60; ++t) { // clearing, a step a tick
+        m.set_hearing({500.0f * std::exp2(static_cast<float>(t) / 12.0f),
+                       0.4f + 0.01f * static_cast<float>(t)});
+        run(800);
+    }
+    m.set_hearing({});
+    run(12'000);
+    CHECK_FALSE(m.hearing());
+    CHECK(biggest_step(out) < 1.3 * own);
+}
+
+TEST_CASE("Your hearing is the world's alone: not the music's, nor the sound board's, which has "
+          "its own") {
+    for (const bool board : {false, true}) {
+        CAPTURE(board);
+        Worldly world(true);
+        Worldly shown(false); // the board's, which doesn't pause
+        world.m.set_hearing({500.0f, 0.4f}, board);
+        shown.m.set_hearing({500.0f, 0.4f}, board);
+        Worldly plain;
+        world.run(48'000);
+        shown.run(48'000);
+        plain.run(48'000);
+        CHECK((world.out == plain.out) == board);
+        CHECK((shown.out == plain.out) == !board);
+    }
+    Mixer m(4, 2);
+    PlayOptions music;
+    music.bus = Bus::Music;
+    (void)m.play_continuous(tone(3'000'000, kUnity / 4), {}, music);
+    std::vector<std::int16_t> a(2 * 9'600);
+    std::vector<std::int16_t> b(2 * 9'600);
+    m.mix(a.data(), 9'600);
+    m.set_hearing({500.0f, 0.4f});
+    m.mix(b.data(), 9'600);
+    CHECK(biggest_step(a) == doctest::Approx(biggest_step(b)).epsilon(0.05));
+}
+
+TEST_CASE(
+    "The ears' own voice: past the hearing, in a place of its own that takes no other's, one at a "
+    "time, at its type's volume, and held with the game") {
+    Mixer m(2, 1);
+    PlayOptions kept;
+    kept.keep = true;
+    const VoiceId engine = m.play_continuous(tone(100'000, kUnity / 4), {}, {});
+    const VoiceId guns = m.play_continuous(tone(120'000, kUnity / 4), {}, {});
+    CHECK(m.free_voices(Bus::Effects) == 0);
+    CHECK(m.capacity(Bus::Effects) == 2);
+    CHECK(m.capacity(Bus::Music) == 1);
+    PlayOptions ears;
+    ears.ears = true;
+    ears.kind = SoundKind::WindCues;
+    VoiceParams faint;
+    faint.gain = 0.01f; // the quietest of all
+    const VoiceId ring = m.play_continuous(tone(5'000'000, kUnity / 2), faint, ears);
+    REQUIRE(ring.valid());
+    CHECK(m.playing(engine));
+    CHECK(m.playing(guns));
+    CHECK_FALSE(m.take_dropped().valid());
+    CHECK(m.active() == 3);
+    // A flood of others never takes it.
+    for (int k = 0; k < 20; ++k) {
+        (void)m.play_continuous(tone(300'000, kUnity / 4), {}, {});
+    }
+    CHECK(m.playing(ring));
+    // Another in the ears takes its place, and says so.
+    const VoiceId again = m.play_continuous(tone(5'000'000, kUnity / 2), faint, ears);
+    CHECK_FALSE(m.playing(ring));
+    CHECK(m.playing(again));
+    CHECK(m.take_dropped() == ring);
+
+    // Alone: as loud through a shock as without, silent at its volume 0, and held under a menu.
+    const auto level = [&](bool shocked, int volume, bool held) {
+        Mixer a(2, 1);
+        VoiceParams p;
+        p.gain = 0.5f;
+        (void)a.play_continuous(tone(5'000'000, kUnity / 2), p, ears);
+        if (shocked) {
+            a.set_hearing({500.0f, 0.4f});
+        }
+        a.set_volume(Volume::WindCues, volume);
+        a.pause_effects(held);
+        std::vector<std::int16_t> out(2 * 9'600);
+        a.mix(out.data(), 9'600);
+        return loud_db(out, 9'600, 19'200);
+    };
+    CHECK(level(true, 100, false) == doctest::Approx(level(false, 100, false)).epsilon(0.001));
+    CHECK(level(true, 0, false) < -80.0);
+    CHECK(level(true, 100, true) < -80.0);
+}
+
+TEST_CASE("Under a menu the shock holds with the game's sounds, and they come back under it") {
+    Worldly a;
+    a.run(9'600);
+    a.m.set_hearing({500.0f, 0.4f});
+    a.run(9'600);
+    a.m.pause_effects(true);
+    a.run(24'000);
+    CHECK(loud_db(a.out, 30'000, 43'000) < -80.0);
+    a.m.pause_effects(false);
+    a.run(24'000);
+    const std::vector<std::int16_t> after(a.out.begin() + 45'000, a.out.end());
+    CHECK(loud_db(after, 0, after.size()) > -60.0);
+    CHECK(band_share_db(after, 2'000.0, 24'001.0) < -18.0);
+}
+
+TEST_CASE("Stale hearings waiting are thinned to the latest of each kind") {
+    std::vector<MixerCommand> waiting;
+    for (int k = 0; k < 5; ++k) {
+        MixerCommand c;
+        c.kind = k == 1 ? MixerCommand::Kind::BoardHearing : MixerCommand::Kind::Hearing;
+        c.params.muffle_hz = 500.0f + static_cast<float>(k);
+        waiting.push_back(c);
+    }
+    thin_commands(waiting);
+    REQUIRE(waiting.size() == 2);
+    CHECK(waiting[0].params.muffle_hz == 501.0f);
+    CHECK(waiting[1].params.muffle_hz == 504.0f);
+}
+
+TEST_CASE("The shock's mix is the same samples on every compiler (golden hash)") {
+    Worldly a;
+    a.run(9'600);
+    a.m.set_hearing({500.0f, 0.398107f});
+    PlayOptions ears;
+    ears.ears = true;
+    ears.seed = 3;
+    (void)a.m.play_continuous(tone(5'180'000, kUnity / 64), {}, ears);
+    a.run(9'600);
+    a.m.set_hearing({7'000.0f, 1.0f});
+    a.run(9'600);
+    Fnv1a h;
+    for (const std::int16_t s : a.out) {
+        const auto u = static_cast<std::uint16_t>(s);
+        h.add_byte(static_cast<std::uint8_t>(u & 0xffu));
+        h.add_byte(static_cast<std::uint8_t>(u >> 8u));
+    }
+    CHECK(h.value() == 0xdd12050b1e2cfbafull);
 }

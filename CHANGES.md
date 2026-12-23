@@ -24,7 +24,8 @@ changes the game adds a line under Unreleased.
 - Crashes have sound: a steep dive ends in one huge slam, a belly landing scrapes and tears along the ground, and metal, fabric and wood each break in their own way, bigger planes heavier and longer. Planes that collide crunch in the air, and your own crash rings out over the death screen.
 - Flak has sound: heavy shells crack and thump around you, sharp up close and dull far off, their guns thud below when you fly low, and the machine guns and cannon on the ground rattle and pound at their real rates.
 - Engines sound hurt: they misfire, cough and knock as they take damage, on every plane, so you can hear a wounded enemy. Each dies in its own way: shot out with a bang and a grinding stop, burnt out as it seizes, or sputtering and backfiring when the fuel runs out. Out of fuel you glide with the propeller turning in the wind, and with a seized engine there's only the wind. Planes shot down with a good engine howl as they dive.
-- Options > Audio's Wind & Cues volume now works, with the first wind sounds.
+- Getting wounded hits your hearing: everything drops to a dull murmur with a faint ringing, and clears over a few seconds. After that you hear a little less sharply until you land and are patched up, and a second wound makes it worse. If your pilot is killed, you hear your plane go down clearly from outside.
+- Options > Audio's Wind & Cues volume now works: the wind, and the ringing in your ears.
 - In a multiplayer game you've joined, your engine's sound and rev counter no longer stop for a moment when the connection lags.
 - In a multiplayer game you've joined, your own crash now always leaves its wreck and fire. Now and then it left nothing.
 

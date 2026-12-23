@@ -66,9 +66,11 @@ These arrived with #210 (S1). If `src/core/synth.*` isn't on your branch, stop a
   - `src/core/glide_listen.*`: the wind and the propeller of a plane with a dead engine, pure;
     `src/game/glide_sounds.*` carries it out.
   - `src/core/hurt_flight.*`: the little flight the sheet and the sound board hear them from.
+- **Wounds** (#410, the same doc): `src/core/wound_listen.*`, the shock, the dullness and the
+  ringing, pure, and `wound_flight.*`, their little flight; `src/game/wound_sounds.*` carries it out.
 - `src/game/engine_sheet.*`, `gun_sheet.*`, `hit_sheet.*`, `blast_sheet.*`, `crash_sound_sheet.*`,
-  `flak_sheet.*`, `fault_sheet.*`, `sheet_flight.*` and `sheet_files.*`: their parts of the sound
-  sheet.
+  `flak_sheet.*`, `fault_sheet.*`, `wound_sheet.*`, `sheet_flight.*`, `sheet_engines.*` and
+  `sheet_files.*`: their parts of the sound sheet.
 - `src/game/audio.*`: the SDL3 device stream, with the mixer in its callback, and the sound
   library.
   - **The music bus:** the bus `wof-music`'s player plays into.
@@ -96,7 +98,7 @@ These arrived with #210 (S1). If `src/core/synth.*` isn't on your branch, stop a
   `test_engine_listen.cpp`, `test_gun_*.cpp`, `test_hit_*.cpp`, `test_blast_model.cpp`,
   `test_blast_listen.cpp`, `test_bomb_flight.cpp`, `test_crash_model.cpp`, `test_flak_model.cpp`,
   `test_flak_listen.cpp`, `test_engine_fault.cpp`, `test_glide_listen.cpp`, `test_hurt_flight.cpp`,
-  `test_engine_whole.cpp` and any you add.
+  `test_engine_whole.cpp`, `test_wound_listen.cpp` and any you add.
 - `design/sound_engines.md`: the engine research. Reference recordings stay outside the repo, in
   `../WingsOfFreedom-references/sound/`, free licences only (owner, 2026-12-19); never shipped,
   sampled or committed.

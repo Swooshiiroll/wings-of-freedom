@@ -245,6 +245,10 @@ struct PlayOptions {
     // It rings on over the death screen (EffectsHold::Ending; #409, decided 9: your own crash), and
     // stopped it fades out over kRingStopFrames, not cut off.
     bool rings = false;
+    // Inside your own head (#410: a wound's ringing): heard past the hearing (Mixer::set_hearing),
+    // in a place of its own outside the voice cap, one at a time (another takes it over). So it's
+    // never dropped, and no other voice is for it.
+    bool ears = false;
     // How loud it really is, for the drop order alone (#409: a blast, a crash, a flak burst), as
     // its gain says only how far off it is: its samples' own loudness against the others'
     // (blast_level), and how it dies away (still_loud), `full` frames as loud as it starts and
@@ -380,6 +384,18 @@ class Mixer {
     }
     [[nodiscard]] bool effects_paused() const noexcept { return hold_ != EffectsHold::None; }
 
+    // Your hearing (#410, design/sound_blasts.md, Wounds): what every effect of the world comes
+    // through last, as one: a low-pass (kOpenHz and above, none) and a loss, gliding there over
+    // kRampFrames. So a sound that starts meanwhile is heard through it from its first sample. The
+    // music, the menus and the sound board's own sounds don't (those that don't pause); they have
+    // one of their own, `board`, for the board's preview. Open and with no loss it isn't run at
+    // all, and the mix is sample for sample as without.
+    void set_hearing(const Muffle& m, bool board = false) noexcept;
+    // Whether it's in the way now (gliding open counts).
+    [[nodiscard]] bool hearing(bool board = false) const noexcept {
+        return ears_[board ? 1 : 0].on;
+    }
+
     // The next `frames` frames into `out`, left and right in turn (2 x frames samples), held at
     // full scale past it.
     void mix(std::int16_t* out, int frames) noexcept;
@@ -422,8 +438,24 @@ class Mixer {
         [[nodiscard]] bool still() const noexcept { return left == 0; }
     };
 
+    // A hearing (set_hearing), on a sum's two sides: its low-pass, as a voice's muffle, and its
+    // loss.
+    struct Ears {
+        bool on = false;
+        bool settle = false; // just switched on: its filters start from the next frame
+        Sweep cut;
+        Ramp plain; // the plain sound's share against the filtered (Q16)
+        Ramp loss;  // Q16
+        Svf left;
+        Svf right;
+
+        void to(std::int32_t mhz, std::int32_t gain) noexcept;
+        void next(std::int64_t& l, std::int64_t& r) noexcept;
+    };
+
     struct Slot {
         bool active = false;
+        bool ears = false; // PlayOptions::ears
         bool continuous = false;
         bool stopping = false;
         bool muffled = false; // the muffle's filter is in its path (until it has glided open)
@@ -527,7 +559,7 @@ class Mixer {
     // A voice gone: its engines back to the pool.
     void end(Slot& s) noexcept;
 
-    std::vector<Slot> slots_; // the effects' voices, then the music's
+    std::vector<Slot> slots_; // the effects' voices, then the music's, then the ears' one
     int effects_cap_ = 0;
     std::vector<std::int16_t> synth_buf_; // kMixChunk
     std::vector<EngineRun> runs_;         // kEngineModelVoices
@@ -540,7 +572,7 @@ class Mixer {
     std::vector<std::int16_t> side_buf_;  // kMixChunk: a wide hit stream's right side
     VoiceId dropped_;                     // ended for the last start (take_dropped)
     // kMixChunk frames x 2 sides: for each SoundKind (None first), the effects that pause, then
-    // those that don't; then the music
+    // those that don't; then the music, then the ears' voice, paused and not
     std::vector<std::int32_t> acc_;
     std::vector<std::int32_t> wide_; // kMixChunk frames x 2 sides: the finished mix (mix_wide)
     FinalLimiter limiter_;
@@ -551,7 +583,8 @@ class Mixer {
     bool background_ = false;
     int fade_ = kFadeFrames; // kFadeFrames: fully heard; 0: silent in the background
     EffectsHold hold_ = EffectsHold::None;
-    Ramp pause_; // the pausing effects' share: kUnity playing, 0 held
+    Ramp pause_;               // the pausing effects' share: kUnity playing, 0 held
+    std::array<Ears, 2> ears_; // the world's, the sound board's
 };
 
 // ---- Commands ----
@@ -561,17 +594,19 @@ class Mixer {
 // (core/spsc_ring.hpp). While the ring is full they wait on the main thread, in order.
 struct MixerCommand {
     enum class Kind : std::uint8_t {
-        Play,        // a sound from the bank, forgotten (one-shots)
-        Start,       // a sound from the bank, its voice kept in `handle`'s place
-        Set,         // `handle`'s voice: `params`
-        Stop,        // `handle`'s voice
-        StopAll,     // every voice
-        Volumes,     // `values`: master, effects, music
-        TypeVolumes, // `values`: engines, guns, explosions, wind and cues (#407)
-        Mute,        // `flag`
-        Background,  // `flag`
-        Pause,       // `values`: how the effects are held (EffectsHold), and the fade, frames
-        Bank,        // `bank`: the new bank
+        Play,         // a sound from the bank, forgotten (one-shots)
+        Start,        // a sound from the bank, its voice kept in `handle`'s place
+        Set,          // `handle`'s voice: `params`
+        Stop,         // `handle`'s voice
+        StopAll,      // every voice
+        Volumes,      // `values`: master, effects, music
+        TypeVolumes,  // `values`: engines, guns, explosions, wind and cues (#407)
+        Mute,         // `flag`
+        Background,   // `flag`
+        Pause,        // `values`: how the effects are held (EffectsHold), and the fade, frames
+        Hearing,      // `params`' muffle and gain: your hearing (Mixer::set_hearing)
+        BoardHearing, // the same, the sound board's
+        Bank,         // `bank`: the new bank
         // A plane's engines on the engine model (#419), their voice kept in `handle`'s place: the
         // bank's build of family `sound` on `row`, `engines` of them seeded by `seeds`
         // (Mixer::play_engine)
@@ -628,7 +663,8 @@ struct MixerCommand {
 // - every Play and every Hits: a one-shot or a hit that late would sound at the wrong moment
 // anyway;
 // - a Set followed by a later Set or Stop of the same handle;
-// - Volumes, TypeVolumes, Mute, Background or Pause followed by a later one of its kind (the
+// - Volumes, TypeVolumes, Mute, Background, Pause or a Hearing followed by a later one of its kind
+// (the
 //   latest of each always stays).
 // A Start, a StartEngine, a StartGuns, a StartHits, a StartBlast, a StartCrash, a StartFlak, a
 // Fire, a Stop, StopAll and a Bank are never dropped: a lost stop would leave a loop playing for

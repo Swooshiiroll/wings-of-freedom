@@ -118,6 +118,7 @@ add_executable(wof_tests
   test_tree.cpp
   test_training.cpp
   test_tuning.cpp
+  test_wound_listen.cpp
   test_view.cpp
   test_waves.cpp
   test_weapons.cpp

@@ -2844,3 +2844,59 @@ TEST_CASE(
     (void)one.frame();
     CHECK(loud(one.of(0)) > 1.5f * both);
 }
+
+TEST_CASE(
+    "A howl never jumps as its engine dies or is patched up on the way down: what's held of it "
+    "goes by the revs it really has") {
+    const auto loud = [](const VoiceParams& v) {
+        return v.gain * static_cast<float>(v.model[0].level) / static_cast<float>(kUnity);
+    };
+    for (const bool twin : {false, true}) {
+        CAPTURE(twin);
+        Rig rig;
+        on_model(rig, {EngineFamily::Db60x});
+        rig.bodies = {
+            flying(PlaneId::Spitfire1, 0.0f, 0.0f, 100.0f, 0.0f, 300.0f),
+            flying(twin ? PlaneId::Bf110C : PlaneId::Bf109G6, 100.0f, 0.0f, 100.0f, 0.0f, 300.0f)};
+        Body& b = rig.bodies[1];
+        if (twin) {
+            b.damage.engines = 2;
+            b.damage.engine2 = 40.0f;
+        }
+        const Body whole = b;
+        // (from the camera riding with it)
+        (void)rig.frame(1);
+        b.engine_on = false;
+        b.damage.going_down = true;
+        b.damage.fall = Fall::Pilot;
+        b.speed_u_s = plane_of(rig.rules, b).flight.dive_limit_u_s;
+        for (int t = 0; t < 240; ++t) {
+            ++rig.tick;
+            (void)rig.frame(1);
+        }
+        const float howl = loud(rig.of(1));
+        Rig dies = rig;
+        for (float* hp : {&dies.bodies[1].damage.engine, &dies.bodies[1].damage.engine2}) {
+            *hp = 0.0f; // one after the other: the last leaves it dying
+            ++dies.tick;
+            (void)dies.frame(1);
+            REQUIRE(dies.slot_of(1) >= 0);
+            CHECK(loud(dies.of(1)) == doctest::Approx(howl).epsilon(0.01));
+        }
+        // Patched up in the air (F7): back to its own loudness as its revs settle, not at once.
+        const float speed = b.speed_u_s;
+        rig.bodies[1] = whole;
+        rig.bodies[1].speed_u_s = speed;
+        float last = howl;
+        for (int t = 0; t < 300; ++t) {
+            ++rig.tick;
+            (void)rig.frame(1);
+            const float now = loud(rig.of(1));
+            CHECK(now < 1.04f * last);
+            last = now;
+        }
+        CHECK(last == doctest::Approx(1.0f).epsilon(0.01));
+        CHECK(rig.of(1).model[0].level == kUnity);
+        CHECK(rig.of(1).model[0].faults == EngineFaults{});
+    }
+}

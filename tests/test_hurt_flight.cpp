@@ -84,8 +84,7 @@ TEST_CASE("The hurt flight: each trouble as the game leaves a plane, heard in it
 }
 
 TEST_CASE("No engine is cut flat inside the model as it howls down: every plane, every engine "
-          "step, yours "
-          "and another's") {
+          "step, yours and another's") {
     // (the owner heard it: "The twin ends up peaking and causing audio crackles". No level after
     // the model shows it, so it's counted there)
     const EngineSpecSource shipped = [](std::string_view family) -> std::optional<std::string> {

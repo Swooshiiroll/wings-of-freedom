@@ -609,6 +609,11 @@ void Audio::Engine::run(const Command& c) noexcept {
     case Command::Kind::Pause:
         mixer.hold_effects(static_cast<EffectsHold>(c.values[0]), c.values[1]);
         break;
+    case Command::Kind::Hearing:
+    case Command::Kind::BoardHearing:
+        mixer.set_hearing({c.params.muffle_hz, c.params.gain},
+                          c.kind == Command::Kind::BoardHearing);
+        break;
     case Command::Kind::Bank:
         // The old bank waits until nothing plays from it (the main thread never has more out
         // than there is room for here).
@@ -1116,6 +1121,18 @@ void Audio::set_background(bool background) {
     Command c;
     c.kind = Command::Kind::Background;
     c.flag = background;
+    send(c);
+}
+
+void Audio::set_hearing(const Muffle& m, bool board) {
+    if (stream_ == nullptr || hearing_[board ? 1 : 0] == m) {
+        return;
+    }
+    hearing_[board ? 1 : 0] = m;
+    Command c;
+    c.kind = board ? Command::Kind::BoardHearing : Command::Kind::Hearing;
+    c.params.muffle_hz = m.hz;
+    c.params.gain = m.gain;
     send(c);
 }
 

@@ -221,6 +221,9 @@ class Audio {
     // over the death screen (Ending) they fade over `fade_s`, and one that rings
     // (PlayOptions::rings) plays on.
     void hold_effects(EffectsHold hold, float fade_s = 0.0f);
+    // Your hearing (#410, core/mixer.hpp set_hearing): what every sound of the world comes through
+    // last, or (`board`) the sound board's own. Sent only as it changes.
+    void set_hearing(const Muffle& m, bool board = false);
     // The sound board plays even with Mute on ("MUTED IN GAME" shows; design/sound.md, The sound
     // board): the mute is ignored while it's open.
     void ignore_mute(bool ignore);
@@ -347,6 +350,7 @@ class Audio {
     std::vector<std::uint16_t> free_;
     bool muted_ = false;
     bool ignore_mute_ = false;
+    std::array<Muffle, 2> hearing_{}; // as last sent: the world's, the board's
 };
 
 } // namespace wof::game

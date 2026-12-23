@@ -590,8 +590,8 @@ TEST_CASE("Backfires are the same samples on every compiler (golden hashes)") {
 TEST_CASE(
     "An engine's level is taken off inside it, gliding, before its samples are cut; at 1 it does "
     "nothing") {
-    // Twice as loud as it can be told apart from: a racing engine's own loudness goes over full
-    // scale, and a gain after it only turns the flat tops down.
+    // A racing engine goes over full scale by itself, and a gain after it would only turn its flat
+    // tops down.
     EngineInputs in = flat_out();
     EngineModel whole;
     EngineModel half;

@@ -33,6 +33,8 @@ add_library(wof_core STATIC
   engine_fault.cpp
   glide_listen.cpp
   hurt_flight.cpp
+  wound_flight.cpp
+  wound_listen.cpp
   engine_listen.cpp
   engine_model.cpp
   engine_revs.cpp

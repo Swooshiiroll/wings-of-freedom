@@ -26,7 +26,10 @@ namespace wof::game {
 // audio (a tool mode, no device) it does nothing at all.
 class GunSounds {
   public:
-    GunSounds() { actions_.reserve(3 * kGunVoicesHeard); }
+    // `pauses`: they hold with the effects as the game pauses. The sound board's play on.
+    explicit GunSounds(bool pauses = true) : pauses_(pauses) {
+        actions_.reserve(3 * kGunVoicesHeard);
+    }
 
     // Once a frame while a flight shows, after EngineSounds::update (game/engine_sounds.hpp):
     // `scene` the world as it stands and as the view draws it, `listener` your plane and the
@@ -44,6 +47,7 @@ class GunSounds {
   private:
     void run(Audio& audio);
 
+    bool pauses_ = true;
     GunListen listen_; // yours
     OtherGuns others_; // everyone else's
     std::vector<GunVoiceAction> actions_;

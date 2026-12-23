@@ -79,6 +79,9 @@ RevsInput recipe_revs(const Body& b, const Recipe& recipe, float race) noexcept 
     return in;
 }
 
+// Revs this far over its rating (a share) are a race's, not rounding.
+constexpr float kOverRating = 1e-3f;
+
 // How much an engine backfires as it coughs or starves (EngineFaults::bang).
 std::int32_t backfires(const SoundParams& p) noexcept {
     return static_cast<std::int32_t>(std::lround(std::clamp(p.backfire, 0.0f, 3.0f) * kUnity));
@@ -120,7 +123,8 @@ void hurt_inputs(EngineListen::Voice& v, const Body& b, const EngineSound& engin
                     std::lround(std::clamp(p.engine_knock, 0.0f, 2.0f) * kUnity));
             }
         }
-        any = any || !l.good || faults[e].any();
+        // (one still over its rating is settling from a race: patched up in the air)
+        any = any || !l.good || faults[e].any() || v.revs.revs(k) > 1.0f + kOverRating;
     }
     if (!any) {
         return; // whole, or whole again
@@ -153,15 +157,17 @@ void hurt_inputs(EngineListen::Voice& v, const Body& b, const EngineSound& engin
             in.overrun = 0;
         }
     }
-    if (v.racing) {
+    // How far past its rating it turns: racing, or by the revs it really has as it dies or settles
+    // after a race, so what's held of it never jumps back.
+    const float past = std::max(v.racing ? race - 1.0f : 0.0f, most - 1.0f);
+    if (v.racing || past > kOverRating) {
         // The faster its prop and its firings go the louder the model makes it, up to 8 dB: held to
         // half that. A twin the camera rides with, both engines racing right there, would be louder
         // than its own crash, so more is taken off it (the sheet's guard), and for the rest of that
         // fall if it loses one, or the other would jump. A single's howl is as the owner approved
         // it.
-        v.twin_fall = v.twin_fall || (engines > 1 && v.life[0].good && v.life[1].good);
+        v.twin_fall = v.twin_fall || (v.racing && engines > 1 && v.life[0].good && v.life[1].good);
         const float held = close && v.model && v.twin_fall ? 7.8f : 2.4f;
-        const float past = std::max(0.0f, race - 1.0f); // its rating
         const float level = 1.0f / (1.0f + held * past);
         if (v.model) {
             // Inside the model, whose racing goes over full scale: turned down after it, by the
@@ -176,8 +182,9 @@ void hurt_inputs(EngineListen::Voice& v, const Body& b, const EngineSound& engin
             heard.gain *= level;
         }
     }
-    // A recipe's own speed: racing, or as it was when the last of its engines stopped.
-    if (!v.model && (v.racing || (!v.life[0].good && !v.life[1].good))) {
+    // A recipe's own speed: racing or settling from it, or as it was when the last of its engines
+    // stopped.
+    if (!v.model && (v.racing || past > kOverRating || (!v.life[0].good && !v.life[1].good))) {
         heard.rpm = std::max(most, 0.01f);
     }
 }
@@ -807,7 +814,9 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
             slot->seen = tick_of(body);
         }
         slot->racing = b.damage.going_down && engines_sound(b);
-        slot->twin_fall = slot->twin_fall && slot->racing;
+        slot->twin_fall = slot->twin_fall &&
+                          (b.damage.going_down ||
+                           std::max(slot->revs.revs(0), slot->revs.revs(1)) > 1.0f + kOverRating);
         if (model) {
             // Its revs: a plane newly heard starts on where they're heading.
             const RevsInput in = revs_in(b, engine, recipes, revs, race);

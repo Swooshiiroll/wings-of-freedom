@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 407> kFloats = {{
+constexpr std::array<FloatKey, 415> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -640,8 +640,8 @@ constexpr std::array<FloatKey, 407> kFloats = {{
      "dead misses; how loud its metal knock is (1: as made); how long it takes to die shot out and "
      "burnt out, and how long the last of its fuel or a ruptured tank sputters (s); how much it "
      "backfires as it sputters and coughs (2: as made; 1: a third fewer, 3 dB softer; 0: "
-     "never); and "
-     "how far over its rated revs a falling plane's good engine races in a full dive (a share)",
+     "never); and how far over its rated revs a falling plane's good engine races in a full dive "
+     "(a share)",
      "sound.engine_miss", [](Tuning& t) -> float& { return t.sound.engine_miss; }, 0.0f, 0.9f},
     {nullptr, "sound.engine_knock", [](Tuning& t) -> float& { return t.sound.engine_knock; }, 0.0f,
      2.0f},
@@ -660,6 +660,27 @@ constexpr std::array<FloatKey, 407> kFloats = {{
      10.0f, 1000.0f},
     {nullptr, "sound.glide_wind", [](Tuning& t) -> float& { return t.sound.glide_wind; }, 0.0f,
      3.0f},
+    {"Your wounds (#410, design/sound_blasts.md, Wounds): the shock as one lands, a low-pass on "
+     "everything you hear (Hz) and how much quieter it gets (dB), and how long it takes to clear "
+     "after your first wound and your second (s)",
+     "sound.wound_hz", [](Tuning& t) -> float& { return t.sound.wound_hz; }, 100.0f, 20'000.0f},
+    {nullptr, "sound.wound_loss_db", [](Tuning& t) -> float& { return t.sound.wound_loss_db; },
+     0.0f, 40.0f},
+    {nullptr, "sound.wound_first_s", [](Tuning& t) -> float& { return t.sound.wound_first_s; },
+     0.1f, 20.0f},
+    {nullptr, "sound.wound_second_s", [](Tuning& t) -> float& { return t.sound.wound_second_s; },
+     0.1f, 20.0f},
+    {"What stays till you're patched up: in ARCADE a low-pass after one wound and after two (Hz; "
+     "20000: none); in SIMULATION your cockpit's own cutoffs this many octaves lower for each. And "
+     "how loud the ringing in your ears is as the shock clears (0: none)",
+     "sound.wound_dull_hz", [](Tuning& t) -> float& { return t.sound.wound_dull_hz; }, 100.0f,
+     20'000.0f},
+    {nullptr, "sound.wound_dull_2_hz", [](Tuning& t) -> float& { return t.sound.wound_dull_2_hz; },
+     100.0f, 20'000.0f},
+    {nullptr, "sound.wound_cockpit", [](Tuning& t) -> float& { return t.sound.wound_cockpit; },
+     0.0f, 3.0f},
+    {nullptr, "sound.wound_ringing", [](Tuning& t) -> float& { return t.sound.wound_ringing; },
+     0.0f, 4.0f},
     {"Flak (#409, design/sound_blasts.md): how loud a heavy shell's burst is (1: an 8.8 cm's as "
      "loud as a 500 lb bomb as far off); a heavy gun's own thud from the ground, and how far off "
      "it fades to nothing (u; height counts sound.height_factor times); and the light guns' fire, "

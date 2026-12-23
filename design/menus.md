@@ -148,7 +148,7 @@ Settled with the owner on 2026-12-19 (#210, `sound.md`).
 | &nbsp;&nbsp;Engines | The same, indented: a share of Effects (owner, 2026-12-19, #407; `sound.md`, Type volumes). Default 100 |
 | &nbsp;&nbsp;Guns | The same: gunfire, hits and near misses (#408) |
 | &nbsp;&nbsp;Explosions | The same: bombs, crashes, collisions and flak (#409) |
-| &nbsp;&nbsp;Wind & Cues | The same: the wind when a plane has no engine (#410); the cues later |
+| &nbsp;&nbsp;Wind & Cues | The same: the wind when a plane has no engine, and the ringing after a wound (#410); the cues later |
 | Music | The same. Default 70 |
 | Sound Mode | Arcade, Simulation (owner, 2026-12-19, #407; `sound.md`, Sound Mode): open air, or heard from the cockpit |
 | Mute | Off, On. While it's on, every volume is dimmed and stays put, its bar in place with no arrows |

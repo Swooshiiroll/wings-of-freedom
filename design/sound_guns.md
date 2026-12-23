@@ -1104,6 +1104,7 @@ The spec:
 | Light flak guns (#409) | 4 |
 | Gliding (#410): the wind and your propeller, once your engine has given back its voice | 1, or 2 as it dies |
 | Other planes' engines dying at that moment, on top of the 8 (#410) | 1 each, 7 at the very most |
+| Your ears ringing after a wound (#410) | none of these: a place of its own outside the cap |
 | **Total** | **about 53, and 1 more for each engine dying** |
 
 - **It's past the 48** (Q11, decided 20) in the very busiest fight. Without near misses and the

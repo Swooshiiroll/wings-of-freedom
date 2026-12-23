@@ -27,6 +27,7 @@
 #include "core/sound_sheet.hpp"
 #include "core/view_xf.hpp"
 #include "game/asset_path.hpp"
+#include "game/sheet_engines.hpp"
 #include "game/sheet_files.hpp"
 #include "game/sheet_flight.hpp"
 
@@ -50,53 +51,6 @@ constexpr std::array<Ship, 4> kShips{{{"merlin", "SPITFIRE I, MERLIN", PlaneId::
                                       {"bmw801", "FW 190A-8, BMW 801", PlaneId::Fw190A8},
                                       {"allison", "P-40E, ALLISON", PlaneId::P40E},
                                       {"twin", "BF 110C, THE RIGHT ENGINE", PlaneId::Bf110C}}};
-
-// Every engine recipe and spec, and the two of gliding, as the game's own library has them.
-struct Engines {
-    std::array<Recipe, kEngineFamilies + 1> kept{};
-    std::array<std::optional<EngineSpec>, kEngineFamilies> specs{};
-    EngineRecipes recipes;
-    std::optional<Recipe> wind;
-    std::optional<Recipe> prop;
-};
-
-std::optional<Recipe> loop_of(const std::string& base, const std::string& name) {
-    const auto text = read_text(asset_file(base, "sound", name + ".txt"));
-    if (!text) {
-        return std::nullopt;
-    }
-    RecipeParse parse = parse_recipe(*text);
-    return parse.ok() && parse.recipe.loop ? std::optional(std::move(parse.recipe)) : std::nullopt;
-}
-
-Engines load(const std::string& base) {
-    Engines e;
-    const EngineSpecSource source = [&base](std::string_view family) {
-        return read_text(asset_file(base, "sound/engines", std::string(family) + ".txt"));
-    };
-    for (std::size_t k = 0; k < e.kept.size(); ++k) {
-        const std::string name = k < static_cast<std::size_t>(kEngineFamilies)
-                                     ? family_recipe(static_cast<EngineFamily>(k))
-                                     : std::string(kDefaultEngineRecipe);
-        if (auto r = loop_of(base, name)) {
-            e.kept[k] = std::move(*r);
-            e.recipes.recipe[k] = &e.kept[k];
-        }
-        if (k < e.specs.size()) {
-            const auto text = source(family_id(static_cast<EngineFamily>(k)));
-            const EngineSpecParse parse =
-                text ? parse_engine_spec(*text, source) : EngineSpecParse{};
-            if (text && parse.ok()) {
-                e.specs[k] = parse.spec;
-                e.recipes.model[k] = true;
-                e.recipes.idle_rpm[k] = parse.spec.idle_rpm;
-            }
-        }
-    }
-    e.wind = loop_of(base, "glide-wind");
-    e.prop = loop_of(base, "glide-prop");
-    return e;
-}
 
 // The engines of some planes heard and mixed as main.cpp has it, tick by tick.
 class Hearing {
@@ -376,7 +330,7 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
     int result = 0;
     const SoundParams p;
     const Kit kit = make_kit(base, p);
-    const Engines engines = load(base);
+    const Engines engines = load_engines(base);
     if (!engines.wind || !engines.prop) {
         numbers += "\nhurt-*  NOT RENDERED: glide-wind or glide-prop is missing or bad\n";
         return 1;

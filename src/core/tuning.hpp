@@ -201,7 +201,10 @@ struct Tuning {
 // engine_knock), how long it takes to die (shot_out_s, burnt_out_s, sputter_s), how much it
 // backfires (backfire), how far over its revs a falling plane's races (howl_over); and gliding: the
 // propeller in the wind and the wind (glide_prop, glide_prop_rpm, glide_wind).
-inline constexpr int kTuningFormat = 70;
+// 71 (#410): your wounds: the shock's low-pass, loss and length (sound.wound_hz, wound_loss_db,
+// wound_first_s, wound_second_s), what stays (wound_dull_hz, wound_dull_2_hz, wound_cockpit) and
+// the ringing (wound_ringing).
+inline constexpr int kTuningFormat = 71;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

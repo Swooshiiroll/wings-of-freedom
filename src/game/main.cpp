@@ -271,6 +271,8 @@
 #include "game/slots_view.hpp"
 #include "game/sound_board.hpp"
 #include "game/ui_draw.hpp"
+#include "game/wound_sheet.hpp"
+#include "game/wound_sounds.hpp"
 #include "net/crypto.hpp"
 #include "net/game_link.hpp"
 #include "net/lan.hpp"
@@ -1381,6 +1383,10 @@ int save_sound_sheet(const char* dir) {
     }
     // The hurt engines' (#410): rough, dying by cause, gliding, going down, and the jet's.
     if (game::save_fault_models(base != nullptr ? base : "", folder, numbers) != 0) {
+        result = 1;
+    }
+    // Your wounds' (#410 step 5): the shock, the ringing and what stays.
+    if (game::save_wound_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
     const std::string numbers_path = folder + "numbers.txt";
@@ -3015,6 +3021,8 @@ int main(int argc, char** argv) {
         // The engines in flight (#407, design/sound.md, Engines in flight): every plane's, heard
         // from the plane the view follows; none with no flight under the screen.
         game::EngineSounds engine_sounds;
+        // Your own wounds (#410): what they do to everything you hear, and the ringing.
+        game::WoundSounds wound_sounds;
         // A plane with no engine left (#410): the wind over it, and its propeller turning in it.
         game::GlideSounds glide_sounds;
         // The guns in flight (#408 build plans B and C, design/sound_guns.md): your plane's shots,
@@ -7249,6 +7257,7 @@ int main(int argc, char** argv) {
                 gun_sounds.stop(sound_out);
                 hit_sounds.stop(sound_out);
                 blast_sounds.stop(sound_out);
+                wound_sounds.stop(sound_out);
                 hold_effects(EffectsHold::None);
                 SDL_SetRenderTarget(renderer, screen.target);
                 if (at_front && opts.show_mp) {
@@ -7774,9 +7783,14 @@ int main(int argc, char** argv) {
             const ClientSync* sync = mp_join && joined ? &join_link.sync() : nullptr;
             const auto world_tick = static_cast<std::uint32_t>(world.tick);
             const std::uint32_t own_tick = sync != nullptr ? sync->sequence() : world_tick;
+            // Your own wounds first (#410): the shock and the dullness on everything below, and the
+            // numbers it's all heard with (your cockpit's own cutoffs lower, in SIMULATION).
+            const SoundParams heard_with =
+                wound_sounds.update(sound_out, drawn, listener, tuning.sound, settings.sound_mode,
+                                    gun_clocks(), settings.wind_cues_volume);
             if (settings.engines_volume > 0) {
                 engine_sounds.update(sound_out, sound_library, drawn, tuning.rules, listener,
-                                     tuning.sound, settings.sound_mode,
+                                     heard_with, settings.sound_mode,
                                      sync != nullptr ? RevsClocks::client(own_tick, world_tick)
                                                      : RevsClocks::world(world_tick),
                                      tuning.revs);
@@ -7785,7 +7799,7 @@ int main(int argc, char** argv) {
             }
             // And gliding or falling with none (#410): the wind at the Wind & Cues volume, your
             // propeller at the Engines'.
-            glide_sounds.update(sound_out, drawn, tuning.rules, listener, tuning.sound,
+            glide_sounds.update(sound_out, drawn, tuning.rules, listener, heard_with,
                                 settings.sound_mode, own_tick, settings.engines_volume,
                                 settings.wind_cues_volume, engine_sounds.others(),
                                 engine_sounds.waiting());
@@ -7797,15 +7811,15 @@ int main(int argc, char** argv) {
             // tick that copies it into `world`.
             const World& fired = sync != nullptr ? sync->world() : world;
             gun_sounds.update(sound_out, GunScene{fired.bodies, drawn, fired.rounds}, tuning.rules,
-                              listener, tuning.sound, settings.sound_mode, gun_clocks(),
+                              listener, heard_with, settings.sound_mode, gun_clocks(),
                               settings.guns_volume, engine_sounds.waiting());
             // And the hits of the frame's ticks (#408), after the guns: on you, yours on others,
             // others' on others by where the view draws them.
-            hit_sounds.update(sound_out, drawn, listener, tuning.sound, settings.sound_mode,
+            hit_sounds.update(sound_out, drawn, listener, heard_with, settings.sound_mode,
                               gun_clocks(), settings.guns_volume, engine_sounds.waiting());
             // And the bombs (#409): the blasts whose sound has reached you, and those falling.
             blast_sounds.update(sound_out, drawn, world, tuning.rules, gun_clocks(), listener,
-                                tuning.sound, settings.sound_mode, settings.explosions_volume,
+                                heard_with, settings.sound_mode, settings.explosions_volume,
                                 engine_sounds.waiting());
             draw_scene(renderer, xf, world, shown, drawn, you, sprites, bomb_sprites, effects,
                        tuning, marker && !opening, scene_alpha);
