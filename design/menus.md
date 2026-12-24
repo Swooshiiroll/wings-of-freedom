@@ -167,7 +167,7 @@ Settled with the owner on 2026-12-19 (#210, `sound.md`).
 | &nbsp;&nbsp;Engines | The same, indented: a share of Effects (owner, 2026-12-19, #407; `sound.md`, Type volumes). Default 100 |
 | &nbsp;&nbsp;Guns | The same: gunfire, hits and near misses (#408) |
 | &nbsp;&nbsp;Explosions | The same: bombs, crashes, collisions and flak (#409) |
-| &nbsp;&nbsp;Wind & Cues | The same. Greyed out until wind and the cues land (#410) |
+| &nbsp;&nbsp;Wind & Cues | The same: the wind when a plane has no engine, and the ringing after a wound (#410); the cues later |
 | Music | The same. Default 70 |
 | Sound Mode | Arcade, Simulation (owner, 2026-12-19, #407; `sound.md`, Sound Mode): open air, or heard from the cockpit |
 | Mute | Off, On. While it's on, every volume is dimmed and stays put, its bar in place with no arrows |
@@ -181,8 +181,6 @@ Settled with the owner on 2026-12-19 (#210, `sound.md`).
   value between steps goes to the nearest), `mute = on|off`, `quiet_in_background = on|off` and
   `sound_mode = arcade|simulation`, and the type volumes as `engines_volume`, `guns_volume`,
   `explosions_volume` and `wind_cues_volume`. A file from before them reads the defaults.
-- **A greyed type volume** (no sounds yet) is dimmed with no arrows; the cursor still lands on it,
-  its hint says when it comes, and Left/Right do nothing.
 - **Without the Sound Board row,** Back moves up into its place.
 
 ### Controls

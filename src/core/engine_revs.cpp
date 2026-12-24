@@ -37,6 +37,9 @@ float revs_aim(const RevsInput& in, bool running, const RevsParams& p) noexcept 
     if (!running) {
         return 0.0f;
     }
+    if (in.race > 0.0f) {
+        return in.race;
+    }
     const float idle = std::clamp(in.idle_share >= 0.0f ? in.idle_share : p.idle_share, 0.0f, 1.0f);
     const float throttle = std::clamp(in.throttle, 0.0f, 1.0f);
     return idle + (1.0f - idle) * throttle;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 
+#include "core/engine_fault.hpp"
 #include "core/hash.hpp"
 
 namespace wof {
@@ -561,6 +562,64 @@ std::int32_t ContinuousVoice::sample(VoiceState& s, std::int64_t pitch, std::int
     return static_cast<std::int32_t>((shaped * v.gain) >> 16);
 }
 
+std::int64_t ContinuousVoice::cut(std::int64_t sum) noexcept {
+    if (highcut_ <= 0) {
+        return sum;
+    }
+    // The high-cut: two low-passes in a row, 24 dB an octave (skipped with no `highcut` line, so
+    // every other sound plays exactly as before).
+    const std::int64_t scaled = (std::int64_t{highcut_} * highcut_scale_.next()) >> 16;
+    const auto c =
+        static_cast<std::int32_t>(std::clamp<std::int64_t>(scaled, kMinCutoffMhz, kMaxCutoffMhz));
+    if (c != cut_[0].cutoff()) {
+        cut_[0].set_cutoff(c);
+        cut_[1].set_cutoff(c);
+    }
+    return cut_[1].low(cut_[0].low(static_cast<std::int32_t>(sum)));
+}
+
+void ContinuousVoice::render_hurt(std::int16_t* out, int count,
+                                  std::array<EngineFault, kMaxEngines>& faults,
+                                  const std::array<std::int64_t, kMaxEngines>& turns,
+                                  std::uint32_t dead, int& at) noexcept {
+    const auto engines = static_cast<std::size_t>(tune_.engines);
+    for (int i = 0; i < count; ++i) {
+        if (at == 0) {
+            for (std::size_t e = 0; e < engines; ++e) {
+                faults[e].control();
+            }
+        }
+        at = (at + 1) % kFaultBlock;
+        const std::int64_t ratio = pitch_.next();
+        const std::int64_t rpm = rpm_.next();
+        const std::int64_t gain = gain_.next();
+        std::array<std::int64_t, kMaxEngines> level{};
+        std::array<std::int64_t, kMaxEngines> speed{};
+        std::int64_t extra = 0;
+        for (std::size_t e = 0; e < engines; ++e) {
+            EngineFault& f = faults[e];
+            level[e] = f.level(((dead >> e) & 1u) != 0);
+            // (its slowest: a stopped one is silent by then)
+            speed[e] = std::max<std::int64_t>(kUnity / 32, (rpm * f.turns()) >> 16);
+            if (f.on()) {
+                extra += f.next((turns[e] * f.turns()) >> 16);
+            }
+        }
+        std::int64_t sum = 0;
+        for (int k = 0; k < count_; ++k) {
+            VoiceState& s = voices_[static_cast<std::size_t>(k)];
+            const auto e = static_cast<std::size_t>(s.engine);
+            sum += (sample(s, ratio, speed[e]) * level[e]) >> 16;
+        }
+        if (tune_.engines > 1) {
+            sum = (sum * kTwinGain) >> 16;
+        }
+        // (the recipes play about 3 dB over the model, so what goes on them does too)
+        out[i] = saturate16((under_ceiling(cut(sum) + extra * 5 / 4) * gain) >> 16);
+        ++now_;
+    }
+}
+
 void ContinuousVoice::render(std::int16_t* out, int count) noexcept {
     for (int i = 0; i < count; ++i) {
         const std::int64_t ratio = pitch_.next();
@@ -573,18 +632,7 @@ void ContinuousVoice::render(std::int16_t* out, int count) noexcept {
         if (tune_.engines > 1) {
             sum = (sum * kTwinGain) >> 16; // two engines about as loud as one
         }
-        if (highcut_ > 0) {
-            // The high-cut: two low-passes in a row, 24 dB an octave (skipped with no `highcut`
-            // line, so every other sound plays exactly as before).
-            const std::int64_t scaled = (std::int64_t{highcut_} * highcut_scale_.next()) >> 16;
-            const auto c = static_cast<std::int32_t>(
-                std::clamp<std::int64_t>(scaled, kMinCutoffMhz, kMaxCutoffMhz));
-            if (c != cut_[0].cutoff()) {
-                cut_[0].set_cutoff(c);
-                cut_[1].set_cutoff(c);
-            }
-            sum = cut_[1].low(cut_[0].low(static_cast<std::int32_t>(sum)));
-        }
+        sum = cut(sum);
         out[i] = saturate16((sum * gain) >> 16);
         ++now_;
     }

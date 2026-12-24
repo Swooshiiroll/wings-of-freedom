@@ -259,10 +259,10 @@ void show(Menu& m, MenuPage page, int row) noexcept {
 }
 
 // Changes the value on an Audio row (AudioRow), if it has one (#210). A volume steps along its bar
-// and stops at either end; while muted, or greyed until its sounds land, it stays put.
+// and stops at either end; while muted it stays put.
 [[nodiscard]] bool change_audio(int item, int dir, Settings& s) noexcept {
     if (audio_volume(item)) {
-        if (s.mute || audio_coming(item)) {
+        if (s.mute) {
             return false;
         }
         int& v = item == kAudioMaster       ? s.master_volume
@@ -699,12 +699,6 @@ int audio_line(const Menu& m, int item) noexcept {
 bool audio_volume(int item) noexcept {
     return item == kAudioMaster || item == kAudioEffects || item == kAudioMusic ||
            (item >= kAudioEngines && item <= kAudioWindCues);
-}
-
-bool audio_coming(int item) noexcept {
-    // Wind & Cues comes with #410 and drops its row from here then, as Guns did with #408 and
-    // Explosions with #409.
-    return item == kAudioWindCues;
 }
 
 bool volume_held(const Settings& s, int item) noexcept {

@@ -15,12 +15,19 @@
 #include "core/engine_sound.hpp"
 #include "core/gun_listen.hpp"
 #include "core/hit_model.hpp"
+#include "core/hurt_flight.hpp"
 #include "core/menu.hpp"
 #include "core/mixer.hpp"
 #include "core/settings.hpp"
 #include "core/sound_space.hpp"
+#include "core/wound_flight.hpp"
 #include "game/audio.hpp"
 #include "game/blast_sounds.hpp"
+#include "game/engine_sounds.hpp"
+#include "game/glide_sounds.hpp"
+#include "game/gun_sounds.hpp"
+#include "game/hit_sounds.hpp"
+#include "game/wound_sounds.hpp"
 
 namespace wof {
 struct Rules;
@@ -51,6 +58,15 @@ namespace wof::game {
 // about a second to settle), at the speed that plane flies level at that throttle with that
 // engine step (core/engine_listen.hpp level_speed_u_s: the game's rule, so no dive's overrun), and
 // through its spec's high-cut times sound.engine_highcut (decided 50).
+// G (the pad's LT) plays what goes wrong with it (#410,
+// design/sound_blasts.md, Engines), a press at a time: as the plane picked (or the first that has
+// it), yours rough at three stages, dying each way and gliding after, going down with it good and
+// dead, and another plane's going down past you; all of it the game's own (game/engine_sounds and
+// game/glide_sounds, on a little flight of the board's, core/hurt_flight), whole for a second and
+// a half first, in the Sound Mode shown.
+// On the row wound-ringing G plays your wounds instead (#410 step 5), a press at a time: the first,
+// the second, what stays after one and after two, wounded under fire, and the last; on a little
+// flight of its own (core/wound_flight), all of it the game's own again, in the Sound Mode C picks.
 // Its GUNS rows (#408, design/sound_guns.md, Build plan: B as built) list every gun type,
 // after the tunes: holding G (the pad's LT) fires it, alone at its sheet rate in its close mix at
 // full loudness, or (Q and E) as each plane and GUNS step whose trigger fires it, and each plane's
@@ -141,6 +157,19 @@ class SoundBoard {
     void stop(Audio* audio);
     // The board's clock in the world's ticks (kTicksPerSecond), for the revs.
     [[nodiscard]] std::uint32_t ticks() const noexcept;
+
+    // An engine's troubles (#410): the next one (`trouble_`), on a flight of its own; each frame,
+    // its ticks by the board's clock, heard as the game hears them.
+    void start_trouble(Audio* audio, const SoundLibrary& library, const Rules& rules);
+    void fly_trouble(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p);
+    void stop_trouble(Audio* audio);
+
+    // Your wounds (#410 step 5): whether their row is picked, the next scene on a flight of its
+    // own, and each frame its ticks by the board's clock, heard as the game hears them.
+    [[nodiscard]] bool picked_wounds(const SoundLibrary& library) const noexcept;
+    void start_wound(Audio* audio, const Rules& rules);
+    void fly_wound(float dt, Audio* audio, const SoundLibrary& library, const SoundParams& p);
+    void stop_wound(Audio* audio);
 
     // The GUNS rows (#408): the gun type picked, if a GUNS row is.
     [[nodiscard]] std::optional<GunType> picked_gun(const SoundLibrary& library) const noexcept;
@@ -280,6 +309,23 @@ class SoundBoard {
     int next_bomb_ = 0; // ticks until the stick's next
     int dropped_ = 0;
     bool past_ = false; // one falling past you, or a crash you fly past
+    // An engine's troubles: the one last played (-1: none yet), its flight while it's heard, and
+    // its sounds.
+    int trouble_ = -1;
+    std::optional<HurtFlight> hurt_;
+    double hurt_s_ = 0.0;
+    EngineSounds hurt_engines_{false};
+    GlideSounds hurt_glides_{false};
+    // Your wounds': the scene last played (-1: none yet), its flight while it's heard, and its
+    // sounds.
+    int wound_scene_ = -1;
+    std::optional<WoundFlight> wound_;
+    double wound_s_ = 0.0;
+    EngineSounds wound_engines_{false};
+    GunSounds wound_guns_{false};
+    HitSounds wound_hits_{false};
+    BlastSounds wound_blasts_{false};
+    WoundSounds wounds_{true};
     // The CRASHES rows': how far off (kCrashFeet), whether G was down, and the picked one's samples
     // for its waveform, kept while it's shown.
     int crash_far_ = 1;

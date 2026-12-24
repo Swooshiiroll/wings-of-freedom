@@ -23,7 +23,9 @@ constexpr std::size_t kSide = 2 * kMixChunk;
 constexpr std::size_t kFreeAcc = kSide; // past a kind's effects that pause, those that don't
 constexpr std::size_t kKindAcc = 2 * kSide;
 constexpr std::size_t kMusicAcc = kSoundKinds * kKindAcc;
-constexpr std::size_t kAccSize = kMusicAcc + kSide;
+constexpr std::size_t kEarsAcc = kMusicAcc + kSide; // the ears' voices: pausing, then not
+constexpr int kEarsSlots = 2; // the last slots: the one that doesn't pause, then the one that does
+constexpr std::size_t kAccSize = kEarsAcc + 2 * kSide;
 
 // Where an effect of kind `k` adds itself: its kind's pair, the first (pausing) or the second.
 constexpr std::size_t effects_acc(SoundKind k, bool pausing) noexcept {
@@ -104,7 +106,7 @@ std::int32_t Mixer::Sweep::next() noexcept {
 
 Mixer::Mixer(int voice_cap, int music_voices)
     : slots_(static_cast<std::size_t>(std::clamp(voice_cap, 1, kMaxVoiceCap) +
-                                      std::clamp(music_voices, 1, kMaxVoiceCap))),
+                                      std::clamp(music_voices, 1, kMaxVoiceCap) + kEarsSlots)),
       effects_cap_(std::clamp(voice_cap, 1, kMaxVoiceCap)),
       synth_buf_(static_cast<std::size_t>(kMixChunk)),
       runs_(static_cast<std::size_t>(kEngineModelVoices)),
@@ -122,7 +124,8 @@ Mixer::Mixer(int voice_cap, int music_voices)
 }
 
 int Mixer::capacity(Bus bus) const noexcept {
-    return bus == Bus::Effects ? effects_cap_ : static_cast<int>(slots_.size()) - effects_cap_;
+    return bus == Bus::Effects ? effects_cap_
+                               : static_cast<int>(slots_.size()) - effects_cap_ - kEarsSlots;
 }
 
 int Mixer::active() const noexcept {
@@ -134,7 +137,7 @@ int Mixer::free_voices(Bus bus) const noexcept {
     const auto from =
         slots_.begin() + static_cast<std::ptrdiff_t>(bus == Bus::Effects ? 0 : effects_cap_);
     const auto to = bus == Bus::Effects ? slots_.begin() + static_cast<std::ptrdiff_t>(effects_cap_)
-                                        : slots_.end();
+                                        : slots_.end() - kEarsSlots;
     return static_cast<int>(std::count_if(from, to, [](const Slot& s) { return !s.active; }));
 }
 
@@ -192,6 +195,7 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
     } else if (s.crash >= 0) {
         crashes_[static_cast<std::size_t>(s.crash)].voice.heard(pitch);
     } else if (s.continuous) {
+        apply_faults(s, p, glide);
         if (glide) {
             s.synth.set_pitch(pitch);
             s.synth.set_rpm(to_q16(p.rpm, 0.125f, 8.0f));
@@ -229,6 +233,29 @@ void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
     }
 }
 
+void Mixer::apply_faults(Slot& s, const VoiceParams& p, bool glide) noexcept {
+    const bool any = p.model[0].faults.any() || p.model[1].faults.any();
+    if (!s.hurt && !any && p.model[0].firing && p.model[1].firing) {
+        return; // whole, as nearly every one is
+    }
+    if (!s.hurt) {
+        s.hurt = true;
+        for (std::size_t e = 0; e < s.faults.size(); ++e) {
+            s.faults[e].start(s.seed * 2 + static_cast<std::uint32_t>(e));
+            if (!glide && !p.model[e].firing && !p.model[e].faults.any()) {
+                s.faults[e].hush();
+            }
+        }
+    }
+    s.dead = 0;
+    for (std::size_t e = 0; e < s.faults.size(); ++e) {
+        const EngineInputs& in = p.model[e];
+        s.faults[e].set(in.faults, in.firing);
+        s.turns[e] = std::int64_t{std::max(0, in.rpm)} * kUnity / 5'760'000;
+        s.dead |= !in.firing && !in.faults.any() ? 1u << e : 0u;
+    }
+}
+
 std::int64_t Mixer::heard_gain(std::int64_t gain, SoundKind kind) const noexcept {
     if (kind == SoundKind::None || static_cast<int>(kind) >= kSoundKinds) {
         return gain;
@@ -257,10 +284,13 @@ bool Mixer::keeps(const PlayOptions& how) const noexcept {
 }
 
 Mixer::Slot* Mixer::pick_slot(const VoiceParams& params, const PlayOptions& how) noexcept {
+    if (how.ears && how.bus == Bus::Effects) {
+        return &slots_[slots_.size() - (how.pauses ? 1 : 2)]; // its own place, whatever's there
+    }
     // Each bus picks from its own voices: the effects' first, then the music's.
     const auto from = static_cast<std::size_t>(how.bus == Bus::Effects ? 0 : effects_cap_);
-    const auto to =
-        how.bus == Bus::Effects ? static_cast<std::size_t>(effects_cap_) : slots_.size();
+    const auto to = how.bus == Bus::Effects ? static_cast<std::size_t>(effects_cap_)
+                                            : slots_.size() - kEarsSlots;
     const SoundKind kind = how.bus == Bus::Effects ? how.kind : SoundKind::None;
     const std::int64_t mine = heard_loud(to_q16(params.gain, 0.0f, 2.0f), kind, how.level, 0, 0, 0);
     for (std::size_t i = from; i < to; ++i) {
@@ -315,6 +345,7 @@ VoiceId Mixer::start_slot(bool continuous, const VoiceParams& params,
     pick->keep = keep;
     pick->continuous = continuous;
     pick->bus = how.bus;
+    pick->ears = how.ears && how.bus == Bus::Effects;
     pick->pauses = how.pauses;
     pick->loud = how.level;
     pick->loud_full = static_cast<std::uint32_t>(std::max(0, how.full));
@@ -330,6 +361,7 @@ VoiceId Mixer::start_slot(bool continuous, const VoiceParams& params,
         ++next_serial_; // 0 is no voice
     }
     pick->serial = next_serial_;
+    pick->seed = how.seed;
     apply(*pick, params, false);
     return {static_cast<std::uint32_t>(pick - slots_.data()), pick->serial};
 }
@@ -524,6 +556,16 @@ bool Mixer::kept(VoiceId id) const noexcept {
     return s != nullptr && s->keep;
 }
 
+std::int64_t Mixer::engines_cut() const noexcept {
+    std::int64_t all = 0;
+    for (const EngineRun& r : runs_) {
+        for (const EngineModel& m : r.model) {
+            all += m.cut();
+        }
+    }
+    return all;
+}
+
 void Mixer::end(Slot& s) noexcept {
     if (s.run >= 0) {
         runs_[static_cast<std::size_t>(s.run)].used = false;
@@ -679,6 +721,73 @@ VoiceId Mixer::play_crash(const CrashTables* tables, const CrashPlan& plan,
     return id;
 }
 
+void Mixer::set_hearing(const Muffle& m, bool board) noexcept {
+    const std::int32_t mhz =
+        m.hz >= kOpenHz
+            ? kMaxCutoffMhz
+            : std::min(kMaxCutoffMhz,
+                       static_cast<std::int32_t>(std::lround(std::max(10.0f, m.hz) * 1000.0f)));
+    ears_[board ? 1 : 0].to(mhz, to_q16(m.gain, 0.0f, 1.0f));
+}
+
+void Mixer::Ears::to(std::int32_t mhz, std::int32_t gain) noexcept {
+    const bool open = mhz >= kMaxCutoffMhz;
+    if (!on) {
+        if (open && gain == kUnity) {
+            return;
+        }
+        // From open hearing down, the filtered sound fading in over the plain, as a voice's muffle:
+        // its filters' start is never heard.
+        on = true;
+        settle = true;
+        cut.jump(kMaxCutoffMhz);
+        plain.jump(kUnity);
+        loss.jump(kUnity);
+    }
+    if (mhz != cut.target) {
+        cut.to(mhz);
+    }
+    if (gain != loss.target) {
+        loss.to(gain);
+    }
+    if (!open) {
+        if (plain.target != 0) {
+            plain.to(0);
+        }
+    } else if (plain.target == 0 && !plain.still()) {
+        plain.jump(plain.value()); // open again before it was fully on: held till it is
+    }
+}
+
+void Mixer::Ears::next(std::int64_t& l, std::int64_t& r) noexcept {
+    const auto fit = [](std::int64_t v) {
+        return static_cast<std::int32_t>(std::clamp<std::int64_t>(v, -(1 << 24), 1 << 24));
+    };
+    const std::int32_t at = cut.next();
+    if (settle) {
+        left.settle(fit(l));
+        right.settle(fit(r));
+        settle = false;
+    }
+    if (at != left.cutoff()) {
+        left.set_cutoff(at);
+        right.set_cutoff(at);
+    }
+    const std::int64_t dull_l = left.low(fit(l));
+    const std::int64_t dull_r = right.low(fit(r));
+    const bool open = at >= kMaxCutoffMhz && cut.still();
+    if (open && plain.target != kUnity) {
+        plain.to(kUnity);
+    }
+    const std::int64_t clear = plain.next();
+    const std::int64_t gain = loss.next();
+    l = ((dull_l + (((l - dull_l) * clear) >> 16)) * gain) >> 16;
+    r = ((dull_r + (((r - dull_r) * clear) >> 16)) * gain) >> 16;
+    if (open && plain.still() && clear == kUnity && loss.still() && gain == kUnity) {
+        on = false; // open hearing again: not run at all
+    }
+}
+
 void Mixer::hold_effects(EffectsHold hold, int fade) noexcept {
     if (hold == hold_) {
         return;
@@ -709,7 +818,11 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
     } else if (gun != nullptr) {
         gun->render(gun_buf_.data(), frames);
     } else if (s.continuous) {
-        s.synth.render(synth_buf_.data(), frames);
+        if (s.hurt) {
+            s.synth.render_hurt(synth_buf_.data(), frames, s.faults, s.turns, s.dead, s.fault_at);
+        } else {
+            s.synth.render(synth_buf_.data(), frames);
+        }
     }
     for (int i = 0; i < frames; ++i) {
         std::int32_t x = 0;
@@ -796,6 +909,9 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
         if (gun != nullptr ? gun->done() : hit->voice.done()) {
             end(s);
         }
+    } else if (s.hurt && s.dead == 0 && s.faults[0].whole() && s.faults[1].whole() &&
+               !s.synth.finished()) {
+        s.hurt = false; // whole again: it plays as it did
     } else if (s.continuous ? s.synth.finished()
                             : s.stopping && s.left.still() && s.right.still()) {
         end(s);
@@ -890,9 +1006,17 @@ void Mixer::mix_wide(int n) noexcept {
             }
             continue;
         }
-        const std::size_t at = s.bus == Bus::Music ? kMusicAcc : effects_acc(s.kind, pausing);
+        const std::size_t at = s.ears                ? kEarsAcc + (pausing ? 0 : kSide)
+                               : s.bus == Bus::Music ? kMusicAcc
+                                                     : effects_acc(s.kind, pausing);
         mix_voice(s, acc_.data() + at, n);
     }
+    // The ears' voices, each at its own type's volume.
+    const auto kind_of = [](const Slot& s) {
+        return static_cast<std::size_t>(s.active ? s.kind : SoundKind::None);
+    };
+    const std::size_t in_world = kind_of(slots_.back());
+    const std::size_t in_other = kind_of(slots_[slots_.size() - 2]);
     for (int i = 0; i < n; ++i) {
         const std::int64_t master = volume_[index_of(Volume::Master)].next();
         const std::int64_t ve = volume_[index_of(Volume::Effects)].next();
@@ -910,8 +1034,10 @@ void Mixer::mix_wide(int n) noexcept {
             ++fade_;
         }
         const std::int64_t all = (master * (std::int64_t{fade_} * kUnity / kFadeFrames)) >> 16;
-        for (int side = 0; side < 2; ++side) {
-            const auto k = static_cast<std::size_t>(2 * i + side);
+        std::array<std::int64_t, 2> world{}; // each side: the effects that pause, and the others
+        std::array<std::int64_t, 2> other{};
+        for (std::size_t side = 0; side < 2; ++side) {
+            const std::size_t k = 2 * static_cast<std::size_t>(i) + side;
             // Each type at its volume, the held (pausing) and free sums apart; the pause's
             // share then once, on the held sum (#408, The pause fade): so at full share and
             // every type at 100 it's the plain sum, exactly, however many types sound.
@@ -922,7 +1048,22 @@ void Mixer::mix_wide(int n) noexcept {
                 held += acc[at] * type[kind];
                 unheld += acc[at + kFreeAcc] * type[kind];
             }
-            const std::int64_t fx = (((held >> 16) * share) >> 16) + (unheld >> 16);
+            world[side] = held >> 16;
+            other[side] = unheld >> 16;
+        }
+        // Your hearing, on the world's sum, and the board's on its own; then what's in your ears
+        // past them.
+        if (ears_[0].on) {
+            ears_[0].next(world[0], world[1]);
+        }
+        if (ears_[1].on) {
+            ears_[1].next(other[0], other[1]);
+        }
+        for (std::size_t side = 0; side < 2; ++side) {
+            const std::size_t k = 2 * static_cast<std::size_t>(i) + side;
+            world[side] += (acc[kEarsAcc + k] * type[in_world]) >> 16;
+            other[side] += (acc[kEarsAcc + kSide + k] * type[in_other]) >> 16;
+            const std::int64_t fx = ((world[side] * share) >> 16) + other[side];
             const std::int64_t mixed = (fx * ve + music[k] * vm) >> 16;
             wide_[k] = static_cast<std::int32_t>((mixed * all) >> 16);
         }
@@ -931,12 +1072,12 @@ void Mixer::mix_wide(int n) noexcept {
 
 void thin_commands(std::vector<MixerCommand>& waiting) {
     using Kind = MixerCommand::Kind;
-    static_assert(static_cast<int>(Kind::Pause) - static_cast<int>(Kind::Volumes) == 4,
-                  "the five settings kinds come together, Volumes first");
+    static_assert(static_cast<int>(Kind::BoardHearing) - static_cast<int>(Kind::Volumes) == 6,
+                  "the seven settings kinds come together, Volumes first");
     // From the back, so each command knows what comes after it.
     std::vector<bool> handle_later(std::size_t{1} << 16u, false); // a later Set or Stop
-    // A later Volumes, TypeVolumes, Mute, Background, Pause
-    std::array<bool, 5> kind_later{};
+    // A later Volumes, TypeVolumes, Mute, Background, Pause, Hearing, BoardHearing
+    std::array<bool, 7> kind_later{};
     std::vector<bool> drop(waiting.size(), false);
     for (std::size_t i = waiting.size(); i-- > 0;) {
         const MixerCommand& c = waiting[i];
@@ -956,7 +1097,9 @@ void thin_commands(std::vector<MixerCommand>& waiting) {
         case Kind::TypeVolumes:
         case Kind::Mute:
         case Kind::Background:
-        case Kind::Pause: {
+        case Kind::Pause:
+        case Kind::Hearing:
+        case Kind::BoardHearing: {
             const auto k =
                 static_cast<std::size_t>(c.kind) - static_cast<std::size_t>(Kind::Volumes);
             drop[i] = kind_later[k];

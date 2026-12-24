@@ -145,6 +145,34 @@ them under its version (see CLAUDE.md, "Releasing").
   `flak_guns`, `flak_voices`).
   **Fixed on the way:** in a joined game your own crash could leave no crash site (and so no sound),
   when a height correction was still being eased in as you hit (`ClientSync::drawn_own`).
+- **Sound S2.4, first part, step 4: hurt and dying engines** (#410, design/sound_blasts.md). Every
+  engine runs rougher as it's damaged, by its own health, each of a twin's by itself: misfires from
+  a third of its health gone, a metal knock from two thirds, coughs near the end
+  (`core/engine_fault`). On the engine model each firing is played or missed by itself; the recipe
+  engines and the jet get dropouts and a wavering pitch. It dies by its cause: shot out (a bang,
+  grinding, a dead stop), burnt out (it seizes), out of fuel or its tank ruptured (it sputters,
+  backfires and fades). Most of a nearly dead engine's coughs backfire too. The cause is worked out
+  from what the game already sends (`core/engine_listen`), so a joined game hears the same.
+  **Gliding** has the wind, and the propeller's whoosh while it still turns (`core/glide_listen`,
+  `game/glide_sounds`, `glide-wind` and `glide-prop`). A plane falling with a good engine races up
+  to 25% over its rated revs. **Options > Audio:** the Wind & Cues volume is live, the last of the
+  four. The sound board plays an engine's troubles with G, and `--sound-sheet` renders them
+  (`hurt-*`). A whole engine sounds sample for sample as before, and nothing in the simulation, the
+  saves or the messages changes. Tuning format 70 (`sound.engine_miss`, `engine_knock`,
+  `shot_out_s`, `burnt_out_s`, `sputter_s`, `backfire`, `howl_over`, `glide_prop`, `glide_prop_rpm`,
+  `glide_wind`).
+- **Sound S2.4, first part, step 5: wounds** (#410, design/sound_blasts.md). A wound of yours takes
+  everything you hear down to a dull murmur at once (500 Hz, 8 dB), clearing over 4 s, or 5 s from
+  the second on, with a faint ringing in its own place outside the voices' limit
+  (`wound-ringing`, under Wind & Cues). Until you're patched up your hearing stays duller: in
+  ARCADE above 7,000 Hz after one wound and 2,500 Hz after two, in SIMULATION by the cockpit's own
+  cutoffs, half an octave down a wound. The fatal one is heard clear, from outside. The mixer does it
+  in one place, on the sum of all that pauses with the game (`core/wound_listen`,
+  `game/wound_sounds`), so a sound that starts meanwhile is dull from its first sample. Only yours
+  in co-op, from what the host already sends. The sound board has a `wound-ringing` row whose scenes
+  G plays, and `--sound-sheet` renders them (`wound-*`). Unhurt, every sound is sample for sample as
+  before. Tuning format 71 (`sound.wound_hz`, `wound_loss_db`, `wound_first_s`, `wound_second_s`,
+  `wound_dull_hz`, `wound_dull_2_hz`, `wound_cockpit`, `wound_ringing`).
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

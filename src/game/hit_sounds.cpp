@@ -9,8 +9,9 @@ void HitSounds::run(Audio& audio) {
         Voice& v = voices_[static_cast<std::size_t>(a.stream)];
         switch (a.kind) {
         case HitStreamAction::Kind::Start: {
-            PlayOptions how;   // a world's sound: it pauses with the game
-            how.keep = a.keep; // the hits on you are never dropped for another voice
+            PlayOptions how;
+            how.pauses = pauses_; // a world's sound: it pauses with the game
+            how.keep = a.keep;    // the hits on you are never dropped for another voice
             audio.stop(v);
             v = audio.start_hits(a.under, a.wide, a.gun, a.params, how);
             if (!v.valid()) {

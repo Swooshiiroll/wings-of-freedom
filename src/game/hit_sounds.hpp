@@ -24,7 +24,8 @@ namespace wof::game {
 // all.
 class HitSounds {
   public:
-    HitSounds() { actions_.reserve(4 * kHitStreams); }
+    // `pauses`: as GunSounds'.
+    explicit HitSounds(bool pauses = true) : pauses_(pauses) { actions_.reserve(4 * kHitStreams); }
 
     // Once a tick, after the world has stepped and before its events are the next tick's:
     // `you` your plane, `eye` the one the view follows, `clocks` as GunSounds::update's.
@@ -41,6 +42,7 @@ class HitSounds {
   private:
     void run(Audio& audio);
 
+    bool pauses_ = true;
     HitListen listen_;
     std::vector<HitStreamAction> actions_;
     std::array<Voice, kHitStreams> voices_{}; // by HitStreamAction::stream

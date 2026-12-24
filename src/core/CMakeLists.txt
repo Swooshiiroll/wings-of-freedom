@@ -30,6 +30,11 @@ add_library(wof_core STATIC
   canvas.cpp
   dashboard.cpp
   dashboard_art.cpp
+  engine_fault.cpp
+  glide_listen.cpp
+  hurt_flight.cpp
+  wound_flight.cpp
+  wound_listen.cpp
   engine_listen.cpp
   engine_model.cpp
   engine_revs.cpp

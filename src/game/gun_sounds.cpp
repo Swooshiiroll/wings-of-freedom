@@ -14,8 +14,9 @@ void GunSounds::run(Audio& audio) {
             for (int s = 0; s < a.fit.count; ++s) {
                 types[static_cast<std::size_t>(s)] = a.fit.slot[static_cast<std::size_t>(s)].type;
             }
-            PlayOptions how;   // a world's sound: it pauses with the game
-            how.keep = a.keep; // your guns are never dropped for another voice
+            PlayOptions how;
+            how.pauses = pauses_; // a world's sound: it pauses with the game
+            how.keep = a.keep;    // your guns are never dropped for another voice
             audio.stop(v);
             v = audio.start_guns(a.slots, types, a.fit.count, a.seeds, a.gun, a.params, how);
             if (!v.valid()) {

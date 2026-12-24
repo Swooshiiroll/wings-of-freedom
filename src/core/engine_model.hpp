@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/engine_fault.hpp"
 #include "core/engine_spec.hpp"
 #include "core/synth.hpp"
 
@@ -70,15 +71,24 @@ struct EngineInputs {
     // rpm it turns at (a closed throttle's idle too), as long as it lasts.
     std::int32_t overrun = 0;
     std::int32_t airspeed = 0; // m/s: the prop tips' forward speed (helical tip Mach)
-    // Whether its cylinders fire: an engine that has stopped (out of fuel, shot out, switched off)
-    // still turns while its revs spin down, its prop and fan heard, but nothing fires and nothing
-    // pops (the review of build plan B, note 7).
+    // Whether its cylinders fire: one switched off as its plane lands or crashes still turns while
+    // its revs spin down, its prop and fan heard, but nothing fires and nothing pops (the review of
+    // build plan B, note 7). One that stops in the air dies as `faults` say instead.
     bool firing = true;
     // The spec's `highcut` times this (Q16, kMinHighcutScale..kMaxHighcutScale): the tuning's
     // sound.engine_highcut (decided 50), as a recipe's high-cut (core/synth.hpp,
     // EngineTune::highcut), gliding there over kGlideSamples. A spec with no `highcut` line cuts
     // nothing, as a recipe without one.
     std::int32_t highcut = kUnity;
+    // What's wrong with it (#410, core/engine_fault.hpp): firings missed, a knock, the last of its
+    // fuel, and how it dies. Dying, its `rpm` and `load` are what it had as it stopped (not
+    // `firing` any more), and the fault takes them down from there. With none it plays exactly as
+    // without.
+    EngineFaults faults{};
+    // Its loudness (Q16): an engine that races as its plane falls gets far louder by itself, over
+    // full scale, so it's held down here, before its samples are cut to 16 bits, and never by its
+    // voice's gain after (that only turns down a crackle). It glides over a block.
+    std::int32_t level = kUnity;
 
     friend constexpr bool operator==(const EngineInputs&, const EngineInputs&) = default;
 };
@@ -219,13 +229,21 @@ class EngineModel {
     // Firings and pops dropped since the start for want of room (kMaxActivePulses): none, for any
     // spec the parser takes up to 4,000 rpm.
     [[nodiscard]] std::int64_t dropped() const noexcept { return dropped_; }
+    // Samples over 16 bits, so cut flat, since the start: a crackle if there are many.
+    [[nodiscard]] std::int64_t cut() const noexcept { return over_; }
+    // Whether a fault has any part in what it plays (#410): not once it's whole again.
+    [[nodiscard]] bool hurt() const noexcept { return hurt_; }
     // The load as it glides to its input's (Q16).
     [[nodiscard]] std::int64_t load() const noexcept { return load_; }
     // Stopped and done: its crank still (rpm 0), no pulse or pop sounding, so nothing it plays
     // moves any more (its filters may hold their last bit, -2 of 32,767 at most): a voice playing
-    // it can go. Not a wait for exact silence, which a two-pole filter may never reach.
+    // it can go. Not a wait for exact silence, which a two-pole filter may never reach. One that
+    // died and is meant to run again (patched up, or another plane's in its place) isn't: the mixer
+    // renders no silent engine, so it would never wake.
     [[nodiscard]] bool silent() const noexcept {
-        return rpm_ == 0 && inc_ == 0 && target_.rpm <= 0 && active_ == 0 && pop_count_ == 0;
+        const bool dead = fault_.over() && !target_.firing;
+        return rpm_ == 0 && inc_ == 0 && (target_.rpm <= 0 || dead) && active_ == 0 &&
+               pop_count_ == 0 && (!fault_.on() || dead);
     }
 
   private:
@@ -244,6 +262,10 @@ class EngineModel {
     void begin(std::uint32_t seed, const EngineInputs& in) noexcept;
     // The high-cut's cutoff (milli-Hz) at a scale (Q16): the spec's times it.
     [[nodiscard]] std::int32_t highcut_at(std::int64_t scale) const noexcept;
+    // Whether its cylinders fire: as the input says, but dying, as long as the fault lets them.
+    [[nodiscard]] bool firing() const noexcept {
+        return hurt_ && fault_.ending() ? fault_.fires() : target_.firing;
+    }
     void control() noexcept;
     void build_pulse() noexcept;
     void build_prop() noexcept;
@@ -256,6 +278,8 @@ class EngineModel {
 
     EngineBuild b_;
     EngineInputs target_;
+    EngineFault fault_;
+    bool hurt_ = false; // it has a fault, or the last of one still sounds
     std::uint32_t rng_ = 1;
     std::uint32_t noise_rng_ = 1;
     std::int64_t now_ = 0;
@@ -271,8 +295,15 @@ class EngineModel {
     std::int32_t wander_now_ = 0;
     std::int64_t inc_ = 0;      // phase a sample (2^32 a cycle)
     std::int64_t inc_step_ = 0; // its glide over the block
-    std::int64_t inc_to_ = 0;   // where the block ends: the next starts exactly there
-    std::int64_t to_next_ = 0;  // phase to the next event
+    // The level: where this block takes it (Q16), where it is (Q32) and its step a sample; and
+    // whether there's any to take off.
+    std::int32_t level_to_ = kUnity;
+    std::int64_t level_at_ = std::int64_t{kUnity} << 16u;
+    std::int64_t level_step_ = 0;
+    bool held_ = false;
+    std::int64_t over_ = 0;    // samples cut flat
+    std::int64_t inc_to_ = 0;  // where the block ends: the next starts exactly there
+    std::int64_t to_next_ = 0; // phase to the next event
     int next_event_ = 0;
     std::int64_t shift_ = 0; // the next event's timing shift
     // The pulse's shape and what it was built for.

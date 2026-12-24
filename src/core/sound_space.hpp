@@ -10,6 +10,9 @@ namespace wof {
 // the local player's view. Pure maths with floats: nothing here is hashed, and the front end turns
 // what it gives into the mixer's voice settings (core/mixer.hpp).
 
+// Open hearing: a muffle cutoff at or above it filters nothing.
+inline constexpr float kOpenHz = 20000.0f;
+
 // tuning.txt `sound.*`, all (start) values (design/sound.md, The numbers).
 struct SoundParams {
     // A sound this far away (u) is heard at half its loudness, falling as the distance grows (as
@@ -26,9 +29,9 @@ struct SoundParams {
     float doppler = 0.5f;
     // The speed of sound, u/s: 761 mph at scale.u_per_mph 0.641.
     float sound_speed_u_s = 488.0f;
-    // Damage muffles what you hear: from this much cockpit damage or pilot wounds (a share, the
-    // worse of the two), a low-pass falls from open hearing (kOpenHz) by up to muffle_depth octaves
-    // (5: 625 Hz at the worst).
+    // The sound board's muffle (M): from this share, a low-pass falls from open hearing (kOpenHz)
+    // by up to muffle_depth octaves (5: 625 Hz at the worst). Nothing in flight uses it: only
+    // wounds dull your hearing (wound_*, below; design/sound_blasts.md, decided 27).
     float muffle_from = 0.3f;
     float muffle_depth = 5.0f;
     // A sound at the screen's edge is panned this share of the way to that side; further out, more,
@@ -143,17 +146,48 @@ struct SoundParams {
     float flak_near_u = 900.0f;
     float flak_guns = 1.0f;
     int flak_voices = 4;
+    // Engines that are hurt (#410, design/sound_blasts.md, Engines): the most of its firings one
+    // misses, all but dead; how loud its metal knock is (1: as made); how long it takes to die shot
+    // out and burnt out, and how long the last of its fuel, or a ruptured tank, sputters; how much
+    // it backfires as it sputters and coughs (more of them and harder; 0: never); how far over its
+    // rated revs a falling plane's good engine races in a full dive. And gliding: how loud the
+    // propeller turning in the wind is and how fast it turns at 200 mph (rpm, as the airspeed), and
+    // how loud the wind is.
+    float engine_miss = 0.25f;
+    float engine_knock = 1.0f;
+    float shot_out_s = 1.2f;
+    float burnt_out_s = 0.8f;
+    float sputter_s = 3.0f;
+    float backfire = 2.0f; // the owner's choice (decided 24)
+    float howl_over = 0.25f;
+    float glide_prop = 1.0f;
+    float glide_prop_rpm = 130.0f;
+    float glide_wind = 1.0f;
+    // Your own wounds (#410, design/sound_blasts.md, Wounds). The shock as one lands: everything
+    // you hear through a low-pass this low, this much quieter, clearing over so long after your
+    // first and after your second (s). Then what stays till you're patched up: in ARCADE a low-pass
+    // on everything, after one wound and after two; in SIMULATION your cockpit's own cutoffs this
+    // many octaves lower for each. And how loud the ringing in your ears is (0: none).
+    float wound_hz = 500.0f;
+    float wound_loss_db = 8.0f;
+    float wound_first_s = 4.0f;
+    float wound_second_s = 5.0f;
+    float wound_dull_hz = 7000.0f;
+    float wound_dull_2_hz = 2500.0f;
+    float wound_cockpit = 0.5f;
+    float wound_ringing = 1.0f;
     int blast_voices = 12;
     int whistle_voices = 6;
     // The music's own voices on top, which effects never take (owner, 2026-12-19); past them the
     // music drops its own quietest note.
     int music_voices = 8;
+    // Not a tuning key: what hits on you, and yours on others, are heard through (Hz). Open, as
+    // it's your own plane that's struck, but for your wounds in SIMULATION
+    // (WoundListen::heard_with).
+    float own_hits_hz = kOpenHz;
 
     friend constexpr bool operator==(const SoundParams&, const SoundParams&) = default;
 };
-
-// Open hearing: a muffle cutoff at or above it filters nothing.
-inline constexpr float kOpenHz = 20000.0f;
 
 // Sound Mode as the sound maths takes it (design/sound.md, Sound Mode): Options > Audio's setting
 // (core/settings.hpp, SoundMode), passed in by the front end, so the sound needn't know the menus.

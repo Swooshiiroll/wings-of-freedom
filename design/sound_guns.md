@@ -746,8 +746,8 @@ first two by ear, from mixes, as decided 44 was (decided 48 and 49); the third i
 
 | Hit | Level | Heard |
 |---|---|---|
-| **On your plane** | `sound.hits_on_you` 1.4 (decided 48): the loudest | In your cockpit. Panned to the side of the part hit: left wing left, right wing right, the rest centred. Never muffled: it's your own plane. In SIMULATION it adds the airframe's thud. |
-| **Yours on others** | `sound.your_hits` 1.0 (decided 49; −3 dB under hits on you): clear, a bit under | At that set level, whatever the distance. Panned by the target's place on screen. No Doppler, never muffled, in both modes: a cue. |
+| **On your plane** | `sound.hits_on_you` 1.4 (decided 48): the loudest | In your cockpit. Panned to the side of the part hit: left wing left, right wing right, the rest centred. Never muffled but by your own wounds (#410): it's your own plane. In SIMULATION it adds the airframe's thud. |
+| **Yours on others** | `sound.your_hits` 1.0 (decided 49; −3 dB under hits on you): clear, a bit under | At that set level, whatever the distance. Panned by the target's place on screen. No Doppler, never muffled but by your own wounds (#410), in both modes: a cue. |
 | **Others on others** | `sound.other_hits` 0.7 (decided 50), then by distance | The outside rule: falloff, pan, Doppler, the air's dulling (decided 17, as their guns' is), and the canopy muffle in SIMULATION from your cockpit. |
 
 - **"Yours" is any round whose owner is your plane:** your fixed guns and your own gunner. A
@@ -1102,12 +1102,20 @@ The spec:
 | The near-miss stream; the click | 1 + rarely 1 |
 | Blasts, crashes, flak bursts and heavy flak guns, your own crash (kept) among them; falling bombs (#409) | 12 + 6 |
 | Light flak guns (#409) | 4 |
-| **Total** | **about 51** |
+| Gliding (#410): the wind and your propeller, once your engine has given back its voice | 1, or 2 as it dies |
+| Other planes' engines dying at that moment, on top of the 8 (#410) | 1 each, 7 at the very most |
+| Your ears ringing after a wound (#410) | none of these: a place of its own outside the cap |
+| **Total** | **about 53, and 1 more for each engine dying** |
 
 - **It's past the 48** (Q11, decided 20) in the very busiest fight. Without near misses and the
-  click, which aren't built yet, it's 49. Crashes and flak's bursts share the blasts' 12
-  (design/sound_blasts.md, The mix); the light flak guns are 4 more. Wind and the cues (#410) will
-  add about 4 *est.*: some 55 with everything.
+  click, which aren't built yet, it's 49, and 50 as you glide (51 for the few seconds your engine
+  takes to die). **Each other plane's engine dying just then is one more:** the ninth nearest takes
+  its place among the 8 at once, and it's heard on top for 2.1 s shot out, 1.7 s burnt out or 3.9 s
+  out of fuel. With two of them it's 52 as you glide; with all 16 planes heard, 58. Crashes and
+  flak's bursts share the blasts' 12 (design/sound_blasts.md, The mix); the light flak guns are 4
+  more. Falling planes' winds take the places the 8 engines leave, so they add none. The cues and
+  the rest of the wind (#410) will add about 3 *est.*: some 55 with everything, and 1 more for each
+  engine dying.
 - **What a higher cap would cost** (measured with every built voice above playing, this machine):
   5.8% of a core at 48, and 6.1% at 56 with six more voices; 7.3% and 7.8% with every other plane a
   twin. The cost is the sounds that play, not the cap: 64 costs what 56 does. It stays 48 until the

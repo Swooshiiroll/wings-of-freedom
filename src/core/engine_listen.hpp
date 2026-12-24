@@ -39,8 +39,17 @@ struct Rules; // core/world.hpp
 // - A family with a good engine spec plays the engine model instead (#419, build plan C;
 //   EngineRecipes::on_model), each plane's engines on their own row and following their own revs
 //   (model_inputs).
-// - A stopped engine, a crashed or landed plane and a body that's gone are let go; on the model a
-//   stopped engine is first heard spinning down (plan).
+// - A hurt engine runs rough, by its health (#410; design/sound_blasts.md, Engines; engine_faults):
+//   misfires from a third of it gone, a knock from two thirds, coughs near its end. Your own
+//   coughs on the last of its fuel too. Each engine of a twin by itself.
+// - One that stops in the air is heard dying by its cause (end_of), and then let go: every plane's,
+//   once, as the news of it comes. One first seen dead is silent. Each machine works it out from
+//   what every plane's state carries, so a joined game hears what its host does.
+// - A plane going down with a good engine (engine_good) races and howls until it hits the ground,
+//   and keeps its place among those heard. With none it's silent (core/glide_listen.hpp has the
+//   wind).
+// - A crashed or landed plane and a body that's gone are let go; on the model an engine still
+//   running as it landed or crashed is first heard spinning down (plan).
 // - Sound Mode (design/sound.md, Sound Mode): ARCADE is all of the above. SIMULATION, only while
 //   you hear from your cockpit, plays your engine loud and close (sim_own_engine) and every other
 //   plane through your plane's own cockpit (Ear::outside: a closed canopy muffles more than an open
@@ -135,6 +144,41 @@ struct EngineRecipes {
     [[nodiscard]] bool on_model(const EngineSound& e) const noexcept;
 };
 
+// Whether engine `e` of a plane (0 the left or only one, 1 the right) is good: neither shot nor
+// burnt out, with fuel, in the air. A plane going down has its power cut whatever hit it
+// (Body::engine_on), so there it's told by the engine's health and the fuel.
+[[nodiscard]] bool engine_good(const Body& b, int e) noexcept;
+// Whether a plane's engines sound: running (engine_running), or going down with a good one.
+[[nodiscard]] bool engines_sound(const Body& b) noexcept;
+// How far a good engine races as its plane goes down (RevsInput::race): its rating, and up to
+// howl_over past it as the plane nears its dive limit. 0 for a plane not going down.
+[[nodiscard]] float race_of(const Body& b, const FlightParams& f, const SoundParams& p) noexcept;
+// How many seconds of fuel a plane has at this throttle, leaking as it is (core/flight.cpp, fly).
+[[nodiscard]] float fuel_left_s(const Body& b, const Rules& rules) noexcept;
+// What's wrong with a good engine: its misfires from FireParams::smoke_share of its health down,
+// a few at first, to engine_miss of its firings; its knock from ignite_share down; its coughs near
+// the end. By its health alone, which limp mode never mends. And with `left_s` of fuel (yours; the
+// rest's isn't known so well), the last sputter_s of it.
+[[nodiscard]] EngineFaults engine_faults(const Body& b, int e, const DamageParams& d,
+                                         const SoundParams& p, float left_s) noexcept;
+// How an engine that has just stopped in the air dies: shot out or burnt out if its health has
+// gone, else for want of fuel. `health` is what it had when last seen running (HP): a burning
+// engine that had next to nothing left burnt out, one that had more was shot.
+[[nodiscard]] EngineEnd end_of(const Body& b, int e, bool jet, float health) noexcept;
+// How long that takes, ms: shot_out_s, burnt_out_s, sputter_s (or as it fades, for one whose last
+// fuel was heard: `starved`), the jet's its own; and how much longer it's heard ringing out.
+[[nodiscard]] std::int32_t end_ms(EngineEnd end, bool starved, const SoundParams& p) noexcept;
+inline constexpr std::int32_t kEndTailMs = 900;
+// News of an engine's end later than this (0.5 s of the plane's own clock since it was last seen
+// running) isn't played: it's over by then, or another battle.
+inline constexpr std::uint32_t kEndLateTicks = 30;
+// An engine that comes back while it dies goes on dying till it has run this long (0.25 s): in a
+// joined game a host's correction can bring yours back for a few ticks as its fuel runs out.
+inline constexpr std::uint32_t kBackToLifeTicks = 15;
+// A twin's engine gone without a death to hear (its end came in a gap) runs down over this many
+// ticks (0.4 s) on the model, nothing firing: stopped at once its propeller would click.
+inline constexpr std::uint32_t kGoneTicks = 24;
+
 // A stopped engine's revs (core/engine_revs.hpp) below this share of its rated rpm have spun down:
 // its voice is let go.
 inline constexpr float kSpunDown = 0.01f;
@@ -203,7 +247,7 @@ inline constexpr float kOverrunFrom = 0.05f;
 // pan, pitch, rpm and muffle by the steps above; the engine's tune at any change; an engine-model
 // voice's inputs: each engine's rpm by kPitchStep, its load and overrun by kLoadStep (an overrun
 // coming or ending at any change, so a dive's pops stop when it does), its airspeed by 2 m/s, its
-// firing and high-cut scale at any change).
+// firing and high-cut scale at any change, its faults as its load, and its end at any).
 inline constexpr std::int32_t kLoadStep = 655; // Q16: 1%
 [[nodiscard]] bool worth_sending(const VoiceParams& sent, const VoiceParams& now) noexcept;
 
@@ -284,9 +328,29 @@ class EngineListen {
         VoiceParams sent;   // the settings last sent
         bool model = false; // on the engine model (EngineRecipes::on_model)
         EngineRevs revs;    // its plane's revs, followed while it's heard (cosmetic, decided 26)
-        bool keep = false;  // started kept: your own engine (EngineAction::keep)
-        bool cut = false;   // its voice is gone (dropped): silent, waiting for room
-        bool back = false;  // it has come back from that, last at `back_at` (your own clock)
+        // Each engine as last seen: good, or how it's dying, since when and from what revs and
+        // throttle (None: dead and silent).
+        struct Life {
+            bool good = false;
+            EngineEnd end = EngineEnd::None;
+            std::int32_t ms = 0;
+            std::uint32_t at = 0;
+            float revs = 0.0f;
+            float throttle = 0.0f;
+            float health = 0.0f;
+            bool starved = false; // yours, its last fuel heard
+            bool back = false;    // running again as it dies, since `back_at`
+            std::uint32_t back_at = 0;
+            bool fading = false; // on the model, gone without a death to hear: running down
+        };
+        std::array<Life, 2> life{};
+        std::uint32_t seen = 0; // when, by its plane's clock
+        bool racing = false;    // its plane was going down with a good engine
+        bool twin_fall = false; // both a twin's engines have raced in this fall
+        bool struck = false;    // it was down before its engine was done dying: it stops there
+        bool keep = false;      // started kept: your own engine (EngineAction::keep)
+        bool cut = false;       // its voice is gone (dropped): silent, waiting for room
+        bool back = false;      // it has come back from that, last at `back_at` (your own clock)
         std::uint32_t back_at = 0;
     };
 
@@ -301,10 +365,10 @@ class EngineListen {
     // view draws them.
     // On the engine model (build plan C), each plane heard follows its own revs (EngineRevs, on its
     // clock of `clocks` with the tuning's `revs`, each engine idling at its spec's idle) and plays
-    // them (model_inputs). An engine that stops while it's heard (crashed, landed, out of fuel,
-    // shot out) stops firing and is heard spinning down, from where it's heard, until its revs
-    // have (kSpunDown); then it's let go. A twin's engine shot out spins down the same way, the
-    // other playing on.
+    // them (model_inputs). An engine that stops while it's heard in the air (out of fuel, shot out,
+    // burnt out) dies as its cause has it (#410, end_of) and is then let go, a twin's other playing
+    // on; one still running as its plane lands or crashes stops firing and spins down until its
+    // revs have (kSpunDown), but for one racing to the ground, which stops there.
     // With `room` in the mixer (its free effects voices, game/audio's Audio::room), the nearest of
     // the planes heard whose voice was dropped starts again (dropped), one a tick of your own
     // clock.
@@ -332,8 +396,13 @@ class EngineListen {
     [[nodiscard]] bool waiting() const noexcept;
 
     [[nodiscard]] std::span<const Voice> voices() const noexcept { return voices_; }
+    // How many other planes' engines have a voice now: yours isn't one of engine_voices.
+    [[nodiscard]] int others() const noexcept;
 
   private:
+    // What `v`'s engines have come to since they were last seen, `tick` its plane's clock.
+    void watch(Voice& v, const Body& b, bool yours, std::uint32_t tick,
+               const SoundParams& p) noexcept;
     std::array<Voice, kEngineSlots> voices_{};
     std::vector<int> before_;
     std::vector<int> heard_;

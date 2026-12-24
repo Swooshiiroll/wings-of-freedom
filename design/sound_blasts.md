@@ -1,8 +1,8 @@
 # Sound S2.3 and S2.4a: bombs, crashes, flak, dying engines and wounds (#409, #410)
 
-> **Status: confirmed by the owner (2026-12-23). Steps 0 to 3 are built, and the owner approved the
-> bombs, the crashes and the flak (decided 16 to 18). Steps 4 and 5 aren't built yet.** The owner
-> asked for
+> **Status: confirmed by the owner (2026-12-23). All five steps are built and the owner approved
+> them all: the bombs, the crashes, the flak, the hurt and dying engines and the wounds (decided 16
+> to 18 and 23 to 27).** The owner asked for
 > "an engine dying sound, crashing, bomb explosions, as well as sounds muffling when the pilot is
 > hit", and answered four rounds of questions (Decided, at the end). It ships in **v0.1.2**.
 > The audio engine is `design/sound.md`, the guns and hits `design/sound_guns.md`, the engines
@@ -185,7 +185,8 @@ The game cuts the power at once, whatever the cause.
   - **In SIMULATION** your canopy already cuts far below that, so each wound takes the cockpit's own
     cutoffs down half an octave instead **(start)**.
 - **What it covers:** everything you hear from your cockpit, hits on you included. Not the ringing.
-- **Cockpit damage** dulls sound too, as already planned; the duller of the two counts.
+- **Damage to the plane doesn't dull sound:** only the pilot's wounds do (decided 27; the plan had
+  cockpit damage do it too).
 - **The fatal wound:** the view leaves the cockpit and the muffling ends, so you hear your plane howl
   down and crash at full strength.
 - **Only yours:** in co-op, a teammate's wounds don't change what you hear, watching them included.
@@ -448,6 +449,181 @@ below is a **(start)** value for the owner's ear.
     of a real flak shell bursting was among the free ones.
 - **To listen:** the sound board's FLAK rows, and `--sound-sheet`'s `flak-` WAVs.
 
+### Step 4 as built
+
+Engines running rough, dying by their cause, gliding and howling down (#410). Every number below is
+a **(start)** value for the owner's ear.
+
+- **How a hurt engine is made** (`core/engine_fault.*`): on the engine model each firing is played
+  or missed by itself, and the crank slows and stops. On a recipe the same faults are short dropouts
+  (10 to 35 ms, 14 dB down) and a pitch that wavers by up to 5%. The knock, the grinding, the bangs
+  and the stop are the same noise on both, with no note in it.
+- **Running rough,** by the engine's own health, in every plane and each engine of a twin:
+  - **Misfires** from a third of its health gone: about 1 firing in 130 at first, 1 in 26 at half
+    its health, 1 in 8 at a quarter, and 1 in 4 when it's nearly dead (`sound.engine_miss`).
+  - **The knock** (`sound.engine_knock`) from two thirds gone: a dry tock from the metal once a
+    turn, 9 dB louder by the end.
+  - **Coughs** over the last quarter or so of its health: it cuts out for 70 to 190 ms, about once a
+    second at worst, and some of them backfire (below).
+  - **Limp mode needs nothing of its own.** Only an engine with a third of its health or less burns,
+    and nothing mends it in the air, so by its health it stays rough. That matters because a joined
+    game isn't told of another plane's limp mode.
+- **Dying:**
+  - **Shot out** (`sound.shot_out_s`, 1.2 s): a bang, 4 dB over the running engine; it stops firing
+    within 0.15 s; the metal grinds as the revs fall, something breaks loose, and it stops dead with
+    a clunk.
+  - **Burnt out** (`sound.burnt_out_s`, 0.8 s): the knock comes faster and harder, up to five times
+    a turn, and it seizes with a clunk.
+  - **Out of fuel** (`sound.sputter_s`, 3 s): yours cuts out more and longer over its last three
+    seconds of fuel, by the game's own burn at your throttle and any leak, then fades in 0.9 s,
+    backfiring all the while (below).
+  - **Tank ruptured, and any other plane out of fuel:** it sputters for 3 s from when the power
+    goes, catches twice, backfires, and fades.
+  - **The F-22's jet:** shot out, three deep thumps and a falling whine in 2.2 s; out of fuel, it
+    spools down in 4 s. Hurt, it flutters, with no knock and no backfires.
+- **Backfires** (`sound.backfire`; the owner, on hearing the first build: "Should add more
+  backfiring when the engine sputters"): what it didn't burn going off in the carburettor or the
+  exhaust. Each is a dry report: a crack, a body and a short thump under it, all noise, down 20 dB
+  in about 50 ms, its pitch, length and strength its own.
+  - **On its last fuel:** about 12 of them in a ruptured tank's 3 s, and 16 through your own last 3
+    s of fuel and the fade after. Most come as it cuts out or catches again, the rest at odd times
+    between, now and then a quick pair. They're about 10 dB over the running engine, and one or two
+    of them 14 dB or more. They thin out as the revs fall, and there are none once it has stopped.
+  - **With a badly hurt engine's coughs:** about one in 4 at first and four in 5 near its end,
+    likelier the more have passed without. They're 5 dB softer, one at a time.
+  - **Never** in the shot-out and burnt-out deaths, nor the jet.
+  - **They only add:** they have a chance and a noise of their own, so at 0 every engine is sample
+    for sample as it was without them. The one key sets both how many and how hard. The owner heard
+    1 and 2 and chose 2 (decided 24); at 1 there are a third fewer on the last fuel, 3 dB softer.
+  - **Not the engine model's own afterfire:** that's a flurry of pops, each the size of one firing,
+    a few milliseconds apart, and 11 of the 24 families have it. These are one bang each, the same
+    on every engine.
+- **How it's known** (`core/engine_listen.*`): from what every plane's state already carries, frame
+  by frame. The game writes down why an engine stopped only if the plane isn't already falling, and
+  an enemy falls on the tick its engine goes. So the cause is worked out: no health left is shot
+  out, or burnt out if the fire took the last of it; health left is the fuel.
+  - **In a joined game** a death is heard once, when the news of it comes. News more than half a
+    second late, an engine first seen dead, and a second game's clock play none: a twin's engine
+    gone so runs down in 0.4 s on the model, nothing firing, or fades on its recipe, so it doesn't
+    click. Your own engine's death always plays, however late the news, as it was still running on
+    your screen until then.
+  - **Your own engine** dies by your own flying, ahead of the host. If the host's word brings it
+    back for a few ticks it goes on dying; back for a quarter of a second, it runs.
+- **Made whole:** a repair, a landing, a Restart, a new battle and F7 in training leave nothing of
+  it, whatever was wrong and however far on, on the model and on a recipe, for a single and a twin.
+- **Gliding** (`core/glide_listen.*`, `game/glide_sounds.*`), two new recipes:
+  - **The wind** (`glide-wind`, `sound.glide_wind`): a broad rush with slow gusts and no note, 9 dB
+    louder at twice the airspeed. It starts about 6 dB under the engine it follows in ARCADE and 13
+    in SIMULATION, and sinks as you slow.
+  - **The propeller** (`glide-prop`, `sound.glide_prop`, `glide_prop_rpm`): one soft whoosh for each
+    blade, no two alike, by your plane's own blades and airspeed: 6.5 a second at 200 mph with three
+    blades. Only while an engine is just out of fuel; a seized one stands still.
+  - **In SIMULATION** both come through your cockpit, so an open one lets in 3 dB more and brighter.
+  - **From the camera** you hear the wind of the plane it follows.
+- **Falling:**
+  - **A good engine** races from its rated revs to 25% over (`sound.howl_over`) as the plane nears
+    its dive limit, at full load, and stops at the ground. Its propeller's own beat makes most of
+    the howl. The faster it turns the louder the model makes it, up to 3.4 dB over full scale, so
+    half of that is taken off, **inside the model** (`EngineInputs::level`), before its samples are
+    cut to 16 bits. Turned down after that, by its voice's gain, the howl crackled (the owner, on
+    the Bf 110's: "The twin ends up peaking and causing audio crackles"). No sample is cut now, on
+    any plane or engine step (a unit test, and the sheet's guard).
+  - **A twin's,** on the model and with the camera, is held further, with two of them right there,
+    and for the rest of the fall if it loses one. So every twin's howl is under its own softest
+    crash: by 1.4 dB at the closest (the Ki-45), and by 3.3 and 3.4 dB on the P-38F and the
+    Beaufighter, whose recipes need none of it. **Singles'** are as loud as the owner approved them:
+    on twelve of them the howl's loudest moment is over the softest crash, by 2 dB at most (the
+    P-51B).
+  - **A dead one** leaves the wind, by distance.
+  - **Its place:** a falling plane already heard is never put out by a nearer one. The winds of
+    others falling take only the places the 8 engines leave.
+- **The simulation, the saves, the messages and the tachometer** are as they were. A racing engine
+  shows 0 on the tachometer, as a stopped one does.
+- **Volumes:** engines and the propeller are under Engines; the wind is under Wind & Cues. At 0 the
+  wind never starts.
+- **Voices:** the busiest fight asked for 49 of the 48 before this. Gliding adds the wind and the
+  propeller and gives back your engine: 50, or 51 while your engine dies. **Every other plane's
+  engine dying at that moment is one more:** the ninth nearest takes its place among the 8 at once,
+  and it's heard on top until it has rung out (2.1 s shot out, 1.7 s burnt out, 3.9 s out of fuel).
+  So two of them dying as you glide make 52, and the very most is 58, with all 16 planes heard
+  (`design/sound_guns.md`, Voices in a 16-plane dogfight).
+- **Cost:** a whole engine costs what it did (nine on the model 2.9% of a core). In a hard fight,
+  two of nine nearly dead and two dying, 0.7% more; all nine nearly dead at once 1.7% more, their
+  backfires with it. The glide's wind and propeller 0.9%, and another falling plane's wind 0.5%, in
+  the place of an engine that costs 0.3 to 0.7%.
+- **No clicks, no ticks, no held note:** the hits' limits, held by a unit test for every death and
+  the knock, and by the sheet for the finished mixes. A hurt engine's peaks are eased under full
+  scale.
+- **Tuning** (format 70): `sound.engine_miss`, `engine_knock`, `shot_out_s`, `burnt_out_s`,
+  `sputter_s`, `backfire`, `howl_over`, `glide_prop`, `glide_prop_rpm` and `glide_wind`.
+- **Against the recordings:**
+  - **A small propeller plane sputtering** (Recordings) cuts out for 0.1 to 0.4 s, about 15 dB down,
+    and comes straight back, some of them half a second apart. Ours cut for 0.1 to 0.2 s, 15 to 30
+    dB down.
+  - **An old car sputtering and backfiring** (Recordings) pops 2 to 3 times a second, 0.2 to 0.7 s
+    apart and never evenly, 10 to 20 dB over its running, loudest from 250 to 500 Hz and from 1 to 4
+    kHz. Ours come about 4 times a second, as the owner chose (2.5 to 3 at 1), just as unevenly, 4
+    to 20 dB over, and spread evenly from 40 Hz to 4 kHz, as the thump is ours to add: the
+    recordings have little under 120 Hz. Theirs take 50 to 160 ms to fall 10 dB, in the open or an
+    echoing street; ours 20 to 35, dry.
+  - **A propeller turning on a dead engine:** no free recording was found. A real one on a coarse or
+    fixed propeller turns several times faster at 200 mph, some 25 to 35 blades a second *est.*:
+    more a flutter than a whoosh. **The owner heard both and chose the slow one** (2026-12-23), so
+    `sound.glide_prop_rpm` stays at 130.
+- **To listen:** `--sound-sheet`'s `hurt-` WAVs, and G on any engine on the sound board, once for
+  each trouble.
+
+### Step 5 as built
+
+Your own wounds, as you hear them (#410). Every number below is a **(start)** value for the owner's
+ear.
+
+- **The shock** (`core/wound_listen.*`): the moment a wound lands, whatever caused it, a low-pass at
+  500 Hz and 8 dB off everything (`sound.wound_hz`, `wound_loss_db`). It holds a moment, then opens
+  evenly by octaves over 4 s, or 5 s from the second wound on (`wound_first_s`, `wound_second_s`).
+  On the sheet the first brings the scene down 9.6 dB in ARCADE and 8.8 dB in SIMULATION.
+- **The ringing** (`wound-ringing`, `sound.wound_ringing`; 0 is none): one thin note at 5,180 Hz,
+  shaded by two a hair above it and one higher still, each coming and going by itself, over a breath
+  of hiss. It wavers by about 6 dB, so it's never a steady test tone. It fades to nothing by the
+  shock's end. At its loudest it's about 15 dB under the shock's own murmur.
+- **What stays:**
+  - **In ARCADE** a low-pass on everything: 7,000 Hz after the first wound and 2,500 Hz after the
+    second (`wound_dull_hz`, `wound_dull_2_hz`).
+  - **In SIMULATION** the four cutoffs of your cockpit (other sounds' and your own engine's, closed
+    and open) go down half an octave for each wound (`wound_cockpit`, in octaves). Hits on you, and
+    yours on others, aren't heard through the cockpit, so wounded they get a cutoff of their own, an
+    octave over your engine's: 2,830 Hz after the first wound and 2,000 Hz after the second under a
+    canopy, 6,360 and 4,500 Hz in an open cockpit. The shock opens to just there, so nothing jumps
+    as it ends.
+- **One place for it:** the mixer (`Mixer::set_hearing`), on the sum of everything that pauses with
+  the game, not each planner and not each voice. So a sound that starts in the shock is muffled from
+  its first sample, no planner has to know, and it costs one filter however much is playing. Music,
+  menu sounds and the ringing are added after it. With clear hearing the stage is skipped
+  altogether, so an unhurt mix is sample for sample what it was.
+  - **SIMULATION's dullness is the exception.** Each voice there has its own cutoff, by its cockpit,
+    so `WoundListen::heard_with` lowers those numbers once, before any planner reads them.
+  - **The sound board** has a hearing and a ringing of its own, so trying a wound there never
+    touches the game's.
+- **When:** from your own plane's count of wounds, on the game's own clock.
+  - **A pause or a menu** holds it, and it goes on after.
+  - **A repair, a landing, a Restart, a new battle, a respawn, F7, the title and the hangar** clear
+    it at once, in the middle of a shock or long after.
+  - **The last wound** sends your plane down, and you hear it from the camera: no shock, no ringing
+    and nothing dull over the howl and the crash.
+  - **A teammate's wounds** change nothing, watching them included.
+  - **In a joined game** a wound is heard once, when the news of it comes, between two ticks too.
+    News more than half a second late leaves the dullness with no shock, and so does joining or
+    taking off wounded.
+- **Volumes:** the ringing is under Wind & Cues; everything else keeps its own.
+- **Voices:** the ringing has a place of its own outside the 48. It's never dropped, and it never
+  puts out an engine or anything else.
+- **Cost:** the hearing and the ringing together, about 0.55% of a core while a shock lasts (0.25%
+  to 0.73% measured).
+- **Cockpit damage** dulls nothing (decided 27). `sound.muffle_from` and `muffle_depth` are the
+  sound board's muffle (M) alone.
+- **To try it:** the sound board's `wound-ringing` row, G for each scene in turn; `--sound-sheet`'s
+  `wound-*`.
+
 ## The planes' weights
 
 A crash goes by the real plane's loaded weight, as the game's own `size` is the same for every
@@ -551,12 +727,12 @@ What step 3's sounds are built from. Rates are the game's (`core/flak.cpp`).
 
 28 free recordings (all CC0), to measure against only: never in the repo, never sampled. They're in
 `WingsOfFreedom-references/sound/blasts/`, outside the repo, with where each came from in its
-`SOURCES.txt`. Most are film sound effects of their time, their level squeezed, with little under
-60 Hz, and their sizes and distances known only by name.
+`SOURCES.txt`; two more, of cars backfiring (CC0 too), are in `backfires/` beside it. Most are film
+sound effects of their time, their level squeezed, with little under 60 Hz, and their sizes and
+distances known only by name.
 
 **Not found free:** a propeller turning on a dead engine, a bomb falling past the microphone, and a
-blast of known charge at a known distance. Step 4 will have to make the
-first by its figures.
+blast of known charge at a known distance. Step 4 made the first by its figures.
 
 How the 500 lb blast compares (each a sound's share of its energy by band, dB):
 
@@ -618,3 +794,8 @@ How the 500 lb blast compares (each a sound's share of its energy by band, dB):
 | 20 | Bombs, crashes and flak at their busiest cost 1.4% of a core, not the 1% estimated | **Accepted** ("Yes to all") |
 | 21 | Leaving the battle area: the sounds stop at once | **Fade over a second,** as after a crash ("Yes to all") |
 | 22 | A collision that breaks both planes names only one of them | **Take the nearest plane as the other,** as built ("Yes to all") |
+| 23 | Hurt and dying engines, as recorded for step 4 | **Approved** ("They're good"): running rough, shot out, burnt out, the howls, the F-22 and their levels stay as built. The howls were made again after this, their crackle fixed ("The twin ends up peaking and causing audio crackles"), and approved again ("Everything is good now") |
+| 24 | A sputtering engine | **More backfiring** ("Should add more backfiring when the engine sputters"), and of the two strengths made, **the heavier** ("I prefer B") |
+| 25 | The propeller on a dead engine | **The slow whoosh** ("Slow prop when gliding"), not a real one's faster flutter |
+| 26 | The wounds, as recorded for step 5 | **Approved** ("Yes the pilot wounding sound amazing"): the shock, the ringing, the dullness that stays, hits on you in SIMULATION included, and the fatal wound stay as built |
+| 27 | Whether damage to the plane dulls your hearing too | **No:** "only the pilot getting hit should dull hearing" |

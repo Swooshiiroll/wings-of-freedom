@@ -28,8 +28,10 @@ These arrived with #210 (S1). If `src/core/synth.*` isn't on your branch, stop a
 - `src/core/sound_space.*`: where a sound is heard, as pure maths: pan by screen place, quieter
   with distance and with height difference, Doppler, damage muffling; `SoundParams`.
 - `src/core/mixer.*`: the voice pools (effects capped, music's own reserve), the effects and music
-  buses, the volumes (squared), the mute, the background fade and pausing the effects. Pure, and
-  called from SDL's audio thread: no allocation and no lock in `mix()`.
+  buses, the volumes (squared), the mute, the background fade, pausing the effects and their fade
+  under the death screen (`hold_effects`), and the final limiter on what the device is fed
+  (`play_out()`). Pure, and called from SDL's audio thread: no allocation and no lock in `mix()` or
+  `play_out()`.
 - `src/core/spsc_ring.hpp`: the lock-free ring the audio thread reads its commands from.
 - `src/core/sound_sheet.*`: the sheet's WAV bytes (and reading reference WAVs), pictures and
   numbers.
@@ -49,8 +51,26 @@ These arrived with #210 (S1). If `src/core/synth.*` isn't on your branch, stop a
     fails on a plane without a row), and a hit's calibre, surface and armour.
   - `src/core/hit_voice.*`: a struck plane's hits in the mixer; `hit_listen.*`: whose hit it is and
     how it's heard, pure; `src/game/hit_sounds.*` carries it out.
-- `src/game/engine_sheet.*`, `gun_sheet.*`, `hit_sheet.*` and `sheet_files.*`: their parts of the
-  sound sheet.
+- **The bombs, crashes and flak** (#409, design/sound_blasts.md):
+  - `src/core/blast_model.*`, `crash_model.*` and `flak_model.*`: a blast by its real charge, a
+    crash by its look, weight and stuff, a flak shell's burst and its gun's thud, integer-only;
+    `blast_parts.*`, the parts they share.
+  - `src/core/crash_sound.*`: each plane's real loaded weight (a test fails on a plane without a
+    row), and what a crash or a collision in the game is; `flak_sound.*`: which gun's sound each
+    light flak gun plays.
+  - `src/core/blast_listen.*` and `flak_listen.*`: which are heard, how loud and how late, and the
+    rush of the falling bombs, pure; `src/game/blast_sounds.*` carries it out.
+  - `src/core/bomb_flight.*`: the little flight the sheet and the sound board hear them from.
+- **Hurt and dying engines** (#410, the same doc):
+  - `src/core/engine_fault.*`: running rough, the knock, and each way an engine dies, integer-only.
+  - `src/core/glide_listen.*`: the wind and the propeller of a plane with a dead engine, pure;
+    `src/game/glide_sounds.*` carries it out.
+  - `src/core/hurt_flight.*`: the little flight the sheet and the sound board hear them from.
+- **Wounds** (#410, the same doc): `src/core/wound_listen.*`, the shock, the dullness and the
+  ringing, pure, and `wound_flight.*`, their little flight; `src/game/wound_sounds.*` carries it out.
+- `src/game/engine_sheet.*`, `gun_sheet.*`, `hit_sheet.*`, `blast_sheet.*`, `crash_sound_sheet.*`,
+  `flak_sheet.*`, `fault_sheet.*`, `wound_sheet.*`, `sheet_flight.*`, `sheet_engines.*` and
+  `sheet_files.*`: their parts of the sound sheet.
 - `src/game/audio.*`: the SDL3 device stream, with the mixer in its callback, and the sound
   library.
   - **The music bus:** the bus `wof-music`'s player plays into.
@@ -67,15 +87,18 @@ These arrived with #210 (S1). If `src/core/synth.*` isn't on your branch, stop a
     `src/core/engine_sound.*` gives every plane and engine fit step its real engine, family,
     rated rpm and prop; its coverage test fails on a plane or step without a row. When
     `wof-plane` adds a plane or a ladder gains an engine step, the main session sends you for its
-    rows (and a recipe only for a new family). A new plane's row in `src/core/hit_sound.cpp` comes
-    with them.
+    rows (and a recipe only for a new family). A new plane's rows in `src/core/hit_sound.cpp` and
+    `src/core/crash_sound.cpp` (its real loaded weight) come with them.
   - **Guns:** `assets/sound/guns/<type>.txt`, one spec a real gun, from its real figures.
 - The numbers: `SoundParams` with its `sound.*` keys in `src/core/tuning.cpp` (falloff, height
   factor, Doppler strength, muffling depth, the voice caps). A changed default or key bumps
   `kTuningFormat`.
 - Their tests: `tests/test_synth.cpp`, `test_sound_recipe.cpp`, `test_sound_space.cpp`,
   `test_mixer.cpp`, `test_spsc_ring.cpp`, `test_sound_sheet.cpp`, `test_engine_sound.cpp`,
-  `test_engine_listen.cpp`, `test_gun_*.cpp`, `test_hit_*.cpp` and any you add.
+  `test_engine_listen.cpp`, `test_gun_*.cpp`, `test_hit_*.cpp`, `test_blast_model.cpp`,
+  `test_blast_listen.cpp`, `test_bomb_flight.cpp`, `test_crash_model.cpp`, `test_flak_model.cpp`,
+  `test_flak_listen.cpp`, `test_engine_fault.cpp`, `test_glide_listen.cpp`, `test_hurt_flight.cpp`,
+  `test_engine_whole.cpp`, `test_wound_listen.cpp` and any you add.
 - `design/sound_engines.md`: the engine research. Reference recordings stay outside the repo, in
   `../WingsOfFreedom-references/sound/`, free licences only (owner, 2026-12-19); never shipped,
   sampled or committed.

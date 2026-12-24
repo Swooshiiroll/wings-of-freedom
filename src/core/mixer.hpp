@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/crash_model.hpp"
+#include "core/engine_fault.hpp"
 #include "core/engine_model.hpp"
 #include "core/gun_voice.hpp"
 #include "core/hit_voice.hpp"
@@ -38,15 +39,14 @@ namespace wof {
 //
 // A third kind of voice plays a plane's engines on the engine model (#419, build plan C;
 // core/engine_model.hpp): one model per engine (a twin's two), from a pool of kEngineModelVoices
-// set aside when the mixer is made (an engine's model is about 7.9 KB, so a voice's two and the
-// samples it keeps ahead about 18 KB, the pool about 0.7 MB). Its inputs (each engine's rpm, load,
-// overrun, firing, airspeed and high-cut scale: VoiceParams::model) are the models', which glide
-// to them; its pitch
-// is a time scale on all it plays (Doppler: it's resampled, a straight line between samples, the
-// pitch gliding over kRampFrames), kept within a half and 2. It fades in over kModelAttack as it
-// starts, and stopping it fades it out over kModelRelease (a dead engine stops firing by its
-// inputs, not by stopping); it's gone at the end of that, or sooner once every engine has stopped
-// turning (EngineModel::silent).
+// set aside when the mixer is made (an engine's model is 10.8 KB, 2.7 of them its faults, #410; so
+// a voice's two and the samples it keeps ahead 23.7 KB, the pool 0.95 MB). Its inputs (each
+// engine's rpm, load, overrun, firing, airspeed, high-cut scale and faults: VoiceParams::model) are
+// the models', which glide to them; its pitch is a time scale on all it plays (Doppler: it's
+// resampled, a straight line between samples, the pitch gliding over kRampFrames), kept within a
+// half and 2. It fades in over kModelAttack as it starts, and stopping it fades it out over
+// kModelRelease (a dead engine stops firing by its inputs, not by stopping); it's gone at the end
+// of that, or sooner once every engine has stopped turning (EngineModel::silent).
 //
 // A fourth plays a plane's guns (#408 build plans B and C; core/gun_voice.hpp): a gun voice from a
 // pool of kGunVoices set aside when the mixer is made (10 KB each on MSVC), its slots on a bank's
@@ -211,9 +211,12 @@ struct VoiceParams {
     // plane's engine (core/engine_sound.hpp, engine_tune; its number of engines read at the start).
     float rpm = 1.0f;
     EngineTune engine;
-    // An engine-model voice's engines (#419, Mixer::play_engine; ignored by every other voice):
-    // each one's inputs (core/engine_model.hpp: its rpm and load from its revs, a dive's overrun,
-    // whether it fires, its airspeed, the high-cut's scale), the left or only one first.
+    // (An engine's recipe plays them too for its faults alone, #410: each one's `faults`, its
+    // crank's `rpm` for its knock, and one stopped for good, rpm 0 with no fault, silent; once it
+    // has had a fault. Without one they're ignored.) An engine-model voice's engines (#419,
+    // Mixer::play_engine; ignored by every other voice): each one's inputs (core/engine_model.hpp:
+    // its rpm and load from its revs, a dive's overrun, whether it fires, its airspeed, the
+    // high-cut's scale), the left or only one first.
     std::array<EngineInputs, 2> model{};
 
     friend constexpr bool operator==(const VoiceParams&, const VoiceParams&) = default;
@@ -242,6 +245,11 @@ struct PlayOptions {
     // It rings on over the death screen (EffectsHold::Ending; #409, decided 9: your own crash), and
     // stopped it fades out over kRingStopFrames, not cut off.
     bool rings = false;
+    // Inside your own head (#410: a wound's ringing): heard past the hearing (Mixer::set_hearing),
+    // in a place of its own outside the voice cap, one at a time (another takes it over). So it's
+    // never dropped, and no other voice is for it. One that doesn't pause (the sound board's) has
+    // another such place, so the two never take each other's.
+    bool ears = false;
     // How loud it really is, for the drop order alone (#409: a blast, a crash, a flak burst), as
     // its gain says only how far off it is: its samples' own loudness against the others'
     // (blast_level), and how it dies away (still_loud), `full` frames as loud as it starts and
@@ -299,6 +307,9 @@ class Mixer {
     VoiceId play_engine(const EngineBuild& build, const EngineRow& row, int engines,
                         const std::array<std::uint32_t, 2>& seeds, const VoiceParams& params,
                         const PlayOptions& how = {}) noexcept;
+    // Samples the engine models have cut flat, by the voices of each place's last start
+    // (EngineModel::cut): the sheet's guard, as no level after it can show it.
+    [[nodiscard]] std::int64_t engines_cut() const noexcept;
     // Engine-model voices in use (fading out counts).
     [[nodiscard]] int engines_playing() const noexcept;
     // Starts a plane's guns (#408, core/gun_voice.hpp): a gun voice on `slots` (their tables must
@@ -374,6 +385,18 @@ class Mixer {
     }
     [[nodiscard]] bool effects_paused() const noexcept { return hold_ != EffectsHold::None; }
 
+    // Your hearing (#410, design/sound_blasts.md, Wounds): what every effect of the world comes
+    // through last, as one: a low-pass (kOpenHz and above, none) and a loss, gliding there over
+    // kRampFrames. So a sound that starts meanwhile is heard through it from its first sample. The
+    // music, the menus and the sound board's own sounds don't (those that don't pause); they have
+    // one of their own, `board`, for the board's preview. Open and with no loss it isn't run at
+    // all, and the mix is sample for sample as without.
+    void set_hearing(const Muffle& m, bool board = false) noexcept;
+    // Whether it's in the way now (gliding open counts).
+    [[nodiscard]] bool hearing(bool board = false) const noexcept {
+        return ears_[board ? 1 : 0].on;
+    }
+
     // The next `frames` frames into `out`, left and right in turn (2 x frames samples), held at
     // full scale past it.
     void mix(std::int16_t* out, int frames) noexcept;
@@ -416,8 +439,24 @@ class Mixer {
         [[nodiscard]] bool still() const noexcept { return left == 0; }
     };
 
+    // A hearing (set_hearing), on a sum's two sides: its low-pass, as a voice's muffle, and its
+    // loss.
+    struct Ears {
+        bool on = false;
+        bool settle = false; // just switched on: its filters start from the next frame
+        Sweep cut;
+        Ramp plain; // the plain sound's share against the filtered (Q16)
+        Ramp loss;  // Q16
+        Svf left;
+        Svf right;
+
+        void to(std::int32_t mhz, std::int32_t gain) noexcept;
+        void next(std::int64_t& l, std::int64_t& r) noexcept;
+    };
+
     struct Slot {
         bool active = false;
+        bool ears = false; // PlayOptions::ears
         bool continuous = false;
         bool stopping = false;
         bool muffled = false; // the muffle's filter is in its path (until it has glided open)
@@ -426,6 +465,7 @@ class Mixer {
         Bus bus = Bus::Effects;
         SoundKind kind = SoundKind::None; // None on the music bus
         std::uint32_t serial = 0;
+        std::uint32_t seed = 0; // PlayOptions::seed
         const std::int16_t* samples = nullptr;
         const void* owner = nullptr;
         std::int32_t length = 0;
@@ -438,6 +478,13 @@ class Mixer {
         Ramp plain; // going off: the plain sound's share against the filtered (Q16)
         Svf muffle;
         ContinuousVoice synth;
+        // An engine recipe's faults (#410): whether it has any, each engine's, how far each crank
+        // turns a sample, those dead, and where in a fault's block it is.
+        bool hurt = false;
+        std::array<EngineFault, kMaxEngines> faults{};
+        std::array<std::int64_t, kMaxEngines> turns{};
+        std::uint32_t dead = 0;
+        int fault_at = 0;
         int run = -1;   // an engine-model voice's engines (runs_); -1 for any other
         int gun = -1;   // a gun voice's (guns_); -1 for any other
         int hit = -1;   // a hit stream's (hits_); -1 for any other
@@ -503,6 +550,8 @@ class Mixer {
     void apply(Slot& s, const VoiceParams& params, bool glide) noexcept;
     [[nodiscard]] Slot* find(VoiceId id) noexcept;
     [[nodiscard]] const Slot* find(VoiceId id) const noexcept;
+    // An engine recipe's faults, as `p` has them (VoiceParams::model).
+    static void apply_faults(Slot& s, const VoiceParams& p, bool glide) noexcept;
     void mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept;
     // The next `frames` frames (at most kMixChunk) of the whole mix, however loud, into wide_.
     void mix_wide(int frames) noexcept;
@@ -511,7 +560,8 @@ class Mixer {
     // A voice gone: its engines back to the pool.
     void end(Slot& s) noexcept;
 
-    std::vector<Slot> slots_; // the effects' voices, then the music's
+    // The effects' voices, then the music's, then the ears' two: the board's, and the game's last.
+    std::vector<Slot> slots_;
     int effects_cap_ = 0;
     std::vector<std::int16_t> synth_buf_; // kMixChunk
     std::vector<EngineRun> runs_;         // kEngineModelVoices
@@ -524,7 +574,7 @@ class Mixer {
     std::vector<std::int16_t> side_buf_;  // kMixChunk: a wide hit stream's right side
     VoiceId dropped_;                     // ended for the last start (take_dropped)
     // kMixChunk frames x 2 sides: for each SoundKind (None first), the effects that pause, then
-    // those that don't; then the music
+    // those that don't; then the music, then the ears' voices, the one that pauses and the other
     std::vector<std::int32_t> acc_;
     std::vector<std::int32_t> wide_; // kMixChunk frames x 2 sides: the finished mix (mix_wide)
     FinalLimiter limiter_;
@@ -535,7 +585,8 @@ class Mixer {
     bool background_ = false;
     int fade_ = kFadeFrames; // kFadeFrames: fully heard; 0: silent in the background
     EffectsHold hold_ = EffectsHold::None;
-    Ramp pause_; // the pausing effects' share: kUnity playing, 0 held
+    Ramp pause_;               // the pausing effects' share: kUnity playing, 0 held
+    std::array<Ears, 2> ears_; // the world's, the sound board's
 };
 
 // ---- Commands ----
@@ -545,17 +596,19 @@ class Mixer {
 // (core/spsc_ring.hpp). While the ring is full they wait on the main thread, in order.
 struct MixerCommand {
     enum class Kind : std::uint8_t {
-        Play,        // a sound from the bank, forgotten (one-shots)
-        Start,       // a sound from the bank, its voice kept in `handle`'s place
-        Set,         // `handle`'s voice: `params`
-        Stop,        // `handle`'s voice
-        StopAll,     // every voice
-        Volumes,     // `values`: master, effects, music
-        TypeVolumes, // `values`: engines, guns, explosions, wind and cues (#407)
-        Mute,        // `flag`
-        Background,  // `flag`
-        Pause,       // `values`: how the effects are held (EffectsHold), and the fade, frames
-        Bank,        // `bank`: the new bank
+        Play,         // a sound from the bank, forgotten (one-shots)
+        Start,        // a sound from the bank, its voice kept in `handle`'s place
+        Set,          // `handle`'s voice: `params`
+        Stop,         // `handle`'s voice
+        StopAll,      // every voice
+        Volumes,      // `values`: master, effects, music
+        TypeVolumes,  // `values`: engines, guns, explosions, wind and cues (#407)
+        Mute,         // `flag`
+        Background,   // `flag`
+        Pause,        // `values`: how the effects are held (EffectsHold), and the fade, frames
+        Hearing,      // `params`' muffle and gain: your hearing (Mixer::set_hearing)
+        BoardHearing, // the same, the sound board's
+        Bank,         // `bank`: the new bank
         // A plane's engines on the engine model (#419), their voice kept in `handle`'s place: the
         // bank's build of family `sound` on `row`, `engines` of them seeded by `seeds`
         // (Mixer::play_engine)
@@ -610,10 +663,10 @@ struct MixerCommand {
 // When too many commands wait (the audio thread isn't keeping up), the stale ones go, the rest
 // keeping their order (design/sound.md, How the engine runs):
 // - every Play and every Hits: a one-shot or a hit that late would sound at the wrong moment
-// anyway;
+//   anyway;
 // - a Set followed by a later Set or Stop of the same handle;
-// - Volumes, TypeVolumes, Mute, Background or Pause followed by a later one of its kind (the
-//   latest of each always stays).
+// - Volumes, TypeVolumes, Mute, Background, Pause or a Hearing followed by a later one of its kind
+//   (the latest of each always stays).
 // A Start, a StartEngine, a StartGuns, a StartHits, a StartBlast, a StartCrash, a StartFlak, a
 // Fire, a Stop, StopAll and a Bank are never dropped: a lost stop would leave a loop playing for
 // good, a lost bank would never be freed, and a lost Fire would lose rounds the game fired

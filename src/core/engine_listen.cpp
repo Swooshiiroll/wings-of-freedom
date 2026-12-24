@@ -54,12 +54,139 @@ VoiceParams outside_heard(const Body& b, const SoundPoint& at, const ViewXf& xf,
 
 // A plane's revs input, its engine idling at its spec's idle.
 RevsInput revs_in(const Body& b, const EngineSound& e, const EngineRecipes& recipes,
-                  const RevsParams& rp) noexcept {
+                  const RevsParams& rp, float race) noexcept {
     RevsInput in = revs_input(b);
     const auto f = static_cast<std::size_t>(e.family);
     const int idle = f < recipes.idle_rpm.size() ? recipes.idle_rpm[f] : 0;
     in.idle_share = idle_share_of(idle, e.rpm, rp.idle_share);
+    if (b.damage.going_down) { // its power is cut, but a good engine races (#410)
+        in.running = {engine_good(b, 0), engine_good(b, 1)};
+        in.race = race;
+    }
     return in;
+}
+
+// The same for a plane on its recipe: its revs only as the game plays them racing (#410), and for
+// its knock.
+RevsInput recipe_revs(const Body& b, const Recipe& recipe, float race) noexcept {
+    RevsInput in = revs_input(b);
+    in.idle_share = recipe.idle > 0 ? static_cast<float>(recipe.idle) / static_cast<float>(kUnity)
+                                    : throttle_pitch(0.0f);
+    if (b.damage.going_down) {
+        in.running = {engine_good(b, 0), engine_good(b, 1)};
+        in.race = race;
+    }
+    return in;
+}
+
+// Revs this far over its rating (a share) are a race's, not rounding.
+constexpr float kOverRating = 1e-3f;
+
+// How much an engine backfires as it coughs or starves (EngineFaults::bang).
+std::int32_t backfires(const SoundParams& p) noexcept {
+    return static_cast<std::int32_t>(std::lround(std::clamp(p.backfire, 0.0f, 3.0f) * kUnity));
+}
+
+// What's wrong with a plane's engines, and how they die, onto how it's heard (#410): each engine's
+// faults, a dying one's end from the revs and throttle it had, a dead one's silence, and a racing
+// one at full load. On a recipe only once there's any of it, so a whole engine's stays as it was.
+void hurt_inputs(EngineListen::Voice& v, const Body& b, const EngineSound& engine,
+                 const Rules& rules, const SoundParams& p, bool yours, bool close, float race,
+                 VoiceParams& heard) noexcept {
+    if (b.outcome != Outcome::Flying) {
+        return; // down or landed: spinning down as ever
+    }
+    const DamageParams& d = plane_of(rules, b).damage;
+    const int engines = std::clamp(engine.engines, 1, 2);
+    const bool jet = engine.family == EngineFamily::Jet;
+    std::array<EngineFaults, 2> faults{};
+    bool any = v.racing;
+    for (int k = 0; k < engines; ++k) {
+        const auto e = static_cast<std::size_t>(k);
+        const EngineListen::Voice::Life& l = v.life[e];
+        if (l.good) {
+            const float left = yours && b.engine_on && !b.endless ? fuel_left_s(b, rules) : -1.0f;
+            faults[e] = engine_faults(b, k, d, p, left);
+            if (jet) {
+                faults[e].knock = 0;  // (no crank to knock)
+                faults[e].starve = 0; // (nor cylinders to cough: with no fuel it spools down)
+                faults[e].bang = 0;
+            }
+        } else if (l.end != EngineEnd::None) {
+            faults[e].end = l.end;
+            faults[e].end_ms = l.ms;
+            if (l.end == EngineEnd::Starved) {
+                faults[e].bang = backfires(p);
+            }
+            if (l.end == EngineEnd::BurntOut) {
+                faults[e].knock = static_cast<std::int32_t>(
+                    std::lround(std::clamp(p.engine_knock, 0.0f, 2.0f) * kUnity));
+            }
+        }
+        // (one still over its rating is settling from a race: patched up in the air)
+        any = any || !l.good || faults[e].any() || v.revs.revs(k) > 1.0f + kOverRating;
+    }
+    if (!any) {
+        return; // whole, or whole again
+    }
+    float most = 0.0f;
+    for (int k = 0; k < engines; ++k) {
+        const auto e = static_cast<std::size_t>(k);
+        const EngineListen::Voice::Life& l = v.life[e];
+        EngineInputs& in = heard.model[e];
+        const bool dying = !l.good && l.end != EngineEnd::None;
+        const auto gone = static_cast<float>(v.seen - l.at) / static_cast<float>(kGoneTicks);
+        const float share = dying      ? l.revs
+                            : l.good   ? v.revs.revs(k)
+                            : l.fading ? l.revs * std::max(0.0f, 1.0f - gone)
+                                       : 0.0f;
+        most = std::max(most, share);
+        in.faults = faults[e];
+        in.firing = l.good;
+        if (!v.model || !l.good) {
+            const float detune = k == 1 ? 1.0f + p.twin_detune : 1.0f;
+            in.rpm = static_cast<std::int32_t>(std::lround(
+                std::clamp(share * static_cast<float>(engine.rpm) * detune, 0.0f, 30'000.0f) *
+                kUnity));
+        }
+        if (dying) {
+            in.load = static_cast<std::int32_t>(std::lround(l.throttle * kUnity));
+        }
+        if (v.racing) {
+            in.load = l.good ? kUnity : in.load;
+            in.overrun = 0;
+        }
+    }
+    // How far past its rating it turns: racing, or by the revs it really has as it dies or settles
+    // after a race, so what's held of it never jumps back.
+    const float past = std::max(v.racing ? race - 1.0f : 0.0f, most - 1.0f);
+    if (v.racing || past > kOverRating) {
+        // The faster its prop and its firings go the louder the model makes it, up to 8 dB: held to
+        // half that. A twin the camera rides with, both engines racing right there, would be louder
+        // than its own crash, so more is taken off it (the sheet's guard), and for the rest of that
+        // fall if it loses one, or the other would jump. A single's howl is as the owner approved
+        // it.
+        v.twin_fall = v.twin_fall || (v.racing && engines > 1 && v.life[0].good && v.life[1].good);
+        const float held = close && v.model && v.twin_fall ? 7.8f : 2.4f;
+        const float level = 1.0f / (1.0f + held * past);
+        if (v.model) {
+            // Inside the model, whose racing goes over full scale: turned down after it, by the
+            // voice's gain, it would crackle (EngineInputs::level). With up to 3 dB of room more,
+            // that the gain gives back.
+            const float room = 1.0f + 1.6f * past;
+            for (EngineInputs& in : heard.model) {
+                in.level = static_cast<std::int32_t>(std::lround(level / room * kUnity));
+            }
+            heard.gain *= room;
+        } else {
+            heard.gain *= level;
+        }
+    }
+    // A recipe's own speed: racing or settling from it, or as it was when the last of its engines
+    // stopped.
+    if (!v.model && (v.racing || past > kOverRating || (!v.life[0].good && !v.life[1].good))) {
+        heard.rpm = std::max(most, 0.01f);
+    }
 }
 
 // Whether either engine still turns.
@@ -68,6 +195,101 @@ bool turning(const EngineRevs& revs) noexcept {
 }
 
 } // namespace
+
+// ---- Hurt, dying and racing (#410) ----
+
+bool engine_good(const Body& b, int e) noexcept {
+    const Damage& m = b.damage;
+    if (b.outcome != Outcome::Flying || e < 0 || e >= std::max(1, m.engines) || e > 1) {
+        return false;
+    }
+    return (e == 0 ? m.engine : m.engine2) > 0.0f &&
+           (b.engine_on || (m.going_down && b.fuel > 0.0f));
+}
+
+bool engines_sound(const Body& b) noexcept {
+    return engine_running(b) || (b.damage.going_down && (engine_good(b, 0) || engine_good(b, 1)));
+}
+
+float race_of(const Body& b, const FlightParams& f, const SoundParams& p) noexcept {
+    if (!b.damage.going_down) {
+        return 0.0f;
+    }
+    // (from well under its top speed: a plane shot down in a turn is slow, and howls as it falls)
+    const float from = 0.6f * f.max_level_u_s;
+    const float dive =
+        std::clamp((b.speed_u_s - from) / std::max(1.0f, f.dive_limit_u_s - from), 0.0f, 1.0f);
+    return 1.0f + std::max(0.0f, p.howl_over) * dive;
+}
+
+float fuel_left_s(const Body& b, const Rules& rules) noexcept {
+    const PlaneRules& plane = plane_of(rules, b);
+    const FlightParams& f = plane.flight;
+    const float burn = (f.idle_burn + (1.0f - f.idle_burn) * std::clamp(b.throttle, 0.0f, 1.0f)) /
+                       std::max(1.0f, f.tank_s);
+    const float gone = burn + handling_of(b, plane.damage).leak_per_s;
+    return gone > 0.0f ? std::max(0.0f, b.fuel) / gone : 1e9f;
+}
+
+EngineFaults engine_faults(const Body& b, int e, const DamageParams& d, const SoundParams& p,
+                           float left_s) noexcept {
+    const auto q16 = [](float v, float most) {
+        return static_cast<std::int32_t>(std::lround(std::clamp(v, 0.0f, most) * kUnity));
+    };
+    EngineFaults f;
+    const float health = part_health(b, e == 0 ? Part::Engine : Part::Engine2, d);
+    const float smoke = d.fire.smoke_share;
+    if (smoke > 0.0f && health <= smoke) {
+        const float worse = std::clamp((smoke - health) / smoke, 0.0f, 1.0f);
+        f.miss = q16(p.engine_miss * (0.03f + 0.97f * worse * std::sqrt(worse)), 0.9f);
+        f.cough = q16((worse - 0.6f) / 0.4f, 1.0f);
+        const float bad = d.fire.ignite_share;
+        if (bad > 0.0f && health <= bad) {
+            f.knock = q16(p.engine_knock * (0.35f + 0.65f * (bad - health) / bad), 2.0f);
+        }
+    }
+    if (left_s >= 0.0f && left_s < p.sputter_s) {
+        f.starve = q16(1.0f - left_s / std::max(0.1f, p.sputter_s), 1.0f);
+    }
+    if (f.cough > 0 || f.starve > 0) {
+        f.bang = backfires(p);
+    }
+    return f;
+}
+
+EngineEnd end_of(const Body& b, int e, bool jet, float health) noexcept {
+    const Damage& m = b.damage;
+    if ((e == 0 ? m.engine : m.engine2) > 0.0f) {
+        return jet ? EngineEnd::JetStarved : EngineEnd::Starved;
+    }
+    if (jet) {
+        return EngineEnd::JetShotOut;
+    }
+    // A fire takes the last of an engine a sliver at a time; anything more at once was a hit.
+    const bool burning = m.burning[e == 0 ? 0 : 1];
+    return m.burned || (burning && health < 1.0f) ? EngineEnd::BurntOut : EngineEnd::ShotOut;
+}
+
+std::int32_t end_ms(EngineEnd end, bool starved, const SoundParams& p) noexcept {
+    const auto ms = [](float s) {
+        return static_cast<std::int32_t>(std::lround(std::clamp(s, 0.05f, 20.0f) * 1000.0f));
+    };
+    switch (end) {
+    case EngineEnd::ShotOut:
+        return ms(p.shot_out_s);
+    case EngineEnd::BurntOut:
+        return ms(p.burnt_out_s);
+    case EngineEnd::Starved:
+        return starved ? 900 : ms(p.sputter_s);
+    case EngineEnd::JetShotOut:
+        return 2'200;
+    case EngineEnd::JetStarved:
+        return 4'000;
+    case EngineEnd::None:
+        break;
+    }
+    return 0;
+}
 
 SoundPoint body_point(const Body& b, const SoundParams& p) noexcept {
     SoundPoint s{b.x, b.y, b.z};
@@ -271,7 +493,24 @@ VoiceParams engine_heard(const Body& b, const SoundPoint& at, const ViewXf& xf, 
     return v;
 }
 
+namespace {
+
+// Whether an engine's faults have moved enough to say so again.
+bool moved_fault(const EngineFaults& a, const EngineFaults& b) noexcept {
+    const auto by = [](std::int32_t x, std::int32_t y) {
+        return std::abs(x - y) > kLoadStep || (x == 0) != (y == 0);
+    };
+    return a.end != b.end || by(a.miss, b.miss) || by(a.cough, b.cough) || by(a.knock, b.knock) ||
+           by(a.starve, b.starve) || by(a.bang, b.bang);
+}
+
+} // namespace
+
 bool worth_sending(const VoiceParams& sent, const VoiceParams& now) noexcept {
+    // How loud it is altogether: its gain, and what a racing engine is held to inside the model.
+    const auto loud = [](const VoiceParams& v) {
+        return v.gain * (static_cast<float>(v.model[0].level) / static_cast<float>(kUnity));
+    };
     bool model = false;
     for (std::size_t e = 0; e < sent.model.size(); ++e) {
         const EngineInputs& a = sent.model[e];
@@ -279,10 +518,10 @@ bool worth_sending(const VoiceParams& sent, const VoiceParams& now) noexcept {
         model = model || a.firing != b.firing || a.highcut != b.highcut ||
                 moved(static_cast<float>(a.rpm), static_cast<float>(b.rpm), kPitchStep, 0.0f) ||
                 std::abs(a.load - b.load) > kLoadStep ||
-                std::abs(a.overrun - b.overrun) > kLoadStep ||
+                std::abs(a.overrun - b.overrun) > kLoadStep || moved_fault(a.faults, b.faults) ||
                 (a.overrun == 0) != (b.overrun == 0) || std::abs(a.airspeed - b.airspeed) >= 2;
     }
-    return model || sent.engine != now.engine || moved(sent.gain, now.gain, kGainStep, 0.001f) ||
+    return model || sent.engine != now.engine || moved(loud(sent), loud(now), kGainStep, 0.001f) ||
            std::abs(sent.pan - now.pan) > kPanStep ||
            moved(sent.pitch, now.pitch, kPitchStep, 0.0f) ||
            moved(sent.rpm, now.rpm, kPitchStep, 0.0f) ||
@@ -313,7 +552,7 @@ void choose_heard(std::span<const Body> bodies, int bed, const SoundPoint& at,
     for (std::size_t i = 0; i < bodies.size(); ++i) {
         const Body& b = bodies[i];
         const int body = static_cast<int>(i);
-        if (body == bed || !engine_running(b)) {
+        if (body == bed || !engines_sound(b)) {
             continue;
         }
         const float gain = distance_gain(heard_distance(b.x - at.x, b.y - at.y, b.z - at.z, p), p);
@@ -321,7 +560,9 @@ void choose_heard(std::span<const Body> bodies, int bed, const SoundPoint& at,
         if (gain <= 0.0f || (!kept && gain < kStartGain)) {
             continue;
         }
-        scratch.push_back({body, kept ? gain * kKeepHeard : gain});
+        // (One heard going down keeps its place till it's down, so its howl isn't cut off halfway.)
+        const float held = kept && b.damage.going_down ? 1000.0f : 0.0f;
+        scratch.push_back({body, held + (kept ? gain * kKeepHeard : gain)});
     }
     take_loudest(scratch, cap, out);
 }
@@ -349,6 +590,11 @@ void EngineListen::dropped(int slot) noexcept {
     }
 }
 
+int EngineListen::others() const noexcept {
+    return static_cast<int>(std::count_if(voices_.begin(), voices_.end(),
+                                          [](const Voice& v) { return v.on && !v.keep; }));
+}
+
 bool EngineListen::waiting() const noexcept {
     return std::any_of(voices_.begin(), voices_.end(),
                        [](const Voice& v) { return v.on && v.cut; });
@@ -366,6 +612,60 @@ void EngineListen::stop_all(std::vector<EngineAction>& out) {
         }
         v = Voice{};
     }
+}
+
+void EngineListen::watch(Voice& v, const Body& b, bool yours, std::uint32_t tick,
+                         const SoundParams& p) noexcept {
+    // News held up so long that what happened meanwhile is over, or another battle's clock (one
+    // that has started again is far off too: it wraps).
+    const bool late = tick - v.seen > kEndLateTicks;
+    const bool jet = v.engine.family == EngineFamily::Jet;
+    for (std::size_t e = 0; e < v.life.size(); ++e) {
+        Voice::Life& l = v.life[e];
+        const int k = static_cast<int>(e);
+        if (engine_good(b, k)) {
+            if (l.end != EngineEnd::None && !late) {
+                l.back_at = l.back ? l.back_at : tick;
+                l.back = true;
+                if (tick - l.back_at < kBackToLifeTicks) {
+                    continue;
+                }
+            }
+            l = Voice::Life{};
+            v.struck = false;
+            l.good = true;
+            l.health = e == 0 ? b.damage.engine : b.damage.engine2;
+            continue;
+        }
+        l.back = false;
+        if (l.good) {
+            // It has just stopped: in the air, by its cause; down or landed, not at all.
+            const float health = l.health;
+            l = Voice::Life{};
+            if (b.outcome == Outcome::Flying && !late) {
+                l.end = end_of(b, k, jet, health);
+                l.starved = yours && b.damage.fuselage > 0.0f;
+                l.ms = end_ms(l.end, l.starved, p);
+                l.at = tick;
+                // (a recipe follows the throttle at once: what it was playing)
+                l.revs = v.model ? v.revs.revs(k) : v.sent.rpm;
+                l.throttle = b.throttle;
+            } else if (b.outcome == Outcome::Flying && v.model) {
+                l.fading = true;
+                l.at = tick;
+                l.revs = v.revs.revs(k);
+            }
+        } else if (l.end != EngineEnd::None && b.outcome != Outcome::Flying) {
+            l.end = EngineEnd::None;
+            v.struck = true;
+        } else if (l.end != EngineEnd::None &&
+                   (late || v.cut ||
+                    (tick - l.at) * 1000 / static_cast<std::uint32_t>(kTicksPerSecond) >
+                        static_cast<std::uint32_t>(l.ms + kEndTailMs))) {
+            l.end = EngineEnd::None;
+        }
+    }
+    v.seen = tick;
 }
 
 void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const Listener& listener,
@@ -412,18 +712,29 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
         if (there) {
             const Body& b = bodies[static_cast<std::size_t>(v.body)];
             const EngineSound now = body_engine(b, rules);
+            const float race = race_of(b, plane_of(rules, b).flight, p);
+            watch(v, b, v.body == listener.you, tick_of(v.body), p);
             if (v.model) {
                 same =
                     now == v.engine && recipes.on_model(now) &&
                     recipes.model_generation[static_cast<std::size_t>(now.family)] == v.generation;
-                v.revs.update(revs_in(b, now, recipes, revs), tick_of(v.body), revs);
+                v.revs.update(revs_in(b, now, recipes, revs, race), tick_of(v.body), revs);
             } else {
                 const int key = recipes.key_of(now.family);
+                if (key >= 0) {
+                    v.revs.update(
+                        recipe_revs(b, *recipes.recipe[static_cast<std::size_t>(key)], race),
+                        tick_of(v.body), revs);
+                }
                 same = now == v.engine && !recipes.on_model(now) && key == v.recipe && key >= 0 &&
                        recipes.generation[static_cast<std::size_t>(key)] == v.generation;
             }
-            // Stopped (not out-ranked or out of range): heard spinning down.
-            if (!keep && same && !v.cut && v.model && !engine_running(b) && turning(v.revs)) {
+            // Stopped (not out-ranked or out of range): in the air heard dying; down or landed,
+            // spinning down on the model, unless it raced or was dying all the way there.
+            const bool dying = v.life[0].end != EngineEnd::None || v.life[1].end != EngineEnd::None;
+            const bool spinning = b.outcome != Outcome::Flying && v.model && !v.racing &&
+                                  !v.struck && !engine_running(b) && turning(v.revs);
+            if (!keep && same && !v.cut && !engines_sound(b) && (dying || spinning)) {
                 heard_.push_back(v.body);
                 keep = true;
             }
@@ -490,9 +801,25 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
             model = slot->model;
         }
         VoiceParams heard;
+        const float race = race_of(b, plane_of(rules, b).flight, p);
+        if (fresh) {
+            // Newly heard, its engines are as they are: one dead already is silent.
+            slot->engine = engine;
+            slot->model = model;
+            for (std::size_t e = 0; e < slot->life.size(); ++e) {
+                slot->life[e] = Voice::Life{};
+                slot->life[e].good = engine_good(b, static_cast<int>(e));
+                slot->life[e].health = e == 0 ? b.damage.engine : b.damage.engine2;
+            }
+            slot->seen = tick_of(body);
+        }
+        slot->racing = b.damage.going_down && engines_sound(b);
+        slot->twin_fall = slot->twin_fall &&
+                          (b.damage.going_down ||
+                           std::max(slot->revs.revs(0), slot->revs.revs(1)) > 1.0f + kOverRating);
         if (model) {
             // Its revs: a plane newly heard starts on where they're heading.
-            const RevsInput in = revs_in(b, engine, recipes, revs);
+            const RevsInput in = revs_in(b, engine, recipes, revs, race);
             if (fresh) {
                 slot->revs = EngineRevs{};
                 slot->revs.update(in, tick_of(body), revs);
@@ -500,6 +827,8 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
             heard = own ? own_heard(b, p, listener.mode)
                         : outside_heard(b, ear.at, listener.xf, listener.view_w, p, ear.outside);
             heard.model = model_inputs(b, engine, slot->revs, in, rules, p);
+            hurt_inputs(*slot, b, engine, rules, p, body == listener.you, body == listener.eye,
+                        race, heard);
         } else {
             const Recipe& recipe = *recipes.recipe[static_cast<std::size_t>(key)];
             // Its recipe's high-cut times the tuning's (sound.engine_highcut): a new value is a
@@ -508,6 +837,12 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
             heard = own ? own_engine_heard(b, tune, recipe, p, listener.mode)
                         : engine_heard(b, ear.at, listener.xf, listener.view_w, tune, recipe, p,
                                        ear.outside);
+            if (fresh) {
+                slot->revs = EngineRevs{};
+                slot->revs.update(recipe_revs(b, recipe, race), tick_of(body), revs);
+            }
+            hurt_inputs(*slot, b, engine, rules, p, body == listener.you, body == listener.eye,
+                        race, heard);
         }
         EngineAction a;
         a.slot = static_cast<int>(slot - voices_.begin());

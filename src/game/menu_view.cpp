@@ -289,12 +289,6 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     }
     if (m.page == MenuPage::Audio) {
         const int item = audio_item(m, m.row);
-        switch (item) { // a type whose sounds haven't landed says when they come, muted or not
-        case kAudioWindCues:
-            return "Wind, SOS, low fuel, stall buffet: coming with the wind";
-        default:
-            break;
-        }
         if (volume_held(s, item)) {
             return "Muted: turn Mute off to change it";
         }
@@ -309,6 +303,8 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
             return "Every gun and every hit: yours and the other planes'";
         case kAudioExplosions:
             return "Bombs, crashes and flak";
+        case kAudioWindCues:
+            return "The wind with no engine, and your ears ringing";
         case kAudioMusic:
             return "The music: coming after the effects";
         case kAudioMode:
@@ -735,11 +731,9 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
             colour(r, SDL_Color{70, 82, 104, 255});
             SDL_RenderFillRect(r, &bar);
         }
-        // A row that can't be chosen is dimmed: the base's shop after an SOS or in the F-22, and a
-        // type volume whose sounds haven't landed yet (#407).
-        const bool shut = (m.page == MenuPage::Base && (m.sos_landing || m.secret_plane) &&
-                           !m.training && i == kBaseShop) ||
-                          (m.page == MenuPage::Audio && audio_coming(audio_item(m, i)));
+        // A row that can't be chosen is dimmed: the base's shop after an SOS or in the F-22.
+        const bool shut = m.page == MenuPage::Base && (m.sos_landing || m.secret_plane) &&
+                          !m.training && i == kBaseShop;
         const SDL_Color c = shut ? dim : lit ? title : plain;
         const float ty = y + (l.row_h < 10.0f   ? 1.0f
                               : l.row_h < 12.0f ? 2.0f
@@ -754,12 +748,12 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
             const bool audio = m.page == MenuPage::Audio;
             const bool fixed =
                 (m.page == MenuPage::Gameplay && i == kGameplayAssistance && !s.targeting) ||
-                (audio && (volume_held(s, audio_item(m, i)) || audio_coming(audio_item(m, i))));
+                (audio && volume_held(s, audio_item(m, i)));
             const std::string shown = fixed ? value : "< " + value + " >";
             const float vx = l.x + l.w - static_cast<float>(shown.size()) * kGlyph - 6.0f;
             if (audio && audio_volume(audio_item(m, i))) {
-                // A volume's bar is drawn as blocks between its arrows (#210). Without them (muted,
-                // or greyed until its sounds land) it stays where it was, in line with the others.
+                // A volume's bar is drawn as blocks between its arrows (#210). Without them (muted)
+                // it stays where it was, in line with the others.
                 const float ax =
                     l.x + l.w - (static_cast<float>(value.size()) + 4.0f) * kGlyph - 6.0f;
                 const float bar_x = ax + 2.0f * kGlyph;

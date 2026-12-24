@@ -38,6 +38,9 @@ struct RevsInput {
     // over its row's rated rpm, so the needle and the sound idle together); below 0,
     // RevsParams::idle_share.
     float idle_share = -1.0f;
+    // Over 0: a falling plane's good engine racing (#410): its revs head for this share of its
+    // rating, whatever the throttle. The sound's alone, never the tachometer's.
+    float race = 0.0f;
 };
 // A plane's: its throttle, and each engine running (engine_running, and that engine not shot out).
 // Its idle share is left to the caller, who knows its engine (idle_share_of).

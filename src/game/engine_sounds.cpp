@@ -4,7 +4,7 @@
 
 namespace wof::game {
 
-EngineSounds::EngineSounds() {
+EngineSounds::EngineSounds(bool pauses) : pauses_(pauses) {
     for (int k = 0; k < kEngineFamilies; ++k) {
         names_[static_cast<std::size_t>(k)] = family_recipe(static_cast<EngineFamily>(k));
     }
@@ -71,8 +71,9 @@ void EngineSounds::run(Audio& audio) {
                 said_[family] = true;
             }
             PlayOptions how;
-            how.seed = a.seed; // a world's sound: it pauses with the game
-            how.keep = a.keep; // your own engine, never dropped for another voice (#408)
+            how.seed = a.seed;
+            how.pauses = pauses_; // a world's sound: it pauses with the game
+            how.keep = a.keep;    // your own engine, never dropped for another voice (#408)
             if (a.model) {
                 // On the engine model (#419): its family's spec on its own row.
                 v = audio.start_engine(a.family, a.row, a.engines, a.seeds, a.params, how);

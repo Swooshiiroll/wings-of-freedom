@@ -67,7 +67,8 @@ std::string cut(const std::string& s, std::size_t chars) {
 // (main.cpp maps X to the fly-by, Y to the muffle and RT to the mode on the board, and LT held
 // fires as G does); ui::prompt swaps the rest. A GUNS row's: G held fires it, a HITS row's lands it
 // (#408), and a BOMBS row's drops a stick (#409).
-std::vector<std::string> hints(bool gun, bool hit, bool bomb, bool crash, bool heavy, bool flak) {
+std::vector<std::string> hints(bool gun, bool hit, bool bomb, bool crash, bool heavy, bool flak,
+                               bool engine, bool wounds) {
     const bool pad = ui::prompting().has_value();
     const std::string fly = pad ? std::string(1, pad_token(PadButton::X)) : "F";
     const std::string muffle = pad ? std::string(1, pad_token(PadButton::Y)) : "M";
@@ -98,6 +99,15 @@ std::vector<std::string> hints(bool gun, bool hit, bool bomb, bool crash, bool h
         return {ui::prompt("UP/DOWN PICK   HOLD " + fire + " FIRE   " + fly + " FLY-BY   " +
                            muffle + " MUFFLE"),
                 ui::prompt("Q/E AS PLANE   " + mode + " MODE   ESC BACK")};
+    }
+    if (wounds) {
+        return {ui::prompt("UP/DOWN PICK   ENTER THE RINGING   " + fire + " YOUR WOUNDS"),
+                ui::prompt(mode + " MODE   ESC BACK")};
+    }
+    if (engine) {
+        return {ui::prompt("UP/DOWN PICK  ENTER PLAY  " + fly + " FLY-BY  " + fire + " HURT  " +
+                           muffle + " MUFFLE"),
+                ui::prompt("Left/Right THROTTLE   Q/E AS PLANE   " + mode + " MODE   ESC BACK")};
     }
     return {ui::prompt("UP/DOWN PICK   ENTER PLAY   " + fly + " FLY-BY   " + muffle + " MUFFLE"),
             ui::prompt("Left/Right THROTTLE   Q/E AS PLANE   " + mode + " MODE   ESC BACK")};
@@ -579,6 +589,132 @@ void SoundBoard::strike(float dt, Audio* audio, const SoundLibrary& library, con
         audio->hit(hits_, std::span(shots).first(static_cast<std::size_t>(layers)));
     }
     struck_s_ += std::min(static_cast<double>(dt), 0.1); // a stalled frame isn't a burst
+}
+
+// ---- An engine's troubles (#410) ----
+
+namespace {
+
+// Every trouble as yours, then a good engine's plane going down past you.
+constexpr int kBoardTroubles = kTroubles + 1;
+Trouble board_trouble(int k) noexcept {
+    return k < kTroubles ? static_cast<Trouble>(k) : Trouble::Howling;
+}
+std::string board_trouble_word(int k) {
+    return k < kTroubles ? trouble_word(static_cast<Trouble>(k)) : "ANOTHER FALLING BY YOU";
+}
+
+} // namespace
+
+void SoundBoard::start_trouble(Audio* audio, const SoundLibrary& library, const Rules& rules) {
+    const std::vector<const EngineEntry*> u = users(library);
+    if (audio == nullptr || u.empty()) {
+        return;
+    }
+    as_ = std::max(as_, 1); // as written: the first plane that has it
+    const EngineEntry* x = as_plane(library);
+    if (x == nullptr) {
+        return;
+    }
+    stop(audio);
+    trouble_ = (trouble_ + 1) % kBoardTroubles;
+    hurt_.emplace(rules, x->plane, outfit_with(FitPart::Engine, x->step), board_trouble(trouble_),
+                  trouble_ < kTroubles ? HurtFlight::From::Yours : HurtFlight::From::Past,
+                  static_cast<float>(throttle_) / 100.0f);
+    hurt_s_ = 0.0;
+}
+
+void SoundBoard::fly_trouble(float dt, Audio* audio, const SoundLibrary& library,
+                             const SoundParams& p) {
+    if (!hurt_ || audio == nullptr) {
+        return;
+    }
+    // The board's clock in the game's ticks, a stalled frame no more than a tenth of a second.
+    hurt_s_ += std::min(static_cast<double>(dt), 0.1);
+    for (const double due = hurt_s_ * kTicksPerSecond; hurt_->clock() + 1.0 <= due;) {
+        hurt_->tick();
+    }
+    const SoundMode mode =
+        mode_ == HearMode::Simulation ? SoundMode::Simulation : SoundMode::Arcade;
+    const SoundParams heard_with = hurt_->heard_with(p);
+    const Listener l = hurt_->listener(mode_);
+    hurt_engines_.update(audio, library, hurt_->bodies(), hurt_->rules(), l, heard_with, mode,
+                         RevsClocks::world(hurt_->clock()), revs_params_);
+    hurt_glides_.update(audio, hurt_->bodies(), hurt_->rules(), l, heard_with, mode, hurt_->clock(),
+                        100, 100, hurt_engines_.others(), hurt_engines_.waiting());
+    if (hurt_->over()) {
+        stop_trouble(audio);
+    }
+}
+
+void SoundBoard::stop_trouble(Audio* audio) {
+    if (hurt_) {
+        hurt_engines_.stop(audio);
+        hurt_glides_.stop(audio);
+    }
+    hurt_.reset();
+}
+
+// ---- Your wounds (#410 step 5) ----
+
+bool SoundBoard::picked_wounds(const SoundLibrary& library) const noexcept {
+    const SoundEntry* e = picked(library);
+    return e != nullptr && e->name == "wound-ringing";
+}
+
+void SoundBoard::start_wound(Audio* audio, const Rules& rules) {
+    if (audio == nullptr) {
+        return;
+    }
+    stop(audio);
+    wound_scene_ = (wound_scene_ + 1) % kWoundScenes;
+    wound_.emplace(rules, static_cast<WoundScene>(wound_scene_));
+    wound_s_ = 0.0;
+}
+
+void SoundBoard::fly_wound(float dt, Audio* audio, const SoundLibrary& library,
+                           const SoundParams& p) {
+    if (!wound_ || audio == nullptr) {
+        return;
+    }
+    // The board's clock in the game's ticks, a stalled frame no more than a tenth of a second.
+    wound_s_ += std::min(static_cast<double>(dt), 0.1);
+    const Rules& rules = wound_->rules();
+    for (const double due = wound_s_ * kTicksPerSecond; wound_->clock() + 1.0 <= due;) {
+        wound_->tick();
+        const GunClocks clocks = GunClocks::world(wound_->clock());
+        wound_hits_.collect(audio, wound_->world(), rules, 0, 0, clocks);
+        wound_blasts_.collect(audio, wound_->world(), wound_->before(), rules, LookParams{}, 0,
+                              clocks);
+    }
+    const SoundMode mode =
+        mode_ == HearMode::Simulation ? SoundMode::Simulation : SoundMode::Arcade;
+    const World& w = wound_->world();
+    const GunClocks clocks = GunClocks::world(wound_->clock());
+    const Listener l = wound_->listener(mode_);
+    // As main.cpp: the wounds first, then everything by what they leave.
+    const SoundParams heard = wounds_.update(audio, w.bodies, l, p, mode, clocks, 100);
+    wound_engines_.update(audio, library, w.bodies, rules, l, heard, mode,
+                          RevsClocks::world(wound_->clock()), revs_params_);
+    wound_guns_.update(audio, GunScene{w.bodies, w.bodies, w.rounds}, rules, l, heard, mode, clocks,
+                       100, wound_engines_.waiting());
+    wound_hits_.update(audio, w.bodies, l, heard, mode, clocks, 100, wound_engines_.waiting());
+    wound_blasts_.update(audio, w.bodies, w, rules, clocks, l, heard, mode, 100,
+                         wound_engines_.waiting());
+    if (wound_->seconds() >= wound_->length_s(p)) {
+        stop_wound(audio);
+    }
+}
+
+void SoundBoard::stop_wound(Audio* audio) {
+    if (wound_) {
+        wound_engines_.stop(audio);
+        wound_guns_.stop(audio);
+        wound_hits_.stop(audio);
+        wound_blasts_.stop(audio);
+        wounds_.stop(audio);
+    }
+    wound_.reset();
 }
 
 // ---- The BOMBS rows (#409 step 1) ----
@@ -1165,6 +1301,8 @@ void SoundBoard::stop(Audio* audio) {
     stop_guns(audio);
     stop_hits(audio);
     stop_bombs(audio);
+    stop_trouble(audio);
+    stop_wound(audio);
 }
 
 void SoundBoard::start(Audio* audio, const SoundLibrary& library, const SoundParams& p,
@@ -1219,6 +1357,8 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
             stop(audio);
             row_ = to;
             as_ = 0; // another sound: as written
+            trouble_ = -1;
+            wound_scene_ = -1;
             row_name_ = row_name_of(library, row_);
         }
     };
@@ -1376,7 +1516,7 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
     } else if (key == SDL_SCANCODE_C) {
         // As a plane, Sound Mode for the preview (#407): ARCADE or SIMULATION, gliding as in
         // flight.
-        if (as_plane(library) != nullptr) {
+        if (as_plane(library) != nullptr || picked_wounds(library)) {
             mode_ = mode_ == HearMode::Arcade ? HearMode::Simulation : HearMode::Arcade;
             if (playing_ && audio != nullptr) {
                 audio->set(voice_, heard(library, p, rules));
@@ -1387,6 +1527,8 @@ bool SoundBoard::key(std::optional<MenuInput> nav, SDL_Scancode key, Audio* audi
         const int planes = static_cast<int>(users(library).size());
         if (planes > 0) {
             as_ = (as_ + (key == SDL_SCANCODE_E ? 1 : planes)) % (planes + 1);
+            stop_trouble(audio); // (another plane's starts over)
+            trouble_ = -1;
             if (playing_ && loop_ && !fly_) {
                 // A twin's second engine comes in at its start.
                 start(audio, library, p, rules, false);
@@ -1437,6 +1579,14 @@ void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, con
         fly(dt, audio, p, rules, 0.0f);
     }
     fire_flak(dt, audio, library, p, rules, trigger);
+    if (trigger && !crash_held_ && !users(library).empty()) {
+        start_trouble(audio, library, rules); // an engine's: G is its next trouble, once a press
+    }
+    if (trigger && !crash_held_ && picked_wounds(library)) {
+        start_wound(audio, rules); // your wounds': the next, once a press
+    }
+    fly_trouble(dt, audio, library, p);
+    fly_wound(dt, audio, library, p);
     crash_held_ = trigger;
     // A loop playing starts again with its new recipe or spec once the audio has them (a new bank
     // can wait a while: Audio::update), so it never starts on the old.
@@ -2017,12 +2167,35 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
              : firing_ ? "FIRING: " + std::to_string(rounds_) + " ROUNDS"
                        : "HOLD " + fire_key + " TO FIRE",
              gun_fly_ || firing_ ? ui::kGood : ui::kDim);
+    } else if (wound_) {
+        note(std::string(wound_scene_word(static_cast<WoundScene>(wound_scene_))) + ": " +
+                 fixed(wound_->seconds(), 1) + "/" + fixed(wound_->length_s(p), 1) + " S",
+             ui::kGood);
+    } else if (hurt_) {
+        note(board_trouble_word(trouble_) + ": " + fixed(hurt_->seconds(), 1) + "/" +
+                 fixed(hurt_->length_s(), 1) + " S",
+             ui::kGood);
     } else if (fly_) {
         note("FLY-BY: " + fixed(fly_s_, 1) + " OF " + fixed(kFlyBySeconds, 1) + " S", ui::kGood);
     } else if (playing_) {
         note(loop_ ? "PLAYING (ENTER STOPS IT)" : "PLAYING", ui::kGood);
     } else {
         note("NOT PLAYING", ui::kDim);
+    }
+    if (!users(library).empty()) {
+        const std::string key =
+            ui::prompting() ? std::string(1, pad_token(PadButton::LeftTrigger)) : "G";
+        note("HURT (" + key + "): " + board_trouble_word((trouble_ + 1) % kBoardTroubles) + " NEXT",
+             ui::kDim);
+    }
+    if (picked_wounds(library)) {
+        const std::string key =
+            ui::prompting() ? std::string(1, pad_token(PadButton::LeftTrigger)) : "G";
+        note("WOUNDS (" + key + "): " +
+                 wound_scene_word(static_cast<WoundScene>((wound_scene_ + 1) % kWoundScenes)) +
+                 " NEXT",
+             ui::kDim);
+        note(mode_ == HearMode::Arcade ? "HEARD IN ARCADE" : "HEARD IN SIMULATION", ui::kDim);
     }
     note("MASTER " + std::to_string(s.master_volume) + "  EFFECTS " +
              std::to_string(s.effects_volume) + "  MUSIC " + std::to_string(s.music_volume),
@@ -2193,7 +2366,7 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
     if (ui::tips()) {
         const std::vector<std::string> keys =
             hints(gun.has_value(), hit.has_value(), bomb.has_value(), crash.has_value(), heavy,
-                  flak.has_value());
+                  flak.has_value(), !users(library).empty(), picked_wounds(library));
         ui::centred(r, 0.0f, w, h - 22.0f, keys[0], ui::kDim);
         ui::centred(r, 0.0f, w, h - 12.0f, keys[1], ui::kDim);
     }
