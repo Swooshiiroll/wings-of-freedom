@@ -114,6 +114,15 @@ EdgeArrow edge_arrow(float px, float py, int view_w, int view_h, float margin) n
     return a;
 }
 
+std::array<std::array<float, 2>, 4> arrow_outline(float angle_rad, float size) noexcept {
+    const float c = std::cos(angle_rad) * size;
+    const float s = std::sin(angle_rad) * size;
+    const auto point = [c, s](float ahead, float aside) {
+        return std::array<float, 2>{c * ahead - s * aside, s * ahead + c * aside};
+    };
+    return {point(7.0f, 0.0f), point(-7.0f, 5.0f), point(-4.0f, 0.0f), point(-7.0f, -5.0f)};
+}
+
 std::vector<ArrowGroup> group_arrows(const std::vector<Sighting>& seen, float spread_rad) {
     std::vector<std::size_t> order(seen.size());
     for (std::size_t i = 0; i < order.size(); ++i) {

@@ -83,6 +83,13 @@ struct RingSize {
 // The 1 px outline of an ellipse with those half axes, as offsets from its centre.
 [[nodiscard]] std::vector<std::array<int, 2>> ellipse_outline(int half_w, int half_h);
 
+// An edge arrow's outline from its middle, px: its tip, one barb, the notch behind it and the other
+// barb. Longer than it's wide, so its tip is plain however it's turned (an even triangle's could be
+// any corner; #461). `size` 1, or more for a bomber's; at up to 1.7 it stays inside the 12 px
+// margin of edge_arrow.
+[[nodiscard]] std::array<std::array<float, 2>, 4> arrow_outline(float angle_rad,
+                                                                float size) noexcept;
+
 // One arrow stands for the enemies in about the same direction (design/flight.md, Enemies): the
 // nearest first, each joining a group within `spread_rad` of its angle.
 struct Sighting {

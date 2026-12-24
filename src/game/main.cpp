@@ -1897,7 +1897,7 @@ void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
         return SDL_FColor{static_cast<float>(c.r) / 255.0f, static_cast<float>(c.g) / 255.0f,
                           static_cast<float>(c.b) / 255.0f, 1.0f};
     };
-    const SDL_FColor red = f(arrow);
+    const SDL_FColor own = f(arrow);
     const auto triangle = [r](SDL_FPoint a, SDL_FPoint b, SDL_FPoint c, SDL_FColor colour) {
         const std::array<SDL_Vertex, 3> v{
             {{a, colour, {0.0f, 0.0f}}, {b, colour, {0.0f, 0.0f}}, {c, colour, {0.0f, 0.0f}}}};
@@ -1906,13 +1906,14 @@ void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
     // 0.45 rad: about 25 degrees either way share an arrow.
     for (const ArrowGroup& g : group_arrows(seen, 0.45f)) {
         const EdgeArrow& a = arrows[g.nearest];
-        const float c = std::cos(a.angle_rad);
-        const float s = std::sin(a.angle_rad);
-        const float k = g.bomber ? 1.7f : 1.0f; // a bomber's arrow is bigger
-        triangle({a.x + c * 7.0f * k, a.y + s * 7.0f * k},
-                 {a.x - c * 3.0f * k - s * 5.0f * k, a.y - s * 3.0f * k + c * 5.0f * k},
-                 {a.x - c * 3.0f * k + s * 5.0f * k, a.y - s * 3.0f * k - c * 5.0f * k},
-                 g.locked ? SDL_FColor{1.0f, 1.0f, 1.0f, 1.0f} : red);
+        const auto outline =
+            arrow_outline(a.angle_rad, g.bomber ? 1.7f : 1.0f); // a bomber's bigger
+        const auto at = [&](std::size_t i) {
+            return SDL_FPoint{a.x + outline[i][0], a.y + outline[i][1]};
+        };
+        const SDL_FColor colour = g.locked ? SDL_FColor{1.0f, 1.0f, 1.0f, 1.0f} : own;
+        triangle(at(0), at(1), at(2), colour);
+        triangle(at(0), at(2), at(3), colour);
     }
 }
 

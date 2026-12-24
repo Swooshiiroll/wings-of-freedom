@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <numbers>
 #include <string>
@@ -153,6 +154,25 @@ TEST_CASE("Edge arrows: none for what's on screen, else on the edge toward it") 
     CHECK(corner.y == doctest::Approx(10.0f));
     CHECK(corner.x < 240.0f);
     CHECK(corner.x > 10.0f);
+}
+
+TEST_CASE("An edge arrow's tip is plain whichever way it points, and stays in the view (#461)") {
+    for (int deg = 0; deg < 360; deg += 15) {
+        CAPTURE(deg);
+        const float angle = static_cast<float>(deg) * std::numbers::pi_v<float> / 180.0f;
+        const auto shape = arrow_outline(angle, 1.0f);
+        const auto apart = [&shape](std::size_t i, std::size_t j) {
+            return std::hypot(shape[i][0] - shape[j][0], shape[i][1] - shape[j][1]);
+        };
+        // The tip lies that way, and its two sides are far longer than the back is wide.
+        CHECK(shape[0][0] == doctest::Approx(7.0f * std::cos(angle)).epsilon(0.001));
+        CHECK(shape[0][1] == doctest::Approx(7.0f * std::sin(angle)).epsilon(0.001));
+        CHECK(apart(0, 1) == doctest::Approx(apart(0, 3)));
+        CHECK(apart(0, 1) > 1.4f * apart(1, 3));
+        // A bomber's, the biggest, stays inside the margin it's kept from the edge by.
+        const auto big = arrow_outline(angle, 1.7f);
+        CHECK(std::hypot(big[0][0], big[0][1]) < 12.0f);
+    }
 }
 
 TEST_CASE("Planes in about the same direction share one arrow, toward the nearest") {

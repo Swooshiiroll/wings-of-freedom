@@ -51,7 +51,8 @@ them under its version (see CLAUDE.md, "Releasing").
   follows. The locked target stays white, an enemy's chevrons still turn red only when you're level,
   and the lobby and the scoreboard keep each player's own colour (`kEnemyArrow`, `kTeammateArrow`,
   `kEscortArrow`, `core/mp_screens`). **The edge arrows no longer have a height mark** beside them
-  (higher, level or lower), whoever they point to.
+  (higher, level or lower), whoever they point to, and are slimmer, so their tip is plain
+  however they're turned (`arrow_outline`, `core/view`).
 
 - **Japan, a fourth nation** (design/japan.md): twelve fighters, the A2N3 (1933) to the N1K2-J (1945), each
   with its model, markings, researched figures, upgrades and armour by zone (design/ladders). It has its

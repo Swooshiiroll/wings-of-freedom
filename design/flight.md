@@ -716,7 +716,8 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - **Off-screen enemies** get a red arrow at the screen edge (owner, 2026-11-27; a clear red since
   #461, white for the target you've locked). Enemies in about the same direction share one, toward
   the nearest of them. No numbers, and no height: the mark beside it for higher, level or lower was
-  taken out (owner, 2026-12-23, #461).
+  taken out (owner, 2026-12-23, #461). The arrow is slim, with a notch behind, so you can tell its
+  tip however it's turned.
 - A plane **shot down** loses its arrow and bracket at once, while it is still falling (owner,
   2026-11-29).
 
