@@ -348,6 +348,7 @@ struct Options {
     bool targeting_off = false;    // --targeting off: the Targeting Aid off, for a shot (#394)
     bool has_stick_layout = false; // --stick-layout classic|twin: the pad's (#399)
     StickLayout stick_layout = StickLayout::Classic;
+    bool combined_fire = false;        // --combined-fire on: Combined fire on, for a shot (#444)
     float intro_s = -1.0f;             // --intro S: a shot S seconds into the mission intro
     bool sos = false;                  // --sos: call it at the start
     bool hold_fire = false;            // --shot: hold the guns
@@ -703,6 +704,13 @@ int parse_options(int argc, char** argv, Options& out) {
             out.has_stick_layout = true;
             out.stick_layout =
                 std::strcmp(argv[i], "twin") == 0 ? StickLayout::Twin : StickLayout::Classic;
+        } else if (std::strcmp(argv[i], "--combined-fire") == 0 && has_value) {
+            ++i;
+            if (std::strcmp(argv[i], "on") != 0 && std::strcmp(argv[i], "off") != 0) {
+                std::fprintf(stderr, "--combined-fire takes on or off\n");
+                return 2;
+            }
+            out.combined_fire = std::strcmp(argv[i], "on") == 0;
         } else if (std::strcmp(argv[i], "--sos") == 0) {
             out.sos = true;
         } else if (std::strcmp(argv[i], "--range") == 0 && has_value) {
@@ -3090,6 +3098,9 @@ int main(int argc, char** argv) {
                 effects_held = hold;
             }
         };
+        if (opts.combined_fire) {
+            settings.combined_fire = true;
+        }
         Menu menu;
         menu.home = nation;
         menu.test_build = test_build;
@@ -5088,6 +5099,15 @@ int main(int argc, char** argv) {
         game::Gamepads pads;
         std::uint32_t pad_prev = 0;
         PadGate pad_gate;
+        // The mouse's buttons as keys (#445): the gate between the menus and flight, and the ones
+        // pressed in flight this frame.
+        PadGate mouse_gate;
+        std::uint32_t mouse_new = 0;
+        // Whether the pointer is kept in the window, hidden; and, once it's let go, the clicks that
+        // wait for it to move: a menu that opens by itself mid-burst takes none unseen.
+        bool pointer_kept = false;
+        ClickWait clicks_wait;
+        std::uint64_t wait_click_ns = 0; // the click that started a key slot's wait
         // Menus by pad, and the game's own repeat for a direction key held (#320): both reach
         // the screens as key presses from kGameKeys, through the same handlers as real keys.
         PadNav pad_menu;
@@ -6450,6 +6470,16 @@ int main(int argc, char** argv) {
             // Each event, real or the game's own (kGameKeys), goes to the screen showing.
             const auto on_event = [&](const SDL_Event& e) {
                 const bool in_menu = menu.page != MenuPage::Closed;
+                // As a menu takes over from flight, clicks wait for the pointer to move (#445). Not
+                // on a key's slot that waits for one, nor a touch, which is aimed as it's made.
+                if (e.type == SDL_EVENT_MOUSE_MOTION) {
+                    clicks_wait.moved(e.motion.x, e.motion.y);
+                } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                           (clicks_wait.on || (pointer_kept && busy())) &&
+                           e.button.which != SDL_TOUCH_MOUSEID &&
+                           !(menu.capturing && menu.page == MenuPage::Controls)) {
+                    return;
+                }
                 pads.handle(e);
                 // The pointer hides while the keyboard or a pad is used, back when the mouse
                 // moves (#320).
@@ -6459,8 +6489,11 @@ int main(int argc, char** argv) {
                     menu.pad_last = opts.pad_model.has_value(); // before this press acts (#358)
                 }
                 if (e.type == SDL_EVENT_MOUSE_MOTION) {
-                    SDL_ShowCursor();
-                } else if (e.type == SDL_EVENT_KEY_DOWN && e.key.which != kGameKeys) {
+                    if (!pointer_kept) { // flying with the mouse's buttons, it stays hidden (#445)
+                        SDL_ShowCursor();
+                    }
+                } else if (e.type == SDL_EVENT_KEY_DOWN && e.key.which != kGameKeys &&
+                           !(clicks_wait.on && e.key.repeat)) { // a key held from flight (#445)
                     SDL_HideCursor();
                 }
                 // A direction key pressed in a menu repeats while held, timed by the game.
@@ -6539,6 +6572,14 @@ int main(int argc, char** argv) {
                     const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
                     const MenuHit hit = menu_hit(menu, screen.fit.w, screen.fit.h, at.x, at.y);
                     menu_hover(menu, hit.row, hit.slot);
+                } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && menu.capturing &&
+                           menu.page == MenuPage::Controls) {
+                    // A key's slot waiting takes any mouse button, wherever it's clicked (#445),
+                    // but not the second click of a double-click on it.
+                    const int code = mouse_code(e.button.button);
+                    if (!double_click(code, wait_click_ns, e.button.timestamp)) {
+                        apply_menu(menu_key(menu, code, settings));
+                    }
                 } else if (in_menu && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                            e.button.button == SDL_BUTTON_LEFT) {
                     const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
@@ -6552,7 +6593,11 @@ int main(int argc, char** argv) {
                                       game::menu_value_chars(menu, settings, hit.row), at.x,
                                       game::menu_value_tight(menu, settings, hit.row));
                         apply_menu(menu_click(menu, hit.row, hit.slot, settings, dir));
+                        wait_click_ns = menu.capturing ? e.button.timestamp : 0;
                     }
+                } else if (!in_menu && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                           mouse_code(e.button.button) != kNoKey) {
+                    mouse_new |= SDL_BUTTON_MASK(e.button.button); // acts below, with the pad's
                 } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                     if (e.key.key == SDLK_F1) {
                         overlay = !overlay;
@@ -6645,13 +6690,53 @@ int main(int argc, char** argv) {
                     } else {
                         for (std::size_t i = 0; i < kActions; ++i) {
                             const auto a = static_cast<Action>(i);
-                            if (game::is_key(settings.keys, a, e.key.scancode)) {
+                            if (game::is_key(settings.keys, a, static_cast<int>(e.key.scancode))) {
                                 press(a);
                             }
                         }
                     }
                 }
             };
+            // Whether the window has the keyboard: out of it, no mouse button is flight input, as
+            // no key is (SDL lets the keys go, but may miss a button let go elsewhere).
+            const auto has_focus = [&]() {
+                return (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+            };
+            // The mouse's gate (#445): a button held as a menu closes, or as the window comes
+            // back, waits to be let go, so the click that chose Resume doesn't fire.
+            const auto gate_mouse = [&]() {
+                if (!has_focus()) {
+                    mouse_new = 0;
+                }
+                const std::uint32_t held = SDL_GetMouseState(nullptr, nullptr);
+                mouse_gate.begin(held);
+                mouse_gate.settle(busy() || !has_focus(), held, mouse_new);
+            };
+            // While you fly with a mouse button bound, the pointer stays in the window, hidden: a
+            // click outside it would go to another window, and pause. In a network game that's the
+            // whole battle, at base and waiting to respawn too (owner). As a menu takes over, the
+            // pointer shows, and clicks wait for it to move.
+            const auto keep_pointer = [&]() {
+                const bool keep = !tool_mode && !busy() && !battle_over() && has_focus() &&
+                                  mouse_bound(settings.keys);
+                if (keep == pointer_kept) {
+                    return;
+                }
+                pointer_kept = keep;
+                SDL_SetWindowMouseGrab(window, keep);
+                if (keep) {
+                    clicks_wait.stop();
+                    SDL_HideCursor();
+                } else {
+                    float x = 0.0f;
+                    float y = 0.0f;
+                    SDL_GetMouseState(&x, &y);
+                    clicks_wait.start(x, y);
+                    SDL_ShowCursor();
+                }
+            };
+            keep_pointer(); // a menu that opened since the last frame, before its first click
+            mouse_new = 0;
             SDL_Event e;
             while (SDL_PollEvent(&e)) {
                 on_event(e);
@@ -6872,6 +6957,8 @@ int main(int argc, char** argv) {
             // A pad button that closed a menu this frame, or is held as it closes, waits to be
             // let go before it flies.
             pad_gate.settle(busy(), pad_now.buttons, pad_new);
+            gate_mouse();
+            keep_pointer();
             if (busy()) {
                 holds = Holds{};
                 tapped = {};
@@ -6882,6 +6969,12 @@ int main(int argc, char** argv) {
                     if (button && pad_started.down(*button) &&
                         pad_gate.flight(1u << static_cast<unsigned>(*button)) != 0u) {
                         press(a);
+                    }
+                    for (int b = 1; b <= kMouseButtons; ++b) {
+                        if ((mouse_gate.flight(mouse_new) & SDL_BUTTON_MASK(b)) != 0u &&
+                            game::is_key(settings.keys, a, mouse_code(b))) {
+                            press(a);
+                        }
                     }
                 }
             }
@@ -7454,11 +7547,19 @@ int main(int argc, char** argv) {
             last = now;
             // The keys held, less the one that closed the menu until it's let go (so choosing
             // Resume with Space doesn't drop a bomb).
-            std::array<bool, SDL_SCANCODE_COUNT> keys{};
+            std::array<bool, kKeyCodes> keys{};
             int key_count = 0;
             const bool* state = SDL_GetKeyboardState(&key_count);
-            std::copy(state, state + std::min(key_count, static_cast<int>(keys.size())),
-                      keys.begin());
+            std::copy(state, state + std::min(key_count, kScancodes), keys.begin());
+            // The mouse's buttons after them (#445), less one still held from a menu (gated again:
+            // the Hangar at base may have closed since, its time up).
+            gate_mouse();
+            const std::uint32_t mouse_held =
+                has_focus() ? mouse_gate.flight(SDL_GetMouseState(nullptr, nullptr)) : 0u;
+            for (int b = 1; b <= kMouseButtons; ++b) {
+                keys[static_cast<std::size_t>(mouse_code(b))] =
+                    (mouse_held & SDL_BUTTON_MASK(b)) != 0u;
+            }
             if (closed_by > 0 && closed_by < static_cast<int>(keys.size())) {
                 if (keys[static_cast<std::size_t>(closed_by)]) {
                     keys[static_cast<std::size_t>(closed_by)] = false;
@@ -7549,10 +7650,12 @@ int main(int argc, char** argv) {
                         holds.extinguish.update(down(Action::Extinguish), kTickSeconds).hold;
                     sos_pressed = holds.sos.update(down(Action::Sos), kTickSeconds).hold;
                     tapped = {};
-                    asked = merge_commands(game::read_command(settings, keys.data(), switch_pressed,
-                                                              next_pressed, extinguish_pressed,
-                                                              sos_pressed, pads.any()),
-                                           pad_command(pad, settings.pad));
+                    asked = combine_fire(
+                        merge_commands(game::read_command(settings, keys.data(), switch_pressed,
+                                                          next_pressed, extinguish_pressed,
+                                                          sos_pressed, pads.any()),
+                                       pad_command(pad, settings.pad)),
+                        settings.combined_fire);
                 }
                 // Yours in your seat's place; in a --seats shot the others fly hands-off.
                 std::vector<InputCommand> commands(std::max(world.seats.size(), you + 1));

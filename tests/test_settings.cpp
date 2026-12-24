@@ -276,6 +276,72 @@ TEST_CASE("Audio: a volume off the bar's steps goes to the nearest; a bad one is
     CHECK(errors.find("music_volume: bad value loud") != std::string::npos);
 }
 
+TEST_CASE("Combined fire is off, saved, and off in a file from before it (#444)") {
+    const Settings s;
+    CHECK_FALSE(s.combined_fire);
+    CHECK(to_settings(s).find("combined_fire = off\n") != std::string::npos);
+    Settings on;
+    on.combined_fire = true;
+    const std::string text = to_settings(on);
+    CHECK(text.find("combined_fire = on\n") != std::string::npos);
+    Settings back;
+    std::string errors;
+    CHECK(from_settings(text, back, errors));
+    CHECK(back.combined_fire);
+    CHECK(back == on);
+    Settings old;
+    CHECK(from_settings("navigation_tips = on\n", old, errors));
+    CHECK_FALSE(old.combined_fire);
+    Settings bad;
+    CHECK_FALSE(from_settings("combined_fire = maybe\n", bad, errors));
+    CHECK_FALSE(bad.combined_fire);
+}
+
+TEST_CASE("Mouse buttons have codes past the keys', under the owner's names (#445)") {
+    CHECK(mouse_code(1) == 512); // SDL's order: left, middle, right and the two side buttons
+    CHECK(mouse_code(5) == 516);
+    CHECK(mouse_code(5) < kKeyCodes);
+    CHECK(mouse_code(0) == kNoKey);
+    CHECK(mouse_code(6) == kNoKey);
+    CHECK(std::string(mouse_name(mouse_code(1))) == "LMB");
+    CHECK(std::string(mouse_name(mouse_code(2))) == "MMB");
+    CHECK(std::string(mouse_name(mouse_code(3))) == "RMB");
+    CHECK(std::string(mouse_name(mouse_code(4))) == "MB4");
+    CHECK(std::string(mouse_name(mouse_code(5))) == "MB5");
+    CHECK(std::string(mouse_name(29)).empty()); // Z
+    CHECK(std::string(mouse_name(kNoKey)).empty());
+    CHECK(std::string(mouse_name(kKeyCodes)).empty());
+}
+
+TEST_CASE("Mouse buttons bind as keys do: none at first, one an action, saved and read (#445)") {
+    Settings s;
+    CHECK_FALSE(mouse_bound(s.keys));
+    const int left = mouse_code(1);
+    const int side = mouse_code(5);
+    CHECK(bind_key(s.keys, Action::Guns, 1, left));
+    CHECK(keys_of(s, Action::Guns) == KeyPair{29, left}); // Z stays
+    CHECK(mouse_bound(s.keys));
+    CHECK(bind_key(s.keys, Action::Heavy, 0, left)); // moved, as a key is
+    CHECK(keys_of(s, Action::Guns) == KeyPair{29, kNoKey});
+    CHECK(keys_of(s, Action::Heavy).main == left);
+    CHECK_FALSE(bind_key(s.keys, Action::Guns, 1, kKeyCodes)); // past the last button
+    CHECK(bind_key(s.keys, Action::Sos, 1, side));
+    Settings back;
+    std::string errors;
+    CHECK(from_settings(to_settings(s), back, errors));
+    CHECK(errors.empty());
+    CHECK(back == s);
+    clear_key(s.keys, Action::Heavy, 0);
+    CHECK(mouse_bound(s.keys)); // SOS's
+    clear_key(s.keys, Action::Sos, 1);
+    CHECK_FALSE(mouse_bound(s.keys));
+    // A code past the last button isn't read, and the action keeps its default key. So a build from
+    // before mouse buttons, whose last code was 511, does for theirs.
+    Settings bad;
+    CHECK_FALSE(from_settings("keys_version = 2\nkey.guns = 517 0\n", bad, errors));
+    CHECK(keys_of(bad, Action::Guns) == KeyPair{29, kNoKey});
+}
+
 TEST_CASE("The target button carries the owner's name (#396)") {
     CHECK(std::string(action_name(Action::NextTarget)) == "Next / sighted target");
 }

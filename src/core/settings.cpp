@@ -19,7 +19,7 @@ constexpr std::array<const char*, kActions> kFileNames = {
     return name == "aim_forgiveness" || name == "auto_targeting";
 }
 
-constexpr int kMaxScancode = 511;
+constexpr int kMaxKey = kKeyCodes - 1; // a mouse button's (#445)
 
 // The buttons' names in the file, in PadButton order.
 constexpr std::array<const char*, kPadButtons> kPadWords = {
@@ -231,7 +231,7 @@ template <std::size_t N>
     return slot == 0 ? pair.main : pair.alt;
 }
 
-// "4 0" into a pair of scancodes.
+// "4 0" into a pair of scancodes (or mouse buttons' codes).
 [[nodiscard]] bool parse_pair(std::string_view value, KeyPair& out) {
     const std::string_view v = trim(value);
     const auto space = v.find_first_of(" \t");
@@ -241,7 +241,7 @@ template <std::size_t N>
         (space != std::string_view::npos && !parse_int(v.substr(space), alt))) {
         return false;
     }
-    if (main < 0 || main > kMaxScancode || alt < 0 || alt > kMaxScancode || reserved_key(main) ||
+    if (main < 0 || main > kMaxKey || alt < 0 || alt > kMaxKey || reserved_key(main) ||
         reserved_key(alt)) {
         return false;
     }
@@ -363,7 +363,7 @@ bool reserved_key(int key) noexcept {
 }
 
 bool bind_key(KeyBindings& keys, Action a, int slot, int key) noexcept {
-    if (key <= kNoKey || key > kMaxScancode || reserved_key(key)) {
+    if (key <= kNoKey || key > kMaxKey || reserved_key(key)) {
         return false;
     }
     for (KeyPair& pair : keys) {
@@ -380,6 +380,20 @@ bool bind_key(KeyBindings& keys, Action a, int slot, int key) noexcept {
 
 void clear_key(KeyBindings& keys, Action a, int slot) noexcept {
     slot_of(keys[static_cast<std::size_t>(a)], slot) = kNoKey;
+}
+
+const char* mouse_name(int code) noexcept {
+    // The owner's names (2026-12-22), in SDL's order.
+    constexpr std::array<const char*, kMouseButtons> kNames = {"LMB", "MMB", "RMB", "MB4", "MB5"};
+    return code >= kScancodes && code < kKeyCodes
+               ? kNames[static_cast<std::size_t>(code - kScancodes)]
+               : "";
+}
+
+bool mouse_bound(const KeyBindings& keys) noexcept {
+    return std::any_of(keys.begin(), keys.end(), [](const KeyPair& pair) {
+        return pair.main >= kScancodes || pair.alt >= kScancodes;
+    });
 }
 
 const char* auto_level_name(AutoLevel level) noexcept {
@@ -520,8 +534,11 @@ std::string to_settings(const Settings& s) {
         out += std::string("pad.") + kFileNames[i] + " = " +
                (b < 0 || b >= kPadButtons ? "none" : kPadWords[static_cast<std::size_t>(b)]) + "\n";
     }
+    out += std::string("combined_fire = ") + (s.combined_fire ? "on" : "off") + "\n";
     out += "keys_version = " + std::to_string(kKeysVersion) + "\n";
-    out += "# Keys: SDL scancode numbers, main and second (0 = none)\n";
+    out +=
+        "# Keys: SDL scancode numbers, main and second (0 = none; 512 to 516 = the mouse's left, "
+        "middle, right and side buttons)\n";
     for (std::size_t i = 0; i < kActions; ++i) {
         out += std::string("key.") + kFileNames[i] + " = " + std::to_string(s.keys[i].main) + " " +
                std::to_string(s.keys[i].alt) + "\n";
@@ -594,6 +611,8 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
                     ok = true;
                 }
             }
+        } else if (key == "combined_fire") {
+            ok = parse_switch(value, s.combined_fire);
         } else if (key == "panel_size") {
             ok = true; // the size option of before the pixel dashboard: ignored
         } else if (key == "nation") {

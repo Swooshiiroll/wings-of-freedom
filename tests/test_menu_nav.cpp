@@ -215,6 +215,31 @@ TEST_CASE("A pad button that closes a menu isn't a flight input until it's let g
     CHECK(open.blocked == 0u);
 }
 
+TEST_CASE(
+    "A menu that takes over from flight takes no click until the pointer clearly moves (#445)") {
+    ClickWait wait;
+    CHECK_FALSE(wait.on);
+    wait.start(300.0f, 200.0f);
+    REQUIRE(wait.on);
+    // Nudges from clicking, there and back, however many: never clearly moved.
+    for (int i = 0; i < 20; ++i) {
+        wait.moved(i % 2 == 0 ? 305.0f : 298.0f, i % 3 == 0 ? 204.0f : 197.0f);
+    }
+    CHECK(wait.on);
+    wait.moved(311.0f, 200.0f); // 11 pixels from where it was
+    CHECK(wait.on);
+    wait.moved(312.0f, 200.0f); // 12
+    CHECK_FALSE(wait.on);
+    wait.moved(300.0f, 200.0f); // and moving back doesn't bring the wait back
+    CHECK_FALSE(wait.on);
+    wait.start(10.0f, 10.0f);
+    wait.moved(19.0f, 19.0f); // on a slant
+    CHECK_FALSE(wait.on);
+    wait.start(10.0f, 10.0f);
+    wait.stop(); // flying again
+    CHECK_FALSE(wait.on);
+}
+
 TEST_CASE("The pad's code: with Select held, and a wrong press or letting go starts it over") {
     const auto bit = [](PadButton b) { return 1u << static_cast<unsigned>(b); };
     const std::array<PadButton, 8> code{PadButton::RightTrigger,  PadButton::A,

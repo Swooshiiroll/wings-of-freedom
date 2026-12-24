@@ -191,6 +191,17 @@ Today every gun a plane carries fires on one key. Now (owner, 2026-12-09):
   everything from either.
 - **A plane with both** (Spitfire Vb, Bf 109F/G, Fw 190, Typhoon, P-38F, Mosquito, Beaufighter)
   fires each kind from its own button; hold both to fire everything.
+- **Combined fire** (#444; owner, 2026-12-22: "allow both guns and cannons to fire on the same
+  button or trigger pull"): a setting, Off by default. While it's on, either fire button, on the pad
+  or the keyboard, fires every machine gun and cannon you have.
+  - **One setting** for both, on both of the Controls page's tabs: above Fire guns on the
+    Controller tab, and below the keys on the Keyboard tab. Its hint reads "Either button fires
+    guns and cannons", or "Guns and cannons have their own buttons" while it's off.
+  - **The Controller tab's list of jobs** reads ALL GUNS for both fire buttons while it's on.
+  - **Everywhere:** every mode, training too. In multiplayer it's each player's own: the command
+    carries both flags already, so no message changes.
+  - Saved as `combined_fire = on | off`; a file without it reads Off. Neither tab's reset changes
+    it.
 - **Rules:**
   - Enemy and escort pilots fire everything together, as now.
   - The rear gunner is unaffected.
@@ -271,7 +282,7 @@ end menus.
 - **Naming a save slot** before the pad keyboard (phase 3): A takes the offered name ("Campaign 1");
   typing another needs the keyboard.
 - **The mouse pointer** hides when the pad or keyboard is used, and comes back when the mouse
-  moves.
+  moves. While you fly with a mouse button bound, it stays hidden (#445; `menus.md`, Controls).
 
 ### The secret code
 
@@ -316,8 +327,9 @@ grouped. Controls opens on this tab when a pad was touched last; LB/RB switch ta
   1. **Pad:** which is yours (Which pad is yours, above). With none connected: `NO PAD CONNECTED`.
   2. **Stick layout:** Classic or Twin stick (#399; The sticks, above).
   3. **Invert dive/climb**, **Dead zone**, **Stick response** (The sticks, above).
-  4. **Rumble** (below): the row arrives with the rumble itself (phase 4; owner, 2026-12-10).
-  5. **The flying actions**, each with its pad button.
+  4. **Combined fire** (#444; Guns and cannons, above).
+  5. **Rumble** (below): the row arrives with the rumble itself (phase 4; owner, 2026-12-10).
+  6. **The flying actions**, each with its pad button.
 - **Binding:** A on an action waits for a pad button, and the button pressed is bound. Any button
   but Start can be bound, A, B and X included; Start (or Esc) cancels the wait, and Delete clears.
 - **Each button's job:** listed beside the rows, in two columns, each button by its icon. It follows
