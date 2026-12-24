@@ -31,7 +31,7 @@ changes the game adds a line under Unreleased.
 - Some engines no longer crackle in a fast dive.
 - In a multiplayer game you've joined, your engine's sound and rev counter no longer stop for a moment when the connection lags.
 - In a multiplayer game you've joined, your own crash now always leaves its wreck and fire. Now and then it left nothing.
-- Colours now tell you whose side a plane is on: teammates are green, your escort is blue and enemies are red, on the arrows at the screen's edge, the name tags, the height marks and the jet's radar. The lobby and the scoreboard keep each player's own colour.
+- Colours now tell you whose side a plane is on: teammates are green, your escort is blue and enemies are red, on the arrows at the screen's edge, the name tags and the jet's radar. Your friends' height marks match; an enemy's still turn red only when you're level with it. The lobby and the scoreboard keep each player's own colour.
 - The arrows at the screen's edge no longer have a height sign beside them, and they're slimmer, so you can see at once where they point.
 
 ## [0.1.1-3] - 2026-12-22

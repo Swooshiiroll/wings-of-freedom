@@ -60,7 +60,7 @@ Colour height_aid_colour(int side, bool level) noexcept {
     if (side == kEscortArrows) {
         return kEscortArrow;
     }
-    if (side >= kPlayerArrows) {
+    if (side == kPlayerArrows) {
         return kTeammateArrow;
     }
     return level ? kTargetingLevel : kTargetingWhite;

@@ -906,7 +906,8 @@ TEST_CASE("Auto-aim never angles a player's rounds at a teammate") {
 }
 
 TEST_CASE(
-    "Edge arrows: each teammate their own, none for you, an empty seat or an escort going home") {
+    "Edge arrows: every teammate the same, so they share one; none for you, an empty seat or an "
+    "escort going home") {
     Rules r;
     World w = game(r, 4, 0b1011u); // seat 2 empty
     const int foe = enemy(w, r);
@@ -919,10 +920,10 @@ TEST_CASE(
     w.pilots.back().leaving = true;
     const std::vector<int> side = arrow_sides(w, 1);
     REQUIRE(side.size() == w.bodies.size());
-    CHECK(side[0] == kPlayerArrows + 0);
+    CHECK(side[0] == kPlayerArrows);
     CHECK(side[1] == kNoArrow); // you
     CHECK(side[2] == kNoArrow); // nobody in it
-    CHECK(side[3] == kPlayerArrows + 3);
+    CHECK(side[3] == kPlayerArrows);
     CHECK(side[static_cast<std::size_t>(foe)] == kEnemyArrows);
     CHECK(side[static_cast<std::size_t>(escort)] == kEscortArrows);
     CHECK(side[static_cast<std::size_t>(leaving)] == kNoArrow);

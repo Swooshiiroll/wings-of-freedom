@@ -169,9 +169,16 @@ TEST_CASE("An edge arrow's tip is plain whichever way it points, and stays in th
         CHECK(shape[0][1] == doctest::Approx(7.0f * std::sin(angle)).epsilon(0.001));
         CHECK(apart(0, 1) == doctest::Approx(apart(0, 3)));
         CHECK(apart(0, 1) > 1.4f * apart(1, 3));
-        // A bomber's, the biggest, stays inside the margin it's kept from the edge by.
-        const auto big = arrow_outline(angle, 1.7f);
-        CHECK(std::hypot(big[0][0], big[0][1]) < 12.0f);
+        // A bomber's, the biggest, stays inside the view wherever it stands on its edge.
+        const EdgeArrow a = edge_arrow(320.0f + 5'000.0f * std::cos(angle),
+                                       126.0f + 5'000.0f * std::sin(angle), 640, 252, 12.0f);
+        REQUIRE_FALSE(a.on_screen);
+        for (const auto& [x, y] : arrow_outline(a.angle_rad, 1.7f)) {
+            CHECK(a.x + x > 0.0f);
+            CHECK(a.x + x < 640.0f);
+            CHECK(a.y + y > 0.0f);
+            CHECK(a.y + y < 252.0f);
+        }
     }
 }
 

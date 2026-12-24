@@ -402,8 +402,8 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
   2026-12-12).
 - **Colours:** each player gets a colour of their own, in lobby order. It marks their row in the
   lobby and on the scoreboard; in the battle every teammate is the same green (owner, 2026-12-23,
-  #461; it marked their edge arrow and name tag too). There are 8; players 9 to 16 (Squadrons) take them again
-  with a mark on their tag and arrow (owner, 2026-12-12).
+  #461; it marked their edge arrow and name tag too). There are 8; players 9 to 16 (Squadrons) take
+  them again with a mark beside them (owner, 2026-12-12).
 - **Bots** (`bots_and_rules.md`, #361 step 3):
   - The pilot list shows every seat in seat order, a free one as "—". Right in it goes to GAME
     RULES and Left comes back to the same seat; players light seats too, only to look (#378,

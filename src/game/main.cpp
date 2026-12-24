@@ -7937,18 +7937,14 @@ int main(int argc, char** argv) {
             }
             // No edge arrows while the run is opening (#233).
             if (!opening) {
-                // Teammates in about the same direction share an arrow, as enemies do: it only says
-                // they're yours (#461).
-                std::vector<int> side = arrow_sides(world, you);
-                for (int& s : side) {
-                    s = std::min(s, kPlayerArrows);
-                }
-                draw_edge_arrows(renderer, xf, eye, drawn, side, kEnemyArrows,
-                                 sdl_colour(kEnemyArrow), area.w, area.h, locked);
-                draw_edge_arrows(renderer, xf, eye, drawn, side, kEscortArrows,
-                                 sdl_colour(kEscortArrow), area.w, area.h, -1);
+                // Friends' first and enemies' on top, so none hides an enemy's (#461).
+                const std::vector<int> side = arrow_sides(world, you);
                 draw_edge_arrows(renderer, xf, eye, drawn, side, kPlayerArrows,
                                  sdl_colour(kTeammateArrow), area.w, area.h, -1);
+                draw_edge_arrows(renderer, xf, eye, drawn, side, kEscortArrows,
+                                 sdl_colour(kEscortArrow), area.w, area.h, -1);
+                draw_edge_arrows(renderer, xf, eye, drawn, side, kEnemyArrows,
+                                 sdl_colour(kEnemyArrow), area.w, area.h, locked);
             }
 
             // The view over it, clear above the dashboard.

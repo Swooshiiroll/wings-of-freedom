@@ -90,8 +90,8 @@ struct RingSize {
 [[nodiscard]] std::array<std::array<float, 2>, 4> arrow_outline(float angle_rad,
                                                                 float size) noexcept;
 
-// One arrow stands for the enemies in about the same direction (design/flight.md, Enemies): the
-// nearest first, each joining a group within `spread_rad` of its angle.
+// One arrow stands for the planes of a side in about the same direction (design/flight.md,
+// Enemies): the nearest first, each joining a group within `spread_rad` of its angle.
 struct Sighting {
     float angle_rad = 0.0f; // on screen, from the view's centre
     float distance = 0.0f;  // across the ground, u
