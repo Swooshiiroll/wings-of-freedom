@@ -16,6 +16,10 @@ namespace {
 constexpr float kShareRad = 0.45f;
 // The nudges' time constant: they've all but settled in a quarter of a second.
 constexpr float kSlideS = 0.08f;
+// How much of its last nudge an arrow leans, for its order: two side by side, 8 px each way, change
+// places once one is 4 px past the other. Without it, two in almost the same direction would keep
+// swapping as the view shakes.
+constexpr float kHoldShare = 0.25f;
 
 // The rectangle the arrows stand on, `margin` inside the view, as a line: px clockwise from its
 // top left corner.
@@ -81,16 +85,22 @@ float squeeze_nudge(float px) noexcept {
 }
 
 std::vector<float> spread_along(const std::vector<float>& along, const std::vector<float>& room,
-                                float length) {
+                                float length, const std::vector<float>& last) {
     const std::size_t n = along.size();
     std::vector<float> nudge(n, 0.0f);
     if (n < 2) {
         return nudge;
     }
+    // In order round the edge, each leaning a little the way it was last nudged: two change places
+    // only once one is plainly past the other.
+    std::vector<float> leaning = along;
+    for (std::size_t i = 0; i < std::min(n, last.size()); ++i) {
+        leaning[i] += kHoldShare * last[i];
+    }
     std::vector<std::size_t> order(n);
     std::iota(order.begin(), order.end(), std::size_t{0});
     std::stable_sort(order.begin(), order.end(),
-                     [&along](std::size_t a, std::size_t b) { return along[a] < along[b]; });
+                     [&leaning](std::size_t a, std::size_t b) { return leaning[a] < leaning[b]; });
     // The edge is closed: cut it at its widest gap, so it can be taken as a line.
     std::size_t first = 0;
     float widest = along[order.front()] + length - along[order.back()];
@@ -111,28 +121,45 @@ std::vector<float> spread_along(const std::vector<float>& along, const std::vect
         std::size_t count = 0;
         [[nodiscard]] float mean() const noexcept { return sum / static_cast<float>(count); }
     };
-    std::vector<float> own(n);
+    std::vector<float> place(n); // its own, along the line
+    std::vector<float> less(n);  // the room of those before it
     std::vector<Run> runs;
-    float before = 0.0f;
     for (std::size_t i = 0; i < n; ++i) {
         const std::size_t k = order[i];
-        if (i > 0) {
-            before += 0.5f * (room[order[i - 1]] + room[k]);
-        }
-        own[i] = along[k] + (i >= n - first ? length : 0.0f) - before;
-        runs.push_back({own[i], 1});
+        less[i] = i > 0 ? less[i - 1] + 0.5f * (room[order[i - 1]] + room[k]) : 0.0f;
+        place[i] = along[k] + (i >= n - first ? length : 0.0f);
+        runs.push_back({place[i] - less[i], 1});
         while (runs.size() > 1 && runs[runs.size() - 2].mean() > runs.back().mean()) {
-            const Run last = runs.back();
+            const Run end = runs.back();
             runs.pop_back();
-            runs.back().sum += last.sum;
-            runs.back().count += last.count;
+            runs.back().sum += end.sum;
+            runs.back().count += end.count;
         }
     }
+    std::vector<float> full(n); // the nudges with all their room
+    std::vector<float> at(n);   // where each stands, squeezed
     std::size_t i = 0;
     for (const Run& run : runs) {
         for (std::size_t in = 0; in < run.count; ++in, ++i) {
-            nudge[order[i]] = squeeze_nudge(run.mean() - own[i]);
+            full[i] = run.mean() + less[i] - place[i];
+            at[i] = place[i] + squeeze_nudge(full[i]);
         }
+    }
+    // A squeezed crowd leaves room it was given: those it pushed go back toward their own places,
+    // outward from it, until each is just beside the one before. (The two that part, one pushed
+    // each way, are never squeezed.)
+    for (i = 1; i < n; ++i) {
+        if (full[i] > 0.0f && full[i - 1] > 0.0f) {
+            at[i] = std::min(at[i], std::max(place[i], at[i - 1] + less[i] - less[i - 1]));
+        }
+    }
+    for (i = n - 1; i-- > 0;) {
+        if (full[i] < 0.0f && full[i + 1] < 0.0f) {
+            at[i] = std::max(at[i], std::min(place[i], at[i + 1] - less[i + 1] + less[i]));
+        }
+    }
+    for (i = 0; i < n; ++i) {
+        nudge[order[i]] = at[i] - place[i];
     }
     return nudge;
 }
@@ -183,15 +210,22 @@ std::vector<PlacedArrow> EdgeArrows::place(const std::vector<OffScreen>& seen, i
         along.push_back(edge.along(at.x, at.y));
         room.push_back(a.bomber ? kBomberArrowRoomPx : kArrowRoomPx);
     }
-    std::vector<float> nudge = spread_along(along, room, edge.length());
+    const auto was = [this](std::size_t body) {
+        return std::find_if(nudges_.begin(), nudges_.end(),
+                            [body](const Nudge& n) { return n.body == body; });
+    };
+    std::vector<float> last;
+    for (const Arrow& a : arrows) {
+        const auto it = was(seen[a.plane].body);
+        last.push_back(it != nudges_.end() ? it->px : 0.0f);
+    }
+    std::vector<float> nudge = spread_along(along, room, edge.length(), last);
     const float left = std::exp(-std::max(0.0f, dt_s) / kSlideS); // of the way still to go
     std::vector<Nudge> now;
     for (std::size_t i = 0; i < arrows.size(); ++i) {
         const std::size_t body = seen[arrows[i].plane].body;
-        const auto was = std::find_if(nudges_.begin(), nudges_.end(),
-                                      [body](const Nudge& n) { return n.body == body; });
-        if (was != nudges_.end()) {
-            nudge[i] += (was->px - nudge[i]) * left;
+        if (was(body) != nudges_.end()) {
+            nudge[i] += (last[i] - nudge[i]) * left;
         }
         now.push_back({body, nudge[i]});
     }

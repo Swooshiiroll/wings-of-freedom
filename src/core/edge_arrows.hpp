@@ -40,12 +40,15 @@ inline constexpr float kBomberArrowRoomPx = 32.0f;
 inline constexpr float kBomberArrowSize = 1.7f;
 
 // The nudges that stand things `room` px wide side by side along a closed edge of `length` px:
-// how far each moves from `along`, its own place on it. They keep their order, move as little as
-// they can (least squares) and, moving a little, are nudged only a little differently. A crowd of
-// more than about six in one place squeezes: past squeeze_nudge's start, those further out are
-// packed ever tighter, over one another, so none ends far from its own place.
+// how far each moves from `along`, its own place on it. They keep their order and move no further
+// than they have to (least squares). A thing moving a little moves the places taken a little; two
+// passing each other swap theirs, once one is plainly past by `last`, their nudges so far (none:
+// at once). A crowd of more than about six in one place squeezes: those further out are packed ever
+// tighter, over one another, so none ends far from its own place. (With 30 or so all round the
+// edge, those either side of its widest gap can meet and overlap.)
 [[nodiscard]] std::vector<float> spread_along(const std::vector<float>& along,
-                                              const std::vector<float>& room, float length);
+                                              const std::vector<float>& room, float length,
+                                              const std::vector<float>& last = {});
 // A nudge as it is up to six arrows' (2.5 rooms), then ever less more, never past
 // kFarthestNudgePx.
 inline constexpr float kFullNudgePx = 2.5f * kArrowRoomPx;
@@ -54,7 +57,7 @@ inline constexpr float kFarthestNudgePx = 80.0f;
 
 // An enemy's arrow: kEnemyArrow (core/mp_screens.hpp) up to kArrowNearU across the ground, then
 // darker the farther it is (owner, 2026-12-24), to kFarArrowShare of it from kArrowFarU, where a
-// wave sets out.
+// wave sets out (wave.out_u, as it comes).
 inline constexpr float kArrowNearU = 400.0f;
 inline constexpr float kArrowFarU = 6'000.0f;
 inline constexpr float kFarArrowShare = 0.5f;

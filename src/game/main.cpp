@@ -3490,6 +3490,7 @@ int main(int argc, char** argv) {
             }
             banner_s = 0.0f;
             lock = TargetLock{};
+            edge_arrows.clear();
             steering = AssistState{};
             cockpit = CockpitDamage(splitmix64(seed + runs) ^ 0xc0c4u);
             wag = NeedleWag{};
@@ -5460,6 +5461,7 @@ int main(int argc, char** argv) {
                            ground_size(world.bodies[you].z));
             effects.clear();
             lock = TargetLock{};
+            edge_arrows.clear();
             steering = AssistState{};
             cockpit = CockpitDamage(
                 splitmix64(seed + runs + static_cast<std::uint64_t>(world.tick)) ^ 0xc0c4u);
@@ -5562,6 +5564,7 @@ int main(int argc, char** argv) {
                 } else {
                     range_start(range, world, tuning.rules, settings.range, nation);
                     lock = TargetLock{};
+                    edge_arrows.clear();
                     steering = AssistState{};
                     flown = settings.range;
                     previous = world.bodies;
@@ -7154,6 +7157,7 @@ int main(int argc, char** argv) {
                         previous = world.bodies;
                         effects.clear();
                         lock = TargetLock{};
+                        edge_arrows.clear();
                         // The co-op opening for the players in from the battle's start; none for a
                         // late joiner (design/multiplayer.md). A shot skips it unless --intro.
                         intro = n.start.opening && !(shot_mode && opts.intro_s < 0.0f)

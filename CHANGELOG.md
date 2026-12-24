@@ -48,7 +48,7 @@ them under its version (see CLAUDE.md, "Releasing").
   Enemies within about 25 degrees of each other shared one arrow; now each fighter off screen has its
   own. Arrows too close together, teammates' and the escort's too, stand side by side along the edge
   instead of over one another, each still pointing its plane's true way, and slide as planes come, go
-  and change places. Past about six in one place (co-op's big waves) they squeeze together. Farther
+  and change places. Past about six in one place (big waves) they squeeze together. Farther
   enemies' arrows are darker, to half as bright at 6,000 u; the locked target's stays white and is on
   top. Teammates still share by direction, as bombers would. New `core/edge_arrows` (`EdgeArrows`,
   `spread_along`); `draw_edge_arrows` only gathers and draws. No tuning or protocol change.

@@ -89,10 +89,44 @@ const PlacedArrow& of(const std::vector<PlacedArrow>& arrows, std::size_t body) 
 
 } // namespace
 
+TEST_CASE("An arrow on its own stands where its plane's line meets the edge, all the way round") {
+    for (const auto& view : kViews) {
+        CAPTURE(view.first);
+        for (int half = 0; half < 720; ++half) { // every half degree
+            CAPTURE(half);
+            const OffScreen s = plane(1, 0.5f * static_cast<float>(half), view);
+            EdgeArrows edge;
+            const auto arrows = edge.place({s}, view.first, view.second, kMargin, kFrame);
+            REQUIRE(arrows.size() == 1u);
+            CHECK(std::abs(arrows[0].x - s.at.x) < 0.01f);
+            CHECK(std::abs(arrows[0].y - s.at.y) < 0.01f);
+            CHECK(arrows[0].angle_rad == s.at.angle_rad);
+        }
+    }
+}
+
+TEST_CASE("Moved aside, an arrow still points its own plane's way") {
+    std::vector<OffScreen> seen;
+    for (std::size_t i = 0; i < 6; ++i) {
+        // Not in their order round the edge, and at different distances, so drawn in another.
+        const std::size_t mixed = (i * 5 + 2) % 6;
+        seen.push_back(plane(i + 1, 40.0f + 1.5f * static_cast<float>(mixed), kViews[1],
+                             kEnemyArrows, 700.0f + 400.0f * static_cast<float>((i * 3) % 7)));
+    }
+    EdgeArrows edge;
+    const auto arrows = edge.place(seen, 640, 254, kMargin, kFrame);
+    REQUIRE(arrows.size() == 6u);
+    for (const OffScreen& s : seen) {
+        CAPTURE(s.body);
+        CHECK(of(arrows, s.body).angle_rad == s.at.angle_rad);
+        CHECK(of(arrows, s.body).colour == enemy_arrow_colour(s.distance));
+    }
+}
+
 TEST_CASE("Each enemy fighter off screen has its own arrow, side by side (#464)") {
     for (const auto& view : kViews) {
         CAPTURE(view.first);
-        // Six, the most singleplayer has in the air, all in one direction, whichever it is.
+        // Six, the most in the air for one player at Wave Scaling 1:1, all in one direction.
         for (int deg = 0; deg < 360; deg += 3) {
             CAPTURE(deg);
             std::vector<OffScreen> seen;
@@ -225,8 +259,81 @@ TEST_CASE("A crowd squeezes together near its direction, every arrow kept, in or
     CHECK(edge.place(seen, 640, 254, kMargin, kFrame).size() == 20u);
 }
 
-TEST_CASE("A plane moving a little moves the arrows a little, wherever it goes round the edge") {
-    // Three hold still while one goes all the way round, through the crowd and over the corners.
+TEST_CASE("A squeezed crowd pushes a neighbour no further than it has to") {
+    // A crowd in one place and one more, `gap` px to one side of it, then to the other.
+    for (const auto& [many, gap] :
+         {std::pair{20, 90.0f}, std::pair{11, 75.0f}, std::pair{20, 60.0f}, std::pair{40, 30.0f}}) {
+        CAPTURE(many);
+        CAPTURE(gap);
+        for (const float side : {1.0f, -1.0f}) {
+            CAPTURE(side);
+            const auto n = static_cast<std::size_t>(many);
+            std::vector<float> along(n, 500.0f);
+            along.push_back(500.0f + side * gap);
+            const std::vector<float> nudge =
+                spread_along(along, std::vector<float>(n + 1, kArrowRoomPx), 1'244.0f);
+            float end = 0.0f; // how far out the crowd reaches on that side
+            for (std::size_t i = 0; i < n; ++i) {
+                end = std::max(end, side * nudge[i]);
+            }
+            const float stands = gap + side * nudge[n];
+            CHECK(stands >= gap - 0.01f); // never toward the crowd
+            // At its own place if the crowd leaves it room there, else just beside the crowd (or,
+            // squeezed itself, nearer).
+            CHECK(stands <= std::max(gap, end + kArrowRoomPx) + 0.01f);
+        }
+    }
+    // 20, and one 90 px off that has all its room: it doesn't move.
+    std::vector<float> along(20, 500.0f);
+    along.push_back(590.0f);
+    CHECK(spread_along(along, std::vector<float>(21, kArrowRoomPx), 1'244.0f)[20] ==
+          doctest::Approx(0.0f));
+}
+
+TEST_CASE("Two in almost the same direction don't keep changing places (a shaking view)") {
+    const std::pair<int, int> view = kViews[1];
+    EdgeArrows edge;
+    float was = 0.0f;
+    for (int i = 0; i < 60; ++i) {
+        // Each a hair past the other in turn.
+        const float off = i % 2 == 0 ? 0.1f : -0.1f;
+        const auto arrows = edge.place({plane(1, off, view), plane(2, -off, view)}, view.first,
+                                       view.second, kMargin, kFrame);
+        const float y = of(arrows, 1).y;
+        if (i > 0) {
+            CHECK(std::abs(y - was) < 1.5f);
+        }
+        was = y;
+    }
+}
+
+TEST_CASE("Frame by frame no arrow jumps, while one goes all the way round past the others") {
+    for (const auto& view : kViews) {
+        CAPTURE(view.first);
+        EdgeArrows edge;
+        std::vector<OffScreen> last;
+        std::vector<PlacedArrow> before;
+        for (int step = 0; step <= 1'500; ++step) {
+            CAPTURE(step);
+            const std::vector<OffScreen> seen = {plane(1, 17.0f, view), plane(2, 21.0f, view),
+                                                 plane(3, 90.0f, view), plane(4, 92.0f, view),
+                                                 plane(5, 0.25f * static_cast<float>(step), view)};
+            const auto now = edge.place(seen, view.first, view.second, kMargin, kFrame);
+            for (std::size_t i = 0; step > 0 && i < seen.size(); ++i) {
+                const PlacedArrow& a = of(before, seen[i].body);
+                const PlacedArrow& b = of(now, seen[i].body);
+                const float own = std::hypot(seen[i].at.x - last[i].at.x, //
+                                             seen[i].at.y - last[i].at.y);
+                CHECK(std::hypot(b.x - a.x, b.y - a.y) < 1.5f * own + 0.3f * kArrowRoomPx);
+            }
+            last = seen;
+            before = now;
+        }
+    }
+}
+
+TEST_CASE("One moving a little moves the places taken a little, across the line's end too") {
+    // Three hold still while one goes all the way round, past each of them.
     const float length = 1'244.0f;
     const std::vector<float> room(4, kArrowRoomPx);
     std::vector<float> at = {200.0f, 210.0f, 700.0f, 0.0f};
@@ -273,9 +380,10 @@ TEST_CASE("The nudges slide when an arrow arrives or two change places") {
         y = next;
     }
     CHECK(y == doctest::Approx(alone - 0.5f * kArrowRoomPx).epsilon(0.001));
-    // They change places: neither jumps.
-    const std::vector<OffScreen> passed = {plane(1, 0.05f, view), plane(2, -0.05f, view)};
-    CHECK(std::abs(of(place(edge, passed), 1).y - y) < 0.25f * kArrowRoomPx);
+    // One goes plainly past the other: they change places, and neither jumps.
+    const std::vector<OffScreen> passed = {plane(1, 0.5f, view), plane(2, -0.5f, view)};
+    const float own = passed[0].at.y - alone;
+    CHECK(std::abs(of(place(edge, passed), 1).y - y) < own + 0.25f * kArrowRoomPx);
     for (int i = 0; i < 30; ++i) {
         (void)place(edge, passed);
     }
