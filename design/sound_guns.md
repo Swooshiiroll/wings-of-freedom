@@ -950,6 +950,8 @@ None of these is read by any simulation decision, so no result, hash or AI choic
 - **The levels still to come** (others' guns in step C, hits in D, near misses and the click in E)
   were set against your guns at 1.0. Each is set again against your guns as they now play, and put
   to the owner, in its own step.
+- **Every fit is balanced** (#455, design/sound.md, Balance): within 3 dB of the others, the eight
+  Brownings as they were; and all the others' guns together have a ceiling, 3 dB over one plane's.
 - **Others' guns are a share of yours** (step C): `sound.other_guns`, 1.0 (decided 44), times your guns'
   gain in the Sound Mode (`own_guns` in ARCADE, `sim_own_guns` in SIMULATION from your cockpit;
   from the camera `own_guns` in both, as it's open air). So the same guns right beside you are as

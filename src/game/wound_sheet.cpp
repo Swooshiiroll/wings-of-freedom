@@ -28,6 +28,7 @@
 #include "game/sheet_engines.hpp"
 #include "game/sheet_files.hpp"
 #include "game/sheet_flight.hpp"
+#include "game/sheet_scene.hpp"
 
 namespace wof::game {
 namespace {
@@ -38,249 +39,40 @@ constexpr double kMostDb = -0.1;
 constexpr double kMaxStep = 0.90;
 constexpr double kMostPercent = 1.0; // of a core: the hearing and the ringing
 
-// What the scenes play from, beside the bombs' kit: the engines, the hits and the ringing.
-struct Tables {
-    Kit kit;
-    Engines engines;
-    HitTables hits;
-    std::optional<Recipe> ringing;
-};
-
 // The little flight heard as main.cpp hears the game, tick by tick, every planner of it.
 class Scene {
   public:
-    Scene(const Tables& t, const SoundParams& p, WoundScene scene, HearMode mode,
+    Scene(const SceneTables& t, const SoundParams& p, WoundScene scene, HearMode mode,
           bool wounds = true)
-        : t_(t), p_(p), mode_(mode), wounds_on_(wounds), flight_(t.kit.rules, scene),
-          mixer_(48, 8) {}
+        : p_(p), mode_(mode), flight_(t.kit.rules, scene),
+          heard_(t, p, mode, HeardScene::How{wounds, false, 0}) {}
 
     [[nodiscard]] bool over() const noexcept { return flight_.seconds() >= flight_.length_s(p_); }
     void tick() {
         flight_.tick();
-        const World& w = flight_.world();
-        const Rules& rules = flight_.rules();
-        const GunClocks clocks = GunClocks::world(flight_.clock());
-        const Listener l = flight_.listener(mode_);
-        const LookParams look;
-        hits_.collect(w, rules, 0, 0, clocks);
-        blasts_.collect(
-            w, flight_.before(), clocks,
-            {0, rules.weapon.blast_radius_u, look.wreck_steep_deg, look.wreck_shallow_deg, {}});
-        const int room = 48 - mixer_.active();
-        const WoundHearing now =
-            wounds_on_ ? wounds_.plan(w.bodies, l, p_, clocks) : WoundHearing{};
-        mixer_.set_hearing(now.ears);
-        ring(now.ringing);
-        const SoundParams p = wounds_on_ ? wounds_.heard_with(p_, mode_) : p_;
-        engine_out_.clear();
-        engine_.plan(w.bodies, rules, l, t_.engines.recipes, p, engine_out_,
-                     RevsClocks::world(flight_.clock()), RevsParams{}, room);
-        for (const EngineAction& a : engine_out_) {
-            run(a);
-        }
-        gun_out_.clear();
-        const GunScene scene{w.bodies, w.bodies, w.rounds};
-        guns_.plan(w.bodies, rules, l, p, clocks, true, gun_out_);
-        others_.plan(scene, rules, l, p, clocks, true, room, false, gun_out_);
-        for (const GunVoiceAction& a : gun_out_) {
-            run(a);
-        }
-        hit_out_.clear();
-        hits_.plan(w.bodies, l, p, clocks, true, room, false, hit_out_);
-        for (const HitStreamAction& a : hit_out_) {
-            run(a);
-        }
-        blast_out_.clear();
-        blasts_.plan(w.bodies, w.bombs, clocks, l, p,
-                     {rules.flight.gravity, rules.scale.u_per_mph, rules.weapon.blast_radius_u},
-                     true, room, false, blast_out_);
-        for (const BlastAction& a : blast_out_) {
-            run(a);
-        }
-        most_voices_ = std::max(most_voices_, mixer_.active());
-        std::array<std::int16_t, 2 * kTick> stereo{};
-        const std::uint64_t t0 = SDL_GetPerformanceCounter();
-        mixer_.play_out(stereo.data(), kTick);
-        took_ += SDL_GetPerformanceCounter() - t0;
-        cut_ = std::max(cut_, mixer_.engines_cut());
-        for (std::size_t i = 0; i < stereo.size(); i += 2) {
-            most_ = std::max({most_, std::abs(static_cast<int>(stereo[i])),
-                              std::abs(static_cast<int>(stereo[i + 1]))});
-            // (mono: the two sides together, as loud as a sound in the middle is on each)
-            out_.push_back(static_cast<std::int16_t>((stereo[i] + stereo[i + 1]) / 2));
-        }
+        heard_.tick(flight_.world(), flight_.before(), flight_.rules(), flight_.listener(mode_),
+                    flight_.clock());
     }
     [[nodiscard]] Samples all() {
         while (!over()) {
             tick();
         }
-        return std::move(out_);
+        return heard_.take();
     }
-    [[nodiscard]] int most() const noexcept { return most_; }
-    [[nodiscard]] std::int64_t cut() const noexcept { return cut_; }
-    [[nodiscard]] int voices() const noexcept { return most_voices_; }
-    [[nodiscard]] const FinalLimiter& limiter() const noexcept { return mixer_.limiter(); }
-    // A share of a core so far, the mixing alone.
-    [[nodiscard]] double percent() const noexcept {
-        return 100.0 * static_cast<double>(took_) /
-               static_cast<double>(SDL_GetPerformanceFrequency()) / flight_.seconds();
-    }
+    [[nodiscard]] int most() const noexcept { return heard_.most(); }
+    [[nodiscard]] std::int64_t cut() const noexcept { return heard_.cut(); }
+    [[nodiscard]] int voices() const noexcept { return heard_.voices(); }
+    [[nodiscard]] const FinalLimiter& limiter() const noexcept { return heard_.limiter(); }
 
   private:
-    void ring(float gain) {
-        VoiceParams heard;
-        heard.gain = gain;
-        if (gain <= 0.0f) {
-            mixer_.stop(ringing_);
-            ringing_ = VoiceId{};
-        } else if (ringing_.valid()) {
-            mixer_.set(ringing_, heard);
-        } else if (t_.ringing) {
-            PlayOptions how;
-            how.kind = SoundKind::WindCues;
-            how.ears = true;
-            ringing_ = mixer_.play_continuous(*t_.ringing, heard, how);
-        }
-    }
-    void run(const EngineAction& a) {
-        VoiceId& v = engine_voice_[static_cast<std::size_t>(a.slot)];
-        if (a.kind == EngineAction::Kind::Set) {
-            mixer_.set(v, a.params);
-            return;
-        }
-        mixer_.stop(v);
-        v = VoiceId{};
-        const auto family = static_cast<std::size_t>(a.family);
-        if (a.kind == EngineAction::Kind::Stop) {
-            return;
-        }
-        PlayOptions how;
-        how.seed = a.seed;
-        how.keep = a.keep;
-        how.kind = SoundKind::Engines;
-        if (a.model && t_.engines.specs[family]) {
-            v = mixer_.play_engine(build_engine(*t_.engines.specs[family], a.row), a.row, a.engines,
-                                   a.seeds, a.params, how);
-        } else if (!a.model && a.recipe >= 0) {
-            v = mixer_.play_continuous(
-                *t_.engines.recipes.recipe[static_cast<std::size_t>(a.recipe)], a.params, how);
-        }
-    }
-    void run(const GunVoiceAction& a) {
-        VoiceId& v = gun_voice_[static_cast<std::size_t>(a.voice)];
-        switch (a.kind) {
-        case GunVoiceAction::Kind::Start: {
-            std::array<GunSlotPlay, kMaxGunSlots> slots = a.slots;
-            for (int s = 0; s < a.fit.count; ++s) {
-                const auto i = static_cast<std::size_t>(s);
-                const int at =
-                    find_gun_table(t_.kit.guns.keys, a.fit.slot[i].type, a.fit.slot[i].rpm);
-                slots[i].tables =
-                    at >= 0 ? &t_.kit.guns.tables[static_cast<std::size_t>(at)] : nullptr;
-            }
-            PlayOptions how;
-            how.keep = a.keep;
-            how.kind = SoundKind::Guns;
-            v = mixer_.play_guns(slots, a.fit.count, a.seeds, a.gun, a.params, how);
-            break;
-        }
-        case GunVoiceAction::Kind::Fire:
-            mixer_.fire(v, a.rounds);
-            break;
-        case GunVoiceAction::Kind::Set:
-            mixer_.set(v, a.params);
-            break;
-        case GunVoiceAction::Kind::Stop:
-            mixer_.stop(v);
-            break;
-        }
-    }
-    void run(const HitStreamAction& a) {
-        VoiceId& v = hit_voice_[static_cast<std::size_t>(a.stream)];
-        switch (a.kind) {
-        case HitStreamAction::Kind::Start: {
-            PlayOptions how;
-            how.keep = a.keep;
-            how.kind = SoundKind::Guns;
-            v = mixer_.play_hits(&t_.hits, a.gun, a.under, a.wide, a.params, how);
-            break;
-        }
-        case HitStreamAction::Kind::Hits:
-            for (int k = 0; k < a.count; ++k) {
-                mixer_.hit(v, a.shots[static_cast<std::size_t>(k)]);
-            }
-            break;
-        case HitStreamAction::Kind::Set:
-            mixer_.set(v, a.params);
-            break;
-        case HitStreamAction::Kind::Stop:
-            mixer_.stop(v);
-            break;
-        }
-    }
-    void run(const BlastAction& a) {
-        VoiceId& v = blast_voice_[static_cast<std::size_t>(a.slot)];
-        PlayOptions how;
-        how.kind = SoundKind::Explosions;
-        how.level = a.level;
-        how.full = a.full;
-        how.length = a.length;
-        if (a.kind == BlastAction::Kind::Set) {
-            mixer_.set(v, a.params);
-        } else if (a.kind == BlastAction::Kind::Stop) {
-            mixer_.stop(v);
-        } else if (a.kind == BlastAction::Kind::Blast) {
-            if (const BlastTables::Sound* s = t_.kit.blasts.find(a.size, a.variant)) {
-                v = mixer_.play(t_.kit.blasts.at(*s), s->length, a.params, how);
-            }
-        } else if (a.kind == BlastAction::Kind::Crash) {
-            how.keep = a.slot == kOwnCrashSlot;
-            how.rings = how.keep;
-            v = mixer_.play_crash(&t_.kit.crashes, a.plan, a.params, how);
-        }
-    }
-
-    const Tables& t_;
     SoundParams p_;
     HearMode mode_;
-    bool wounds_on_;
     WoundFlight flight_;
-    Mixer mixer_;
-    WoundListen wounds_;
-    EngineListen engine_;
-    GunListen guns_;
-    OtherGuns others_;
-    HitListen hits_;
-    BlastListen blasts_;
-    std::vector<EngineAction> engine_out_;
-    std::vector<GunVoiceAction> gun_out_;
-    std::vector<HitStreamAction> hit_out_;
-    std::vector<BlastAction> blast_out_;
-    VoiceId ringing_;
-    std::array<VoiceId, kEngineSlots> engine_voice_{};
-    std::array<VoiceId, kGunVoicesHeard> gun_voice_{};
-    std::array<VoiceId, kHitStreams> hit_voice_{};
-    std::array<VoiceId, kBlastSlots> blast_voice_{};
-    Samples out_;
-    int most_ = 0;
-    int most_voices_ = 0;
-    std::int64_t cut_ = 0;
-    std::uint64_t took_ = 0;
+    HeardScene heard_;
 };
 
-// The ends of a render faded over 20 ms: it starts and stops with an engine running.
-void fade_ends(Samples& s) {
-    const std::size_t n = std::min(s.size() / 2, samples_at(0.02));
-    for (std::size_t i = 0; i < n; ++i) {
-        const double share = static_cast<double>(i) / static_cast<double>(n);
-        s[i] = static_cast<std::int16_t>(s[i] * share);
-        std::int16_t& last = s[s.size() - 1 - i];
-        last = static_cast<std::int16_t>(last * share);
-    }
-}
-
 // The ringing by itself, as `wound`'s shock fades it.
-Samples ringing_alone(const Tables& t, const SoundParams& p, HearMode mode, int wound) {
+Samples ringing_alone(const SceneTables& t, const SoundParams& p, HearMode mode, int wound) {
     WoundListen listen;
     Mixer mixer(4, 1);
     WoundFlight f(t.kit.rules, wound == 1 ? WoundScene::First : WoundScene::Second);
@@ -311,7 +103,7 @@ Samples ringing_alone(const Tables& t, const SoundParams& p, HearMode mode, int 
 }
 
 // The hearing's own cost, on a mix of four engines: with it less without, a share of a core.
-double hearing_percent(const Tables& t) {
+double hearing_percent(const SceneTables& t) {
     double best[2] = {1e30, 1e30};
     for (int run = 0; run < 2 * kTimings; ++run) {
         Mixer mixer(48, 8);
@@ -348,10 +140,10 @@ double hearing_percent(const Tables& t) {
 int save_wound_models(const std::string& base, const std::string& folder, std::string& numbers) {
     int result = 0;
     const SoundParams p;
-    Tables t{make_kit(base, p),
-             {},
-             build_hit_tables(gun_params_of(p).level_spread),
-             loop_of(base, "wound-ringing")};
+    SceneTables t{make_kit(base, p),
+                  {},
+                  build_hit_tables(gun_params_of(p).level_spread),
+                  loop_of(base, "wound-ringing")};
     load_engines(base, t.engines);
     if (!t.ringing) {
         numbers += "\nwound-*  NOT RENDERED: wound-ringing is missing or bad\n";

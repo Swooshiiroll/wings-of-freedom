@@ -5,6 +5,7 @@
 #include <span>
 #include <vector>
 
+#include "core/balance.hpp"
 #include "core/body.hpp"
 #include "core/engine_revs.hpp"
 #include "core/engine_sound.hpp"
@@ -54,6 +55,15 @@ struct Rules; // core/world.hpp
 //   you hear from your cockpit, plays your engine loud and close (sim_own_engine) and every other
 //   plane through your plane's own cockpit (Ear::outside: a closed canopy muffles more than an open
 //   cockpit). From the camera it's open air in either.
+// - They're balanced (#455, core/balance.hpp; design/sound.md, Balance), all of it on the voices'
+//   trims, which the voice limit doesn't count:
+//   - every engine as loud as every other at full throttle, and a recipe's quieter as it's
+//     throttled back, as the model's are;
+//   - another plane right beside you no louder than your own at full throttle (other_engines),
+//     whatever its dive; one falling past you with a good engine, up to 3 dB more;
+//   - all the others together never more than engine_crowd_db over one so close: the nearest gives
+//     up the least, and one falling or dying nothing;
+//   - the plane the camera rides with at full loudness, and yours from there as it always was.
 
 // The most other planes' engines heard at once (SoundParams::engine_voices is kept within it), and
 // the voices with the listener's own: kEngineSlots.
@@ -247,7 +257,8 @@ inline constexpr float kOverrunFrom = 0.05f;
 // pan, pitch, rpm and muffle by the steps above; the engine's tune at any change; an engine-model
 // voice's inputs: each engine's rpm by kPitchStep, its load and overrun by kLoadStep (an overrun
 // coming or ending at any change, so a dive's pops stop when it does), its airspeed by 2 m/s, its
-// firing and high-cut scale at any change, its faults as its load, and its end at any).
+// firing and high-cut scale at any change, its faults and its level as its load, and its end at
+// any).
 inline constexpr std::int32_t kLoadStep = 655; // Q16: 1%
 [[nodiscard]] bool worth_sending(const VoiceParams& sent, const VoiceParams& now) noexcept;
 
@@ -352,6 +363,10 @@ class EngineListen {
         bool cut = false;       // its voice is gone (dropped): silent, waiting for room
         bool back = false;      // it has come back from that, last at `back_at` (your own clock)
         std::uint32_t back_at = 0;
+        // How far the ceilings turn it down, dB (another plane's), gliding; when that was, by your
+        // own clock.
+        float turned_db = 0.0f;
+        std::uint32_t turned_at = 0;
     };
 
     EngineListen();
@@ -403,7 +418,12 @@ class EngineListen {
     // What `v`'s engines have come to since they were last seen, `tick` its plane's clock.
     void watch(Voice& v, const Body& b, bool yours, std::uint32_t tick,
                const SoundParams& p) noexcept;
+    // How loud each of `heard_` is beside the others, and what their ceiling leaves of it
+    // (`crowd_`).
+    void crowd(std::span<const Body> bodies, const Ear& ear, const Listener& listener,
+               const SoundParams& p);
     std::array<Voice, kEngineSlots> voices_{};
+    std::vector<CrowdOne> crowd_; // as heard_
     std::vector<int> before_;
     std::vector<int> heard_;
     std::vector<HeardRank> ranked_;

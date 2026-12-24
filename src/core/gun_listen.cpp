@@ -258,10 +258,10 @@ VoiceParams own_guns_heard(HearMode mode, Cockpit cockpit, const SoundParams& p)
 }
 
 std::array<GunSlotPlay, kMaxGunSlots> own_slots(const GunFit& fit, HearMode mode,
-                                                const SoundParams& p) noexcept {
+                                                const SoundParams& p, float trim) noexcept {
     std::array<GunSlotPlay, kMaxGunSlots> slots{};
     // Your gunner is a share of your guns: the mode's own gain (own_guns_heard) turns both down.
-    const std::int32_t gunner = to_q16(p.own_gunner, 0.0f, 2.0f);
+    const std::int32_t gunner = to_q16(std::clamp(p.own_gunner, 0.0f, 2.0f) / trim, 0.0f, 8.0f);
     for (int s = 0; s < std::clamp(fit.count, 0, kMaxGunSlots); ++s) {
         const GunFitSlot& f = fit.slot[static_cast<std::size_t>(s)];
         GunSlotPlay& play = slots[static_cast<std::size_t>(s)];
@@ -338,8 +338,11 @@ void GunListen::plan(std::span<const Body> bodies, const Rules& rules, const Lis
         any = any || rounds[i] > 0;
     }
     clocks_ = clocks;
-    const VoiceParams heard = own_guns_heard(
+    VoiceParams heard = own_guns_heard(
         listener.mode, cockpit_of(static_cast<PlaneId>(std::min<int>(b.type, kPlaneTypes - 1))), p);
+    heard.trim =
+        gun_trim(body_guns(b, rules),
+                 listener.mode == HearMode::Simulation ? GunHeard::Cockpit : GunHeard::Close, p);
     if (any && allowed) {
         if (!on_) {
             GunVoiceAction a;
@@ -347,7 +350,7 @@ void GunListen::plan(std::span<const Body> bodies, const Rules& rules, const Lis
             a.body = listener.you;
             a.keep = true; // your guns are never dropped for another voice
             a.fit = fit;
-            a.slots = own_slots(fit, listener.mode, p);
+            a.slots = own_slots(fit, listener.mode, p, heard.trim);
             for (int s = 0; s < kMaxGunSlots; ++s) {
                 a.seeds[static_cast<std::size_t>(s)] = gun_seed(listener.you, s);
             }
@@ -414,7 +417,7 @@ int RoundCounts::fired(int body, int slot) const noexcept {
                : 0;
 }
 
-std::array<GunSlotPlay, kMaxGunSlots> outside_slots(const GunFit& fit) noexcept {
+std::array<GunSlotPlay, kMaxGunSlots> outside_slots(const GunFit& fit, float trim) noexcept {
     std::array<GunSlotPlay, kMaxGunSlots> slots{};
     for (int s = 0; s < std::clamp(fit.count, 0, kMaxGunSlots); ++s) {
         const GunFitSlot& f = fit.slot[static_cast<std::size_t>(s)];
@@ -422,6 +425,7 @@ std::array<GunSlotPlay, kMaxGunSlots> outside_slots(const GunFit& fit) noexcept 
         play.mix = GunMix::Outside;
         play.rpm = f.rpm;
         play.guns = f.guns;
+        play.gain = f.gunner ? to_q16(1.0f / trim, 0.0f, 4.0f) : kUnity;
     }
     return slots;
 }
@@ -525,6 +529,7 @@ void OtherGuns::count(const GunScene& scene, const Rules& rules, int you, bool f
             c.seen = true;
             c.type = b.type;
             c.fit = fit;
+            c.level = body_guns(b, rules);
             c.fired = now;
             continue;
         }
@@ -618,9 +623,30 @@ void OtherGuns::plan(const GunScene& scene, const Rules& rules, const Listener& 
         v = Voice{};
     }
 
+    // The ceiling on them all together: each one firing, by how near it is (every fit is about as
+    // loud as another).
+    const auto ridden = [&](int body) {
+        return ear.from == HearFrom::Camera && body == listener.eye;
+    };
+    crowd_.clear();
+    for (const int body : heard_) {
+        const Voice* v = voice_of(body);
+        const bool firing = counts_[static_cast<std::size_t>(body)].fires ||
+                            (v != nullptr && clocks.own - v->last <= kStillFiringTicks);
+        CrowdOne one;
+        if (!ridden(body) && (v == nullptr || !v->cut)) {
+            const float gain = sound_gain(ear.at, body_point(drawn(body), p), p);
+            one.power = gain * gain;
+            one.silent = !firing; // (its next burst starts where it should)
+        }
+        crowd_.push_back(one);
+    }
+    crowd_ceiling(crowd_, p.gun_crowd_db);
+
     // Start those newly firing, or back from being dropped, and set and feed the rest.
     int left = room; // less those started here
-    for (const int body : heard_) {
+    for (std::size_t at = 0; at < heard_.size(); ++at) {
+        const int body = heard_[at];
         const Count& c = counts_[static_cast<std::size_t>(body)];
         Voice* v = voice_of(body);
         bool starts = v == nullptr;
@@ -647,7 +673,12 @@ void OtherGuns::plan(const GunScene& scene, const Rules& rules, const Listener& 
             v->fit = c.fit;
             v->last = clocks.own;
         }
-        const VoiceParams heard = other_guns_heard(drawn(body), ear, listener, p);
+        VoiceParams heard = other_guns_heard(drawn(body), ear, listener, p);
+        const float trim = gun_trim(c.level, GunHeard::Outside, p);
+        const float to = 20.0f * std::log10(std::max(crowd_[at].gain, 0.001f));
+        v->turned_db = starts ? to : glide_db(v->turned_db, to, clocks.own - v->turned_at);
+        v->turned_at = clocks.own;
+        heard.trim = trim * gain_of_db(v->turned_db);
         GunVoiceAction a;
         a.voice = static_cast<int>(v - voices_.data()) + 1;
         a.body = body;
@@ -656,7 +687,7 @@ void OtherGuns::plan(const GunScene& scene, const Rules& rules, const Listener& 
             --left;
             a.kind = GunVoiceAction::Kind::Start;
             a.fit = c.fit;
-            a.slots = outside_slots(c.fit);
+            a.slots = outside_slots(c.fit, trim);
             for (int s = 0; s < kMaxGunSlots; ++s) {
                 a.seeds[static_cast<std::size_t>(s)] = gun_seed(body, s);
             }

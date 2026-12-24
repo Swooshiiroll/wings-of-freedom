@@ -241,6 +241,7 @@
 #include "core/wreck_site.hpp"
 #include "game/asset_path.hpp"
 #include "game/audio.hpp"
+#include "game/balance_sheet.hpp"
 #include "game/bindings.hpp"
 #include "game/blast_sheet.hpp"
 #include "game/blast_sounds.hpp"
@@ -1383,6 +1384,10 @@ int save_sound_sheet(const char* dir) {
     }
     // The hurt engines' (#410): rough, dying by cause, gliding, going down, and the jet's.
     if (game::save_fault_models(base != nullptr ? base : "", folder, numbers) != 0) {
+        result = 1;
+    }
+    // The balance of the engines and the guns (#455): its measures, its limits, before and after.
+    if (game::save_balance_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
     // Your wounds' (#410 step 5): the shock, the ringing and what stays.

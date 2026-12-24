@@ -322,6 +322,7 @@ void ContinuousVoice::start(const Recipe& recipe, std::uint32_t seed, std::int32
     rpm_.jump(std::clamp(rpm, kMinPitchRatio, kMaxPitchRatio));
     highcut_ = recipe.highcut > 0 ? std::clamp(recipe.highcut, kMinCutoffMhz, kMaxCutoffMhz) : 0;
     highcut_scale_.jump(std::clamp(tune.highcut, kMinHighcutScale, kMaxHighcutScale));
+    level_.jump(std::clamp(tune.level, 0, kUnity));
     cut_ = {};
     tune_voices();
 }
@@ -365,6 +366,9 @@ void ContinuousVoice::set_tune(const EngineTune& tune) noexcept {
     const std::int32_t scale = std::clamp(tune.highcut, kMinHighcutScale, kMaxHighcutScale);
     if (scale != highcut_scale_.to) {
         highcut_scale_.set(scale); // the tuning's sound.engine_highcut moved: glide there
+    }
+    if (const std::int32_t level = std::clamp(tune.level, 0, kUnity); level != level_.to) {
+        level_.set(level);
     }
 }
 
@@ -615,7 +619,10 @@ void ContinuousVoice::render_hurt(std::int16_t* out, int count,
             sum = (sum * kTwinGain) >> 16;
         }
         // (the recipes play about 3 dB over the model, so what goes on them does too)
-        out[i] = saturate16((under_ceiling(cut(sum) + extra * 5 / 4) * gain) >> 16);
+        const std::int64_t loud = level_.next();
+        sum = cut(sum);
+        sum = loud == kUnity ? sum : (sum * loud) >> 16;
+        out[i] = saturate16((under_ceiling(sum + extra * 5 / 4) * gain) >> 16);
         ++now_;
     }
 }
@@ -633,6 +640,9 @@ void ContinuousVoice::render(std::int16_t* out, int count) noexcept {
             sum = (sum * kTwinGain) >> 16; // two engines about as loud as one
         }
         sum = cut(sum);
+        if (const std::int64_t level = level_.next(); level != kUnity) {
+            sum = (sum * level) >> 16;
+        }
         out[i] = saturate16((sum * gain) >> 16);
         ++now_;
     }

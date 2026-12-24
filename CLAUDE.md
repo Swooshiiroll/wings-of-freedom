@@ -202,8 +202,9 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   design/sound_blasts.md; every name is in design/sound.md): `blast-*`, `rush-*`, `bomb-*` and
   `bombs-*`, `crash-LOOK-PLANE`, `crash-yours*`, `crashes-busy`, `collision-*` and `flak-*`, with
   the same; and the hurt and dying engines (#410, the same doc): `hurt-TROUBLE-ENGINE` and `-sim`,
-  `hurt-howl-*`, `hurt-jet` and `hurt-busy`; and the wounds: `wound-*`. `--ref-sheet DIR`
-  pictures every 48 kHz mono 16-bit
+  `hurt-howl-*`, `hurt-jet` and `hurt-busy`; and the wounds: `wound-*`; and
+  the engines' and guns' balance (#455, design/sound.md, Balance): `balance-*`, each with a `-before`.
+  `--ref-sheet DIR` pictures every 48 kHz mono 16-bit
   `*.wav` in DIR (real recordings, kept outside the repo; design/sound_engines.md) as `NAME.png`
   beside it, with a `numbers.txt` in DIR, in the same panels and numbers; `--ref-from S --ref-len
   S` pictures a window of each, `--ref-mark HZ` marks a frequency and its multiples dashed (and
@@ -297,8 +298,9 @@ talk to the owner.
   its row in `core/hit_sound.cpp`** (what its wings, fuselage and tail are made of: metal, fabric or
   wood, from its real construction; design/sound_guns.md, Construction by part), so a hit on it
   sounds right, **and in `core/crash_sound.cpp`** (its real loaded weight; design/sound_blasts.md,
-  The planes' weights), so its crash does. A missing row of any fails a test. The owner listens to
-  it. A new bomb weight needs its real charge too (`bomb_charge_g`, The bombs' charges).
+  The planes' weights), so its crash does, **and its guns' rows in `core/balance.cpp`** (printed by
+  `--sound-sheet`; a new engine family needs its loudness there), so it's as loud as the others. A
+  missing row of any fails a test. The owner listens to it. A new bomb weight needs its real charge too (`bomb_charge_g`, The bombs' charges).
 
 **Every area agent:**
 

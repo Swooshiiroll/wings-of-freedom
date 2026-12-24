@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 415> kFloats = {{
+constexpr std::array<FloatKey, 419> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -600,6 +600,18 @@ constexpr std::array<FloatKey, 415> kFloats = {{
     {"Other planes' guns (#408): their loudness as a share of your own guns'; and the air's "
      "low-pass (Hz) at sound.range_u, open up to sound.falloff_u, so a far gun is a thud",
      "sound.other_guns", [](Tuning& t) -> float& { return t.sound.other_guns; }, 0.0f, 2.0f},
+    {"The balance (#455, design/sound.md): another plane's engine right beside you, as a share of "
+     "your own engine's loudness; how much louder than that all of theirs together can be (dB; 20: "
+     "no ceiling to speak of); how far apart the lightest guns and the heaviest are (dB; the "
+     "Hurricane I's stay as they are); and how much louder than one plane's all the others' guns "
+     "together can be (dB)",
+     "sound.other_engines", [](Tuning& t) -> float& { return t.sound.other_engines; }, 0.0f, 3.0f},
+    {nullptr, "sound.engine_crowd_db", [](Tuning& t) -> float& { return t.sound.engine_crowd_db; },
+     0.0f, 20.0f},
+    {nullptr, "sound.gun_range_db", [](Tuning& t) -> float& { return t.sound.gun_range_db; }, 0.0f,
+     12.0f},
+    {nullptr, "sound.gun_crowd_db", [](Tuning& t) -> float& { return t.sound.gun_crowd_db; }, 0.0f,
+     20.0f},
     {nullptr, "sound.gun_far_hz", [](Tuning& t) -> float& { return t.sound.gun_far_hz; }, 100.0f,
      20000.0f},
     {"Hits (#408), each its loudness as a share of your own guns': on your plane; yours on others, "
