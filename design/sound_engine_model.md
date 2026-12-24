@@ -1366,12 +1366,12 @@ Steps 1 and 2 are built (PR #420).
   P-47 on the board and in flight. **Built** (The review of B, and C), but the board's reference
   playback.
 - **D. Direction** (`wof-sound`, step 3 below; decided 43): outlet patterns and delays, a flyby on
-  the sheet, the angle effect on every heard plane; the second test build. **Waits** (decided
-  53: the engines are good for now).
+  the sheet, the angle effect on every heard plane. **Goes last,** after E and F, over every engine (decided
+  56).
 - **E. The other 12 piston families** (Kestrel, Mercury, Hercules, Sabre, BMW VI, Jumo 210/211,
-  Jumo 213, Allison, Allison Turbo, Wasp, Twin Wasp, Cyclone; the jet keeps its recipe, decided
-  36), a third test build; then levels of detail and the cost check (step 8). **Waits** (decided
-  53).
+  Jumo 213, Allison, Allison Turbo, Wasp, Twin Wasp, Cyclone), in two batches, the inline engines
+  first (decided 54); then levels of detail and the cost check (step 8).
+- **F. The jet** (decided 55; The jet, below): a model of its own.
 
 Each step a test build the owner can listen to.
 
@@ -1533,6 +1533,20 @@ samples."
 | 53 | What next after the first test build (v0.1.2-pre.7) | "Engines are good for now, lets move on": the six families stand as built; D (direction) and E (the other 12 piston families) wait for a later round, and the sound work moves on to guns (#408). | Build plan D, E |
 
 The owner confirmed the plan: "Yes, build it" (2026-12-20).
+
+### The remaining engines (2026-12-23)
+
+v0.1.2 was ready to release. Asked whether to, or to wait for the engines still on recipes: "Hold for
+the remaining engines".
+
+| # | Question | Owner's answer | Where |
+|---|---|---|---|
+| 54 | The families still on recipes | In v0.1.2, which waits for them. In two batches: first the inline engines (Allison, Allison Turbo, Jumo 210/211, Jumo 213, Kestrel, BMW VI, Sabre), then the radials (Wasp, Twin Wasp, Cyclone, Mercury, Hercules) | Build plan E |
+| 55 | The jet | **Build a jet model,** in v0.1.2 too. Replaces 36; 13 holds: an afterburner above 95% throttle and real spool lag | The jet; Build plan F |
+| 56 | Direction (37, 43) | In v0.1.2 too, on every engine | Build plan D |
+
+The order: E's inline engines, E's radials, F, then D over all of them, with the volume balance (#455)
+measured again. Each is heard before the next.
 
 ## Still unconfirmed
 
