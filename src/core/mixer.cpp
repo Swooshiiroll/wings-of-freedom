@@ -158,6 +158,20 @@ const Mixer::Slot* Mixer::find(VoiceId id) const noexcept {
 }
 
 void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
+    if (s.pops >= 0) {
+        EngineRun& run = runs_[static_cast<std::size_t>(s.pops)];
+        for (int e = 0; e < run.engines; ++e) {
+            run.model[static_cast<std::size_t>(e)].set(pops_inputs(p.pops, e, p.engine.highcut));
+        }
+        VoiceParams same = p;
+        same.pops = s.asked.pops;
+        const bool alone = same == s.asked && p.pops != s.asked.pops;
+        s.asked = p;
+        if (alone) {
+            return; // nothing of the recipe's own: a glide it's on goes on as it was
+        }
+        run.pitch.to(to_q16(p.pitch, kRunPitchLo, kRunPitchHi));
+    }
     s.gain = to_q16(p.gain, 0.0f, 2.0f);
     const std::int64_t gain = p.trim == 1.0f ? s.gain : to_q16(p.gain * p.trim, 0.0f, 4.0f);
     // Equal-power pan: each side the cosine and sine of a quarter turn's share, so a sound keeps
@@ -388,8 +402,42 @@ VoiceId Mixer::play_continuous(const Recipe& recipe, const VoiceParams& params,
     if (Slot* s = find(id)) {
         s->synth.start(recipe, how.seed, to_q16(params.pitch, 0.125f, 8.0f), kUnity, params.engine,
                        to_q16(params.rpm, 0.125f, 8.0f));
+        if (recipe.afterfire.size > 0) {
+            start_pops(*s, recipe, params);
+        }
     }
     return id;
+}
+
+int Mixer::spare_run() const noexcept {
+    const auto spare =
+        std::find_if(runs_.begin(), runs_.end(), [](const EngineRun& r) { return !r.used; });
+    return spare != runs_.end() ? static_cast<int>(spare - runs_.begin()) : -1;
+}
+
+void Mixer::start_pops(Slot& s, const Recipe& recipe, const VoiceParams& p) noexcept {
+    const int at = spare_run();
+    if (at < 0) {
+        return;
+    }
+    EngineRun& r = runs_[static_cast<std::size_t>(at)];
+    r.used = true;
+    r.engines = std::clamp(p.engine.engines, 1, 2);
+    const auto rated =
+        static_cast<int>((std::int64_t{recipe_rpm(recipe)} * p.engine.rpm_factor) >> 16);
+    const EngineBuild build = pops_build(recipe, rated);
+    for (int e = 0; e < r.engines; ++e) {
+        r.model[static_cast<std::size_t>(e)].start(
+            build, engine_seed("pops", e, static_cast<int>(s.seed & 0x7fffffffu)),
+            pops_inputs(p.pops, e, p.engine.highcut));
+    }
+    r.pitch.jump(to_q16(p.pitch, kRunPitchLo, kRunPitchHi));
+    r.fade = 0;
+    r.releasing = false;
+    r.have = 0;
+    r.frac = 0;
+    s.pops = at;
+    s.asked = p;
 }
 
 VoiceId Mixer::play_engine(const EngineBuild& build, const EngineRow& row, int engines,
@@ -399,20 +447,21 @@ VoiceId Mixer::play_engine(const EngineBuild& build, const EngineRow& row, int e
     if (pick_slot(params, how) == nullptr) {
         return {};
     }
-    // Its engines from the pool; all in use, one fading out gives its own up.
-    auto spare =
-        std::find_if(runs_.begin(), runs_.end(), [](const EngineRun& r) { return !r.used; });
-    if (spare == runs_.end()) {
-        for (Slot& s : slots_) {
-            if (s.active && s.run >= 0 && s.stopping) {
-                const int at = s.run;
-                end(s);
-                spare = runs_.begin() + at;
-                break;
-            }
+    // Its engines from the pool; all in use, one fading out gives its own up, or a recipe its pops.
+    int spare = spare_run();
+    for (Slot& s : slots_) {
+        if (spare < 0 && s.active && s.run >= 0 && s.stopping) {
+            spare = s.run;
+            end(s);
         }
     }
-    if (spare == runs_.end()) {
+    for (Slot& s : slots_) {
+        if (spare < 0 && s.active && s.pops >= 0) {
+            spare = s.pops;
+            s.pops = -1;
+        }
+    }
+    if (spare < 0) {
         return {};
     }
     const VoiceId id = start_slot(false, params, how);
@@ -420,7 +469,7 @@ VoiceId Mixer::play_engine(const EngineBuild& build, const EngineRow& row, int e
     if (s == nullptr) {
         return {};
     }
-    EngineRun& r = *spare;
+    EngineRun& r = runs_[static_cast<std::size_t>(spare)];
     r.used = true;
     r.engines = std::clamp(engines, 1, 2);
     for (int e = 0; e < r.engines; ++e) {
@@ -432,13 +481,13 @@ VoiceId Mixer::play_engine(const EngineBuild& build, const EngineRow& row, int e
     r.releasing = false;
     r.have = 0;
     r.frac = 0;
-    s->run = static_cast<int>(spare - runs_.begin());
+    s->run = spare;
     return id;
 }
 
 int Mixer::engines_playing() const noexcept {
-    return static_cast<int>(
-        std::count_if(runs_.begin(), runs_.end(), [](const EngineRun& r) { return r.used; }));
+    return static_cast<int>(std::count_if(slots_.begin(), slots_.end(),
+                                          [](const Slot& s) { return s.active && s.run >= 0; }));
 }
 
 VoiceId Mixer::play_guns(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int slot_count,
@@ -572,6 +621,10 @@ void Mixer::end(Slot& s) noexcept {
         runs_[static_cast<std::size_t>(s.run)].used = false;
         s.run = -1;
     }
+    if (s.pops >= 0) {
+        runs_[static_cast<std::size_t>(s.pops)].used = false;
+        s.pops = -1;
+    }
     if (s.gun >= 0) {
         guns_[static_cast<std::size_t>(s.gun)].used = false;
         s.gun = -1;
@@ -655,6 +708,9 @@ void Mixer::stop(VoiceId id) noexcept {
         runs_[static_cast<std::size_t>(s->run)].releasing = true;
     } else if (s->continuous) {
         s->synth.release();
+        if (s->pops >= 0) {
+            runs_[static_cast<std::size_t>(s->pops)].releasing = true;
+        }
     } else {
         const int frames = s->rings ? kRingStopFrames : kRampFrames;
         s->left.to(0, frames);
@@ -824,6 +880,9 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
         } else {
             s.synth.render(synth_buf_.data(), frames);
         }
+        if (s.pops >= 0) {
+            render_run(runs_[static_cast<std::size_t>(s.pops)], frames);
+        }
     }
     for (int i = 0; i < frames; ++i) {
         std::int32_t x = 0;
@@ -833,6 +892,11 @@ void Mixer::mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept {
             x = gun_buf_[static_cast<std::size_t>(i)];
         } else if (s.continuous) {
             x = synth_buf_[static_cast<std::size_t>(i)];
+            if (s.pops >= 0) {
+                // (more than 16 bits: nothing is cut flat here)
+                x += static_cast<std::int32_t>(
+                    (run_out_[static_cast<std::size_t>(i)] * kPopsOver) >> 16);
+            }
         } else {
             // A one-shot resampled by its pitch: between its samples, a straight line.
             const std::uint64_t at = s.pos >> 16u;

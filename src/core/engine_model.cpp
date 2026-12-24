@@ -351,6 +351,7 @@ void EngineModel::begin(std::uint32_t seed, const EngineInputs& in) noexcept {
     load_hold_ = load_;
     after_left_ = 0;
     pop_count_ = 0;
+    quiet_ = kPopsRest;
     muffle_.set_cutoff(b_.muffle_mhz > 0 ? b_.muffle_mhz : kMaxCutoffMhz);
     muffle_.settle(0);
     shroud_.set_cutoff(b_.shroud_mhz > 0 ? b_.shroud_mhz : kMaxCutoffMhz);
@@ -859,15 +860,50 @@ std::int32_t EngineModel::sample() noexcept {
     return static_cast<std::int32_t>(out);
 }
 
+void EngineModel::rest_after(std::int32_t x) noexcept {
+    // (a filter at rest may hold its last bit or two)
+    const bool still = x >= -2 && x <= 2 && active_ == 0 && pop_count_ == 0;
+    quiet_ = still ? quiet_ + 1 : 0;
+    if (quiet_ < kPopsRest) {
+        return;
+    }
+    // Rung out: every filter emptied, so the next pop sounds as the first did.
+    flow_env_ = {};
+    for (Svf& c : flow_cut_) {
+        c.settle(0);
+    }
+    for (Resonator& r : ring_) {
+        r.clear();
+    }
+    for (Resonator& r : res_) {
+        r.clear();
+    }
+    muffle_.settle(0);
+    for (Svf& c : cut_) {
+        c.settle(0);
+    }
+}
+
 void EngineModel::render(std::int16_t* out, int count) noexcept {
     for (int i = 0; i < count; ++i) {
         if (block_pos_ == 0) {
             control();
         }
+        if (resting()) {
+            const int n = std::min(count - i, kEngineBlock - block_pos_);
+            std::fill_n(out + i, n, std::int16_t{0});
+            now_ += n;
+            block_pos_ = (block_pos_ + n) % kEngineBlock;
+            i += n - 1;
+            continue;
+        }
         block_pos_ = (block_pos_ + 1) % kEngineBlock;
         const std::int32_t x = sample();
         over_ += x > 32'767 || x < -32'768 ? 1 : 0;
         out[i] = saturate16(x);
+        if (b_.events == 0) {
+            rest_after(x);
+        }
     }
 }
 

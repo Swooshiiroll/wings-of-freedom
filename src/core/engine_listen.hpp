@@ -264,6 +264,9 @@ inline constexpr float kOverrunFrom = 0.05f;
 // any).
 inline constexpr std::int32_t kLoadStep = 655; // Q16: 1%
 [[nodiscard]] bool worth_sending(const VoiceParams& sent, const VoiceParams& now) noexcept;
+// The same of an engine recipe's pops (VoiceParams::pops), apart from all the rest: sent alone,
+// with everything else as it was last sent, so the recipe is set just when it always was.
+[[nodiscard]] bool pops_worth_sending(const PopsHeard& sent, const PopsHeard& now) noexcept;
 
 // The other planes heard (not the bed, `bed`; -1 for none): of those flying with their engines
 // running and in range of `at`, the `cap` loudest (so the nearest by heard distance), each already

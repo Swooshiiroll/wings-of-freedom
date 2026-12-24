@@ -249,7 +249,11 @@ TEST_CASE(
         sky.rules.add_fit(Fit{plane, outfit_with(FitPart::Engine, step)});
         sky.bodies = {flying(sky.rules, plane, 0.0f, 0.0f, throttle)};
         sky.bodies[0].fit = 0;
-        sky.bodies[0].speed_u_s = plane_of(sky.rules, sky.bodies[0]).flight.max_level_u_s;
+        const PlaneRules& flown = plane_of(sky.rules, sky.bodies[0]);
+        sky.bodies[0].speed_u_s = flown.flight.max_level_u_s;
+        if (throttle < 1.0f) { // (level: any faster with its throttle shut, one that pops would)
+            sky.bodies[0].speed_u_s = level_speed_u_s(flown.aero, flown.flight, throttle);
+        }
         for (int t = 0; t < (seconds + 1) * kTicksPerSecond; ++t) {
             sky.frame(true);
         }

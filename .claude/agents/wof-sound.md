@@ -68,12 +68,14 @@ These arrived with #210 (S1). If `src/core/synth.*` isn't on your branch, stop a
   - `src/core/hurt_flight.*`: the little flight the sheet and the sound board hear them from.
 - **Wounds** (#410, the same doc): `src/core/wound_listen.*`, the shock, the dullness and the
   ringing, pure, and `wound_flight.*`, their little flight; `src/game/wound_sounds.*` carries it out.
+- **Pops for engines on recipes** (#419): `src/core/engine_pops.*`, turned on by a recipe's
+  `afterfire` line.
 - **The balance** (#455, design/sound.md, Balance): `src/core/loudness.*`, the measure (BS.1770), and
   `balance.*`: each engine family's and gun fit's loudness (the sheet prints the rows; a new plane or
   family needs its own), and the ceilings on a crowd of engines and of guns.
 - `src/game/engine_sheet.*`, `gun_sheet.*`, `hit_sheet.*`, `blast_sheet.*`, `crash_sound_sheet.*`,
-  `flak_sheet.*`, `fault_sheet.*`, `wound_sheet.*`, `balance_sheet.*`, `sheet_flight.*`,
-  `sheet_engines.*`, `sheet_scene.*` and `sheet_files.*`: their parts of the sound sheet.
+  `flak_sheet.*`, `fault_sheet.*`, `wound_sheet.*`, `balance_sheet.*`, `pops_sheet.*`,
+  `sheet_flight.*`, `sheet_engines.*`, `sheet_scene.*`, `sheet_fight.hpp` and `sheet_files.*`: their parts of the sound sheet.
 - `src/game/audio.*`: the SDL3 device stream, with the mixer in its callback, and the sound
   library.
   - **The music bus:** the bus `wof-music`'s player plays into.
@@ -101,7 +103,7 @@ These arrived with #210 (S1). If `src/core/synth.*` isn't on your branch, stop a
   `test_engine_listen.cpp`, `test_gun_*.cpp`, `test_hit_*.cpp`, `test_blast_model.cpp`,
   `test_blast_listen.cpp`, `test_bomb_flight.cpp`, `test_crash_model.cpp`, `test_flak_model.cpp`,
   `test_flak_listen.cpp`, `test_engine_fault.cpp`, `test_glide_listen.cpp`, `test_hurt_flight.cpp`,
-  `test_engine_whole.cpp`, `test_wound_listen.cpp`, `test_balance.cpp` and any
+  `test_engine_whole.cpp`, `test_wound_listen.cpp`, `test_balance.cpp`, `test_engine_pops.cpp` and any
   you add.
 - `design/sound_engines.md`: the engine research. Reference recordings stay outside the repo, in
   `../WingsOfFreedom-references/sound/`, free licences only (owner, 2026-12-19); never shipped,

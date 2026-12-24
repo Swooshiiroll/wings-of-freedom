@@ -1286,6 +1286,15 @@ VoiceParams SoundBoard::heard(const SoundLibrary& library, const SoundParams& p,
                 const float t = static_cast<float>(throttle_) / 100.0f;
                 v.trim = recipe_balance(engine, t).trim;
                 v.engine.level = recipe_level(engine.family, t);
+                if (pops_) {
+                    // Its pops as the throttle is shut (its `afterfire` line), its revs following;
+                    // flown level, so none of a dive's.
+                    v.pops.firing = engine.engines > 1 ? 3u : 1u;
+                    v.pops.load = static_cast<std::int32_t>(std::lround(t * kUnity));
+                    v.pops.rpm = static_cast<std::int32_t>(
+                        std::lround(std::max(revs_.revs(0), revs_.revs(1)) *
+                                    static_cast<float>(engine.rpm) * kUnity));
+                }
             }
         } else {
             v.engine.highcut = highcut_q16(p.engine_highcut);
@@ -1326,6 +1335,7 @@ void SoundBoard::stop(Audio* audio) {
     playing_ = false;
     fly_ = false;
     model_ = false;
+    pops_ = false;
     stop_guns(audio);
     stop_hits(audio);
     stop_bombs(audio);
@@ -1361,11 +1371,17 @@ void SoundBoard::start(Audio* audio, const SoundLibrary& library, const SoundPar
             engine.family, engine_row(engine), std::clamp(engine.engines, 1, 2),
             {engine_seed(id, 0, 0), engine_seed(id, 1, 0)}, heard(library, p, rules), how);
     } else {
+        pops_ = x != nullptr && e->parse.recipe.afterfire.size > 0;
+        if (pops_) {
+            revs_ = EngineRevs{};
+            revs_.update(revs_in(library), ticks(), revs_params_);
+        }
         voice_ = audio->start(audio->sound(e->name), heard(library, p, rules), how);
     }
     tuned_ = p;
     playing_ = voice_.valid();
     model_ = model_ && playing_;
+    pops_ = pops_ && playing_;
     fly_ = fly_ && playing_;
     // Started on a bank before the library's (a new one still waiting, Audio::update): a loop
     // starts again once it's there (update).
@@ -1627,12 +1643,13 @@ void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, con
     if (!playing_ || audio == nullptr) {
         return;
     }
-    // On the model, its revs follow the throttle (the world's ticks, by the board's clock).
+    // On the model, its revs follow the throttle (the world's ticks, by the board's clock); and for
+    // a recipe's pops.
     const std::array<float, 2> was = revs_.all();
-    if (model_) {
+    if (model_ || pops_) {
         revs_.update(revs_in(library), ticks(), revs_params_);
     }
-    const bool revving = model_ && revs_.all() != was;
+    const bool revving = (model_ || pops_) && revs_.all() != was;
     const VoiceParams now = heard(library, p, rules);
     played_s_ += dt * (loop_ ? 1.0f : now.pitch); // a one-shot's place in its samples
     // The tuning reloaded while it plays (its sound.* keys; sound.engine_highcut moves an
@@ -1915,7 +1932,7 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
             } else if (entry != nullptr && entry->read) {
                 note("RECIPE: ITS SPEC HAS MISTAKES", ui::kWarn);
             } else {
-                note("RECIPE: NO ENGINE SPEC YET", ui::kText);
+                note("RECIPE: NO ENGINE SPEC", ui::kText);
             }
             const std::string twin = engine.engines > 1 ? ", TWIN" : "";
             if (engine.rpm > 0) {

@@ -231,6 +231,47 @@ bool read_bark_shape(const std::vector<std::string_view>& t, RecipeVoice& v, std
     return true;
 }
 
+// The afterfire line: `afterfire SIZE [rate N] [for S] [muffle HZ]`, what follows the size in any
+// order. On a mistake, `why` says what's wrong.
+std::optional<RecipeAfterfire> read_afterfire(const std::vector<std::string_view>& t,
+                                              std::string& why) {
+    RecipeAfterfire a;
+    const auto size = t.size() >= 2 ? read_share(t[1]) : std::nullopt;
+    if (!size) {
+        why = "an afterfire's size is a share, 0 to 1 (afterfire 0.3 rate 4 for 1.5)";
+        return std::nullopt;
+    }
+    a.size = *size;
+    std::array<bool, 3> had{};
+    for (std::size_t i = 2; i < t.size(); i += 2) {
+        constexpr std::array<const char*, 3> kWords{"rate", "for", "muffle"};
+        const auto which = word_index(kWords, t[i]);
+        if (!which || i + 1 >= t.size()) {
+            why = "an afterfire is written like afterfire 0.3 rate 4 for 1.5 muffle 720";
+            return std::nullopt;
+        }
+        if (had[*which]) {
+            why = "the afterfire has " + quoted(t[i]) + " twice";
+            return std::nullopt;
+        }
+        had[*which] = true;
+        const auto v = parse_micros(t[i + 1]);
+        if (*which == 0 && v && *v >= kMicro && *v <= 20 * kMicro) {
+            a.rate_mhz = static_cast<std::int32_t>((*v + 500) / 1000);
+        } else if (*which == 1 && v && *v >= kMicro / 5 && *v <= 5 * kMicro) {
+            a.ms = static_cast<std::int32_t>((*v + 500) / 1000);
+        } else if (*which == 2 && v && *v >= 100 * kMicro && *v <= 4000 * kMicro) {
+            a.muffle_mhz = mhz_of_micros(*v);
+        } else {
+            why = *which == 0   ? "an afterfire's rate is pops a second, 1 to 20"
+                  : *which == 1 ? "an afterfire's \"for\" is in seconds, 0.2 to 5"
+                                : "an afterfire's muffle is in Hz, 100 to 4000";
+            return std::nullopt;
+        }
+    }
+    return a;
+}
+
 } // namespace
 
 const char* wave_word(Wave w) noexcept {
@@ -255,6 +296,7 @@ RecipeParse parse_recipe(std::string_view text) {
     int idle_line = 0;
     int kind_line = 0;
     int highcut_line = 0;
+    int afterfire_line = 0;
     std::vector<VoiceSeen> seen;
     seen.reserve(kMaxRecipeVoices);
     // The voice the lines are setting: the recipe's last, or, past the most voices, a spare whose
@@ -369,6 +411,19 @@ RecipeParse parse_recipe(std::string_view text) {
             } else {
                 r.highcut = mhz_of_micros(*v);
                 highcut_line = line_no;
+            }
+            continue;
+        }
+        if (word == "afterfire") {
+            std::string why;
+            const auto a = read_afterfire(t, why);
+            if (afterfire_line != 0) {
+                fail(line_no, "a sound has one afterfire");
+            } else if (!a) {
+                fail(line_no, why);
+            } else {
+                r.afterfire = *a;
+                afterfire_line = line_no;
             }
             continue;
         }
@@ -616,6 +671,9 @@ RecipeParse parse_recipe(std::string_view text) {
     }
     if (r.voices.empty()) {
         fail(header_line, "a sound needs a voice (voice square)");
+    }
+    if (afterfire_line != 0 && !r.loop) {
+        fail(afterfire_line, "afterfire is an engine's, which is a loop");
     }
     for (std::size_t i = 0; i < r.voices.size(); ++i) {
         RecipeVoice& v = r.voices[i];

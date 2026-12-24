@@ -58,7 +58,8 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   - **Being redone** (owner, 2026-12-20): an engine model per engine family,
     `design/sound_engine_model.md`. A family with a good engine spec plays the model in flight and
     on the board (#419, build plan C: six, and Japan's five, `assets/sound/engines/`); the others,
-    and the jet, play their recipes as below.
+    and the jet, play their recipes as below. The seven inline ones among them pop after a throttle
+    chop and in a dive with it back, as the Merlin does (decided 57 there, The families on recipes).
   - **Finding an engine's recipe** (`core/engine_sound.hpp`): a plane and its engine step (its
     `Outfit`'s ENGINE level) give an `EngineSound`: the step's real engine, its family, its rated
     rpm, its prop's blades and reduction, and how many engines the plane has. A step the table
@@ -987,6 +988,11 @@ every build has it.
     `model-FAMILY-CONDITION.wav` and `.png`, with their numbers, measures and render cost
     (`design/sound_engine_model.md`, The sheet's renders). A spec with mistakes is listed by line
     and left out (exit code 1).
+  - **The pops of the engines on recipes** (#419, `game/pops_sheet`), yours in ARCADE: for each
+    family whose recipe has an `afterfire` line `pops-FAMILY` (idling, opened to full, chopped, then
+    at half), `-before`, the same without them, and `-dive`, dived with the throttle shut; and
+    `pops-merlin` and `-dive` to hear them against. Then how many and how loud against the
+    Merlin's, their cost and the limits.
   - **The bombs' renders** (#409, `game/blast_sheet`): `blast-WEIGHT-near` and `-far` for eight
     weights, 1,000 and 5,000 ft below you, four variants in turn; `rush-WEIGHT`, one falling past;
     `bombs-stick-1000ft` and `-5000ft`, `bomb-near-you`, and `bombs-guns`, your guns over a stick
@@ -1159,6 +1165,7 @@ voice sine                   # a turbo: rises faster than the crank
 |---|---|
 | `rpm N` | Top level, once: the rpm the recipe is written at, its full throttle (100 to 10000; without it, 3000). The game plays it at the throttle's rpm share times the engine's rated rpm over N (`rpm_factor`, `core/engine_sound.hpp`), so one recipe serves every engine of its family at its own rpm. |
 | `idle SHARE` | Top level, once: a jet's. At idle it plays at this share of its full pitch, rising in a straight line to full at full throttle (0.01 to 1). Without it, a piston's: the throttle's 500-3000 line (`engine_rpm`), a sixth at idle. |
+| `afterfire SIZE [rate N] [for S] [muffle HZ]` | Top level, once, in a loop (#419): it pops after a throttle chop and in a dive with the throttle back, as the engine specs' line of the same name says it (`design/sound_engine_model.md`): their size (0 to 1), how often (1 to 20 a second; 4) and for how long after a chop (0.2 to 5 s; 1.5); `muffle` a low-pass they sound through (100 to 4000 Hz), a turbo's turbine. They're heard only as a plane's engine, added to the recipe and never in it: with none sounding it plays bit for bit as without the line. Without it, no pops. |
 | `bark HZ [width SHARE] [depth SHARE] [rise SHARE]` | The exhaust bark, any voice (made for noise): the voice swells HZ times a second at full throttle (1 to 20000), its rate following the engine's speed as a pitch does. Each swell is a firing stroke's pulse: full at its start, falling away squared over `width` of the cycle (0.05 to 1; 0.5), down by `depth` (0 to 1; 1, silent between). With `rise` (owner, 2026-12-20, the warm engines; 0.01 to 1, rise and width a whole cycle at most) it's a **soft bark**: it rises from the floor on an S-curve over `rise` of the cycle, then falls on another over `width`, so it has no edge anywhere and thumps rather than sizzles. Without `rise`, the sharp bark, bit for bit as before. |
 | `rough SHARE` | Pulse roughness: each cycle (the bark's, or a tone's own) plays at a random level from 1 - SHARE to 1, so no two strokes are alike (0 to 1). The levels come from the sound's seed, so a seed always gives the same ones. A noise voice needs a bark for it. On a soft bark it sets only each swell's height: the floor between swells stays steady, so a new stroke's level brings no step either. |
 | `follow POWER` | A whine apart from the crank (a turbo, the DB 60x's fluid coupling): its pitch follows the throttle's rpm share to this power (0 to 4; 1, with the crank). 2 rises two octaves for each octave the engine rises. At full throttle it's as written. |
@@ -1207,6 +1214,7 @@ voice sine                   # a turbo: rises faster than the crank
 | Flak | `core/flak_model.*`, `core/flak_sound.*` | The four heavy guns' shells, and a burst and a gun's own fire of each, built from `core/blast_parts.*` (integer-only, pinned by golden hashes); when a gun on the ground has fired, whose it is, and which plane's gun a light one sounds as (#409, design/sound_blasts.md, Flak). (`wof-sound`) |
 | Blasts, crashes and heavy flak in flight | `core/blast_listen.*`, `game/blast_sounds.*` | Each tick's blasts, crashes and heavy flak, how loud, how late and which are heard, and the falling bombs' rush, as a plan (pure), and what plays it on `Audio`'s voices, the light flak guns' plan too (#409, Blasts, Crashes and Flak in flight). (`wof-sound`) |
 | Light flak guns in flight | `core/flak_listen.*` | Which light flak guns are heard and how, each round of theirs counted, as a plan (pure) (#409, Flak in flight). (`wof-sound`) |
+| Pops | `core/engine_pops.*` | What an engine recipe's `afterfire` line plays over it: the engine model's own afterfire, of an engine with no cylinders (#419, `design/sound_engine_model.md`, The families on recipes). Integer-only, pinned by golden hashes. (`wof-sound`) |
 | Hurt engines | `core/engine_fault.*` | One engine's faults, sample by sample: missed firings, coughs, a knock, its last fuel, and each way it dies; for the engine model and, as dropouts and a wavering pitch, a recipe's voice (#410, design/sound_blasts.md, Engines). Integer-only, pinned by golden hashes. (`wof-sound`) |
 | Gliding | `core/glide_listen.*`, `game/glide_sounds.*` | The wind over a plane with no engine and your propeller turning in it, as a plan (pure), and what plays it on `Audio`'s voices (#410, Hurt engines and gliding). (`wof-sound`) |
 | Wounds | `core/wound_listen.*`, `game/wound_sounds.*` | Your own wounds' shock, the ringing and what stays, as a plan (pure), and what carries it out on `Audio`'s hearing (#410, Wounds). (`wof-sound`) |

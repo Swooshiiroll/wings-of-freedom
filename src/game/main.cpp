@@ -267,6 +267,7 @@
 #include "game/mp_view.hpp"
 #include "game/pad_view.hpp"
 #include "game/plane_sprites.hpp"
+#include "game/pops_sheet.hpp"
 #include "game/rules_view.hpp"
 #include "game/showcase_view.hpp"
 #include "game/slots_view.hpp"
@@ -1368,6 +1369,10 @@ int save_sound_sheet(const char* dir) {
     // The engine model's renders (#419, step 2): the Merlins' specs at idle, cruise, full, N1's
     // run-up and a chop.
     if (game::save_engine_models(base != nullptr ? base : "", folder, numbers) != 0) {
+        result = 1;
+    }
+    // The pops of the engines on their recipes (#419, decided 57), beside the Merlin's.
+    if (game::save_recipe_pops(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
     // The gun model's renders (#408): the 28 guns, every fighter's fits, and others' flown past.

@@ -197,6 +197,13 @@ them under its version (see CLAUDE.md, "Releasing").
   the sound no longer jumps 8 dB as the view switches in ARCADE; in SIMULATION the other planes are
   quieter from there, as they are through your canopy. `--sound-sheet` renders `balance-*` and fails
   outside the limits. Tuning format 72.
+- **Sound: pops for engines on recipes** (#419, decided 57, design/sound_engine_model.md, The
+  families on recipes; owner, 2026-12-24). The Allison, Allison Turbo, Jumo 210/211, Jumo 213,
+  Kestrel, BMW VI and Sabre keep their recipes, whose steadier, fuller note the owner prefers to
+  the engine model's, and pop after a throttle chop and in a dive with the throttle back, as the
+  Merlin does. A recipe's `afterfire` line turns them on. They're the engine model's own pops
+  (`core/engine_pops`), added beside the recipe in the same voice: with none sounding, the engine
+  is sample for sample as before. `--sound-sheet` renders `pops-*`. No new tuning key.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),
