@@ -226,17 +226,18 @@ Outside render_outside(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int c
 }
 
 // A plane's guns flown past you firing (the sound board's fly-by): its share of your guns'
-// loudness, its distance and Doppler, through `outside`.
+// loudness, its fit's balance (`trim`, #455), its distance and Doppler, through `outside`.
 template <typename Fires>
 Outside render_fly_by(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int count,
                       std::string_view who, HearMode mode, const Muffle& outside,
-                      const SoundParams& p, Fires fires) {
+                      const SoundParams& p, float trim, Fires fires) {
     return render_outside(
         slots, count, who, outside_gun_params(p), kFlyByTicks, kFlyByTailTicks,
         [&](int tick) {
             const Heard h = fly_by_heard(static_cast<float>(tick) / 60.0f, p);
             VoiceParams v = outside_guns_heard(h.distance_u, mode, true, outside, p);
             v.pitch = h.pitch;
+            v.trim = trim;
             return v;
         },
         fires);
@@ -607,7 +608,7 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
     const auto fly_by = [&](const std::string& name, const std::string& title,
                             const std::string& what,
                             const std::array<GunSlotPlay, kMaxGunSlots>& slots, int count,
-                            bool simulation, bool bursts) {
+                            bool simulation, bool bursts, float trim = 1.0f) {
         const HearMode mode = simulation ? HearMode::Simulation : HearMode::Arcade;
         const Muffle outside = simulation ? cockpit_muffle(Cockpit::Closed, params) : Muffle{};
         // A bomber's gunners fire bursts, all at once, as the game's do (core/gunners.hpp), one of
@@ -616,9 +617,10 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
         const auto on = static_cast<int>(std::lround(gunner.burst_s * 60.0f));
         const int cycle = on + static_cast<int>(std::lround(gunner.pause_s * 60.0f));
         const int first = kFlyByTicks / 2 - on / 2; // the middle one's start
-        const Outside o = render_fly_by(slots, count, name, mode, outside, params, [&](int tick) {
-            return !bursts || ((tick - first) % cycle + cycle) % cycle < on;
-        });
+        const Outside o =
+            render_fly_by(slots, count, name, mode, outside, params, trim, [&](int tick) {
+                return !bursts || ((tick - first) % cycle + cycle) % cycle < on;
+            });
         const SoundNumbers n = sound_numbers(o.samples);
         const auto part = [&o](double from, double to) {
             return rms_db(o.samples, static_cast<std::size_t>(from * kRate),
@@ -695,10 +697,11 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
                    fit.count, false, true);
             continue;
         }
+        const float trim = gun_trim(gun_level(plane, 0), GunHeard::Outside, params);
         fly_by("gun-" + pid + "-0-flyby", says + ", GUNS 0  (FLOWN PAST, ARCADE)", what, slots,
-               fit.count, false, false);
+               fit.count, false, false, trim);
         fly_by("gun-" + pid + "-0-flyby-sim", says + ", GUNS 0  (FLOWN PAST, CLOSED CANOPY)", what,
-               slots, fit.count, true, false);
+               slots, fit.count, true, false, trim);
     }
 
     // ---- How loud others' guns are (build plan C): eight Brownings of another plane, still, by

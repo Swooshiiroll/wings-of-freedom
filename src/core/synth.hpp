@@ -91,6 +91,10 @@ struct EngineTune {
     // kMaxHighcutScale): the tuning's sound.engine_highcut, moving every engine's together. A new
     // one glides there over kGlideSamples. No `highcut` line: nothing to move.
     std::int32_t highcut = kUnity;
+    // How loud the engine plays (Q16, up to kUnity), as it's throttled back (#455,
+    // core/balance.hpp, recipe_level): its own sound alone, so a knock or a backfire over it is as
+    // loud as ever. It glides as the high-cut does.
+    std::int32_t level = kUnity;
 
     friend constexpr bool operator==(const EngineTune&, const EngineTune&) = default;
 };
@@ -240,6 +244,7 @@ class ContinuousVoice {
     // 0: none) times the tune's scale, which glides.
     std::int32_t highcut_ = 0;
     Glide highcut_scale_;
+    Glide level_; // EngineTune::level
     std::array<Svf, 2> cut_{};
 };
 

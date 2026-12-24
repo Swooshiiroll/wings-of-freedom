@@ -519,7 +519,8 @@ a **(start)** value for the owner's ear.
     blade, no two alike, by your plane's own blades and airspeed: 6.5 a second at 200 mph with three
     blades. Only while an engine is just out of fuel; a seized one stands still.
   - **In SIMULATION** both come through your cockpit, so an open one lets in 3 dB more and brighter.
-  - **From the camera** you hear the wind of the plane it follows.
+  - **From the camera** you hear the wind of the plane it follows; a teammate's as it glides at its
+    engine's level (#455, design/sound.md, Balance).
 - **Falling:**
   - **A good engine** races from its rated revs to 25% over (`sound.howl_over`) as the plane nears
     its dive limit, at full load, and stops at the ground. Its propeller's own beat makes most of
@@ -534,6 +535,8 @@ a **(start)** value for the owner's ear.
     Beaufighter, whose recipes need none of it. **Singles'** are as loud as the owner approved them:
     on twelve of them the howl's loudest moment is over the softest crash, by 2 dB at most (the
     P-51B).
+  - **Another plane's** is held further since the balance (#455, design/sound.md, Balance): up to
+    3 dB over your own engine as it passes right by you.
   - **A dead one** leaves the wind, by distance.
   - **Its place:** a falling plane already heard is never put out by a nearer one. The winds of
     others falling take only the places the 8 engines leave.

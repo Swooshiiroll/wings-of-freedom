@@ -204,7 +204,10 @@ struct Tuning {
 // 71 (#410): your wounds: the shock's low-pass, loss and length (sound.wound_hz, wound_loss_db,
 // wound_first_s, wound_second_s), what stays (wound_dull_hz, wound_dull_2_hz, wound_cockpit) and
 // the ringing (wound_ringing).
-inline constexpr int kTuningFormat = 71;
+// 72 (#455): the balance: other planes' engines as a share of your own (sound.other_engines), the
+// ceilings on theirs and on their guns (engine_crowd_db, gun_crowd_db), and how far apart the
+// lightest guns and the heaviest are (gun_range_db).
+inline constexpr int kTuningFormat = 72;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

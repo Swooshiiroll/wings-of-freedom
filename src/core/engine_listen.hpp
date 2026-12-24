@@ -5,6 +5,7 @@
 #include <span>
 #include <vector>
 
+#include "core/balance.hpp"
 #include "core/body.hpp"
 #include "core/engine_revs.hpp"
 #include "core/engine_sound.hpp"
@@ -31,7 +32,7 @@ struct Rules; // core/world.hpp
 // - At any other time you hear from the camera, with no bed (owner, 2026-12-19): going down, down
 //   and watching a teammate, down in singleplayer (your plane where it fell), landed at base in
 //   co-op. The camera rides with the plane the view follows, at its place and speed, so a watched
-//   teammate's engine is heard like any other plane's from there: at full loudness, by its place on
+//   teammate's engine is heard like any other plane's from there: with no falloff, by its place on
 //   the view, and with no Doppler of its own.
 // - Every other plane flying with its engine running is heard by its own engine's recipe, by its
 //   own fit: panned by where it is on the view, quieter with distance and height apart, its pitch
@@ -54,6 +55,18 @@ struct Rules; // core/world.hpp
 //   you hear from your cockpit, plays your engine loud and close (sim_own_engine) and every other
 //   plane through your plane's own cockpit (Ear::outside: a closed canopy muffles more than an open
 //   cockpit). From the camera it's open air in either.
+// - They're balanced (#455, core/balance.hpp; design/sound.md, Balance), all of it on the voices'
+//   trims, which the voice limit doesn't count:
+//   - every engine as loud as every other at full throttle, and a recipe's quieter as it's
+//     throttled back, as the model's are;
+//   - another plane right beside you no louder than your own at full throttle (other_engines),
+//     whatever its dive; one falling past you with a good engine, up to 3 dB more;
+//   - all the others together never more than engine_crowd_db over one so close: the nearest gives
+//     up the least, and one falling or dying nothing;
+//   - the plane the camera rides with at your own engine's level in the Sound Mode, so changing the
+//     view doesn't jump; shot down as you watch it rises to what your own fall is heard at;
+//   - your own from there as it always was;
+//   - and the others from there at ARCADE's level in either (outside_engine_gain).
 
 // The most other planes' engines heard at once (SoundParams::engine_voices is kept within it), and
 // the voices with the listener's own: kEngineSlots.
@@ -236,7 +249,7 @@ inline constexpr float kOverrunFrom = 0.05f;
 // How another plane's engine is heard from `at` (Ear::at: your cockpit, or the camera): panned by
 // where it is on the view, quieter by its distance and height apart, its pitch moved by Doppler,
 // at its throttle's rpm share, and through `outside` (Ear::outside: your cockpit's muffle and loss
-// in SIMULATION, else open air). The plane the camera rides with is heard at full loudness (no
+// in SIMULATION, else open air). The plane the camera rides with is heard at a full gain (no
 // distance) and with no Doppler (they move together).
 [[nodiscard]] VoiceParams engine_heard(const Body& b, const SoundPoint& at, const ViewXf& xf,
                                        float view_w, const EngineTune& tune, const Recipe& recipe,
@@ -247,7 +260,8 @@ inline constexpr float kOverrunFrom = 0.05f;
 // pan, pitch, rpm and muffle by the steps above; the engine's tune at any change; an engine-model
 // voice's inputs: each engine's rpm by kPitchStep, its load and overrun by kLoadStep (an overrun
 // coming or ending at any change, so a dive's pops stop when it does), its airspeed by 2 m/s, its
-// firing and high-cut scale at any change, its faults as its load, and its end at any).
+// firing and high-cut scale at any change, its faults and its level as its load, and its end at
+// any).
 inline constexpr std::int32_t kLoadStep = 655; // Q16: 1%
 [[nodiscard]] bool worth_sending(const VoiceParams& sent, const VoiceParams& now) noexcept;
 
@@ -352,6 +366,13 @@ class EngineListen {
         bool cut = false;       // its voice is gone (dropped): silent, waiting for room
         bool back = false;      // it has come back from that, last at `back_at` (your own clock)
         std::uint32_t back_at = 0;
+        // How far the ceilings turn it down, dB (another plane's), or how far under its fall's
+        // level it is (the plane the camera rides with), gliding; when that was, by your own clock;
+        // and which of the two.
+        float turned_db = 0.0f;
+        std::uint32_t turned_at = 0;
+        bool watched = false;
+        bool dies = false; // it was dying in the air as last heard
     };
 
     EngineListen();
@@ -403,7 +424,15 @@ class EngineListen {
     // What `v`'s engines have come to since they were last seen, `tick` its plane's clock.
     void watch(Voice& v, const Body& b, bool yours, std::uint32_t tick,
                const SoundParams& p) noexcept;
+    // How loud each of `heard_` is beside the others, and what their ceiling leaves of it
+    // (`crowd_`).
+    void crowd(std::span<const Body> bodies, const Ear& ear, const Listener& listener,
+               const SoundParams& p);
     std::array<Voice, kEngineSlots> voices_{};
+    std::vector<CrowdOne> crowd_; // as heard_
+    // Where you heard them from last: the plane the view follows, and your cockpit or the camera.
+    int eye_ = -1;
+    HearFrom from_ = HearFrom::Nowhere;
     std::vector<int> before_;
     std::vector<int> heard_;
     std::vector<HeardRank> ranked_;

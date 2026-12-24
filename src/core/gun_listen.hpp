@@ -6,6 +6,7 @@
 #include <span>
 #include <vector>
 
+#include "core/balance.hpp"
 #include "core/body.hpp"
 #include "core/engine_listen.hpp"
 #include "core/gun_model.hpp"
@@ -54,6 +55,12 @@ struct Rules; // core/world.hpp
 // - One the mixer drops or refuses stays silent until there's room and no engine waits for it, then
 //   starts again with its next rounds, the nearest first, one a tick (design/sound_guns.md, The
 //   voice limit, A way back).
+//
+// Both are balanced (#455, core/balance.hpp; design/sound.md, Balance), on the voices' trims: every
+// plane's fit within gun_range_db of the others, the heavier a little louder and the Hurricane I's
+// eight Brownings as they are; and all the others firing at once never more than gun_crowd_db over
+// one close by. Yours are never turned down for them, nor the guns of the plane the camera rides
+// with.
 
 // A plane's guns as its gun voice plays them: each GunSpec entry a slot, its gun type, real guns,
 // one gun's rate (GunSpec::rpm / barrels, rounded), its cockpit mix and whether it's a gunner's.
@@ -139,9 +146,10 @@ struct GunTableSet {
 // A fit's slots as the voice plays them in `mode`, their tables left for the front end to fill
 // (GunSlotPlay::tables null): ARCADE's close mix for your fixed guns, SIMULATION's cockpit mixes;
 // your gunner the gunner mix in both, at own_gunner, his share of your guns' loudness (the mode's
-// gain, own_guns_heard, is the whole voice's).
-[[nodiscard]] std::array<GunSlotPlay, kMaxGunSlots> own_slots(const GunFit& fit, HearMode mode,
-                                                              const SoundParams& p) noexcept;
+// gain, own_guns_heard, is the whole voice's). `trim` is what your fixed guns' balance turns that
+// voice to (#455, gun_trim): your gunner's own level is kept under it.
+[[nodiscard]] std::array<GunSlotPlay, kMaxGunSlots>
+own_slots(const GunFit& fit, HearMode mode, const SoundParams& p, float trim = 1.0f) noexcept;
 
 // A gun voice stops this long after its last rounds (2 s and the longest table's tail).
 inline constexpr int kGunStopTicks = 150;
@@ -263,8 +271,12 @@ class RoundCounts {
 };
 
 // A fit's slots as another plane's voice plays them: every gun, its gunners' too, in the outside
-// mix at full level, their tables left for the front end to fill.
-[[nodiscard]] std::array<GunSlotPlay, kMaxGunSlots> outside_slots(const GunFit& fit) noexcept;
+// mix at full level (its gunners' under its voice's `trim`, as own_slots), their tables left for
+// the front end to fill.
+[[nodiscard]] std::array<GunSlotPlay, kMaxGunSlots> outside_slots(const GunFit& fit,
+                                                                  float trim = 1.0f) noexcept;
+// A plane whose last rounds are longer ago than this (0.5 s) isn't firing, for the others' ceiling.
+inline constexpr std::uint32_t kStillFiringTicks = 30;
 // The voice's numbers for it: yours (gun_params_of), over the air instead of your airframe.
 [[nodiscard]] GunSoundParams outside_gun_params(const SoundParams& p) noexcept;
 // How guns outside your plane are heard from `distance_u` away (heard_distance), but for their pan
@@ -294,6 +306,8 @@ class OtherGuns {
         bool cut = false;       // gone (dropped): silent, waiting for room
         bool back = false;      // it has come back from that, last at `back_at`
         std::uint32_t back_at = 0;
+        float turned_db = 0.0f; // the others' ceiling, gliding, last by `turned_at` (your clock)
+        std::uint32_t turned_at = 0;
     };
 
     // This frame's changes, appended to `out`: `scene` the world, `clocks` what the rounds are
@@ -322,6 +336,7 @@ class OtherGuns {
         bool fires = false;
         std::uint8_t type = 0;
         GunFit fit;
+        const GunLevel* level = nullptr; // its fixed guns' (body_guns)
         std::array<int, kMaxGunSlots> fired{};
         std::array<int, kMaxGunSlots> rounds{}; // this frame's new ones
     };
@@ -339,6 +354,10 @@ class OtherGuns {
     std::uint32_t back_at_ = 0;
     std::vector<HeardRank> ranked_;
     std::vector<int> heard_;
+    std::vector<CrowdOne> crowd_; // as heard_
+    // Where you heard them from last: the plane the view follows, and your cockpit or the camera.
+    int eye_ = -1;
+    HearFrom from_ = HearFrom::Nowhere;
 };
 
 } // namespace wof

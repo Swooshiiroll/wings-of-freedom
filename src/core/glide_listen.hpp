@@ -93,6 +93,11 @@ class GlideListen {
     void stop(int slot, std::vector<GlideAction>& out);
 
     std::array<Voice, kGlideSlots> voices_{};
+    // How far under a fall's level the wind over the plane you watch is, dB, gliding: whose, and
+    // when.
+    float watched_db_ = 0.0f;
+    std::uint32_t watched_at_ = 0;
+    int watched_ = -1;
     std::uint32_t tick_ = 0;
     bool waits_ = false;     // the engines come back first
     bool came_back_ = false; // one came back, last at `back_at_` (one a tick)
