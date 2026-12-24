@@ -15,7 +15,7 @@ enum class WoundScene : std::uint8_t {
     Second,   // wounded once already, your second
     AfterOne, // what stays after one wound
     AfterTwo, // and after two
-    OnYou,    // your first, with hits landing on you all through it
+    OnYou,    // your first, with hits landing on you before it, all through it and after
     Fatal,    // your third: your plane goes down with a good engine, and into the ground
     Unhurt,   // the same scene, no wound
     Busy,     // your first in the thick of it: eight planes firing, hits, and bombs bursting

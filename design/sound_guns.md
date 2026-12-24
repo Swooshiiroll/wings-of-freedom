@@ -746,7 +746,7 @@ first two by ear, from mixes, as decided 44 was (decided 48 and 49); the third i
 
 | Hit | Level | Heard |
 |---|---|---|
-| **On your plane** | `sound.hits_on_you` 1.4 (decided 48): the loudest | In your cockpit. Panned to the side of the part hit: left wing left, right wing right, the rest centred. Never muffled: it's your own plane. In SIMULATION it adds the airframe's thud. |
+| **On your plane** | `sound.hits_on_you` 1.4 (decided 48): the loudest | In your cockpit. Panned to the side of the part hit: left wing left, right wing right, the rest centred. Never muffled but by your own wounds (#410): it's your own plane. In SIMULATION it adds the airframe's thud. |
 | **Yours on others** | `sound.your_hits` 1.0 (decided 49; −3 dB under hits on you): clear, a bit under | At that set level, whatever the distance. Panned by the target's place on screen. No Doppler, never muffled but by your own wounds (#410), in both modes: a cue. |
 | **Others on others** | `sound.other_hits` 0.7 (decided 50), then by distance | The outside rule: falloff, pan, Doppler, the air's dulling (decided 17, as their guns' is), and the canopy muffle in SIMULATION from your cockpit. |
 
