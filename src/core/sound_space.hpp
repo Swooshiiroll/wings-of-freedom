@@ -150,8 +150,8 @@ struct SoundParams {
     // an 8.8 cm's as loud as a 500 lb bomb's blast as far off, a 75 mm's 1.7 dB under it); a heavy
     // gun's own fire, a thud from the ground (1: the same), fading to nothing at flak_near_u, so
     // only low and near (900: about 2,000 ft off, straight up or across); and the light guns' fire,
-    // a share of your guns' loudness as other_guns is. The nearest light guns heard at once, up to
-    // core/flak_listen.hpp's kMaxFlakGuns; bursts and thuds are among the blast_voices.
+    // a share of own_guns in either Sound Mode, as other_guns is. The nearest light guns heard at
+    // once, up to core/flak_listen.hpp's kMaxFlakGuns; bursts and thuds are among the blast_voices.
     float flak_bursts = 1.0f;
     float flak_fire = 0.5f;
     float flak_near_u = 900.0f;
@@ -236,8 +236,10 @@ struct Muffle {
 // The standard for every sound (#463, owner, 2026-12-23; design/sound.md): what's outside plays at
 // one level, the same in both Sound Modes and never one of SIMULATION's own (sim_*), fades with
 // distance (distance_gain), and goes through this. So in SIMULATION it's never louder than in
-// ARCADE. Only what's yours may be: your engine, your guns, hits on you, your crash. A test holds
-// every planner (core/*_listen) to it (tests/test_sound_standard.cpp).
+// ARCADE. Only what's yours may be: your engine, your guns, hits on you, your crash; and, while you
+// ride with it, the plane you watch from the camera, whose engine and gliding wind keep your own
+// engine's level in each mode (own_engine_gain), as the owner approved (#455). A test holds every
+// planner (core/*_listen) to it (tests/test_sound_standard.cpp).
 [[nodiscard]] Muffle outside_muffle(HearMode mode, bool from_cockpit, Cockpit c,
                                     const SoundParams& p) noexcept;
 

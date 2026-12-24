@@ -194,15 +194,16 @@ them under its version (see CLAUDE.md, "Releasing").
   (`core/balance`, `VoiceParams::trim`), so the voices' limit ranks them as before. Whole engines are
   no longer cut flat near the dive limit (16 of 149 plane and step pairs crackled there). Bombs,
   crashes, flak and hits are as they were. Watching a teammate plays at your own engine's level, so
-  the sound no longer jumps 8 dB as the view switches in ARCADE; in SIMULATION the other planes are
-  quieter from there, as they are through your canopy. `--sound-sheet` renders `balance-*` and fails
-  outside the limits. Tuning format 72.
+  the sound no longer jumps 8 dB as the view switches in ARCADE. `--sound-sheet` renders `balance-*`
+  and fails outside the limits. Tuning format 72.
 - **Sound: one standard for everything outside your plane** (#463, design/sound.md, The standard
   for every sound; owner, 2026-12-23). Every outside sound plays at ARCADE's level in both Sound
   Modes, fades with distance, and in SIMULATION then goes through your canopy or open cockpit. Other
   planes' engines, guns, light flak guns and hits took SIMULATION's louder levels before; what's
   yours still does. Your hits on others fade with distance, with Doppler, and sit under the engines
-  (`sound.your_hits` 1 to 0.25, `sound.other_hits` 0.7 to 0.18); hits on you don't change.
+  (`sound.your_hits` 1 to 0.25, `sound.other_hits` 0.7 to 0.18); hits on you don't change. The one exception is the plane you
+  watch from the camera: its engine stays at your own engine's level. In SIMULATION the rest is
+  about 6 dB louder and clearer from there than through your canopy.
   `tests/test_sound_standard.cpp` holds every kind of outside sound to it. `--sound-sheet` renders
   `hits-quiet-*` and `outside-*`. Tuning format 73.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from

@@ -598,16 +598,14 @@ constexpr std::array<FloatKey, 419> kFloats = {{
     {nullptr, "sound.own_gunner", [](Tuning& t) -> float& { return t.sound.own_gunner; }, 0.0f,
      2.0f},
     {"Other planes' guns (#408): their loudness as a share of sound.own_guns, in either Sound "
-     "Mode; "
-     "and the air's low-pass (Hz) at sound.range_u, open up to sound.falloff_u, so a far gun is a "
-     "thud",
+     "Mode; and the air's low-pass (Hz) at sound.range_u, open up to sound.falloff_u, so a far gun "
+     "is a thud",
      "sound.other_guns", [](Tuning& t) -> float& { return t.sound.other_guns; }, 0.0f, 2.0f},
     {"The balance (#455, design/sound.md): another plane's engine right beside you, as a share of "
      "sound.own_engine, in either Sound Mode; how much louder than that all of theirs together can "
-     "be (dB; 20: "
-     "no ceiling to speak of); how far apart the lightest guns and the heaviest are (dB; the "
-     "Hurricane I's stay as they are); and how much louder than one plane's all the others' guns "
-     "together can be (dB)",
+     "be (dB; 20: no ceiling to speak of); how far apart the lightest guns and the heaviest are "
+     "(dB; the Hurricane I's stay as they are); and how much louder than one plane's all the "
+     "others' guns together can be (dB)",
      "sound.other_engines", [](Tuning& t) -> float& { return t.sound.other_engines; }, 0.0f, 3.0f},
     {nullptr, "sound.engine_crowd_db", [](Tuning& t) -> float& { return t.sound.engine_crowd_db; },
      0.0f, 20.0f},
@@ -700,7 +698,7 @@ constexpr std::array<FloatKey, 419> kFloats = {{
     {"Flak (#409, design/sound_blasts.md): how loud a heavy shell's burst is (1: an 8.8 cm's as "
      "loud as a 500 lb bomb as far off); a heavy gun's own thud from the ground, and how far off "
      "it fades to nothing (u; height counts sound.height_factor times); and the light guns' fire, "
-     "a share of your guns' loudness",
+     "a share of sound.own_guns, in either Sound Mode",
      "sound.flak_bursts", [](Tuning& t) -> float& { return t.sound.flak_bursts; }, 0.0f, 2.0f},
     {nullptr, "sound.flak_fire", [](Tuning& t) -> float& { return t.sound.flak_fire; }, 0.0f, 2.0f},
     {nullptr, "sound.flak_near_u", [](Tuning& t) -> float& { return t.sound.flak_near_u; }, 0.0f,

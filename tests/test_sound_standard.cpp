@@ -40,12 +40,26 @@ constexpr int kCrashAt = 10;
 constexpr int kCollideAt = 300;
 constexpr int kTicks = 600;
 
+// The plane the camera rides with: its engine, and its wind as it glides, keep your own engine's
+// level in each Sound Mode; nothing else of it does.
+const std::string kWatchedEngine = "the watched plane's engine";
+const std::string kWatchedWind = "the watched plane's wind";
+const std::string kWatchedGuns = "the watched plane's guns";
+const std::string kWatchedHits = "hits on the watched plane";
+
+// Within a hundredth of `level`, however quiet that is. (By itself doctest's Approx counts from 1,
+// so anything near 0 would pass for anything else there.)
+doctest::Approx as_loud_as(float level) {
+    return doctest::Approx(level).scale(0.0).epsilon(0.01);
+}
+
 struct Battle {
     SoundParams p;
     HearMode mode = HearMode::Arcade;
     PlaneId you = PlaneId::Hurricane1; // a closed canopy
     float apart = 1.0f;                // everything this many times as far off
-    bool watching = false;             // you're down, the camera on body 2
+    bool watching = false;             // you're down, the camera on body 2, firing and struck
+    bool watched_runs = true;          // its engine; else it glides
 
     Battle() { // (the ceilings on a crowd turn the nearest down the least: not looked at here)
         p.engine_crowd_db = 20.0f;
@@ -75,8 +89,9 @@ struct Battle {
             w.bodies.push_back(b);
         };
         add(you, 0.0f, 0.0f, true);
-        add(PlaneId::Bf109E3, 0.0f, 300.0f, true);     // 1: flies, fires and is hit
-        add(PlaneId::Spitfire1, -120.0f, 0.0f, false); // 2: hits it too; the camera's
+        add(PlaneId::Bf109E3, 0.0f, 300.0f, true); // 1: flies, fires and is hit
+        // 2: hits it too; the camera's
+        add(PlaneId::Spitfire1, -120.0f, 0.0f, watching && watched_runs);
         add(PlaneId::Bf109E3, 0.0f, -300.0f, false);   // 3: falls, its engine howling
         add(PlaneId::Bf109E3, 200.0f, -200.0f, false); // 4: falls with none
         add(PlaneId::Bf109E3, -200.0f, 200.0f, true);  // 5: its engine's shot out
@@ -133,18 +148,22 @@ struct Battle {
                 g.since_fired_s = fires ? 0.0f : g.since_fired_s + kTickSeconds;
             }
             w.bodies[1].loadout.guns[0].fired += tick % 2;
-            const auto struck = [&w](int by) {
+            w.bodies[2].loadout.guns[0].fired += watching ? tick % 2 : 0;
+            const auto struck = [&w](int who, int by) {
                 Event e;
                 e.kind = EventKind::RoundHitPlane;
-                e.who = 1;
+                e.who = who;
                 e.by = by;
                 e.part = static_cast<std::int8_t>(Part::Fuselage);
                 e.gun = 0;
                 w.events.push_back(e);
             };
             if (tick % 10 == 0) {
-                struck(0);
-                struck(2);
+                struck(1, 0);
+                struck(1, 2);
+                if (watching) {
+                    struck(2, 1);
+                }
             }
             if (tick == kCrashAt) {
                 Event e;
@@ -189,13 +208,15 @@ struct Battle {
             blasts.collect(w, before, clocks, taken);
             light.collect(w, clocks);
 
-            // (what's yours has its own places in each planner: everything else is outside)
+            // (what's yours has its own places in each planner: everything else is outside. From
+            // the camera only the plane it rides with has any of those places.)
             std::vector<EngineAction> e;
             engines.plan(w.bodies, rules, l, recipes, p, e, RevsClocks::world(now), RevsParams{},
                          48);
             for (const EngineAction& a : e) {
-                if (a.kind != EngineAction::Kind::Stop && a.body != eye) {
+                if (a.kind != EngineAction::Kind::Stop && (watching || a.body != 0)) {
                     note(a.body == 1   ? "an engine"
+                         : a.body == 2 ? kWatchedEngine
                          : a.body == 3 ? "an engine howling down"
                          : a.body == 5 ? "an engine dying"
                                        : "engine " + std::to_string(a.body),
@@ -209,7 +230,9 @@ struct Battle {
             for (const GunVoiceAction& a : g) {
                 if (a.voice != kOwnGuns && (a.kind == GunVoiceAction::Kind::Start ||
                                             a.kind == GunVoiceAction::Kind::Set)) {
-                    note(a.body == 1 ? "a plane's guns" : "guns " + std::to_string(a.body),
+                    note(a.body == 1   ? "a plane's guns"
+                         : a.body == 2 ? kWatchedGuns
+                                       : "guns " + std::to_string(a.body),
                          a.params);
                 }
             }
@@ -218,7 +241,11 @@ struct Battle {
             for (const HitStreamAction& a : h) {
                 if (a.stream != kHitsOnYou && (a.kind == HitStreamAction::Kind::Start ||
                                                a.kind == HitStreamAction::Kind::Set)) {
-                    note(a.stream <= kMaxYourTargets ? "your hits" : "others' hits", a.params);
+                    note(a.stream <= kMaxYourTargets ? "your hits"
+                         : a.body == 1               ? "others' hits"
+                         : a.body == 2               ? kWatchedHits
+                                                     : "hits on " + std::to_string(a.body),
+                         a.params);
                 }
             }
             std::vector<BlastAction> b;
@@ -264,9 +291,12 @@ struct Battle {
             std::vector<GlideAction> d;
             glide.plan(w.bodies, rules, l, p, now, true, true, 8, 48, false, d);
             for (const GlideAction& a : d) {
-                if (a.slot != kGlideWind && a.slot != kGlideProp &&
-                    a.kind != GlideAction::Kind::Stop) {
-                    note("a falling plane's wind", a.params);
+                const bool ridden = a.slot == kGlideWind || a.slot == kGlideProp;
+                if (a.kind != GlideAction::Kind::Stop && (watching || !ridden)) {
+                    note(a.slot == kGlideWind   ? kWatchedWind
+                         : a.slot == kGlideProp ? "a propeller"
+                                                : "a falling plane's wind",
+                         a.params);
                 }
             }
         }
@@ -321,9 +351,9 @@ TEST_CASE(
             REQUIRE(sim.count(name) == 1);
             REQUIRE(loud.count(name) == 1);
             CHECK(heard.level > 0.0f);
-            CHECK(sim.at(name).level == doctest::Approx(heard.level * through.gain).epsilon(0.02));
+            CHECK(sim.at(name).level == as_loud_as(heard.level * through.gain));
             CHECK(sim.at(name).hz <= through.hz * 1.001f);
-            CHECK(loud.at(name).level == doctest::Approx(sim.at(name).level).epsilon(0.001));
+            CHECK(loud.at(name).level == as_loud_as(sim.at(name).level));
         }
     }
 }
@@ -347,22 +377,36 @@ TEST_CASE(
     }
 }
 
-TEST_CASE("The standard: from the camera there's no cockpit, so what's outside is the same in both "
-          "Sound Modes") {
-    Battle b;
-    b.watching = true;
-    const Sounds arcade = b.hear();
-    b.mode = HearMode::Simulation;
-    const Sounds sim = b.hear();
-    std::set<std::string> from_there = kOutside;
-    from_there.erase("your hits"); // (heard as anyone's, from there)
-    CHECK(names(arcade) == from_there);
-    CHECK(names(sim) == from_there);
-    for (const auto& [name, heard] : arcade) {
-        CAPTURE(name);
-        REQUIRE(sim.count(name) == 1);
-        CHECK(sim.at(name).level == doctest::Approx(heard.level).epsilon(0.001));
-        CHECK(sim.at(name).hz == heard.hz);
+TEST_CASE(
+    "The standard: from the camera there's no cockpit, so what's outside is the same in both "
+    "Sound Modes, the guns of the plane you watch and the hits on it too; only its engine, and "
+    "its wind as it glides, are at your own engine's level in each") {
+    for (const bool runs : {true, false}) {
+        CAPTURE(runs);
+        Battle b;
+        b.watching = true;
+        b.watched_runs = runs;
+        const Sounds arcade = b.hear();
+        b.mode = HearMode::Simulation;
+        const Sounds sim = b.hear();
+        const std::string yours = runs ? kWatchedEngine : kWatchedWind;
+        std::set<std::string> from_there = kOutside;
+        from_there.erase("your hits"); // (heard as anyone's, from there)
+        from_there.insert({yours, kWatchedGuns, kWatchedHits});
+        CHECK(names(arcade) == from_there);
+        CHECK(names(sim) == from_there);
+        const float louder =
+            own_engine_gain(HearMode::Simulation, b.p) / own_engine_gain(HearMode::Arcade, b.p);
+        CHECK(louder > 1.5f);
+        for (const auto& [name, heard] : arcade) {
+            CAPTURE(name);
+            REQUIRE(sim.count(name) == 1);
+            CHECK(heard.level > 0.0f);
+            CHECK(sim.at(name).level == as_loud_as(heard.level * (name == yours ? louder : 1.0f)));
+            CHECK(sim.at(name).hz == heard.hz);
+        }
+        // Right beside you, as loud as any other's would be there.
+        CHECK(arcade.at(kWatchedHits).level == as_loud_as(b.p.other_hits * b.p.own_guns));
     }
 }
 

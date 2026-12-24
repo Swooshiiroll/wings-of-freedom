@@ -18,9 +18,10 @@ namespace wof {
 //   and your ears ring, faint and high, as long.
 // - What stays till you're patched up: in ARCADE a low-pass on everything (wound_dull_hz,
 //   wound_dull_2_hz); in SIMULATION, where your canopy cuts lower than that already, the cockpit's
-//   own cutoffs a little lower for each wound (heard_with). Hits on you, and yours on others, are
-//   never heard through the cockpit: wounded, they get a cutoff too, an octave over your engine's.
-//   That's where the shock leaves off, so nothing jumps as it ends.
+//   own cutoffs a little lower for each wound (heard_with): your engine's, and those on all that's
+//   outside, your hits on others too (#463). Hits on you are never heard through the cockpit:
+//   wounded, they get a cutoff of their own, an octave over your engine's. That's where the shock
+//   leaves off, so nothing jumps as it ends.
 // - Only from your own cockpit, and only your own plane's: watching a teammate, or your own plane
 //   falling (the last wound sends it down), from the camera, your hearing is clear.
 //

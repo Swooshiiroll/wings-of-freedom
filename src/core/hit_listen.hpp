@@ -34,8 +34,7 @@ struct Rules;
 // - On any other plane they're outside sounds, whoever fired (#463; design/sound.md, The standard
 //   for every sound): heard as that plane's guns are (core/gun_listen.hpp, outside_shots_heard), by
 //   distance, pan and Doppler, through the air and your cockpit.
-//   - Yours, your own gunner's too: your_hits. One stream for each plane you're hitting, with
-//   places
+//   - Yours, your own gunner's too: your_hits. One stream for each plane you're hitting, in places
 //     of their own.
 //   - Others', and every hit from the camera (the plane it follows as if right beside you):
 //     other_hits. The nearest hit_voices planes.

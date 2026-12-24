@@ -192,7 +192,8 @@ TEST_CASE("In SIMULATION hits on you are duller for each wound too, and the shoc
             (void)a.wound();
             const SoundParams dull = a.listen.heard_with(a.p, a.mode);
             const float hz = hits_on_you_heard(a.mode, dull).muffle_hz;
-            CHECK(on_others() == doctest::Approx(whole * std::exp2(-0.5f * wounds)));
+            CHECK(on_others() ==
+                  doctest::Approx(whole * std::exp2(-0.5f * static_cast<float>(wounds))));
             CHECK(hz ==
                   doctest::Approx(2.0f * own_engine_muffle(a.mode, cockpit_of(plane), dull).hz));
             CHECK(hz < before);

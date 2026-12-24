@@ -185,7 +185,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.flak_bursts` | 1 | How loud a heavy flak shell's burst is, by its charge, before its distance: at 1, an 8.8 cm's is as loud as a 500 lb bomb as far off, a 75 mm's 1.7 dB under it (format 69, #409, as the next four: Flak in flight; 0 to 2) |
     | `sound.flak_fire` | 0.5 | A heavy flak gun's own fire, a thud from the ground, on the same scale (0 to 2) |
     | `sound.flak_near_u` | 900 | ... fading to nothing this far off (u; about 2,000 ft across, 2,250 ft of height), so only low and near (0 to 6000) |
-    | `sound.flak_guns` | 1 | Light flak guns' fire, as a share of your own guns' loudness, as `other_guns` is (0 to 2) |
+    | `sound.flak_guns` | 1 | Light flak guns' fire, as a share of `sound.own_guns` in both Sound Modes, as `other_guns` is (0 to 2) |
     | `sound.flak_voices` | 4 | Light flak guns heard at once, the nearest firing (0 to 8) |
     | `sound.engine_miss` | 0.25 | The share of its firings an all but dead engine misses; fewer the healthier it is, none over two thirds of its health (format 70, #410, as the next nine: Hurt engines and gliding; 0 to 0.9) |
     | `sound.engine_knock` | 1 | How loud a badly hurt engine's metal knock is: 1 as made (0 to 2) |
@@ -271,11 +271,12 @@ and your collisions, your wounds. And two that could be taken for outside:
 - **Your own plane's wind and propeller as you glide:** they take your engine's place, at its level
   (the owner approved them as they are).
 
-**What it leaves of the outside in SIMULATION.** Your own engine is 8 dB louder there and the outside
-6 dB quieter, so at full throttle, under a canopy, a plane passing right by you is 14 dB under your own
-engine (6 before; 11 in an open cockpit). By an estimate, band by band, it's at the very edge of being
-made out for most planes, and just made out once you throttle back to half. `sound.canopy_gain` (0.5)
-is the one key that lifts all of the outside there together, and keeps the standard whatever it is.
+**What it leaves of the outside in SIMULATION.** Your own engine is 8 dB louder there and the
+outside 6 dB quieter, so at full throttle, under a canopy, a plane passing right by you is 14 dB
+under your own engine (6 before; 11 in an open cockpit). By an estimate, band by band, it's at the
+very edge of being made out for most planes, and just made out once you throttle back to half.
+`sound.canopy_gain` (0.5) is the one key that lifts all of the outside there together, and keeps the
+standard whatever it is.
 
 ### Engines in flight (#407)
 
@@ -430,9 +431,10 @@ unit-tested; `game/gun_sounds.*` plays the plan on `Audio`'s gun voices). The sp
 - **Everyone else's** (`OtherGuns`): enemies, escorts, bombers and their gunners, teammates and
   bots, one voice a plane for all its guns.
   - **From outside** (`other_guns_heard`): `sound.other_guns` of your guns' loudness in ARCADE, in
-    both Sound Modes, then as an engine is: by distance and height apart, panned by where the view draws it, its pitch moved by
-    Doppler, and through your cockpit in SIMULATION (`Ear::outside`). The air dulls it too
-    (`air_muffle`). Its barrels keep their own clocks at any distance (decided 46).
+    both Sound Modes, then as an engine is: by distance and height apart, panned by where the view
+    draws it, its pitch moved by Doppler, and through your cockpit in SIMULATION (`Ear::outside`).
+    The air dulls it too (`air_muffle`). Its barrels keep their own clocks at any distance (decided
+    46).
   - **From the camera** every plane that fires is heard, yours and the one the view follows too, in
     open air at your ARCADE level.
   - **Balanced** by their fit, and all together under a ceiling (Balance, below).
@@ -626,8 +628,8 @@ design/sound_blasts.md, Step 5 as built.
   place; the sound board's, which doesn't pause, has a slot of its own.
 - **SIMULATION's lower cutoffs:** `WoundListen::heard_with` hands every other planner the sound
   numbers with your cockpit's four cutoffs lowered, so `main.cpp` updates the wounds before them.
-  Hits on you and yours on others have none of the four, and get one of their own
-  (`SoundParams::own_hits_hz`, which isn't a tuning key).
+  Hits on you have none of the four, and get one of their own (`SoundParams::own_hits_hz`, which
+  isn't a tuning key); yours on others go through the cockpit with the rest of the outside (#463).
 
 ### Balance (#455)
 
