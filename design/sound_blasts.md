@@ -135,8 +135,8 @@ the loudest. If both planes fall, each then has its own crash.
 - **Two kinds of engine sound:** 11 of the 24 engine families play on the engine model, which can
   drop single firings. The other 13 (the Allisons, Kestrel, Sabre, Hercules, Wasps, Jumos and so on,
   and the jet) still play from their recipes (#419). Those get a simpler version: short dropouts, a
-  wavering pitch and the same bangs, grinding and stop over them. They get the full one as #419
-  moves each to the model.
+  wavering pitch and the same bangs, grinding and stop over them. The seven inline ones stay on
+  their recipes, which the owner prefers (#419, decided 57 in design/sound_engine_model.md).
 
 ### Dying, by its cause (decided 2)
 
@@ -496,7 +496,8 @@ a **(start)** value for the owner's ear.
     for sample as it was without them. The one key sets both how many and how hard. The owner heard
     1 and 2 and chose 2 (decided 24); at 1 there are a third fewer on the last fuel, 3 dB softer.
   - **Not the engine model's own afterfire:** that's a flurry of pops, each the size of one firing,
-    a few milliseconds apart, and 11 of the 24 families have it. These are one bang each, the same
+    a few milliseconds apart, and 18 of the 24 families have it (the seven inline ones on their
+    recipes too, #419). These are one bang each, the same
     on every engine.
 - **How it's known** (`core/engine_listen.*`): from what every plane's state already carries, frame
   by frame. The game writes down why an engine stopped only if the plane isn't already falling, and

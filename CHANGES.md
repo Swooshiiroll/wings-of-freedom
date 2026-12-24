@@ -28,7 +28,7 @@ changes the game adds a line under Unreleased.
 - Options > Audio's Wind & Cues volume now works: the wind, and the ringing in your ears.
 - Volumes are balanced: every plane's engine is as loud as the next, a crowd of planes no longer roars louder and louder, and one passing close by is no louder than your own engine at full throttle. Guns are balanced too, on their own, with the heavy ones still a little louder.
 - Watching a teammate is as loud as your own cockpit, so the sound no longer jumps when the view switches to one.
-- The P-40, P-38, Bf 109B, Ju 87D, Fw 190D-9, Fury, He 51, Ar 65, Ki-10, Typhoon and Tempest now pop and crackle when you chop the throttle, or dive with it closed.
+- The P-40, P-38, Bf 109B, Ju 87D, Fw 190D-9, Fury, He 51, Ar 65, Ki-10, Typhoon and Tempest, and the P-36A once it has its Allison, now pop and crackle when you chop the throttle, or dive with it closed.
 - Some engines no longer crackle in a fast dive.
 - In a multiplayer game you've joined, your engine's sound and rev counter no longer stop for a moment when the connection lags.
 - In a multiplayer game you've joined, your own crash now always leaves its wreck and fire. Now and then it left nothing.

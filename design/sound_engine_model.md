@@ -32,7 +32,7 @@ quality of the samples."**
   family without a good spec (decided 2).
   - **Japan's five** (asked for by the contributor, 2026-12-22; the owner's and the contributor's ears
     pending) came straight onto the model: eleven families on it now, of 24 (Japan's families).
-- **The jet keeps today's recipe** (decided 36); a jet model may come later.
+- **The jet keeps today's recipe** until its own model (decided 55, which replaces 36).
 - **Direction stays** (decided 37): the sound changes with where it's heard from (prop ahead,
   exhaust bark beside, roar behind, a fly-by sweeping through them, on every plane; your own
   plane from the chase view: decided 10 and 11). It comes in the test build after the first

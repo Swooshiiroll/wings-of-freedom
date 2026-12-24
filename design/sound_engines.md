@@ -802,9 +802,8 @@ marked (est.).
 - **The Homare** is one engine under two names, both planes' through separate stacks. It isn't the
   Double Wasp: 35.8 L against 45.9, and faster.
 - **The Ki-10 and the Ki-61 need no new family:** their engines are Kawasaki's BMW VI and DB 601
-  lines. The BMW VI is still on its recipe (decided 53), so the Ki-10 is 2 to 3 dB louder at full
-  throttle than the other single-engined ones, and as loud at idle as at full, as every engine on
-  a recipe is (open question 27).
+  lines. The BMW VI plays its recipe, by the owner's choice (decided 57), and the balance (#455)
+  makes the Ki-10 as loud as the others at every throttle.
 
 ### 20. Kotobuki
 
@@ -1429,7 +1428,8 @@ closed canopy (S2.4, #410), and your own guns thump through the airframe in SIMU
     single-engined fighters, and at idle as loud as at full, where theirs drop by about 26 dB. The
     He 51B and Ar 65E are the same. The A2N3's HIKARI 1 would be too, on the Cyclone's recipe.
     Leave them until the other 12 families go on the model (decided 53), or move the BMW VI and the
-    Cyclone sooner?
+    Cyclone sooner? **Answered:** the balance (#455) made every engine as loud as the next at every
+    throttle, and the BMW VI stays on its recipe (decided 57).
 28. **Shared sounds:** the Ki-45's Ha-102, and its HA-112-II and the A6M5's KINSEI 62, on the
     Sakae's two sounds. Close enough by ear, or a Mitsubishi family of their own?
 29. **The Ki-44's THRUST STACKS** (engine step 1) sounds as the Ki-44 does as built: the Ha-109 has
