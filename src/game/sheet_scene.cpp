@@ -16,6 +16,9 @@ HeardScene::HeardScene(const SceneTables& t, const SoundParams& p, HearMode mode
 void HeardScene::tick(const World& w, const std::vector<Body>& before, const Rules& rules,
                       const Listener& listener, std::uint32_t clock) {
     const GunClocks clocks = GunClocks::world(clock);
+    eye_ = listener.eye;
+    camera_ = ear_of(w.bodies, listener, p_).from == HearFrom::Camera;
+    eye_falls_ = eye_ >= 0 && w.bodies[static_cast<std::size_t>(eye_)].damage.going_down;
     const LookParams look;
     hits_.collect(w, rules, listener.you, listener.eye, clocks);
     blasts_.collect(w, before, clocks,
@@ -68,6 +71,16 @@ void HeardScene::tick(const World& w, const std::vector<Body>& before, const Rul
     stereo_.insert(stereo_.end(), stereo.begin(), stereo.end());
 }
 
+VoiceParams HeardScene::heard_from_camera(const EngineAction& a) const noexcept {
+    VoiceParams v = a.params;
+    if (how_.camera_before && camera_ && a.body != 0) {
+        const float now = a.body == eye_ ? (eye_falls_ ? 1.0f : own_engine_gain(mode_, p_))
+                                         : outside_engine_gain(mode_, false, p_);
+        v.trim *= (a.body == eye_ ? 1.0f : own_engine_gain(mode_, p_)) / now;
+    }
+    return v;
+}
+
 VoiceParams HeardScene::heard(VoiceParams v) const noexcept {
     if (how_.before) {
         v.trim = 1.0f;
@@ -95,7 +108,7 @@ void HeardScene::ring(float gain) {
 }
 
 void HeardScene::run(const EngineAction& a) {
-    const VoiceParams params = heard(a.params);
+    const VoiceParams params = heard(heard_from_camera(a));
     VoiceId& v = engine_voice_[static_cast<std::size_t>(a.slot)];
     if (a.kind == EngineAction::Kind::Set) {
         mixer_.set(v, params);

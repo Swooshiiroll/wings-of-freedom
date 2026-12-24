@@ -943,12 +943,14 @@ TEST_CASE("Sound Mode: each plane is heard from by its own cockpit, an open one 
     CHECK(rig.of(1).muffle_hz == 1200.0f);
 }
 
-// How `body` is heard from the camera is the same in either Sound Mode, but for its level: another
-// plane's is a share of your own engine's in that mode (#455); the one it rides with, the same.
-void same_from_camera(const Rig& sim, const Rig& arcade, int body, bool ridden) {
+// How `body` is heard from the camera is the same in either Sound Mode, the others at ARCADE's
+// level
+// (#455); but for a teammate the camera rides with (`watched`), at your own engine's in that mode.
+void same_from_camera(const Rig& sim, const Rig& arcade, int body, bool watched) {
     VoiceParams s = sim.of(body);
     const VoiceParams a = arcade.of(body);
-    CHECK(s.trim == doctest::Approx(ridden ? a.trim : a.trim / sim.p.own_engine).epsilon(0.001));
+    const float more = watched ? sim.p.sim_own_engine / sim.p.own_engine : 1.0f;
+    CHECK(s.trim == doctest::Approx(a.trim * more).epsilon(0.001));
     s.trim = a.trim;
     CHECK(s == a);
 }
@@ -979,13 +981,15 @@ TEST_CASE("Sound Mode: from the camera there's no cockpit, so SIMULATION is open
         CHECK(sim.of(b).muffle_hz == kOpenHz);
     }
     CHECK(sim.of(1).gain == 1.0f); // the teammate the camera rides with: full loudness
-    // Switching the mode while you watch changes nothing but the others' level, once each.
+    // Switching the mode while you watch changes nothing but the watched plane's level, once.
     sim.mode = HearMode::Arcade;
-    const std::vector<EngineAction> switched = sim.frame(1);
-    CHECK(switched.size() == 2);
-    CHECK(count_kind(switched, EngineAction::Kind::Set, 2) == 1);
-    CHECK(count_kind(switched, EngineAction::Kind::Set, 3) == 1);
+    ++sim.tick;
+    CHECK(count_kind(sim.frame(1), EngineAction::Kind::Set, 2) == 0);
+    sim.tick += 300; // (it glides there)
+    CHECK(sim.of(1).gain == 1.0f);
+    (void)sim.frame(1);
     CHECK(sim.frame(1).empty());
+    same_from_camera(arcade, sim, 2, false);
     // Going down (shot down, your engine gone): the camera, riding down with you, open air too.
     Rig falling;
     falling.mode = HearMode::Simulation;

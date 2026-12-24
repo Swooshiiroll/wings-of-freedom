@@ -89,8 +89,8 @@ enum class GunHeard : std::uint8_t { Close, Cockpit, Outside };
 
 // One of a crowd: how loud it is, as a power, 1 one plane right beside you (0: it isn't in the
 // crowd, and is left alone); whether it stands out (falling or dying), so it's counted but never
-// turned down; and whether it's silent just now (between two bursts), so it isn't counted, but is
-// turned to what its next sound needs.
+// turned down; and whether it's silent just now (between two bursts, or its voice dropped), so it
+// isn't counted, but is turned to what it needs once it sounds among the rest.
 struct CrowdOne {
     float power = 0.0f;
     bool stands_out = false;
@@ -103,10 +103,22 @@ struct CrowdOne {
 // its own loudness alone: so nothing jumps as two change places, and one coming from afar comes in
 // at nothing.
 void crowd_ceiling(std::span<CrowdOne> crowd, float over_db) noexcept;
-// A gain gliding to where the ceiling wants it, over about a quarter of a second, so the others
-// don't pump as a plane starts or stops: from `now_db`, `ticks` on.
-[[nodiscard]] float glide_db(float now_db, float to_db, std::uint32_t ticks) noexcept;
+// A gain gliding to where the ceiling wants it, so the others don't pump as a plane starts or
+// stops: from `now_db`, `ticks` on. Down over about a quarter of a second, and back up over that
+// too or, with `up_ticks` (kGunsUpTicks), more slowly.
+inline constexpr float kGlideTicks = 15.0f; // (to 63% of the way)
+// Guns fire in short bursts, so what they turn down comes back over about two seconds: a plane
+// firing on isn't pulled up and down by the others' bursts.
+inline constexpr float kGunsUpTicks = 120.0f;
+[[nodiscard]] float glide_db(float now_db, float to_db, std::uint32_t ticks,
+                             float up_ticks = kGlideTicks) noexcept;
 
 [[nodiscard]] float gain_of_db(float db) noexcept;
+
+// What another plane's engine is a share of (SoundParams::other_engines): your own engine's
+// loudness in the Sound Mode, from your cockpit; from the camera ARCADE's in either, as its guns
+// are, so nothing outside is louder there than it was through your canopy.
+[[nodiscard]] float outside_engine_gain(HearMode mode, bool from_cockpit,
+                                        const SoundParams& p) noexcept;
 
 } // namespace wof

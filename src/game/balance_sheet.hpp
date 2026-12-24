@@ -14,6 +14,9 @@ namespace wof::game {
 // - balance-arriving.wav (and -sim): planes joining you one by one, to eight;
 // - balance-guns.wav: fits from the lightest to the heaviest;
 // - balance-other-guns.wav: one plane firing near you, then four;
+// - balance-bursts.wav: one plane firing on beside you as five more fire short bursts;
+// - balance-watching.wav (and -sim): your cockpit, your fall and crash, then the camera on a
+//   teammate, on another, and back in your cockpit (before: as the camera first was);
 // - balance-dive-p51b-3.wav, balance-dive-p47d-1.wav (and -sim): yours to its dive limit (#454);
 // - balance-busy.wav (and -sim): the thick of a fight.
 // Each with its picture and its numbers (appended to `numbers`). 0 if every limit held and every

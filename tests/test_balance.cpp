@@ -18,6 +18,7 @@
 #include "core/engine_listen.hpp"
 #include "core/engine_model.hpp"
 #include "core/engine_spec.hpp"
+#include "core/glide_listen.hpp"
 #include "core/gun_listen.hpp"
 #include "core/gun_spec.hpp"
 #include "core/hurt_flight.hpp"
@@ -96,8 +97,14 @@ struct Sky {
     std::vector<Body> bodies;
     SoundParams p;
     HearMode mode = HearMode::Arcade;
+    int you = 0;
     int eye = 0;
     std::uint32_t tick = 0;
+    std::uint32_t own = 0; // your own ticks ahead, in a `joined` game
+    bool joined = false;
+    int room = 40;
+    int started = 0; // voices started and stopped so far
+    int stopped = 0;
     EngineListen listen;
     Mixer mixer{48, 8};
     std::array<VoiceId, kEngineSlots> voice{};
@@ -110,16 +117,19 @@ struct Sky {
         ++tick;
         const Body& e = bodies[static_cast<std::size_t>(eye)];
         Listener l;
-        l.you = 0;
+        l.you = you;
         l.eye = eye;
         l.xf = make_view(to_screen(e.x, e.y, e.z), e.z, 600.0f, 0.25f, 640, 360);
         l.view_w = 640.0f;
         l.mode = mode;
         std::vector<EngineAction> actions;
-        listen.plan(bodies, rules, l, engines().recipes, p, actions, RevsClocks::world(tick),
-                    RevsParams{}, 40);
+        listen.plan(bodies, rules, l, engines().recipes, p, actions,
+                    joined ? RevsClocks::client(tick + own, tick) : RevsClocks::world(tick),
+                    RevsParams{}, room);
         for (const EngineAction& a : actions) {
             const auto s = static_cast<std::size_t>(a.slot);
+            started += a.kind == EngineAction::Kind::Start ? 1 : 0;
+            stopped += a.kind == EngineAction::Kind::Stop ? 1 : 0;
             if (a.kind == EngineAction::Kind::Stop) {
                 body[s] = -1;
                 mixer.stop(voice[s]);
@@ -144,6 +154,22 @@ struct Sky {
             out.resize(at + 1600);
             mixer.play_out(out.data() + at, 800);
         }
+    }
+    [[nodiscard]] int slot_of(int b) const {
+        const auto it = std::find(body.begin(), body.end(), b);
+        REQUIRE(it != body.end());
+        return static_cast<int>(it - body.begin());
+    }
+    // As loud as it's heard, but for its distance and pan, over its own balance: dB.
+    [[nodiscard]] float level_of(int b) const {
+        const VoiceParams& v = of(b);
+        const Body& at = bodies[static_cast<std::size_t>(b)];
+        const EngineSound e = body_engine(at, rules);
+        const auto air = static_cast<float>(airspeed_m_s(at.speed_u_s, rules.scale));
+        const float mine = engines().recipes.on_model(e)
+                               ? model_balance(e, 1.0f, 1.0f, air, air).trim
+                               : recipe_balance(e, 1.0f).trim;
+        return 20.0f * std::log10(v.trim / mine);
     }
     [[nodiscard]] const VoiceParams& of(int b) const {
         const auto it = std::find(body.begin(), body.end(), b);
@@ -216,26 +242,22 @@ TEST_CASE("The loudness meter is BS.1770's: a full-scale 997 Hz tone on one side
 TEST_CASE(
     "Every plane's own engine, at every engine step, is as loud as the Merlin at full throttle, "
     "in both Sound Modes; and the old recipes fall with the throttle as the model does") {
-    const auto loud = [](PlaneId plane, int step, float throttle, HearMode mode, int takes) {
-        double sum = 0.0;
-        for (int k = 0; k < takes; ++k) {
-            Sky sky;
-            sky.mode = mode;
-            sky.rules.add_fit(Fit{plane, outfit_with(FitPart::Engine, step)});
-            // (a crashed plane or two before it: another place, so another noise)
-            sky.bodies.assign(1, flying(sky.rules, plane, 0.0f, 0.0f, throttle));
-            sky.bodies[0].fit = 0;
-            sky.tick = static_cast<std::uint32_t>(k * 1'000);
-            for (int t = 0; t < 150; ++t) {
-                sky.frame(true);
-            }
-            sum +=
-                std::pow(10.0, 0.1 * loudness_stereo_lufs(std::span(sky.out).subspan(2 * 24'000)));
+    // Over one long take: a twin's two beat slowly, so a short one could catch the same part of it.
+    const auto loud = [](PlaneId plane, int step, float throttle, HearMode mode, int seconds) {
+        Sky sky;
+        sky.mode = mode;
+        sky.rules.add_fit(Fit{plane, outfit_with(FitPart::Engine, step)});
+        sky.bodies = {flying(sky.rules, plane, 0.0f, 0.0f, throttle)};
+        sky.bodies[0].fit = 0;
+        sky.bodies[0].speed_u_s = plane_of(sky.rules, sky.bodies[0]).flight.max_level_u_s;
+        for (int t = 0; t < (seconds + 1) * kTicksPerSecond; ++t) {
+            sky.frame(true);
         }
-        return db(sum / takes);
+        return loudness_stereo_lufs(std::span(sky.out).subspan(2 * 48'000));
     };
     for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
-        const double merlin = loud(PlaneId::Hurricane1, 0, 1.0f, mode, 1);
+        const int seconds = mode == HearMode::Arcade ? 9 : 5;
+        const double merlin = loud(PlaneId::Hurricane1, 0, 1.0f, mode, 9);
         std::vector<std::pair<EngineSound, PlaneId>> done;
         for (const EngineEntry& e : engine_entries()) {
             const EngineSound sound = engine_sound(e.plane, outfit_with(FitPart::Engine, e.step));
@@ -246,13 +268,13 @@ TEST_CASE(
             done.push_back(it);
             CAPTURE(plane_type(e.plane).id);
             CAPTURE(e.step);
-            const double full = loud(e.plane, e.step, 1.0f, mode, 1);
-            // (0.5, and what one take of a second and a half wanders by)
-            CHECK(std::abs(full - merlin) < 0.5 + 0.6);
+            // (the samples are integers, so these are the same on every compiler)
+            const double full = loud(e.plane, e.step, 1.0f, mode, seconds);
+            CHECK(std::abs(full - merlin) <= 0.5);
             if (mode == HearMode::Arcade && !engines().recipes.on_model(sound)) {
-                CHECK(loud(e.plane, e.step, 0.5f, mode, 1) - full ==
+                CHECK(loud(e.plane, e.step, 0.5f, mode, 2) - full ==
                       doctest::Approx(-7.0).epsilon(0.2));
-                CHECK(loud(e.plane, e.step, 0.0f, mode, 1) - full ==
+                CHECK(loud(e.plane, e.step, 0.0f, mode, 2) - full ==
                       doctest::Approx(-26.0).epsilon(0.08));
             }
         }
@@ -373,13 +395,27 @@ TEST_CASE(
     pausing[2].silent = true;
     pausing[3].power = 0.0f;
     crowd_ceiling(pausing, 3.0f);
-    CHECK(pausing[2].gain == pausing[0].gain);
-    CHECK(pausing[2].gain < 1.0f);
+    const float waits = pausing[2].gain;
+    CHECK(waits < pausing[0].gain);
     CHECK(pausing[3].gain == 1.0f);
     const float three = pausing[0].gain;
     pausing[2].silent = false;
     crowd_ceiling(pausing, 3.0f);
     CHECK(pausing[0].gain < three);
+    CHECK(pausing[2].gain == doctest::Approx(waits));
+    // ... and at what it needs once it's among them, not at what they need without it: alone
+    // beside one, the two are over the ceiling's knee together.
+    std::vector<CrowdOne> pair(2);
+    pair[0].power = 1.0f;
+    pair[1].power = 1.0f;
+    pair[1].silent = true;
+    crowd_ceiling(pair, 3.0f);
+    CHECK(pair[0].gain == 1.0f);
+    const float needs = pair[1].gain;
+    pair[1].silent = false;
+    crowd_ceiling(pair, 3.0f);
+    CHECK(needs == doctest::Approx(pair[1].gain));
+    CHECK(needs < 0.9f);
     std::vector<CrowdOne> none;
     crowd_ceiling(none, 3.0f);
     CHECK(glide_db(-6.0f, 0.0f, 0) == -6.0f);
@@ -460,8 +496,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "Your own engine is never turned down for the others; the plane the camera rides with keeps "
-    "its full loudness, and your own howl from there is as it was") {
+    "Your own engine is never turned down for the others; the plane the camera rides with is at "
+    "your own engine's level, and your own howl from there is as it was") {
     Sky sky;
     sky.bodies = {flying(sky.rules, PlaneId::Hurricane1, 0.0f, 0.0f)};
     sky.frame();
@@ -476,12 +512,12 @@ TEST_CASE(
     }
     CHECK(sky.of(0).gain == alone.gain);
     CHECK(sky.of(0).trim == alone.trim);
-    // Watching a teammate among them.
+    // Watching a teammate among them: at your own engine's level, no jump.
     sky.bodies[0].outcome = Outcome::Crashed;
     sky.eye = 1;
     sky.frame();
     CHECK(sky.of(1).gain == 1.0f);
-    CHECK(sky.of(1).trim == doctest::Approx(1.0f).epsilon(0.12)); // its own balance alone
+    CHECK(sky.level_of(1) == doctest::Approx(20.0f * std::log10(sky.p.own_engine)).epsilon(0.02));
     // Your own plane falling with a good engine: its hold, and nothing else.
     Sky fall;
     fall.bodies = {flying(fall.rules, PlaneId::P51D, 0.0f, 0.0f)};
@@ -581,14 +617,14 @@ TEST_CASE(
                                   : nullptr;
         }
         double sum = 0.0;
-        for (int k = 0; k < 2; ++k) {
+        for (int k = 0; k < 6; ++k) { // (as the table was measured)
             std::vector<std::int16_t> o = render_gun_voice(
                 slots, fit.count, "level-" + std::to_string(k), kGunFitSamples, kGunFitSamples,
                 true, how == GunHeard::Outside ? outside_gun_params(p) : gun_params_of(p));
             o.resize(static_cast<std::size_t>(kGunFitSamples));
             sum += std::pow(10.0, 0.1 * shots_lufs(o));
         }
-        return db(sum / 2.0);
+        return db(sum / 6.0);
     };
     const auto fit_of = [](PlaneId plane, int step) {
         return gun_fit_of(fitted_type(plane, outfit_with(FitPart::Guns, step)));
@@ -634,7 +670,7 @@ TEST_CASE(
                 done.push_back(fit);
                 for (std::size_t h = 0; h < kHeard.size(); ++h) {
                     CHECK(std::abs(loud(fit, kHeard[h]) - brownings[h] -
-                                   static_cast<double>(table[h])) < 0.9);
+                                   static_cast<double>(table[h])) < 0.1);
                 }
             }
         }
@@ -715,7 +751,7 @@ TEST_CASE(
         CHECK(heard[kOwnGuns].trim == 1.0f);
         CHECK(heard[kOwnGuns].gain == p.own_guns);
     }
-    run(120, 1); // all but one stop: it comes back up
+    run(600, 1); // all but one stop: it comes back up, slowly
     CHECK(others.voices()[0].sent.trim > 0.97f);
     bodies[0].outcome = Outcome::Crashed;
     eye = 1;
@@ -741,6 +777,334 @@ TEST_CASE(
         gunner = gunner || ju.slot[i].gunner;
     }
     CHECK(gunner);
+}
+
+TEST_CASE(
+    "From the camera: the plane it rides with at your own engine's level in each Sound Mode, the "
+    "others at ARCADE's in both, and your view goes from your cockpit to your fall, to one "
+    "teammate, to the next and back with no voice let go and nothing jumping") {
+    for (const bool joined : {false, true}) {
+        for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
+            CAPTURE(joined);
+            CAPTURE(static_cast<int>(mode));
+            Sky sky;
+            sky.mode = mode;
+            sky.joined = joined;
+            sky.own = joined ? 40 : 0;
+            sky.bodies = {flying(sky.rules, PlaneId::Hurricane1, 0.0f, 0.0f),
+                          flying(sky.rules, PlaneId::Spitfire1, 80.0f, 0.0f),
+                          flying(sky.rules, PlaneId::P40E, -80.0f, 0.0f)};
+            const Body whole = sky.bodies[0];
+            const float mine = 20.0f * std::log10(own_engine_gain(mode, sky.p));
+            const float arcade = 20.0f * std::log10(sky.p.own_engine);
+            const auto run = [&](int ticks) {
+                for (int t = 0; t < ticks; ++t) {
+                    sky.frame();
+                }
+            };
+            run(60);
+            CHECK(sky.of(0).gain * sky.of(0).trim ==
+                  doctest::Approx(own_engine_gain(mode, sky.p)).epsilon(0.02));
+            // Shot down: yours from the camera, exactly as it always was; the others at ARCADE's.
+            sky.bodies[0].engine_on = false;
+            sky.bodies[0].damage.going_down = true;
+            sky.bodies[0].damage.fall = Fall::Pilot;
+            sky.bodies[0].speed_u_s = 1.0f; // (not racing yet)
+            run(1);
+            CHECK(sky.of(0).trim == 1.0f);
+            CHECK(sky.of(0).gain == 1.0f);
+            run(90);
+            CHECK(sky.of(0).trim == 1.0f);
+            const float crowded = sky.level_of(1); // (two so near are over the ceiling's knee)
+            CHECK(crowded < arcade + 0.1f);
+            CHECK(crowded > arcade - 3.0f);
+            sky.bodies[0].outcome = Outcome::ShotDown;
+            run(1);
+            const int stopped = sky.stopped;
+            const int started = sky.started;
+            // One teammate, then the other: each at your engine's level at once, as the view cuts.
+            for (const int eye : {1, 2, 1}) {
+                sky.eye = eye;
+                run(1);
+                CAPTURE(eye);
+                CHECK(sky.of(eye).gain == 1.0f);
+                CHECK(sky.level_of(eye) == doctest::Approx(mine).epsilon(0.02).scale(10.0));
+                run(120);
+                CHECK(sky.level_of(eye) == doctest::Approx(mine).epsilon(0.02).scale(10.0));
+                // The one beside it is no louder, and at ARCADE's level in either mode.
+                CHECK(sky.level_of(3 - eye) == doctest::Approx(arcade).epsilon(0.02).scale(10.0));
+                CHECK(sky.of(3 - eye).gain < 1.0f);
+            }
+            // The mode changed as you watch: the watched plane's level alone, one change, glided by
+            // the mixer as any gain is.
+            const float before = sky.level_of(2);
+            sky.mode = mode == HearMode::Arcade ? HearMode::Simulation : HearMode::Arcade;
+            run(1);
+            CHECK(sky.level_of(2) == doctest::Approx(before));
+            sky.mode = mode;
+            run(60);
+            // Back in your cockpit: no voice was let go on the way.
+            sky.bodies[0] = whole;
+            sky.eye = 0;
+            run(1);
+            CHECK(sky.stopped == stopped);
+            CHECK(sky.started == started + 1); // yours
+            CHECK(sky.of(0).gain * sky.of(0).trim ==
+                  doctest::Approx(own_engine_gain(mode, sky.p)).epsilon(0.02));
+        }
+    }
+}
+
+TEST_CASE(
+    "A plane shot down as you watch it rises to the level your own fall is heard at, and stays "
+    "as it was; gliding, its wind is at its engine's level") {
+    for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
+        CAPTURE(static_cast<int>(mode));
+        Sky sky;
+        sky.mode = mode;
+        sky.bodies = {flying(sky.rules, PlaneId::Hurricane1, 0.0f, 0.0f),
+                      flying(sky.rules, PlaneId::Hurricane1, 300.0f, 0.0f)};
+        sky.bodies[0].outcome = Outcome::Crashed;
+        sky.eye = 1;
+        for (int t = 0; t < 30; ++t) {
+            sky.frame();
+        }
+        Body& b = sky.bodies[1];
+        b.engine_on = false;
+        b.damage.going_down = true;
+        b.damage.fall = Fall::Pilot;
+        b.speed_u_s = 1.0f;
+        float last = sky.level_of(1);
+        for (int t = 0; t < 120; ++t) {
+            sky.frame();
+            const float now = 20.0f * std::log10(sky.of(1).trim);
+            CHECK(now >= last - 0.6f);
+            CHECK(now <= last + 0.8f);
+            last = now;
+        }
+        CHECK(std::abs(last) < 0.2f); // (as last sent: worth_sending)
+
+        // Out of fuel instead: only the wind, as loud against its engine as yours is to you.
+        const auto wind = [&](int eye, bool falls) {
+            std::vector<Body> bodies{flying(sky.rules, PlaneId::Hurricane1, 0.0f, 0.0f),
+                                     flying(sky.rules, PlaneId::Hurricane1, 300.0f, 0.0f)};
+            bodies[0].outcome = eye == 0 ? Outcome::Flying : Outcome::Crashed;
+            Body& g = bodies[static_cast<std::size_t>(eye)];
+            g.engine_on = false;
+            g.fuel = 0.0f;
+            GlideListen glide;
+            Listener l;
+            l.you = 0;
+            l.eye = eye;
+            l.view_w = 640.0f;
+            l.mode = mode;
+            VoiceParams heard;
+            for (std::uint32_t t = 1; t < 240; ++t) {
+                g.damage.going_down = falls && t > 60;
+                std::vector<GlideAction> out;
+                glide.plan(bodies, sky.rules, l, sky.p, t, true, true, 4, 40, false, out);
+                for (const GlideAction& a : out) {
+                    heard = a.kind != GlideAction::Kind::Stop && !a.prop ? a.params : heard;
+                }
+            }
+            return heard.gain * heard.trim;
+        };
+        const float yours =
+            wind(0, false) / outside_muffle(mode, true, Cockpit::Closed, sky.p).gain;
+        CHECK(wind(1, false) == doctest::Approx(yours).epsilon(0.01));
+        CHECK(wind(1, true) == doctest::Approx(wind(0, true)).epsilon(0.02));
+    }
+}
+
+TEST_CASE(
+    "A voice the mixer dropped comes back into a crowd at the level it needs there, not at full "
+    "loudness, engines and guns alike") {
+    // The engines: eight round you, one of them dropped for a while.
+    Sky with;
+    Sky never;
+    for (Sky* s : {&with, &never}) {
+        s->bodies = {flying(s->rules, PlaneId::Hurricane1, 0.0f, 0.0f)};
+        for (int k = 0; k < 8; ++k) {
+            const float away = k == 7 ? 900.0f : 15.0f * static_cast<float>(k + 1);
+            s->bodies.push_back(flying(s->rules, PlaneId::Hurricane1, away, 0.0f));
+        }
+    }
+    for (int t = 0; t < 120; ++t) {
+        with.frame();
+        never.frame();
+    }
+    for (const int body : {3, 8}) { // one near, and the far one, turned down the most
+        CAPTURE(body);
+        const int slot = with.slot_of(body);
+        with.listen.dropped(slot);
+        with.room = 0;
+        for (int t = 0; t < 90; ++t) {
+            with.frame();
+            never.frame();
+        }
+        with.room = 40;
+        const int started = with.started;
+        with.frame();
+        never.frame();
+        REQUIRE(with.started == started + 1);
+        CHECK(with.level_of(body) == doctest::Approx(never.level_of(body)).epsilon(0.02).scale(10));
+        CHECK(with.level_of(body) < 20.0f * std::log10(with.p.own_engine) - 4.0f);
+        for (int t = 0; t < 90; ++t) {
+            with.frame();
+            never.frame();
+        }
+    }
+
+    // The guns: the same, back with its next rounds.
+    Rules rules;
+    std::vector<Body> bodies{flying(rules, PlaneId::Hurricane1, 0.0f, 0.0f)};
+    for (int k = 0; k < 8; ++k) {
+        const float away = k == 7 ? 900.0f : 15.0f * static_cast<float>(k + 1);
+        bodies.push_back(flying(rules, PlaneId::Hurricane1, away, 0.0f));
+    }
+    const SoundParams p;
+    OtherGuns drops;
+    OtherGuns keeps;
+    std::uint32_t tick = 0;
+    int room = 40;
+    std::vector<GunVoiceAction> last;
+    const auto run = [&](int ticks) {
+        for (int t = 0; t < ticks; ++t) {
+            ++tick;
+            for (std::size_t b = 1; b < bodies.size(); ++b) {
+                for (auto& g : bodies[b].loadout.guns) {
+                    g.fired += static_cast<int>(tick % 2);
+                }
+            }
+            Listener l;
+            l.you = 0;
+            l.eye = 0;
+            l.view_w = 640.0f;
+            const GunScene scene{bodies, bodies, {}};
+            last.clear();
+            std::vector<GunVoiceAction> other;
+            drops.plan(scene, rules, l, p, GunClocks::world(tick), true, room, false, last);
+            keeps.plan(scene, rules, l, p, GunClocks::world(tick), true, 40, false, other);
+        }
+    };
+    const auto of = [](const OtherGuns& g, int body) -> const OtherGuns::Voice& {
+        const auto it = std::find_if(g.voices().begin(), g.voices().end(),
+                                     [body](const OtherGuns::Voice& v) { return v.body == body; });
+        REQUIRE(it != g.voices().end());
+        return *it;
+    };
+    run(400);
+    for (const int body : {3, 8}) {
+        CAPTURE(body);
+        drops.dropped(static_cast<int>(&of(drops, body) - drops.voices().data()) + 1);
+        room = 0;
+        run(90);
+        CHECK(of(drops, body).cut);
+        room = 40;
+        run(2); // (its next rounds)
+        REQUIRE_FALSE(of(drops, body).cut);
+        CHECK(
+            20.0f * std::log10(of(drops, body).sent.trim) ==
+            doctest::Approx(20.0f * std::log10(of(keeps, body).sent.trim)).epsilon(0.03).scale(10));
+        CHECK(of(drops, body).sent.trim < 0.65f);
+        run(400);
+    }
+}
+
+TEST_CASE(
+    "An engine dying makes the others room by how loud it was, gliding on too; and in a steep "
+    "dive its bang is as loud as in level flight") {
+    // Out of fuel at full throttle, still flying: the rest make room while it dies.
+    Sky sky;
+    sky.bodies = {flying(sky.rules, PlaneId::Hurricane1, 0.0f, 0.0f)};
+    for (int k = 0; k < 4; ++k) {
+        sky.bodies.push_back(
+            flying(sky.rules, PlaneId::Hurricane1, 10.0f * static_cast<float>(k + 1), 0.0f));
+    }
+    for (int t = 0; t < 60; ++t) {
+        sky.frame();
+    }
+    const float among = sky.level_of(2);
+    const float dying = sky.level_of(1);
+    sky.bodies[1].engine_on = false;
+    sky.bodies[1].fuel = 0.0f;
+    for (int t = 0; t < 60; ++t) {
+        sky.frame();
+    }
+    CHECK(sky.level_of(2) < among - 0.5f);
+    CHECK(sky.level_of(1) > dying + 1.0f);
+
+    const auto bang = [](PlaneId plane, float dive) {
+        Sky s;
+        s.bodies = {flying(s.rules, PlaneId::Hurricane1, 0.0f, 0.0f),
+                    flying(s.rules, plane, 1.0f, 1.0f)};
+        const FlightParams& f = plane_of(s.rules, s.bodies[1]).flight;
+        s.bodies[1].speed_u_s = f.max_level_u_s + dive * (f.dive_limit_u_s - f.max_level_u_s);
+        s.bodies[0].speed_u_s = s.bodies[1].speed_u_s;
+        s.bodies[0].engine_on = false;
+        for (int t = 0; t < 120; ++t) {
+            s.frame(true);
+        }
+        s.bodies[1].damage.engine = 0.0f;
+        s.bodies[1].engine_on = false;
+        s.out.clear();
+        for (int t = 0; t < 30; ++t) {
+            s.frame(true);
+        }
+        std::vector<std::int16_t> left;
+        for (std::size_t i = 0; i < s.out.size(); i += 2) {
+            left.push_back(s.out[i]);
+        }
+        return loudest_lufs(left, 0.125);
+    };
+    for (const PlaneId plane : {PlaneId::P51B, PlaneId::P47D}) {
+        CAPTURE(plane_type(plane).id);
+        CHECK(bang(plane, 1.0f) > bang(plane, 0.0f) - 1.0);
+        CHECK(bang(plane, 1.0f) < bang(plane, 0.0f) + 5.0);
+    }
+}
+
+TEST_CASE("A plane firing on isn't pulled up and down as others beside it fire short bursts out of "
+          "step") {
+    for (const int others : {1, 3, 7}) {
+        CAPTURE(others);
+        Rules rules;
+        std::vector<Body> bodies;
+        for (int k = 0; k < others + 2; ++k) {
+            bodies.push_back(
+                flying(rules, PlaneId::Hurricane1, 20.0f * static_cast<float>(k), 0.0f));
+        }
+        OtherGuns guns;
+        std::vector<float> level;
+        for (int tick = 1; tick < 1'800; ++tick) {
+            for (int k = 1; k <= others + 1; ++k) {
+                const bool fires = k == 1 || (tick + 37 * k) % (108 + 5 * (k % 3)) < 48;
+                for (auto& g : bodies[static_cast<std::size_t>(k)].loadout.guns) {
+                    g.fired += fires ? tick % 2 : 0;
+                }
+            }
+            Listener l;
+            l.you = 0;
+            l.eye = 0;
+            l.view_w = 640.0f;
+            std::vector<GunVoiceAction> out;
+            guns.plan(GunScene{bodies, bodies, {}}, rules, l, {},
+                      GunClocks::world(static_cast<std::uint32_t>(tick)), true, 40, false, out);
+            for (const OtherGuns::Voice& v : guns.voices()) {
+                if (v.on && v.body == 1 && tick > 300) {
+                    level.push_back(20.0f * std::log10(v.sent.trim));
+                }
+            }
+        }
+        float worst = 0.0f;
+        for (std::size_t i = 60; i < level.size(); ++i) {
+            const auto from = level.begin() + static_cast<std::ptrdiff_t>(i - 60);
+            const auto [lo, hi] = std::minmax_element(from, from + 60);
+            worst = std::max(worst, *hi - *lo);
+        }
+        CHECK(level.size() > 1'000);
+        CHECK(worst < 1.0f);
+    }
 }
 
 TEST_CASE("A joined game hears the balance its host does") {

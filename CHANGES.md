@@ -26,7 +26,8 @@ changes the game adds a line under Unreleased.
 - Engines sound hurt: they misfire, cough and knock as they take damage, on every plane, so you can hear a wounded enemy. Each dies in its own way: shot out with a bang and a grinding stop, burnt out as it seizes, or sputtering and backfiring when the fuel runs out. Out of fuel you glide with the propeller turning in the wind, and with a seized engine there's only the wind. Planes shot down with a good engine howl as they dive.
 - Getting wounded hits your hearing: everything drops to a dull murmur with a faint ringing, and clears over a few seconds. After that you hear a little less sharply until you land and are patched up, and a second wound makes it worse. If your pilot is killed, you hear your plane go down clearly from outside.
 - Options > Audio's Wind & Cues volume now works: the wind, and the ringing in your ears.
-- Volumes are balanced: every plane's engine is as loud as the next, a crowd of planes no longer roars louder and louder, and one passing close by is never louder than your own engine. Guns are balanced too, on their own, with the heavy ones still a little louder.
+- Volumes are balanced: every plane's engine is as loud as the next, a crowd of planes no longer roars louder and louder, and one passing close by is no louder than your own engine at full throttle. Guns are balanced too, on their own, with the heavy ones still a little louder.
+- Watching a teammate is as loud as your own cockpit, so the sound no longer jumps when the view switches.
 - Some engines no longer crackle in a fast dive.
 - In a multiplayer game you've joined, your engine's sound and rev counter no longer stop for a moment when the connection lags.
 - In a multiplayer game you've joined, your own crash now always leaves its wreck and fire. Now and then it left nothing.

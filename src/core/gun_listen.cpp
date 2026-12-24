@@ -631,13 +631,15 @@ void OtherGuns::plan(const GunScene& scene, const Rules& rules, const Listener& 
     crowd_.clear();
     for (const int body : heard_) {
         const Voice* v = voice_of(body);
-        const bool firing = counts_[static_cast<std::size_t>(body)].fires ||
-                            (v != nullptr && clocks.own - v->last <= kStillFiringTicks);
+        const bool firing = (v == nullptr || !v->cut) &&
+                            (counts_[static_cast<std::size_t>(body)].fires ||
+                             (v != nullptr && clocks.own - v->last <= kStillFiringTicks));
         CrowdOne one;
-        if (!ridden(body) && (v == nullptr || !v->cut)) {
+        if (!ridden(body)) {
             const float gain = sound_gain(ear.at, body_point(drawn(body), p), p);
             one.power = gain * gain;
-            one.silent = !firing; // (its next burst starts where it should)
+            // (between bursts, or its voice dropped: its next rounds start where they should)
+            one.silent = !firing;
         }
         crowd_.push_back(one);
     }
@@ -676,7 +678,10 @@ void OtherGuns::plan(const GunScene& scene, const Rules& rules, const Listener& 
         VoiceParams heard = other_guns_heard(drawn(body), ear, listener, p);
         const float trim = gun_trim(c.level, GunHeard::Outside, p);
         const float to = 20.0f * std::log10(std::max(crowd_[at].gain, 0.001f));
-        v->turned_db = starts ? to : glide_db(v->turned_db, to, clocks.own - v->turned_at);
+        // (the plane the camera rides with, at once: the view cuts to it)
+        v->turned_db = starts || ridden(body)
+                           ? to
+                           : glide_db(v->turned_db, to, clocks.own - v->turned_at, kGunsUpTicks);
         v->turned_at = clocks.own;
         heard.trim = trim * gain_of_db(v->turned_db);
         GunVoiceAction a;

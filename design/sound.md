@@ -232,8 +232,9 @@ fits, and never changes them.
   - **The camera,** at any other time: there's no bed, and every plane flying with its engine
     running, or racing as it goes down (#410), is heard as another plane, the one the view follows
     too. The camera rides with the plane the view follows, at its place and its speed through the
-    air (a wreck or a landed plane is still). So that plane is heard at full loudness (gain 1, not
-    `sound.own_engine`), panned by where the view draws it, with no Doppler (they move together);
+    air (a wreck or a landed plane is still). So that plane is heard with no falloff, at your own
+    engine's level (Balance; your own as it falls, at full loudness), panned by where the view draws
+    it, with no Doppler (they move together);
     every other plane's pan, falloff and Doppler are measured from the camera, its speed counting
     toward the Doppler.
 - **Case by case:**
@@ -288,9 +289,10 @@ fits, and never changes them.
     distance; an open cockpit muffles less, `sound.open_cockpit_hz` (3,000 Hz) and
     `sound.open_cockpit_gain` (0.7, -3 dB). Pan, Doppler and rpm are as in ARCADE. A plane starts
     muffled; it never starts plain and then dulls.
-  - **From the camera** (going down, down, watching a teammate, landed in co-op) there's no
-    cockpit: open air, as ARCADE, the bed gone as ever. Gliding with your engine stopped is still
-    your cockpit: the outside muffled through it, with no engine of yours (owner, 2026-12-19).
+  - **From the camera** (going down, down, watching a teammate, landed in co-op) there's no cockpit:
+    open air, as ARCADE, the bed gone as ever; how loud each is, Balance, below. Gliding with your
+    engine stopped is still your cockpit: the outside muffled through it, with no engine of yours
+    (owner, 2026-12-19).
   - **One rule for every outside sound:** `Ear::outside` is what every sound from outside your
     plane goes through. Other planes' guns and hits do (#408, Guns in flight, Hits in flight);
     and so do bombs, crashes and flak (#409, Blasts, Crashes and Flak in flight). Your own hits on
@@ -600,10 +602,16 @@ and rules are in `core/balance.*` (pure and unit-tested); the planners put them 
     the ceiling.
   - **The nearest gives up the least,** the farther ones more, 12 dB at most. Each plane's share
     goes by its own loudness alone, so nothing jumps as two change places.
-  - **It glides** over about a quarter of a second, so the others don't pump as one starts, stops
-    or crashes.
+  - **It glides,** so the others don't pump as one starts, stops or crashes: over about a quarter of
+    a second, but guns come back up over about two. They fire in short bursts, and at a quarter of a
+    second a plane firing on among seven others swung by up to 2.8 dB within a second; now by 0.7 at
+    most.
+  - **One that isn't sounding just then** (between two bursts, or its voice dropped by the voice
+    limit) isn't counted, but waits at the level it needs once it's among the rest. So it never
+    comes back too loud.
   - **A plane falling or dying keeps all of its own,** and the rest make room: its howl, its bangs
-    and its backfires stand out for a moment.
+    and its backfires stand out for a moment. In a steep dive its bang is as loud as in level
+    flight: what holds a diving plane's propeller down is let go as its engine dies.
 - **Guns, apart from the engines:**
   - **Every fit is within 3 dB,** the heavier the louder, by the muzzle energy it fires a second
     (`sound.gun_range_db`). The Hurricane I's eight Brownings play exactly as they did: the bombs,
@@ -611,13 +619,22 @@ and rules are in `core/balance.*` (pure and unit-tested); the planners put them 
     BK 37s) and 1.5 dB down (the Ju 87D's gun pods).
   - **Your gunner,** and a bomber's gunners, are as loud as they were.
   - **All the other planes firing at once** are never more than 3 dB over one close by
-    (`sound.gun_crowd_db`). A plane between two bursts isn't counted. Yours are never turned down
+    (`sound.gun_crowd_db`). Yours are never turned down
     for them, and the light flak guns are neither counted nor turned down.
 - **Where it sits:** on each voice's own trim (`VoiceParams::trim`), which the voice limit doesn't
   count. So which voice makes room for another is as it was, and the audio thread does nothing new.
-- **From the camera** the plane it rides with plays at full loudness, as ever, and your own howl
-  from there is as the owner approved it. So in ARCADE, going from your cockpit to the camera is a
-  jump of 8 dB (none in SIMULATION). The owner hasn't been asked about it yet.
+- **From the camera** (the owner, 2026-12-23: "Simulation should have the louder cockpit and own
+  guns but quieter everything outside. Arcade should be equal"):
+  - **A plane you watch** plays its engine at your own engine's level in the Sound Mode
+    (`sound.own_engine`, `sim_own_engine`), so going from your cockpit to a teammate, to another and
+    back doesn't jump. It was 8 dB louder in ARCADE. Its wind as it glides goes with it.
+  - **Shot down as you watch,** it rises to the level your own fall is heard at.
+  - **Your own fall** (howl, crash, wind) is as the owner approved it, in both.
+  - **The other planes'** are at ARCADE's level in both Sound Modes (`outside_engine_gain`), as
+    their guns are: in SIMULATION about 2 dB under what they are through a closed canopy, never over
+    it.
+  - **Hits on a plane you watch** are at `sound.other_hits`, as on any other's (decided 50 in
+    design/sound_guns.md): 6 dB under hits on you.
 - **Not touched:** the bombs, crashes, flak, hits, the wind and your wounds.
 - **A new plane** needs its rows in `core/balance.cpp` for its guns at each GUNS step (the sound
   sheet prints them as it measures them), and a new engine family its loudness. A test fails
@@ -785,7 +802,9 @@ every build has it.
     a closed canopy. That covers the P-26, P-12, He 51, Ar 65, Fury, Gauntlet and the rest
     researched as open; each plane follows its real cockpit.
   - **Only from the cockpit:** when you hear from the camera (down, or watching a teammate), there
-    is no cockpit, so it's open air as in ARCADE.
+    is no cockpit, so it's open air as in ARCADE, and everything outside is as loud as in ARCADE.
+    The one thing that differs is the plane you watch: its engine is at your own engine's level in
+    the mode (Balance).
   - **While you fly, you're in the cockpit,** even with your engine stopped (out of fuel, shot
     out or burnt out, gliding). The outside stays muffled through your canopy, with silence
     where your engine was (owner, 2026-12-19).
@@ -986,9 +1005,11 @@ every build has it.
   - **The balance's renders** (#455, `game/balance_sheet`), each as it is and, `-before`, as it was:
     `balance-engines` and `balance-engines-half`, every engine family in turn; `balance-throttle`;
     `balance-passes` and `balance-arriving`, one plane to eight; `balance-guns` and
-    `balance-other-guns`; `balance-dive-p51b-3` and `balance-dive-p47d-1`; and `balance-busy` (the
-    passes, the arrival, the dives and the fight `-sim` too). Before them, how loud every plane,
-    engine step and fit of guns is, near and far, alone and in a crowd, each held to its limit.
+    `balance-other-guns`; `balance-bursts`, one plane firing on among five in short bursts;
+    `balance-watching` (and `-sim`), from your cockpit to your fall, a teammate, another and back;
+    `balance-dive-p51b-3` and `balance-dive-p47d-1`; and `balance-busy` (the passes, the arrival,
+    the dives and the fight `-sim` too). Before them, how loud every plane, engine step and fit of
+    guns is, near and far, alone and in a crowd, each held to its limit.
   - **The wounds' renders** (#410, `game/wound_sheet`), each in ARCADE and, `-sim`, in SIMULATION:
     `wound-first`, `wound-second`, `wound-on-you`, `wound-dull` (unhurt, after one wound, after two)
     and `wound-busy`; then `wound-fatal`, and the ringing alone as it fades, `wound-ringing-fading`

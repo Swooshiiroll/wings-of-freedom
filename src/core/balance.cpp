@@ -359,18 +359,27 @@ float gun_trim(const GunLevel* g, GunHeard how, const SoundParams& p) noexcept {
 
 // ---- A crowd's ceiling ----
 
-void crowd_ceiling(std::span<CrowdOne> crowd, float over_db) noexcept {
+namespace {
+
+// No more than this is taken off anyone (12 dB), so a far one is softer in a crowd but never gone.
+constexpr float kMostGiven = 1.0f / 16.0f;
+// What one of `power` keeps of it: the louder the more.
+float kept(float power, float k) noexcept {
+    return std::max(kMostGiven, power * power / (power * power + k));
+}
+
+// The k that holds those sounding, and `also`, under the ceiling; 0 if they are already.
+float crowd_k(std::span<const CrowdOne> crowd, const CrowdOne* also, float over_db) noexcept {
+    const auto sounds = [also](const CrowdOne& c) { return !c.silent || &c == also; };
     float all = 0.0f;
     float out = 0.0f; // of those that stand out
-    for (CrowdOne& c : crowd) {
-        c.gain = 1.0f;
-        c.power = std::max(0.0f, c.power);
-        all += c.silent ? 0.0f : c.power;
-        out += c.stands_out && !c.silent ? c.power : 0.0f;
+    for (const CrowdOne& c : crowd) {
+        all += sounds(c) ? c.power : 0.0f;
+        out += sounds(c) && c.stands_out ? c.power : 0.0f;
     }
     const float rest = all - out;
     if (all <= 1.0f || rest <= 0.0f) {
-        return;
+        return 0.0f;
     }
     // Past one plane's worth the whole bends towards the ceiling, smoothly.
     const float room = power_of_db(std::max(0.0f, over_db)) - 1.0f;
@@ -378,35 +387,44 @@ void crowd_ceiling(std::span<CrowdOne> crowd, float over_db) noexcept {
     const float whole = 1.0f + (room > 0.0f ? past * room / (past + room) : 0.0f);
     // What's left for the rest under those that stand out, but never quite nothing.
     const float left = std::max(whole - out, 0.1f * rest * whole / all);
-    // Each keeps p^2 / (p^2 + k) of its power: the louder the more, and none gives up more than
-    // kMostGiven, so a far one is softer in a crowd but never gone. The one k that makes it `left`
-    // in all, found by halving.
-    static constexpr float kMostGiven = 1.0f / 16.0f; // (12 dB)
-    const auto kept = [](float power, float k) {
-        return std::max(kMostGiven, power * power / (power * power + k));
-    };
+    // The one k that makes it `left` in all, found by halving.
     float lo = -30.0f; // log2 of k
     float hi = 30.0f;
     for (int i = 0; i < 40; ++i) {
         const float k = std::exp2(0.5f * (lo + hi));
         float sum = 0.0f;
         for (const CrowdOne& c : crowd) {
-            sum += c.stands_out || c.silent ? 0.0f : c.power * kept(c.power, k);
+            sum += sounds(c) && !c.stands_out ? c.power * kept(c.power, k) : 0.0f;
         }
         (sum > left ? lo : hi) = 0.5f * (lo + hi);
     }
-    const float k = std::exp2(hi);
+    return std::exp2(hi);
+}
+
+} // namespace
+
+void crowd_ceiling(std::span<CrowdOne> crowd, float over_db) noexcept {
     for (CrowdOne& c : crowd) {
-        if (!c.stands_out && c.power > 0.0f) {
-            c.gain = std::sqrt(kept(c.power, k));
+        c.power = std::max(0.0f, c.power);
+    }
+    const float together = crowd_k(crowd, nullptr, over_db);
+    for (CrowdOne& c : crowd) {
+        c.gain = 1.0f;
+        if (c.stands_out || c.power <= 0.0f) {
+            continue;
         }
+        const float k = c.silent ? crowd_k(crowd, &c, over_db) : together;
+        c.gain = k > 0.0f ? std::sqrt(kept(c.power, k)) : 1.0f;
     }
 }
 
-float glide_db(float now_db, float to_db, std::uint32_t ticks) noexcept {
-    constexpr float kGlideTicks = 15.0f; // (a quarter of a second to 63% of the way)
-    const float left =
-        std::exp(-static_cast<float>(std::min<std::uint32_t>(ticks, 600)) / kGlideTicks);
+float outside_engine_gain(HearMode mode, bool from_cockpit, const SoundParams& p) noexcept {
+    return own_engine_gain(from_cockpit ? mode : HearMode::Arcade, p);
+}
+
+float glide_db(float now_db, float to_db, std::uint32_t ticks, float up_ticks) noexcept {
+    const float over = to_db > now_db ? std::max(1.0f, up_ticks) : kGlideTicks;
+    const float left = std::exp(-static_cast<float>(std::min<std::uint32_t>(ticks, 6'000)) / over);
     return to_db + (now_db - to_db) * left;
 }
 

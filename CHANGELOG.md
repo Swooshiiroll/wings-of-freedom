@@ -183,8 +183,10 @@ them under its version (see CLAUDE.md, "Releasing").
   (`gun_range_db`), and others' guns have a ceiling of their own (`gun_crowd_db`). The planners do it
   (`core/balance`, `VoiceParams::trim`), so the voices' limit ranks them as before. Whole engines are
   no longer cut flat near the dive limit (16 of 149 plane and step pairs crackled there). Bombs,
-  crashes, flak and hits are as they were. `--sound-sheet` renders `balance-*` and fails outside the
-  limits. Tuning format 72.
+  crashes, flak and hits are as they were. Watching a teammate plays at your own engine's level, so
+  the sound no longer jumps 8 dB as the view switches in ARCADE; in SIMULATION the other planes are
+  quieter from there, as they are through your canopy. `--sound-sheet` renders `balance-*` and fails
+  outside the limits. Tuning format 72.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

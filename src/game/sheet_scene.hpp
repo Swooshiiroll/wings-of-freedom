@@ -39,6 +39,9 @@ class HeardScene {
         // howl's hold is on the same trim.)
         bool before = false;
         std::uint32_t start = 0; // added to the seeds: another take of the same noise
+        // From the camera as it first was with the balance: the plane it rides with at full
+        // loudness, and the others at your own engine's level in SIMULATION too.
+        bool camera_before = false;
     };
     HeardScene(const SceneTables& t, const SoundParams& p, HearMode mode, How how);
     HeardScene(const SceneTables& t, const SoundParams& p, HearMode mode)
@@ -60,6 +63,7 @@ class HeardScene {
   private:
     void ring(float gain);
     [[nodiscard]] VoiceParams heard(VoiceParams v) const noexcept;
+    [[nodiscard]] VoiceParams heard_from_camera(const EngineAction& a) const noexcept;
     void run(const EngineAction& a);
     void run(const GunVoiceAction& a);
     void run(const HitStreamAction& a);
@@ -90,6 +94,9 @@ class HeardScene {
     int most_ = 0;
     int most_voices_ = 0;
     std::int64_t cut_ = 0;
+    bool camera_ = false; // this tick, on another's plane, and whose
+    int eye_ = -1;
+    bool eye_falls_ = false;
 };
 
 // The ends of a render faded over 20 ms: it starts and stops with an engine running.

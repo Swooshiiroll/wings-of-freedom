@@ -38,6 +38,8 @@ constexpr double kGunsWithin = 3.0;
 constexpr double kMostDb = -0.1;
 constexpr double kMaxStep = 0.95;
 constexpr double kMostMicros = 100.0; // of a frame, for both ceilings
+constexpr double kMostSwing = 1.0;    // of a plane firing on, within a second
+constexpr double kCameraWithin = 0.5;
 
 // The planes a crowd is made of, in this order.
 constexpr std::array<PlaneId, 8> kCrowd{PlaneId::Bf109E3, PlaneId::P40E, PlaneId::Fw190A8,
@@ -228,6 +230,48 @@ struct Bench {
             }
         });
         return loud(s, 3.5);
+    }
+    // How far a plane firing on is turned up or down within a second, dB, as `n` others beside it
+    // fire bursts of 0.8 s every 1.8 s or so.
+    [[nodiscard]] double swing(int n) const {
+        Rules rules;
+        std::vector<Body> bodies(static_cast<std::size_t>(n) + 2);
+        for (std::size_t i = 0; i < bodies.size(); ++i) {
+            bodies[i].type = static_cast<std::uint8_t>(PlaneId::Hurricane1);
+            bodies[i].x = 20.0f * static_cast<float>(i);
+            repair(bodies[i], plane_of(rules, bodies[i]).damage);
+        }
+        OtherGuns guns;
+        std::vector<GunVoiceAction> out;
+        std::vector<double> level;
+        Listener l;
+        l.you = 0;
+        l.eye = 0;
+        l.view_w = 640.0f;
+        for (int tick = 1; tick < 30 * kSecond; ++tick) {
+            for (int k = 1; k <= n + 1; ++k) {
+                const bool fires = k == 1 || (tick + 37 * k) % (108 + 5 * (k % 3)) < 48;
+                for (GunState& g : bodies[static_cast<std::size_t>(k)].loadout.guns) {
+                    g.fired += fires ? tick % 2 : 0;
+                }
+            }
+            out.clear();
+            guns.plan(GunScene{bodies, bodies, {}}, rules, l, p,
+                      GunClocks::world(static_cast<std::uint32_t>(tick)), true, 40, false, out);
+            for (const OtherGuns::Voice& v : guns.voices()) {
+                if (v.on && v.body == 1 && tick > 5 * kSecond) {
+                    level.push_back(20.0 * std::log10(static_cast<double>(v.sent.trim)));
+                }
+            }
+        }
+        double worst = 0.0;
+        for (std::size_t i = 0; i + kSecond <= level.size(); ++i) {
+            const auto [lo, hi] =
+                std::minmax_element(level.begin() + static_cast<std::ptrdiff_t>(i),
+                                    level.begin() + static_cast<std::ptrdiff_t>(i) + kSecond);
+            worst = std::max(worst, *hi - *lo);
+        }
+        return worst;
     }
     // Another right beside you, your own engine stopped: level, at its dive limit, or falling.
     enum class Beside : std::uint8_t { Level, Diving, Howling };
@@ -503,15 +547,42 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
                " cut flat inside before (" + std::to_string(cut_before) + " samples)\n";
     guard("no whole engine cut flat inside, in any dive: " + std::to_string(cut), cut == 0);
 
-    // The jump from your cockpit to the camera, which the balance leaves (design/sound.md).
+    // From your cockpit to the camera on a teammate, and what the others are from there.
     for (const HearMode mode : kModes) {
-        Fight f(t.kit.rules);
-        f.at(f.add(PlaneId::Hurricane1, 0.0f, 0.0f)).outcome = Outcome::Crashed;
-        f.watch(f.add(PlaneId::Hurricane1, 500.0f, 0.0f));
-        HeardScene s = bench.scene(mode, false);
-        f.hear(s, mode, 3.0);
-        numbers += "  " + mode_word(mode) + ", from your cockpit to the camera on a teammate: " +
-                   signed_db(loud(s, 2.0) - merlin[mode == HearMode::Simulation ? 1 : 0]) + "\n";
+        const auto watching = [&](bool beside) {
+            Fight f(t.kit.rules);
+            f.at(f.add(PlaneId::Hurricane1, 0.0f, 0.0f)).outcome = Outcome::Crashed;
+            f.watch(f.add(PlaneId::Hurricane1, 500.0f, 0.0f));
+            if (beside) {
+                f.at(1).engine_on = false; // (the other alone)
+                f.add(PlaneId::Hurricane1, 501.0f, 1.0f);
+            }
+            HeardScene s = bench.scene(mode, false);
+            f.hear(s, mode, 3.0);
+            return loud(s, 2.0) - merlin[mode == HearMode::Simulation ? 1 : 0];
+        };
+        const double ridden = watching(false);
+        numbers +=
+            "  " + mode_word(mode) +
+            ", from your cockpit to the camera on a teammate: " + signed_db(ridden) +
+            "; one right beside it from there " + signed_db(watching(true)) +
+            ", from your cockpit " +
+            signed_db(bench.others(1, 1.0f, mode) - merlin[mode == HearMode::Simulation ? 1 : 0]) +
+            "\n";
+        guard("no jump from your cockpit to a teammate", std::abs(ridden) < kCameraWithin);
+    }
+
+    // Pumping: one plane firing on among others' short bursts, out of step.
+    {
+        double worst = 0.0;
+        std::string line = "  a plane firing on as others fire bursts of 0.8 s, out of step:";
+        for (const int others : {1, 3, 7}) {
+            const double swing = bench.swing(others);
+            worst = std::max(worst, swing);
+            line += " " + std::to_string(others) + " others " + fixed(swing, 1) + " dB,";
+        }
+        numbers += line + " at most, within a second\n";
+        guard("its level isn't pulled up and down", worst < kMostSwing);
     }
 
     // What a ceiling costs.
@@ -690,6 +761,76 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
                  take.part(s);
              }
          });
+    keep("bursts", "ONE PLANE FIRING ON, FIVE MORE IN SHORT BURSTS",
+         "ARCADE: over your own engine, 40 to 140 u off, bursts of 0.8 s out of step",
+         [&](Recording& take) {
+             Fight f(t.kit.rules);
+             f.add(PlaneId::Hurricane1, 0.0f, 0.0f);
+             for (std::size_t k = 1; k <= 6; ++k) {
+                 const float aside = 20.0f + 20.0f * static_cast<float>(k);
+                 f.at(f.add(k == 1 ? PlaneId::Hurricane1 : kCrowd[k], k % 2 == 0 ? aside : -aside,
+                            20.0f))
+                     .speed_u_s = f.at(0).speed_u_s;
+             }
+             HeardScene s = bench.scene(HearMode::Arcade, take.before);
+             f.hear(s, HearMode::Arcade, 10.0, [&](int tick) {
+                 for (std::size_t k = 1; k <= 6; ++k) {
+                     const int at = tick + 37 * static_cast<int>(k);
+                     f.fire(k,
+                            tick > 30 && (k == 1 || at % (108 + 5 * static_cast<int>(k % 3)) < 48));
+                 }
+             });
+             take.part(s);
+         });
+    for (const HearMode mode : kModes) {
+        keep("watching" + suffix(mode),
+             "FROM YOUR COCKPIT TO THE CAMERA AND BACK  (" + mode_word(mode) + ")",
+             mode_word(mode) +
+                 ": your Hurricane I, your fall from 2.5 s and crash, the camera on a "
+                 "Spitfire from 7.5 s and on a P-40E from 11 s, a Bf 109E and an Fw 190 "
+                 "beside them, and back in your cockpit from 14.5 s",
+             [&](Recording& take) {
+                 Fight f(t.kit.rules);
+                 f.add(PlaneId::Hurricane1, 0.0f, 0.0f);
+                 f.add(PlaneId::Spitfire1, 300.0f, 0.0f);
+                 f.add(PlaneId::P40E, -350.0f, 0.0f);
+                 f.add(PlaneId::Bf109E3, 360.0f, 30.0f);
+                 f.add(PlaneId::Fw190A8, -430.0f, -20.0f);
+                 for (std::size_t k = 0; k < 5; ++k) {
+                     f.at(k).speed_u_s = 200.0f;
+                 }
+                 const Body whole = f.at(0);
+                 HeardScene s(t, p, mode, HeardScene::How{false, false, 0, take.before});
+                 f.hear(s, mode, 17.5, [&](int tick) {
+                     const float at = seconds_of(tick);
+                     Body& you = f.at(0);
+                     if (tick == 150) {
+                         f.fall(0);
+                         you.speed_u_s = 200.0f;
+                     }
+                     if (at >= 2.5f && at < 6.0f) {
+                         you.speed_u_s = std::min(f.limit(you), you.speed_u_s + 0.7f);
+                         you.z = 100.0f * (1.0f - (at - 2.5f) / 3.5f);
+                     }
+                     if (tick == 360) {
+                         you.z = 0.0f;
+                         you.outcome = Outcome::ShotDown;
+                     }
+                     if (tick == 450) {
+                         f.watch(1);
+                     } else if (tick == 660) {
+                         f.watch(2);
+                     } else if (tick == 870) {
+                         you = whole;
+                         f.watch(0);
+                     }
+                     f.fire(0, (at > 0.8f && at < 1.6f) || (at > 15.5f && at < 16.3f));
+                     f.fire(1, at > 8.5f && at < 9.5f);
+                     f.fire(2, at > 12.0f && at < 13.0f);
+                 });
+                 take.part(s);
+             });
+    }
     for (const Fitted& d : {Fitted{PlaneId::P51B, 3}, Fitted{PlaneId::P47D, 1}}) {
         for (const HearMode mode : kModes) {
             const std::string id =

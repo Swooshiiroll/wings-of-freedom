@@ -519,7 +519,8 @@ a **(start)** value for the owner's ear.
     blade, no two alike, by your plane's own blades and airspeed: 6.5 a second at 200 mph with three
     blades. Only while an engine is just out of fuel; a seized one stands still.
   - **In SIMULATION** both come through your cockpit, so an open one lets in 3 dB more and brighter.
-  - **From the camera** you hear the wind of the plane it follows.
+  - **From the camera** you hear the wind of the plane it follows; a teammate's as it glides at its
+    engine's level (#455, design/sound.md, Balance).
 - **Falling:**
   - **A good engine** races from its rated revs to 25% over (`sound.howl_over`) as the plane nears
     its dive limit, at full load, and stops at the ground. Its propeller's own beat makes most of
