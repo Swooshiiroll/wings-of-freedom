@@ -180,8 +180,9 @@ void WoundFlight::tick() {
         other.x = you.x - since * closing;
         fire(1, since > -kFiresFrom && since < 0.1f);
     }
-    if ((scene_ == WoundScene::OnYou || scene_ == WoundScene::Busy) && t > 1.0f &&
-        t < kWoundAt + 3.5f) {
+    // OnYou's go on past the shock, to hear them as they stay.
+    if (t > 1.0f &&
+        (scene_ == WoundScene::OnYou || (scene_ == WoundScene::Busy && t < kWoundAt + 3.5f))) {
         // A burst on you: its machine guns, and now and then its cannon.
         if (tick_ % 5 == 0 || tick_ % 23 == 0) {
             const Part part = tick_ % 15 == 0   ? Part::LeftWing

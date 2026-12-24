@@ -199,7 +199,7 @@ int save_wound_models(const std::string& base, const std::string& folder, std::s
                  fixed(p.wound_second_s, 0) + " s",
              play(WoundScene::Second, mode));
         keep("wound-on-you" + suffix(mode), "WOUNDED UNDER FIRE" + word(mode),
-             at + "the first wound at 2 s, hits landing on you from 1 s to 5.5 s",
+             at + "the first wound at 2 s, hits landing on you from 1 s to the end",
              play(WoundScene::OnYou, mode));
         Samples dull;
         for (const WoundScene s :

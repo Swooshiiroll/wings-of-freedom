@@ -1,9 +1,8 @@
 # Sound S2.3 and S2.4a: bombs, crashes, flak, dying engines and wounds (#409, #410)
 
-> **Status: confirmed by the owner (2026-12-23). All five steps are built. The owner approved the
-> bombs, the crashes, the flak and the hurt and dying engines (decided 16 to 18 and 23 to 25), and
-> hasn't heard the wounds yet. Cockpit damage doesn't dull sound yet: which damage counts is a
-> question for the owner (Step 5 as built).** The owner asked for
+> **Status: confirmed by the owner (2026-12-23). All five steps are built and the owner approved
+> them all: the bombs, the crashes, the flak, the hurt and dying engines and the wounds (decided 16
+> to 18 and 23 to 27).** The owner asked for
 > "an engine dying sound, crashing, bomb explosions, as well as sounds muffling when the pilot is
 > hit", and answered four rounds of questions (Decided, at the end). It ships in **v0.1.2**.
 > The audio engine is `design/sound.md`, the guns and hits `design/sound_guns.md`, the engines
@@ -186,7 +185,8 @@ The game cuts the power at once, whatever the cause.
   - **In SIMULATION** your canopy already cuts far below that, so each wound takes the cockpit's own
     cutoffs down half an octave instead **(start)**.
 - **What it covers:** everything you hear from your cockpit, hits on you included. Not the ringing.
-- **Cockpit damage** dulls sound too, as already planned; the duller of the two counts.
+- **Damage to the plane doesn't dull sound:** only the pilot's wounds do (decided 27; the plan had
+  cockpit damage do it too).
 - **The fatal wound:** the view leaves the cockpit and the muffling ends, so you hear your plane howl
   down and crash at full strength.
 - **Only yours:** in co-op, a teammate's wounds don't change what you hear, watching them included.
@@ -621,10 +621,8 @@ ear.
   puts out an engine or anything else.
 - **Cost:** the hearing and the ringing together, about 0.55% of a core while a shock lasts (0.25%
   to 0.73% measured).
-- **Not built: cockpit damage.** `sound.muffle_from` and `muffle_depth` still change nothing in
-  flight. The simulation has no cockpit part to read (a plane's parts are its engines, wings,
-  fuselage, tail and pilot), so which damage dulls your hearing, and how much, is the owner's to
-  choose.
+- **Cockpit damage** dulls nothing (decided 27). `sound.muffle_from` and `muffle_depth` are the
+  sound board's muffle (M) alone.
 - **To try it:** the sound board's `wound-ringing` row, G for each scene in turn; `--sound-sheet`'s
   `wound-*`.
 
@@ -801,3 +799,5 @@ How the 500 lb blast compares (each a sound's share of its energy by band, dB):
 | 23 | Hurt and dying engines, as recorded for step 4 | **Approved** ("They're good"): running rough, shot out, burnt out, the howls, the F-22 and their levels stay as built. The howls were made again after this, their crackle fixed ("The twin ends up peaking and causing audio crackles"), and approved again ("Everything is good now") |
 | 24 | A sputtering engine | **More backfiring** ("Should add more backfiring when the engine sputters"), and of the two strengths made, **the heavier** ("I prefer B") |
 | 25 | The propeller on a dead engine | **The slow whoosh** ("Slow prop when gliding"), not a real one's faster flutter |
+| 26 | The wounds, as recorded for step 5 | **Approved** ("Yes the pilot wounding sound amazing"): the shock, the ringing, the dullness that stays, hits on you in SIMULATION included, and the fatal wound stay as built |
+| 27 | Whether damage to the plane dulls your hearing too | **No:** "only the pilot getting hit should dull hearing" |

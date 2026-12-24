@@ -108,9 +108,8 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
 - **Position and distance:** a sound pans left or right by where it is on screen. It gets quieter
   with distance and with the difference in height.
 - **Doppler:** planes rise and fall in pitch as they pass you.
-- **Damage muffles sound:** a wounded pilot hears duller, after a shock (owner, 2026-12-23;
-  design/sound_blasts.md, Wounds). Heavy cockpit damage will too, once the owner has chosen which
-  damage counts.
+- **Wounds muffle sound:** a wounded pilot hears duller, after a shock (owner, 2026-12-23;
+  design/sound_blasts.md, Wounds). Damage to the plane doesn't (the same, decided 27).
 - **Sound is front-end only:** the simulation doesn't change, so co-op isn't affected. Each
   client hears its own world.
   - **The listener** is the local player's view.
@@ -136,7 +135,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.height_factor` | 20 | Each u of height apart counts as this many u across (a u of height is 50 ft, one across 2.3 ft) |
     | `sound.doppler` | 0.5 | Doppler's strength: 1 as real air, 0 none |
     | `sound.speed_u_s` | 488 | The speed of sound (761 mph at `scale.u_per_mph` 0.641) |
-    | `sound.muffle_from` | 0.3 | Cockpit damage's muffling starts at this share of it (not in flight yet: Wounds, below) |
+    | `sound.muffle_from` | 0.3 | The sound board's muffle (M) starts at this share; nothing in flight uses it |
     | `sound.muffle_depth` | 5 | At the worst, the low-pass is this many octaves below 20 kHz (625 Hz) |
     | `sound.pan_edge` | 0.8 | A sound at the screen's edge pans this share of the way to that side |
     | `sound.voice_cap` | 48 | Effects playing at once (32 until format 60: #408, Q11); past it the quietest as heard goes first, never a kept one (How the engine runs, The voice limit) |
@@ -296,9 +295,8 @@ fits, and never changes them.
     plane goes through. Other planes' guns and hits do (#408, Guns in flight, Hits in flight);
     and so do bombs, crashes and flak (#409, Blasts, Crashes and Flak in flight). Your own hits on
     others don't: they're a cue.
-  - **Stacking** (`stack_muffles`): for cockpit damage's muffling, which isn't in flight yet: it
-    stacks on the cockpit's in SIMULATION (the outside's, and your engine's own), alone in ARCADE.
-    (Wounds don't use it: Wounds, below.) The losses multiply, and the two low-passes in a row are
+  - **Stacking** (`stack_muffles`): for a muffle on top of the cockpit's, as the sound board's M is
+    in SIMULATION. (Wounds don't use it: Wounds, below.) The losses multiply, and the two low-passes in a row are
     heard as one at the pair's own -3 dB point (the mixer's filter is a 12 dB-an-octave
     Butterworth), a little under the lower cutoff: the canopy's 1,200 Hz and the worst damage's
     625 Hz make about 605 Hz; two at one cutoff, 80% of it. Every engine's own high-cut (Engine
@@ -355,9 +353,7 @@ fits, and never changes them.
   refuses stays silent until there's room, and comes back as soon as there is (How the engine runs,
   The voice limit).
 - **Left for later** (owner, 2026-12-19):
-  - **Cockpit damage's muffling** (`sound.muffle_from`, `muffle_depth`): the simulation has no
-    cockpit part, so the owner chooses which damage counts first (design/sound_blasts.md, Step 5 as
-    built).
+  - **Damage to the plane** muffles nothing (design/sound_blasts.md, decided 27).
 
 ### Guns in flight (#408)
 
@@ -682,7 +678,7 @@ clean ones barely touched.
   every family on the model too, and at its default of 1 their loudness and brightness are as
   before (design/sound_engine_model.md, Decided 47-50, as built).
 - **Under the muffles:** the canopy's and the open cockpit's (the outside's, and your engine's own
-  in SIMULATION), the board's M and damage's (#410) are the mixer's, after the synth: they stack
+  in SIMULATION), and the board's M are the mixer's, after the synth: they stack
   on the high-cut as they are, in both Sound Modes. Only the mixer's muffles stack with each other
   (`stack_muffles`); the high-cut is the sound itself.
 - **The values** (`design/sound_engines.md`, The high-cut): each family's cut where its energy
@@ -796,7 +792,7 @@ every build has it.
   - **On the sound board,** C flips an as-plane preview between the modes, and it always opens
     in ARCADE. Enter plays your engine at the mode's in-flight level: the ARCADE bed or
     SIMULATION's loud engine. That way C compares the two (owner, 2026-12-19).
-- **Damage muffling** (S2.4, #410) works in both modes. In SIMULATION it stacks on the cockpit's.
+- **Wounds** (S2.4, #410) dull both modes. In SIMULATION they lower the cockpit's own cutoffs.
 - **The numbers** (the canopy's cutoff and loss, an open cockpit's, your engine's loudness in
   SIMULATION) are start values in the tuning file, judged by the owner's ear.
 - **How it's built:** the keys (How sounds are heard, The numbers), Engines in flight's Sound Mode
@@ -1297,7 +1293,7 @@ voice sine                   # a turbo: rises faster than the crank
 | #407 S2.1 | Engines: yours and every plane's, by real engine family (design/sound_engines.md) | `wof-sound` |
 | #408 S2.2 | Guns and hits: each real gun at its real rate, hits by calibre; the voice limit | `wof-sound`, main session (gun ids, shot event) |
 | #409 S2.3 | Bombs, crashes, collisions and flak, by real size (design/sound_blasts.md, steps 0-3) | `wof-sound` |
-| #410 S2.4 | First part, in v0.1.2 (design/sound_blasts.md, steps 4-5): engine damage (misfires, rough running, seizing, windmilling, dry-tank sputter, one-engine twins), falling planes, wounds. Later: cockpit damage's muffling, wind and biplane wires, and the cues (Morse SOS, low-fuel double whoop, stall buffet) | `wof-sound` |
+| #410 S2.4 | First part, in v0.1.2 (design/sound_blasts.md, steps 4-5): engine damage (misfires, rough running, seizing, windmilling, dry-tank sputter, one-engine twins), falling planes, wounds. Later: wind and biplane wires, and the cues (Morse SOS, low-fuel double whoop, stall buffet) | `wof-sound` |
 | #212 S3 | Cockpit and menu sounds, and wind | `wof-sound` |
 | #213 M1 | The music engine; the title and menu theme with national touches; the hangar tune | `wof-music` |
 | #214 M2 | In-flight music at three intensity levels | `wof-music` |
