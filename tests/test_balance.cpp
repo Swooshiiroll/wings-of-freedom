@@ -967,12 +967,13 @@ TEST_CASE("As the view cuts, every engine is at its level at once too, one that 
 }
 
 TEST_CASE(
-    "Landed in co-op, your own engine spins down at the level it had in your cockpit; crashed, as "
-    "it always did") {
+    "Landed in co-op, or gone from the battle area, your own engine spins down at the level it had "
+    "in your cockpit; crashed, as it always did") {
     for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
-        for (const bool landed : {true, false}) {
+        for (const Outcome end : {Outcome::ReturnedHome, Outcome::LeftArea, Outcome::Crashed}) {
+            const bool landed = end != Outcome::Crashed;
             CAPTURE(static_cast<int>(mode));
-            CAPTURE(landed);
+            CAPTURE(outcome_name(end));
             Sky sky;
             sky.mode = mode;
             sky.bodies = {flying(sky.rules, PlaneId::P47D, 0.0f, 0.0f)};
@@ -980,7 +981,7 @@ TEST_CASE(
                 sky.frame();
             }
             const float flown = sky.of(0).gain * sky.of(0).trim;
-            sky.bodies[0].outcome = landed ? Outcome::ReturnedHome : Outcome::Crashed;
+            sky.bodies[0].outcome = end;
             sky.bodies[0].engine_on = false;
             sky.bodies[0].speed_u_s = 0.0f;
             sky.frame();

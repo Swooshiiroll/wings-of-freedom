@@ -885,8 +885,7 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
     }
     keep("watching-guns", "THE CAMERA AMONG FIRING PLANES, AND BACK",
          "ARCADE: your Hurricane I, five firing round you and two more far off; from 4 s the "
-         "camera on "
-         "a teammate those two are firing beside; and back in your cockpit from 8 s",
+         "camera on a teammate those two are firing beside; and back in your cockpit from 8 s",
          [&](Recording& take) {
              Fight f(t.kit.rules);
              f.add(PlaneId::Hurricane1, 0.0f, 0.0f);

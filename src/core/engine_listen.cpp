@@ -965,7 +965,8 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
         }
         const Place place = own                    ? Place::Own
                             : body != listener.eye ? Place::Outside
-                            : body == listener.you && b.outcome != Outcome::ReturnedHome
+                            : body == listener.you && b.outcome != Outcome::ReturnedHome &&
+                                    b.outcome != Outcome::LeftArea
                                 ? Place::Fallen
                                 : Place::Watched;
         balance_engine(

@@ -17,9 +17,8 @@ namespace wof::game {
 // - balance-bursts.wav: one plane firing on beside you as five more fire short bursts;
 // - balance-watching.wav (and -sim): your cockpit, your fall and crash, then the camera on a
 //   teammate, on another, and back in your cockpit (before: as the camera first was);
-// - balance-watching-guns.wav: from your cockpit among firing planes to a teammate among others,
-// and
-//   back;
+// - balance-watching-guns.wav: from your cockpit among firing planes to a teammate among
+//   others, and back;
 // - balance-dive-p51b-3.wav, balance-dive-p47d-1.wav (and -sim): yours to its dive limit (#454);
 // - balance-busy.wav (and -sim): the thick of a fight.
 // Each with its picture and its numbers (appended to `numbers`). 0 if every limit held and every

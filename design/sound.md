@@ -631,15 +631,16 @@ and rules are in `core/balance.*` (pure and unit-tested); the planners put them 
   - **Shot down as you watch,** it rises to full loudness, as your own fall is heard, but keeps its
     own balance: a Merlin's as loud as yours, one on a recipe 2.6 to 3.6 dB under what yours would
     be.
-  - **Your own fall** (howl, crash, wind) is as the owner approved it, in both. Landed in co-op,
-    your engine spins down at the level it had in your cockpit.
+  - **Your own fall** (howl, crash, wind) is as the owner approved it, in both. Landed in co-op, or
+    gone from the battle area, your engine spins down at the level it had in your cockpit.
   - **As the view cuts** every engine and gun goes to its level at once: one held down far off may
     be the nearest now.
   - **The other planes'** are at ARCADE's level in both Sound Modes (`outside_engine_gain`), as
     their guns are: in SIMULATION about 2 dB under what they are through a closed canopy, never over
     it.
   - **Hits on a plane you watch** are at `sound.other_hits`, as on any other's (decided 50 in
-    design/sound_guns.md): 6 dB under hits on you.
+    design/sound_guns.md): 6 dB under hits on you. The owner keeps them so (2026-12-23): "keep them
+    quieter. The sounds should get quieter the farther they are from the player".
 - **Not touched:** the bombs, crashes, flak, hits and your wounds; and the wind, but for a plane's
   you watch.
 - **A new plane** needs its rows in `core/balance.cpp` for its guns at each GUNS step (the sound
