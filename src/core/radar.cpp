@@ -77,8 +77,7 @@ std::vector<int> arrow_sides(const World& w, std::size_t you) {
         }
     }
     for (std::size_t s = 0; s < w.seats.size() && s < side.size(); ++s) {
-        side[s] =
-            w.seats[s].state == SeatState::Empty ? kNoArrow : kPlayerArrows + static_cast<int>(s);
+        side[s] = w.seats[s].state == SeatState::Empty ? kNoArrow : kPlayerArrows;
     }
     if (you < side.size()) {
         side[you] = kNoArrow;

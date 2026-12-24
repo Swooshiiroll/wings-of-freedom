@@ -115,7 +115,7 @@ TEST_CASE("Every plane gets chevrons by its side, near or far (#418); none going
     CHECK_FALSE(lead_on(r, w.bodies[0], w.bodies[static_cast<std::size_t>(far)]).reach);
 }
 
-TEST_CASE("Teammates get their seat's chevrons while flying; an empty or grounded seat none") {
+TEST_CASE("Teammates get a teammate's chevrons while flying; an empty or grounded seat none") {
     const Rules r;
     World w = you(r);
     for (int i = 1; i <= 3; ++i) {
@@ -133,7 +133,7 @@ TEST_CASE("Teammates get their seat's chevrons while flying; an empty or grounde
 
     const std::vector<int> side = height_aid_sides(w, 0);
     CHECK(side[0] == kNoArrow);
-    CHECK(side[1] == kPlayerArrows + 1);
+    CHECK(side[1] == kPlayerArrows);
     CHECK(side[2] == kNoArrow);
     CHECK(side[3] == kNoArrow);
     CHECK(side[static_cast<std::size_t>(enemy)] == kEnemyArrows);
@@ -141,7 +141,7 @@ TEST_CASE("Teammates get their seat's chevrons while flying; an empty or grounde
     CHECK(height_aid_sides(w, 1)[0] == kPlayerArrows);
     // A flying teammate far off keeps theirs (#418).
     w.bodies[1].y += 4000.0f;
-    CHECK(height_aid_sides(w, 0)[1] == kPlayerArrows + 1);
+    CHECK(height_aid_sides(w, 0)[1] == kPlayerArrows);
 }
 
 TEST_CASE(
@@ -160,17 +160,14 @@ TEST_CASE("The chevrons are white for a target, red when level (#415); a friend'
     CHECK(height_aid_colour(kEnemyArrows, true) == kTargetingLevel);
     CHECK(kTargetingLevel == rgb(255, 48, 48));
     CHECK_FALSE(kTargetingLevel == kTargetingGold); // the bracket keeps its amber
-    // It stands apart from what's drawn near it (as test_mp_screens checks the player colours).
+    // It stands apart from what's drawn near it.
     CHECK(colour_distance(kTargetingLevel, kTargetingWhite) > 80.0f);
     CHECK(colour_distance(kTargetingLevel, kEscortArrow) > 80.0f);
+    CHECK(colour_distance(kTargetingLevel, kTeammateArrow) > 80.0f);
     CHECK(height_aid_colour(kEscortArrows, false) == kEscortArrow);
     CHECK(height_aid_colour(kEscortArrows, true) == kEscortArrow);
-    for (int seat = 0; seat < 8; ++seat) {
-        CAPTURE(seat);
-        CHECK(height_aid_colour(kPlayerArrows + seat, false) == player_colour(seat));
-        CHECK(height_aid_colour(kPlayerArrows + seat, true) == player_colour(seat));
-        CHECK(colour_distance(player_colour(seat), kTargetingLevel) > 80.0f);
-    }
+    CHECK(height_aid_colour(kPlayerArrows, false) == kTeammateArrow); // every seat's
+    CHECK(height_aid_colour(kPlayerArrows, true) == kTeammateArrow);
 }
 
 TEST_CASE("lead_on is the targeting gauge's own lead") {

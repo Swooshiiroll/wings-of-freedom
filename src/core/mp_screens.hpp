@@ -23,14 +23,17 @@ namespace wof {
 // the front end to draw. Phase 1's mock-ups draw them from samples (mp_sample) for the owner to
 // approve before they're wired in.
 
-// The edge arrows' colours the players' must stand apart from (game/main.cpp draws them): the
-// enemy's red-orange, the escort's green, and the white of the target you've locked.
-inline constexpr Colour kEnemyArrow = rgb(255, 97, 64);
-inline constexpr Colour kEscortArrow = rgb(110, 219, 89);
+// Whose side a plane is on, in a battle (#461; owner, 2026-12-23): enemies red, teammates green (in
+// seats, players and bots alike, whoever they are), your SOS escort blue, and the target you've
+// locked white. The edge arrows (game/main.cpp), a friend's name tag and height chevrons
+// (core/height_aid) and the jet's radar (core/jet_panel).
+inline constexpr Colour kEnemyArrow = rgb(255, 56, 48);
+inline constexpr Colour kTeammateArrow = rgb(110, 219, 89);
+inline constexpr Colour kEscortArrow = rgb(90, 170, 255);
 inline constexpr Colour kLockedArrow = rgb(255, 255, 255);
 
-// The player colours, in lobby order: each player's edge arrow, name tag and scoreboard row.
-// Each stands apart from the arrows above and from the others.
+// The player colours, in lobby order: each player's row in the lobby and on the scoreboard, never
+// in the battle itself. Each stands apart from the others.
 inline constexpr std::array<Colour, 8> kPlayerColours = {
     rgb(255, 210, 80),  // gold
     rgb(100, 200, 255), // sky

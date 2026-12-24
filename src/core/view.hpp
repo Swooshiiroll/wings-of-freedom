@@ -83,25 +83,28 @@ struct RingSize {
 // The 1 px outline of an ellipse with those half axes, as offsets from its centre.
 [[nodiscard]] std::vector<std::array<int, 2>> ellipse_outline(int half_w, int half_h);
 
-// One arrow stands for the enemies in about the same direction (design/flight.md, Enemies): the
-// nearest first, each joining a group within `spread_rad` of its angle, and the nearest of a group
-// giving its height mark.
+// An edge arrow's outline from its middle, px: its tip, one barb, the notch behind it and the other
+// barb. Longer than it's wide, so its tip is plain however it's turned (an even triangle's could be
+// any corner; #461). `size` 1, or more for a bomber's; at up to 1.7 it stays inside the 12 px
+// margin of edge_arrow.
+[[nodiscard]] std::array<std::array<float, 2>, 4> arrow_outline(float angle_rad,
+                                                                float size) noexcept;
+
+// One arrow stands for the planes of a side in about the same direction (design/flight.md,
+// Enemies): the nearest first, each joining a group within `spread_rad` of its angle.
 struct Sighting {
     float angle_rad = 0.0f; // on screen, from the view's centre
     float distance = 0.0f;  // across the ground, u
-    float dz = 0.0f;        // its height less yours, u
     bool bomber = false;
     bool locked = false; // the targeting gauge's enemy
 };
-enum class HeightMark : std::uint8_t { Lower, Level, Higher };
 struct ArrowGroup {
     float angle_rad = 0.0f;
-    HeightMark mark = HeightMark::Level;
     std::size_t nearest = 0; // the sighting the arrow points at
     bool bomber = false;     // any of them a bomber
     bool locked = false;     // the locked enemy is among them
 };
 [[nodiscard]] std::vector<ArrowGroup> group_arrows(const std::vector<Sighting>& seen,
-                                                   float spread_rad, float level_u);
+                                                   float spread_rad);
 
 } // namespace wof

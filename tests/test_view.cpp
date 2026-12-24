@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <numbers>
 #include <string>
@@ -155,22 +156,49 @@ TEST_CASE("Edge arrows: none for what's on screen, else on the edge toward it") 
     CHECK(corner.x > 10.0f);
 }
 
-TEST_CASE("Enemies in about the same direction share one arrow, marked higher, level or lower") {
-    // angle (rad), distance, height less yours
-    const std::vector<Sighting> seen = {{0.0f, 900.0f, 100.0f},
-                                        {0.3f, 400.0f, -80.0f}, // nearest: its mark counts
-                                        {3.1f, 700.0f, 10.0f},
-                                        {-3.1f, 800.0f, 200.0f}, // the same direction, wrapped
-                                        {1.6f, 500.0f, 90.0f}};
-    const std::vector<ArrowGroup> groups = group_arrows(seen, 0.45f, 20.0f);
+TEST_CASE("An edge arrow's tip is plain whichever way it points, and stays in the view (#461)") {
+    for (int deg = 0; deg < 360; deg += 15) {
+        CAPTURE(deg);
+        const float angle = static_cast<float>(deg) * std::numbers::pi_v<float> / 180.0f;
+        const auto shape = arrow_outline(angle, 1.0f);
+        const auto apart = [&shape](std::size_t i, std::size_t j) {
+            return std::hypot(shape[i][0] - shape[j][0], shape[i][1] - shape[j][1]);
+        };
+        // The tip lies that way, and its two sides are far longer than the back is wide.
+        CHECK(shape[0][0] == doctest::Approx(7.0f * std::cos(angle)).epsilon(0.001));
+        CHECK(shape[0][1] == doctest::Approx(7.0f * std::sin(angle)).epsilon(0.001));
+        CHECK(apart(0, 1) == doctest::Approx(apart(0, 3)));
+        CHECK(apart(0, 1) > 1.4f * apart(1, 3));
+        // A bomber's, the biggest, stays inside the view wherever it stands on its edge.
+        const EdgeArrow a = edge_arrow(320.0f + 5'000.0f * std::cos(angle),
+                                       126.0f + 5'000.0f * std::sin(angle), 640, 252, 12.0f);
+        REQUIRE_FALSE(a.on_screen);
+        for (const auto& [x, y] : arrow_outline(a.angle_rad, 1.7f)) {
+            CHECK(a.x + x > 0.0f);
+            CHECK(a.x + x < 640.0f);
+            CHECK(a.y + y > 0.0f);
+            CHECK(a.y + y < 252.0f);
+        }
+    }
+}
+
+TEST_CASE("Planes in about the same direction share one arrow, toward the nearest") {
+    // angle (rad), distance, a bomber, locked
+    const std::vector<Sighting> seen = {{0.0f, 900.0f, true, false},
+                                        {0.3f, 400.0f, false, false}, // the nearest
+                                        {3.1f, 700.0f, false, false},
+                                        {-3.1f, 800.0f, false, true}, // the same way, wrapped
+                                        {1.6f, 500.0f, false, false}};
+    const std::vector<ArrowGroup> groups = group_arrows(seen, 0.45f);
     REQUIRE(groups.size() == 3u);
     CHECK(groups[0].nearest == 1u);
-    CHECK(groups[0].mark == HeightMark::Lower);
+    CHECK(groups[0].bomber); // any of them a bomber: a bigger arrow
+    CHECK_FALSE(groups[0].locked);
     CHECK(groups[1].nearest == 4u);
-    CHECK(groups[1].mark == HeightMark::Higher);
+    CHECK_FALSE(groups[1].bomber);
     CHECK(groups[2].nearest == 2u);
-    CHECK(groups[2].mark == HeightMark::Level);
-    CHECK(group_arrows({}, 0.45f, 20.0f).empty());
+    CHECK(groups[2].locked); // the locked one among them: a white arrow
+    CHECK(group_arrows({}, 0.45f).empty());
 }
 
 TEST_CASE("The play area zooms out by whole scales below the view's, above the dashboard") {

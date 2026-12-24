@@ -216,14 +216,14 @@ big dial in the middle of the panel, under your plane.
     it, a target's are **white**, as the bracket. Red means you're at its height, at any range
     (owner, #418).
   - **Who gets them:** enemy fighters and bombers, and all of Training's drones, white and red.
-    Friendlies never turn red: a teammate's or seat bot's in their own colour, an AI escort's
-    in the escort arrows' green. None on you, a seat not flying, an escort heading home, or a
+    Friendlies never turn red: a teammate's or seat bot's are green, an AI escort's blue, as
+    their edge arrows (#461). None on you, a seat not flying, an escort heading home, or a
     plane going down.
   - **A fixed size**, 3 x 5 pixel chevrons and 5 x 3 bars at any depth (since v0.1.1-2, #415:
     "3px, centered, slightly wider", owner; they were 4 x 1), the bars centred on the middle row
     as the chevrons are, their inner ends at the chevrons' tips; only their places scale.
   - **Hidden** with the aid off, during a run's opening and while your plane isn't flying.
-    Off-screen planes keep their edge arrows' height marks.
+    Off-screen planes have only their edge arrow: its height mark went with #461.
 - **Off** (owner, 2026-11-29): the dial and its centre ring stay, with LEAD above the ring and
   OFF below it. No needles, range, brackets or height chevrons.
 - The gauge itself only reads; only auto-targeting, below, steers.

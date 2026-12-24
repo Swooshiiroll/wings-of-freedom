@@ -15,6 +15,7 @@
 
 #include "core/cockpit_damage.hpp"
 #include "core/hash.hpp"
+#include "core/mp_screens.hpp"
 #include "core/panel_painter.hpp"
 #include "core/radar.hpp"
 #include "core/world.hpp"
@@ -326,6 +327,34 @@ TEST_CASE("The jet's art is all shipped, and each reading changes only its own s
         {"radar_face"});
     changed([](PanelState& t) { t.runway_closed_s = 60.0f; },
             {"clocks_face", "runway_lamp_yellow"});
+}
+
+TEST_CASE("On the radar your escort is blue, teammates green and enemies red (#461)") {
+    const ArtLayout layout = jet_layout();
+    const ArtPictures art = stand_in(layout);
+    const ArtRect face = *layout.find("radar_face");
+    PanelState s = jet_state();
+    s.radar.blips.clear();
+    const auto marked = [&](BlipKind kind, Colour colour) {
+        const auto count = [&](const PanelState& state) {
+            const Canvas c = jet_painted(state, art);
+            int n = 0;
+            for (int y = face.y; y < face.y + face.h; ++y) {
+                for (int x = face.x; x < face.x + face.w; ++x) {
+                    n += c.at(x, y) == colour ? 1 : 0;
+                }
+            }
+            return n;
+        };
+        PanelState with = s;
+        with.radar.blips.push_back({0.4f, 0.4f, kind, 0, false});
+        return count(with) - count(s);
+    };
+    CHECK(marked(BlipKind::Escort, kEscortArrow) == 9); // a 3 x 3 square
+    CHECK(marked(BlipKind::Escort, kTeammateArrow) == 0);
+    CHECK(marked(BlipKind::Teammate, kTeammateArrow) == 9);
+    CHECK(marked(BlipKind::Teammate, kEscortArrow) == 0);
+    CHECK(marked(BlipKind::Fighter, kWarn) == 9);
 }
 
 TEST_CASE("Damage upsets only the screen it's on; shot down, every screen breaks and moves") {
