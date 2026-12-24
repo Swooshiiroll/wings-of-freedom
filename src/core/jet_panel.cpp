@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "core/mp_screens.hpp"
 #include "core/panel_painter.hpp"
 #include "core/units.hpp"
 
@@ -214,7 +215,8 @@ void radar(const PanelState& s, Painter& p) {
         const int x = inside(cx + b.x * half, m.x, m.w);
         const int y = inside(cy - b.y * half, m.y, m.h);
         if (b.kind == BlipKind::Escort || b.kind == BlipKind::Teammate) {
-            c.fill({x - 1, y - 1, 3, 3}, kGood);
+            c.fill({x - 1, y - 1, 3, 3},
+                   b.kind == BlipKind::Escort ? kEscortArrow : kTeammateArrow);
             continue;
         }
         if (b.kind == BlipKind::Bomber) {

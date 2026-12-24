@@ -44,6 +44,15 @@ them under its version (see CLAUDE.md, "Releasing").
   `core/gunners`). A gun that never holds its fire is unchanged. No change to tuning, saves or
   messages.
 
+- **Teammates green, your escort blue, enemies red** (#461; owner, 2026-12-23). In a battle every
+  teammate, player or bot, has the same green name tag, edge arrow and height chevrons, instead of
+  their own colour, and teammates in about the same direction share an arrow; the SOS escort's are
+  blue (they were green), and enemies' arrows a clear red (they were orange-red). The jet's radar
+  follows. The locked target stays white, an enemy's chevrons still turn red only when you're level,
+  and the lobby and the scoreboard keep each player's own colour (`kEnemyArrow`, `kTeammateArrow`,
+  `kEscortArrow`, `core/mp_screens`). **The edge arrows no longer have a height mark** beside them
+  (higher, level or lower), whoever they point to.
+
 - **Japan, a fourth nation** (design/japan.md): twelve fighters, the A2N3 (1933) to the N1K2-J (1945), each
   with its model, markings, researched figures, upgrades and armour by zone (design/ladders). It has its
   hangar tab, its progress in the saves (`jp`), five new engine sound families (Kotobuki, Sakae, Sakae

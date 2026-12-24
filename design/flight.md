@@ -713,9 +713,10 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   the air; the rest of a wave waits for a place.
 - **Every wave is announced** with a notice on the dashboard (its size and height), which also counts waves
   and kills (owner).
-- **Off-screen enemies** get an arrow at the screen edge (owner, 2026-11-27). Enemies in about the
-  same direction share one. A mark beside it says **higher**, **level** (within about 1,000 ft)
-  or **lower**, for the nearest of them. No numbers.
+- **Off-screen enemies** get a red arrow at the screen edge (owner, 2026-11-27; a clear red since
+  #461, white for the target you've locked). Enemies in about the same direction share one, toward
+  the nearest of them. No numbers, and no height: the mark beside it for higher, level or lower was
+  taken out (owner, 2026-12-23, #461).
 - A plane **shot down** loses its arrow and bracket at once, while it is still falling (owner,
   2026-11-29).
 

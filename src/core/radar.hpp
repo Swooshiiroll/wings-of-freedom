@@ -51,7 +51,7 @@ struct RadarPicture {
 
 // Whose arrow each plane gets at the view's edge, by body (design/flight.md, Enemies;
 // design/multiplayer.md, Teammates): the enemy's, your escort's (none once it's heading home), each
-// teammate's in their own colour (kPlayerArrows + their seat), and none for you or an empty seat.
+// teammate's (kPlayerArrows + their seat), and none for you or an empty seat.
 inline constexpr int kNoArrow = -1;
 inline constexpr int kEnemyArrows = 0;
 inline constexpr int kEscortArrows = 1;

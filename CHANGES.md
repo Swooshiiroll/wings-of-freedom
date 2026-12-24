@@ -28,6 +28,8 @@ changes the game adds a line under Unreleased.
 - Options > Audio's Wind & Cues volume now works: the wind, and the ringing in your ears.
 - In a multiplayer game you've joined, your engine's sound and rev counter no longer stop for a moment when the connection lags.
 - In a multiplayer game you've joined, your own crash now always leaves its wreck and fire. Now and then it left nothing.
+- Colours now tell you whose side a plane is on: teammates are green, your escort is blue and enemies are red, on the arrows at the screen's edge, the name tags, the height marks and the jet's radar. The lobby and the scoreboard keep each player's own colour.
+- The arrows at the screen's edge no longer have a height sign beside them, so the edge is less cluttered.
 
 ## [0.1.1-3] - 2026-12-22
 

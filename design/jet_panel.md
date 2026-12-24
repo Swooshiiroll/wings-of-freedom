@@ -37,8 +37,8 @@ change a plane's gauges.
 
 - **Square, north up**, your plane in the middle pointing your heading.
 - **Shows:** enemy fighters (red squares) and bombers (red crosses), each marked higher, lower or
-  level (within 20 u, 1,000 ft), the targeting aid's enemy boxed; your SOS escort (green) until it
-  turns for home; the battle area's edges (amber dashes); your runway (a house, held near the
+  level (within 20 u, 1,000 ft), the targeting aid's enemy boxed; your SOS escort (blue, #461) until it
+  turns for home; teammates (green); the battle area's edges (amber dashes); your runway (a house, held near the
   scope's foot when it's further off). Training's drones show as enemy fighters.
 - **No flak** (owner).
 - **Range:** 2, 5 or 12 miles from you to the side of the square, stepped with **V** (rebindable).

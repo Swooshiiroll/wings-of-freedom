@@ -114,8 +114,7 @@ EdgeArrow edge_arrow(float px, float py, int view_w, int view_h, float margin) n
     return a;
 }
 
-std::vector<ArrowGroup> group_arrows(const std::vector<Sighting>& seen, float spread_rad,
-                                     float level_u) {
+std::vector<ArrowGroup> group_arrows(const std::vector<Sighting>& seen, float spread_rad) {
     std::vector<std::size_t> order(seen.size());
     for (std::size_t i = 0; i < order.size(); ++i) {
         order[i] = i;
@@ -134,10 +133,7 @@ std::vector<ArrowGroup> group_arrows(const std::vector<Sighting>& seen, float sp
             joined->bomber = joined->bomber || s.bomber;
             joined->locked = joined->locked || s.locked;
         } else {
-            const HeightMark mark = s.dz > level_u    ? HeightMark::Higher
-                                    : s.dz < -level_u ? HeightMark::Lower
-                                                      : HeightMark::Level;
-            groups.push_back({s.angle_rad, mark, i, s.bomber, s.locked});
+            groups.push_back({s.angle_rad, i, s.bomber, s.locked});
         }
     }
     return groups;

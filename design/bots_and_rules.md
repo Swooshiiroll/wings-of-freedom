@@ -744,7 +744,8 @@ The owner's rule (2026-12-14):
     another free name from the list, and the player keeps theirs (owner). Names are compared
     without regard to case.
 - In the pilot list, the scoreboard and the PLAYERS page, a bot's ping column says **BOT** (owner).
-  It has its seat's colour, name tag and edge arrow, as a player does.
+  It has its seat's colour there, and a teammate's green name tag and edge arrow in the battle, as a
+  player does.
 - The scoreboard shows its kills and deaths; its points columns are blank (owner).
 
 ### The versus modes (phase 3)

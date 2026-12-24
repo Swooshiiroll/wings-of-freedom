@@ -50,8 +50,8 @@ inline constexpr Colour kTargetingWhite = rgb(255, 255, 255, 220);
 inline constexpr Colour kTargetingGold = rgb(240, 188, 60);
 inline constexpr Colour kTargetingLevel = rgb(255, 48, 48);
 
-// The chevrons' colour for a side: an enemy's white, red when level; an escort's green and a
-// teammate's own colour (core/mp_screens.hpp), level or not.
+// The chevrons' colour for a side: an enemy's white, red when level; an escort's blue and a
+// teammate's green (core/mp_screens.hpp), level or not.
 [[nodiscard]] Colour height_aid_colour(int side, bool level) noexcept;
 
 } // namespace wof

@@ -3,6 +3,7 @@
 #include "core/world.hpp"
 
 #include <algorithm>
+#include <array>
 #include <set>
 #include <string>
 
@@ -113,16 +114,31 @@ TEST_CASE("The lobby's countdown waits for everyone to be ready, and says who it
     CHECK_FALSE(all_ready({}));
 }
 
-TEST_CASE("Each player's colour stands apart from the arrows and from the others") {
+TEST_CASE("Enemies, teammates, your escort and the locked target stand well apart (#461)") {
+    const std::array<Colour, 4> sides{kEnemyArrow, kTeammateArrow, kEscortArrow, kLockedArrow};
+    for (std::size_t i = 0; i < sides.size(); ++i) {
+        for (std::size_t j = i + 1; j < sides.size(); ++j) {
+            CAPTURE(i);
+            CAPTURE(j);
+            CHECK(colour_distance(sides[i], sides[j]) > 150.0f);
+        }
+    }
+    // Red, green and blue in so many words.
+    const auto red = [](Colour c) { return static_cast<int>((c >> 16u) & 0xffu); };
+    const auto green = [](Colour c) { return static_cast<int>((c >> 8u) & 0xffu); };
+    const auto blue = [](Colour c) { return static_cast<int>(c & 0xffu); };
+    CHECK(red(kEnemyArrow) > 2 * std::max(green(kEnemyArrow), blue(kEnemyArrow)));
+    CHECK(green(kTeammateArrow) > std::max(red(kTeammateArrow), blue(kTeammateArrow)) + 80);
+    CHECK(blue(kEscortArrow) > std::max(red(kEscortArrow), green(kEscortArrow)) + 80);
+}
+
+TEST_CASE("Each player's colour stands apart from the others") {
     std::set<Colour> seen(kPlayerColours.begin(), kPlayerColours.end());
     CHECK(seen.size() == kPlayerColours.size());
     CHECK(player_colour(8) == player_colour(0));
     for (std::size_t i = 0; i < kPlayerColours.size(); ++i) {
         const Colour c = kPlayerColours[i];
         CAPTURE(i);
-        CHECK(colour_distance(c, kEnemyArrow) > 80.0f);
-        CHECK(colour_distance(c, kEscortArrow) > 80.0f);
-        CHECK(colour_distance(c, kLockedArrow) > 80.0f);
         for (std::size_t j = i + 1; j < kPlayerColours.size(); ++j) {
             CAPTURE(j);
             CHECK(colour_distance(c, kPlayerColours[j]) > 60.0f);

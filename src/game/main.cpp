@@ -1865,13 +1865,12 @@ SDL_Color sdl_colour(Colour c) {
 }
 
 // Arrows at the view's edge toward the planes of one side (`want`, arrow_sides) off screen: one per
-// direction, with a mark for higher, level (within about 1,000 ft) or lower than you
-// (design/flight.md, Enemies; design/multiplayer.md, Teammates). `drawn` is every plane as drawn
-// this frame, by body; `view_h` is the world's rows, above the dashboard; `locked` the body the
-// targeting gauge holds, whose arrow is white.
+// direction (design/flight.md, Enemies; design/multiplayer.md, Teammates). `drawn` is every plane
+// as drawn this frame, by body; `view_h` is the world's rows, above the dashboard; `locked` the
+// body the targeting gauge holds, whose arrow is white.
 void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
                       const std::vector<Body>& drawn, const std::vector<int>& side, int want,
-                      SDL_Color arrow, SDL_Color mark, int view_w, int view_h, int locked) {
+                      SDL_Color arrow, int view_w, int view_h, int locked) {
     std::vector<Sighting> seen;
     std::vector<EdgeArrow> arrows;
     const float cx = static_cast<float>(view_w) * 0.5f;
@@ -1891,7 +1890,7 @@ void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
             continue;
         }
         seen.push_back({std::atan2(at.y - cy, at.x - cx), std::hypot(b.x - plane.x, b.y - plane.y),
-                        b.z - plane.z, bomber, static_cast<int>(i) == locked});
+                        bomber, static_cast<int>(i) == locked});
         arrows.push_back(a);
     }
     const auto f = [](SDL_Color c) {
@@ -1899,14 +1898,13 @@ void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
                           static_cast<float>(c.b) / 255.0f, 1.0f};
     };
     const SDL_FColor red = f(arrow);
-    const SDL_FColor mark_colour = f(mark);
     const auto triangle = [r](SDL_FPoint a, SDL_FPoint b, SDL_FPoint c, SDL_FColor colour) {
         const std::array<SDL_Vertex, 3> v{
             {{a, colour, {0.0f, 0.0f}}, {b, colour, {0.0f, 0.0f}}, {c, colour, {0.0f, 0.0f}}}};
         SDL_RenderGeometry(r, nullptr, v.data(), 3, nullptr, 0);
     };
-    // 0.45 rad: about 25 degrees either way share an arrow; 20 u is 1,000 ft.
-    for (const ArrowGroup& g : group_arrows(seen, 0.45f, 20.0f)) {
+    // 0.45 rad: about 25 degrees either way share an arrow.
+    for (const ArrowGroup& g : group_arrows(seen, 0.45f)) {
         const EdgeArrow& a = arrows[g.nearest];
         const float c = std::cos(a.angle_rad);
         const float s = std::sin(a.angle_rad);
@@ -1915,24 +1913,6 @@ void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
                  {a.x - c * 3.0f * k - s * 5.0f * k, a.y - s * 3.0f * k + c * 5.0f * k},
                  {a.x - c * 3.0f * k + s * 5.0f * k, a.y - s * 3.0f * k - c * 5.0f * k},
                  g.locked ? SDL_FColor{1.0f, 1.0f, 1.0f, 1.0f} : red);
-        // The height mark, just inside the arrow.
-        const float inset = g.bomber ? 19.0f : 14.0f;
-        const float x = std::round(std::clamp(a.x - c * inset, 6.0f, cx * 2.0f - 6.0f));
-        const float y = std::round(std::clamp(a.y - s * inset, 6.0f, cy * 2.0f - 6.0f));
-        const SDL_FRect back{x - 6.0f, y - 6.0f, 12.0f, 12.0f};
-        SDL_SetRenderDrawColor(r, 0, 0, 0, 150);
-        SDL_RenderFillRect(r, &back);
-        if (g.mark == HeightMark::Higher) {
-            triangle({x, y - 4.0f}, {x + 4.0f, y + 3.0f}, {x - 4.0f, y + 3.0f}, mark_colour);
-        } else if (g.mark == HeightMark::Lower) {
-            triangle({x, y + 4.0f}, {x - 4.0f, y - 3.0f}, {x + 4.0f, y - 3.0f}, mark_colour);
-        } else {
-            SDL_SetRenderDrawColor(r, mark.r, mark.g, mark.b, 255);
-            const SDL_FRect upper{x - 4.0f, y - 3.0f, 8.0f, 2.0f};
-            const SDL_FRect lower{x - 4.0f, y + 1.0f, 8.0f, 2.0f};
-            SDL_RenderFillRect(r, &upper);
-            SDL_RenderFillRect(r, &lower);
-        }
     }
 }
 
@@ -2022,17 +2002,7 @@ void draw_pilot_labels(SDL_Renderer* r, const ViewXf& xf, const World& world,
     }
 }
 
-// A teammate's colour, and the lighter one for their arrow's height mark.
-SDL_Color teammate_colour(std::size_t seat) {
-    return sdl_colour(player_colour(static_cast<int>(seat)));
-}
-SDL_Color teammate_mark(std::size_t seat) {
-    const SDL_Color c = teammate_colour(seat);
-    const auto lift = [](Uint8 v) { return static_cast<Uint8>(v + (255 - v) * 3 / 5); };
-    return {lift(c.r), lift(c.g), lift(c.b), 255};
-}
-
-// Multiplayer: a small name tag over each teammate's plane, in their colour
+// Multiplayer: a small name tag over each teammate's plane, in the teammates' green
 // (design/multiplayer.md, Teammates). `names` by seat.
 void draw_name_tags(SDL_Renderer* r, const ViewXf& xf, const World& world,
                     const std::vector<Body>& drawn, std::size_t you,
@@ -2052,7 +2022,7 @@ void draw_name_tags(SDL_Renderer* r, const ViewXf& xf, const World& world,
         const SDL_FRect back{std::round(at.x - w * 0.5f) - 2.0f, std::round(at.y - lift) - 2.0f,
                              w + 4.0f, 11.0f};
         game::ui::fill(r, back, SDL_Color{0, 0, 0, 130});
-        game::ui::text(r, back.x + 2.0f, back.y + 2.0f, name, teammate_colour(s));
+        game::ui::text(r, back.x + 2.0f, back.y + 2.0f, name, sdl_colour(kTeammateArrow));
     }
 }
 
@@ -7961,18 +7931,18 @@ int main(int argc, char** argv) {
             }
             // No edge arrows while the run is opening (#233).
             if (!opening) {
-                const std::vector<int> side = arrow_sides(world, you);
-                draw_edge_arrows(renderer, xf, eye, drawn, side, kEnemyArrows,
-                                 sdl_colour(kEnemyArrow), SDL_Color{255, 204, 178, 255}, area.w,
-                                 area.h, locked);
-                draw_edge_arrows(renderer, xf, eye, drawn, side, kEscortArrows,
-                                 sdl_colour(kEscortArrow), SDL_Color{204, 255, 191, 255}, area.w,
-                                 area.h, -1);
-                for (std::size_t s = 0; s < world.seats.size(); ++s) {
-                    draw_edge_arrows(renderer, xf, eye, drawn, side,
-                                     kPlayerArrows + static_cast<int>(s), teammate_colour(s),
-                                     teammate_mark(s), area.w, area.h, -1);
+                // Teammates in about the same direction share an arrow, as enemies do: it only says
+                // they're yours (#461).
+                std::vector<int> side = arrow_sides(world, you);
+                for (int& s : side) {
+                    s = std::min(s, kPlayerArrows);
                 }
+                draw_edge_arrows(renderer, xf, eye, drawn, side, kEnemyArrows,
+                                 sdl_colour(kEnemyArrow), area.w, area.h, locked);
+                draw_edge_arrows(renderer, xf, eye, drawn, side, kEscortArrows,
+                                 sdl_colour(kEscortArrow), area.w, area.h, -1);
+                draw_edge_arrows(renderer, xf, eye, drawn, side, kPlayerArrows,
+                                 sdl_colour(kTeammateArrow), area.w, area.h, -1);
             }
 
             // The view over it, clear above the dashboard.

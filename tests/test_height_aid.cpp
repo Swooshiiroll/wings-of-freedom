@@ -160,16 +160,16 @@ TEST_CASE("The chevrons are white for a target, red when level (#415); a friend'
     CHECK(height_aid_colour(kEnemyArrows, true) == kTargetingLevel);
     CHECK(kTargetingLevel == rgb(255, 48, 48));
     CHECK_FALSE(kTargetingLevel == kTargetingGold); // the bracket keeps its amber
-    // It stands apart from what's drawn near it (as test_mp_screens checks the player colours).
+    // It stands apart from what's drawn near it.
     CHECK(colour_distance(kTargetingLevel, kTargetingWhite) > 80.0f);
     CHECK(colour_distance(kTargetingLevel, kEscortArrow) > 80.0f);
+    CHECK(colour_distance(kTargetingLevel, kTeammateArrow) > 80.0f);
     CHECK(height_aid_colour(kEscortArrows, false) == kEscortArrow);
     CHECK(height_aid_colour(kEscortArrows, true) == kEscortArrow);
     for (int seat = 0; seat < 8; ++seat) {
         CAPTURE(seat);
-        CHECK(height_aid_colour(kPlayerArrows + seat, false) == player_colour(seat));
-        CHECK(height_aid_colour(kPlayerArrows + seat, true) == player_colour(seat));
-        CHECK(colour_distance(player_colour(seat), kTargetingLevel) > 80.0f);
+        CHECK(height_aid_colour(kPlayerArrows + seat, false) == kTeammateArrow); // every seat's
+        CHECK(height_aid_colour(kPlayerArrows + seat, true) == kTeammateArrow);
     }
 }
 
