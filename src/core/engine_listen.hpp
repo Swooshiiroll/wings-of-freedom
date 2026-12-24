@@ -59,8 +59,9 @@ struct Rules; // core/world.hpp
 //   trims, which the voice limit doesn't count:
 //   - every engine as loud as every other at full throttle, and a recipe's quieter as it's
 //     throttled back, as the model's are;
-//   - another plane right beside you no louder than your own at full throttle (other_engines),
-//     whatever its dive; one falling past you with a good engine, up to 3 dB more;
+//   - another plane right beside you no louder than your own at full throttle in ARCADE
+//     (other_engines), whatever its dive; one falling past you with a good engine, up to 3 dB more;
+//     in SIMULATION the same, and then through your cockpit (#463);
 //   - all the others together never more than engine_crowd_db over one so close: the nearest gives
 //     up the least, and one falling or dying nothing;
 //   - the plane the camera rides with at your own engine's level in the Sound Mode, so changing the

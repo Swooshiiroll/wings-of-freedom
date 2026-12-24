@@ -25,8 +25,9 @@ struct World; // core/world.hpp
 //   born), as the other planes' are (RoundCounts): exact in number but for one whose two snapshots
 //   were both lost, or that hit something within about two ticks; and at most a snapshot late (2
 //   ticks, 33 ms), which the gun voice's own clock evens out.
-// - How loud: flak_guns of your guns' loudness, then by distance and height, pan and Doppler,
-//   dulled by the air and your cockpit (outside_shots_heard). Never late, in either mode.
+// - How loud: flak_guns of your guns' loudness in ARCADE, in either Sound Mode (#463), then by
+//   distance and height, pan and Doppler, dulled by the air and your cockpit (outside_shots_heard).
+//   Never late, in either mode.
 // - Which: the nearest flak_voices guns firing, one heard keeping its place against one as near
 //   (kKeepHeard). A voice starts on a gun's first rounds and stops kGunStopTicks after its last, or
 //   once it's out of range, out-ranked or another gun (the machine guns' places take cannon). One

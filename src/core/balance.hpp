@@ -116,9 +116,8 @@ inline constexpr float kGunsUpTicks = 120.0f;
 [[nodiscard]] float gain_of_db(float db) noexcept;
 
 // What another plane's engine is a share of (SoundParams::other_engines): your own engine's
-// loudness in the Sound Mode, from your cockpit; from the camera ARCADE's in either, as its guns
-// are, so nothing outside is louder there than it was through your canopy.
-[[nodiscard]] float outside_engine_gain(HearMode mode, bool from_cockpit,
-                                        const SoundParams& p) noexcept;
+// loudness in ARCADE, in either Sound Mode and wherever you hear from, as its guns are (#463,
+// design/sound.md, The standard for every sound).
+[[nodiscard]] float outside_engine_gain(const SoundParams& p) noexcept;
 
 } // namespace wof

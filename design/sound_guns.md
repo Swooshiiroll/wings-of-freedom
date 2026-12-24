@@ -739,23 +739,59 @@ Hits use the game's calibre (the projectile), not the gun type.
 
 ### Levels (decided 2 and 6)
 
-**Each level is a share of your guns' loudness** in the Sound Mode (`own_guns` in ARCADE,
-`sim_own_guns` in SIMULATION from your cockpit), as others' guns' is (step C): this spec set them
-against your guns at 1.0, and decided 39 and 40 have turned those down since. The owner picked the
-first two by ear, from mixes, as decided 44 was (decided 48 and 49); the third is still a start.
+**Each level is a share of your guns' loudness:** hits on you in the Sound Mode's (`own_guns` in
+ARCADE, `sim_own_guns` in SIMULATION from your cockpit), those on other planes ARCADE's in both, as
+others' guns' is (#463; design/sound.md, The standard for every sound). This spec set them against
+your guns at 1.0, and decided 39 and 40 have turned those down since. The owner picked the first by
+ear, from mixes, as decided 44 was (decided 48). #463 replaces decided 49's set level for yours on
+others, and lowers decided 50's in step: which of its three strengths is the owner's to pick.
 
 | Hit | Level | Heard |
 |---|---|---|
 | **On your plane** | `sound.hits_on_you` 1.4 (decided 48): the loudest | In your cockpit. Panned to the side of the part hit: left wing left, right wing right, the rest centred. Never muffled but by your own wounds (#410): it's your own plane. In SIMULATION it adds the airframe's thud. |
-| **Yours on others** | `sound.your_hits` 1.0 (decided 49; −3 dB under hits on you): clear, a bit under | At that set level, whatever the distance. Panned by the target's place on screen. No Doppler, never muffled but by your own wounds (#410), in both modes: a cue. |
-| **Others on others** | `sound.other_hits` 0.7 (decided 50), then by distance | The outside rule: falloff, pan, Doppler, the air's dulling (decided 17, as their guns' is), and the canopy muffle in SIMULATION from your cockpit. |
+| **Yours on others** | `sound.your_hits` 0.25 (#463; 1.0 at any distance until then, decided 49), then by distance | An outside sound: falloff, pan, Doppler, the air's dulling (decided 17), and the canopy muffle in SIMULATION from your cockpit, your wounds' with it. |
+| **Others on others** | `sound.other_hits` 0.18 (#463; 0.7 until then, decided 50), then by distance | The same rule, 3 dB under yours. |
+
+- **On another plane a hit is fairly quiet even up close** (#463), under the engines' noise: at the
+  default (b), the loudest 125 ms of a burst, two rounds in five hitting, against your own engine at
+  full throttle / the engine of the Bf 109E it lands on, dB (`--sound-sheet` prints them; the mixes
+  are `hits-quiet-*`):
+
+  | | | 100 u | 300 u | 800 u |
+  |---|---|---|---|---|
+  | ARCADE, eight Brownings | before | +4.5 / +6.3 | +4.5 / +9.2 | +4.5 / +13.9 |
+  | | a (0.5, 0.35) | −3.5 / −1.6 | −6.4 / −1.6 | −11.1 / −1.7 |
+  | | **b (0.25, 0.18)** | −9.5 / −7.7 | −12.4 / −7.7 | −17.1 / −7.7 |
+  | | c (0.125, 0.09) | −15.5 / −13.7 | −18.4 / −13.7 | −23.2 / −13.7 |
+  | ARCADE, four Hispanos | before | +5.7 / +7.5 | +6.2 / +10.9 | +5.7 / +15.1 |
+  | | a | −2.3 / −0.5 | −4.7 / 0 | −9.9 / −0.5 |
+  | | **b** | −8.3 / −6.5 | −10.7 / −6.0 | −15.9 / −6.5 |
+  | | c | −14.3 / −12.5 | −16.8 / −12.1 | −21.9 / −12.5 |
+  | SIMULATION, eight Brownings | before (that engine was louder too) | +0.5 | +0.5 | +0.5 |
+  | | a | −18.8 / −2.8 | −21.8 / −2.8 | −26.5 / −2.8 |
+  | | **b** | −24.9 / −8.8 | −27.8 / −8.8 | −32.5 / −8.8 |
+  | | c | −30.9 / −14.8 | −33.8 / −14.8 | −38.5 / −14.8 |
+  | SIMULATION, four Hispanos | before | +1.9 | +2.3 | +1.9 |
+  | | a | −17.4 / −1.5 | −20.0 / −1.1 | −25.0 / −1.5 |
+  | | **b** | −23.4 / −7.5 | −26.0 / −7.2 | −31.0 / −7.5 |
+  | | c | −29.4 / −13.6 | −32.0 / −13.2 | −37.0 / −13.6 |
+
+  A hit falls with the engine of the plane it lands on, so it's as far under that at any distance.
+- **What you make out is its crack,** over 2 kHz, where an engine has next to nothing: at 4 kHz a burst
+  100 u off still stands some 14 dB over your engine at b in ARCADE, and 8 at c (a third of an octave,
+  an estimate). A canopy takes just that away, so in SIMULATION at full throttle hits on others are all
+  but gone at any of the three.
+- **Yours keep their pan** (by the target's place on screen, as every outside sound's) **and gain
+  Doppler:** the engine they land on has it, and so do others' hits on the same plane.
+- **Two keys still,** though they now differ only by their level: yours come through your own guns'
+  fire, and are the ones you want to know about. To hear them alike, set the two keys alike.
 
 - **"Yours" is any round whose owner is your plane:** your fixed guns and your own gunner. A
   teammate's hits are others'.
 - **When you're watching from the camera** (down, spectating, going down; `ear_of`), everything
   is by distance from the camera, hits on the plane it follows at full level.
 - **The hit that brings a plane down is heard as the ones before it:** yours from your cockpit, though
-  the view has left it by then; yours on others at their set level.
+  the view has left it by then; yours on others by distance, as ever.
 
 ### Many hits: hit streams
 
@@ -769,10 +805,10 @@ first two by ear, from mixes, as decided 44 was (decided 48 and 49); the third i
   body, `kGunBody`, louder); hits on others, the air's.
 - **One stream per struck plane:**
   - **Yours:** kept, never dropped.
-  - **Each plane you're hitting:** at the set level.
+  - **Each plane you're hitting:** by distance, in one of four places of their own.
   - **Others':** at most `sound.hit_voices` (start 6), the nearest first.
   - **A plane struck by you and by others** at once has two, as they're heard differently: yours at
-    the set level, theirs by distance.
+    their own level, theirs at theirs.
 - **A stream ends 0.5 s after its last hit's tail.** Several hits in one tick are spread evenly
   across the tick, so they don't land as one.
 - **The hits are collected tick by tick** (a frame can run several), each once, as the effects take
@@ -936,8 +972,8 @@ None of these is read by any simulation decision, so no result, hash or AI choic
 |---|---|---|
 | **Your guns** (decided 9, 39, 40) | `sound.own_guns` 0.4: over your engine when you fire, by about 6 dB for eight Brownings, without burying it. The close mix: punchy, full report. Unmuffled. | Through your cockpit, as your engine is: the same muffle (`own_engine_muffle`: 2,000 Hz closed canopy, 4,500 Hz open cockpit). The cockpit mix: thump up, report down ("a deep thump and rattle", `design/sound.md`). `sound.sim_own_guns` 0.63: about level with your engine (Q15). |
 | **Your gunner** (Q6) | `sound.own_gunner` 0.7 of your guns' loudness, from behind, the gunner mix | the same, with your engine's muffle |
-| **Hits on you** | 1.0, unmuffled | the same, plus the airframe's thud |
-| **Your hits on others** | 0.7, unmuffled, no falloff | the same |
+| **Hits on you** (decided 48) | `sound.hits_on_you` 1.4 of your guns' loudness, unmuffled | the same, of your guns' there, plus the airframe's thud |
+| **Your hits on others** (#463) | the outside rule, at `sound.your_hits` | the same, with `outside_muffle` |
 | **Others' guns** (step C, decided 44) | `sound.other_guns` 1.0 of your guns' loudness, then the outside rule: falloff, pan, Doppler | the same, and `outside_muffle` (canopy 1,200 Hz −6 dB; open cockpit 3,000 Hz −3 dB) |
 | **Others on others** | the outside rule | the same, with `outside_muffle` |
 | **Near misses** | 0.6 at the hit radius, r^(−3/4) | the same, with `outside_muffle` |
@@ -953,10 +989,11 @@ None of these is read by any simulation decision, so no result, hash or AI choic
 - **Every fit is balanced** (#455, design/sound.md, Balance): within 3 dB of the others, the eight
   Brownings as they were; and all the others' guns together have a ceiling, 3 dB over one plane's.
 - **Others' guns are a share of yours** (step C): `sound.other_guns`, 1.0 (decided 44), times your guns'
-  gain in the Sound Mode (`own_guns` in ARCADE, `sim_own_guns` in SIMULATION from your cockpit;
-  from the camera `own_guns` in both, as it's open air). So the same guns right beside you are as
-  loud as your own before the distance and the canopy, as this spec first set them, and they follow
-  if your guns' level moves. The share is the owner's pick by ear, the same in both modes.
+  gain in ARCADE (`own_guns`), in both Sound Modes. So in ARCADE the same guns right beside you are
+  as loud as your own before the distance, as this spec first set them, and they follow if your
+  guns' level moves. The share is the owner's pick by ear, the same in both modes. In SIMULATION
+  from your cockpit they took `sim_own_guns` until #463, 4 dB louder; the standard for every sound
+  (design/sound.md) has the outside at one level in both, and then your canopy.
 
 ### Distance, Doppler and pan
 
@@ -1293,6 +1330,8 @@ what to listen for.
     | SIMULATION, closed canopy | −18.7 dBFS | −10 / −9 dB | −14 / −13 dB | −19 / −18 dB | −23 / −23 dB |
     | SIMULATION, open cockpit | −18.3 dBFS | −6 / −5 dB | −10 / −9 dB | −15 / −14 dB | −19.5 / −18 dB |
 
+    Since #463 the two SIMULATION rows are 4 dB lower: at ARCADE's level, then through the cockpit
+    (design/sound.md, The standard for every sound).
   - **On the board,** F flies a GUNS row past you, and G on a bomber fires its gunners as another
     plane right beside you. `--board-fly S`, with `--shot`, shows a sound S seconds into its fly-by.
   - **Decided 42 changes four fits' SIMULATION renders:** `fw190f8-0` and `fw190d9-0` to `-2`, 0.7 to
@@ -1366,6 +1405,7 @@ what to listen for.
     | Others', 400 u off | −13 / −7 dB | −19 / −18 dB |
     | Others', 1,200 u off | −19 / −13 dB | −25 / −24 dB |
 
+    Since #463 hits on others are far quieter, yours by distance too: Levels, above.
   - **Near full scale in SIMULATION:** the sheet's and the mixes' mono renders are 3 dB louder than what
     each ear gets in the game, where most sounds sit in the middle. In the game's own mix, all volumes
     at 100, your engine, your guns and five cannon hits a second never pass full scale; with two or

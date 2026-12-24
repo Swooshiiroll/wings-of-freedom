@@ -167,8 +167,8 @@ TEST_CASE(
     CHECK(h.ears.hz == doctest::Approx(500.0f));
 }
 
-TEST_CASE("In SIMULATION hits on you, and yours on others, are duller for each wound too, and the "
-          "shock opens to just there, so nothing jumps as it ends") {
+TEST_CASE("In SIMULATION hits on you are duller for each wound too, and the shock opens to just "
+          "there, so nothing jumps as it ends; yours on others go with the rest of the outside") {
     // (a closed canopy, and an open cockpit)
     for (const PlaneId plane : {PlaneId::Spitfire1, PlaneId::Gladiator1}) {
         CAPTURE(static_cast<int>(plane));
@@ -178,14 +178,22 @@ TEST_CASE("In SIMULATION hits on you, and yours on others, are duller for each w
         (void)a.frame();
         // Unhurt they're open, as ever.
         CHECK(hits_on_you_heard(a.mode, a.listen.heard_with(a.p, a.mode)).muffle_hz == kOpenHz);
-        CHECK(your_hits_heard(a.mode, a.listen.heard_with(a.p, a.mode)).muffle_hz == kOpenHz);
+        const auto on_others = [&] {
+            const SoundParams with = a.listen.heard_with(a.p, a.mode);
+            return outside_hits_heard(HitsBy::You, 0.0f, cockpit_muffle(cockpit_of(plane), with),
+                                      with)
+                .muffle_hz;
+        };
+        const float whole = on_others();
+        CHECK(whole == cockpit_muffle(cockpit_of(plane), a.p).hz);
         float before = kOpenHz;
         for (int wounds = 1; wounds <= 2; ++wounds) {
             CAPTURE(wounds);
             (void)a.wound();
             const SoundParams dull = a.listen.heard_with(a.p, a.mode);
             const float hz = hits_on_you_heard(a.mode, dull).muffle_hz;
-            CHECK(your_hits_heard(a.mode, dull).muffle_hz == hz);
+            CHECK(on_others() ==
+                  doctest::Approx(whole * std::exp2(-0.5f * static_cast<float>(wounds))));
             CHECK(hz ==
                   doctest::Approx(2.0f * own_engine_muffle(a.mode, cockpit_of(plane), dull).hz));
             CHECK(hz < before);

@@ -594,11 +594,11 @@ ear.
   - **In ARCADE** a low-pass on everything: 7,000 Hz after the first wound and 2,500 Hz after the
     second (`wound_dull_hz`, `wound_dull_2_hz`).
   - **In SIMULATION** the four cutoffs of your cockpit (other sounds' and your own engine's, closed
-    and open) go down half an octave for each wound (`wound_cockpit`, in octaves). Hits on you, and
-    yours on others, aren't heard through the cockpit, so wounded they get a cutoff of their own, an
-    octave over your engine's: 2,830 Hz after the first wound and 2,000 Hz after the second under a
-    canopy, 6,360 and 4,500 Hz in an open cockpit. The shock opens to just there, so nothing jumps
-    as it ends.
+    and open) go down half an octave for each wound (`wound_cockpit`, in octaves). Your hits on
+    other planes go with the other sounds (#463). Hits on you aren't heard through the cockpit, so
+    wounded they get a cutoff of their own, an octave over your engine's: 2,830 Hz after the first
+    wound and 2,000 Hz after the second under a canopy, 6,360 and 4,500 Hz in an open cockpit. The
+    shock opens to just there, so nothing jumps as it ends.
 - **One place for it:** the mixer (`Mixer::set_hearing`), on the sum of everything that pauses with
   the game, not each planner and not each voice. So a sound that starts in the shock is muffled from
   its first sample, no planner has to know, and it costs one filter however much is playing. Music,

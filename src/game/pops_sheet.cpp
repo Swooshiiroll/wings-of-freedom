@@ -122,7 +122,7 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
     };
     // Yours in ARCADE, `take` another draw of the pops.
     const auto fly = [&](PlaneId plane, bool dive, std::uint32_t take, bool fades) {
-        Fight f(t.kit.rules);
+        SheetFight f(t.kit.rules);
         f.add(plane, 0.0f, 0.0f, dive ? 1.0f : 0.0f, 0, 0, dive ? 1.0f : 0.6f);
         HeardScene s(t, p, HearMode::Arcade, HeardScene::How{false, false, take});
         const float top = f.top(f.at(0));

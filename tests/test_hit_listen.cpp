@@ -111,29 +111,35 @@ struct Fight {
 
 } // namespace
 
-TEST_CASE("How loud hits are: shares of your guns' in the Sound Mode; yours and on you never "
-          "muffled; others' by distance, the air and your cockpit") {
+TEST_CASE("How loud hits are: on you a share of your guns' in the Sound Mode, never muffled; on "
+          "other planes, whoever fired, a share of ARCADE's in both, by distance, the air and your "
+          "cockpit") {
     const SoundParams p;
     CHECK(hits_on_you_heard(HearMode::Arcade, p).gain == doctest::Approx(0.56f));
     CHECK(hits_on_you_heard(HearMode::Simulation, p).gain == doctest::Approx(0.882f));
-    CHECK(your_hits_heard(HearMode::Arcade, p).gain == doctest::Approx(0.4f));
-    CHECK(your_hits_heard(HearMode::Simulation, p).gain == doctest::Approx(0.63f));
     for (const HearMode m : {HearMode::Arcade, HearMode::Simulation}) {
         CHECK(hits_on_you_heard(m, p).muffle_hz == kOpenHz);
-        CHECK(your_hits_heard(m, p).muffle_hz == kOpenHz);
         CHECK(hits_on_you_heard(m, p).pitch == 1.0f);
     }
     CHECK(hits_on_you_body(HearMode::Arcade) == HitBody::None);
     CHECK(hits_on_you_body(HearMode::Simulation) == HitBody::Airframe);
-    // Others': as those planes' guns are, at their own share.
-    SoundParams same = p;
-    same.other_guns = p.other_hits;
-    const Muffle canopy = cockpit_muffle(Cockpit::Closed, p);
-    for (const float u : {0.0f, 400.0f, 1500.0f, 5000.0f}) {
-        CHECK(outside_hits_heard(u, HearMode::Simulation, true, canopy, p) ==
-              outside_guns_heard(u, HearMode::Simulation, true, canopy, same));
-        CHECK(outside_hits_heard(u, HearMode::Arcade, true, {}, p) ==
-              outside_guns_heard(u, HearMode::Arcade, true, {}, same));
+    // On other planes: as those planes' guns are, at their own share; yours the louder.
+    CHECK(p.your_hits > p.other_hits);
+    for (const HitsBy by : {HitsBy::You, HitsBy::Others}) {
+        const float share = by == HitsBy::You ? p.your_hits : p.other_hits;
+        SoundParams same = p;
+        same.other_guns = share;
+        CHECK(outside_hits_heard(by, 0.0f, {}, p).gain == doctest::Approx(share * 0.4f));
+        for (const Muffle& through :
+             {Muffle{}, cockpit_muffle(Cockpit::Closed, p), cockpit_muffle(Cockpit::Open, p)}) {
+            float last = 1.0f;
+            for (const float u : {0.0f, 400.0f, 1500.0f, 5000.0f}) {
+                const VoiceParams v = outside_hits_heard(by, u, through, p);
+                CHECK(v == outside_guns_heard(u, through, same));
+                CHECK(v.gain < last);
+                last = v.gain;
+            }
+        }
     }
     // The keys, each kept within the mixer's.
     SoundParams loud = p;
@@ -235,7 +241,7 @@ TEST_CASE("Hits on you: one kept stream from your cockpit, each from its part's 
     CHECK(f.count(K::Start) == 0);
 }
 
-TEST_CASE("Yours on others: at one level however far off, panned with the plane, its own stream "
+TEST_CASE("Yours on others: by distance, Doppler and pan as any outside sound, in its own stream "
           "beside others' on the same plane") {
     Fight f;
     f.add(PlaneId::Hurricane1, 0.0f);
@@ -251,15 +257,18 @@ TEST_CASE("Yours on others: at one level however far off, panned with the plane,
     CHECK_FALSE(yours.keep);
     CHECK_FALSE(yours.wide);
     CHECK(yours.under == HitBody::Air);
-    CHECK(yours.params.gain == doctest::Approx(0.4f));
+    const float mine = f.p.your_hits * f.p.own_guns;
+    const float others = f.p.other_hits * f.p.own_guns;
+    CHECK(yours.params.gain == doctest::Approx(mine * distance_gain(300.0f, f.p)));
     const auto theirs = std::find_if(f.out.begin(), f.out.end(), [](const HitStreamAction& a) {
         return a.kind == K::Start && a.stream > kMaxYourTargets;
     });
     REQUIRE(theirs != f.out.end());
-    CHECK(theirs->params.gain < 0.28f);
     CHECK(theirs->params.gain ==
-          doctest::Approx(0.28f * distance_gain(300.0f, f.p)).epsilon(0.001));
-    // Far off, and off to a side: as loud, panned there, no Doppler; the others' much quieter.
+          doctest::Approx(others * distance_gain(300.0f, f.p)).epsilon(0.001));
+    CHECK(theirs->params.pitch == yours.params.pitch);
+    // Far off, to a side and flying away from you: quieter, panned there, lower, and dulled by the
+    // air, as the others' on it.
     f.w.bodies[static_cast<std::size_t>(foe)].y = 3000.0f;
     f.w.bodies[static_cast<std::size_t>(foe)].x = 200.0f;
     f.w.bodies[static_cast<std::size_t>(foe)].speed_u_s = 400.0f;
@@ -270,10 +279,33 @@ TEST_CASE("Yours on others: at one level however far off, panned with the plane,
         set = a.kind == K::Set && a.stream == yours.stream ? &a : set;
     }
     REQUIRE(set != nullptr);
-    CHECK(set->params.gain == doctest::Approx(0.4f));
+    CHECK(set->params.gain ==
+          doctest::Approx(mine * distance_gain(std::hypot(200.0f, 3000.0f), f.p)));
     CHECK(set->params.pan > 0.1f);
-    CHECK(set->params.pitch == 1.0f);
-    CHECK(set->params.muffle_hz == kOpenHz);
+    CHECK(set->params.pitch < 0.95f);
+    CHECK(set->params.muffle_hz < kOpenHz);
+    // In SIMULATION, through your canopy, set as it changes; and out of range, let go.
+    f.mode = HearMode::Simulation;
+    f.w.bodies[static_cast<std::size_t>(foe)].x = 0.0f;
+    f.w.bodies[static_cast<std::size_t>(foe)].y = 400.0f;
+    f.hit(foe, 0);
+    f.frame();
+    CHECK(f.count(K::Start) == 0);
+    const auto through = std::find_if(f.out.begin(), f.out.end(), [&](const HitStreamAction& a) {
+        return a.kind == K::Set && a.stream == yours.stream;
+    });
+    REQUIRE(through != f.out.end());
+    CHECK(through->params.gain == doctest::Approx(mine * 0.5f * f.p.canopy_gain));
+    CHECK(through->params.muffle_hz == doctest::Approx(f.p.canopy_hz));
+    f.w.bodies[static_cast<std::size_t>(foe)].y = 9000.0f;
+    f.hit(foe, 0);
+    f.frame();
+    CHECK(f.count(K::Stop, foe) == 2);
+    CHECK(f.count(K::Hits) == 0);
+    f.w.bodies[static_cast<std::size_t>(foe)].y = 400.0f;
+    f.hit(foe, 0);
+    f.frame();
+    CHECK(f.count(K::Start, foe) == 1);
     // At most kMaxYourTargets planes at once; the rest of your hits go unheard, never past the end.
     std::vector<int> more;
     for (int k = 0; k < 6; ++k) {
@@ -341,9 +373,11 @@ TEST_CASE("From the camera every hit is by distance, the followed plane's at ful
         CHECK_FALSE(a.keep);
         CHECK_FALSE(a.wide);
     }
-    CHECK(f.first(K::Start, mate)->params.gain == doctest::Approx(0.28f));
+    const float full = f.p.other_hits * f.p.own_guns;
+    CHECK(f.first(K::Start, mate)->params.gain == doctest::Approx(full));
     CHECK(f.first(K::Start, mate)->params.pitch == doctest::Approx(1.0f));
-    CHECK(f.first(K::Start, foe)->params.gain < 0.2f);
+    CHECK(f.first(K::Start, foe)->params.gain ==
+          doctest::Approx(full * distance_gain(400.0f, f.p)));
 }
 
 TEST_CASE("The hit that brings a plane down is heard as the ones before it") {
@@ -397,7 +431,8 @@ TEST_CASE("The hit that brings a plane down is heard as the ones before it") {
         f.hit(foe, 0);
         f.frame();
         CHECK(f.first(K::Start)->stream == 1);
-        CHECK(f.first(K::Start)->params.gain == doctest::Approx(0.4f));
+        CHECK(f.first(K::Start)->params.gain ==
+              doctest::Approx(f.p.your_hits * f.p.own_guns * distance_gain(200.0f, f.p)));
     }
 }
 
@@ -579,4 +614,99 @@ TEST_CASE("A stream dropped: hits on you start it again at once; another's waits
     f.listen.dropped(-1);
     f.listen.dropped(kHitStreams);
     f.listen.forget(kHitStreams);
+}
+
+TEST_CASE(
+    "In a joined game your hits, the host's events at the tick shown, are heard as in a game on "
+    "this PC") {
+    Fight here;
+    Fight joined;
+    for (Fight* f : {&here, &joined}) {
+        f->add(PlaneId::Hurricane1, 0.0f);
+        const int foe = f->add(PlaneId::Bf109E3, 250.0f);
+        f->newest = f == &joined ? 107 : 0;
+        f->frame();
+        f->hit(foe, 0);
+        f->newest = f == &joined ? 108 : 0;
+        f->frame();
+        REQUIRE(f->count(K::Start) == 1);
+        CHECK(f->first(K::Start)->stream == 1);
+        CHECK(f->shots().size() == 1);
+    }
+    CHECK(joined.first(K::Start)->params == here.first(K::Start)->params);
+}
+
+TEST_CASE("With every voice busy a hit on another plane gives way and no engine does; and one that "
+          "comes back and is dropped again doesn't flicker") {
+    // The mixer full of far engines, each louder than a hit beside you.
+    Mixer mixer(8, 2);
+    const HitTables none;
+    std::vector<std::int16_t> noise(48'000, 100);
+    std::vector<VoiceId> engines;
+    const auto engine = [&] {
+        VoiceParams v;
+        v.gain = 0.3f;
+        engines.push_back(mixer.play(noise.data(), static_cast<int>(noise.size()), v, {}));
+    };
+    Fight f;
+    f.add(PlaneId::Hurricane1, 0.0f);
+    const int foe = f.add(PlaneId::Bf109E3, 50.0f);
+    std::array<VoiceId, kHitStreams> voice{};
+    int starts = 0;
+    int refused = 0;
+    int cut = 0; // by an engine
+    std::vector<std::int16_t> out(1600);
+    const auto tick = [&] {
+        f.room = 8 - mixer.active();
+        f.hit(foe, 0);
+        for (const HitStreamAction& a : f.frame()) {
+            VoiceId& v = voice[static_cast<std::size_t>(a.stream)];
+            if (a.kind == K::Start) {
+                ++starts;
+                v = mixer.play_hits(&none, a.gun, a.under, a.wide, a.params, {});
+                (void)mixer.take_dropped();
+                if (!v.valid()) {
+                    ++refused;
+                    f.listen.dropped(a.stream);
+                }
+            }
+        }
+        mixer.mix(out.data(), 800);
+    };
+    while (mixer.active() < 8) {
+        engine();
+    }
+    // Ten seconds of hits with no room: it asks once, and every engine plays on.
+    for (int t = 0; t < 600; ++t) {
+        for (VoiceId& e : engines) { // (kept going)
+            if (!mixer.playing(e)) {
+                VoiceParams v;
+                v.gain = 0.3f;
+                e = mixer.play(noise.data(), static_cast<int>(noise.size()), v, {});
+            }
+        }
+        tick();
+    }
+    CHECK(starts == 1);
+    CHECK(refused == 1);
+    CHECK(mixer.hits_playing() == 0);
+    // Room comes and goes ten times a second: it's never back more than once a second.
+    starts = 0;
+    for (int t = 0; t < 600; ++t) {
+        if (t % 6 == 0) {
+            mixer.stop(engines.back());
+        } else if (t % 6 == 3) {
+            VoiceParams v;
+            v.gain = 0.3f;
+            engines.back() = mixer.play(noise.data(), static_cast<int>(noise.size()), v, {});
+            if (const VoiceId gone = mixer.take_dropped(); gone.valid() && gone == voice[1]) {
+                ++cut;
+                f.listen.dropped(1);
+            }
+        }
+        tick();
+    }
+    CHECK(starts <= 11);
+    CHECK(starts >= 1);
+    CHECK(cut <= starts);
 }

@@ -479,7 +479,9 @@ Samples render_yours(const Kit& kit, const SoundParams& p, const Shooting& s, He
     if ((stems & kGuns) != 0) {
         guns = scene.guns(fit, mode, nullptr, 0);
     }
-    const VoiceId id = scene.stream(HitBody::Air, your_hits_heard(mode, p));
+    const Muffle outside = outside_muffle(mode, true, cockpit_of(s.from), p);
+    const VoiceId id =
+        scene.stream(HitBody::Air, outside_hits_heard(HitsBy::You, s.range_u, outside, p));
     Flight flight(flight_ticks(kit, s));
     Landing landing;
     for (int t = 0; t < ticks; ++t) {
@@ -513,8 +515,8 @@ Samples render_others(const Kit& kit, const SoundParams& p, HearMode mode, unsig
         };
         std::vector<Pair> pairs;
         for (const Shooting& s : kOthers) {
-            const VoiceParams guns = outside_guns_heard(away, mode, true, outside, p);
-            const VoiceParams hits = outside_hits_heard(away, mode, true, outside, p);
+            const VoiceParams guns = outside_guns_heard(away, outside, p);
+            const VoiceParams hits = outside_hits_heard(HitsBy::Others, away, outside, p);
             const GunFit fit = gun_fit_of(plane_type(s.from));
             const VoiceId gun =
                 (stems & kGuns) != 0 ? scene.guns(fit, mode, &guns, who++) : VoiceId{};
@@ -565,7 +567,7 @@ double cost_percent(const Kit& kit, const SoundParams& p, bool engine, bool guns
         for (int g = 0; guns && g < 9; ++g) {
             const auto n = static_cast<float>(g);
             VoiceParams v = g == 0 ? own_guns_heard(kSim, Cockpit::Closed, p)
-                                   : outside_guns_heard(100.0f + 60.0f * n, kSim, true, canopy, p);
+                                   : outside_guns_heard(100.0f + 60.0f * n, canopy, p);
             v.pitch = g == 0 ? 1.0f : 0.8f + 0.05f * n;
             std::array<GunSlotPlay, kMaxGunSlots> slots =
                 g == 0 ? own_slots(busy, kSim, p) : outside_slots(busy);
@@ -581,8 +583,9 @@ double cost_percent(const Kit& kit, const SoundParams& p, bool engine, bool guns
         std::vector<VoiceId> struck;
         for (int h = 0; h < streams; ++h) {
             const auto n = static_cast<float>(h);
-            VoiceParams v = h == 0 ? hits_on_you_heard(kSim, p)
-                                   : outside_hits_heard(100.0f + 60.0f * n, kSim, true, canopy, p);
+            VoiceParams v = h == 0
+                                ? hits_on_you_heard(kSim, p)
+                                : outside_hits_heard(HitsBy::Others, 100.0f + 60.0f * n, canopy, p);
             v.pitch = h == 0 ? 1.0f : 0.8f + 0.05f * n;
             struck.push_back(mixer.play_hits(&kit.hits, gun_params_of(p),
                                              h == 0 ? hits_on_you_body(kSim) : HitBody::Air, h == 0,
@@ -793,8 +796,8 @@ int save_hit_models(const std::string& base, const std::string& folder, std::str
                 on_you, kOnYouFirst + g * o.group, kOnYouHeld);
         }
         for (const Shooting& s : {kBrownings, kHispanos}) {
-            say(s.from == PlaneId::Hurricane1 ? "yours, eight Brownings' (61 a second)"
-                                              : "yours, four Hispanos' (17 a second)",
+            say(s.from == PlaneId::Hurricane1 ? "yours, eight Brownings' (61 a second), 300 u off"
+                                              : "yours, four Hispanos' (17 a second), 300 u off",
                 render_yours(kit, p, s, mode, kHits, kYoursTicks), 30 + flight_ticks(kit, s), 60);
         }
         const Samples others = render_others(kit, p, mode, kHits);

@@ -14,7 +14,6 @@
 
 #include "core/balance.hpp"
 #include "core/damage.hpp"
-#include "core/iso.hpp"
 #include "core/loudness.hpp"
 #include "core/sound_sheet.hpp"
 #include "core/upgrades.hpp"
@@ -91,7 +90,7 @@ struct Bench {
                              bool before = false, int takes = 2) const {
         double sum = 0.0;
         for (int k = 0; k < takes; ++k) {
-            Fight f(t.kit.rules);
+            SheetFight f(t.kit.rules);
             f.add(plane, 0.0f, 0.0f, throttle, step);
             if (throttle < 1.0f) {
                 f.at(0).speed_u_s = f.level(f.at(0), throttle);
@@ -104,7 +103,7 @@ struct Bench {
     }
     // Others all round you at `away`, your own engine stopped, steady.
     [[nodiscard]] double others(int n, float away, HearMode mode, bool before = false) const {
-        Fight f(t.kit.rules);
+        SheetFight f(t.kit.rules);
         f.at(f.add(PlaneId::Hurricane1, 0.0f, 0.0f)).engine_on = false;
         for (int k = 0; k < n; ++k) {
             const float a = 6.2832f * static_cast<float>(k) / static_cast<float>(n);
@@ -118,7 +117,7 @@ struct Bench {
     // The same many firing, engines off: Hurricane Is all on one tick, or, as a fight has it, a mix
     // of planes each on its own (`apart`).
     [[nodiscard]] double firing(int n, float away, bool apart, bool before = false) const {
-        Fight f(t.kit.rules);
+        SheetFight f(t.kit.rules);
         f.at(f.add(PlaneId::Hurricane1, 0.0f, 0.0f)).engine_on = false;
         for (int k = 0; k < n; ++k) {
             const float a = 6.2832f * static_cast<float>(k) / static_cast<float>(n);
@@ -225,7 +224,7 @@ struct Bench {
     // Another right beside you, your own engine stopped: level, at its dive limit, or falling.
     enum class Beside : std::uint8_t { Level, Diving, Howling };
     [[nodiscard]] double beside(PlaneId plane, Beside how, HearMode mode) const {
-        Fight f(t.kit.rules);
+        SheetFight f(t.kit.rules);
         f.at(f.add(PlaneId::Hurricane1, 0.0f, 0.0f)).engine_on = false;
         const std::size_t b = f.add(plane, 1.0f, 1.0f);
         if (how == Beside::Diving) {
@@ -446,7 +445,7 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
     int cutters = 0;
     for (const EngineEntry& e : engine_entries()) {
         for (const bool before : {false, true}) {
-            Fight f(t.kit.rules);
+            SheetFight f(t.kit.rules);
             f.add(e.plane, 0.0f, 0.0f, 1.0f, e.step);
             const float top = f.top(f.at(0));
             const float limit = f.limit(f.at(0));
@@ -465,7 +464,7 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
     // From your cockpit to the camera on a teammate, and what the others are from there.
     for (const HearMode mode : kModes) {
         const auto watching = [&](bool beside) {
-            Fight f(t.kit.rules);
+            SheetFight f(t.kit.rules);
             f.at(f.add(PlaneId::Hurricane1, 0.0f, 0.0f)).outcome = Outcome::Crashed;
             f.watch(f.add(PlaneId::Hurricane1, 500.0f, 0.0f));
             if (beside) {
@@ -559,7 +558,7 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
                 return static_cast<int>(x.sound.family) == k;
             });
             if (e != all.end()) {
-                Fight f(t.kit.rules);
+                SheetFight f(t.kit.rules);
                 f.add(e->plane, 0.0f, 0.0f, throttle, e->step);
                 HeardScene s = bench.scene(HearMode::Arcade, take.before);
                 f.hear(s, HearMode::Arcade, 2.0);
@@ -576,7 +575,7 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
     keep("throttle", "THE THROTTLE CLOSED AND OPENED: AN ALLISON, THEN A MERLIN",
          "ARCADE: 7 s each: full, closed over 1.2 s, opened again", [&](Recording& take) {
              for (const PlaneId plane : {PlaneId::P40E, PlaneId::Spitfire1}) {
-                 Fight f(t.kit.rules);
+                 SheetFight f(t.kit.rules);
                  f.add(plane, 0.0f, 0.0f, 1.0f, 0, 0, 0.5f);
                  HeardScene s = bench.scene(HearMode::Arcade, take.before);
                  f.hear(s, HearMode::Arcade, 7.0, [&](int tick) {
@@ -593,7 +592,7 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
         keep("passes" + suffix(mode), "ONE PLANE PAST YOU, THEN FOUR, THEN EIGHT" + in,
              at + "your Hurricane I, and others coming past it", [&](Recording& take) {
                  for (const std::size_t n : {std::size_t{1}, std::size_t{4}, std::size_t{8}}) {
-                     Fight f(t.kit.rules);
+                     SheetFight f(t.kit.rules);
                      f.add(PlaneId::Hurricane1, 0.0f, 0.0f);
                      for (std::size_t k = 0; k < n; ++k) {
                          const float aside = 15.0f + 14.0f * static_cast<float>(k);
@@ -615,7 +614,7 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
         keep("arriving" + suffix(mode), "A FIGHT ARRIVING" + in,
              at + "planes joining your Hurricane I one by one, a new one every 1.5 s, to eight",
              [&](Recording& take) {
-                 Fight f(t.kit.rules);
+                 SheetFight f(t.kit.rules);
                  f.add(PlaneId::Hurricane1, 0.0f, 0.0f);
                  for (const PlaneId plane : kCrowd) {
                      f.add(plane, 0.0f, 5000.0f);
@@ -655,7 +654,7 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
          "Brownings), A6M2, P-40E, the Ju 87D's two BK 37s, Spitfire V, P-47D, Beaufighter, F-22A",
          [&](Recording& take) {
              for (const Fitted& g : kFits) {
-                 Fight f(t.kit.rules);
+                 SheetFight f(t.kit.rules);
                  f.at(f.add(g.plane, 0.0f, 0.0f, 1.0f, 0, g.step)).engine_on = false;
                  HeardScene s = bench.scene(HearMode::Arcade, take.before);
                  f.hear(s, HearMode::Arcade, 1.9, [&](int tick) { f.fire(0, tick < 78); });
@@ -665,7 +664,7 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
     keep("other-guns", "ONE PLANE FIRING NEAR YOU, THEN FOUR",
          "ARCADE: over your own engine, 60 to 150 u off, bursts of 2 s", [&](Recording& take) {
              for (const std::size_t n : {std::size_t{1}, std::size_t{4}}) {
-                 Fight f(t.kit.rules);
+                 SheetFight f(t.kit.rules);
                  f.add(PlaneId::Hurricane1, 0.0f, 0.0f);
                  for (std::size_t k = 0; k < n; ++k) {
                      const float aside = 60.0f + 30.0f * static_cast<float>(k);
@@ -685,7 +684,7 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
     keep("bursts", "ONE PLANE FIRING ON, FIVE MORE IN SHORT BURSTS",
          "ARCADE: over your own engine, 40 to 140 u off, bursts of 0.8 s out of step",
          [&](Recording& take) {
-             Fight f(t.kit.rules);
+             SheetFight f(t.kit.rules);
              f.add(PlaneId::Hurricane1, 0.0f, 0.0f);
              for (std::size_t k = 1; k <= 6; ++k) {
                  const float aside = 20.0f + 20.0f * static_cast<float>(k);
@@ -711,7 +710,7 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
                  "Spitfire from 7.5 s and on a P-40E from 11 s, a Bf 109E and an Fw 190 "
                  "beside them, and back in your cockpit from 14.5 s",
              [&](Recording& take) {
-                 Fight f(t.kit.rules);
+                 SheetFight f(t.kit.rules);
                  f.add(PlaneId::Hurricane1, 0.0f, 0.0f);
                  f.add(PlaneId::Spitfire1, 300.0f, 0.0f);
                  f.add(PlaneId::P40E, -350.0f, 0.0f);
@@ -756,7 +755,7 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
          "ARCADE: your Hurricane I, five firing round you and two more far off; from 4 s the "
          "camera on a teammate those two are firing beside; and back in your cockpit from 8 s",
          [&](Recording& take) {
-             Fight f(t.kit.rules);
+             SheetFight f(t.kit.rules);
              f.add(PlaneId::Hurricane1, 0.0f, 0.0f);
              f.add(PlaneId::Spitfire1, 1'500.0f, 0.0f);
              f.add(PlaneId::Bf109E3, 1'560.0f, 20.0f);
@@ -792,7 +791,7 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
                  mode_word(mode) + ": yours, whole, from its top speed to its dive limit in 5 s, "
                                    "and held there 2 s",
                  [&](Recording& take) {
-                     Fight f(t.kit.rules);
+                     SheetFight f(t.kit.rules);
                      f.add(d.plane, 0.0f, 0.0f, 1.0f, d.step);
                      const float top = f.top(f.at(0));
                      const float limit = f.limit(f.at(0));

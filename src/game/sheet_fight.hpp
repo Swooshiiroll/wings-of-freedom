@@ -19,9 +19,9 @@
 namespace wof::game {
 
 // A little battle of its own: planes placed and flown by hand, never the game's. The first is you.
-class Fight {
+class SheetFight {
   public:
-    explicit Fight(const Rules& rules) : rules_(rules) {}
+    explicit SheetFight(const Rules& rules) : rules_(rules) {}
 
     // A plane with those steps fitted, at `speed` of its top speed; its number.
     std::size_t add(PlaneId type, float x, float y, float throttle = 1.0f, int engine = 0,
@@ -53,24 +53,44 @@ class Fight {
         const PlaneRules& p = plane_of(rules_, b);
         return level_speed_u_s(p.aero, p.flight, throttle);
     }
-    // Its fixed guns, on each tick that says so.
-    void fire(std::size_t body, bool firing) {
+    // Its fixed guns, on each tick that says so; how many rounds.
+    int fire(std::size_t body, bool firing) {
         if (!firing) {
             held_[body] = 0;
-            return;
+            return 0;
         }
         Body& b = world_.bodies[body];
         const int held = ++held_[body];
         const GunFit fit = gun_fit_of(plane_of(rules_, b));
+        int all = 0;
         for (int s = 0; s < fit.count; ++s) {
             const auto k = static_cast<std::size_t>(s);
             if (!fit.slot[k].gunner) {
                 const std::int32_t rpm = fit.slot[k].rpm * fit.slot[k].guns;
-                b.loadout.guns[k].fired +=
+                const auto now =
                     static_cast<int>(rounds_by_tick(rpm, held - 1) - rounds_by_tick(rpm, held - 2));
+                b.loadout.guns[k].fired += now;
+                all += now;
             }
         }
+        return all;
     }
+    // A round of `by`'s first gun striking `who` this tick (from a step of `hear`).
+    void hit(std::size_t who, std::size_t by, Part part) {
+        const Body& b = world_.bodies[who];
+        Event e{EventKind::RoundHitPlane,
+                static_cast<int>(who),
+                static_cast<int>(by),
+                b.x,
+                b.y,
+                b.z,
+                1.0f};
+        e.part = static_cast<std::int8_t>(part);
+        e.gun = 0;
+        world_.events.push_back(e);
+    }
+    // Something else the world tells of this tick.
+    void event(const Event& e) { world_.events.push_back(e); }
     // Shot down with a good engine, at its dive limit.
     void fall(std::size_t body) {
         Body& b = world_.bodies[body];
@@ -114,12 +134,12 @@ class Fight {
     std::size_t eye_ = 0;
 };
 
-inline float seconds_of(int tick) {
+[[nodiscard]] inline float seconds_of(int tick) {
     return static_cast<float>(tick) / static_cast<float>(kSecond);
 }
 
 // The last `seconds` of a scene, both sides.
-inline double loud(const HeardScene& s, double seconds) {
+[[nodiscard]] inline double loud(const HeardScene& s, double seconds) {
     const Samples& all = s.stereo();
     const std::size_t n = std::min(all.size(), 2 * samples_at(seconds));
     return loudness_stereo_lufs(std::span(all).subspan(all.size() - n));

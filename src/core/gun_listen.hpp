@@ -45,10 +45,11 @@ struct Rules; // core/world.hpp
 //   nothing it fired before is played; the same for a body that becomes another plane or fit, for
 //   a battle begun afresh, and after a jump of the clock (kGunJumpTicks). In a joined game the
 //   host's news of the others has no counts, so they're made from its rounds (RoundCounts).
-// - Heard from outside (other_guns_heard): the outside mix, a share of your guns' loudness
-//   (other_guns), by distance, pan and Doppler as an engine is, dulled by the air (air_muffle) and
-//   your cockpit (Ear::outside). Its barrels keep their own clocks at any distance (decided 46).
-//   From the camera, every plane that fires, yours and the one the view follows too, in open air.
+// - Heard from outside (other_guns_heard): the outside mix, a share of your guns' loudness in
+//   ARCADE (other_guns), by distance, pan and Doppler as an engine is, dulled by the air
+//   (air_muffle) and your cockpit (Ear::outside). Its barrels keep their own clocks at any distance
+//   (decided 46). From the camera, every plane that fires, yours and the one the view follows too,
+//   in open air.
 // - The nearest gun_voices firing planes are heard, as the engines are chosen (kKeepHeard,
 //   kStartGain). A voice starts on a plane's first rounds and stops kGunStopTicks after its last,
 //   or once it's out of range or out-ranked.
@@ -280,15 +281,13 @@ inline constexpr std::uint32_t kStillFiringTicks = 30;
 // The voice's numbers for it: yours (gun_params_of), over the air instead of your airframe.
 [[nodiscard]] GunSoundParams outside_gun_params(const SoundParams& p) noexcept;
 // How guns outside your plane are heard from `distance_u` away (heard_distance), but for their pan
-// and Doppler: other_guns of your guns' loudness (sim_own_guns from your cockpit in SIMULATION,
-// else own_guns), by the distance (distance_gain), through the air (air_muffle) and `outside`
-// (Ear::outside).
-[[nodiscard]] VoiceParams outside_guns_heard(float distance_u, HearMode mode, bool from_cockpit,
-                                             const Muffle& outside, const SoundParams& p) noexcept;
+// and Doppler: other_guns of your guns' loudness in ARCADE (own_guns, in either Sound Mode: #463),
+// by the distance (distance_gain), through the air (air_muffle) and `outside` (Ear::outside).
+[[nodiscard]] VoiceParams outside_guns_heard(float distance_u, const Muffle& outside,
+                                             const SoundParams& p) noexcept;
 // The same for any shots or hits outside your plane at `share` of your guns' loudness (other_guns;
-// other_hits, core/hit_listen.hpp).
-[[nodiscard]] VoiceParams outside_shots_heard(float share, float distance_u, HearMode mode,
-                                              bool from_cockpit, const Muffle& outside,
+// your_hits and other_hits, core/hit_listen.hpp; flak_guns, core/flak_listen.hpp).
+[[nodiscard]] VoiceParams outside_shots_heard(float share, float distance_u, const Muffle& outside,
                                               const SoundParams& p) noexcept;
 // Another plane's, `b` as the view draws it, from `ear`: with its pan by its place on the view and
 // its Doppler. The plane the camera rides with is at full loudness, with none.
