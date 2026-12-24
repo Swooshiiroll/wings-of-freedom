@@ -436,7 +436,8 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
   red** (`kTeammateArrow`, `kEscortArrow`, `kEnemyArrow`, `core/mp_screens.hpp`), and the target
   you've locked white.
 - **Edge arrows:** a teammate off screen gets a green edge arrow, whoever they are; teammates in
-  about the same direction share one, as enemies do.
+  about the same direction share one. It stands beside enemies' arrows, never under them
+  (`flight.md`, Enemies; #464).
 - **Names:** a small green name tag over each teammate's plane tells you who it is.
 - **Radar and targeting:** teammates show on the jet's radar, and the targeting gauge never locks
   them, as with the escort.

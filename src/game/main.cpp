@@ -192,6 +192,7 @@
 #include "core/crash_sheet.hpp"
 #include "core/damage.hpp"
 #include "core/dashboard.hpp"
+#include "core/edge_arrows.hpp"
 #include "core/engine_revs.hpp"
 #include "core/fire.hpp"
 #include "core/fixed_step.hpp"
@@ -1877,24 +1878,23 @@ SDL_Color sdl_colour(Colour c) {
             static_cast<Uint8>(c & 0xffu), static_cast<Uint8>((c >> 24u) & 0xffu)};
 }
 
-// Arrows at the view's edge toward the planes of one side (`want`, arrow_sides) off screen: one per
-// direction (design/flight.md, Enemies; design/multiplayer.md, Teammates). `drawn` is every plane
-// as drawn this frame, by body; `view_h` is the world's rows, above the dashboard; `locked` the
-// body the targeting gauge holds, whose arrow is white.
-void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
-                      const std::vector<Body>& drawn, const std::vector<int>& side, int want,
-                      SDL_Color arrow, int view_w, int view_h, int locked) {
-    std::vector<Sighting> seen;
-    std::vector<EdgeArrow> arrows;
-    const float cx = static_cast<float>(view_w) * 0.5f;
-    const float cy = static_cast<float>(view_h) * 0.5f;
+// Arrows at the view's edge toward the planes off screen (core/edge_arrows.hpp): each enemy's own,
+// and one per direction for friends, side by side (design/flight.md, Enemies;
+// design/multiplayer.md, Teammates). `drawn` is every plane as drawn this frame, by body, and
+// `side` whose it is (arrow_sides); `view_h` is the world's rows, above the dashboard; `locked` the
+// body the targeting gauge holds, whose arrow is white; `dt_s` the time since the last frame.
+void draw_edge_arrows(SDL_Renderer* r, EdgeArrows& edge, const ViewXf& xf, const Body& plane,
+                      const std::vector<Body>& drawn, const std::vector<int>& side, int view_w,
+                      int view_h, int locked, float dt_s) {
+    constexpr float kMargin = 12.0f;
+    std::vector<OffScreen> seen;
     for (std::size_t i = 0; i < drawn.size() && i < side.size(); ++i) {
         const Body& b = drawn[i];
-        if (!in_the_fight(b) || side[i] != want) {
-            continue; // another side's, or shot down: no arrow while it falls
+        if (!in_the_fight(b) || side[i] == kNoArrow) {
+            continue; // yours, or shot down: no arrow while it falls
         }
         const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
-        const EdgeArrow a = edge_arrow(at.x, at.y, view_w, view_h, 12.0f);
+        const EdgeArrow a = edge_arrow(at.x, at.y, view_w, view_h, kMargin);
         // A bomber partly in view needs no arrow over it: allow for its size.
         const bool bomber = plane_type(b.type).role == Role::Bomber;
         const float reach = bomber ? 30.0f * xf.scale_at(b.z) : 0.0f;
@@ -1902,29 +1902,22 @@ void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
                             at.y > -reach && at.y < static_cast<float>(view_h) + reach)) {
             continue;
         }
-        seen.push_back({std::atan2(at.y - cy, at.x - cx), std::hypot(b.x - plane.x, b.y - plane.y),
-                        bomber, static_cast<int>(i) == locked});
-        arrows.push_back(a);
+        seen.push_back({i, side[i], a, std::hypot(b.x - plane.x, b.y - plane.y), bomber,
+                        static_cast<int>(i) == locked});
     }
-    const auto f = [](SDL_Color c) {
-        return SDL_FColor{static_cast<float>(c.r) / 255.0f, static_cast<float>(c.g) / 255.0f,
-                          static_cast<float>(c.b) / 255.0f, 1.0f};
-    };
-    const SDL_FColor own = f(arrow);
     const auto triangle = [r](SDL_FPoint a, SDL_FPoint b, SDL_FPoint c, SDL_FColor colour) {
         const std::array<SDL_Vertex, 3> v{
             {{a, colour, {0.0f, 0.0f}}, {b, colour, {0.0f, 0.0f}}, {c, colour, {0.0f, 0.0f}}}};
         SDL_RenderGeometry(r, nullptr, v.data(), 3, nullptr, 0);
     };
-    // 0.45 rad: about 25 degrees either way share an arrow.
-    for (const ArrowGroup& g : group_arrows(seen, 0.45f)) {
-        const EdgeArrow& a = arrows[g.nearest];
-        const auto outline =
-            arrow_outline(a.angle_rad, g.bomber ? 1.7f : 1.0f); // a bomber's bigger
+    for (const PlacedArrow& a : edge.place(seen, view_w, view_h, kMargin, dt_s)) {
+        const auto outline = arrow_outline(a.angle_rad, a.size);
         const auto at = [&](std::size_t i) {
             return SDL_FPoint{a.x + outline[i][0], a.y + outline[i][1]};
         };
-        const SDL_FColor colour = g.locked ? SDL_FColor{1.0f, 1.0f, 1.0f, 1.0f} : own;
+        const SDL_Color c = sdl_colour(a.colour);
+        const SDL_FColor colour{static_cast<float>(c.r) / 255.0f, static_cast<float>(c.g) / 255.0f,
+                                static_cast<float>(c.b) / 255.0f, 1.0f};
         triangle(at(0), at(1), at(2), colour);
         triangle(at(0), at(2), at(3), colour);
     }
@@ -3324,6 +3317,8 @@ int main(int argc, char** argv) {
         bool training = opts.training;
         Range range;
         RangeSetup flown;
+        // The arrows toward the planes off screen (core/edge_arrows.hpp).
+        EdgeArrows edge_arrows;
         TargetLock lock;       // the targeting gauge's enemy
         AssistState steering;  // auto-targeting's hold on it
         CockpitDamage cockpit; // the damage your panel shows
@@ -8039,15 +8034,12 @@ int main(int argc, char** argv) {
                 }
             }
             // No edge arrows while the run is opening (#233).
-            if (!opening) {
-                // Friends' first and enemies' on top, so none hides an enemy's (#461).
-                const std::vector<int> side = arrow_sides(world, you);
-                draw_edge_arrows(renderer, xf, eye, drawn, side, kPlayerArrows,
-                                 sdl_colour(kTeammateArrow), area.w, area.h, -1);
-                draw_edge_arrows(renderer, xf, eye, drawn, side, kEscortArrows,
-                                 sdl_colour(kEscortArrow), area.w, area.h, -1);
-                draw_edge_arrows(renderer, xf, eye, drawn, side, kEnemyArrows,
-                                 sdl_colour(kEnemyArrow), area.w, area.h, locked);
+            if (opening) {
+                edge_arrows.clear();
+            } else {
+                draw_edge_arrows(renderer, edge_arrows, xf, eye, drawn, arrow_sides(world, you),
+                                 area.w, area.h, locked,
+                                 shot_mode ? static_cast<float>(ticks) * kTickSeconds : frame_s);
             }
 
             // The view over it, clear above the dashboard.
