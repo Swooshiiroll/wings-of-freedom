@@ -307,13 +307,35 @@ TEST_CASE("A firing order fires each cylinder once, written as its layout names 
                           "order T1/B1 T2/B2 T3/B3 T4/B4 T5/B5 T6/B6 T7/B7 T8/B8 T9/B9 T10/B10 "
                           "T11/B11 T12/B12\nrpm idle 600\n"
                           "pulse rise 0.4 decay 0.9 dip 0.6\n";
-    const EngineSpecParse hp = parse_engine_spec(h + "outlets stubs 12 side spacing 0.1 from 0.5 "
-                                                     "height 0\n");
+    const std::string stacks = "outlets pairs 6 side spacing 0.1 from 0.5 height 0\n";
+    const EngineSpecParse hp = parse_engine_spec(h + stacks);
+    CHECK(hp.ok());
     CHECK(hp.spec.events == 12);
     CHECK(hp.spec.event_cylinders[0][1] >= 0);
-    // ... but its outlets come with its build.
-    CHECK(mistakes(h + "outlets stubs 12 side spacing 0.1 from 0.5 height 0\n")
-              .find("an h's outlets aren't built yet") != std::string::npos);
+    // Its outlets are its events' stacks, two cylinders each, six a side on an h 24.
+    CHECK(mistakes(h).find("an engine needs its outlets (outlets pairs 6 side") !=
+          std::string::npos);
+    for (const char* wrong : {"outlets stubs 12 side", "outlets stubs 6 side",
+                              "outlets pairs 3 side", "outlets pairs 12 side"}) {
+        CAPTURE(wrong);
+        CHECK(mistakes(h + wrong + " spacing 0.1 from 0.5 height 0\n")
+                  .find("an h's outlets are its events' stacks, two cylinders each: pairs 6") !=
+              std::string::npos);
+    }
+    // Each crankshaft's first half is the left side, its second the right.
+    CHECK(outlet_group_of(hp.spec, 0) == kGroupLeft);        // T1
+    CHECK(outlet_group_of(hp.spec, 5) == kGroupLeft);        // T6
+    CHECK(outlet_group_of(hp.spec, 6) == kGroupRight);       // T7
+    CHECK(outlet_group_of(hp.spec, 12) == kGroupLeft);       // B1
+    CHECK(outlet_group_of(hp.spec, 12 + 11) == kGroupRight); // B12
+    // An event's two share a stack, so they're on one side: said at the order's line.
+    std::string across = h;
+    across.replace(across.find("T6/B6 T7/B7"), 11, "T6/B7 T7/B6");
+    CHECK(mistakes(across + stacks).find("3: event 6 fires a cylinder on each side") == 0);
+    // Its sides' own pipes; it has none under.
+    CHECK(mistakes(h + stacks + "pipe left 0.3\npipe right 0.4\n").empty());
+    CHECK(mistakes(h + stacks + "pipe under 0.3\n").find("the outlets have no under group") !=
+          std::string::npos);
     // Each pair is one cylinder on each crankshaft: a T and a B, either way round.
     for (const char* pair : {"T1/T2", "B1/B2", "T1/T1"}) {
         CAPTURE(pair);
@@ -642,8 +664,8 @@ TEST_CASE("A radial missing its outlets is shown a radial's") {
     CHECK(said.find("outlets stubs") == std::string::npos);
 }
 
-TEST_CASE("Every shipped engine spec is a family's, and reads cleanly; the first six and "
-          "Japan's five are there") {
+TEST_CASE("Every shipped engine spec is a family's, and reads cleanly; the first six, Japan's five "
+          "and the seven inline engines are there") {
     // design/sound_engine_model.md, Generic engines (decided 31-35): one spec a family, named by
     // its id (core/engine_sound.hpp).
     const std::filesystem::path folder =
@@ -668,7 +690,7 @@ TEST_CASE("Every shipped engine spec is a family's, and reads cleanly; the first
         CHECK(p.spec.vanes[0] == 0);
         ++read;
     }
-    CHECK(read >= 11);
+    CHECK(read >= 18);
     const auto spec = [](const char* id) {
         const std::optional<std::string> text = shipped(id);
         REQUIRE(text.has_value());
@@ -698,6 +720,83 @@ TEST_CASE("Every shipped engine spec is a family's, and reads cleanly; the first
     CHECK(turbo.cylinders == 18);
     CHECK(turbo.event_cylinders == wasp.event_cylinders); // the Double Wasp's order
     CHECK(turbo.turbo_mhz > 0);
+}
+
+TEST_CASE("The inline engines' specs are their real engines': layout, firing order and outlets") {
+    // design/sound_engine_model.md, The inline engines as built.
+    const auto spec = [](const char* id) {
+        const std::optional<std::string> text = shipped(id);
+        REQUIRE(text.has_value());
+        const EngineSpecParse p = parse_engine_spec(*text, shipped);
+        INFO(mistakes(*text, shipped));
+        REQUIRE(p.ok());
+        return p.spec;
+    };
+    const auto fires = [](const EngineSpec& s, const std::vector<int>& order) {
+        REQUIRE(s.events == static_cast<int>(order.size()));
+        CHECK(s.even);
+        for (std::size_t i = 0; i < order.size(); ++i) {
+            CAPTURE(i);
+            CHECK(static_cast<int>(s.event_cylinders[i][0]) == order[i] - 1);
+        }
+    };
+    // The banks take turns, every 60 degrees, on every V12 of them.
+    const auto turns = [](const EngineSpec& s) {
+        for (int e = 0; e < s.events; ++e) {
+            CAPTURE(e);
+            const int now = s.event_cylinders[static_cast<std::size_t>(e)][0];
+            const int next = s.event_cylinders[static_cast<std::size_t>((e + 1) % s.events)][0];
+            CHECK(outlet_group_of(s, now) != outlet_group_of(s, next));
+        }
+    };
+    // The V-1710's right-hand order [S6][S10]: 1L 2R 5L 4R 3L 1R 6L 5R 2L 3R 4L 6R (R from 7).
+    const std::vector<int> allison_order{1, 8, 5, 10, 3, 7, 6, 11, 2, 9, 4, 12};
+    const EngineSpec allison = spec("allison");
+    CHECK(allison.layout == EngineLayout::Vee);
+    CHECK(allison.outlets == OutletKind::Stubs);
+    CHECK(allison.turbo_mhz == 0);
+    fires(allison, allison_order);
+    const EngineSpec turbo = spec("allison-turbo");
+    fires(turbo, allison_order);
+    CHECK(turbo.turbo_mhz > 0);
+    CHECK(turbo.afterfire < allison.afterfire);
+    // The Jumo 210, 211 and 213A's [S10].
+    const std::vector<int> jumo_order{1, 9, 4, 11, 2, 7, 6, 10, 3, 8, 5, 12};
+    for (const char* id : {"jumo", "jumo-213"}) {
+        CAPTURE(id);
+        const EngineSpec s = spec(id);
+        CHECK(s.layout == EngineLayout::InvertedVee);
+        CHECK(s.outlet_height_mm < 0); // hanging: its stubs below the crank
+        fires(s, jumo_order);
+        turns(s);
+    }
+    // The Kestrel's likely the Merlin's; the BMW VI's not found.
+    const EngineSpec kestrel = spec("kestrel");
+    CHECK(kestrel.event_cylinders == spec("merlin").event_cylinders);
+    const EngineSpec bmw6 = spec("bmw6");
+    CHECK(bmw6.layout == EngineLayout::Vee);
+    CHECK(bmw6.idle_rpm < 400); // the slowest
+    for (const EngineSpec& s : {allison, turbo, kestrel, bmw6}) {
+        CAPTURE(s.name);
+        CHECK(s.cylinders == 12);
+        CHECK(s.bank_angle == 60);
+        turns(s);
+    }
+    // The Sabre's pairs [S3], and each pair's two cylinders at one stack: one place on one side.
+    const EngineSpec sabre = spec("sabre");
+    CHECK(sabre.layout == EngineLayout::H);
+    CHECK(sabre.cylinders == 24);
+    CHECK(sabre.outlet_count == 6);
+    fires(sabre, {1, 9, 5, 12, 3, 8, 6, 10, 2, 7, 4, 11});
+    turns(sabre);
+    for (int e = 0; e < sabre.events; ++e) {
+        CAPTURE(e);
+        const auto& two = sabre.event_cylinders[static_cast<std::size_t>(e)];
+        const int top = (sabre.place[static_cast<std::size_t>(two[0])] - 1) % 6;
+        const int bottom = (sabre.place[static_cast<std::size_t>(two[1])] - 1) % 6;
+        CHECK(top + bottom == 5); // (the two crankshafts' cylinders are numbered opposite ways)
+        CHECK(outlet_group_of(sabre, two[0]) == outlet_group_of(sabre, two[1]));
+    }
 }
 
 TEST_CASE("Japan's engine specs fire as their manuals say, their exhausts by their collector rings "
@@ -810,5 +909,5 @@ TEST_CASE("Every shipped engine spec has a highcut line of its own, as every eng
         CHECK(p.spec.highcut_mhz <= 20'000'000);
         ++read;
     }
-    CHECK(read >= 11);
+    CHECK(read >= 18);
 }

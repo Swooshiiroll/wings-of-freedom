@@ -7,7 +7,10 @@ with its recordings are in The recipes, below; the game's table of every plane a
 `core/engine_sound.cpp` (The game's table). Each plane's cockpit, open or closed, for Sound Mode
 is in Each plane's cockpit.
 
-**Being redone (owner, 2026-12-20):** every engine modelled from its real specs, per engine variant, in `design/sound_engine_model.md`.
+**Being redone (owner, 2026-12-20):** every engine modelled from its real specs, a family at a time,
+in `design/sound_engine_model.md`. Eighteen of the 24 play the model in the game (all but the Wasp,
+Twin Wasp, Cyclone, Mercury and Hercules, and the jet), and their recipes here only if their spec is
+broken or missing.
 
 **Japan's engines (2026-12-22):** five more families, 20 to 24, and a row for each of Japan's twelve
 fighters (Japan's engines, below). Asked for by the contributor, 2026-12-22; the owner's and the
@@ -503,7 +506,9 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
   Reduction 0.274. II/IIA 3,700 rpm (+9 lb), IIB 3,850 (+11 lb), IV 4,000. Two-speed single-stage
   supercharger. The Typhoon IB as flown here: a 3-blade de Havilland prop (4-blade from early
   1944, `design/planes/typhoon1b.md`); the Tempest V: 4-blade.
-- **Firing:** 3,700 rpm 740 Hz, 3,850 770 Hz, 4,000 800 Hz: two and a half times a Merlin's.
+- **Firing:** 3,700 rpm 740 Hz, 3,850 770 Hz, 4,000 800 Hz, counting each cylinder. But they fire in
+  pairs, two at once (`design/sound_engine_model.md`, What the research adds), so its real note is
+  half that, 370 Hz at 3,700 rpm (decided 21): the engine model plays that, the recipe 740.
   **Blade-pass** at 3,700: 3-blade 51 Hz, 4-blade 68 Hz.
 - **Period description:** none found in a citable source; forum posters call it like "sewing
   machines" or "a two-stroke lawn mower" (not period, not used). No Sabre runs today.
@@ -605,8 +610,8 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
 
 - **Planes:** p40b (V-1710-33), p40e (-39); fits p40b 1 (-39), p40e 2-4 (-73, -81, -121).
 - **Facts** [18]: 60° V12, 5.5 x 6 in, 28 L, 3,000 rpm (the P-40B's take-off, `design/planes/p40b.md`);
-  reduction 2:1; single-stage single-speed supercharger; long exhaust stacks. 3-blade Curtiss
-  Electric prop.
+  reduction 2:1; single-stage single-speed supercharger; six short exhaust stacks a side
+  (`design/sound_engine_model.md`, Exhausts). 3-blade Curtiss Electric prop.
 - **Firing:** 300 Hz. **Blade-pass:** 75 Hz.
 - **Period description:** none found.
 - **Recipe plan:** like the Merlin's in kind, its own balance: less supercharger whine, a rounder
@@ -932,11 +937,12 @@ pinned by a fifth.
 
 ## The recipes
 
-Twenty-four, `assets/sound/engine-<id>.txt`, each a loop with a 2 s preview, written at its
-family's full throttle. Japan's five (2026-12-22) play only when their engine-model spec can't, and
-aren't in the comparisons below, made before them. **What each is meant to be,** its numbers from `--sound-sheet` (its preview, as
-written, no plane), and how it reads against the recordings. Whether any sounds right is the
-owner's call, by ear on the sound board (as each plane, Q and E) or the sheet's WAVs.
+Twenty-four, `assets/sound/engine-<id>.txt`, each a loop with a 2 s preview, written at its family's
+full throttle. Those of the eighteen families on the engine model play only when its spec can't.
+Japan's five (2026-12-22) aren't in the comparisons below, made before them. **What each is meant to
+be,** its numbers from `--sound-sheet` (its preview, as written, no plane), and how it reads against
+the recordings. Whether any sounds right is the owner's call, by ear on the sound board (as each
+plane, Q and E) or the sheet's WAVs.
 
 **The common build** (warm since 2026-12-20, The warm rework): a soft noise bark at the firing
 rate (rough, dark, its band following the rpm, a little louder with it); a narrow-duty square at
@@ -1425,11 +1431,11 @@ closed canopy (S2.4, #410), and your own guns thump through the airframe in SIMU
 
 **Open** (from Japan's engines, 2026-12-22; for the owner's and the contributor's ears):
 
-27. **The Ki-10 on the BMW VI's recipe:** 2 to 3 dB louder at full throttle than Japan's other
-    single-engined fighters, and at idle as loud as at full, where theirs drop by about 26 dB. The
-    He 51B and Ar 65E are the same. The A2N3's HIKARI 1 would be too, on the Cyclone's recipe.
-    Leave them until the other 12 families go on the model (decided 53), or move the BMW VI and the
-    Cyclone sooner?
+27. **The Ki-10 on the BMW VI's recipe** (answered by what came after): it was 2 to 3 dB louder at
+    full throttle than Japan's other single-engined fighters, and at idle as loud as at full. The
+    balance (#455) levelled every engine and its fall, and the BMW VI is on the model since build
+    plan E's inline engines. The A2N3's HIKARI 1 is balanced on the Cyclone's recipe till its own
+    comes.
 28. **Shared sounds:** the Ki-45's Ha-102, and its HA-112-II and the A6M5's KINSEI 62, on the
     Sakae's two sounds. Close enough by ear, or a Mitsubishi family of their own?
 29. **The Ki-44's THRUST STACKS** (engine step 1) sounds as the Ki-44 does as built: the Ha-109 has

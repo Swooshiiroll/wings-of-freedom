@@ -1091,14 +1091,16 @@ int read_text(Reader& r, std::string_view text, const EngineSpecSource& source, 
     }
     // Everything a variant needs, its own or its `like`'s.
     const auto has = [&r](Key k) { return r.seen[k] != 0 || r.inherited[k]; };
-    // A radial's outlets are its groups, so its example is a radial's.
+    // A radial's outlets are its groups and an h's its stacks, so the example is the layout's.
     const bool radial = has(kLayout) && s.layout == EngineLayout::Radial;
+    const bool h = has(kLayout) && s.layout == EngineLayout::H;
     const std::array<std::pair<Key, const char*>, 6> needed{
         {{kName, "a name (name MERLIN 66)"},
          {kLayout, "a layout (layout vee 12 60)"},
          {kOrder, "a firing order (order 1A 6B 4A ...)"},
          {kRpm, "an idle rpm (rpm idle 600)"},
          {kOutlets, radial ? "its outlets (outlets groups left 1 2 3 right 4 5 6 under 7 8 9)"
+                    : h    ? "its outlets (outlets pairs 6 side spacing 0.17 from 0.6 height 0)"
                            : "its outlets (outlets stubs 6 side spacing 0.15 from 0.6 height 0.3)"},
          {kPulse, "its pulse (pulse rise 0.3 decay 1.2 dip 0.4)"}}};
     for (const auto& [k, what] : needed) {
@@ -1114,7 +1116,22 @@ int read_text(Reader& r, std::string_view text, const EngineSpecSource& source, 
                                                    : last_line;
         const bool vee = s.layout == EngineLayout::Vee || s.layout == EngineLayout::InvertedVee;
         if (s.layout == EngineLayout::H) {
-            r.fail(line_at, "an h's outlets aren't built yet: they come with its build (plan E)");
+            // An h's stacks: an event's two cylinders each, so both on one side of it.
+            if (s.outlets != OutletKind::Pairs || s.outlet_count != s.events / 2) {
+                r.fail(line_at,
+                       "an h's outlets are its events' stacks, two cylinders each: pairs " +
+                           std::to_string(s.events / 2) + " side");
+            }
+            for (int e = 0; e < s.events && r.errors.empty(); ++e) {
+                const auto& two = s.event_cylinders[static_cast<std::size_t>(e)];
+                if (outlet_group_of(s, two[0]) != outlet_group_of(s, two[1])) {
+                    r.fail(r.order_line != 0 ? r.order_line : line_at,
+                           "event " + std::to_string(e + 1) +
+                               " fires a cylinder on each side: an h's two share a stack, so "
+                               "they're on one (1 to " +
+                               std::to_string(s.cylinders / 4) + ", or the rest)");
+                }
+            }
         } else if (s.outlets == OutletKind::Groups) {
             if (vee) {
                 r.fail(line_at, "groups are a radial's outlets; a vee's are stubs or pairs");
@@ -1143,15 +1160,16 @@ int read_text(Reader& r, std::string_view text, const EngineSpecSource& source, 
             }
         }
     }
-    // Each pipe is a group's the outlets have: a vee's left and right banks, a radial's named.
+    // Each pipe is a group's the outlets have: a vee's left and right banks, an h's sides, a
+    // radial's named.
     if (r.errors.empty() && s.cylinders > 0) {
-        const bool vee = s.layout == EngineLayout::Vee || s.layout == EngineLayout::InvertedVee;
+        const bool two_sides = s.layout != EngineLayout::Radial;
         for (std::size_t g = 0; g < kGroupNames.size(); ++g) {
             if (s.pipes[g].mm == 0) {
                 continue;
             }
-            bool exists = vee && static_cast<int>(g) != kGroupUnder;
-            for (int c = 0; !vee && c < s.cylinders; ++c) {
+            bool exists = two_sides && static_cast<int>(g) != kGroupUnder;
+            for (int c = 0; !two_sides && c < s.cylinders; ++c) {
                 exists =
                     exists || s.outlet_group[static_cast<std::size_t>(c)] == static_cast<int>(g);
             }

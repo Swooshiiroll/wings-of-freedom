@@ -57,8 +57,9 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   `design/sound_engines.md`.
   - **Being redone** (owner, 2026-12-20): an engine model per engine family,
     `design/sound_engine_model.md`. A family with a good engine spec plays the model in flight and
-    on the board (#419, build plan C: six, and Japan's five, `assets/sound/engines/`); the others,
-    and the jet, play their recipes as below.
+    on the board (#419, `assets/sound/engines/`): eighteen of the 24, every inline engine and
+    Japan's among them. Five radials (the Wasp, Twin Wasp, Cyclone, Mercury and Hercules) and the
+    jet play their recipes as below until theirs come.
   - **Finding an engine's recipe** (`core/engine_sound.hpp`): a plane and its engine step (its
     `Outfit`'s ENGINE level) give an `EngineSound`: the step's real engine, its family, its rated
     rpm, its prop's blades and reduction, and how many engines the plane has. A step the table
@@ -579,9 +580,10 @@ and rules are in `core/balance.*` (pure and unit-tested); the planners put them 
 - **Your own engine** (one family's number, and its propeller's by the model's own formula):
   - **Every plane and engine step is as loud as the Merlin** at full throttle and top speed, within
     0.5 dB, a twin's pair as one.
-  - **The 13 recipes fall with the throttle** as the model does: 7 dB at half throttle, 26 at idle
-    (`EngineTune::level`). It's the engine's own sound alone, so a knock or a backfire over it is as
-    loud as ever.
+  - **The recipes fall with the throttle** as the model does: 7 dB at half throttle, 26 at idle
+    (`EngineTune::level`). Six families play theirs; the others' have their rows too, so one whose
+    spec is broken or missing is as loud on its recipe. It's the engine's own sound alone, so a
+    knock or a backfire over it is as loud as ever.
   - **In a dive** the propeller takes over from the engine as its tips near the speed of sound, and
     every family's is about as loud there. So the balance is let go from Mach 1.05 to 1.2 at the
     tips: near its dive limit your engine is as loud as it was.
@@ -629,7 +631,7 @@ and rules are in `core/balance.*` (pure and unit-tested); the planners put them 
     (`sound.own_engine`, `sim_own_engine`), so going from your cockpit to a teammate, to another and
     back doesn't jump. It was 8 dB louder in ARCADE. Its wind as it glides goes with it.
   - **Shot down as you watch,** it rises to full loudness, as your own fall is heard, but keeps its
-    own balance: a Merlin's as loud as yours, one on a recipe 2.6 to 3.6 dB under what yours would
+    own balance: a Merlin's as loud as yours, one on a recipe 2.8 to 3.6 dB under what yours would
     be.
   - **Your own fall** (howl, crash, wind) is as the owner approved it, in both. Landed in co-op, or
     gone from the battle area, your engine spins down at the level it had in your cockpit.
@@ -697,7 +699,7 @@ clean ones barely touched.
   spec plays through its own `highcut` line (not its recipe's) times `sound.engine_highcut`, held
   to 10 Hz-20,000 Hz, two low-passes in a row, gliding over 480 samples when the key moves (each
   engine's `EngineInputs::highcut`, sent once when it changes); a spec with no `highcut` line cuts
-  nothing whatever the key, as a recipe with none. Each of the six shipped specs has
+  nothing whatever the key, as a recipe with none. Each of the shipped specs has
   `highcut 20000` of its own (decided 52; a test checks, as for the recipes), so the key scales
   every family on the model too, and at its default of 1 their loudness and brightness are as
   before (design/sound_engine_model.md, Decided 47-50, as built).
@@ -979,14 +981,21 @@ every build has it.
     octaves, looked for near its pulse. A recipe has no cylinders, so a recipe loop's r(half)
     and r(cycle) always read "-" (and it has no comb); the engine model's renders have both.
   - **The engine model's renders** (#419, build plan B): each engine family on the model (its
-    `assets/sound/engines/FAMILY.txt`, `custom/sound/engines/` first) as a representative plane:
-    the Merlin as the Spitfire I, the Merlin two-stage as the Spitfire IX, the DB 60X as the
-    Bf 109G-6, the BMW 801 as the Fw 190A-8, the Double Wasp as the F6F-3, the Double Wasp turbo as
-    the P-47D, the Kotobuki as the Ki-27b, the Sakae as the A6M2, the Sakae with stacks as the
-    A6M5, the Ha-109 as the Ki-44 and the Homare as the Ki-84. Each is rendered at idle, half throttle, full and a throttle chop, as
-    `model-FAMILY-CONDITION.wav` and `.png`, with their numbers, measures and render cost
-    (`design/sound_engine_model.md`, The sheet's renders). A spec with mistakes is listed by line
-    and left out (exit code 1).
+    `assets/sound/engines/FAMILY.txt`, `custom/sound/engines/` first) as a representative plane: the
+    Merlin as the Spitfire I, the Merlin two-stage as the Spitfire IX, the DB 60X as the Bf 109G-6,
+    the BMW 801 as the Fw 190A-8, the Double Wasp as the F6F-3, the Double Wasp turbo as the P-47D,
+    the Kotobuki as the Ki-27b, the Sakae as the A6M2, the Sakae with stacks as the A6M5, the Ha-109
+    as the Ki-44, the Homare as the Ki-84, the Allison as the P-40E, the turbo Allison as the P-38F,
+    the Jumo as the Ju 87D, the Jumo 213 as the Fw 190D-9, the Kestrel as the Fury I, the BMW VI as
+    the He 51B and the Sabre as the Tempest V. Each is rendered at idle, half throttle, full and a
+    throttle chop, as `model-FAMILY-CONDITION.wav` and `.png`, with their numbers, measures and
+    render cost (`design/sound_engine_model.md`, The sheet's renders). A spec with mistakes is
+    listed by line and left out (exit code 1).
+  - **The inline engines' renders** (#419, build plan E, `game/inline_sheet`), as the game plays
+    them, in ARCADE: for each of the seven `inline-FAMILY`, yours idling, opened to full, chopped,
+    then at half; `-before`, the same on its recipe; and `-past`, one flying past you. Then
+    `inline-all`, a Merlin and the seven at full throttle in turn, their limits and what a fight of
+    them costs.
   - **The bombs' renders** (#409, `game/blast_sheet`): `blast-WEIGHT-near` and `-far` for eight
     weights, 1,000 and 5,000 ft below you, four variants in turn; `rush-WEIGHT`, one falling past;
     `bombs-stick-1000ft` and `-5000ft`, `bomb-near-you`, and `bombs-guns`, your guns over a stick
@@ -1004,11 +1013,13 @@ every build has it.
     `-sim`; and `flak-busy`, bombs, guns, a crash and flak at once. Then their measures, their
     loudness against your guns, their cost, and the spec's guards.
   - **The hurt engines' renders** (#410, `game/fault_sheet`), for a V12 (`merlin`), a radial
-    (`bmw801`), an engine on its recipe (`allison`) and a twin with only its right engine hurt
-    (`twin`), each in ARCADE and, `-sim`, in SIMULATION: `hurt-rough-ID`, `hurt-shot-out-ID`,
-    `hurt-burnt-out-ID`, `hurt-out-of-fuel-ID` and `hurt-tank-ID`, with the glide after; then
-    `hurt-howl-past-ID` and `hurt-howl-yours-ID`, `hurt-fall-dead`, `hurt-dying-beside`,
-    `hurt-glide-open-sim`, `hurt-jet` and `hurt-busy`. Then what they cost and the guards.
+    (`bmw801`), an inline engine (`allison`), one on its recipe (`wasp`) and a twin with only its
+    right engine hurt (`twin`), each in ARCADE and, `-sim`, in SIMULATION: `hurt-rough-ID`,
+    `hurt-shot-out-ID`, `hurt-burnt-out-ID`, `hurt-out-of-fuel-ID` and `hurt-tank-ID`, with the
+    glide after; then `hurt-howl-past-ID` and `hurt-howl-yours-ID`, `hurt-fall-dead`,
+    `hurt-dying-beside`, `hurt-glide-open-sim`, `hurt-jet` and `hurt-busy`; and
+    `hurt-inline-FAMILY`, each inline engine nearly dead, shot out and out of fuel. Then what they
+    cost and the guards.
   - **The balance's renders** (#455, `game/balance_sheet`), each as it is and, `-before`, as it was:
     `balance-engines` and `balance-engines-half`, every engine family in turn; `balance-throttle`;
     `balance-passes` and `balance-arriving`, one plane to eight; `balance-guns` and

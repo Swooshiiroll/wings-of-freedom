@@ -31,7 +31,9 @@ quality of the samples."**
   families keep today's recipes until the next build. The recipes stay the fallback for any
   family without a good spec (decided 2).
   - **Japan's five** (asked for by the contributor, 2026-12-22; the owner's and the contributor's ears
-    pending) came straight onto the model: eleven families on it now, of 24 (Japan's families).
+    pending) came straight onto the model (Japan's families).
+  - **The seven inline engines** followed (decided 54): eighteen families on it now, of 24 (The
+    inline engines as built).
 - **The jet keeps today's recipe** (decided 36); a jet model may come later.
 - **Direction stays** (decided 37): the sound changes with where it's heard from (prop ahead,
   exhaust bark beside, roar behind, a fly-by sweeping through them, on every plane; your own
@@ -677,6 +679,9 @@ The F119 (two-spool afterburning turbofan, bypass 0.30, counter-rotating spools 
   - **Since Japan's families (2026-12-22):** thirty-four, fifteen new ones for the five new specs.
     The nineteen before them didn't move: the model and the older specs are untouched. GCC (Linux)
     gave the new ones; MSVC hasn't been run on them yet.
+  - **Since the inline engines (2026-12-23):** fifty-five, twenty-one new ones for the seven new
+    specs. None of the others moved, though the model gained an h's pairs. clang and MSVC (Windows)
+    give all of them alike; CI's GCC `check` is the proof.
 
 ## The spec files
 
@@ -762,8 +767,9 @@ What the build of step 2 settled where the plan above left it open. The code: `c
     to 1, metres): a vee's, `stubs` = cylinders / 2 a side, `pairs` = cylinders / 4. A radial's
     are `outlets groups left 1 2 3 right 4 5 6 under 7 8 9` (build plan B): each group named once
     with its cylinders, in any order, every cylinder in one group; a vee's can't be groups, a
-    radial's can't be stubs or pairs. `ring`, `shroud` and `turbo` say they come with build plan
-    C (the Mosquito's shrouds) or E; an h's outlets with its build (E).
+    radial's can't be stubs or pairs. An h's are `pairs`, half its events a side: each stack an
+    event's two cylinders (build plan E). `ring`, `shroud` and `turbo` say they come with build
+    plan C (the Mosquito's shrouds) or E.
   - `pulse rise MS decay MS dip SHARE` (0.05-2, 0.2-8, 0.05-1), and the whole pulse at rated rpm
     and full load, rise + decay + (rise + 6 x decay) / dip, at most 42.6 ms (the model's pulse
     table, The model's numbers): 0.4, 0.9 and 0.6 (the Merlin 66's) is 11 ms, 0.5, 3 and 0.6 is
@@ -938,6 +944,13 @@ typical one for its blades, decided 9):
 | `sakae-stacks` | A6M5 step 0 (Sakae 21) | 2,750, 3, 0.5833 | 3.05 m |
 | `ha109` | Ki-44 step 0 (Ha-109) | 2,650, 3, 0.6875 | 3.0 m |
 | `homare` | Ki-84 step 0 (Ha-45-21) | 2,900, 4, 0.5 | 3.05 m |
+| `allison` | P-40E step 0 (V-1710-39) | 3,000, 3, 0.5 | 3.353 m (Curtiss Electric, 11 ft) |
+| `allison-turbo` | P-38F step 0 (V-1710-49/53), one of its two | 3,000, 3, 0.5 | 3.505 m (Curtiss Electric, 11 ft 6 in) |
+| `jumo` | Ju 87D step 0 (Jumo 211J) | 2,600, 3, 0.595 | 3.4 m |
+| `jumo-213` | Fw 190D-9 step 0 (Jumo 213A) | 3,250, 3, 0.417 | 3.5 m |
+| `kestrel` | Fury I step 0 (Kestrel IIS) | 2,750, 2, 0.553 | 3.0 m: typical |
+| `bmw6` | He 51B step 0 (BMW VI 7.3Z) | 1,700, 2, 1 (direct) | 3.0 m: typical |
+| `sabre` | Tempest V step 0 (Sabre IIA) | 3,700, 4, 0.274 | 4.267 m (14 ft) |
 
 Each is six seconds after a quarter-second settle, seeded by `engine_seed(family, 0, 0)`, as
 `model-FAMILY-CONDITION.wav` (20 ms fades at its ends) and `.png` (its firing frequency marked),
@@ -1300,7 +1313,100 @@ model changed for them.
   note 12 Hz higher, 1.2 dB less above 2 kHz.
 - **Cost:** 0.13 to 0.18% of a core an engine on the PC they were made on (another than the tables'
   above); the busy mix there 1.5% with nine engines, 2.9% with eighteen.
-- **On the Ki-10:** its BMW VI is one of the twelve families still on recipes (decided 53).
+- **On the Ki-10:** its BMW VI is on the model since the inline engines (The inline engines as
+  built).
+
+## The inline engines as built (build plan E, the first batch, 2026-12-23)
+
+Seven more generic families on the model (decided 54): every inline engine there is, so eighteen of
+the 24 families. Built as build plan B's were, set by numbers alone; **the owner's ears pending.**
+The radials still on recipes (Wasp, Twin Wasp, Cyclone, Mercury, Hercules) and the jet come after.
+
+| Family | Built from | What sets it apart |
+|---|---|---|
+| `allison` | The V-1710's right-hand order [S6][S10], six short stubs a side (the P-40B's confirmed) | The Merlin's rpm and nearly its size, but smoother (its firing beat over its lope), drier (less hiss, shorter pulses) and lighter (higher tones) |
+| `allison-turbo` | `like allison`, through the turbine: a 720 Hz muffle | Mostly the rush of gas (`flow` 0.7), its firing beat blurred, no lope, the softest pops of all |
+| `jumo` | The Jumo 210 and 211's order [S10], six stubs a side below the crank (likely) | Slower than the DB 60x with longer pulses, more hiss and less even firings; one bank louder than the other, where the DB's lope is every third firing |
+| `jumo-213` | The 213A's order [S10], the same | The 211's size at 3,250 rpm: the most hiss of the V12s with open stubs |
+| `kestrel` | The Merlin's order (likely), six stubs a side (not found) | The shortest pulses and highest tones of the V12s, its revs drifting the most; a flutter once a turn of the crank |
+| `bmw6` | Six stubs a side; its order not found | 3.9 L a cylinder at 1,700 rpm: the longest pulses and the lowest tones, each beat apart; one bank louder, no two of a turn's six alike |
+| `sabre` | An H of 24, its twelve pairs [S3], six stacks a side | Firing at 370 Hz, each beat two cylinders never quite together; its sides uneven, so 185 Hz is heard too |
+
+- **An h's outlets:** `outlets pairs 6 side ...`, six stacks a side on an h 24, one an event. An
+  event's two cylinders share a stack, so they have to be on one side; each crankshaft's first half
+  (T1-T6, B1-B6) is the left. [S3]'s order fits it: its pairs' numbers add up to 7 on each side, so
+  each pair is one place along the engine, and the sides take turns.
+- **Two cylinders at once** (`EngineBuild::two_at_once`): each gives half the event's pulse, its own
+  random size, and the second lags the first by its own `timing`. So a pair is a smear, not one big
+  spike. A missed firing (#410) takes the pair. No V12's or radial's sample moves by it.
+- **Each file has its own `closed`,** 0.08 to 0.17, where the first eleven have an eighth, so each
+  falls as far to its idle as the Merlin does (26 dB, within 1).
+
+**Measured** (the sheet's renders at full throttle, at the model's output; the Merlin and the DB 60x
+to compare):
+
+| Family | Firing | RMS, peak | Centre | Above 2 kHz | Firing beat | Lope | Kurtosis |
+|---|---|---|---|---|---|---|---|
+| `merlin` | 300 Hz | -20.0, -7.6 | 383 Hz | -28.7 dB | +13 dB | +19 dB, thirds | 3.2 |
+| `db60x` | 280 Hz | -20.8, -7.5 | 406 Hz | -27.8 dB | +10 dB | +22 dB, thirds | 3.4 |
+| `allison` | 300 Hz | -20.8, -8.9 | 471 Hz | -28.5 dB | +17 dB | +10 dB, thirds | 3.3 |
+| `allison-turbo` | 300 Hz | -21.9, -8.9 | 356 Hz | -44.6 dB | +10 dB | none | 2.9 |
+| `jumo` | 260 Hz | -21.0, -7.0 | 410 Hz | -28.8 dB | +9 dB | +17 dB, banks; +7, turns | 3.6 |
+| `jumo-213` | 325 Hz | -21.4, -7.2 | 484 Hz | -27.6 dB | +11 dB | +14 dB, banks; +9, turns | 3.5 |
+| `kestrel` | 275 Hz | -21.0, -7.1 | 496 Hz | -28.3 dB | +17 dB | +13 dB, banks; +12, turns | 3.7 |
+| `bmw6` | 170 Hz | -20.6, -6.9 | 242 Hz | -36.0 dB | +19 dB | +15 dB, banks; +11, turns | 3.6 |
+| `sabre` | 370 Hz | -22.0, -7.8 | 518 Hz | -28.0 dB | +13 dB | +14 dB, sides | 3.1 |
+
+The firing beat and the lope are lines of the sheet's comb: the firing beat its twelfth; the lope
+its fourth (thirds: every third firing weaker), its sixth (one bank or side louder) or its second (a
+pattern once a turn of the crank).
+
+**How far apart:** the rms difference of two families' third octaves from 63 Hz to 5 kHz, none
+counted under -40 dB. The V12s already in the game are 3.2 to 3.4 dB apart at full throttle.
+
+| Family | Its nearest at full throttle | From the Merlin: full, half, idle |
+|---|---|---|
+| `allison` | `sakae-stacks` 3.4 dB | 4.6, 4.5, 3.7 dB |
+| `allison-turbo` | `double-wasp-turbo` 3.4 dB | 5.2, 4.2, 4.9 dB |
+| `jumo` | `jumo-213` 3.5 dB, `db60x` 4.0 dB | 4.5, 3.8, 2.6 dB |
+| `jumo-213` | `jumo` 3.5 dB | 3.7, 3.3, 2.8 dB |
+| `kestrel` | `homare` 4.6 dB | 5.7, 3.5, 1.9 dB |
+| `bmw6` | `double-wasp` 4.9 dB | 7.1, 6.8, 5.5 dB |
+| `sabre` | `jumo-213` 4.2 dB | 4.7, 4.8, 6.3 dB |
+
+- **The Allison and the Merlin** fire alike, so it's the rest that tells them apart: the Allison's
+  tones 88 Hz higher, its firing beat 7 dB over its lope where the Merlin's is 6 dB under, and its
+  firings a quarter less uneven. The P-40C's ground run (R7) has the two lines level, so the lope is
+  real and stays, at about half the Merlin's.
+- **Closest by ear:** the Jumo 213 and the Sabre at half throttle (2.5 dB, but 192 against 220 Hz),
+  and most of the V12s at idle, where the V12s before them are 1.1 to 2.3 dB apart too.
+- **The guards** (tests): every full and chop peak under -6 dBFS, none louder than its recipe or
+  brighter than -27.2 dB above 2 kHz; none but the BMW VI a steadier note than the families before
+  them (+17 dB); each 3.1 dB or more from every other family; and the Allison and the Merlin as
+  above.
+
+**In the game:**
+
+- **The balance** (`design/sound.md`, Balance): a row for each, so every plane and engine step is
+  within 0.4 dB of the Merlin. The recipes' rows are apart now, one for each family, so one with a
+  broken spec plays its recipe as loud as the rest (it was about 3 dB over, for the first eleven).
+- **Hurt engines** (`design/sound_blasts.md`, Dying): rough, all four deaths, the backfires and the
+  howls checked for all seven in both Sound Modes: nothing cut flat, nothing past full scale, no
+  click. The P-38F's howl stays under its own crash.
+- **The crackle** after a chop is 13 to 21 dB over the closed engine, and in a dive 19 to 25, as the
+  first families' is (13 to 20, 19 to 25). The turbo Allison's is the least.
+- **The rev counter** idles where each file does (decided 26): the Allison's at 700 rpm of its
+  3,000, where on its recipe every engine idles at a sixth of its rated rpm.
+- **The cost** (MSVC Release, the PC of step 2's tables): 0.25 to 0.29% of a core an engine, where
+  the first eleven take 0.26 to 0.32. Your P-38F and eight others of the seven heard, twelve
+  engines: 3.8% of a core, where their recipes took 7.8%. The most there can be with eight heard,
+  eighteen engines: 5.6 to 6.0%, as before.
+
+**Not confirmed:** the BMW VI's firing order (none found; it changes nothing heard while the banks
+take turns), the Kestrel's outlets, and the rest of Still unconfirmed. **Recordings:** none with a
+free licence was found of a Sabre, Jumo, Kestrel or BMW VI. A P-40N's display (Hahnweide 2013, CC BY
+3.0, LEJ.approach/dvldi) is kept beside R7 to listen to; a P-51 flies with it, so nothing is
+measured against it.
 
 ## Validation
 
@@ -1572,7 +1678,8 @@ After the second pass (2026-12-20):
   Typhoon's four-blade Sabres, the P-40E's last step).
 - **Japan's families:** which cylinders feed which outlets on all five, and the rest of
   `design/sound_engines.md`, Japan's engines, Still needs a source.
-- **Idle rpm:** each family's spec's (600 the V12s, 550 the BMW 801, 500 the other radials),
+- **Idle rpm:** each family's spec's (600 the V12s but the Allisons' 700, the Jumo 210/211's and the
+  Kestrel's 550 and the BMW VI's 350; the Sabre's 700; 550 the BMW 801, 500 the other radials),
   generic, set by ear; `revs.idle_share` for the families still on their recipes.
 - **The F119's** fan blade counts and spool speeds (not published).
 - **The Kestrel's** marks' differences and the **Hercules XI's and VI's** rpm and superchargers.

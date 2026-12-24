@@ -1,0 +1,30 @@
+# The Sabre family (#419; design/sound_engine_model.md, The inline engines as built): one generic
+# sound for the Napier Sabres (the II, IIA, IIB and IV: the Typhoon IB, the Tempest V), set by ear and
+# by numbers alone: no recording with a free licence was found. Each plane plays it at its own rated
+# rpm and prop (decided 33). 24 cylinders in an H at 3,700 rpm, two firing at once: a dense, hard roar
+# at 370 Hz (decided 21).
+name SABRE
+# Two flat twelves, one over the other, each with its own crankshaft [S3].
+layout h 24
+# Its twelve pairs, a top and a bottom cylinder of one side at once, the sides in turn [S3].
+order T1/B6 T9/B10 T5/B2 T12/B7 T3/B4 T8/B11 T6/B1 T10/B9 T2/B5 T7/B12 T4/B3 T11/B8
+rpm idle 700
+# Six ejector stacks a side, each a pair's two ports [S3].
+outlets pairs 6 side spacing 0.17 from 0.7 height 0
+# Sleeve valves open more gently than poppets: a slower rise, and a short pulse after it.
+pulse rise 0.72 decay 0.65 dip 0.65
+closed 0.1
+stub 0.21 q 1.6 level -7.5
+formant 500 1.3 -4.2
+formant 840 2.3 -5.8
+formant 1050 2.5 -13
+direct -40
+# More hiss in its pulses than any engine with open stacks, and each pair never quite together: the
+# tearing.
+flow 0.45
+jitter 0.2 timing 0.12 wander 0.005 1.2
+# One side a little louder than the other, so each side's stacks are heard: 185 Hz.
+trim 1.5 -1.5 1.5 -1.5 1.5 -1.5 1.5 -1.5 1.5 -1.5 1.5 -1.5
+afterfire 0.4
+# Its high-cut, at the top (decided 52): sound.engine_highcut scales it.
+highcut 20000

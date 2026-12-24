@@ -152,14 +152,12 @@ std::int32_t Resonator::band(std::int32_t x) noexcept {
 EngineBuild build_engine(const EngineSpec& spec, const EngineRow& row) noexcept {
     EngineBuild b;
     b.events = std::clamp(spec.events, 0, kMaxEngineEvents);
-    // Each event's group: a vee's (or an h's) its cylinder's bank, a radial's its outlets' group;
-    // the groups in use numbered in the order left, right, under.
-    const bool banks = spec.layout != EngineLayout::Radial;
-    const auto group_of = [&spec, banks](int event) {
+    b.two_at_once = spec.layout == EngineLayout::H;
+    // Each event's group, its cylinder's (an h's two share theirs): a vee's bank, an h's side, a
+    // radial's outlets' group; the groups in use numbered in the order left, right, under.
+    const auto group_of = [&spec](int event) {
         const int cyl = std::max<int>(0, spec.event_cylinders[static_cast<std::size_t>(event)][0]);
-        const int g = banks ? spec.bank[static_cast<std::size_t>(cyl)]
-                            : spec.outlet_group[static_cast<std::size_t>(cyl)];
-        return std::clamp(g, 0, kEngineGroups - 1);
+        return std::clamp(outlet_group_of(spec, cyl), 0, kEngineGroups - 1);
     };
     std::array<int, kEngineGroups> index{};
     std::array<bool, kEngineGroups> used{};
@@ -679,13 +677,14 @@ void EngineModel::control() noexcept {
     inc_step_ = (inc_to_ - inc_) / kEngineBlock;
 }
 
-void EngineModel::add_pulse(std::int32_t amp, std::int32_t flow, std::uint8_t group) noexcept {
+void EngineModel::add_pulse(std::int32_t amp, std::int32_t flow, std::uint8_t group,
+                            std::int32_t late) noexcept {
     // It sounds once it has come down its group's pipe, and brings its turbulence then.
     if (amp <= 0 && flow <= 0) {
         return;
     }
     if (active_ < kMaxActivePulses) {
-        pulses_[static_cast<std::size_t>(active_++)] = {-b_.delay[group], amp, flow, group};
+        pulses_[static_cast<std::size_t>(active_++)] = {-b_.delay[group] - late, amp, flow, group};
     } else {
         ++dropped_;
     }
@@ -709,6 +708,20 @@ void EngineModel::fire(int event) noexcept {
         }
         if (hurt_ && fault_.misses()) {
             amp /= 12; // a stroke with no fire in it: only what it pumps
+        }
+        if (b_.two_at_once) {
+            // Two cylinders, half of it each: the second its own size, and late by its own timing.
+            const std::int64_t half = amp / 2;
+            const std::int64_t uneven = (jitter * normal()) >> 16;
+            const std::int64_t other =
+                std::max<std::int64_t>((half * (kUnity + uneven)) >> 16, half / 20);
+            const std::int64_t apart = std::min<std::int64_t>(
+                (std::int64_t{b_.timing} * std::abs(normal())) >> 16, kUnity * 2 / 5);
+            const std::int64_t late = inc_ > 0 ? ((kCycle / b_.events * apart) >> 16) / inc_ : 0;
+            amp = half;
+            add_pulse(static_cast<std::int32_t>(other),
+                      static_cast<std::int32_t>((other * b_.flow) >> 16), b_.event_group[e],
+                      static_cast<std::int32_t>(std::min<std::int64_t>(late, kMaxPulseSamples)));
         }
         add_pulse(static_cast<std::int32_t>(amp), static_cast<std::int32_t>((amp * b_.flow) >> 16),
                   b_.event_group[e]);

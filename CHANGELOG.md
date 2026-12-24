@@ -197,6 +197,14 @@ them under its version (see CLAUDE.md, "Releasing").
   the sound no longer jumps 8 dB as the view switches in ARCADE; in SIMULATION the other planes are
   quieter from there, as they are through your canopy. `--sound-sheet` renders `balance-*` and fails
   outside the limits. Tuning format 72.
+- **Sound: the inline engines on the engine model** (#419, build plan E's first batch,
+  design/sound_engine_model.md, The inline engines as built). Seven more families have a spec in
+  `assets/sound/engines/` in place of their recipe: Allison, Allison Turbo, Jumo 210/211, Jumo 213,
+  Kestrel, BMW VI and Sabre, each from its real layout and firing order. The model learned an H
+  engine's outlets, two cylinders to a stack never quite together (the Sabre). They keep the
+  balance's limits (#455), and hurt, dying and falling ones play in full (#410). The recipes stay as
+  the fallback, each with its own loudness row now. The rev counters of these planes idle where
+  their engines do. `--sound-sheet` renders `inline-*`. No new tuning key.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

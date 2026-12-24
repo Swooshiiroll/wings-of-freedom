@@ -26,52 +26,71 @@ float smooth(float x, float from, float to) noexcept {
     return t * t * (3.0f - 2.0f * t);
 }
 
-// Each family over the Merlin, dB, with one engine and with two; and, for a recipe, how much its
-// own loudness falls at half throttle and at idle (0: the model's, whose fall is the target).
+// Each family on the engine model over the Merlin, dB, with one engine and with two (which add up).
 struct FamilyLevel {
+    F family = F::Merlin;
+    float one = 0.0f;
+    float two = 2.9f;
+};
+constexpr std::array kModelLevels{
+    FamilyLevel{F::Merlin, 0.0f, 2.9f},          FamilyLevel{F::Merlin2Stage, -0.5f, 2.45f},
+    FamilyLevel{F::Db60x, -0.8f, 2.25f},         FamilyLevel{F::Bmw801, -0.5f, 2.5f},
+    FamilyLevel{F::DoubleWasp, -0.75f, 2.25f},   FamilyLevel{F::DoubleWaspTurbo, -3.5f, -0.5f},
+    FamilyLevel{F::Kotobuki, -0.6f, 2.4f},       FamilyLevel{F::Sakae, -0.05f, 3.0f},
+    FamilyLevel{F::SakaeStacks, 0.15f, 3.1f},    FamilyLevel{F::Ha109, 0.05f, 3.1f},
+    FamilyLevel{F::Homare, -0.1f, 2.9f},         FamilyLevel{F::Allison, -0.85f, 2.15f},
+    FamilyLevel{F::AllisonTurbo, -2.05f, 0.75f}, FamilyLevel{F::Jumo, -0.95f, 2.05f},
+    FamilyLevel{F::Jumo213, -1.45f, 1.55f},      FamilyLevel{F::Kestrel, -0.65f, 2.1f},
+    FamilyLevel{F::BmwVI, -0.75f, 2.55f},        FamilyLevel{F::Sabre, -1.6f, 1.4f},
+};
+
+// Each family's recipe the same (a twin's pair is made as loud as one: kTwinGain), and how much its
+// own loudness falls at half throttle and at idle. Those on the model play theirs only if their
+// spec is broken or missing.
+struct RecipeLevel {
     F family;
     float one;
     float two;
-    float half = 0.0f;
-    float idle = 0.0f;
+    float half;
+    float idle;
 };
-constexpr std::array kFamilyLevels{
-    // On the engine model: a twin's two add up.
-    FamilyLevel{F::Merlin, 0.0f, 2.9f},
-    FamilyLevel{F::Merlin2Stage, -0.5f, 2.45f},
-    FamilyLevel{F::Db60x, -0.8f, 2.25f},
-    FamilyLevel{F::Bmw801, -0.5f, 2.5f},
-    FamilyLevel{F::DoubleWasp, -0.75f, 2.25f},
-    FamilyLevel{F::DoubleWaspTurbo, -3.5f, -0.5f},
-    FamilyLevel{F::Kotobuki, -0.6f, 2.4f},
-    FamilyLevel{F::Sakae, -0.05f, 3.0f},
-    FamilyLevel{F::SakaeStacks, 0.15f, 3.1f},
-    FamilyLevel{F::Ha109, 0.05f, 3.1f},
-    FamilyLevel{F::Homare, -0.1f, 2.9f},
-    // On their recipes: a twin's pair is made as loud as one (kTwinGain).
-    FamilyLevel{F::Kestrel, 3.0f, 3.05f, -0.2f, -2.7f},
-    FamilyLevel{F::Mercury, 3.1f, 3.15f, -0.5f, -4.4f},
-    FamilyLevel{F::Hercules, 3.25f, 3.25f, -0.3f, -2.7f},
-    FamilyLevel{F::Sabre, 3.35f, 3.35f, -0.1f, -1.9f},
-    FamilyLevel{F::BmwVI, 2.6f, 2.6f, -0.6f, -4.2f},
-    FamilyLevel{F::Jumo, 3.25f, 3.25f, -0.3f, -2.7f},
-    FamilyLevel{F::Jumo213, 3.3f, 3.3f, -0.4f, -2.2f},
-    FamilyLevel{F::Allison, 3.5f, 3.5f, -0.3f, -2.9f},
-    FamilyLevel{F::AllisonTurbo, 3.2f, 3.2f, -0.4f, -3.1f},
-    FamilyLevel{F::Wasp, 3.0f, 3.0f, -0.9f, -4.8f},
-    FamilyLevel{F::TwinWasp, 3.6f, 3.6f, -0.3f, -2.7f},
-    FamilyLevel{F::Cyclone, 2.95f, 2.8f, -1.1f, -5.2f},
-    FamilyLevel{F::Jet, 3.05f, 3.05f, -2.3f, -4.8f},
+constexpr std::array kRecipeLevels{
+    RecipeLevel{F::Merlin, 3.3f, 3.25f, -0.3f, -2.6f},
+    RecipeLevel{F::Merlin2Stage, 3.55f, 3.45f, -0.4f, -2.4f},
+    RecipeLevel{F::Db60x, 3.2f, 3.15f, -0.4f, -3.1f},
+    RecipeLevel{F::Bmw801, 2.95f, 2.95f, -0.6f, -3.7f},
+    RecipeLevel{F::DoubleWasp, 3.5f, 3.5f, -0.5f, -4.0f},
+    RecipeLevel{F::DoubleWaspTurbo, 3.45f, 3.45f, -0.6f, -3.6f},
+    RecipeLevel{F::Kotobuki, 3.1f, 3.1f, -0.6f, -4.8f},
+    RecipeLevel{F::Sakae, 3.6f, 3.7f, -0.3f, -2.9f},
+    RecipeLevel{F::SakaeStacks, 3.1f, 3.15f, -0.4f, -2.9f},
+    RecipeLevel{F::Ha109, 2.95f, 2.95f, -0.4f, -3.3f},
+    RecipeLevel{F::Homare, 3.4f, 3.4f, -0.4f, -3.1f},
+    RecipeLevel{F::Kestrel, 3.0f, 3.05f, -0.2f, -2.7f},
+    RecipeLevel{F::Mercury, 3.1f, 3.15f, -0.5f, -4.4f},
+    RecipeLevel{F::Hercules, 3.25f, 3.25f, -0.3f, -2.7f},
+    RecipeLevel{F::Sabre, 3.35f, 3.35f, -0.1f, -1.9f},
+    RecipeLevel{F::BmwVI, 2.6f, 2.6f, -0.6f, -4.2f},
+    RecipeLevel{F::Jumo, 3.25f, 3.25f, -0.3f, -2.7f},
+    RecipeLevel{F::Jumo213, 3.3f, 3.3f, -0.4f, -2.2f},
+    RecipeLevel{F::Allison, 3.5f, 3.5f, -0.3f, -2.9f},
+    RecipeLevel{F::AllisonTurbo, 3.2f, 3.2f, -0.4f, -3.1f},
+    RecipeLevel{F::Wasp, 3.0f, 3.0f, -0.9f, -4.8f},
+    RecipeLevel{F::TwinWasp, 3.6f, 3.6f, -0.3f, -2.7f},
+    RecipeLevel{F::Cyclone, 2.95f, 2.8f, -1.1f, -5.2f},
+    RecipeLevel{F::Jet, 3.05f, 3.05f, -2.3f, -4.8f},
 };
-static_assert(kFamilyLevels.size() == static_cast<std::size_t>(kEngineFamilies),
-              "every family has its loudness");
+static_assert(kRecipeLevels.size() == static_cast<std::size_t>(kEngineFamilies),
+              "every family's recipe has its loudness");
 // Flame-damping shrouds over the exhausts (the Mosquito's) take this off, dB.
 constexpr float kShroudDb = -3.15f;
 
-const FamilyLevel& family_level(F f) noexcept {
-    const auto it = std::find_if(kFamilyLevels.begin(), kFamilyLevels.end(),
-                                 [f](const FamilyLevel& l) { return l.family == f; });
-    return it != kFamilyLevels.end() ? *it : kFamilyLevels[0];
+// A family's row; the first one's (the Merlin's) for a family without: on the model, one with only
+// a custom spec.
+template <typename Rows> const auto& row_of(const Rows& rows, F f) noexcept {
+    const auto it =
+        std::find_if(rows.begin(), rows.end(), [f](const auto& l) { return l.family == f; });
+    return it != rows.end() ? *it : rows.front();
 }
 
 // The engine model's loudness under full throttle's, dB, a tenth of the throttle at a time from
@@ -257,8 +276,13 @@ float gain_of_db(float db) noexcept {
 // ---- Engines ----
 
 float engine_over_db(const EngineSound& e) noexcept {
-    const FamilyLevel& l = family_level(e.family);
+    const FamilyLevel& l = row_of(kModelLevels, e.family);
     return (e.engines > 1 ? l.two : l.one) + (e.shroud ? kShroudDb : 0.0f);
+}
+
+float recipe_over_db(const EngineSound& e) noexcept {
+    const RecipeLevel& l = row_of(kRecipeLevels, e.family);
+    return e.engines > 1 ? l.two : l.one;
 }
 
 float throttle_fall_db(float throttle) noexcept {
@@ -268,7 +292,7 @@ float throttle_fall_db(float throttle) noexcept {
 }
 
 std::int32_t recipe_level(EngineFamily f, float throttle) noexcept {
-    const FamilyLevel& l = family_level(f);
+    const RecipeLevel& l = row_of(kRecipeLevels, f);
     const float closed = 1.0f - std::clamp(throttle, 0.0f, 1.0f);
     float own = 0.0f; // its own fall: through its half's and its idle's, dB
     if (l.idle < 0.0f && l.half < 0.0f && closed > 0.0f) {
@@ -296,7 +320,7 @@ float dive_room(float mach) noexcept {
 }
 
 EngineBalance recipe_balance(const EngineSound& e, float throttle) noexcept {
-    return {gain_of_db(-engine_over_db(e)), throttle_fall_db(throttle)};
+    return {gain_of_db(-recipe_over_db(e)), throttle_fall_db(throttle)};
 }
 
 EngineBalance model_balance(const EngineSound& e, float throttle, float share, float airspeed_m_s,

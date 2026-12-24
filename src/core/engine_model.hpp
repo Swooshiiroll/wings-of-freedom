@@ -107,6 +107,9 @@ struct EngineBuild {
     std::array<std::uint32_t, kMaxEngineEvents> event_phase{}; // where in the cycle (2^32 is 720)
     std::array<std::uint8_t, kMaxEngineEvents> event_group{};  // the outlets' group it sounds from
     std::array<std::int32_t, kMaxEngineEvents> event_gain{};   // its trim, Q16 linear
+    // Each event two cylinders at once, one on each crankshaft (an h's): two half pulses through
+    // one stack, each its own size, never quite together.
+    bool two_at_once = false;
     std::int32_t rated_rpm = 0;
     std::int32_t idle_rpm = 0;
     std::int32_t rise_us = 0;
@@ -270,7 +273,9 @@ class EngineModel {
     void build_pulse() noexcept;
     void build_prop() noexcept;
     void fire(int event) noexcept;
-    void add_pulse(std::int32_t amp, std::int32_t flow, std::uint8_t group) noexcept;
+    // (`late` samples after it would)
+    void add_pulse(std::int32_t amp, std::int32_t flow, std::uint8_t group,
+                   std::int32_t late = 0) noexcept;
     std::int32_t next_random() noexcept; // 0..65535, the events' stream
     std::int32_t noise() noexcept;       // -32768..32767, the noises' stream
     std::int32_t normal() noexcept;      // about N(0, 1) in Q16, within 3, the events' stream

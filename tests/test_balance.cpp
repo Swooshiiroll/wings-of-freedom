@@ -105,6 +105,7 @@ struct Sky {
     int room = 40;
     int started = 0; // voices started and stopped so far
     int stopped = 0;
+    const EngineRecipes* recipes = &engines().recipes;
     EngineListen listen;
     Mixer mixer{48, 8};
     std::array<VoiceId, kEngineSlots> voice{};
@@ -123,7 +124,7 @@ struct Sky {
         l.view_w = 640.0f;
         l.mode = mode;
         std::vector<EngineAction> actions;
-        listen.plan(bodies, rules, l, engines().recipes, p, actions,
+        listen.plan(bodies, rules, l, *recipes, p, actions,
                     joined ? RevsClocks::client(tick + own, tick) : RevsClocks::world(tick),
                     RevsParams{}, room);
         for (const EngineAction& a : actions) {
@@ -278,6 +279,36 @@ TEST_CASE(
                       doctest::Approx(-26.0).epsilon(0.08));
             }
         }
+    }
+}
+
+TEST_CASE("A family whose spec is broken or missing plays its recipe as loud as the rest") {
+    EngineRecipes only = engines().recipes;
+    only.model.fill(false);
+    const auto loud = [&only](PlaneId plane, int step, float throttle, bool recipe) {
+        Sky sky;
+        sky.recipes = recipe ? &only : &engines().recipes;
+        sky.rules.add_fit(Fit{plane, outfit_with(FitPart::Engine, step)});
+        sky.bodies = {flying(sky.rules, plane, 0.0f, 0.0f, throttle)};
+        sky.bodies[0].fit = 0;
+        for (int t = 0; t < 5 * kTicksPerSecond; ++t) {
+            sky.frame(true);
+        }
+        return loudness_stereo_lufs(std::span(sky.out).subspan(2 * 48'000));
+    };
+    const double merlin = loud(PlaneId::Hurricane1, 0, 1.0f, false);
+    std::array<bool, kEngineFamilies> done{};
+    for (const EngineEntry& e : engine_entries()) {
+        bool& had = done[static_cast<std::size_t>(e.sound.family)];
+        if (had) {
+            continue;
+        }
+        had = true;
+        CAPTURE(family_id(e.sound.family));
+        const double full = loud(e.plane, e.step, 1.0f, true);
+        CHECK(std::abs(full - merlin) <= 0.6);
+        CHECK(loud(e.plane, e.step, 0.5f, true) - full == doctest::Approx(-7.0).epsilon(0.2));
+        CHECK(loud(e.plane, e.step, 0.0f, true) - full == doctest::Approx(-26.0).epsilon(0.08));
     }
 }
 
@@ -533,11 +564,12 @@ TEST_CASE(
     CHECK(fall.of(0).trim == doctest::Approx(1.4f).epsilon(0.001));
     CHECK(static_cast<float>(fall.of(0).model[0].level) / static_cast<float>(kUnity) ==
           doctest::Approx(1.0f / 1.6f / 1.4f).epsilon(0.001));
-    // On its recipe, which the balance turns down by 3.5 dB anywhere else, the same.
+    // On its recipe, which the balance turns down by 3.6 dB anywhere else, the same.
     Sky old;
-    old.bodies = {flying(old.rules, PlaneId::P40E, 0.0f, 0.0f)};
+    old.bodies = {flying(old.rules, PlaneId::F4F4, 0.0f, 0.0f)};
+    REQUIRE_FALSE(engines().recipes.on_model(body_engine(old.bodies[0], old.rules)));
     old.frame();
-    CHECK(old.of(0).trim == doctest::Approx(gain_of_db(-3.5f)).epsilon(0.02));
+    CHECK(old.of(0).trim == doctest::Approx(gain_of_db(-3.6f)).epsilon(0.02));
     old.bodies[0].engine_on = false;
     old.bodies[0].damage.going_down = true;
     old.bodies[0].damage.fall = Fall::Pilot;
@@ -574,8 +606,9 @@ TEST_CASE(
         own.frame(true);
     }
     const double mine = loudness_stereo_lufs(std::span(own.out).subspan(2 * 24'000));
-    for (const PlaneId plane :
-         {PlaneId::P51B, PlaneId::P47D, PlaneId::F4U1D, PlaneId::Bf110C, PlaneId::P40E}) {
+    for (const PlaneId plane : {PlaneId::P51B, PlaneId::P47D, PlaneId::F4U1D, PlaneId::Bf110C,
+                                PlaneId::P40E, PlaneId::P38F, PlaneId::Ju87D, PlaneId::Fw190D9,
+                                PlaneId::Fury1, PlaneId::He51B, PlaneId::Tempest5, PlaneId::F4F4}) {
         CAPTURE(plane_type(plane).id);
         CHECK(beside(plane, false) < mine + 1.0);
         CHECK(beside(plane, true) < mine + 3.0 + 1.0);
@@ -797,7 +830,7 @@ TEST_CASE(
             sky.own = joined ? 40 : 0;
             sky.bodies = {flying(sky.rules, PlaneId::Hurricane1, 0.0f, 0.0f),
                           flying(sky.rules, PlaneId::Spitfire1, 80.0f, 0.0f),
-                          flying(sky.rules, PlaneId::P40E, -80.0f, 0.0f)};
+                          flying(sky.rules, PlaneId::F4F4, -80.0f, 0.0f)};
             const Body whole = sky.bodies[0];
             const float mine = 20.0f * std::log10(own_engine_gain(mode, sky.p));
             const float arcade = 20.0f * std::log10(sky.p.own_engine);
@@ -864,7 +897,7 @@ TEST_CASE(
     "as it was; gliding, its wind is at its engine's level") {
     // (on the model, and on its recipe: it keeps its own balance, which yours doesn't as you fall)
     const std::array<std::pair<PlaneId, float>, 2> kFalls{
-        {{PlaneId::Hurricane1, 0.0f}, {PlaneId::P40E, -3.5f}}};
+        {{PlaneId::Hurricane1, 0.0f}, {PlaneId::F4F4, -3.6f}}};
     for (const auto& [plane, balance] : kFalls) {
         for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
             CAPTURE(plane_type(plane).id);
@@ -1339,8 +1372,8 @@ TEST_CASE("A voice's trim turns it up and down, and never counts for which voice
 }
 
 TEST_CASE("Throttled back, an old engine's backfires are as loud as ever over it") {
-    const Recipe& recipe = engines().kept[static_cast<std::size_t>(EngineFamily::Allison)];
-    const EngineSound e = engine_sound(PlaneId::P40E, Outfit{});
+    const Recipe& recipe = engines().kept[static_cast<std::size_t>(EngineFamily::TwinWasp)];
+    const EngineSound e = engine_sound(PlaneId::F4F4, Outfit{});
     const auto peak = [&](std::int32_t level, bool starved) {
         Mixer m(4, 1);
         VoiceParams v;
@@ -1363,8 +1396,8 @@ TEST_CASE("Throttled back, an old engine's backfires are as loud as ever over it
         }
         return most;
     };
-    const std::int32_t idle = recipe_level(EngineFamily::Allison, 0.0f);
-    CHECK(recipe_level(EngineFamily::Allison, 1.0f) == kUnity);
+    const std::int32_t idle = recipe_level(EngineFamily::TwinWasp, 0.0f);
+    CHECK(recipe_level(EngineFamily::TwinWasp, 1.0f) == kUnity);
     CHECK(idle < kUnity / 10);
     CHECK(peak(idle, false) < peak(kUnity, false) / 8);
     CHECK(peak(idle, true) > 4 * peak(idle, false));

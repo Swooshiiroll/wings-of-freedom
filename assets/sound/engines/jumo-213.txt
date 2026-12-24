@@ -1,0 +1,26 @@
+# The Jumo 213 family (#419; design/sound_engine_model.md, The inline engines as built): the Fw
+# 190D-9's Jumo 213A, set by ear and by numbers alone: no recording of one was found. The 211's 35 L
+# turned a quarter faster, at 3,250 rpm: big, fast and hard-working.
+name JUMO 213
+# A 60-degree inverted V12 [12].
+layout inverted-vee 12 60
+# The 213A's order [S10], the 210's and 211's too.
+order 1 9 4 11 2 7 6 10 3 8 5 12
+rpm idle 600
+# Six stubs a side, below the crank.
+outlets stubs 6 side spacing 0.17 from 0.9 height -0.3
+pulse rise 0.53 decay 1.05 dip 0.55
+closed 0.09
+stub 0.2 q 1.5 level -4.8
+formant 250 1.4 -3.8
+formant 450 2.5 -4.3
+formant 840 2.2 -9.3
+direct -40
+# The most hiss of the V12s with open stubs: how hard it works.
+flow 0.42
+jitter 0.17 timing 0.14 wander 0.005 1.0
+# As the 211's, a little evener.
+trim 2 -3 1 -3 2 -1 2 -3 1 -3 2 -1
+afterfire 0.3
+# Its high-cut, at the top (decided 52): sound.engine_highcut scales it.
+highcut 20000

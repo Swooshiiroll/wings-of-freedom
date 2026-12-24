@@ -1,0 +1,30 @@
+# The Kestrel family (#419; design/sound_engine_model.md, The inline engines as built): one generic
+# sound for the Rolls-Royce Kestrels (the IIS, IIIS, S, VI and XVI: the Fury I, the Heyford's two,
+# the Bf 109B's step 1), set by ear and by numbers alone: no recording of one was found. Each plane
+# plays it at its own rated rpm and prop (decided 33). The Merlin's small forebear, 21 L against its
+# 27: light and quick.
+name KESTREL
+# A 60-degree V12 [1].
+layout vee 12 60
+# The Merlin's order, which its bigger sibling the Buzzard had too [S10]: likely.
+order 1A 6B 4A 3B 2A 5B 6A 1B 3A 4B 5A 2B
+rpm idle 550
+# Six stubs a side: not found for any of its planes, so the plainest.
+outlets stubs 6 side spacing 0.14 from 0.55 height 0.3
+# Small cylinders: the shortest pulses of the V12s.
+pulse rise 0.42 decay 0.58 dip 0.7
+closed 0.17
+stub 0.13 q 1.8 level -3.5
+# The highest tones of the V12s.
+formant 470 1.4 0
+formant 840 2 -2
+formant 1250 2 -8.5
+direct -40
+flow 0.18
+# A carburetted engine of about 1930: its revs drift more than the later ones'.
+jitter 0.16 timing 0.12 wander 0.013 1.3
+# One bank a little louder, and a flutter once a turn of the crank: one of its six the weakest.
+trim 2 -1 1 -4 1 -2 2 -1 1 -4 1 -2
+afterfire 0.45
+# Its high-cut, at the top (decided 52): sound.engine_highcut scales it.
+highcut 20000

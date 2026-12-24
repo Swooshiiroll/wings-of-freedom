@@ -15,6 +15,7 @@
 
 #include "core/engine_sound.hpp"
 #include "core/hash.hpp"
+#include "core/loudness.hpp"
 #include "core/sound_recipe.hpp"
 #include "core/sound_sheet.hpp"
 #include "core/synth.hpp"
@@ -93,6 +94,13 @@ constexpr Family kFamilies[] = {
     {"sakae-stacks", {2750, 3, 5833, 3050}, 500, PlaneId::A6M5, 0},
     {"ha109", {2650, 3, 6875, 3000}, 500, PlaneId::Ki44, 0},
     {"homare", {2900, 4, 5000, 3050}, 500, PlaneId::Ki84, 0},
+    {"allison", {3000, 3, 5000, 3353}, 700, PlaneId::P40E, 0},
+    {"allison-turbo", {3000, 3, 5000, 3505}, 700, PlaneId::P38F, 0},
+    {"jumo", {2600, 3, 5950, 3400}, 550, PlaneId::Ju87D, 0},
+    {"jumo-213", {3250, 3, 4170, 3500}, 600, PlaneId::Fw190D9, 0},
+    {"kestrel", {2750, 2, 5530, 3000}, 550, PlaneId::Fury1, 0},
+    {"bmw6", {1700, 2, 10000, 3000}, 350, PlaneId::He51B, 0},
+    {"sabre", {3700, 4, 2740, 4267}, 700, PlaneId::Tempest5, 0},
 };
 
 // The sheet's renders (design/sound_engine_model.md, The sheet's renders): six seconds after a
@@ -979,6 +987,175 @@ TEST_CASE("A build set to another row plays as if built for it") {
     CHECK(pieces == render_engine(build_engine(spec, row), 2, inputs(3000, 1.0, 150), kRate / 2));
 }
 
+TEST_CASE(
+    "An h's event is two cylinders at once: half a pulse each, the two never quite together") {
+    // The same twelve firings, the sides in turn, as an h 24's and a V12's: with nothing random the
+    // same sound.
+    const std::string rest = "rpm idle 600\npulse rise 0.4 decay 0.9 dip 0.6\nstub 0.17 q 1.5\n";
+    const std::string h = "name H\nlayout h 24\norder T1/B1 T7/B7 T2/B2 T8/B8 T3/B3 T9/B9 T4/B4 "
+                          "T10/B10 T5/B5 T11/B11 T6/B6 T12/B12\n"
+                          "outlets pairs 6 side spacing 0.15 from 0.6 height 0\n" +
+                          rest;
+    const std::string v = "name V\nlayout vee 12 60\norder 1A 1B 2A 2B 3A 3B 4A 4B 5A 5B 6A 6B\n"
+                          "outlets stubs 6 side spacing 0.15 from 0.6 height 0.3\n" +
+                          rest;
+    const EngineRow bare{3700, 0, 0, 0};
+    const EngineBuild two = build_engine(spec_of(h), bare);
+    CHECK(two.two_at_once);
+    CHECK(two.events == 12);
+    CHECK(two.groups == 2);
+    for (int e = 0; e < two.events; ++e) {
+        CHECK(static_cast<int>(two.event_group[static_cast<std::size_t>(e)]) == e % 2);
+    }
+    CHECK_FALSE(build_engine(spec_of(v), bare).two_at_once);
+    const std::vector<std::int16_t> a = render_engine(two, 4, inputs(3700, 1.0), kRate);
+    const std::vector<std::int16_t> b =
+        render_engine(build_engine(spec_of(v), bare), 4, inputs(3700, 1.0), kRate);
+    int apart = 0;
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        apart = std::max(apart, std::abs(a[i] - b[i]));
+    }
+    CHECK(peak(b, 0, b.size()) > 1000);
+    CHECK(apart <= 4); // (the halves' rounding)
+    // Its two cylinders' timing their own: apart, their pulses pile up less.
+    const std::vector<std::int16_t> loose = render_engine(
+        build_engine(spec_of(h + "jitter 0 timing 0.3\n"), bare), 4, inputs(3700, 1.0), kRate);
+    CHECK(rms(loose, 0, loose.size()) < 0.95 * rms(a, 0, a.size()));
+    // At the parser's limits none of its 24 is dropped.
+    std::string most = h + "jitter 1 timing 0.4 wander 0.1 5\nafterfire 1 rate 20 for 5\n"
+                           "pipe left 1\n";
+    most.replace(most.find("pulse rise 0.4 decay 0.9 dip 0.6"), 32, "pulse rise 2 decay 5.5 dip 1");
+    EngineModel m;
+    m.start(build_engine(spec_of(most), EngineRow{4000, 4, 2740, 4267}), 13,
+            inputs(4000, 1.0, 150));
+    std::vector<std::int16_t> s(static_cast<std::size_t>(4 * kRate));
+    m.render(s.data(), 4 * kRate);
+    EngineInputs dive = inputs(4000, 0.0, 200);
+    dive.overrun = kUnity;
+    m.set(dive);
+    m.render(s.data(), 4 * kRate);
+    CHECK(m.dropped() == 0);
+}
+
+TEST_CASE("Each inline engine is told apart from every other family, the Allison from the Merlin "
+          "above all; none has a steady buzz") {
+    // design/sound_engine_model.md, The inline engines as built: at full throttle, by the third
+    // octaves from 63 Hz to 5 kHz (none counted under -40 dB): the approved V12s are 3.2 dB apart.
+    constexpr std::array<const char*, 7> kInline{"allison", "allison-turbo", "jumo", "jumo-213",
+                                                 "kestrel", "bmw6",          "sabre"};
+    std::vector<EngineMeasures> all;
+    for (const Family& f : kFamilies) {
+        const double firing = f.row.rated_rpm * shipped_spec(f.id).events / 120.0;
+        all.push_back(engine_measures(sheet_full(f, 0, 0, false), firing, 12));
+    }
+    const auto of = [&all](std::string_view id) -> const EngineMeasures& {
+        std::size_t at = 0;
+        while (id != kFamilies[at].id) {
+            ++at;
+        }
+        return all[at];
+    };
+    for (const char* id : kInline) {
+        CAPTURE(id);
+        const EngineMeasures& mine = of(id);
+        for (std::size_t k = 0; k < all.size(); ++k) {
+            if (std::string_view(id) == kFamilies[k].id) {
+                continue;
+            }
+            CAPTURE(kFamilies[k].id);
+            double sum = 0.0;
+            int bands = 0;
+            for (int b = 0; b < kThirdOctaves; ++b) {
+                if (third_octave_hz(b) > 60.0 && third_octave_hz(b) < 5'200.0) {
+                    const auto i = static_cast<std::size_t>(b);
+                    const double d =
+                        std::max(mine.bands_db[i], -40.0) - std::max(all[k].bands_db[i], -40.0);
+                    sum += d * d;
+                    ++bands;
+                }
+            }
+            CHECK(std::sqrt(sum / bands) > 3.1);
+        }
+        // No steadier a note than the firing beat of the approved ones (17 dB), but for the BMW
+        // VI, whose every beat is meant to be heard; and no spikier.
+        CHECK(mine.pulse_db < (std::string_view(id) == "bmw6" ? 20.0 : 18.0));
+        CHECK(mine.kurtosis < 4.0);
+    }
+    // The Allison and the Merlin, both a V12 at 3,000 rpm: the Allison's tones are higher, its
+    // firing beat over its half-turn lope (the comb's 12th line and its 4th), the Merlin's under.
+    const EngineMeasures& allison = of("allison");
+    const EngineMeasures& merlin = of("merlin");
+    CHECK(allison.centre_hz > merlin.centre_hz + 60.0);
+    CHECK(allison.comb[11] > allison.comb[3] + 4.0);
+    CHECK(merlin.comb[11] < merlin.comb[3] - 4.0);
+}
+
+TEST_CASE("Every shipped family crackles after a chop and in a dive with the throttle back, and "
+          "misses when it's hurt") {
+    // Decided 5, 47 and 51, and #410's misfires, over each family as it ships.
+    for (const Family& f : kFamilies) {
+        CAPTURE(f.id);
+        const EngineBuild b = build_engine(shipped_spec(f.id), f.row);
+        const int falling = f.idle + (f.row.rated_rpm - f.idle) * 4 / 10; // (its revs on the way)
+        const EngineInputs open = inputs(f.row.rated_rpm, 1.0, 100);
+        const EngineInputs shut = inputs(falling, 0.0, 100);
+        const EngineInputs calm = inputs(f.idle, 0.0, 220);
+        EngineInputs dive = calm;
+        dive.overrun = kUnity;
+        const std::uint32_t seed = engine_seed(f.id, 0, 0);
+        const std::vector<std::int16_t> steady = render_engine(b, seed, shut, 2 * kRate, kRate / 2);
+        const std::vector<std::int16_t> chop =
+            render_engine(b, seed, open, 3 * kRate, 0, kRate, shut);
+        // From a quarter of a second after it, the last full pulses gone.
+        CHECK(dbfs(peak(chop, kRate * 5 / 4, chop.size())) >
+              dbfs(peak(steady, 0, steady.size())) + 8.0);
+        const std::vector<std::int16_t> level = render_engine(b, seed, calm, 2 * kRate, kRate / 2);
+        const std::vector<std::int16_t> diving = render_engine(b, seed, dive, 4 * kRate);
+        CHECK(dbfs(peak(diving, 0, diving.size())) > dbfs(peak(level, 0, level.size())) + 12.0);
+        // Rough: whole firings go missing, so its loudness from one 20 ms to the next jumps about.
+        EngineInputs hurt = open;
+        hurt.faults.miss = kUnity / 4;
+        hurt.faults.cough = kUnity;
+        const auto spread = [&](const EngineInputs& in) {
+            const std::vector<std::int16_t> s = render_engine(b, seed, in, 5 * kRate, kRate / 4);
+            constexpr std::size_t kSome = kRate / 50;
+            double sum = 0.0;
+            double squares = 0.0;
+            const auto n = static_cast<double>(s.size() / kSome);
+            for (std::size_t at = 0; at + kSome <= s.size(); at += kSome) {
+                const double l = dbfs(rms(s, at, at + kSome));
+                sum += l / n;
+                squares += l * l / n;
+            }
+            return std::sqrt(squares - sum * sum);
+        };
+        CHECK(spread(open) < 1.6);
+        CHECK(spread(hurt) > 3.0);
+    }
+}
+
+TEST_CASE(
+    "Throttled back, every inline engine falls as the Merlin does: 7 dB at half, 26 at idle") {
+    for (const Family& f : kFamilies) {
+        const std::string_view id = f.id;
+        if (id != "merlin" && id != "allison" && id != "allison-turbo" && id != "jumo" &&
+            id != "jumo-213" && id != "kestrel" && id != "bmw6" && id != "sabre") {
+            continue;
+        }
+        CAPTURE(f.id);
+        const EngineBuild b = build_engine(shipped_spec(f.id), f.row);
+        const auto loud = [&](int rpm, double load, int airspeed) {
+            return loudness_lufs(render_engine(b, engine_seed(f.id, 0, 0),
+                                               inputs(rpm, load, airspeed), kSheetCount,
+                                               kSheetSettle));
+        };
+        const double full = loud(f.row.rated_rpm, 1.0, 150);
+        const double half = loud(f.idle + (f.row.rated_rpm - f.idle) / 2, 0.5, 120);
+        CHECK(std::abs(half - full + 7.0) < 1.6);
+        CHECK(std::abs(loud(f.idle, 0.0, 0) - full + 26.0) < 1.6);
+    }
+}
+
 TEST_CASE("The families' rows here are the game's table's, as the sheet plays them") {
     for (const Family& f : kFamilies) {
         CAPTURE(f.id);
@@ -1016,6 +1193,8 @@ TEST_CASE("The model gives the same samples on every compiler (golden hashes)") 
     //   The sheet's peaks and RMS are as they were to 0.1 dB. The test spec's (its own `highcut
     //   6000`) didn't move.
     // - Japan's families (2026-12-22): five new specs, their fifteen hashes added; no other moved.
+    // - the inline engines (2026-12-23, build plan E): seven new specs, their twenty-one hashes
+    //   added (the Sabre's an h, whose events are two cylinders); no other moved.
     // The test spec with every line, through a chop at half a second.
     {
         const EngineBuild b = build_engine(spec_of(kEvery), kSpitfireIX);
@@ -1037,6 +1216,13 @@ TEST_CASE("The model gives the same samples on every compiler (golden hashes)") 
         {13059785707622051623ull, 7368491289501733545ull, 10716280072591148095ull},  // sakae-stacks
         {12095654548490870185ull, 15173112392664117411ull, 12027009416718803312ull}, // ha109
         {7956132624939618121ull, 1670257762551308549ull, 252534022130148364ull},     // homare
+        {6686499336094228069ull, 5860337806412817369ull, 9349989637475688483ull},    // allison
+        {17719321004610658923ull, 13639645700270833973ull, 8266768792653505294ull}, // allison-turbo
+        {11342649379538308938ull, 5195326811097562458ull, 17565289583734390614ull}, // jumo
+        {5535091121967464344ull, 6543308876479604059ull, 8265238094491550083ull},   // jumo-213
+        {6821793086509594429ull, 15699049848276760937ull, 13755314600628892510ull}, // kestrel
+        {6272427995561778641ull, 2351309238928869846ull, 5677977256282520404ull},   // bmw6
+        {860676565028417739ull, 7336171978439406226ull, 2599488899807521870ull},    // sabre
     };
     REQUIRE(std::size(hashes) == std::size(kFamilies));
     for (std::size_t f = 0; f < std::size(kFamilies); ++f) {

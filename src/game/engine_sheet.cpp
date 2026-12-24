@@ -31,7 +31,7 @@ struct SheetEngine {
     PlaneId plane;
     int step;
 };
-constexpr std::array<SheetEngine, 11> kSheetEngines{{
+constexpr std::array<SheetEngine, 18> kSheetEngines{{
     {"merlin", PlaneId::Spitfire1, 0},        // Merlin III, 3 blades: typical 3.28 m
     {"merlin-2stage", PlaneId::Spitfire9, 1}, // Merlin 66: Rotol, 10 ft 9 in
     {"db60x", PlaneId::Bf109G6, 0},           // DB 605A-1: VDM 9-12087, 3.0 m
@@ -43,6 +43,13 @@ constexpr std::array<SheetEngine, 11> kSheetEngines{{
     {"sakae-stacks", PlaneId::A6M5, 0},       // Sakae 21: 3 blades, 3.05 m
     {"ha109", PlaneId::Ki44, 0},              // Ha-109: 3 blades, 3.0 m
     {"homare", PlaneId::Ki84, 0},             // Ha-45-21: 4 blades, 3.05 m
+    {"allison", PlaneId::P40E, 0},            // V-1710-39: Curtiss Electric, 11 ft
+    {"allison-turbo", PlaneId::P38F, 0},      // V-1710-49/53: Curtiss Electric, 11 ft 6 in
+    {"jumo", PlaneId::Ju87D, 0},              // Jumo 211J: 3 blades, 3.4 m
+    {"jumo-213", PlaneId::Fw190D9, 0},        // Jumo 213A: 3 blades, 3.5 m
+    {"kestrel", PlaneId::Fury1, 0},           // Kestrel IIS: 2 blades, 3.0 m
+    {"bmw6", PlaneId::He51B, 0},              // BMW VI 7.3Z: 2 blades, direct drive, 3.0 m
+    {"sabre", PlaneId::Tempest5, 0},          // Sabre IIA: 4 blades, 14 ft
 }};
 
 // What each is rendered at (design/sound_engine_model.md, The sheet's renders): its rpm (kIdle: the

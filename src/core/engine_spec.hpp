@@ -54,6 +54,11 @@ namespace wof {
 //                              and `right` groups. Its places (metres): `spacing` between outlets
 //                              (0.05-1), the first `from` the prop (0-5) and `height` above the
 //                              crank (-1 to 1; below on an inverted vee)
+//   outlets pairs 6 side spacing 0.17 from 0.6 height 0
+//                              where an h's leaves: its stacks, each an event's two cylinders (an
+//                              upper and a lower, 6 a side on an h 24), as a vee's. Each crankshaft's
+//                              first half is the `left` side, its second the `right` (T1-T6 and
+//                              B1-B6, T7-T12 and B7-B12), so an event's two are on one side
 //   outlets groups left 12 13 14 1 right 2 3 4 5 under 6 7 8 9 10 11
 //                              where a radial's exhaust leaves: its outlets' groups (`left`,
 //                              `right`, `under`; one to three, each once) and the cylinders each
@@ -113,8 +118,8 @@ namespace wof {
 // clang-format on
 //
 // Not built yet, so a mistake for now, naming the build step that brings it: `valves`, `gear`,
-// `cockpit`, outlets `ring` and `turbo`, and an h's outlets (design/sound_engine_model.md, Build
-// plan). Outlets `shroud` is a mistake too: the shrouds are the plane's (`shroud` above).
+// `cockpit`, outlets `ring` and `turbo` (design/sound_engine_model.md, Build plan). Outlets
+// `shroud` is a mistake too: the shrouds are the plane's (`shroud` above).
 
 inline constexpr int kMaxCylinders = 24;
 inline constexpr int kMaxEngineEvents = 24;
@@ -122,8 +127,8 @@ inline constexpr int kMaxFormants = 4;
 inline constexpr int kMaxStages = 2;
 inline constexpr int kMaxLikeDepth = 4;
 inline constexpr std::size_t kMaxEngineName = 24;
-// The outlets' groups: a vee's two banks, a radial's left, right and under (core/engine_model rings
-// each group's pipe or stub on its own; the formants are on them all).
+// The outlets' groups: a vee's two banks, an h's two sides, a radial's left, right and under
+// (core/engine_model rings each group's pipe or stub on its own; the formants are on them all).
 inline constexpr int kMaxOutletGroups = 3;
 inline constexpr int kGroupLeft = 0;
 inline constexpr int kGroupRight = 1;
@@ -264,6 +269,22 @@ struct EngineSpec {
 
     friend bool operator==(const EngineSpec&, const EngineSpec&) = default;
 };
+
+// The outlets' group a cylinder's exhaust leaves by: a vee's bank, an h's side (each crankshaft's
+// first half is the left), a radial's `outlets groups` (-1: none given yet).
+[[nodiscard]] constexpr int outlet_group_of(const EngineSpec& s, int cylinder) noexcept {
+    const auto c = static_cast<std::size_t>(cylinder);
+    switch (s.layout) {
+    case EngineLayout::Radial:
+        return s.outlet_group[c];
+    case EngineLayout::H:
+        return s.place[c] > s.cylinders / 4 ? kGroupRight : kGroupLeft;
+    case EngineLayout::Vee:
+    case EngineLayout::InvertedVee:
+        break;
+    }
+    return s.bank[c];
+}
 
 struct EngineSpecParse {
     EngineSpec spec;

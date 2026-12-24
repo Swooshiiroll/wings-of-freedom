@@ -1,0 +1,23 @@
+# The turbo Allison family (#419; design/sound_engine_model.md, The inline engines as built): one
+# generic sound for the V-1710s with a turbo-supercharger (the P-38F's two, the P-36A's step 1), set
+# by ear and by numbers alone. Each plane plays it at its own rated rpm and prop (decided 33). The
+# Allison's engine, its exhaust through the turbine first, which "muffled the exhaust, making the
+# P-38's operation relatively quiet" [19]: low and soft, hardly any bark, a broad rush over it (the
+# P-38L's pass, R8: a flat hump and a weak firing beat). No turbine whine (decided 38).
+like allison
+name ALLISON TURBO
+# Smoothed by the long way through the turbine: slower pulses, no stub's ring to speak of.
+pulse rise 0.6 decay 0.8 dip 0.6
+closed 0.08
+stub 0.25 q 0.8 level -12
+formant 260 0.8 -6
+formant 680 0.8 -6
+# Mostly the gas rushing through.
+flow 0.7
+# Its cylinders evened out, the beat between them blurred.
+jitter 0.13 timing 0.2 wander 0.006 0.8
+trim 0 0 0 0 0 0 0 0 0 0 0 0
+turbo muffle 720 level 0
+afterfire 0.2
+# Its own high-cut (decided 52): sound.engine_highcut scales it.
+highcut 20000

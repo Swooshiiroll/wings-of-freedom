@@ -184,7 +184,7 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   it's loudest and 40 dB down, and an engine loop's measures from design/sound_engine_model.md,
   Validation), with no window and no audio device; a recipe with mistakes is
   listed by line and left out (exit code 1). It also renders each engine-model spec the sheet has
-  a plane for (#419, one generic spec per engine family: eleven so far, from `assets/sound/engines/`,
+  a plane for (#419, one generic spec per engine family: eighteen so far, from `assets/sound/engines/`,
   a `custom/sound/engines/` file of the same name first) as
   `model-FAMILY-{idle,half,full,chop}.wav` and `.png`, each with its measures and its
   cost as a share of a core; a spec with mistakes is listed by line and left out (exit code 1). It
@@ -203,7 +203,8 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   `bombs-*`, `crash-LOOK-PLANE`, `crash-yours*`, `crashes-busy`, `collision-*` and `flak-*`, with
   the same; and the hurt and dying engines (#410, the same doc): `hurt-TROUBLE-ENGINE` and `-sim`,
   `hurt-howl-*`, `hurt-jet` and `hurt-busy`; and the wounds: `wound-*`; and
-  the engines' and guns' balance (#455, design/sound.md, Balance): `balance-*`, each with a `-before`.
+  the engines' and guns' balance (#455, design/sound.md, Balance): `balance-*`, each with a `-before`; and
+  the inline engines (#419): `inline-FAMILY`, with `-before` and `-past`, and `hurt-inline-FAMILY`.
   `--ref-sheet DIR` pictures every 48 kHz mono 16-bit
   `*.wav` in DIR (real recordings, kept outside the repo; design/sound_engines.md) as `NAME.png`
   beside it, with a `numbers.txt` in DIR, in the same panels and numbers; `--ref-from S --ref-len

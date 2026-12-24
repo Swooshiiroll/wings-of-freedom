@@ -47,10 +47,15 @@ struct Ship {
     const char* word;
     PlaneId plane;
 };
-constexpr std::array<Ship, 4> kShips{{{"merlin", "SPITFIRE I, MERLIN", PlaneId::Spitfire1},
+// On the engine model, one of them an inline engine of build plan E; one on its recipe; and a twin.
+constexpr std::array<Ship, 5> kShips{{{"merlin", "SPITFIRE I, MERLIN", PlaneId::Spitfire1},
                                       {"bmw801", "FW 190A-8, BMW 801", PlaneId::Fw190A8},
                                       {"allison", "P-40E, ALLISON", PlaneId::P40E},
+                                      {"wasp", "P-26A, WASP", PlaneId::P26A},
                                       {"twin", "BF 110C, THE RIGHT ENGINE", PlaneId::Bf110C}}};
+constexpr std::array<EngineFamily, 7> kInline{
+    EngineFamily::Allison, EngineFamily::AllisonTurbo, EngineFamily::Jumo, EngineFamily::Jumo213,
+    EngineFamily::Kestrel, EngineFamily::BmwVI,        EngineFamily::Sabre};
 
 // The engines of some planes heard and mixed as main.cpp has it, tick by tick.
 class Hearing {
@@ -272,7 +277,7 @@ double cost_percent(const Engines& engines, const std::vector<EngineFaults>& eac
         for (std::size_t k = 0; k < each.size(); ++k) {
             const EngineFaults& f = each[k];
             const EngineSound e =
-                engine_sound(model ? PlaneId::Spitfire1 : PlaneId::P40E, Outfit{});
+                engine_sound(model ? PlaneId::Spitfire1 : PlaneId::F4F4, Outfit{});
             const auto family = static_cast<std::size_t>(e.family);
             v.model[0] = {e.rpm * kUnity, kUnity, 0, 150, f.end == EngineEnd::None};
             v.model[0].faults = f;
@@ -407,6 +412,38 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
              "from the camera: yours, its engine good, from 1.5 s, into the ground",
              fly(s.plane, Trouble::Howling, From::Yours, HearMode::Arcade));
     }
+    // The inline engines of build plan E: one flight of each nearly dead, shot out and out of fuel,
+    // and every other trouble of theirs held to the guards below, in both modes.
+    for (const EngineFamily family : kInline) {
+        const auto entries = engine_entries();
+        const auto e = std::find_if(entries.begin(), entries.end(), [&](const EngineEntry& x) {
+            return x.sound.family == family && x.step == 0 &&
+                   plane_type(x.plane).role == Role::Fighter;
+        });
+        if (e == entries.end()) {
+            continue;
+        }
+        Samples all;
+        std::string starts;
+        double from_s = 0.0;
+        for (const Trouble t : {Trouble::NearlyDead, Trouble::ShotOut, Trouble::OutOfFuel}) {
+            starts += (from_s > 0.0 ? "; from " + fixed(from_s, 1) + " s " : "") +
+                      std::string(trouble_word(t));
+            join(all, fly(e->plane, t, From::Yours, HearMode::Arcade));
+            from_s += each_s(e->plane, t, From::Yours);
+        }
+        keep(std::string("hurt-inline-") + family_id(family),
+             upper(std::string(plane_type(e->plane).id)) + ", " + upper(family_id(family)) +
+                 ": NEARLY DEAD, SHOT OUT, OUT OF FUEL  (ARCADE)",
+             "ARCADE, yours: " + starts, all);
+        for (const HearMode mode : kModes) {
+            for (int k = 0; k < kTroubles; ++k) {
+                const auto trouble = static_cast<Trouble>(k);
+                step = std::max(step, biggest_step(fly(e->plane, trouble, From::Yours, mode)));
+                step = std::max(step, biggest_step(fly(e->plane, trouble, From::Past, mode)));
+            }
+        }
+    }
     {
         Samples all = fly(PlaneId::Spitfire1, Trouble::FallingDead, From::Yours, HearMode::Arcade);
         fade_ends(all);
@@ -486,14 +523,17 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
                "% of a core; eight falling planes' winds " +
                fixed(glide_cost(engines, 8, false), 2) + "%\n";
     // Your howl against your own crash, the softest look of it: the loudest 125 ms of each, for the
-    // twins and the loudest singles.
+    // twins, the loudest singles and the inline engines.
     // And each howl's share over 5 kHz as it races against before it did (-55 dB at least, a
     // muffled engine's being next to nothing): a crackle's is 6 to 14 dB over it.
     double howl_over_crash = -99.0;
     double harsher = -99.0;
     double single_over_crash = -99.0;
-    for (const PlaneId plane : {PlaneId::Bf110C, PlaneId::Ki45, PlaneId::Mosquito6, PlaneId::P38F,
-                                PlaneId::Beaufighter1, PlaneId::P51B, PlaneId::Spitfire9}) {
+    for (const PlaneId plane :
+         {PlaneId::Bf110C, PlaneId::Ki45, PlaneId::Mosquito6, PlaneId::P38F, PlaneId::Beaufighter1,
+          PlaneId::P51B, PlaneId::Spitfire9, PlaneId::P40E, PlaneId::Ju87D, PlaneId::Bf109B,
+          PlaneId::Fw190D9, PlaneId::Fury1, PlaneId::He51B, PlaneId::Tempest5,
+          PlaneId::Typhoon1b}) {
         const Samples howl = fly(plane, Trouble::Howling, From::Yours, HearMode::Arcade);
         const double loud = loudest_125(howl, 0, howl.size());
         const auto over_5k = [&howl](double from, double to) {

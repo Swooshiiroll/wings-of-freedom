@@ -263,6 +263,7 @@
 #include "game/hangar_view.hpp"
 #include "game/hit_sheet.hpp"
 #include "game/hit_sounds.hpp"
+#include "game/inline_sheet.hpp"
 #include "game/menu_view.hpp"
 #include "game/mp_view.hpp"
 #include "game/pad_view.hpp"
@@ -1368,6 +1369,10 @@ int save_sound_sheet(const char* dir) {
     // The engine model's renders (#419, step 2): the Merlins' specs at idle, cruise, full, N1's
     // run-up and a chop.
     if (game::save_engine_models(base != nullptr ? base : "", folder, numbers) != 0) {
+        result = 1;
+    }
+    // The inline engines (#419, build plan E): each as the game plays it, before and after.
+    if (game::save_inline_engines(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
     // The gun model's renders (#408): the 28 guns, every fighter's fits, and others' flown past.
