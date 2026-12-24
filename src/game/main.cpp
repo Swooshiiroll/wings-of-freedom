@@ -130,7 +130,9 @@
 //                     and guns, fits and bombers' gunners flown past you (gun-*.wav, #408), and
 //                     each calibre's hits on each surface and in flight (hit-*.wav, hits-*.wav),
 //                     and the bombs, crashes and flak (blast-*, rush-*, bomb*-*, crash*-*,
-//                     collision-* and flak-*.wav, #409), with their measures and guards
+//                     collision-* and flak-*.wav, #409), and hits on other planes at three
+//                     strengths and what's outside your plane before and since #463
+//                     (hits-quiet-*, outside-*.wav), with their measures and guards
 //     --ref-sheet DIR developer tool: picture every *.wav in DIR (48 kHz mono 16-bit, a real
 //                     recording to match a recipe against) as NAME.png like the sound sheet's,
 //                     with numbers.txt, and exit; --ref-from S and --ref-len S picture a stretch
@@ -265,6 +267,7 @@
 #include "game/hit_sounds.hpp"
 #include "game/menu_view.hpp"
 #include "game/mp_view.hpp"
+#include "game/outside_sheet.hpp"
 #include "game/pad_view.hpp"
 #include "game/plane_sprites.hpp"
 #include "game/rules_view.hpp"
@@ -1396,6 +1399,10 @@ int save_sound_sheet(const char* dir) {
     }
     // The balance of the engines and the guns (#455): its measures, its limits, before and after.
     if (game::save_balance_models(base != nullptr ? base : "", folder, numbers) != 0) {
+        result = 1;
+    }
+    // What's outside your plane (#463): each kind of it in both Sound Modes, and hits on others.
+    if (game::save_outside_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
     // Your wounds' (#410 step 5): the shock, the ringing and what stays.

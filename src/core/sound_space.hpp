@@ -75,27 +75,29 @@ struct SoundParams {
     float sim_own_guns = 0.63f;
     float own_gunner = 0.7f;
     // Others' guns (#408 build plan C; design/sound_guns.md, Others' guns are a share of yours, and
-    // Distance, Doppler and pan): this share of your guns' loudness (own_guns, or sim_own_guns from
-    // your cockpit in SIMULATION), then by distance as every outside sound. And the air dulls them
-    // (air_muffle): open up to falloff_u, gun_far_hz at range_u.
+    // Distance, Doppler and pan): this share of your guns' loudness in ARCADE (own_guns), in either
+    // Sound Mode, then by distance and through your cockpit as every outside sound (#463,
+    // outside_muffle). And the air dulls them (air_muffle): open up to falloff_u, gun_far_hz at
+    // range_u.
     float other_guns = 1.0f;
     // The balance (#455, design/sound.md, Balance; core/balance.hpp). Other planes' engines: one
-    // right beside you is this share of your own engine's loudness (own_engine, or sim_own_engine
-    // through your cockpit); and all of them together are never louder than one so close by more
-    // than this (dB). The guns: how far apart the lightest fit and the heaviest are (dB), the
-    // Hurricane I's eight Brownings where they were; and the others' ceiling, as the engines'.
+    // right beside you is this share of your own engine's loudness in ARCADE (own_engine), in
+    // either Sound Mode, and then through your cockpit (#463); and all of them together are never
+    // louder than one so close by more than this (dB). The guns: how far apart the lightest fit and
+    // the heaviest are (dB), the Hurricane I's eight Brownings where they were; and the others'
+    // ceiling, as the engines'.
     float other_engines = 1.0f;
     float engine_crowd_db = 3.0f;
     float gun_range_db = 3.0f;
     float gun_crowd_db = 3.0f;
     float gun_far_hz = 1500.0f;
-    // Hits (#408 build plan D; design/sound_guns.md, Levels), each a share of your guns' loudness
-    // as other_guns is: on your own plane, the loudest (+3 dB, decided 48); yours on others, clear
-    // at this level however far away (decided 49); and others' on others, by distance and through
-    // the air as their guns are.
+    // Hits (#408 build plan D; design/sound_guns.md, Levels), each a share of your guns' loudness.
+    // On your own plane, the loudest (+3 dB, decided 48), in the Sound Mode's. On another plane
+    // they're outside, yours too (#463): this share of ARCADE's in either mode, as other_guns is,
+    // then by distance, through the air and your cockpit. Yours, and others' 3 dB under them.
     float hits_on_you = 1.4f;
-    float your_hits = 1.0f;
-    float other_hits = 0.7f;
+    float your_hits = 0.25f;
+    float other_hits = 0.18f;
     // The gun model and voice (core/gun_model.hpp, core/gun_voice.hpp; GunSoundParams): the share
     // of the real level spread between guns the reports and thumps keep (0.5: a 57 mm 13 dB over a
     // .303, not 26); a slot's other barrels up to this share faster or slower; each barrel's first
@@ -190,9 +192,8 @@ struct SoundParams {
     // The music's own voices on top, which effects never take (owner, 2026-12-19); past them the
     // music drops its own quietest note.
     int music_voices = 8;
-    // Not a tuning key: what hits on you, and yours on others, are heard through (Hz). Open, as
-    // it's your own plane that's struck, but for your wounds in SIMULATION
-    // (WoundListen::heard_with).
+    // Not a tuning key: what hits on you are heard through (Hz). Open, as it's your own plane
+    // that's struck, but for your wounds in SIMULATION (WoundListen::heard_with).
     float own_hits_hz = kOpenHz;
 
     friend constexpr bool operator==(const SoundParams&, const SoundParams&) = default;
@@ -231,6 +232,12 @@ struct Muffle {
 // SIMULATION while you hear from your cockpit (`from_cockpit`), through it (cockpit_muffle); in
 // ARCADE, and from the camera in either mode, open air. Damage muffling (#410) stacks on it
 // (stack_muffles).
+//
+// The standard for every sound (#463, owner, 2026-12-23; design/sound.md): what's outside plays at
+// one level, the same in both Sound Modes and never one of SIMULATION's own (sim_*), fades with
+// distance (distance_gain), and goes through this. So in SIMULATION it's never louder than in
+// ARCADE. Only what's yours may be: your engine, your guns, hits on you, your crash. A test holds
+// every planner (core/*_listen) to it (tests/test_sound_standard.cpp).
 [[nodiscard]] Muffle outside_muffle(HearMode mode, bool from_cockpit, Cockpit c,
                                     const SoundParams& p) noexcept;
 

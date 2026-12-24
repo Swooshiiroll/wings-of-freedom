@@ -597,11 +597,14 @@ constexpr std::array<FloatKey, 419> kFloats = {{
      2.0f},
     {nullptr, "sound.own_gunner", [](Tuning& t) -> float& { return t.sound.own_gunner; }, 0.0f,
      2.0f},
-    {"Other planes' guns (#408): their loudness as a share of your own guns'; and the air's "
-     "low-pass (Hz) at sound.range_u, open up to sound.falloff_u, so a far gun is a thud",
+    {"Other planes' guns (#408): their loudness as a share of sound.own_guns, in either Sound "
+     "Mode; "
+     "and the air's low-pass (Hz) at sound.range_u, open up to sound.falloff_u, so a far gun is a "
+     "thud",
      "sound.other_guns", [](Tuning& t) -> float& { return t.sound.other_guns; }, 0.0f, 2.0f},
     {"The balance (#455, design/sound.md): another plane's engine right beside you, as a share of "
-     "your own engine's loudness; how much louder than that all of theirs together can be (dB; 20: "
+     "sound.own_engine, in either Sound Mode; how much louder than that all of theirs together can "
+     "be (dB; 20: "
      "no ceiling to speak of); how far apart the lightest guns and the heaviest are (dB; the "
      "Hurricane I's stay as they are); and how much louder than one plane's all the others' guns "
      "together can be (dB)",
@@ -614,8 +617,9 @@ constexpr std::array<FloatKey, 419> kFloats = {{
      20.0f},
     {nullptr, "sound.gun_far_hz", [](Tuning& t) -> float& { return t.sound.gun_far_hz; }, 100.0f,
      20000.0f},
-    {"Hits (#408), each its loudness as a share of your own guns': on your plane; yours on others, "
-     "however far away; others' on others, then by distance",
+    {"Hits (#408): on your plane, their loudness as a share of your own guns' in the Sound Mode; "
+     "yours on another plane, and others', as a share of sound.own_guns in either, then by "
+     "distance",
      "sound.hits_on_you", [](Tuning& t) -> float& { return t.sound.hits_on_you; }, 0.0f, 2.0f},
     {nullptr, "sound.your_hits", [](Tuning& t) -> float& { return t.sound.your_hits; }, 0.0f, 2.0f},
     {nullptr, "sound.other_hits", [](Tuning& t) -> float& { return t.sound.other_hits; }, 0.0f,

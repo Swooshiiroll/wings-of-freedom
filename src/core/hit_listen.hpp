@@ -31,15 +31,17 @@ struct Rules;
 //   the loudest there is, each from the side of the part it struck, muffled by nothing but your
 //   wounds (core/wound_listen); in SIMULATION over the airframe's thud. One stream, kept
 //   (PlayOptions::keep).
-// - Yours on others, your own gunner's too: your_hits, whatever the distance, panned by where the
-//   view draws the plane, with no Doppler and no muffle but your wounds', a cue. One stream for
-//   each plane you're hitting.
-// - Others' on others, and every hit from the camera (the plane it follows at full loudness):
-//   other_hits, then as those planes' guns are heard (core/gun_listen.hpp, outside_shots_heard):
-//   distance, pan, Doppler, the air and your cockpit. The nearest hit_voices planes.
+// - On any other plane they're outside sounds, whoever fired (#463; design/sound.md, The standard
+//   for every sound): heard as that plane's guns are (core/gun_listen.hpp, outside_shots_heard), by
+//   distance, pan and Doppler, through the air and your cockpit.
+//   - Yours, your own gunner's too: your_hits. One stream for each plane you're hitting, with
+//   places
+//     of their own.
+//   - Others', and every hit from the camera (the plane it follows as if right beside you):
+//     other_hits. The nearest hit_voices planes.
 // - The hits up to the one that brings you down are heard from your cockpit, though the view has
 //   left it by then.
-// So a plane both you and others are hitting has two streams, heard each its own way.
+// So a plane both you and others are hitting has two streams, each at its own level.
 //
 // A tick's hits on a plane are spread evenly over the tick. Armour behind the part (PlaneHit::
 // armour) is struck over a softer hit on its skin. A stream stops kHitStopTicks after its last hit
@@ -59,18 +61,17 @@ inline constexpr int kHitStopTicks = 30;
 // The skin's hit under armour's (hundredths of a dB).
 inline constexpr std::int32_t kArmourSkinCdb = -600;
 
-// How hits on you are heard, how yours on another plane are (but for their pan: where the view
-// draws that plane), and what's under a stream of hits on you.
+// How hits on you are heard, and what's under a stream of them.
 [[nodiscard]] VoiceParams hits_on_you_heard(HearMode mode, const SoundParams& p) noexcept;
-[[nodiscard]] VoiceParams your_hits_heard(HearMode mode, const SoundParams& p) noexcept;
 [[nodiscard]] HitBody hits_on_you_body(HearMode mode) noexcept;
 // The side a hit on your own plane comes from (Q16, HitShot::pan): a wing's, pan_edge of the way
 // over; the rest in the middle.
 [[nodiscard]] std::int32_t hit_pan(Part part, const SoundParams& p) noexcept;
-// How others' hits `distance_u` away are heard, but for their pan and Doppler
-// (outside_guns_heard's, at other_hits).
-[[nodiscard]] VoiceParams outside_hits_heard(float distance_u, HearMode mode, bool from_cockpit,
-                                             const Muffle& outside, const SoundParams& p) noexcept;
+// How hits on another plane `distance_u` away are heard, yours or others', but for their pan and
+// Doppler (outside_shots_heard's, at your_hits or other_hits).
+enum class HitsBy : std::uint8_t { You, Others };
+[[nodiscard]] VoiceParams outside_hits_heard(HitsBy by, float distance_u, const Muffle& outside,
+                                             const SoundParams& p) noexcept;
 
 // One hit's shots for its stream (one, or armour's and the skin's under it): returns how many.
 [[nodiscard]] int hit_shots(Calibre calibre, HitSurface surface, bool armour, int variant,

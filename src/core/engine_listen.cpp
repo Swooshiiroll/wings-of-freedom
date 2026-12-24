@@ -204,8 +204,7 @@ constexpr float kHowlOverDb = 3.0f;
 // `crowd` what the others' ceiling leaves of it.
 void balance_engine(EngineListen::Voice& v, const EngineSound& e, const Body& b, Place place,
                     float top_m_s, float held, float crowd, bool fresh, std::uint32_t now,
-                    HearMode mode, bool from_cockpit, const SoundParams& p,
-                    VoiceParams& heard) noexcept {
+                    HearMode mode, const SoundParams& p, VoiceParams& heard) noexcept {
     // The throttle it's heard at: racing, all of it; dying, what it had.
     float throttle = b.throttle;
     if (v.racing) {
@@ -257,8 +256,8 @@ void balance_engine(EngineListen::Voice& v, const EngineSound& e, const Body& b,
         heard.trim *= bal.trim * glided(b.damage.going_down ? 0.0f : mine);
         return;
     }
-    // Another plane's: a share of your own engine's loudness, and no louder than that at full
-    // throttle however fast it dives; howling down, up to kHowlOverDb over it.
+    // Another plane's: a share of your own engine's loudness in ARCADE (#463), and no louder than
+    // that at full throttle however fast it dives; howling down, up to kHowlOverDb over it.
     const float past = std::max(v.revs.revs(0), v.revs.revs(1)) - 1.0f;
     const float most = v.racing ? kHowlOverDb * std::clamp(past / 0.05f, 0.0f, 1.0f) : 0.0f;
     const float loud = bal.over_db + 20.0f * std::log10(std::max(held, 0.01f));
@@ -266,8 +265,7 @@ void balance_engine(EngineListen::Voice& v, const EngineSound& e, const Body& b,
     // its bang and its grinding, as loud as in level flight.
     const float over = dies ? 0.0f : std::min(0.0f, most - loud);
     const float to = over + 20.0f * std::log10(std::max(crowd, 0.001f));
-    heard.trim *= bal.trim * outside_engine_gain(mode, from_cockpit, p) *
-                  std::max(0.0f, p.other_engines) * glided(to);
+    heard.trim *= bal.trim * outside_engine_gain(p) * std::max(0.0f, p.other_engines) * glided(to);
 }
 
 // Whether either engine still turns.
@@ -972,8 +970,7 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
         balance_engine(
             *slot, engine, b, place,
             static_cast<float>(airspeed_m_s(plane_of(rules, b).flight.max_level_u_s, rules.scale)),
-            held, crowd_[at].gain, starts || cuts, clocks.own, listener.mode,
-            ear.from == HearFrom::Cockpit, p, heard);
+            held, crowd_[at].gain, starts || cuts, clocks.own, listener.mode, p, heard);
         EngineAction a;
         a.slot = static_cast<int>(slot - voices_.begin());
         a.body = body;

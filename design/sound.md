@@ -126,7 +126,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   - **Where:** `SoundParams` with `sound.*` keys, and `MusicParams` with `music.*` keys.
   - **Changing one:** bumps `kTuningFormat`.
   - **The sound keys (#210, format 54; #407, formats 55, 56, 57 and 58; #408, formats 60, 61, 65 and
-    66; #409, formats 67, 68 and 69; #410, formats 70 and 71; #455, format 72):**
+    66; #409, formats 67, 68 and 69; #410, formats 70 and 71; #455, format 72; #463, format 73):**
 
     | Key | Start | What |
     |---|---|---|
@@ -161,16 +161,16 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.gun_ceiling_db` | -3 | ... which holds it under this peak (est.; -24 to 0 dBFS) |
     | `sound.gun_attack_ms` | 1 | ... its gain coming down over this look-ahead (est.; 0.02 to 5 ms) |
     | `sound.gun_release_ms` | 40 | ... and back up over this (est.; 1 to 2000 ms) |
-    | `sound.other_guns` | 1 | Other planes' guns, as a share of your own guns' loudness in the Sound Mode, before the distance and your canopy (format 65, #408; 0 to 2; Guns in flight) |
+    | `sound.other_guns` | 1 | Other planes' guns, as a share of `sound.own_guns` in both Sound Modes, before the distance and your canopy (format 65, #408; 0 to 2; Guns in flight) |
     | `sound.gun_voices` | 8 | Other planes' guns heard at once, the nearest firing planes, with your own on top (format 65; 0 to 16) |
     | `sound.gun_far_hz` | 1500 | The air's low-pass on guns and hits at `sound.range_u`, opening evenly by octaves to none at `sound.falloff_u`: a far gun is a thud (format 65; 100 to 20000 Hz) |
-    | `sound.other_engines` | 1 | Another plane's engine right beside you, as a share of your own engine's loudness (format 72, #455, as the next three: Balance; 0 to 3) |
+    | `sound.other_engines` | 1 | Another plane's engine right beside you, as a share of `sound.own_engine` in both Sound Modes, before your canopy (format 72, #455, as the next three: Balance; 0 to 3) |
     | `sound.engine_crowd_db` | 3 | How much louder than that all the others' engines together can be, dB (0 to 20; 20 is no ceiling to speak of) |
     | `sound.gun_range_db` | 3 | How far apart the lightest fit of guns and the heaviest are, dB; the Hurricane I's eight Brownings stay as they are (0 to 12) |
     | `sound.gun_crowd_db` | 3 | How much louder than one plane's all the others' guns together can be, dB (0 to 20) |
     | `sound.hits_on_you` | 1.4 | Hits on your own plane, as a share of your guns' loudness in the Sound Mode (+3 dB; format 66, #408, as the next three: Hits in flight; 0 to 2) |
-    | `sound.your_hits` | 1 | Your hits on other planes, the same share however far away (3 dB under hits on you; 0 to 2) |
-    | `sound.other_hits` | 0.7 | Others' hits on others, the same share, then by distance and through your canopy (0 to 2) |
+    | `sound.your_hits` | 0.25 | Your hits on other planes, as a share of `sound.own_guns` in both Sound Modes, then by distance and through your canopy (1, at any distance, until format 73, #463; 0 to 2) |
+    | `sound.other_hits` | 0.18 | Others' hits on others, the same way, 3 dB under yours (0.7 until format 73; 0 to 2) |
     | `sound.hit_voices` | 6 | Planes others are hitting heard at once, the nearest, with the hits on you and yours on others on top (0 to 16) |
     | `sound.blasts` | 1 | How loud every bomb's blast is: at 1, a 500 lb bomb 1,000 ft below you is about as loud as eight Brownings of yours in ARCADE (format 67, #409, as the next four: Blasts in flight; 0 to 2) |
     | `sound.whistles` | 1 | The rush of air over a falling bomb: at 1, a 500 lb bomb at 375 mph right beside you is about as loud as those guns (0 to 2) |
@@ -212,8 +212,70 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     A change to `own_gunner` or a `gun_` key is heard once your guns' voice starts afresh, 2.5 s
     after their last shots (`gun_level_spread` builds the guns' and the hits' tables, and the
     blasts' and the flak's, again first; the `gun_` keys of the voice itself are read by every
-    plane's as it starts, and by every hit stream's). The others apply at once, format 65's to 72's
+    plane's as it starts, and by every hit stream's). The others apply at once, format 65's to 73's
     among them.
+
+### The standard for every sound (#463)
+
+The owner, 2026-12-23, on hits on other planes: "When in arcade mode, hits on other planes should be
+fairly quiet even up close from all the engine noise, but should be even more quiet in simulation
+mode". And then: "That should be standard for all sound rules pretty much". So every sound is one of
+two kinds, and a new one starts from here:
+
+| | ARCADE | SIMULATION |
+|---|---|---|
+| **Yours** | Clear | Louder: you're in the cockpit |
+| **Outside** | Quieter the farther it is. What's always there (engines, hits) is no louder than your own engine up close | ARCADE's level, then through your canopy or open cockpit: quieter still, and duller |
+
+A blast, a crash or a shell close by may still stand out: they're meant to.
+
+**How a new outside sound keeps it:**
+1. Its level is a key of its own, or a share of an ARCADE level (`own_engine`, `own_guns`). Never of
+   SIMULATION's (`sim_own_engine`, `sim_own_guns`): those are yours alone.
+2. That times `distance_gain` of its `heard_distance`, with the air's low-pass.
+3. Then through `Ear::outside` (`stack_muffles`), which is open air in ARCADE and from the camera.
+
+`tests/test_sound_standard.cpp` flies one battle with every kind of outside sound in it, by every
+planner (`core/*_listen`), in both Sound Modes, near and far, from the cockpit and the camera. It
+fails on a sound that breaks the standard, on one it hears and doesn't know, and on a new planner. A
+new sound in an old planner needs something in that battle to set it off, so add that with it.
+
+**What's outside.** All of these fade with distance and height apart. SIMULATION is against ARCADE,
+the same sound as far off: the loudest 125 ms by `core/loudness` where the sheet measures it
+(`--sound-sheet`, "the standard for every outside sound"), else the cockpit's own loss, 6 dB or 3,
+before its low-pass.
+
+| Outside sound | Fades with distance | ARCADE: its level | SIMULATION, canopy | SIMULATION, open cockpit |
+|---|---|---|---|---|
+| Other planes' engines | yes | `other_engines` of `own_engine` | -6.3 dB (until #463, about 2 dB louder) | -3.1 dB |
+| ... howling down as they fall | yes | up to 3 dB over that | -7.1 dB | -3.1 dB |
+| ... dying, their knocks and backfires | yes | with their engine | as their engine | as their engine |
+| The wind over another plane falling | yes | `glide_wind` | -6 dB | -3 dB |
+| Other planes' guns, their gunners' too | yes | `other_guns` of `own_guns` | -8.2 dB (until #463, about 4) | -3.5 dB |
+| Light flak guns | yes | `flak_guns` of `own_guns` | -6 dB (until #463, 2) | -3 dB |
+| Your hits on other planes | yes (until #463, no) | `your_hits` of `own_guns` | -7.7 dB (until #463, 4 dB louder) | -3.7 dB |
+| Others' hits on others | yes | `other_hits` of `own_guns` | -7.7 dB (until #463, about 4) | -3.7 dB |
+| Bombs' blasts, yours too | yes | `blasts` | -6.6 dB | -3.3 dB |
+| Bombs' rush, yours too | yes | `whistles` | -6 dB | -3 dB |
+| Other planes' crashes | yes | `crashes` | -6.9 dB | -3.3 dB |
+| Two others colliding | yes | `collisions` | -6 dB | -3 dB |
+| Heavy flak's bursts | yes | `flak_bursts` | -7.2 dB | -3.4 dB |
+| Heavy flak guns' own fire | yes, to nothing at `flak_near_u` | `flak_fire` | -6 dB | -3 dB |
+
+**What's yours,** never by distance: your engine, your guns and your gunner, hits on you, your crash
+and your collisions, your wounds. And two that could be taken for outside:
+- **The plane you watch,** from the camera: its engine, and its wind as it glides, are at your own
+  engine's level in the Sound Mode while you ride with it, so the view changing doesn't jump
+  (Balance; the owner heard both modes and kept it). Its guns and the hits on it are outside sounds
+  right beside you.
+- **Your own plane's wind and propeller as you glide:** they take your engine's place, at its level
+  (the owner approved them as they are).
+
+**What it leaves of the outside in SIMULATION.** Your own engine is 8 dB louder there and the outside
+6 dB quieter, so at full throttle, under a canopy, a plane passing right by you is 14 dB under your own
+engine (6 before; 11 in an open cockpit). By an estimate, band by band, it's at the very edge of being
+made out for most planes, and just made out once you throttle back to half. `sound.canopy_gain` (0.5)
+is the one key that lifts all of the outside there together, and keeps the standard whatever it is.
 
 ### Engines in flight (#407)
 
@@ -293,10 +355,10 @@ fits, and never changes them.
     open air, as ARCADE, the bed gone as ever; how loud each is, Balance, below. Gliding with your
     engine stopped is still your cockpit: the outside muffled through it, with no engine of yours
     (owner, 2026-12-19).
-  - **One rule for every outside sound:** `Ear::outside` is what every sound from outside your
-    plane goes through. Other planes' guns and hits do (#408, Guns in flight, Hits in flight);
-    and so do bombs, crashes and flak (#409, Blasts, Crashes and Flak in flight). Your own hits on
-    others don't: they're a cue.
+  - **One rule for every outside sound** (The standard for every sound, above): `Ear::outside` is
+    what every sound from outside your plane goes through, at ARCADE's level. Other planes' guns
+    and hits on them do, yours too (#408, #463, Guns in flight, Hits in flight); and so do bombs,
+    crashes and flak (#409, Blasts, Crashes and Flak in flight).
   - **Stacking** (`stack_muffles`): for a muffle on top of the cockpit's, as the sound board's M is
     in SIMULATION. (Wounds don't use it: Wounds, below.) The losses multiply, and the two low-passes in a row are
     heard as one at the pair's own -3 dB point (the mixer's filter is a 12 dB-an-octave
@@ -367,8 +429,8 @@ unit-tested; `game/gun_sounds.*` plays the plan on `Audio`'s gun voices). The sp
   through what: Sound Mode, above, and `design/sound_guns.md`, ARCADE and SIMULATION.
 - **Everyone else's** (`OtherGuns`): enemies, escorts, bombers and their gunners, teammates and
   bots, one voice a plane for all its guns.
-  - **From outside** (`other_guns_heard`): `sound.other_guns` of your guns' loudness, then as an
-    engine is: by distance and height apart, panned by where the view draws it, its pitch moved by
+  - **From outside** (`other_guns_heard`): `sound.other_guns` of your guns' loudness in ARCADE, in
+    both Sound Modes, then as an engine is: by distance and height apart, panned by where the view draws it, its pitch moved by
     Doppler, and through your cockpit in SIMULATION (`Ear::outside`). The air dulls it too
     (`air_muffle`). Its barrels keep their own clocks at any distance (decided 46).
   - **From the camera** every plane that fires is heard, yours and the one the view follows too, in
@@ -401,14 +463,18 @@ Hits; what each piece reads and sends is here.
     plane has a row, and a test fails on one without. Every third hit on the F4U's wings is fabric;
   - **armour,** where the game's armour covers the part: a short tack off the plate with a trace of
     its ring, over the skin's own hit 6 dB down.
-- **Whose, and so how loud** (each a share of your guns' loudness in the Sound Mode):
+- **Whose, and so how loud:**
 
   | Hits | Level | Heard |
   |---|---|---|
-  | On you, from your cockpit | `sound.hits_on_you` | A wing's from its side, the rest centred; never muffled; in SIMULATION over the airframe's thud. One stream, never dropped |
-  | Yours on others, your gunner's too | `sound.your_hits` | The same however far off, panned with the plane; no Doppler, no muffle |
-  | Others' on others | `sound.other_hits` | As those planes' guns are: distance, pan, Doppler, the air and your canopy. The nearest `sound.hit_voices` planes |
+  | On you, from your cockpit | `sound.hits_on_you` of your guns' in the Sound Mode | A wing's from its side, the rest centred; never muffled; in SIMULATION over the airframe's thud. One stream, never dropped |
+  | Yours on others, your gunner's too | `sound.your_hits` of `sound.own_guns` in both | An outside sound (#463), as that plane's guns are: distance, pan, Doppler, the air and your canopy. Up to four planes at once, in places of their own |
+  | Others' on others | `sound.other_hits` of `sound.own_guns` in both | The same way. The nearest `sound.hit_voices` planes |
 
+  - **On another plane they're fairly quiet even up close** (#463; The standard for every sound): a
+    burst hitting a plane 100 u off is 8 to 10 dB under your own engine at its loudest in ARCADE, 23
+    to 25 in SIMULATION. You make them out by their crack, over 2 kHz, where an engine has next to
+    nothing.
   - **From the camera** every hit is heard the third way, from there.
   - **The hit that brings you down,** and those before it, are heard from your cockpit, though the
     view has left it by then.
@@ -591,10 +657,11 @@ and rules are in `core/balance.*` (pure and unit-tested); the planners put them 
   after. No level flight reaches that: the fastest tips there are the P-47D's at Mach 1.03.
 - **Other planes' engines:**
   - **One right beside you is as loud as your own** at full throttle in ARCADE
-    (`sound.other_engines`), and quieter by the same distance rule as ever. In SIMULATION your
-    cockpit already keeps them about 6 dB under yours.
+    (`sound.other_engines`), and quieter by the same distance rule as ever. In SIMULATION it's at
+    that same level and then through your cockpit (#463, The standard for every sound), so 14 dB
+    under your own engine there, which is 8 dB louder; until then it went with it, and was 6 under.
   - **However fast it dives,** it's no louder than that. Shot down with a good engine, its howl may
-    be up to 3 dB over yours as it passes.
+    be up to 3 dB over that as it passes.
   - **All of them together** are never more than 3 dB over one right beside you
     (`sound.engine_crowd_db`).
 - **The ceiling** (`crowd_ceiling`):
@@ -636,11 +703,10 @@ and rules are in `core/balance.*` (pure and unit-tested); the planners put them 
   - **As the view cuts** every engine and gun goes to its level at once: one held down far off may
     be the nearest now.
   - **The other planes'** are at ARCADE's level in both Sound Modes (`outside_engine_gain`), as
-    their guns are: in SIMULATION about 2 dB under what they are through a closed canopy, never over
-    it.
-  - **Hits on a plane you watch** are at `sound.other_hits`, as on any other's (decided 50 in
-    design/sound_guns.md): 6 dB under hits on you. The owner keeps them so (2026-12-23): "keep them
-    quieter. The sounds should get quieter the farther they are from the player".
+    their guns are; and since #463 from your cockpit too, where your canopy then takes 6 dB off.
+  - **Hits on a plane you watch** are at `sound.other_hits`, as on any other's right beside you. The
+    owner keeps them so (2026-12-23): "keep them quieter. The sounds should get quieter the farther
+    they are from the player".
 - **Not touched:** the bombs, crashes, flak, hits and your wounds; and the wind, but for a plane's
   you watch.
 - **A new plane** needs its rows in `core/balance.cpp` for its guns at each GUNS step (the sound
@@ -660,8 +726,8 @@ Measured in LUFS, before the balance and now (the sheet prints them again as it 
 | ... eight | -10.1 | -26.1 |
 | Others 150 u off, ARCADE: one | -24.3 | -31.6 |
 | ... eight | -12.9 | -26.4 |
-| Others right beside you, SIMULATION: one | -27.9 | -27.2 |
-| ... eight | -16.5 | -24.6 |
+| Others right beside you, SIMULATION: one | -27.9 | -35.2 (-27.2 until #463) |
+| ... eight | -16.5 | -32.5 (-24.6 until #463) |
 | Another at its dive limit beside you, over your own engine, ARCADE | up to +16.8 dB | up to +0.6 dB |
 | Another howling down beside you, over your own engine, ARCADE | up to +17.2 dB | up to +3.1 dB |
 | Every fit of guns against the eight Brownings, yours in ARCADE | -5.0 to +1.5 dB | -1.2 to +1.8 dB |
@@ -1018,6 +1084,12 @@ every build has it.
     `balance-dive-p47d-1`; and `balance-busy` (the passes, the arrival, the dives and the fight
     `-sim` too). Before them, how loud every plane, engine step and fit of guns is, near and far,
     alone and in a crowd, each held to its limit.
+  - **What's outside** (#463, `game/outside_sheet`; The standard for every sound): how loud each
+    kind of it is, near and far, in ARCADE and in SIMULATION through a canopy and in an open cockpit,
+    held to the standard, and the hits on other planes against your engine and theirs. Then
+    `hits-quiet-STRENGTH-MODE`, your hits on a Bf 109E at 100, 300 and 800 u over your engine and
+    guns, STRENGTH `before`, `a`, `b` (the default) or `c` and MODE `arcade` or `sim`; and
+    `outside-engines`, `outside-guns` and `outside-busy`, each `-before-sim` and `-now-sim`.
   - **The wounds' renders** (#410, `game/wound_sheet`), each in ARCADE and, `-sim`, in SIMULATION:
     `wound-first`, `wound-second`, `wound-on-you`, `wound-dull` (unhurt, after one wound, after two)
     and `wound-busy`; then `wound-fatal`, and the ringing alone as it fades, `wound-ringing-fading`

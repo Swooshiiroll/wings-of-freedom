@@ -203,7 +203,8 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   `bombs-*`, `crash-LOOK-PLANE`, `crash-yours*`, `crashes-busy`, `collision-*` and `flak-*`, with
   the same; and the hurt and dying engines (#410, the same doc): `hurt-TROUBLE-ENGINE` and `-sim`,
   `hurt-howl-*`, `hurt-jet` and `hurt-busy`; and the wounds: `wound-*`; and
-  the engines' and guns' balance (#455, design/sound.md, Balance): `balance-*`, each with a `-before`.
+  the engines' and guns' balance (#455, design/sound.md, Balance): `balance-*`, each with a `-before`; and
+  what's outside your plane (#463, the same doc, The standard for every sound): `hits-quiet-*` and `outside-*`.
   `--ref-sheet DIR` pictures every 48 kHz mono 16-bit
   `*.wav` in DIR (real recordings, kept outside the repo; design/sound_engines.md) as `NAME.png`
   beside it, with a `numbers.txt` in DIR, in the same panels and numbers; `--ref-from S --ref-len

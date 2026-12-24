@@ -425,7 +425,7 @@ VoiceParams SoundBoard::gun_heard(const SoundLibrary& library, const SoundParams
         const HearMode mode = as ? mode_ : HearMode::Arcade;
         const Cockpit cockpit = as ? cockpit_of(as->plane) : Cockpit::Closed;
         const Heard h = gun_fly_ ? fly_by_heard(fly_s_, p) : Heard{};
-        v = outside_guns_heard(h.distance_u, mode, true, outside_muffle(mode, true, cockpit, p), p);
+        v = outside_guns_heard(h.distance_u, outside_muffle(mode, true, cockpit, p), p);
         v.pan = h.pan;
         v.pitch = h.pitch;
         through = stack_muffles(Muffle{v.muffle_hz, 1.0f}, through);
@@ -518,7 +518,7 @@ VoiceParams SoundBoard::hits_heard(const SoundParams& p) const {
     VoiceParams v = hits_on_you_heard(mode_, p);
     if (hit_fly_) {
         const Heard h = fly_by_heard(fly_s_, p);
-        v = outside_hits_heard(h.distance_u, mode_, true,
+        v = outside_hits_heard(HitsBy::Others, h.distance_u,
                                outside_muffle(mode_, true, Cockpit::Closed, p), p);
         v.pan = h.pan;
         v.pitch = h.pitch;
@@ -1302,7 +1302,7 @@ VoiceParams SoundBoard::heard(const SoundLibrary& library, const SoundParams& p,
         v.pan = h.pan;
         v.pitch *= h.pitch;
         if (x != nullptr) {
-            v.trim *= own_engine_gain(mode, p) * std::max(0.0f, p.other_engines);
+            v.trim *= outside_engine_gain(p) * std::max(0.0f, p.other_engines);
             through = stack_muffles(outside_muffle(mode, true, cockpit_of(x->plane), p), through);
         }
     } else if (x != nullptr) {
@@ -2032,11 +2032,9 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
             // you, as another plane's (flown past, the line below says).
             if (!gun_fly_) {
                 const VoiceParams own =
-                    bomber
-                        ? outside_guns_heard(0.0f, mode_, true,
-                                             outside_muffle(mode_, true, cockpit_of(as->plane), p),
-                                             p)
-                        : own_guns_heard(mode_, cockpit_of(as->plane), p);
+                    bomber ? outside_guns_heard(
+                                 0.0f, outside_muffle(mode_, true, cockpit_of(as->plane), p), p)
+                           : own_guns_heard(mode_, cockpit_of(as->plane), p);
                 const bool sim = mode_ == HearMode::Simulation;
                 note(std::string(sim ? "SIMULATION, " : "ARCADE, ") +
                          (bomber ? "BESIDE YOU " : "YOU ") +

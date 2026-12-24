@@ -100,7 +100,7 @@ void Flight::another(float away) {
     fit_ = fit;
     const Muffle canopy = outside_muffle(mode_, true, Cockpit::Closed, p_);
     others_ = mixer_.play_guns(slots, fit.count, seeds, outside_gun_params(p_),
-                               placed(outside_guns_heard(away, mode_, true, canopy, p_)));
+                               placed(outside_guns_heard(away, canopy, p_)));
     if (kit_.engine) {
         const EngineSound e = engine_sound(PlaneId::Hurricane1, Outfit{});
         const EngineRow row = engine_row(e);

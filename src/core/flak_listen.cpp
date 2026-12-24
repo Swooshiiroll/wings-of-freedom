@@ -13,8 +13,7 @@ VoiceParams flak_gun_heard(float x, float y, const Ear& ear, const Listener& lis
                            const SoundParams& p) noexcept {
     const SoundPoint from{x, y, 0.0f, 0.0f, 0.0f, 0.0f};
     const float away = heard_distance(from.x - ear.at.x, from.y - ear.at.y, from.z - ear.at.z, p);
-    VoiceParams v = outside_shots_heard(p.flak_guns, away, listener.mode,
-                                        ear.from == HearFrom::Cockpit, ear.outside, p);
+    VoiceParams v = outside_shots_heard(p.flak_guns, away, ear.outside, p);
     v.pan = sound_pan(listener.xf.at(x, y, 0.0f).x, listener.view_w, p);
     v.pitch = doppler_ratio(ear.at, from, p);
     return v;

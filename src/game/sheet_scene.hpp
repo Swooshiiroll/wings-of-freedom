@@ -42,6 +42,10 @@ class HeardScene {
         // From the camera as it first was with the balance: the plane it rides with at full
         // loudness, and the others at your own engine's level in SIMULATION too.
         bool camera_before = false;
+        // What's outside as it was before the standard (#463): in SIMULATION at levels of its own,
+        // as your engine and guns are; and hits on other planes louder, yours at one level from
+        // any distance, never through the cockpit. (So it is in the two above.)
+        bool outside_before = false;
     };
     HeardScene(const SceneTables& t, const SoundParams& p, HearMode mode, How how);
     HeardScene(const SceneTables& t, const SoundParams& p, HearMode mode)
@@ -64,6 +68,11 @@ class HeardScene {
     void ring(float gain);
     [[nodiscard]] VoiceParams heard(VoiceParams v) const noexcept;
     [[nodiscard]] VoiceParams heard_from_camera(const EngineAction& a) const noexcept;
+    [[nodiscard]] bool old_outside() const noexcept {
+        return how_.outside_before || how_.before || how_.camera_before;
+    }
+    [[nodiscard]] float sim_over_arcade(float sim, float arcade) const noexcept;
+    [[nodiscard]] VoiceParams hits_before(const HitStreamAction& a) const noexcept;
     void run(const EngineAction& a);
     void run(const GunVoiceAction& a);
     void run(const HitStreamAction& a);

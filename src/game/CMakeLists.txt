@@ -14,6 +14,7 @@ add_executable(wof
   gun_sheet.cpp
   gun_sounds.cpp
   balance_sheet.cpp
+  outside_sheet.cpp
   blast_sheet.cpp
   blast_sounds.cpp
   crash_sound_sheet.cpp

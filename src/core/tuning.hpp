@@ -207,7 +207,11 @@ struct Tuning {
 // 72 (#455): the balance: other planes' engines as a share of your own (sound.other_engines), the
 // ceilings on theirs and on their guns (engine_crowd_db, gun_crowd_db), and how far apart the
 // lightest guns and the heaviest are (gun_range_db).
-inline constexpr int kTuningFormat = 72;
+// 73 (#463): hits on other planes far quieter, yours (sound.your_hits from 1 to 0.25) and others'
+// (other_hits from 0.7 to 0.18), and yours by distance too. What's outside is a share of ARCADE's
+// levels in both Sound Modes: other planes' guns, hits and light flak of own_guns, no longer
+// sim_own_guns, and their engines of own_engine, no longer sim_own_engine.
+inline constexpr int kTuningFormat = 73;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

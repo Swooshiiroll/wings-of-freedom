@@ -26,14 +26,6 @@ VoiceParams hits_on_you_heard(HearMode mode, const SoundParams& p) noexcept {
     return v;
 }
 
-VoiceParams your_hits_heard(HearMode mode, const SoundParams& p) noexcept {
-    VoiceParams v;
-    v.gain = std::clamp(p.your_hits * (mode == HearMode::Simulation ? p.sim_own_guns : p.own_guns),
-                        0.0f, 2.0f);
-    v.muffle_hz = p.own_hits_hz;
-    return v;
-}
-
 HitBody hits_on_you_body(HearMode mode) noexcept {
     return mode == HearMode::Simulation ? HitBody::Airframe : HitBody::None;
 }
@@ -44,9 +36,10 @@ std::int32_t hit_pan(Part part, const SoundParams& p) noexcept {
     return static_cast<std::int32_t>(std::lround(pan * static_cast<float>(kUnity)));
 }
 
-VoiceParams outside_hits_heard(float distance_u, HearMode mode, bool from_cockpit,
-                               const Muffle& outside, const SoundParams& p) noexcept {
-    return outside_shots_heard(p.other_hits, distance_u, mode, from_cockpit, outside, p);
+VoiceParams outside_hits_heard(HitsBy by, float distance_u, const Muffle& outside,
+                               const SoundParams& p) noexcept {
+    return outside_shots_heard(by == HitsBy::You ? p.your_hits : p.other_hits, distance_u, outside,
+                               p);
 }
 
 int hit_shots(Calibre calibre, HitSurface surface, bool armour, int variant, std::int32_t pan,
@@ -355,16 +348,25 @@ void HitListen::plan(std::span<const Body> drawn, const Listener& listener, cons
     const bool cockpit = ear.from == HearFrom::Cockpit;
     serve(Lane::OnYou, listener.you, hits_on_you_heard(listener.mode, p), cockpit);
 
-    // Yours on others: each plane struck now, or with a stream.
-    const auto yours = [&](int body) {
-        VoiceParams v = your_hits_heard(listener.mode, p);
-        const bool there = body >= 0 && body < count;
-        if (there) {
-            const Body& b = drawn[static_cast<std::size_t>(body)];
-            v.pan = sound_pan(listener.xf.at(b.x, b.y, b.z).x, listener.view_w, p);
-        }
-        serve(Lane::Yours, body, v, there && cockpit);
+    // On other planes, yours and others' alike: by distance, pan and Doppler, through the air and
+    // your cockpit.
+    const auto nearness = [&](int body) {
+        const Body& b = drawn[static_cast<std::size_t>(body)];
+        return distance_gain(heard_distance(b.x - ear.at.x, b.y - ear.at.y, b.z - ear.at.z, p), p);
     };
+    const auto from_outside = [&](HitsBy by, int body) {
+        const Body& b = drawn[static_cast<std::size_t>(body)];
+        const SoundPoint from = body_point(b, p);
+        const float away =
+            heard_distance(from.x - ear.at.x, from.y - ear.at.y, from.z - ear.at.z, p);
+        VoiceParams v = outside_hits_heard(by, away, ear.outside, p);
+        v.pan = sound_pan(listener.xf.at(b.x, b.y, b.z).x, listener.view_w, p);
+        v.pitch = doppler_ratio(ear.at, from, p);
+        return v;
+    };
+
+    // Yours: each plane struck now, or with a stream, in range. (Once you've left your cockpit they
+    // ring out as they were heard there.)
     heard_.clear();
     for (int i = 1; i <= kMaxYourTargets; ++i) {
         const Stream& s = streams_[static_cast<std::size_t>(i)];
@@ -379,7 +381,13 @@ void HitListen::plan(std::span<const Body> drawn, const Listener& listener, cons
         }
     }
     for (const int body : heard_) {
-        yours(body);
+        const int playing = stream_of(Lane::Yours, body, false);
+        const float gain = body >= 0 && body < count ? nearness(body) : 0.0f;
+        if (gain > 0.0f && (playing >= 0 || gain >= kStartGain)) {
+            serve(Lane::Yours, body, from_outside(HitsBy::You, body), cockpit);
+        } else if (playing >= 0) {
+            stop(playing, out); // out of range, or gone
+        }
     }
 
     // Others' on others (from the camera, everyone's on anyone): the nearest.
@@ -389,9 +397,7 @@ void HitListen::plan(std::span<const Body> drawn, const Listener& listener, cons
         if (!playing && !struck(Lane::Others, body)) {
             continue;
         }
-        const Body& b = drawn[static_cast<std::size_t>(body)];
-        const float gain =
-            distance_gain(heard_distance(b.x - ear.at.x, b.y - ear.at.y, b.z - ear.at.z, p), p);
+        const float gain = nearness(body);
         if (gain <= 0.0f || (!playing && gain < kStartGain)) {
             continue;
         }
@@ -405,14 +411,7 @@ void HitListen::plan(std::span<const Body> drawn, const Listener& listener, cons
         }
     }
     for (const int body : heard_) {
-        const Body& b = drawn[static_cast<std::size_t>(body)];
-        const SoundPoint from = body_point(b, p);
-        const float away =
-            heard_distance(from.x - ear.at.x, from.y - ear.at.y, from.z - ear.at.z, p);
-        VoiceParams v = outside_hits_heard(away, listener.mode, cockpit, ear.outside, p);
-        v.pan = sound_pan(listener.xf.at(b.x, b.y, b.z).x, listener.view_w, p);
-        v.pitch = doppler_ratio(ear.at, from, p);
-        serve(Lane::Others, body, v, true);
+        serve(Lane::Others, body, from_outside(HitsBy::Others, body), true);
     }
 
     struck_.clear();
