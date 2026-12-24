@@ -201,7 +201,10 @@ class FinalLimiter {
 
 // How a voice is heard; the front end works these out with core/sound_space.hpp.
 struct VoiceParams {
-    float gain = 1.0f;         // 0 to 2
+    float gain = 1.0f; // 0 to 2
+    // Its balance beside the others (#455, core/balance.hpp), times the gain, 0 to 4 in all. The
+    // drop order goes by the gain alone, so balancing a sound never changes which voice makes room.
+    float trim = 1.0f;
     float pan = 0.0f;          // -1 left to 1 right
     float pitch = 1.0f;        // the pitch ratio (Doppler, the throttle): an eighth to 8
     float muffle_hz = kOpenHz; // the muffling low-pass's cutoff: kOpenHz and above, none

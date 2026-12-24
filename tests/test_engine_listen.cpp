@@ -943,6 +943,17 @@ TEST_CASE("Sound Mode: each plane is heard from by its own cockpit, an open one 
     CHECK(rig.of(1).muffle_hz == 1200.0f);
 }
 
+// How `body` is heard from the camera is the same in either Sound Mode, at ARCADE's level (#455);
+// but for a teammate the camera rides with (`watched`), at your own engine's in that mode.
+void same_from_camera(const Rig& sim, const Rig& arcade, int body, bool watched) {
+    VoiceParams s = sim.of(body);
+    const VoiceParams a = arcade.of(body);
+    const float more = watched ? sim.p.sim_own_engine / sim.p.own_engine : 1.0f;
+    CHECK(s.trim == doctest::Approx(a.trim * more).epsilon(0.001));
+    s.trim = a.trim;
+    CHECK(s == a);
+}
+
 TEST_CASE("Sound Mode: from the camera there's no cockpit, so SIMULATION is open air as ARCADE") {
     // You down, watching a teammate; an enemy 400 u from them; another plane 900 u off.
     const auto world = [](Rig& rig) {
@@ -965,13 +976,19 @@ TEST_CASE("Sound Mode: from the camera there's no cockpit, so SIMULATION is open
     REQUIRE(sim.playing() == 3);
     for (const int b : {1, 2, 3}) {
         CAPTURE(b);
-        CHECK(sim.of(b) == arcade.of(b));
+        same_from_camera(sim, arcade, b, b == 1);
         CHECK(sim.of(b).muffle_hz == kOpenHz);
     }
     CHECK(sim.of(1).gain == 1.0f); // the teammate the camera rides with: full loudness
-    // Switching the mode while you watch changes nothing, and sends nothing.
+    // Switching the mode while you watch changes nothing but the watched plane's level, once.
     sim.mode = HearMode::Arcade;
+    ++sim.tick;
+    CHECK(count_kind(sim.frame(1), EngineAction::Kind::Set, 2) == 0);
+    sim.tick += 300; // (it glides there)
+    CHECK(sim.of(1).gain == 1.0f);
+    (void)sim.frame(1);
     CHECK(sim.frame(1).empty());
+    same_from_camera(arcade, sim, 2, false);
     // Going down (shot down, your engine gone): the camera, riding down with you, open air too.
     Rig falling;
     falling.mode = HearMode::Simulation;
@@ -1065,7 +1082,7 @@ TEST_CASE("Sound Mode: gliding with your engine stopped you're still in your coc
     CHECK(ear_of(sim.bodies, sim.listener(0), sim.p).outside == Muffle{});
     for (const int b : {1, 2}) {
         CAPTURE(b);
-        CHECK(sim.of(b) == arcade.of(b));
+        same_from_camera(sim, arcade, b, false);
         CHECK(sim.of(b).muffle_hz == kOpenHz);
     }
     CHECK(sim.of(1).gain == doctest::Approx(0.5f));
@@ -2849,7 +2866,7 @@ TEST_CASE(
     "A howl never jumps as its engine dies or is patched up on the way down: what's held of it "
     "goes by the revs it really has") {
     const auto loud = [](const VoiceParams& v) {
-        return v.gain * static_cast<float>(v.model[0].level) / static_cast<float>(kUnity);
+        return v.gain * v.trim * static_cast<float>(v.model[0].level) / static_cast<float>(kUnity);
     };
     for (const bool twin : {false, true}) {
         CAPTURE(twin);
@@ -2895,8 +2912,14 @@ TEST_CASE(
             CHECK(now < 1.04f * last);
             last = now;
         }
-        CHECK(last == doctest::Approx(1.0f).epsilon(0.01));
-        CHECK(rig.of(1).model[0].level == kUnity);
+        // ... exactly as one that was never hurt, diving as fast.
+        Rig never;
+        on_model(never, {EngineFamily::Db60x});
+        never.bodies = rig.bodies;
+        (void)never.frame(1);
+        CHECK(last == doctest::Approx(loud(never.of(1))).epsilon(0.01));
+        // (as last sent: worth_sending)
+        CHECK(std::abs(rig.of(1).model[0].level - never.of(1).model[0].level) <= kLoadStep);
         CHECK(rig.of(1).model[0].faults == EngineFaults{});
     }
 }

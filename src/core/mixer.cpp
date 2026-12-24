@@ -159,14 +159,15 @@ const Mixer::Slot* Mixer::find(VoiceId id) const noexcept {
 
 void Mixer::apply(Slot& s, const VoiceParams& p, bool glide) noexcept {
     s.gain = to_q16(p.gain, 0.0f, 2.0f);
+    const std::int64_t gain = p.trim == 1.0f ? s.gain : to_q16(p.gain * p.trim, 0.0f, 4.0f);
     // Equal-power pan: each side the cosine and sine of a quarter turn's share, so a sound keeps
     // its loudness as it crosses (0.707 a side in the middle).
     const float share = (std::clamp(p.pan, -1.0f, 1.0f) + 1.0f) * 0.5f;
     const auto phase = static_cast<std::uint32_t>(std::lround(share * 1073741824.0f));
     const std::int64_t l = sine_q31(phase + (1u << 30u)) >> 15;
     const std::int64_t r = sine_q31(phase) >> 15;
-    const auto lg = static_cast<std::int32_t>((s.gain * l) >> 16);
-    const auto rg = static_cast<std::int32_t>((s.gain * r) >> 16);
+    const auto lg = static_cast<std::int32_t>((gain * l) >> 16);
+    const auto rg = static_cast<std::int32_t>((gain * r) >> 16);
     if (glide) {
         s.left.to(lg);
         s.right.to(rg);

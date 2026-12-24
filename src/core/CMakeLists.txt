@@ -1,6 +1,7 @@
 # Pure C++20 simulation core: no SDL, no I/O. Unit tests link only this.
 add_library(wof_core STATIC
   ai.cpp
+  balance.cpp
   base.cpp
   blast_fx.cpp
   blast_listen.cpp
@@ -68,6 +69,7 @@ add_library(wof_core STATIC
   insignia.cpp
   layout.cpp
   menu.cpp
+  loudness.cpp
   mixer.cpp
   ip_list.cpp
   lobby.cpp

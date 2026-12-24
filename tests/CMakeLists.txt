@@ -13,6 +13,7 @@ add_executable(wof_tests
   test_summary_layout.cpp
   test_needle_wag.cpp
   test_ai.cpp
+  test_balance.cpp
   test_armour.cpp
   test_base.cpp
   test_seats.cpp

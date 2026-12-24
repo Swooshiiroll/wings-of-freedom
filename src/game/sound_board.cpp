@@ -295,6 +295,13 @@ float flying_u_s(const EngineEntry& x, const Rules& rules, float throttle) {
     return level_speed_u_s(plane.aero, plane.flight, throttle);
 }
 
+// What a board plane's engine is turned to beside the others (#455), at full throttle and top
+// speed.
+float engine_trim(const EngineEntry& x, const EngineSound& e, bool model, const Rules& rules) {
+    const auto top = static_cast<float>(airspeed_m_s(flying_u_s(x, rules, 1.0f), rules.scale));
+    return (model ? model_balance(e, 1.0f, 1.0f, top, top) : recipe_balance(e, 1.0f)).trim;
+}
+
 // An engine's high-cut line (Engine high-cut): `written` (milli-Hz) times sound.engine_highcut, as
 // a recipe's and the model's are heard (decided 50): `HIGH CUT 5500 HZ`, or with the key moved
 // `HIGH CUT 5500 HZ X0.50: 2750 HZ`. `own` follows the plain one (the model's "(ITS SPEC)").
@@ -429,6 +436,14 @@ VoiceParams SoundBoard::gun_heard(const SoundLibrary& library, const SoundParams
     }
     v.gain *= through.gain;
     v.muffle_hz = through.hz;
+    if (as && !as->gunner && plane_type(as->plane).role != Role::Bomber) {
+        // That plane's fit, balanced as in flight (#455).
+        v.trim = gun_trim(gun_level(as->plane, as->step),
+                          guns_outside(library)           ? GunHeard::Outside
+                          : mode_ == HearMode::Simulation ? GunHeard::Cockpit
+                                                          : GunHeard::Close,
+                          p);
+    }
     return v;
 }
 
@@ -1259,6 +1274,18 @@ VoiceParams SoundBoard::heard(const SoundLibrary& library, const SoundParams& p,
                     in.airspeed = air;
                     in.highcut = highcut_q16(p.engine_highcut);
                 }
+                // (balanced as in flight, #455)
+                v.trim = model_balance(engine, t,
+                                       static_cast<float>(v.model[0].rpm) /
+                                           static_cast<float>(kUnity * std::max(1, engine.rpm)),
+                                       static_cast<float>(air),
+                                       static_cast<float>(
+                                           airspeed_m_s(flying_u_s(*x, rules, 1.0f), rules.scale)))
+                             .trim;
+            } else {
+                const float t = static_cast<float>(throttle_) / 100.0f;
+                v.trim = recipe_balance(engine, t).trim;
+                v.engine.level = recipe_level(engine.family, t);
             }
         } else {
             v.engine.highcut = highcut_q16(p.engine_highcut);
@@ -1275,6 +1302,7 @@ VoiceParams SoundBoard::heard(const SoundLibrary& library, const SoundParams& p,
         v.pan = h.pan;
         v.pitch *= h.pitch;
         if (x != nullptr) {
+            v.trim *= own_engine_gain(mode, p) * std::max(0.0f, p.other_engines);
             through = stack_muffles(outside_muffle(mode, true, cockpit_of(x->plane), p), through);
         }
     } else if (x != nullptr) {
@@ -1913,7 +1941,10 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
             const bool sim = mode_ == HearMode::Simulation;
             note(std::string(sim ? "SIMULATION, " : "ARCADE, ") + cockpit_name(cockpit),
                  sim ? ui::kWarn : ui::kText);
-            const std::string you = "YOU " + decibels(own_engine_gain(mode_, p));
+            // (the mode's level, and what its balance turns this engine to, #455)
+            const std::string you =
+                "YOU " + decibels(own_engine_gain(mode_, p) *
+                                  engine_trim(*x, engine, spec != nullptr, rules));
             if (sim) {
                 // Yours through the cockpit's lighter muffle, as loud (owner, 2026-12-19); the
                 // outside through it. Two lines: one wouldn't fit the panel's 37 characters.
@@ -2008,7 +2039,8 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
                         : own_guns_heard(mode_, cockpit_of(as->plane), p);
                 const bool sim = mode_ == HearMode::Simulation;
                 note(std::string(sim ? "SIMULATION, " : "ARCADE, ") +
-                         (bomber ? "BESIDE YOU " : "YOU ") + decibels(own.gain) +
+                         (bomber ? "BESIDE YOU " : "YOU ") +
+                         decibels(own.gain * (gun_fly_ ? 1.0f : gun_heard(library, p).trim)) +
                          (own.muffle_hz < kOpenHz ? " " + fixed(own.muffle_hz, 0) + " HZ" : ""),
                      sim ? ui::kWarn : ui::kText);
             }
@@ -2019,7 +2051,7 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
             const bool sim = as && mode_ == HearMode::Simulation;
             note(std::string(sim ? "SIMULATION: " : "ARCADE: ") +
                      fixed(fly_by_heard(fly_s_, p).distance_u, 0) + " U, " +
-                     decibels(heard_now.gain) +
+                     decibels(heard_now.gain * heard_now.trim) +
                      (heard_now.muffle_hz < kOpenHz ? ", " + fixed(heard_now.muffle_hz, 0) + " HZ"
                                                     : ", OPEN"),
                  sim ? ui::kWarn : ui::kText);

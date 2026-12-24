@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 
+#include "core/balance.hpp"
 #include "core/engine_sound.hpp"
 #include "core/world.hpp"
 
@@ -125,10 +126,24 @@ void GlideListen::plan(std::span<const Body> bodies, const Rules& rules, const L
     // The plane you're in, or the camera rides with. From your cockpit they come at your engine's
     // own level in the Sound Mode, where it fell silent: a bed under the fight in ARCADE.
     const Body& eye = bodies[static_cast<std::size_t>(listener.eye)];
-    const float bed = ear.from == HearFrom::Cockpit ? own_engine_gain(listener.mode, p) : 1.0f;
+    // So do the wind's over a plane you watch, as its engine did (#455), rising to a fall's level
+    // as it goes down. Your own fall's is as it was.
+    const float mine = own_engine_gain(listener.mode, p);
+    const float bed = ear.from == HearFrom::Cockpit ? mine : 1.0f;
+    float watching = 1.0f;
+    if (ear.from == HearFrom::Camera && listener.eye != listener.you) {
+        const float to = eye.damage.going_down ? 0.0f : 20.0f * std::log10(std::max(mine, 1e-6f));
+        watched_db_ = watched_ == listener.eye ? glide_db(watched_db_, to, tick - watched_at_) : to;
+        watched_at_ = tick;
+        watched_ = listener.eye;
+        watching = gain_of_db(watched_db_);
+    } else {
+        watched_ = -1;
+    }
     if (wind && no_engine(eye)) {
         VoiceParams v = wind_heard(eye.speed_u_s, per_mph, p);
         v.gain *= ear.outside.gain * bed;
+        v.trim = watching;
         v.muffle_hz = ear.outside.hz;
         put(kGlideWind, listener.eye, v, room, out);
     } else {

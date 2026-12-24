@@ -79,6 +79,15 @@ struct SoundParams {
     // your cockpit in SIMULATION), then by distance as every outside sound. And the air dulls them
     // (air_muffle): open up to falloff_u, gun_far_hz at range_u.
     float other_guns = 1.0f;
+    // The balance (#455, design/sound.md, Balance; core/balance.hpp). Other planes' engines: one
+    // right beside you is this share of your own engine's loudness (own_engine, or sim_own_engine
+    // through your cockpit); and all of them together are never louder than one so close by more
+    // than this (dB). The guns: how far apart the lightest fit and the heaviest are (dB), the
+    // Hurricane I's eight Brownings where they were; and the others' ceiling, as the engines'.
+    float other_engines = 1.0f;
+    float engine_crowd_db = 3.0f;
+    float gun_range_db = 3.0f;
+    float gun_crowd_db = 3.0f;
     float gun_far_hz = 1500.0f;
     // Hits (#408 build plan D; design/sound_guns.md, Levels), each a share of your guns' loudness
     // as other_guns is: on your own plane, the loudest (+3 dB, decided 48); yours on others, clear

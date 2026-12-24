@@ -183,6 +183,20 @@ them under its version (see CLAUDE.md, "Releasing").
   G plays, and `--sound-sheet` renders them (`wound-*`). Unhurt, every sound is sample for sample as
   before. Tuning format 71 (`sound.wound_hz`, `wound_loss_db`, `wound_first_s`, `wound_second_s`,
   `wound_dull_hz`, `wound_dull_2_hz`, `wound_cockpit`, `wound_ringing`).
+- **Sound: the engines and the guns balanced** (#455, #454, design/sound.md, Balance; owner,
+  2026-12-23). Every plane's and engine step's own engine is as loud as the Merlin at full throttle,
+  measured by BS.1770's loudness (`core/loudness`), and the recipe engines fall with the throttle as
+  the engine model's do (7 dB at half, 26 at idle; they hardly fell). Another plane beside you is no
+  louder than your own engine (`sound.other_engines`), and a crowd of them at most 3 dB over one
+  (`engine_crowd_db`), the nearest turned down least. Every fit's guns are within 3 dB of one
+  another, the heavier a little louder and the Hurricane I's eight Brownings unmoved
+  (`gun_range_db`), and others' guns have a ceiling of their own (`gun_crowd_db`). The planners do it
+  (`core/balance`, `VoiceParams::trim`), so the voices' limit ranks them as before. Whole engines are
+  no longer cut flat near the dive limit (16 of 149 plane and step pairs crackled there). Bombs,
+  crashes, flak and hits are as they were. Watching a teammate plays at your own engine's level, so
+  the sound no longer jumps 8 dB as the view switches in ARCADE; in SIMULATION the other planes are
+  quieter from there, as they are through your canopy. `--sound-sheet` renders `balance-*` and fails
+  outside the limits. Tuning format 72.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),

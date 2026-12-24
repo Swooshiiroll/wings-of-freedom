@@ -115,8 +115,11 @@ Listener HurtFlight::listener(HearMode mode) const {
 
 SoundParams HurtFlight::heard_with(SoundParams p) const noexcept {
     if (from_ != From::Yours) {
-        p.own_engine = 0.0f;
-        p.sim_own_engine = 0.0f;
+        // (another's is a share of your own: that share the more, so it's heard as it is)
+        constexpr float kHush = 1e-6f;
+        p.own_engine *= kHush;
+        p.sim_own_engine *= kHush;
+        p.other_engines /= kHush;
     }
     return p;
 }

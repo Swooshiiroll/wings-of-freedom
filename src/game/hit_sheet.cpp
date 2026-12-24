@@ -152,6 +152,7 @@ class Scene {
                 static_cast<std::int32_t>(rpm * kUnity), kUnity, 0, 150, true,
                 highcut_q16(p_.engine_highcut)};
         }
+        v.trim = model_balance(e, 1.0f, 1.0f, 150.0f, 150.0f).trim; // (#455: at its top speed)
         const char* id = family_id(e.family);
         (void)mixer_.play_engine(build_engine(*spec, row), row, engines,
                                  {engine_seed(id, 0, 0), engine_seed(id, 1, 0)}, left(v));
