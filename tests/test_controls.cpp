@@ -205,6 +205,40 @@ TEST_CASE("A plane with both kinds fires each from its own button; one kind fire
     CHECK(fired(PlaneId::Spitfire5b, false, false) == 0);
 }
 
+TEST_CASE("Combined fire: either button fires both kinds, and off changes nothing (#444)") {
+    for (const bool guns : {false, true}) {
+        for (const bool cannons : {false, true}) {
+            CAPTURE(guns);
+            CAPTURE(cannons);
+            InputCommand asked;
+            asked.guns = guns;
+            asked.cannons = cannons;
+            asked.heavy = true;
+            asked.turn = 60;
+            CHECK(combine_fire(asked, false) == asked);
+            const InputCommand on = combine_fire(asked, true);
+            CHECK(on.guns == (guns || cannons));
+            CHECK(on.cannons == (guns || cannons));
+            // Nothing else: the bombs and the stick stay as asked.
+            InputCommand rest = on;
+            rest.guns = guns;
+            rest.cannons = cannons;
+            CHECK(rest == asked);
+        }
+    }
+    // The whole way: a key or a pad's trigger alone fires every gun of a plane with both kinds.
+    const std::size_t all = fired(PlaneId::Spitfire5b, true, true);
+    REQUIRE(all > fired(PlaneId::Spitfire5b, true, false));
+    REQUIRE(all > fired(PlaneId::Spitfire5b, false, true));
+    for (const PadButton b : {PadButton::RightShoulder, PadButton::RightTrigger}) {
+        PadState pad;
+        pad.press(b);
+        const InputCommand c =
+            combine_fire(merge_commands(InputCommand{}, pad_command(pad, PadSettings{})), true);
+        CHECK(fired(PlaneId::Spitfire5b, c.guns, c.cannons) == all);
+    }
+}
+
 TEST_CASE("The pad's options are saved and read back") {
     Settings s;
     s.pad.invert = true;

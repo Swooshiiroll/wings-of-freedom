@@ -275,14 +275,19 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     return ui::tips() ? std::string(keys) : std::string();
 }
 
+// Combined fire's hint (#444), on both of the Controls page's tabs.
+[[nodiscard]] const char* combined_hint(const Settings& s) noexcept {
+    return s.combined_fire ? "Either button fires guns and cannons"
+                           : "Guns and cannons have their own buttons";
+}
+
 // The line under the menu: what the highlighted row means, or how to use the page.
 [[nodiscard]] std::string hint(const Menu& m, const Settings& s, const WeaponParams& w) {
     if (m.page == MenuPage::End) {
         return ""; // the summary above says it all
     }
     if (m.capturing) {
-        return std::string("Press a key for ") + action_name(static_cast<Action>(m.row)) +
-               " (Esc: cancel)";
+        return "Press a key or mouse button (Esc: cancel)"; // its row is lit (#445)
     }
     if (m.page == MenuPage::Options) {
         return nav("Enter: open   Esc: back");
@@ -362,6 +367,9 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         }
         return nav("Left/Right: change   Esc: back");
     }
+    if (m.page == MenuPage::Controls && m.row == kControlsCombined && !m.on_tabs) {
+        return combined_hint(s);
+    }
     if (m.page == MenuPage::Controls) {
         return m.on_tabs ? nav("Left/Right: Keyboard or Controller   Esc: back")
                          : nav("Enter: rebind   Delete: clear   Q/E: tabs   Esc: back");
@@ -424,6 +432,10 @@ void controller_row(const Menu& m, const Settings& s, int i, std::string& label,
     case kPadResponse:
         label = "Stick response";
         value = s.pad.response == StickResponse::Curved ? "Curved" : "Straight";
+        break;
+    case kPadCombined: // (#444)
+        label = "Combined fire";
+        value = on_off(s.combined_fire);
         break;
     case kPadReset:
         label = "Reset buttons";
@@ -567,9 +579,11 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
     } else if (m.page == MenuPage::Controller) {
         controller_row(m, s, i, label, value);
     } else {
-        label = action                ? action_name(static_cast<Action>(i))
-                : i == kControlsReset ? "Reset to defaults"
-                                      : "Back";
+        label = action                   ? action_name(static_cast<Action>(i))
+                : i == kControlsCombined ? "Combined fire" // a setting among the keys (#444)
+                : i == kControlsReset    ? "Reset to defaults"
+                                         : "Back";
+        value = i == kControlsCombined ? on_off(s.combined_fire) : "";
     }
 }
 
@@ -578,6 +592,9 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
 std::string key_label(int scancode) {
     if (scancode == kNoKey) {
         return "-";
+    }
+    if (const std::string button = mouse_name(scancode); !button.empty()) {
+        return button; // a mouse button (#445)
     }
     const auto code = static_cast<SDL_Scancode>(scancode);
     std::string name = SDL_GetKeyName(SDL_GetKeyFromScancode(code, SDL_KMOD_NONE, false));
@@ -644,6 +661,11 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
             page.row_hint = s.pad.layout == StickLayout::Twin
                                 ? "Left turns and throttles, right pitches"
                                 : "Left stick flies, right stick throttle";
+        }
+        // Combined fire (#444): its row's hint, and both fire buttons' words.
+        page.combined_fire = s.combined_fire;
+        if (!m.on_tabs && !m.capturing && m.row == kPadCombined) {
+            page.row_hint = combined_hint(s);
         }
         for (int i = 0; i < rows; ++i) {
             ControllerRow row;

@@ -125,8 +125,9 @@ whatever the enemy-aim setting or the wave, and its kills are yours, with their 
 
 ## Controls
 
-Keyboard first. Every key can be rebound in the controls menu, and bindings are saved. A pad
-flies the plane too (`controller.md`, its layout there).
+Keyboard first. Every key can be rebound in the controls menu, to a mouse button too (#445,
+`menus.md`, Controls), and bindings are saved. A pad flies the plane too (`controller.md`, its
+layout there). With Combined fire on (#444, `controller.md`) either fire key fires every gun.
 
 | Action | Default key |
 |---|---|
@@ -788,7 +789,7 @@ from the same sides and in the same count, taking one of the 6 places.
     **Gameplay** (Auto-Leveling, Aiming Tolerance, Targeting Aid, Target Assistance, Cockpit Damage
     (`dashboard.md`), Navigation Tips; Enemy Aim and Collisions moved to each save slot's GAME
     RULES, #361).
-  - **Controls:** two keys per action. Binding a key already in use moves it here; Delete clears
+  - **Controls:** two keys per action, or mouse buttons (#445). Binding a key already in use moves it here; Delete clears
     one; reset to defaults. Esc and F1-F12 are reserved.
   - Menus take arrows (or W/S), Enter and Esc, and the mouse. The title and plane screens (`menus.md`) work
     the same way.

@@ -168,10 +168,19 @@ enum AudioRow : int {
 enum class ControlsTab : std::uint8_t { Keyboard, Controller };
 // At base: a campaign run's rows. In training: Take off, then Leave training.
 enum BaseRow : int { kBaseTakeOff, kBaseShop, kBaseStandDown, kBaseRows };
-// Controls: one row per action, then reset and back.
-inline constexpr int kControlsReset = static_cast<int>(kActions);
-inline constexpr int kControlsBack = static_cast<int>(kActions) + 1;
-inline constexpr int kControlsRows = static_cast<int>(kActions) + 2;
+// A left click this soon after the one that started a key slot's wait is a double-click's second,
+// not a binding (#445, owner 2026-12-22): "about a third of a second". Times in ns, SDL's; no
+// click started it, 0.
+inline constexpr std::uint64_t kDoubleClickNs = 333'000'000;
+[[nodiscard]] constexpr bool double_click(int code, std::uint64_t started_ns,
+                                          std::uint64_t now_ns) noexcept {
+    return code == mouse_code(1) && started_ns != 0 && now_ns - started_ns < kDoubleClickNs;
+}
+// Controls: one row per action, then Combined fire (#444), reset and back.
+inline constexpr int kControlsCombined = static_cast<int>(kActions);
+inline constexpr int kControlsReset = kControlsCombined + 1;
+inline constexpr int kControlsBack = kControlsReset + 1;
+inline constexpr int kControlsRows = kControlsBack + 1;
 
 // Controller: the pad, its options, the flying actions with their buttons, then reset and back.
 // Rumble joins the options with the rumble itself (phase 4).
@@ -179,13 +188,15 @@ inline constexpr std::array<Action, 12> kPadActions{
     Action::Guns,       Action::Cannons,    Action::Heavy,    Action::SwitchHeavy,
     Action::TightTurn,  Action::NextTarget, Action::ZoomIn,   Action::ZoomOut,
     Action::Extinguish, Action::Sos,        Action::NextWave, Action::RadarRange};
-// The stick layout's row sits just below the pad's (#399).
+// The stick layout's row sits just below the pad's (#399), and Combined fire's just above Fire guns
+// (#444: the Keyboard tab's setting too).
 enum ControllerRow : int {
     kPadRow,
     kPadLayout,
     kPadInvert,
     kPadDeadZone,
     kPadResponse,
+    kPadCombined,
     kPadFirstAction
 };
 inline constexpr int kPadReset = kPadFirstAction + static_cast<int>(kPadActions.size());
@@ -272,8 +283,8 @@ void open_options(Menu& m) noexcept;
 [[nodiscard]] int training_line(const Menu& m, int item) noexcept;
 
 MenuAction menu_input(Menu& m, MenuInput in, Settings& s);
-// A key pressed while capturing: it's bound (Esc cancels, Delete clears, reserved keys are
-// ignored).
+// A key pressed, or a mouse button (mouse_code, #445), while capturing: it's bound (Esc cancels,
+// Delete clears, reserved keys are ignored).
 MenuAction menu_key(Menu& m, int scancode, Settings& s);
 // A pad button pressed while the Controller page waits for one: it's bound (Start cancels).
 MenuAction menu_pad(Menu& m, PadButton b, Settings& s);

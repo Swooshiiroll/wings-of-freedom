@@ -185,6 +185,9 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     case kPadResponse:
         s.pad.response = cycled(s.pad.response, 2, dir);
         return true;
+    case kPadCombined:
+        s.combined_fire = !s.combined_fire;
+        return true;
     default:
         return false;
     }
@@ -412,6 +415,10 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         }
         return close(m, MenuAction::StandDown);
     case MenuPage::Controls:
+        if (m.row == kControlsCombined) {
+            s.combined_fire = !s.combined_fire;
+            return MenuAction::SettingsChanged;
+        }
         if (m.row == kControlsReset) {
             s.keys = default_keys();
             return MenuAction::SettingsChanged;
@@ -589,7 +596,7 @@ constexpr float kEndPad = 6.0f;
     if (page == MenuPage::Training) {
         l.row_h = 12.0f; // up to eighteen rows
     } else if (page == MenuPage::Controls) {
-        l.row_h = 9.0f; // twenty-two
+        l.row_h = 9.0f; // twenty-one
     }
     l.x = static_cast<float>((view_w - static_cast<int>(l.w)) / 2);
     const float rows_h = static_cast<float>(rows) * l.row_h;
@@ -813,6 +820,9 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
         break;
     case MenuInput::Left:
     case MenuInput::Right: {
+        if (m.page == MenuPage::Controls && m.row == kControlsCombined) {
+            return select(m, s); // a setting among the keys (#444): On or Off, either way
+        }
         if (m.page == MenuPage::Controls) {
             m.slot = in == MenuInput::Left ? 0 : 1;
         } else if (m.page == MenuPage::Controller &&

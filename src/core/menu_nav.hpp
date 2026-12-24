@@ -54,8 +54,9 @@ struct PadNav {
 // Your pad's buttons between the menus and flight (design/controller.md, In flight, other
 // details): a button held, or pressed, as a menu closes is no flight input until it's let go, so
 // resuming with B doesn't jump to the next target and Fly with A doesn't switch the heavy weapon.
+// The mouse's buttons have one too (#445), so a click on Resume doesn't fire.
 struct PadGate {
-    std::uint32_t blocked = 0; // one bit a PadButton
+    std::uint32_t blocked = 0; // one bit a PadButton, or a mouse button (SDL_BUTTON_MASK)
     bool was_busy = true;      // a menu showed last frame (the game starts on the title)
 
     // Each frame, before anything reads the pad: what's been let go counts again.
@@ -66,6 +67,21 @@ struct PadGate {
     [[nodiscard]] std::uint32_t flight(std::uint32_t buttons) const noexcept {
         return buttons & ~blocked;
     }
+};
+
+// The clicks that wait as a menu takes over from flying with a mouse button bound (#445, owner
+// 2026-12-22): one can open by itself mid-burst, and a click meant to fire mustn't choose a row
+// unseen. They count again once the pointer has clearly moved from where it was then: a nudge from
+// clicking isn't enough.
+inline constexpr float kClickMovePx = 12.0f; // in the window's pixels (owner: about 12)
+struct ClickWait {
+    bool on = false;
+    float from_x = 0.0f;
+    float from_y = 0.0f;
+
+    void start(float x, float y) noexcept { *this = {true, x, y}; }
+    void stop() noexcept { on = false; }
+    void moved(float x, float y) noexcept; // the pointer is there now
 };
 
 // A direction held on the pad: the D-pad, or the left stick past half its travel along its

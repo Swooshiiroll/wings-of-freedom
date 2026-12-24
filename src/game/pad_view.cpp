@@ -45,8 +45,9 @@ float icon(SDL_Renderer* r, float x, float y, PadFamily f, PadButton b, bool str
     return w;
 }
 
-// What a button does, in words short enough for the drawing's margins.
-[[nodiscard]] const char* job(const PadBindings& buttons, PadButton b) {
+// What a button does, in words short enough for the drawing's margins. With Combined fire on
+// (`combined`, #444) each fire button's is ALL GUNS.
+[[nodiscard]] const char* job(const PadBindings& buttons, PadButton b, bool combined) {
     if (b == PadButton::Start) {
         return "PAUSE"; // whatever else is bound
     }
@@ -55,6 +56,10 @@ float icon(SDL_Renderer* r, float x, float y, PadFamily f, PadButton b, bool str
         "SWITCH", "WAVE", "TARGET", "EXTING.", "ZOOM IN", "ZOOM OUT", "SOS",  "TURN",    "RADAR"};
     for (std::size_t i = 0; i < kActions; ++i) {
         if (buttons[i] == static_cast<std::int8_t>(b)) {
+            const auto a = static_cast<Action>(i);
+            if (combined && (a == Action::Guns || a == Action::Cannons)) {
+                return "ALL GUNS";
+            }
             return kWords[i];
         }
     }
@@ -137,7 +142,8 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
         float ly = oy + 26.0f;
         for (const PadButton b : buttons) {
             const float iw = icon(r, x, ly, family, b);
-            ui::text(r, x + iw + 4.0f, ly + 1.0f, job(page.buttons, b), ui::kText);
+            ui::text(r, x + iw + 4.0f, ly + 1.0f, job(page.buttons, b, page.combined_fire),
+                     ui::kText);
             ly += 11.0f;
         }
     };
@@ -166,7 +172,7 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
                              : !page.row_hint.empty() ? page.row_hint
                              : ui::tips()             ? keys
                                                       : std::string();
-    // Below the last of the rows (19 since the aiming buttons went, #433), inside the panel.
+    // Below the last of the rows (20 with Combined fire's, #444), inside the panel.
     prompt_centred(r, w * 0.5f, oy + 257.0f, hint, family, ui::kDim);
 }
 
