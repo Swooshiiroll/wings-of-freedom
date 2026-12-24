@@ -29,9 +29,9 @@ struct SoundParams {
     float doppler = 0.5f;
     // The speed of sound, u/s: 761 mph at scale.u_per_mph 0.641.
     float sound_speed_u_s = 488.0f;
-    // Damage muffles what you hear: from this much cockpit damage or pilot wounds (a share, the
-    // worse of the two), a low-pass falls from open hearing (kOpenHz) by up to muffle_depth octaves
-    // (5: 625 Hz at the worst).
+    // The sound board's muffle (M): from this share, a low-pass falls from open hearing (kOpenHz)
+    // by up to muffle_depth octaves (5: 625 Hz at the worst). Nothing in flight uses it: only
+    // wounds dull your hearing (wound_*, below; design/sound_blasts.md, decided 27).
     float muffle_from = 0.3f;
     float muffle_depth = 5.0f;
     // A sound at the screen's edge is panned this share of the way to that side; further out, more,

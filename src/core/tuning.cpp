@@ -547,9 +547,9 @@ constexpr std::array<FloatKey, 415> kFloats = {{
      0.0f, 5.0f},
     {"Sound (#210, design/sound.md): a sound this far away is half as loud (u), and none is heard "
      "from this far (u); each u of height apart counts as this many u of distance; Doppler's "
-     "strength (1 as real) and the speed of sound (u/s); damage muffles from this share of "
-     "cockpit damage or wounds, by up to this many octaves; a sound at the screen's edge pans this "
-     "share of the way",
+     "strength (1 as real) and the speed of sound (u/s); the sound board's muffle starts at this "
+     "share and takes up to this many octaves off; a sound at the screen's edge pans this share of "
+     "the way",
      "sound.falloff_u", [](Tuning& t) -> float& { return t.sound.falloff_u; }, 10.0f, 20000.0f},
     {nullptr, "sound.range_u", [](Tuning& t) -> float& { return t.sound.range_u; }, 100.0f,
      40000.0f},
