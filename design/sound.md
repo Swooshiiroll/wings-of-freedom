@@ -603,9 +603,9 @@ and rules are in `core/balance.*` (pure and unit-tested); the planners put them 
   - **The nearest gives up the least,** the farther ones more, 12 dB at most. Each plane's share
     goes by its own loudness alone, so nothing jumps as two change places.
   - **It glides,** so the others don't pump as one starts, stops or crashes: over about a quarter of
-    a second, but guns come back up over about two. They fire in short bursts, and at a quarter of a
-    second a plane firing on among seven others swung by up to 2.8 dB within a second; now by 0.7 at
-    most.
+    a second, but guns come back up over about two (a silent one at once). They fire in short
+    bursts, and at a quarter of a second a plane firing on among seven others swung by up to 2.8 dB
+    within a second; now by 0.7 at most.
   - **One that isn't sounding just then** (between two bursts, or its voice dropped by the voice
     limit) isn't counted, but waits at the level it needs once it's among the rest. So it never
     comes back too loud.
@@ -619,8 +619,8 @@ and rules are in `core/balance.*` (pure and unit-tested); the planners put them 
     BK 37s) and 1.5 dB down (the Ju 87D's gun pods).
   - **Your gunner,** and a bomber's gunners, are as loud as they were.
   - **All the other planes firing at once** are never more than 3 dB over one close by
-    (`sound.gun_crowd_db`). Yours are never turned down
-    for them, and the light flak guns are neither counted nor turned down.
+    (`sound.gun_crowd_db`). Yours are never turned down for them, and the light flak guns are
+    neither counted nor turned down.
 - **Where it sits:** on each voice's own trim (`VoiceParams::trim`), which the voice limit doesn't
   count. So which voice makes room for another is as it was, and the audio thread does nothing new.
 - **From the camera** (the owner, 2026-12-23: "Simulation should have the louder cockpit and own
@@ -628,14 +628,20 @@ and rules are in `core/balance.*` (pure and unit-tested); the planners put them 
   - **A plane you watch** plays its engine at your own engine's level in the Sound Mode
     (`sound.own_engine`, `sim_own_engine`), so going from your cockpit to a teammate, to another and
     back doesn't jump. It was 8 dB louder in ARCADE. Its wind as it glides goes with it.
-  - **Shot down as you watch,** it rises to the level your own fall is heard at.
-  - **Your own fall** (howl, crash, wind) is as the owner approved it, in both.
+  - **Shot down as you watch,** it rises to full loudness, as your own fall is heard, but keeps its
+    own balance: a Merlin's as loud as yours, one on a recipe 2.6 to 3.6 dB under what yours would
+    be.
+  - **Your own fall** (howl, crash, wind) is as the owner approved it, in both. Landed in co-op,
+    your engine spins down at the level it had in your cockpit.
+  - **As the view cuts** every engine and gun goes to its level at once: one held down far off may
+    be the nearest now.
   - **The other planes'** are at ARCADE's level in both Sound Modes (`outside_engine_gain`), as
     their guns are: in SIMULATION about 2 dB under what they are through a closed canopy, never over
     it.
   - **Hits on a plane you watch** are at `sound.other_hits`, as on any other's (decided 50 in
     design/sound_guns.md): 6 dB under hits on you.
-- **Not touched:** the bombs, crashes, flak, hits, the wind and your wounds.
+- **Not touched:** the bombs, crashes, flak, hits and your wounds; and the wind, but for a plane's
+  you watch.
 - **A new plane** needs its rows in `core/balance.cpp` for its guns at each GUNS step (the sound
   sheet prints them as it measures them), and a new engine family its loudness. A test fails
   without.
@@ -1006,10 +1012,11 @@ every build has it.
     `balance-engines` and `balance-engines-half`, every engine family in turn; `balance-throttle`;
     `balance-passes` and `balance-arriving`, one plane to eight; `balance-guns` and
     `balance-other-guns`; `balance-bursts`, one plane firing on among five in short bursts;
-    `balance-watching` (and `-sim`), from your cockpit to your fall, a teammate, another and back;
-    `balance-dive-p51b-3` and `balance-dive-p47d-1`; and `balance-busy` (the passes, the arrival,
-    the dives and the fight `-sim` too). Before them, how loud every plane, engine step and fit of
-    guns is, near and far, alone and in a crowd, each held to its limit.
+    `balance-watching` (and `-sim`), from your cockpit to your fall, a teammate, another and back,
+    and `balance-watching-guns`, the same among firing planes; `balance-dive-p51b-3` and
+    `balance-dive-p47d-1`; and `balance-busy` (the passes, the arrival, the dives and the fight
+    `-sim` too). Before them, how loud every plane, engine step and fit of guns is, near and far,
+    alone and in a crowd, each held to its limit.
   - **The wounds' renders** (#410, `game/wound_sheet`), each in ARCADE and, `-sim`, in SIMULATION:
     `wound-first`, `wound-second`, `wound-on-you`, `wound-dull` (unhurt, after one wound, after two)
     and `wound-busy`; then `wound-fatal`, and the ringing alone as it fades, `wound-ringing-fading`

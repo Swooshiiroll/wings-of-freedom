@@ -40,6 +40,7 @@ constexpr double kMaxStep = 0.95;
 constexpr double kMostMicros = 100.0; // of a frame, for both ceilings
 constexpr double kMostSwing = 1.0;    // of a plane firing on, within a second
 constexpr double kCameraWithin = 0.5;
+constexpr double kCutWithin = 0.5; // of its own level, the nearest gun as the view cuts
 
 // The planes a crowd is made of, in this order.
 constexpr std::array<PlaneId, 8> kCrowd{PlaneId::Bf109E3, PlaneId::P40E, PlaneId::Fw190A8,
@@ -272,6 +273,51 @@ struct Bench {
             worst = std::max(worst, *hi - *lo);
         }
         return worst;
+    }
+    // How far from its level the gun nearest a teammate is, dB, `after` ticks on from the view
+    // cutting to them from your cockpit, six planes firing round you till then as it fires far off.
+    [[nodiscard]] double after_cut(int after) const {
+        Rules rules;
+        std::vector<Body> bodies(9);
+        for (std::size_t i = 0; i < bodies.size(); ++i) {
+            bodies[i].type = static_cast<std::uint8_t>(PlaneId::Hurricane1);
+            bodies[i].x = i < 7 ? 20.0f * static_cast<float>(i) : 1'500.0f;
+            repair(bodies[i], plane_of(rules, bodies[i]).damage);
+        }
+        bodies[8].x += 60.0f; // beside the teammate, 7
+        OtherGuns guns;
+        std::vector<GunVoiceAction> out;
+        Listener l;
+        l.you = 0;
+        l.eye = 0;
+        l.view_w = 640.0f;
+        const auto run = [&](int from, int ticks) {
+            for (int tick = from; tick < from + ticks; ++tick) {
+                for (std::size_t k = 1; k < bodies.size(); ++k) {
+                    for (GunState& g : bodies[k].loadout.guns) {
+                        g.fired += k == 7 ? 0 : tick % 2;
+                    }
+                }
+                out.clear();
+                guns.plan(GunScene{bodies, bodies, {}}, rules, l, p,
+                          GunClocks::world(static_cast<std::uint32_t>(tick)), true, 40, false, out);
+            }
+        };
+        const auto level = [&] {
+            for (const OtherGuns::Voice& v : guns.voices()) {
+                if (v.on && v.body == 8) {
+                    return 20.0 * std::log10(static_cast<double>(v.sent.trim));
+                }
+            }
+            return kSilentLufs;
+        };
+        run(1, 600);
+        bodies[0].outcome = Outcome::Crashed;
+        l.eye = 7;
+        run(601, after);
+        const double now = level();
+        run(601 + after, 1'800);
+        return now - level();
     }
     // Another right beside you, your own engine stopped: level, at its dive limit, or falling.
     enum class Beside : std::uint8_t { Level, Diving, Howling };
@@ -583,6 +629,12 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
         }
         numbers += line + " at most, within a second\n";
         guard("its level isn't pulled up and down", worst < kMostSwing);
+        const double at_once = bench.after_cut(2);
+        numbers +=
+            "  a gun far off, held down, that's the nearest once the view cuts to a teammate: " +
+            signed_db(at_once) + " from its level at once, " + signed_db(bench.after_cut(60)) +
+            " after 1 s\n";
+        guard("a gun is at its level as the view cuts", std::abs(at_once) < kCutWithin);
     }
 
     // What a ceiling costs.
@@ -831,6 +883,39 @@ int save_balance_models(const std::string& base, const std::string& folder, std:
                  take.part(s);
              });
     }
+    keep("watching-guns", "THE CAMERA AMONG FIRING PLANES, AND BACK",
+         "ARCADE: your Hurricane I, five firing round you and two more far off; from 4 s the "
+         "camera on "
+         "a teammate those two are firing beside; and back in your cockpit from 8 s",
+         [&](Recording& take) {
+             Fight f(t.kit.rules);
+             f.add(PlaneId::Hurricane1, 0.0f, 0.0f);
+             f.add(PlaneId::Spitfire1, 1'500.0f, 0.0f);
+             f.add(PlaneId::Bf109E3, 1'560.0f, 20.0f);
+             f.add(PlaneId::Fw190A8, 1'420.0f, -20.0f);
+             for (std::size_t k = 0; k < 5; ++k) {
+                 const float aside = 40.0f + 20.0f * static_cast<float>(k);
+                 f.add(kCrowd[k], k % 2 == 0 ? aside : -aside, 20.0f);
+             }
+             for (std::size_t k = 0; k < 9; ++k) {
+                 f.at(k).speed_u_s = 200.0f;
+             }
+             const Body whole = f.at(0);
+             HeardScene s = bench.scene(HearMode::Arcade, take.before);
+             f.hear(s, HearMode::Arcade, 11.0, [&](int tick) {
+                 if (tick == 240) {
+                     f.at(0).outcome = Outcome::LeftArea;
+                     f.watch(1);
+                 } else if (tick == 480) {
+                     f.at(0) = whole;
+                     f.watch(0);
+                 }
+                 for (std::size_t k = 2; k < 9; ++k) {
+                     f.fire(k, tick > 20 + 7 * static_cast<int>(k));
+                 }
+             });
+             take.part(s);
+         });
     for (const Fitted& d : {Fitted{PlaneId::P51B, 3}, Fitted{PlaneId::P47D, 1}}) {
         for (const HearMode mode : kModes) {
             const std::string id =

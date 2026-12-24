@@ -943,9 +943,8 @@ TEST_CASE("Sound Mode: each plane is heard from by its own cockpit, an open one 
     CHECK(rig.of(1).muffle_hz == 1200.0f);
 }
 
-// How `body` is heard from the camera is the same in either Sound Mode, the others at ARCADE's
-// level
-// (#455); but for a teammate the camera rides with (`watched`), at your own engine's in that mode.
+// How `body` is heard from the camera is the same in either Sound Mode, at ARCADE's level (#455);
+// but for a teammate the camera rides with (`watched`), at your own engine's in that mode.
 void same_from_camera(const Rig& sim, const Rig& arcade, int body, bool watched) {
     VoiceParams s = sim.of(body);
     const VoiceParams a = arcade.of(body);

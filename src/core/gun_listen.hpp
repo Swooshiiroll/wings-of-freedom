@@ -355,6 +355,9 @@ class OtherGuns {
     std::vector<HeardRank> ranked_;
     std::vector<int> heard_;
     std::vector<CrowdOne> crowd_; // as heard_
+    // Where you heard them from last: the plane the view follows, and your cockpit or the camera.
+    int eye_ = -1;
+    HearFrom from_ = HearFrom::Nowhere;
 };
 
 } // namespace wof

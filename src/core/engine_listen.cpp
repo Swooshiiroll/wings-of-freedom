@@ -193,7 +193,8 @@ float hurt_inputs(EngineListen::Voice& v, const Body& b, const EngineSound& engi
 }
 
 // Whose an engine is and where it's heard from: yours from your cockpit; yours from the camera, as
-// you fall; another's that the camera rides with; or another's outside.
+// you fall or crash; one the camera rides with otherwise, another's or yours landed; or another's
+// outside.
 enum class Place : std::uint8_t { Own, Fallen, Watched, Outside };
 
 // How loud a shot-down plane's howl may be as it passes, dB over your own engine at full throttle.
@@ -239,7 +240,7 @@ void balance_engine(EngineListen::Voice& v, const EngineSound& e, const Body& b,
     if (place == Place::Fallen) {
         return; // as the owner approved your fall
     }
-    // Gliding to where it's wanted; at once as it's first heard so, and as it dies.
+    // Gliding to where it's wanted; at once as it's first heard (or the view cuts), and as it dies.
     const bool watched = place == Place::Watched;
     const bool dies = !v.life[0].good && !v.life[1].good &&
                       (v.life[0].end != EngineEnd::None || v.life[1].end != EngineEnd::None);
@@ -864,6 +865,11 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
 
     // Start those newly heard, and set the rest where they've moved enough.
     crowd(bodies, ear, listener, p);
+    // As the view cuts each goes to its level at once: one held down far off may be the nearest
+    // now.
+    const bool cuts = eye_ != listener.eye || from_ != ear.from;
+    eye_ = listener.eye;
+    from_ = ear.from;
     int left = room; // less those started here
     for (std::size_t at = 0; at < heard_.size(); ++at) {
         const int body = heard_[at];
@@ -959,13 +965,14 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
         }
         const Place place = own                    ? Place::Own
                             : body != listener.eye ? Place::Outside
-                            : body == listener.you ? Place::Fallen
-                                                   : Place::Watched;
+                            : body == listener.you && b.outcome != Outcome::ReturnedHome
+                                ? Place::Fallen
+                                : Place::Watched;
         balance_engine(
             *slot, engine, b, place,
             static_cast<float>(airspeed_m_s(plane_of(rules, b).flight.max_level_u_s, rules.scale)),
-            held, crowd_[at].gain, starts, clocks.own, listener.mode, ear.from == HearFrom::Cockpit,
-            p, heard);
+            held, crowd_[at].gain, starts || cuts, clocks.own, listener.mode,
+            ear.from == HearFrom::Cockpit, p, heard);
         EngineAction a;
         a.slot = static_cast<int>(slot - voices_.begin());
         a.body = body;

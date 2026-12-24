@@ -644,6 +644,9 @@ void OtherGuns::plan(const GunScene& scene, const Rules& rules, const Listener& 
         crowd_.push_back(one);
     }
     crowd_ceiling(crowd_, p.gun_crowd_db);
+    const bool cuts = eye_ != listener.eye || from_ != ear.from;
+    eye_ = listener.eye;
+    from_ = ear.from;
 
     // Start those newly firing, or back from being dropped, and set and feed the rest.
     int left = room; // less those started here
@@ -678,8 +681,8 @@ void OtherGuns::plan(const GunScene& scene, const Rules& rules, const Listener& 
         VoiceParams heard = other_guns_heard(drawn(body), ear, listener, p);
         const float trim = gun_trim(c.level, GunHeard::Outside, p);
         const float to = 20.0f * std::log10(std::max(crowd_[at].gain, 0.001f));
-        // (the plane the camera rides with, at once: the view cuts to it)
-        v->turned_db = starts || ridden(body)
+        // At once as the view cuts, and while it's silent: there's nothing to hear it move.
+        v->turned_db = starts || cuts || crowd_[at].silent
                            ? to
                            : glide_db(v->turned_db, to, clocks.own - v->turned_at, kGunsUpTicks);
         v->turned_at = clocks.own;

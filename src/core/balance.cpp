@@ -60,7 +60,7 @@ constexpr std::array kFamilyLevels{
     FamilyLevel{F::AllisonTurbo, 3.2f, 3.2f, -0.4f, -3.1f},
     FamilyLevel{F::Wasp, 3.0f, 3.0f, -0.9f, -4.8f},
     FamilyLevel{F::TwinWasp, 3.6f, 3.6f, -0.3f, -2.7f},
-    FamilyLevel{F::Cyclone, 2.8f, 2.8f, -1.1f, -5.2f},
+    FamilyLevel{F::Cyclone, 2.95f, 2.8f, -1.1f, -5.2f},
     FamilyLevel{F::Jet, 3.05f, 3.05f, -2.3f, -4.8f},
 };
 static_assert(kFamilyLevels.size() == static_cast<std::size_t>(kEngineFamilies),
