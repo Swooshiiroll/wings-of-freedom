@@ -16,9 +16,9 @@ namespace {
 constexpr float kShareRad = 0.45f;
 // The nudges' time constant: they've all but settled in a quarter of a second.
 constexpr float kSlideS = 0.08f;
-// How much of its last nudge an arrow leans, for its order: two side by side, 8 px each way, change
-// places once one is 4 px past the other. Without it, two in almost the same direction would keep
-// swapping as the view shakes.
+// How much of its last nudge an arrow leans, for its order: two side by side change places once one
+// is about 5 px past the other. Without it, two in almost the same direction would keep swapping as
+// the view shakes.
 constexpr float kHoldShare = 0.25f;
 
 // The rectangle the arrows stand on, `margin` inside the view, as a line: px clockwise from its
@@ -91,16 +91,10 @@ std::vector<float> spread_along(const std::vector<float>& along, const std::vect
     if (n < 2) {
         return nudge;
     }
-    // In order round the edge, each leaning a little the way it was last nudged: two change places
-    // only once one is plainly past the other.
-    std::vector<float> leaning = along;
-    for (std::size_t i = 0; i < std::min(n, last.size()); ++i) {
-        leaning[i] += kHoldShare * last[i];
-    }
     std::vector<std::size_t> order(n);
     std::iota(order.begin(), order.end(), std::size_t{0});
     std::stable_sort(order.begin(), order.end(),
-                     [&leaning](std::size_t a, std::size_t b) { return leaning[a] < leaning[b]; });
+                     [&along](std::size_t a, std::size_t b) { return along[a] < along[b]; });
     // The edge is closed: cut it at its widest gap, so it can be taken as a line.
     std::size_t first = 0;
     float widest = along[order.front()] + length - along[order.back()];
@@ -111,7 +105,19 @@ std::vector<float> spread_along(const std::vector<float>& along, const std::vect
             first = i;
         }
     }
+    std::vector<float> line = along;
+    for (std::size_t i = 0; i < first; ++i) {
+        line[order[i]] += length;
+    }
     std::rotate(order.begin(), order.begin() + static_cast<std::ptrdiff_t>(first), order.end());
+    // In their order on it, each leaning a little the way it was last nudged: two change places
+    // only once one is plainly past the other.
+    std::vector<float> leaning = line;
+    for (std::size_t i = 0; i < std::min(n, last.size()); ++i) {
+        leaning[i] += kHoldShare * last[i];
+    }
+    std::stable_sort(order.begin(), order.end(),
+                     [&leaning](std::size_t a, std::size_t b) { return leaning[a] < leaning[b]; });
 
     // Each one's place less the room of those before it: side by side is then "none before the
     // last", and the nearest such places are the means of the runs that break it (isotonic
@@ -127,7 +133,7 @@ std::vector<float> spread_along(const std::vector<float>& along, const std::vect
     for (std::size_t i = 0; i < n; ++i) {
         const std::size_t k = order[i];
         less[i] = i > 0 ? less[i - 1] + 0.5f * (room[order[i - 1]] + room[k]) : 0.0f;
-        place[i] = along[k] + (i >= n - first ? length : 0.0f);
+        place[i] = line[k];
         runs.push_back({place[i] - less[i], 1});
         while (runs.size() > 1 && runs[runs.size() - 2].mean() > runs.back().mean()) {
             const Run end = runs.back();

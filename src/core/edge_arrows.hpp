@@ -44,7 +44,8 @@ inline constexpr float kBomberArrowSize = 1.7f;
 // than they have to (least squares). A thing moving a little moves the places taken a little; two
 // passing each other swap theirs, once one is plainly past by `last`, their nudges so far (none:
 // at once). A crowd of more than about six in one place squeezes: those further out are packed ever
-// tighter, over one another, so none ends far from its own place. (With 30 or so all round the
+// tighter, over one another, so none ends far from its own place. (Several beside a crowd of a
+// dozen or more can still be moved a little further than they need. With 30 or so all round the
 // edge, those either side of its widest gap can meet and overlap.)
 [[nodiscard]] std::vector<float> spread_along(const std::vector<float>& along,
                                               const std::vector<float>& room, float length,

@@ -291,19 +291,34 @@ TEST_CASE("A squeezed crowd pushes a neighbour no further than it has to") {
 }
 
 TEST_CASE("Two in almost the same direction don't keep changing places (a shaking view)") {
-    const std::pair<int, int> view = kViews[1];
-    EdgeArrows edge;
-    float was = 0.0f;
-    for (int i = 0; i < 60; ++i) {
-        // Each a hair past the other in turn.
-        const float off = i % 2 == 0 ? 0.1f : -0.1f;
-        const auto arrows = edge.place({plane(1, off, view), plane(2, -off, view)}, view.first,
-                                       view.second, kMargin, kFrame);
-        const float y = of(arrows, 1).y;
-        if (i > 0) {
-            CHECK(std::abs(y - was) < 1.5f);
+    for (const auto& view : kViews) {
+        CAPTURE(view.first);
+        // All the way round, and at the corners themselves: the edge's line starts at the top left.
+        std::vector<float> ways;
+        for (int deg = 0; deg < 360; deg += 2) {
+            ways.push_back(static_cast<float>(deg));
         }
-        was = y;
+        const float corner = std::atan2(static_cast<float>(view.second) * 0.5f - kMargin,
+                                        static_cast<float>(view.first) * 0.5f - kMargin) *
+                             180.0f / std::numbers::pi_v<float>;
+        ways.insert(ways.end(), {corner, 180.0f - corner, 180.0f + corner, 360.0f - corner});
+        for (const float way : ways) {
+            CAPTURE(way);
+            EdgeArrows edge;
+            PlacedArrow was;
+            for (int i = 0; i < 30; ++i) {
+                // Each a hair past the other in turn.
+                const float off = i % 2 == 0 ? 0.01f : -0.01f;
+                const auto arrows =
+                    edge.place({plane(1, way + off, view), plane(2, way - off, view)}, view.first,
+                               view.second, kMargin, kFrame);
+                const PlacedArrow& now = of(arrows, 1);
+                if (i > 0) {
+                    CHECK(std::hypot(now.x - was.x, now.y - was.y) < 1.5f);
+                }
+                was = now;
+            }
+        }
     }
 }
 
