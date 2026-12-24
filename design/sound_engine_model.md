@@ -1544,6 +1544,7 @@ the remaining engines".
 | 54 | The families still on recipes | In v0.1.2, which waits for them. In two batches: first the inline engines (Allison, Allison Turbo, Jumo 210/211, Jumo 213, Kestrel, BMW VI, Sabre), then the radials (Wasp, Twin Wasp, Cyclone, Mercury, Hercules) | Build plan E |
 | 55 | The jet | **Build a jet model,** in v0.1.2 too. Replaces 36; 13 holds: an afterburner above 95% throttle and real spool lag | The jet; Build plan F |
 | 56 | Direction (37, 43) | In v0.1.2 too, on every engine | Build plan D |
+| 57 | The seven inline families on the model, heard against their recipes (2026-12-24) | "I think I prefer the before ones": a steadier, cleaner note, and fuller, more body. **Old sound, plus the pops:** the seven keep their recipes, and pop after a throttle chop as the Merlin does. Replaces 54's first batch; the radials wait until the owner has compared the first eleven families the same way | The families on recipes |
 
 The order: E's inline engines, E's radials, F, then D over all of them, with the volume balance (#455)
 measured again. Each is heard before the next.
