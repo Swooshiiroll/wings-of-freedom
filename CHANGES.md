@@ -6,6 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- In multiplayer, the RUNWAY CLOSED warning now shows on top of the kill feed instead of partly under it.
 - Multiplayer has a kill feed in the top right corner: who shot down whom, and how, with both planes drawn and the part that was lost lit up red (or a flak cannon, a collision or a crash). Points you've just won show next to your total for a moment before they're added up. Turn it off in Options > Gameplay.
 - Holding the target button to pick the enemy nearest your nose takes half a second, down from a second, and its text says SIGHTING TARGET, no longer in warning red.
 - Target Assistance on Hard is much better: it leads a turning enemy properly, keeps hold up close, stays on while you hold the turn with it, and no longer throttles you back into a stall. When it lets go, your throttle returns to where you had it. The targeting gauge leads turning enemies too.
