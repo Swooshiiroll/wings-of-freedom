@@ -25,8 +25,8 @@ namespace wof {
 
 // Whose side a plane is on, in a battle (#461; owner, 2026-12-23): enemies red, teammates green (in
 // seats, players and bots alike, whoever they are), your SOS escort blue, and the target you've
-// locked white. The edge arrows (game/main.cpp), a friend's name tag and height chevrons
-// (core/height_aid) and the jet's radar (core/jet_panel).
+// locked white. The edge arrows (core/edge_arrows; a farther enemy's darker), a friend's name tag
+// and height chevrons (core/height_aid) and the jet's radar (core/jet_panel).
 inline constexpr Colour kEnemyArrow = rgb(255, 56, 48);
 inline constexpr Colour kTeammateArrow = rgb(110, 219, 89);
 inline constexpr Colour kEscortArrow = rgb(90, 170, 255);

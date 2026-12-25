@@ -64,6 +64,7 @@ add_library(wof_core STATIC
   coop_saves.cpp
   ground.cpp
   gunners.cpp
+  edge_arrows.cpp
   height_aid.cpp
   front.cpp
   hangar.cpp

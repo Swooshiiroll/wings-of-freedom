@@ -111,6 +111,7 @@ add_executable(wof_tests
   test_fixed_step.cpp
   test_flight.cpp
   test_ground.cpp
+  test_edge_arrows.cpp
   test_height_aid.cpp
   test_insignia.cpp
   test_japan.cpp
