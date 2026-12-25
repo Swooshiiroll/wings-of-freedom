@@ -3334,8 +3334,10 @@ int main(int argc, char** argv) {
         bool training = opts.training;
         Range range;
         RangeSetup flown;
-        // The arrows toward the planes off screen (core/edge_arrows.hpp).
+        // The arrows toward the planes off screen (core/edge_arrows.hpp), and the plane they were
+        // last measured from.
         EdgeArrows edge_arrows;
+        std::size_t arrows_from = 0;
         TargetLock lock;       // the targeting gauge's enemy
         AssistState steering;  // auto-targeting's hold on it
         CockpitDamage cockpit; // the damage your panel shows
@@ -8054,10 +8056,13 @@ int main(int argc, char** argv) {
                                     sdl_colour(height_aid_colour(kEnemyArrows, mark.level)));
                 }
             }
-            // No edge arrows while the run is opening (#233).
-            if (opening) {
+            // No edge arrows while the run is opening (#233), and none sliding on from the view of
+            // another plane.
+            if (opening || eye_body != arrows_from) {
                 edge_arrows.clear();
-            } else {
+                arrows_from = eye_body;
+            }
+            if (!opening) {
                 draw_edge_arrows(renderer, edge_arrows, xf, eye, drawn, arrow_sides(world, you),
                                  area.w, area.h, locked,
                                  shot_mode ? static_cast<float>(ticks) * kTickSeconds : frame_s);
