@@ -44,7 +44,8 @@ Measured with fixed seeds, seven Hunters in P-12Es alone for 6 minutes, before t
 
 ### Shooting
 
-- **Reading its shot right,** it fires only when a round would hit, by the gauge's own sum.
+- **Reading its shot right,** it fires only when a round would hit, by the gauge's sum (its
+  target taken to fly straight on, #468).
 - **Misreading it,** it fires when it *thinks* it's lined up: its nose within 3° (`skill.think_deg`)
   of where its own aim says, however far off that is. Most of those miss, and it doesn't take a good
   shot it hasn't seen. So a Rookie wastes its rounds.

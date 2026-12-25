@@ -617,6 +617,93 @@ TEST_CASE("Turning after an enemy, a key against the turn still takes the plane 
     CHECK(out.turn == left.turn);
 }
 
+TEST_CASE("A key that goes with the chase adds nothing; Maneuver with it turns Hard's turn tight "
+          "(#468)") {
+    // Both turning right, settled on the aim point.
+    const Rules r;
+    World w = you(r);
+    w.bodies[0].throttle = 1.0f;
+    const int t = enemy(w, r, 10.0f, 120.0f, 0.0f, 10.0f, 110.0f);
+    AssistState state;
+    for (int i = 0; i < 2 * kTicksPerSecond; ++i) {
+        chase_tick(w, r, t, assist(state, w, r, 0, t, AutoTargeting::Hard, {}), 60);
+    }
+    REQUIRE(state.holding);
+    const auto with = [&](InputCommand in) { // the same tick, asked otherwise
+        AssistState copy = state;
+        return assist(copy, w, r, 0, t, AutoTargeting::Hard, in);
+    };
+    const InputCommand alone = with({});
+    REQUIRE(alone.turn > 0);
+    REQUIRE(alone.turn < kAxisFull);
+    CHECK_FALSE(alone.tight);
+    InputCommand right;
+    right.turn = kAxisFull;
+    CHECK(with(right) == alone);
+    // Tight, a stick is a share of the deeper bank: less of it for the same turn.
+    right.tight = true;
+    const InputCommand tight = with(right);
+    CHECK(tight.tight);
+    const FlightParams f = plane_of(r, w.bodies[0]).flight;
+    CHECK(static_cast<float>(tight.turn) * f.tight_bank_deg ==
+          doctest::Approx(static_cast<float>(alone.turn) * f.bank_deg).epsilon(0.05));
+    // Maneuver with no turn of your own does nothing, as ever.
+    InputCommand space;
+    space.tight = true;
+    CHECK_FALSE(with(space).tight);
+
+    // With the dive brakes out Maneuver is the brakes, and the turn an ordinary one (fly()).
+    Rules braked = r;
+    for (PlaneRules& p : braked.planes) {
+        p.flight.dive_brake_u_s = 200.0f;
+    }
+    w.bodies[0].pitch_deg = -braked.planes[0].flight.dive_brake_pitch_deg - 1.0f;
+    w.bodies[static_cast<std::size_t>(t)].z = w.bodies[0].z - 50.0f;
+    AssistState a = state;
+    AssistState b = state;
+    const InputCommand level = assist(a, w, braked, 0, t, AutoTargeting::Hard, {});
+    const InputCommand brakes = assist(b, w, braked, 0, t, AutoTargeting::Hard, right);
+    REQUIRE(a.holding);
+    REQUIRE(b.holding);
+    CHECK(brakes.turn == level.turn);
+}
+
+TEST_CASE("On a pad, Hard's pitch is a rate, not the angle a stick asks for (#468)") {
+    Lined l;
+    l.them().z = l.me().z + 40.0f; // well above you
+    l.me().throttle = 1.0f;
+    InputCommand stick; // held a little up, toward it
+    stick.pitch = 30;
+    stick.pitch_follows = true;
+    l.off(0.0f, 6.0f);
+    const InputCommand out = l.ask(AutoTargeting::Hard, stick);
+    REQUIRE(l.state.holding);
+    CHECK(out.pitch > 0);
+    CHECK_FALSE(out.pitch_follows);
+    // Flown on, the nose comes onto the aim point.
+    for (int i = 0; i < 2 * kTicksPerSecond; ++i) {
+        const InputCommand cmd = l.ask(AutoTargeting::Hard, stick);
+        const PlaneRules mine = plane_of(l.r, l.me());
+        const float y = l.me().y;
+        const float z = l.me().z;
+        fly(l.me(), cmd, mine.flight, mine.aero, kTickSeconds);
+        l.them().y += l.me().y - y; // kept as far ahead and above
+        l.them().z += l.me().z - z;
+        stick.pitch = aim_at(l.w, l.r, 0, l.t).pitch_deg > 1.0f ? std::int8_t{30} : std::int8_t{0};
+        stick.pitch_follows = stick.pitch != 0;
+    }
+    CHECK(l.state.holding);
+    CHECK(std::abs(aim_at(l.w, l.r, 0, l.t).pitch_deg) < 0.7f);
+    // Pushed away from it, the stick is yours at once, angle and all.
+    InputCommand down;
+    down.pitch = -kAxisFull;
+    down.pitch_follows = true;
+    const InputCommand yours = l.ask(AutoTargeting::Hard, down);
+    CHECK_FALSE(l.state.holding);
+    CHECK(yours.pitch == down.pitch);
+    CHECK(yours.pitch_follows);
+}
+
 TEST_CASE("Up close Hard goes by how far beside the nose it is, not only the angle (#468)") {
     Lined l;
     const auto takes = [&](AutoTargeting mode, float range, float turn, float pitch) {
@@ -680,6 +767,26 @@ TEST_CASE("When Hard lets go, the throttle goes back to where you had it (#468, 
     SUBCASE("you turn it off") {
         Lined l = throttled_back();
         CHECK(after(l, AutoTargeting::Off, {}, 2 * kTicksPerSecond) == doctest::Approx(0.8f));
+    }
+    SUBCASE("you turn it down to Slight, which goes on holding") {
+        Lined l = throttled_back();
+        CHECK(after(l, AutoTargeting::Slight, {}, 2 * kTicksPerSecond) == doctest::Approx(0.8f));
+        CHECK(l.state.holding);
+    }
+    SUBCASE("you moved it while Hard held on: it goes back to where you put it") {
+        Lined l = throttled_back();
+        InputCommand more;
+        more.throttle = kAxisFull;
+        const float put = after(l, AutoTargeting::Hard, more, 12);
+        for (int i = 0; i < kTicksPerSecond; ++i) { // let go, Hard has it again
+            l.them().y = l.me().y + 60.0f;
+            l.off(0.0f);
+            static_cast<void>(after(l, AutoTargeting::Hard, {}, 1));
+        }
+        REQUIRE(l.state.holding);
+        REQUIRE(l.me().throttle < put - 0.05f);
+        l.them().damage.going_down = true;
+        CHECK(after(l, AutoTargeting::Hard, {}, 2 * kTicksPerSecond) == doctest::Approx(put));
     }
     SUBCASE("you steer away") {
         Lined l = throttled_back();

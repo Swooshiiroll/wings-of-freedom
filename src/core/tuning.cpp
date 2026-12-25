@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 423> kFloats = {{
+constexpr std::array<FloatKey, 424> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -958,7 +958,8 @@ constexpr std::array<FloatKey, 423> kFloats = {{
     {"Auto-targeting: takes hold with the aim point within these of the nose (degrees), lets go "
      "past these, the share of full turn and pitch it adds, how far off it uses all of that "
      "(degrees). Up close Hard also takes hold this near the line of the nose (u), and lets go "
-     "past twice that. Hard follows at this share of your gun's reach, wants this closing speed "
+     "past this many times that angle. Hard follows at this share of your gun's reach, wants this "
+     "closing speed "
      "(u/s) per u further, uses all of the throttle this far off that speed (u/s), and follows "
      "only an enemy heading within this of your way (degrees). With the enemy heading this far "
      "off your way (degrees), or turning this fast (degrees a second), it never slows below your "
@@ -975,6 +976,8 @@ constexpr std::array<FloatKey, 423> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.autotarget.hard_release_deg; }, 0.0f, 90.0f},
     {nullptr, "autotarget.near_u", [](Tuning& t) -> float& { return t.rules.autotarget.near_u; },
      0.0f, 200.0f},
+    {nullptr, "autotarget.near_release_share",
+     [](Tuning& t) -> float& { return t.rules.autotarget.near_release_share; }, 1.0f, 10.0f},
     {nullptr, "autotarget.slight_strength",
      [](Tuning& t) -> float& { return t.rules.autotarget.slight_strength; }, 0.0f, 1.0f},
     {nullptr, "autotarget.hard_strength",

@@ -252,6 +252,8 @@ namespace {
     return std::clamp((setting - self.throttle) / kEase, -1.0f, 1.0f);
 }
 
+constexpr float kTightMargin = 1.05f; // over a tight turn's stall speed: closer, Hard won't climb
+
 // The stick for a turn of `need` (1: your full turn). Held tight, the stick is a share of the
 // deeper bank (fly()), which turns up to tight_turn as fast.
 [[nodiscard]] float stick_for(float need, const FlightParams& f, bool tight) noexcept {
@@ -355,9 +357,9 @@ float note_aim(AssistState& state, const Body& self, const AimSolution& aim) noe
     const bool hard = mode == AutoTargeting::Hard;
     const float release = hard ? p.hard_release_deg : p.slight_release_deg;
     // Up close a few u are many degrees, so there Hard goes by how far beside the nose it is too.
-    const float near_deg =
-        hard ? std::atan2(p.near_u, std::max(1.0f, aim.range_u)) * kToDeg * (state.holding ? 2 : 1)
-             : 0.0f;
+    const float near_deg = hard ? std::atan2(p.near_u, std::max(1.0f, aim.range_u)) * kToDeg *
+                                      (state.holding ? p.near_release_share : 1.0f)
+                                : 0.0f;
     const float close = std::min(90.0f, near_deg);
     const float turn_limit = std::max(close, state.holding ? release : p.engage_turn_deg);
     const float pitch_limit = std::max(close, state.holding ? release : p.engage_pitch_deg);
@@ -389,6 +391,7 @@ float note_aim(AssistState& state, const Body& self, const AimSolution& aim) noe
     if (hard) {
         in.turn = turn_away ? in.turn : std::int8_t{0};
         in.pitch = pitch_away ? in.pitch : std::int8_t{0};
+        in.pitch_follows = in.pitch_follows && pitch_away;
     }
     const bool brakes =
         flight.dive_brake_u_s > 0.0f && self.pitch_deg <= -flight.dive_brake_pitch_deg;
@@ -413,8 +416,9 @@ float note_aim(AssistState& state, const Body& self, const AimSolution& aim) noe
         throttle =
             follow_throttle(rules, self, w.bodies[static_cast<std::size_t>(target)], aim.range_u);
     }
-    // The margin over the level stall speed covers the turns it flies.
-    const bool slow = self.stalled || self.speed_u_s < flight.stall_u_s * p.stall_margin;
+    // The margin over the level stall speed covers the turns it flies; a tight one stalls sooner.
+    const bool slow = self.stalled || self.speed_u_s < flight.stall_u_s * p.stall_margin ||
+                      (tight && self.speed_u_s < stall_speed(self, flight) * kTightMargin);
     if (slow) {
         pitch = std::min(pitch, 0.0f); // no climbing into a stall,
         if (works_throttle) {
@@ -428,7 +432,9 @@ float note_aim(AssistState& state, const Body& self, const AimSolution& aim) noe
     InputCommand out = in;
     out.tight = in.tight && turned; // only a turn of your own goes tight
     out.turn = added(in.turn, turn * strength);
-    out.pitch = added(in.pitch, pitch * strength);
+    // (A pad's stick asks for an angle, not a rate: while Hard hasn't let go of one pushed away
+    // from the target, it stands alone. Hard's own pitch is a rate, as a key's.)
+    out.pitch = hard && in.pitch_follows ? in.pitch : added(in.pitch, pitch * strength);
     out.throttle = added(in.throttle, throttle);
     // The nose stays where it's put between corrections; slow and with the stall warning on, your
     // own setting stands, so it can ease down.
@@ -451,7 +457,7 @@ InputCommand assist(AssistState& state, const World& w, const Rules& rules, std:
     const Body& self = w.bodies[me];
     if (in.throttle != 0 || self.outcome != Outcome::Flying || self.damage.going_down) {
         state.your_throttle = -1.0f;
-    } else if (!state.holding && state.your_throttle >= 0.0f) {
+    } else if (!(state.holding && mode == AutoTargeting::Hard) && state.your_throttle >= 0.0f) {
         const float step = plane_of(rules, self).flight.throttle_per_s * kTickSeconds;
         const float off = state.your_throttle - self.throttle;
         const float key = std::clamp(off / std::max(1e-4f, step), -1.0f, 1.0f);

@@ -170,13 +170,14 @@ TEST_CASE("The chevrons are white for a target, red when level (#415); a friend'
     CHECK(height_aid_colour(kPlayerArrows, true) == kTeammateArrow);
 }
 
-TEST_CASE("lead_on is the targeting gauge's own lead") {
+TEST_CASE("lead_on by the turn it's in is the targeting gauge's own lead") {
     const Rules r;
     World w = you(r);
     const int e = flier(w, r, 200.0f, 20.0f);
     w.bodies[static_cast<std::size_t>(e)].pitch_deg = 10.0f;
+    w.bodies[static_cast<std::size_t>(e)].bank_deg = 30.0f;
     const AimSolution s = aim_at(w, r, 0, e);
-    const Lead l = lead_on(r, w.bodies[0], w.bodies[static_cast<std::size_t>(e)]);
+    const Lead l = lead_on(r, w.bodies[0], w.bodies[static_cast<std::size_t>(e)], LeadBy::Turn);
     REQUIRE(s.locked);
     CHECK(s.lead == l.reach);
     CHECK(s.aim_z == doctest::Approx(l.z));

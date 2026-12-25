@@ -244,8 +244,8 @@ same. All numbers are (start) values, `tuning.txt` `autotarget.*`.
   of reach; it takes hold again as soon as the enemy is back within 15° and 10°.
 - **Up close Hard goes by distance too** (#468; owner, 2026-12-24: it "disengaged/fails to engage
   as close range"): it also takes hold with the aim point within **25 u** of the line of the nose
-  (`autotarget.near_u`; 32° at 40 u), beside it or above and below, and lets go past twice that, up
-  to 90°. That's the wider rule from about 95 u in for turn, 140 u for pitch and 60 u for letting
+  (`autotarget.near_u`; 32° at 40 u), beside it or above and below, and lets go past twice that angle
+  (`near_release_share`), up to 90°. That's the wider rule from about 95 u in for turn, 140 u for pitch and 60 u for letting
   go; further off, the angles above are.
 - **Steers** toward the lead point: Slight with up to a quarter of full turn and pitch, Hard with
   all of it; full strength from 10° off in turn, 5° in pitch. Auto-leveling waits while it holds.
@@ -282,7 +282,11 @@ same. All numbers are (start) values, `tuning.txt` `autotarget.*`.
   shot down, a simulated pilot who lets go of the keys while it holds): on target 13% before and
   55% after in a P-26A, 4% and 92% in a P-36A, 2% and 83% in a P-51D (19%, 29% and 16% with it
   off); stalled 52%, 45% and 13% of the time before, 5%, 0% and 0% after. A pilot who holds the key
-  of the turn was held 2 to 5% of the time before, 77 to 96% after.
+  of the turn was held 2 to 5% of the time before, 79 to 96% after. The figures with it off are from
+  after the change, the gauge leading turns.
+- **A plane much faster than its enemy** (a P-51D after an He 51B, the F-22 after anything) can't fly
+  slowly enough to stay behind it and still flies past. Hard hits 2 to 6 times as often as no
+  assistance there too, but holds only a quarter of the time or less.
 - **Safety:** below 1,000 ft it never pushes the nose down, and it lets go if the aim point is
   below that. Near the stall it doesn't climb and opens the throttle all the way, and your
   auto-leveling applies.

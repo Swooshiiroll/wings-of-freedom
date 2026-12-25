@@ -23,8 +23,8 @@ struct FlightParams;
 // geometry (aim behind the tail until on it, ease off when overshooting), and:
 // - it sees the target every reaction_s with its skill's error, and steers to that picture's lead
 //   (core/targeting.hpp, lead_of), or to the plane itself out of its guns' reach;
-// - reading its shot right (Skill::judge of its looks), it fires only when the targeting gauge's
-//   sum says a round would hit (aim_at, by the Enemy Aiming Tolerance its rounds are judged by);
+// - reading its shot right (Skill::judge of its looks), it fires only when the bots' aim_at says a
+//   round would hit (by the Enemy Aiming Tolerance its rounds are judged by);
 //   misreading it, when its own aim says it's lined up (skill.think_deg), however far off that is;
 //   never out of rounds (hold_fire) or with a teammate in line;
 // - it turns as hard as its skill dares (Skill::turn), and with a target in reach it turns with it,

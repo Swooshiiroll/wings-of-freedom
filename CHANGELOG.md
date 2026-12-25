@@ -12,7 +12,7 @@ them under its version (see CLAUDE.md, "Releasing").
     `turning_deg_s`), and the steering turns along with it instead of trailing it. Slight has both
     too. Enemy pilots and bots aim as before (`LeadBy::Course`).
   - **Close range:** Hard also takes hold within 25 u of the line of the nose, whatever the angle,
-    and lets go past twice that.
+    and lets go past twice that angle.
   - **Your keys:** holding the key of a turn you're both in counted as steering away, so Hard let go
     after 0.35 s and stayed off as long as you steered. Such a key now goes with it (with Maneuver,
     Hard's turn is a tight one), and a key away from the target still takes the plane back at once.

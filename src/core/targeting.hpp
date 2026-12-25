@@ -37,10 +37,9 @@ struct AimSolution {
 };
 
 // How body `me` lines up on body `target` (-1 or gone: nothing locked). Out of gun reach it points
-// at the plane; in reach, at where the plane will be when a round gets there, along the turn it's
-// in
-// (#468). Whether a shot would hit is judged by Rules::height_rule, which the game sets for you
-// (core/weapons.hpp your_height_rule).
+// at the plane; in reach, at where the plane will be when a round gets there, going round the turn
+// it's in (#468). Whether a shot would hit is judged by Rules::height_rule, which the game sets for
+// you (core/weapons.hpp your_height_rule).
 [[nodiscard]] AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int target);
 // A bot's: judged by height rule `rule`, the Enemy Aiming Tolerance, which its rounds are judged by
 // (#375), and leading the plane as if it flew straight on.
@@ -55,8 +54,8 @@ enum class LeadBy : std::uint8_t { Course, Turn };
 
 // The lead (#375): where a plane at (x, y, z) moving at (vx, vy, vz) u/s will be when a round
 // from `self`'s first gun gets there (refined three times, from muzzle_u ahead of `self`), and
-// whether that's within the round's reach (its life_s). The gauge and the bots use the same sum;
-// `turn_deg_s` is how fast it's turning right (0: straight on), and the lead goes round with it.
+// whether that's within the round's reach (its life_s). `turn_deg_s` is how fast it's turning
+// right, and the lead goes round with it, as your gauge's does; 0 is straight on, as the bots aim.
 struct Lead {
     float x = 0.0f;
     float y = 0.0f;
@@ -87,8 +86,9 @@ struct AutoTargetParams {
     float slight_release_deg = 20.0f; // and lets go past this, in turn or pitch
     float hard_release_deg = 45.0f;
     // Hard, up close (#468): it also takes hold with the aim point this near the line of the nose,
-    // beside it and above or below, and lets go past twice that, whatever the angle (to 90).
+    // beside it and above or below, and lets go past this many times that angle (to 90 degrees).
     float near_u = 25.0f;
+    float near_release_share = 2.0f;
     float slight_strength = 0.25f; // the most of full turn and pitch it adds
     float hard_strength = 1.0f;
     float full_turn_deg = 10.0f; // this far off it steers with all its strength
@@ -106,7 +106,7 @@ struct AutoTargetParams {
     float floor_ft = 1000.0f;  // below this it never pushes the nose down
     float stall_margin = 1.2f; // below the stall speed times this it won't slow or climb
     float takeover_s = 0.35f;  // Hard: a held key carrying you past lets go after this
-    float resume_s = 1.0f;     // and after you let go, before it holds again
+    float resume_s = 1.0f;     // and after your last key away, before it holds again
     float turn_lead_s = 0.3f;  // steering leads the aim point's movement by this long
     float follow_share = 1.0f; // how much of the aim point's own movement it turns with
 
