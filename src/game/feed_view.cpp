@@ -15,9 +15,9 @@ void FeedView::drop() noexcept {
     }
 }
 
-void FeedView::draw(const KillFeed& feed, int view_w, int top) {
+int FeedView::draw(const KillFeed& feed, int view_w, int top) {
     if (feed.rows().empty()) {
-        return;
+        return 0;
     }
     if (texture_ == nullptr || shown_ != feed.version()) {
         drop();
@@ -28,7 +28,7 @@ void FeedView::draw(const KillFeed& feed, int view_w, int top) {
         texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC,
                                      w_, h_);
         if (texture_ == nullptr) {
-            return;
+            return 0;
         }
         SDL_UpdateTexture(texture_, nullptr, picture.pixels().data(), w_ * 4);
         SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_NEAREST);
@@ -38,6 +38,7 @@ void FeedView::draw(const KillFeed& feed, int view_w, int top) {
     const SDL_FRect at{static_cast<float>(view_w - kMargin - w_), static_cast<float>(top),
                        static_cast<float>(w_), static_cast<float>(h_)};
     SDL_RenderTexture(renderer_, texture_, nullptr, &at);
+    return top + h_;
 }
 
 } // namespace wof::game

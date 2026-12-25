@@ -18,8 +18,9 @@ class FeedView {
     FeedView(const FeedView&) = delete;
     FeedView& operator=(const FeedView&) = delete;
 
-    // In the top right corner of a view `view_w` wide, its first row at `top`.
-    void draw(const KillFeed& feed, int view_w, int top);
+    // In the top right corner of a view `view_w` wide, its first row at `top`. Gives where its last
+    // row ends, or 0 with nothing to show.
+    int draw(const KillFeed& feed, int view_w, int top);
 
   private:
     void drop() noexcept;
