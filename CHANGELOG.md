@@ -5,6 +5,10 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Sighted target is quicker, and no warning** (#472; owner, 2026-12-24): holding the target button
+  (T, or B on a pad) takes 0.5 s, from 1 s (`kTargetHoldS`), and the message strip says SIGHTING
+  TARGET, from SIGHTED TARGET, in its notice amber, not its warning red. SOS and the extinguisher
+  keep 1 s and the red.
 - **Hard target assistance reworked** (#468, design/dashboard.md, Auto-targeting; owner, 2026-12-24:
   it "had difficulties leading targets and disengaged/fails to engage as close range. Also the
   throttle control needs to be heavily reworked as it fails to recover").

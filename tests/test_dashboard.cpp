@@ -381,7 +381,7 @@ TEST_CASE("The slip ball rests centred, thrown off going down and sloshing in a 
     CHECK(ball_place(s) == -1.0f);
 }
 
-TEST_CASE("A held button takes the message strip in red, with its bar; a notice isn't red") {
+TEST_CASE("A held button takes the message strip, red but for the target's; a notice isn't red") {
     MessageInput in;
     in.edge_countdown_s = 5.0f;
     in.hold_name = "SOS";
@@ -390,6 +390,14 @@ TEST_CASE("A held button takes the message strip in red, with its bar; a notice 
     CHECK(held.text == "SOS");
     CHECK(held.tone == Tone::Warning);
     CHECK(held.hold == doctest::Approx(0.6f));
+
+    // The target button's isn't an emergency: a notice, still over everything (#472).
+    in.hold_name = "SIGHTING TARGET";
+    in.hold_tone = Tone::Notice;
+    const Message target = panel_message(in);
+    CHECK(target.text == "SIGHTING TARGET");
+    CHECK(target.tone == Tone::Notice);
+    CHECK(target.hold == doctest::Approx(0.6f));
 
     MessageInput said;
     said.notice = "ZOOM: FAR";

@@ -122,8 +122,8 @@ HoldTimer::Result HoldTimer::update(bool down, float dt) noexcept {
     Result r;
     if (down) {
         held_s += dt;
-        // A hair under: sixty ticks of a sixtieth don't quite make one.
-        if (!fired && held_s >= kHoldS - 0.001f) {
+        // A hair under: sixty ticks of a sixtieth don't quite make one second.
+        if (!fired && held_s >= takes_s - 0.001f) {
             fired = true;
             r.hold = true;
         }
@@ -139,7 +139,7 @@ std::optional<float> HoldTimer::share() const noexcept {
     if (fired || held_s < kHoldShowS) {
         return std::nullopt;
     }
-    return std::min(1.0f, held_s / kHoldS);
+    return std::min(1.0f, held_s / takes_s);
 }
 
 } // namespace wof

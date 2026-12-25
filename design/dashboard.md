@@ -197,8 +197,8 @@ big dial in the middle of the panel, under your plane.
   Tolerance, or a multiplayer game's Player Aiming Tolerance (#441).
 - **Lock:** the **closest** enemy plane (fighter, escort or bomber), across the ground, kept until
   it's down or gone; then the closest one takes its place (owner, 2026-11-29). **T** (rebindable)
-  steps to the next one further out, and from the farthest back round to the closest; held 1 s,
-  it jumps to the one nearest your nose (owner, 2026-12-19, #396: the first lock was the one
+  steps to the next one further out, and from the farthest back round to the closest; held 0.5 s
+  (1 s until #472), it jumps to the one nearest your nose (owner, 2026-12-19, #396: the first lock was the one
   nearest the nose, T stepped outwards from the nose, and its hold took the closest). The aid and
   auto-targeting change only in Options > Gameplay (H did both until #433).
 - **On screen:** corner brackets round it; when it's off screen, its edge arrow is white.
