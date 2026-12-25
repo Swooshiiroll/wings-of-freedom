@@ -207,7 +207,10 @@ struct Tuning {
 // 72 (#455): the balance: other planes' engines as a share of your own (sound.other_engines), the
 // ceilings on theirs and on their guns (engine_crowd_db, gun_crowd_db), and how far apart the
 // lightest guns and the heaviest are (gun_range_db).
-inline constexpr int kTuningFormat = 72;
+// 73 (#468): Hard target assistance: its throttle's new sums (autotarget.full_throttle_u_s, now 20,
+// fight_heading_deg, fight_turn_deg_s, tight_stall_margin), its hold up close (near_u,
+// near_release_share) and its steering (follow_share).
+inline constexpr int kTuningFormat = 73;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.
