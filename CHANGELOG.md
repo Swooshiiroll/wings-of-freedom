@@ -5,6 +5,17 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Multiplayer's kill feed** (#469, design/kill_feed.md; owner, 2026-12-24). The top right corner says
+  who shot down whom, and how: the pilot, their plane, LEFT WING, TAIL, PILOT, ENGINE or BURNED DOWN,
+  and the plane they shot down with the lost part lit red. Everyone's kills on both sides, 3 rows, 5 s
+  each, as the plane starts to fall; a flak cannon for flak, two planes nose to nose for a collision, an
+  explosion for a crash. Small solid pixel-art shapes from the planes' own models (`core/kill_feed_art`).
+  - **The message bar** no longer says ENEMY DOWN there: points just won show apart for 2 s,
+    `POINTS 1,240 + 120`, then add up. Singleplayer is as it was.
+  - Options > Gameplay has **Kill Feed**, on by default (`kill_feed` in `settings.txt`); off, the bar
+    announces kills as before.
+  - The host tells each loss once, as an event (`EventKind::PlaneLost`). `kNetProtocol` 16.
+  - `--kill-feed N` fills it with sample rows for a shot.
 - **Sighted target is quicker, and no warning** (#472; owner, 2026-12-24): holding the target button
   (T, or B on a pad) takes 0.5 s, from 1 s (`kTargetHoldS`), and the message strip says SIGHTING
   TARGET, from SIGHTED TARGET, in its notice amber, not its warning red. SOS and the extinguisher

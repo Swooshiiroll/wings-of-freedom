@@ -230,6 +230,9 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     case kGameplayTips:
         s.nav_tips = !s.nav_tips;
         return true;
+    case kGameplayFeed:
+        s.kill_feed = !s.kill_feed;
+        return true;
     default:
         return false;
     }

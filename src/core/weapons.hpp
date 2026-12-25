@@ -177,6 +177,7 @@ enum class EventKind : std::uint8_t {
     SosLapsed,    // who: the seat that asked: not confirmed in time
     GameOver,     // every player was down at once
     SosRefused,   // who: the seat that asked; by: the bot that said no, ending it (#361 step 3B)
+    PlaneLost,    // a row of the kill feed: written and read by core/kill_feed (#469)
 };
 
 struct Event {

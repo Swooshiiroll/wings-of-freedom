@@ -5,9 +5,12 @@
 #include <cstdint>
 #include <deque>
 #include <map>
+#include <optional>
+#include <string>
 #include <vector>
 
 #include "core/gun_listen.hpp"
+#include "core/kill_feed.hpp"
 #include "core/net_play.hpp"
 #include "core/seats.hpp"
 #include "core/targeting.hpp"
@@ -462,6 +465,70 @@ TEST_CASE("A tick's events reach the player's game once, as the time shown reach
         }
     }
     CHECK(seen == 1);
+}
+
+TEST_CASE("The kill feed's rows are the same in a player's game as on the host (#469)") {
+    Pair p;
+    const auto spawn = [&p](PlaneId type, float dx) {
+        const int body = static_cast<int>(p.w.bodies.size());
+        const Body& me = p.w.bodies.front();
+        spawn_fighter(p.w, p.host_rules, type, Style::Turn, Skill{}, me.x + dx, me.y + 3000.0f,
+                      me.z, 0.0f);
+        p.w.pilots.back().hold_fire = true;
+        return static_cast<std::size_t>(body);
+    };
+    const std::size_t a = spawn(PlaneId::Bf109G6, -2000.0f);
+    const std::size_t b = spawn(PlaneId::Bf110C, 0.0f);
+    const std::size_t c = spawn(PlaneId::Fw190A8, 2000.0f);
+    const std::vector<std::string> names{"SWOOSH", "OSPREY"};
+    const auto fall = [&p](std::size_t body, Fall how) {
+        p.w.bodies[body].damage.going_down = true;
+        p.w.bodies[body].damage.fall = how;
+    };
+    const auto credit = [&p](std::size_t body, int seat) {
+        for (Pilot& q : p.w.pilots) {
+            if (q.body == static_cast<int>(body)) {
+                q.hurt = true;
+                q.damage_by[static_cast<std::size_t>(seat)] = 50.0f;
+            }
+        }
+    };
+    std::vector<FeedRow> host;   // as seat 1 should see them
+    std::vector<FeedRow> player; // as their game does
+    for (int t = 0; t < 400; ++t) {
+        if (t == 60) {
+            credit(a, 0); // the host's
+            fall(a, Fall::Wing);
+        } else if (t == 90) {
+            credit(b, 1); // the player's own, of a twin
+            fall(b, Fall::Engine);
+        } else if (t == 91) {
+            fall(c, Fall::Tail); // nobody's
+        } else if (t == 150) {
+            p.w.seats[0].last_hit = static_cast<int>(c); // the host's plane, by one already down
+            fall(0, Fall::Pilot);
+        }
+        p.tick({}, {}, [t](bool) { return 2 + t % 5; }, [t](bool) { return t % 7 == 0; });
+        for (const Event& e : p.w.events) {
+            if (const auto l = loss_of(e)) {
+                host.push_back(feed_row(*l, p.w, 1, names));
+            }
+        }
+        for (const Event& e : p.player.world().events) {
+            if (const auto l = loss_of(e)) {
+                player.push_back(feed_row(*l, p.player.world(), 1, names));
+            }
+        }
+    }
+    REQUIRE(host.size() == 4);
+    CHECK(player == host);
+    CHECK(player[0].by == FeedPlane{"SWOOSH", FeedSide::Teammate, PlaneId::P12E, std::nullopt});
+    CHECK(player[0].lost.plane == PlaneId::Bf109G6);
+    CHECK(player[1].by.side == FeedSide::You);
+    CHECK(feed_words(*player[1].lost.lost, player[1].lost.plane) == "ENGINES");
+    CHECK(player[2].kind == FeedKind::Crash);
+    CHECK(player[3].by.side == FeedSide::Enemy);
+    CHECK(player[3].lost.name == "SWOOSH");
 }
 
 TEST_CASE("Your own guns are heard as your plane fires them, through late snapshots (#408)") {

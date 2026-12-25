@@ -197,9 +197,15 @@ class Painter {
     }
 
     // The message strip's words, with a held button's bar of five blocks after them. A pad
-    // button among the words (pad_token) is drawn as its picture, in `family`'s colours.
+    // button among the words (pad_token) is drawn as its picture, in `family`'s colours. The first
+    // `accent` among the words, if any, is in `accent_colour`.
     void strip_words(float cx, float cy, std::string_view words, Colour colour, float hold,
-                     PadFamily family = PadFamily::Xbox) {
+                     PadFamily family = PadFamily::Xbox, std::string_view accent = {},
+                     Colour accent_colour = 0u) {
+        const std::size_t from = accent.empty() ? std::string_view::npos : words.find(accent);
+        const auto stands_out = [from, accent](std::size_t i) {
+            return from != std::string_view::npos && i >= from && i < from + accent.size();
+        };
         constexpr int kBlocks = 5;
         constexpr int kBlockW = 4;
         constexpr int kStep = kBlockW + 1;
@@ -219,7 +225,7 @@ class Painter {
                 draw_pad_strip_icon(c_, x, top - (kPadIconH - kGlyphH) / 2, family, b);
                 x += pad_icon_width(family, b) + 1;
             } else {
-                c_.text(x, top, words.substr(i, 1), colour);
+                c_.text(x, top, words.substr(i, 1), stands_out(i) ? accent_colour : colour);
                 x += kGlyphAdvance;
             }
         }

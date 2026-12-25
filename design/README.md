@@ -23,3 +23,4 @@ Each doc has: purpose, rules and numbers, interactions, UI, edge cases, scope, a
 `bots_and_rules.md`: AI teammates and the GAME RULES page, the lobby's and each save slot's (#361; Red-Settings removed, #389).
 `skill.md`: how well AI pilots shoot, fly and choose, on one ladder of ten levels (#432).
 `coop_saves.md`: co-op saves the host keeps, their rules fixed after the first battle, each player's data file in them, Banks Individual and Shared (#361, owner 2026-12-15).
+`kill_feed.md`: multiplayer's kill feed, who shot down whom and how, and points adding up on the message bar (#469, owner 2026-12-24).

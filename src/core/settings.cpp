@@ -505,6 +505,7 @@ std::string to_settings(const Settings& s) {
     out += std::string("vsync = ") + (s.vsync ? "on" : "off") + "\n";
     out += std::string("needle_wag = ") + (s.needle_wag ? "on" : "off") + "\n";
     out += std::string("navigation_tips = ") + (s.nav_tips ? "on" : "off") + "\n";
+    out += std::string("kill_feed = ") + (s.kill_feed ? "on" : "off") + "\n";
     out += "master_volume = " + std::to_string(s.master_volume) + "\n";
     out += "effects_volume = " + std::to_string(s.effects_volume) + "\n";
     out += "engines_volume = " + std::to_string(s.engines_volume) + "\n";
@@ -588,6 +589,8 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             ok = parse_switch(value, s.needle_wag);
         } else if (key == "navigation_tips") {
             ok = parse_switch(value, s.nav_tips);
+        } else if (key == "kill_feed") {
+            ok = parse_switch(value, s.kill_feed);
         } else if (key == "master_volume" || key == "effects_volume" || key == "music_volume" ||
                    key == "engines_volume" || key == "guns_volume" || key == "explosions_volume" ||
                    key == "wind_cues_volume") {

@@ -363,6 +363,9 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         case kGameplayTips:
             return s.nav_tips ? "Key hints along the bottom of the menus"
                               : "No key hints in the menus";
+        case kGameplayFeed:
+            return s.kill_feed ? "Multiplayer: who shot down whom, and how"
+                               : "Multiplayer: kills go on the message bar";
         default:
             break;
         }
@@ -566,7 +569,7 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
         // The owner's names (#358).
         constexpr std::array<const char*, kGameplayRows> kLabels = {
             "Auto-Leveling",  "Aiming Tolerance", "Targeting Aid", "Target Assistance",
-            "Cockpit Damage", "Navigation Tips",  "Back"};
+            "Cockpit Damage", "Navigation Tips",  "Kill Feed",     "Back"};
         label = kLabels[static_cast<std::size_t>(i)];
         constexpr std::array<const char*, kCockpitModes> kCockpitLabels = {"Full", "Looks only",
                                                                            "Off"};
@@ -576,6 +579,7 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
                 : i == kGameplayTargeting  ? on_off(s.targeting)
                 : i == kGameplayAssistance ? auto_targeting_label(s)
                 : i == kGameplayTips       ? on_off(s.nav_tips)
+                : i == kGameplayFeed       ? on_off(s.kill_feed)
                                            : "";
     } else if (m.page == MenuPage::Controller) {
         controller_row(m, s, i, label, value);
