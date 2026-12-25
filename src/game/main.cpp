@@ -100,6 +100,8 @@
 //     --layout-preview F  developer tool: save the annotated map of the layout --layout PATH
 //                     names to F (PNG) and exit (design/map_layout.md); --preview-scale U sets
 //                     its u per pixel (4-256, 32)
+//     --kill-feed N   developer tool: with --shot and --seats, sample rows in multiplayer's
+//                     kill feed (1 to 4, design/kill_feed.md) and points being added up
 //     --sound-board   developer tool: start on the sound board (design/sound.md, The sound
 //                     board): every recipe in assets/sound/ and tune in assets/music/, played
 //                     with Enter, flown past with F, muffled with M, a loop's throttle on
@@ -255,6 +257,7 @@
 #include "game/engine_sheet.hpp"
 #include "game/engine_sounds.hpp"
 #include "game/fault_sheet.hpp"
+#include "game/feed_view.hpp"
 #include "game/flak_sheet.hpp"
 #include "game/front_view.hpp"
 #include "game/game_dir.hpp"
@@ -354,6 +357,7 @@ struct Options {
     bool has_stick_layout = false; // --stick-layout classic|twin: the pad's (#399)
     StickLayout stick_layout = StickLayout::Classic;
     bool combined_fire = false;        // --combined-fire on: Combined fire on, for a shot (#444)
+    int kill_feed = 0;                 // --kill-feed N: sample rows in the kill feed, for a shot
     float intro_s = -1.0f;             // --intro S: a shot S seconds into the mission intro
     bool sos = false;                  // --sos: call it at the start
     bool hold_fire = false;            // --shot: hold the guns
@@ -716,6 +720,12 @@ int parse_options(int argc, char** argv, Options& out) {
                 return 2;
             }
             out.combined_fire = std::strcmp(argv[i], "on") == 0;
+        } else if (std::strcmp(argv[i], "--kill-feed") == 0 && has_value) {
+            out.kill_feed = std::atoi(argv[++i]);
+            if (out.kill_feed < 1 || out.kill_feed > kFeedSamples) {
+                std::fprintf(stderr, "--kill-feed takes 1 to %d\n", kFeedSamples);
+                return 2;
+            }
         } else if (std::strcmp(argv[i], "--sos") == 0) {
             out.sos = true;
         } else if (std::strcmp(argv[i], "--range") == 0 && has_value) {
@@ -986,6 +996,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--layout-preview FILE.png --layout PATH] [--preview-scale U] "
                          "[--sound-board [--board-sound NAME [--board-as ID[:STEP] "
                          "[--board-mode arcade|simulation]]] [--board-fly S]] "
+                         "[--kill-feed N] "
                          "[--sound-sheet DIR] "
                          "[--ref-sheet DIR [--ref-from S] [--ref-len S] [--ref-mark HZ] "
                          "[--ref-cylinders N]] "
@@ -3286,6 +3297,11 @@ int main(int argc, char** argv) {
         bool in_showcase = false;
         Showcase showcase;
         game::ShowcaseArt showcase_art(renderer);
+        // Multiplayer's kill feed (#469), and the points the bar shows apart for a moment.
+        KillFeed feed;
+        PointsSum points_sum;
+        game::FeedView feed_view(renderer);
+        const auto feeding = [&]() { return seated(world) && settings.kill_feed; };
         if (opts.show_showcase) { // --menu showcase: the Hangar on your plane (its looks open)
             in_showcase = true;
             showcase = wof::open_showcase(progress, nation);
@@ -3507,6 +3523,11 @@ int main(int argc, char** argv) {
                 world.bodies.push_back(b);
             }
             banner_s = 0.0f;
+            feed.clear();
+            points_sum.reset(0);
+            for (const FeedRow& r : feed_sample(opts.kill_feed)) {
+                feed.add(r);
+            }
             lock = TargetLock{};
             steering = AssistState{};
             cockpit = CockpitDamage(splitmix64(seed + runs) ^ 0xc0c4u);
@@ -7154,6 +7175,8 @@ int main(int argc, char** argv) {
                             }
                         }
                         join_link.start(n.start, tuning.rules);
+                        feed.clear();
+                        points_sum.reset(0);
                         mp_seed = n.start.seed;
                         ground.reset(tuning.ground, mp_seed);
                         far_ground.reset(tuning.ground, mp_seed);
@@ -7739,6 +7762,10 @@ int main(int argc, char** argv) {
                 }
                 emit_trails(world, previous, effects, tuning.rules, tuning.look);
                 banner_s = std::max(0.0f, banner_s - kTickSeconds);
+                if (opts.kill_feed == 0) { // (a shot's samples stay)
+                    feed.tick(kTickSeconds);
+                    points_sum.tick(score.points, kTickSeconds);
+                }
                 bool raid_now = false; // a raid's warning outranks its wave's
                 for (const Event& ev : world.events) {
                     raid_now = raid_now || ev.kind == EventKind::RaidArrived;
@@ -7805,6 +7832,13 @@ int main(int argc, char** argv) {
                                    count == 1 ? "" : "S",
                                    height_text(ev.z, units_of(settings.units, nation)).c_str());
                         banner_s = 4.0f;
+                    } else if (ev.kind == EventKind::PlaneLost) {
+                        // A row of the kill feed (#469): the host's word in a network game.
+                        if (const std::optional<Loss> loss = loss_of(ev)) {
+                            feed.add(feed_row(*loss, world, static_cast<int>(you), seat_names));
+                        }
+                    } else if (ev.kind == EventKind::EnemyDown && feeding()) {
+                        // The feed says it, and the bar adds up its points.
                     } else if (ev.kind == EventKind::EnemyDown && ev.who >= 0 &&
                                static_cast<std::size_t>(ev.who) < world.bodies.size()) {
                         // (In a network game the plane is the host's word: checked.)
@@ -8161,12 +8195,20 @@ int main(int argc, char** argv) {
             }
             said.notice = banner;
             said.notice_s = banner_s;
+            if (opts.kill_feed > 0) {
+                points_sum.reset(1240);
+                points_sum.tick(1360, 0.0f);
+            }
+            if (feeding() && points_sum.added() > 0) {
+                said.status_accent = " + " + grouped(static_cast<float>(points_sum.added()), 1);
+            }
             said.status =
                 training
                     ? std::string("TRAINING RANGE")
                     : format("WAVE %d   KILLS %d   POINTS %s", world.waves.current,
                              world.waves.kills,
-                             grouped(static_cast<float>(score.points), 1).c_str()) +
+                             feeding() ? points_sum.text().c_str()
+                                       : grouped(static_cast<float>(score.points), 1).c_str()) +
                           (score.chain > 1
                                ? format("   CHAIN x%.1f", static_cast<double>(chain_multiplier(
                                                               score.chain, tuning.rules.score)))
@@ -8276,6 +8318,7 @@ int main(int argc, char** argv) {
                     gauges.tone = Tone::Warning;
                 }
             }
+            gauges.accent = gauges.message == message.text ? message.accent : std::string{};
             gauges.hold = message.hold;
             gauges.pad_family = game::ui::prompting().value_or(PadFamily::Xbox);
             // The needles' wag (design/dashboard.md), before the damage, which holds stuck ones
@@ -8415,6 +8458,13 @@ int main(int argc, char** argv) {
                     lines.push_back(std::move(line));
                 }
                 draw_text_block(renderer, 0.0f, 0.0f, lines, SDL_Color{236, 232, 200, 255});
+            }
+            // The kill feed (#469), top right, under the frame rate if that shows: not under the
+            // scoreboard, a menu or the base's panel, where its rows still run out.
+            if (feeding() && !opening && !opts.show_mp && menu.page == MenuPage::Closed &&
+                !players_up() && !battle_over() && my_state() != SeatState::AtBase &&
+                !keys[SDL_SCANCODE_TAB] && !pad_now.down(PadButton::Back)) {
+                feed_view.draw(feed, fit.w, settings.show_fps ? 14 : 4);
             }
             if (opts.show_mp) { // a multiplayer screen over the battle, from samples (#338)
                 game::draw_mp_screen(renderer, opts.mp_screen, mp_sample_for(opts.mp_screen), fit.w,

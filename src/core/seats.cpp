@@ -5,6 +5,7 @@
 #include <cstddef>
 
 #include "core/bot_ai.hpp"
+#include "core/kill_feed.hpp"
 #include "core/map.hpp"
 #include "core/world.hpp"
 
@@ -60,6 +61,8 @@ void clear_hits(Seat& seat) noexcept {
     seat.last_hit = -1;
     seat.sent_down_by = kNotDown;
     seat.ran_dry = false;
+    seat.rammed_by = -1;
+    seat.told = false;
 }
 
 // Damage has sent the seat's plane down (owner, 2026-12-21, #423): it's falling (a wing or the
@@ -627,6 +630,18 @@ void note_hurt(World& w, const Rules& rules, int body, int by, float amount) {
     }
 }
 
+void note_rammed(World& w, int body, int by) noexcept {
+    if (const int s = seat_of(w, body); s >= 0) {
+        w.seats[at(s)].rammed_by = by;
+        return;
+    }
+    for (Pilot& p : w.pilots) {
+        if (p.body == body) {
+            p.rammed_by = by;
+        }
+    }
+}
+
 void seats_hits(World& w, const Rules& rules) {
     if (!seated(w) || w.match.over) {
         return;
@@ -658,6 +673,7 @@ void seats_tick(World& w, const Rules& rules) {
     // its engine or took a wing, the pilot or the fuselage. Its last hit did it (#423). (A leaking
     // tank runs dry in fly_body, before seats_hits, which catches it.)
     note_all_sent_down(w, rules);
+    tell_losses(w); // before a crash below ends this life (crashed)
     score_seats(w, rules);
     // Not while the co-op opening plays: a late joiner takes off once it's over.
     const bool join_now =

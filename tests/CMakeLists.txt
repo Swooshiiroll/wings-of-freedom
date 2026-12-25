@@ -17,6 +17,7 @@ add_executable(wof_tests
   test_armour.cpp
   test_base.cpp
   test_seats.cpp
+  test_kill_feed.cpp
   test_ip_list.cpp
   test_lobby.cpp
   test_mp_files.cpp

@@ -132,6 +132,36 @@ TEST_CASE("The game's art is a whole panel, and every part has its picture") {
           doctest::Approx(l.find("altimeter_face")->cx() - 237.0f));
 }
 
+TEST_CASE("Points just won are in the notices' colour on the strip, the rest as it was (#469)") {
+    const Painted p;
+    const ArtRect strip = *p.layout.find("message_background");
+    const Colour amber = rgb(240, 188, 60);
+    const auto lit = [&](const Canvas& c) {
+        std::vector<int> columns;
+        for (int x = strip.x; x < strip.x + strip.w; ++x) {
+            for (int y = strip.y; y < strip.y + strip.h; ++y) {
+                if (c.at(x, y) == amber) {
+                    columns.push_back(x);
+                    break;
+                }
+            }
+        }
+        return columns;
+    };
+    PanelState s;
+    s.message = "POINTS 1,240 + 120   CHAIN X2.0";
+    CHECK(lit(p.paint(s)).empty());
+    s.accent = " + 120";
+    const std::vector<int> columns = lit(p.paint(s));
+    REQUIRE_FALSE(columns.empty());
+    // The + to the last 0, after "POINTS 1,240 ".
+    const int left = static_cast<int>(std::floor(strip.cx())) - text_width(s.message) / 2;
+    CHECK(columns.front() == left + 13 * kGlyphAdvance);
+    CHECK(columns.back() == left + 17 * kGlyphAdvance + kGlyphW - 1);
+    s.accent = "not there";
+    CHECK(lit(p.paint(s)).empty());
+}
+
 TEST_CASE("Needles are lines in their part's colour, pointing at the reading") {
     Painted p;
     p.without({"airspeed_hub"});

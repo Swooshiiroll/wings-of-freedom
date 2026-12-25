@@ -406,7 +406,7 @@ void write_event(ByteWriter& w, const Event& e) {
 
 Event read_event(ByteReader& r) {
     Event e;
-    e.kind = get_enum(r, EventKind::SosRefused); // (the last kind)
+    e.kind = get_enum(r, EventKind::PlaneLost); // (the last kind)
     e.who = get_vint(r);
     e.by = get_vint(r);
     for (float* f : {&e.x, &e.y, &e.z, &e.damage}) {

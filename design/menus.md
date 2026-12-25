@@ -141,6 +141,7 @@ value, hint and `settings.txt` key (the Targeting Aid's hint names its height ch
 | Target Assistance (Auto-targeting) | Off, Slight, Hard; fixed while the Targeting Aid is off |
 | Cockpit Damage | Full, Looks only, Off |
 | Navigation Tips (new) | On, Off |
+| Kill Feed (new, #469) | On, Off (multiplayer's, `kill_feed.md`) |
 
 (#361, `bots_and_rules.md`: Enemy Aim and Collisions left this page for each save slot's GAME
 RULES; settings.txt keeps their keys, which a slot from before them reads once.)

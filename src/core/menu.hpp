@@ -144,6 +144,7 @@ enum GameplayRow : int {
     kGameplayAssistance, // Target Assistance: auto-targeting
     kGameplayCockpit,    // Cockpit Damage
     kGameplayTips,       // Navigation Tips
+    kGameplayFeed,       // Kill Feed: multiplayer's (#469)
     kGameplayBack,
     kGameplayRows
 };

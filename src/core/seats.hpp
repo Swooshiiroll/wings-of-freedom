@@ -74,6 +74,10 @@ struct Seat {
     // or run dry without a leak, still flyable) keeps kNotDown: nobody's teamkill.
     int last_hit = -1;
     int sent_down_by = kNotDown;
+    // For the kill feed (core/kill_feed.hpp), the host's alone: the plane this one ran into with a
+    // blow that brought it down (or stopped its engine), and whether this life's loss is told.
+    int rammed_by = -1;
+    bool told = false;
     // The tank ran dry with no leak in this life: a plain glide, its own doing. From then on only
     // a fall (a wing, the tail or the pilot) sends it down, not a hole or a dead engine (owner).
     bool ran_dry = false;
@@ -176,6 +180,8 @@ void seats_hits(World& w, const Rules& rules);
 // hit for the teamkill rule (#423), and an enemy's counts against the player who rammed it (its
 // kill goes by damage done).
 void note_hurt(World& w, const Rules& rules, int body, int by, float amount);
+// A collision with `by` brought body `body` down, or stopped its engine: for the kill feed.
+void note_rammed(World& w, int body, int by) noexcept;
 // This tick's points from its events (seats_tick runs it): every kill and flak gun pays by the
 // Points rule (#361), at x1 and building no multiplier while no player is in the air; the kill
 // counts for its `by`; the escort's kills go into the SOS's pot.

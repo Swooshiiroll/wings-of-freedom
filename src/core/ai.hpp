@@ -211,6 +211,12 @@ struct Pilot {
     // has done to this plane (its kill goes to whoever did the most).
     int ward = 0;
     std::array<float, kMaxSeats> damage_by{};
+    // For the kill feed (core/kill_feed.hpp), the host's alone and never sent: what last hit this
+    // plane (a body, -2 flak, -1 nothing), what it last ran into with a blow that finished it (or
+    // stopped its engine), and whether its loss has been told.
+    int last_hit = -1;
+    int rammed_by = -1;
+    bool told = false;
 };
 
 // A new pilot for the body, hunting body 0 (the player), starting its style's first phase.

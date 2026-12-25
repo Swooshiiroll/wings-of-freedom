@@ -68,6 +68,8 @@ add_library(wof_core STATIC
   front.cpp
   hangar.cpp
   insignia.cpp
+  kill_feed.cpp
+  kill_feed_art.cpp
   layout.cpp
   menu.cpp
   loudness.cpp

@@ -102,13 +102,16 @@ namespace {
 
 // After a collision's blow: if it broke a plane, stopped its engine or sent it down, that is
 // what brought it down (core/damage.hpp's downed_by). One already falling keeps its first cause.
-void blame_collision(Body& b, bool was_running, bool was_falling) noexcept {
+// True if it did.
+bool blame_collision(Body& b, bool was_running, bool was_falling) noexcept {
     const bool stopped = was_running && !b.engine_on;
     const bool downed = b.outcome != Outcome::Flying || b.damage.going_down;
     if (!was_falling && (stopped || downed)) {
         b.damage.rammed = true;
         b.damage.burned = false;
+        return true;
     }
+    return false;
 }
 
 // Spreads damage evenly over a plane's five HP parts (collisions).
@@ -283,8 +286,12 @@ void collide(World& w, const Rules& rules) {
                 break_part(b, pb, plane_of(rules, b).damage);
             }
             w.touching.push_back(pair);
-            blame_collision(a, ran_a, fell_a);
-            blame_collision(b, ran_b, fell_b);
+            if (blame_collision(a, ran_a, fell_a)) {
+                note_rammed(w, ia, jb);
+            }
+            if (blame_collision(b, ran_b, fell_b)) {
+                note_rammed(w, jb, ia);
+            }
             // Multiplayer: what each lost, against the other (kills go by damage; a teamkill by the
             // hit that sent the plane down, #423). A plane the blow sends down counts as all it
             // had: a broken cockpit costs no hit points.

@@ -241,7 +241,7 @@ Message panel_message(const MessageInput& in) {
     if (!in.offer.empty()) {
         return {in.offer, Tone::Notice};
     }
-    return {in.status, Tone::Status};
+    return {in.status, Tone::Status, -1.0f, in.status_accent};
 }
 
 } // namespace wof

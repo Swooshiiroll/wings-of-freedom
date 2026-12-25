@@ -6,6 +6,7 @@ add_executable(wof
   bomb_sprites.cpp
   dashboard_view.cpp
   effects.cpp
+  feed_view.cpp
   engine_sheet.cpp
   engine_sounds.cpp
   glide_sounds.cpp
