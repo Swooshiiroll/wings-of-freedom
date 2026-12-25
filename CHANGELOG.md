@@ -212,8 +212,8 @@ them under its version (see CLAUDE.md, "Releasing").
 - **Sound S2.4, first part, step 4: hurt and dying engines** (#410, design/sound_blasts.md). Every
   engine runs rougher as it's damaged, by its own health, each of a twin's by itself: misfires from
   a third of its health gone, a metal knock from two thirds, coughs near the end
-  (`core/engine_fault`). On the engine model each firing is played or missed by itself; the recipe
-  engines and the jet get dropouts and a wavering pitch. It dies by its cause: shot out (a bang,
+  (`core/engine_fault`), heard as dropouts and a wavering pitch (on the engine model, each firing is
+  played or missed by itself; no engine shipped plays it since decided 58). It dies by its cause: shot out (a bang,
   grinding, a dead stop), burnt out (it seizes), out of fuel or its tank ruptured (it sputters,
   backfires and fades). Most of a nearly dead engine's coughs backfire too. The cause is worked out
   from what the game already sends (`core/engine_listen`), so a joined game hears the same.
@@ -261,13 +261,16 @@ them under its version (see CLAUDE.md, "Releasing").
   your canopy.
   `tests/test_sound_standard.cpp` holds every kind of outside sound to it. `--sound-sheet` renders
   `hits-quiet-*` and `outside-*`. Tuning format 74.
-- **Sound: pops for engines on recipes** (#419, decided 57, design/sound_engine_model.md, The
-  families on recipes; owner, 2026-12-24). The Allison, Allison Turbo, Jumo 210/211, Jumo 213,
-  Kestrel, BMW VI and Sabre keep their recipes, whose steadier, fuller note the owner prefers to
-  the engine model's, and pop after a throttle chop and in a dive with the throttle back, as the
-  Merlin does. A recipe's `afterfire` line turns them on. They're the engine model's own pops
-  (`core/engine_pops`), added beside the recipe in the same voice: with none sounding, the engine
-  is sample for sample as before. `--sound-sheet` renders `pops-*`. No new tuning key.
+- **Sound: every piston engine on its recipe, with pops** (#419, decided 57 and 58,
+  design/sound_engine_model.md, The families on recipes; owner, 2026-12-24 and 25). The owner heard
+  18 of the 23 piston families on the engine model beside their recipes and prefers the recipes'
+  steadier, fuller note ("Use the old with pops"), so all 23 play their recipes. They pop after a
+  throttle chop and in a dive with the throttle back. A recipe's `afterfire` line turns that on; the
+  jet has none. They're the engine model's own pops (`core/engine_pops`), added beside the recipe in
+  the same voice: with none sounding, the engine is sample for sample its recipe. Each recipe has its
+  own loudness row (`core/balance`). The model stays in the code, for the pops and for a spec in
+  `custom/sound/engines/`; the eleven specs it shipped with are the tests' (`tests/engines/`), and a
+  build clears old ones from its own folder. `--sound-sheet` renders `pops-*`. No new tuning key.
 - **Sound, step S1: the audio engine** (#210, design/sound.md). Everything is synthesized from
   text recipes (`assets/sound/*.txt`, a `custom/sound/` file of the same name in its place, both
   re-read live): an integer-only synth (`core/synth`, pinned by golden hashes on MSVC and GCC),
@@ -326,7 +329,8 @@ them under its version (see CLAUDE.md, "Releasing").
   with RMS, pulses and main pitches unchanged (the Sabre's and the Cyclone's main pitch read
   higher at idle and cruise, design/sound_engines.md); a fifth golden hash pins the new synth
   paths.
-- **Sound S2.1b: the engine model** (#419, design/sound_engine_model.md; owner 2026-12-20: "Redo
+- **Sound S2.1b: the engine model** (since decided 58, above, no engine shipped plays it, and its
+  specs are in `tests/engines/`; #419, design/sound_engine_model.md; owner 2026-12-20: "Redo
   all of the engine sounds from research", as real as possible, each engine modelled from its
   real specs, per variant). The spec: 32 variants from the game's 79 engine names, free-licence
   recordings analysed, why pre.6 isn't real, the integer model, the spec-file format, the CPU

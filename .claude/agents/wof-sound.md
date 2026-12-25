@@ -68,8 +68,10 @@ These arrived with #210 (S1). If `src/core/synth.*` isn't on your branch, stop a
   - `src/core/hurt_flight.*`: the little flight the sheet and the sound board hear them from.
 - **Wounds** (#410, the same doc): `src/core/wound_listen.*`, the shock, the dullness and the
   ringing, pure, and `wound_flight.*`, their little flight; `src/game/wound_sounds.*` carries it out.
-- **Pops for engines on recipes** (#419): `src/core/engine_pops.*`, turned on by a recipe's
-  `afterfire` line.
+- **Pops** (#419): `src/core/engine_pops.*`, turned on by a recipe's `afterfire` line, which every
+  piston family has (a test fails without). Every engine plays its recipe (decided 57 and 58): the
+  engine model is only for the pops and a `custom/` spec, and its own specs are the tests'
+  (`tests/engines/`).
 - **The balance** (#455, design/sound.md, Balance): `src/core/loudness.*`, the measure (BS.1770), and
   `balance.*`: each engine family's and gun fit's loudness (the sheet prints the rows; a new plane or
   family needs its own), and the ceilings on a crowd of engines and of guns.

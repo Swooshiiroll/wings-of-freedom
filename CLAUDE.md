@@ -183,9 +183,9 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   main pitch, centre, pulse: the envelope's strongest periodicity, an engine's firing note; when
   it's loudest and 40 dB down, and an engine loop's measures from design/sound_engine_model.md,
   Validation), with no window and no audio device; a recipe with mistakes is
-  listed by line and left out (exit code 1). It also renders each engine-model spec the sheet has
-  a plane for (#419, one generic spec per engine family: eleven so far, from `assets/sound/engines/`,
-  a `custom/sound/engines/` file of the same name first) as
+  listed by line and left out (exit code 1). It also renders each engine-model spec in
+  `custom/sound/engines/` that the sheet has a plane for (#419; none is shipped, since every engine
+  plays its recipe, decided 58) as
   `model-FAMILY-{idle,half,full,chop}.wav` and `.png`, each with its measures and its
   cost as a share of a core; a spec with mistakes is listed by line and left out (exit code 1). It
   also renders the gun model (#408, design/sound_guns.md; specs in `assets/sound/guns/`, a
@@ -297,7 +297,8 @@ talk to the owner.
 - **A new plane or engine fit** (from v0.3): after `wof-plane`'s second dispatch (or a new engine
   step in a ladder), dispatch `wof-sound` for its engine's rows in `core/engine_sound.cpp` (its real
   engine, family, rated rpm, prop; design/sound_engines.md), and a new
-  `assets/sound/engine-<family>.txt` only if its engine is a new family. **A new plane also needs
+  `assets/sound/engine-<family>.txt` only if its engine is a new family (a piston one needs its
+  `afterfire` line, for its pops, or a test fails). **A new plane also needs
   its row in `core/hit_sound.cpp`** (what its wings, fuselage and tail are made of: metal, fabric or
   wood, from its real construction; design/sound_guns.md, Construction by part), so a hit on it
   sounds right, **and in `core/crash_sound.cpp`** (its real loaded weight; design/sound_blasts.md,
