@@ -45,15 +45,22 @@ std::optional<std::string> asset(const std::string& name) {
     return std::string(std::istreambuf_iterator<char>(in), {});
 }
 
-// The game's own engines: every recipe and spec.
+// The game's own engines: every one on its recipe; or, `on_the_model`, those with a spec kept in
+// tests/engines/ on the engine model, as a custom spec's would be.
 struct Engines {
     std::array<Recipe, kEngineFamilies> kept{};
     std::array<std::optional<EngineSpec>, kEngineFamilies> specs{};
     EngineRecipes recipes;
 
-    Engines() {
-        const EngineSpecSource source = [](std::string_view f) {
-            return asset("engines/" + std::string(f) + ".txt");
+    explicit Engines(bool on_the_model) {
+        const EngineSpecSource source = [](std::string_view f) -> std::optional<std::string> {
+            std::ifstream in(std::filesystem::path(WOF_ENGINE_SPECS_DIR) /
+                                 (std::string(f) + ".txt"),
+                             std::ios::binary);
+            if (!in) {
+                return std::nullopt;
+            }
+            return std::string(std::istreambuf_iterator<char>(in), {});
         };
         for (int f = 0; f < kEngineFamilies; ++f) {
             const auto i = static_cast<std::size_t>(f);
@@ -64,7 +71,7 @@ struct Engines {
                 kept[i] = std::move(parse.recipe);
                 recipes.recipe[i] = &kept[i];
             }
-            if (const auto text = source(family_id(family))) {
+            if (const auto text = on_the_model ? source(family_id(family)) : std::nullopt) {
                 const EngineSpecParse parse = parse_engine_spec(*text, source);
                 REQUIRE(parse.ok());
                 specs[i] = parse.spec;
@@ -77,7 +84,11 @@ struct Engines {
     Engines& operator=(const Engines&) = delete;
 };
 const Engines& engines() {
-    static const Engines all;
+    static const Engines all(false);
+    return all;
+}
+const Engines& modelled() {
+    static const Engines all(true);
     return all;
 }
 
@@ -107,6 +118,7 @@ struct Sky {
     int room = 40;
     int started = 0; // voices started and stopped so far
     int stopped = 0;
+    const Engines& all;
     EngineListen listen;
     Mixer mixer{48, 8};
     std::array<VoiceId, kEngineSlots> voice{};
@@ -114,7 +126,8 @@ struct Sky {
     std::array<int, kEngineSlots> body{};
     std::vector<std::int16_t> out;
 
-    Sky() { body.fill(-1); }
+    // (as the game plays them, or with the kept specs' on the engine model: modelled())
+    explicit Sky(const Engines& e = engines()) : all(e) { body.fill(-1); }
     void frame(bool plays = false) {
         ++tick;
         const Body& e = bodies[static_cast<std::size_t>(eye)];
@@ -125,7 +138,7 @@ struct Sky {
         l.view_w = 640.0f;
         l.mode = mode;
         std::vector<EngineAction> actions;
-        listen.plan(bodies, rules, l, engines().recipes, p, actions,
+        listen.plan(bodies, rules, l, all.recipes, p, actions,
                     joined ? RevsClocks::client(tick + own, tick) : RevsClocks::world(tick),
                     RevsParams{}, room);
         for (const EngineAction& a : actions) {
@@ -145,10 +158,9 @@ struct Sky {
                 PlayOptions how;
                 how.seed = a.seed;
                 const auto f = static_cast<std::size_t>(a.family);
-                voice[s] = a.model
-                               ? mixer.play_engine(build_engine(*engines().specs[f], a.row), a.row,
-                                                   a.engines, a.seeds, a.params, how)
-                               : mixer.play_continuous(*engines().recipes.recipe[f], a.params, how);
+                voice[s] = a.model ? mixer.play_engine(build_engine(*all.specs[f], a.row), a.row,
+                                                       a.engines, a.seeds, a.params, how)
+                                   : mixer.play_continuous(*all.recipes.recipe[f], a.params, how);
             }
         }
         if (plays) {
@@ -168,9 +180,8 @@ struct Sky {
         const Body& at = bodies[static_cast<std::size_t>(b)];
         const EngineSound e = body_engine(at, rules);
         const auto air = static_cast<float>(airspeed_m_s(at.speed_u_s, rules.scale));
-        const float mine = engines().recipes.on_model(e)
-                               ? model_balance(e, 1.0f, 1.0f, air, air).trim
-                               : recipe_balance(e, 1.0f).trim;
+        const float mine = all.recipes.on_model(e) ? model_balance(e, 1.0f, 1.0f, air, air).trim
+                                                   : recipe_balance(e, 1.0f).trim;
         return 20.0f * std::log10(v.trim / mine);
     }
     [[nodiscard]] const VoiceParams& of(int b) const {
@@ -187,7 +198,7 @@ struct Sky {
             if (body[s] > 0) {
                 const Body& b = bodies[static_cast<std::size_t>(body[s])];
                 const EngineSound e = body_engine(b, rules);
-                const bool model = engines().recipes.on_model(e);
+                const bool model = all.recipes.on_model(e);
                 const auto air = static_cast<float>(airspeed_m_s(b.speed_u_s, rules.scale));
                 const float mine = model ? model_balance(e, 1.0f, 1.0f, air, air).trim
                                          : recipe_balance(e, 1.0f).trim;
@@ -243,11 +254,14 @@ TEST_CASE("The loudness meter is BS.1770's: a full-scale 997 Hz tone on one side
 }
 
 TEST_CASE(
-    "Every plane's own engine, at every engine step, is as loud as the Merlin at full throttle, "
-    "in both Sound Modes; and the old recipes fall with the throttle as the model does") {
+    "Every plane's own engine, at every engine step, is as loud at full throttle as the engine "
+    "model's Merlin was, in both Sound Modes, on its recipe or with a custom spec on the model; "
+    "and "
+    "the recipes fall with the throttle as the model does") {
     // Over one long take: a twin's two beat slowly, so a short one could catch the same part of it.
-    const auto loud = [](PlaneId plane, int step, float throttle, HearMode mode, int seconds) {
-        Sky sky;
+    const auto loud = [](const Engines& on, PlaneId plane, int step, float throttle, HearMode mode,
+                         int seconds) {
+        Sky sky(on);
         sky.mode = mode;
         sky.rules.add_fit(Fit{plane, outfit_with(FitPart::Engine, step)});
         sky.bodies = {flying(sky.rules, plane, 0.0f, 0.0f, throttle)};
@@ -264,7 +278,7 @@ TEST_CASE(
     };
     for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
         const int seconds = mode == HearMode::Arcade ? 9 : 5;
-        const double merlin = loud(PlaneId::Hurricane1, 0, 1.0f, mode, 9);
+        const double merlin = loud(modelled(), PlaneId::Hurricane1, 0, 1.0f, mode, 9);
         std::vector<std::pair<EngineSound, PlaneId>> done;
         for (const EngineEntry& e : engine_entries()) {
             const EngineSound sound = engine_sound(e.plane, outfit_with(FitPart::Engine, e.step));
@@ -276,13 +290,18 @@ TEST_CASE(
             CAPTURE(plane_type(e.plane).id);
             CAPTURE(e.step);
             // (the samples are integers, so these are the same on every compiler)
-            const double full = loud(e.plane, e.step, 1.0f, mode, seconds);
+            const double full = loud(engines(), e.plane, e.step, 1.0f, mode, seconds);
+            CHECK_FALSE(engines().recipes.on_model(sound)); // (its recipe, whichever it is)
             CHECK(std::abs(full - merlin) <= 0.5);
-            if (mode == HearMode::Arcade && !engines().recipes.on_model(sound)) {
-                CHECK(loud(e.plane, e.step, 0.5f, mode, 2) - full ==
+            if (mode == HearMode::Arcade) {
+                CHECK(loud(engines(), e.plane, e.step, 0.5f, mode, 2) - full ==
                       doctest::Approx(-7.0).epsilon(0.2));
-                CHECK(loud(e.plane, e.step, 0.0f, mode, 2) - full ==
+                CHECK(loud(engines(), e.plane, e.step, 0.0f, mode, 2) - full ==
                       doctest::Approx(-26.0).epsilon(0.08));
+            }
+            if (modelled().recipes.on_model(sound)) {
+                CHECK(std::abs(loud(modelled(), e.plane, e.step, 1.0f, mode, seconds) - merlin) <=
+                      0.5);
             }
         }
     }
@@ -292,12 +311,12 @@ TEST_CASE("No whole engine is cut flat inside, however it dives (#454); its room
           "dive limit, and its trim gives it back") {
     for (const EngineEntry& e : engine_entries()) {
         const EngineSound sound = engine_sound(e.plane, outfit_with(FitPart::Engine, e.step));
-        if (!engines().recipes.on_model(sound)) {
+        if (!modelled().recipes.on_model(sound)) {
             continue;
         }
         CAPTURE(plane_type(e.plane).id);
         CAPTURE(e.step);
-        Sky sky;
+        Sky sky(modelled());
         sky.mode = HearMode::Simulation;
         sky.rules.add_fit(Fit{e.plane, outfit_with(FitPart::Engine, e.step)});
         sky.bodies = {flying(sky.rules, e.plane, 0.0f, 0.0f)};
@@ -508,7 +527,9 @@ TEST_CASE(
     Sky sky;
     sky.bodies = {flying(sky.rules, PlaneId::Hurricane1, 0.0f, 0.0f)};
     sky.frame();
-    CHECK(sky.of(0).gain * sky.of(0).trim == doctest::Approx(sky.p.own_engine).epsilon(0.02));
+    CHECK(
+        sky.of(0).gain * sky.of(0).trim ==
+        doctest::Approx(sky.p.own_engine * gain_of_db(-3.3f)).epsilon(0.02)); // (its recipe's row)
     const VoiceParams alone = sky.of(0);
     for (int k = 0; k < 8; ++k) {
         sky.bodies.push_back(flying(sky.rules, kPlanes[static_cast<std::size_t>(k)],
@@ -525,8 +546,8 @@ TEST_CASE(
     sky.frame();
     CHECK(sky.of(1).gain == 1.0f);
     CHECK(sky.level_of(1) == doctest::Approx(20.0f * std::log10(sky.p.own_engine)).epsilon(0.02));
-    // Your own plane falling with a good engine: its hold, and nothing else.
-    Sky fall;
+    // Your own plane falling with a good engine: its hold, and nothing else. On the model:
+    Sky fall(modelled());
     fall.bodies = {flying(fall.rules, PlaneId::P51D, 0.0f, 0.0f)};
     fall.bodies[0].engine_on = false;
     fall.bodies[0].damage.going_down = true;
@@ -540,17 +561,28 @@ TEST_CASE(
     CHECK(fall.of(0).trim == doctest::Approx(1.4f).epsilon(0.001));
     CHECK(static_cast<float>(fall.of(0).model[0].level) / static_cast<float>(kUnity) ==
           doctest::Approx(1.0f / 1.6f / 1.4f).epsilon(0.001));
-    // On its recipe, which the balance turns down by 3.5 dB anywhere else, the same.
-    Sky old;
-    old.bodies = {flying(old.rules, PlaneId::P40E, 0.0f, 0.0f)};
-    old.frame();
-    CHECK(old.of(0).trim == doctest::Approx(gain_of_db(-3.5f)).epsilon(0.02));
-    old.bodies[0].engine_on = false;
-    old.bodies[0].damage.going_down = true;
-    old.bodies[0].damage.fall = Fall::Pilot;
-    old.frame();
-    CHECK(old.of(0).trim == 1.0f);
-    CHECK(old.of(0).engine.level == kUnity);
+    // On its recipe, as the game plays every one, the same: what the balance turns it down by
+    // anywhere else let go, and then only its race's hold.
+    for (const auto& [plane, row] :
+         {std::pair{PlaneId::P40E, -3.5f}, std::pair{PlaneId::P51D, -3.55f}}) {
+        CAPTURE(plane_type(plane).id);
+        Sky old;
+        old.bodies = {flying(old.rules, plane, 0.0f, 0.0f)};
+        old.frame();
+        CHECK(old.of(0).trim == doctest::Approx(gain_of_db(row)).epsilon(0.02));
+        old.bodies[0].engine_on = false;
+        old.bodies[0].damage.going_down = true;
+        old.bodies[0].damage.fall = Fall::Pilot;
+        old.bodies[0].speed_u_s = plane_of(old.rules, old.bodies[0]).flight.dive_limit_u_s;
+        old.frame();
+        CHECK(old.of(0).trim == 1.0f);
+        CHECK(old.of(0).engine.level == kUnity);
+        for (int t = 0; t < 240; ++t) {
+            old.frame();
+        }
+        CHECK(old.of(0).trim == 1.0f);
+        CHECK(old.of(0).gain == doctest::Approx(1.0f / 1.6f).epsilon(0.001));
+    }
 }
 
 TEST_CASE(
@@ -814,8 +846,9 @@ TEST_CASE(
                 }
             };
             run(60);
-            CHECK(sky.of(0).gain * sky.of(0).trim ==
-                  doctest::Approx(own_engine_gain(mode, sky.p)).epsilon(0.02));
+            const float flown = sky.of(0).gain * sky.of(0).trim;
+            CHECK(flown == doctest::Approx(own_engine_gain(mode, sky.p) * gain_of_db(-3.3f))
+                               .epsilon(0.02)); // (its recipe's row)
             // Shot down: yours from the camera, exactly as it always was; the others at ARCADE's.
             sky.bodies[0].engine_on = false;
             sky.bodies[0].damage.going_down = true;
@@ -860,8 +893,7 @@ TEST_CASE(
             run(1);
             CHECK(sky.stopped == stopped);
             CHECK(sky.started == started + 1); // yours
-            CHECK(sky.of(0).gain * sky.of(0).trim ==
-                  doctest::Approx(own_engine_gain(mode, sky.p)).epsilon(0.02));
+            CHECK(sky.of(0).gain * sky.of(0).trim == doctest::Approx(flown).epsilon(0.02));
         }
     }
 }
@@ -870,13 +902,20 @@ TEST_CASE(
     "A plane shot down as you watch it rises to the level your own fall is heard at, and stays "
     "as it was; gliding, its wind is at its engine's level") {
     // (on the model, and on its recipe: it keeps its own balance, which yours doesn't as you fall)
-    const std::array<std::pair<PlaneId, float>, 2> kFalls{
-        {{PlaneId::Hurricane1, 0.0f}, {PlaneId::P40E, -3.5f}}};
-    for (const auto& [plane, balance] : kFalls) {
+    struct Falls {
+        PlaneId plane;
+        float balance;
+        const Engines& on;
+    };
+    const std::array<Falls, 3> kFalls{{{PlaneId::Hurricane1, 0.0f, modelled()},
+                                       {PlaneId::Hurricane1, -3.3f, engines()},
+                                       {PlaneId::P40E, -3.5f, engines()}}};
+    for (const auto& [plane, balance, on] : kFalls) {
         for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
             CAPTURE(plane_type(plane).id);
+            CAPTURE(balance);
             CAPTURE(static_cast<int>(mode));
-            Sky sky;
+            Sky sky(on);
             sky.mode = mode;
             sky.bodies = {flying(sky.rules, plane, 0.0f, 0.0f),
                           flying(sky.rules, plane, 300.0f, 0.0f)};
@@ -974,14 +1013,24 @@ TEST_CASE("As the view cuts, every engine is at its level at once too, one that 
 }
 
 TEST_CASE(
-    "Landed in co-op, or gone from the battle area, your own engine spins down at the level it had "
-    "in your cockpit; crashed, as it always did") {
+    "Landed in co-op, or gone from the battle area, your own engine stops, as any on its recipe; "
+    "one "
+    "on the model spins down at the level it had in your cockpit, or crashed as it always did") {
     for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
         for (const Outcome end : {Outcome::ReturnedHome, Outcome::LeftArea, Outcome::Crashed}) {
             const bool landed = end != Outcome::Crashed;
             CAPTURE(static_cast<int>(mode));
             CAPTURE(outcome_name(end));
-            Sky sky;
+            Sky recipe;
+            recipe.mode = mode;
+            recipe.bodies = {flying(recipe.rules, PlaneId::P47D, 0.0f, 0.0f)};
+            recipe.frame();
+            CHECK(recipe.stopped == 0);
+            recipe.bodies[0].outcome = end;
+            recipe.bodies[0].engine_on = false;
+            recipe.frame();
+            CHECK(recipe.stopped == 1);
+            Sky sky(modelled());
             sky.mode = mode;
             sky.bodies = {flying(sky.rules, PlaneId::P47D, 0.0f, 0.0f)};
             for (int t = 0; t < 30; ++t) {

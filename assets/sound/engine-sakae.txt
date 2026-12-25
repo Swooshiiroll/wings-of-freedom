@@ -12,6 +12,7 @@ kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 highcut 10000               # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
 rpm 2700
+afterfire 0.4               # its pops after a chop and in a dive (#419): over it, never in it
 voice noise                 # the exhaust bark: light, smooth, soft thumps
   pitch 4500
   bark 315 width 0.5 depth 0.6 rise 0.12

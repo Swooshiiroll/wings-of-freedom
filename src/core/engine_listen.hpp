@@ -142,10 +142,10 @@ inline constexpr int kFallbackRecipe = kEngineFamilies;
 struct EngineRecipes {
     std::array<const Recipe*, kEngineFamilies + 1> recipe{};
     std::array<std::uint32_t, kEngineFamilies + 1> generation{};
-    // The families on the engine model (#419, build plan C): one whose spec file is good
-    // (assets/sound/engines/<family>.txt, read with its likes) plays it, its recipe only the
-    // fallback (decided 2); its spec's idle rpm (its engines' revs idle there, idle_share_of); a
-    // generation as the recipes', changed whenever its spec does.
+    // The families on the engine model (#419, build plan C): one whose spec file is good (a
+    // custom/sound/engines/<family>.txt, read with its likes; none is shipped, decided 57 and 58)
+    // plays it, its recipe only the fallback (decided 2); its spec's idle rpm (its engines' revs
+    // idle there, idle_share_of); a generation as the recipes', changed whenever its spec does.
     std::array<bool, kEngineFamilies> model{};
     std::array<int, kEngineFamilies> idle_rpm{};
     std::array<std::uint32_t, kEngineFamilies> model_generation{};

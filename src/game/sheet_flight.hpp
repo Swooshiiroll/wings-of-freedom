@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -12,7 +13,6 @@
 #include "core/blast_model.hpp"
 #include "core/bomb_flight.hpp"
 #include "core/crash_model.hpp"
-#include "core/engine_spec.hpp"
 #include "core/flak_listen.hpp"
 #include "core/flak_model.hpp"
 #include "core/gun_listen.hpp"
@@ -20,6 +20,7 @@
 #include "core/mixer.hpp"
 #include "core/sound_space.hpp"
 #include "core/world.hpp"
+#include "game/sheet_engines.hpp"
 
 namespace wof::game {
 
@@ -51,7 +52,7 @@ struct Kit {
     FlakTables flak;
     Samples rush; // empty: its recipe is missing, bad or a loop
     GunTableSet guns;
-    std::optional<EngineSpec> engine;
+    std::unique_ptr<Engines> engines;
     Rules rules;
 };
 [[nodiscard]] Kit make_kit(const std::string& base, const SoundParams& p);

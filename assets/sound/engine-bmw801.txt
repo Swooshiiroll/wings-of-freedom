@@ -11,6 +11,7 @@ kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 highcut 5500                # its top cut hardest (24 dB an octave), as before the warm rework
 rpm 2700
+afterfire 0.3               # its pops after a chop and in a dive (#419): over it, never in it
 voice noise                 # the exhaust bark, smoother than a V12's: a soft, breathy thump
   pitch 5500
   bark 315 width 0.5 depth 0.6 rise 0.12

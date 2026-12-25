@@ -21,9 +21,12 @@ struct Rules; // core/world.hpp
 
 // ---- Engines ----
 
-// How much louder an engine is than the Merlin (0), at full throttle, as its model (standing still)
-// or recipe plays it: a twin's two as one. Measured, a family at a time (its rows are within 0.4 dB
-// of one another); the sheet and a test measure every plane and step against it.
+// How much louder an engine is than the engine model's Merlin (0), at full throttle: its recipe,
+// which every engine plays (decided 57 and 58; each has its own row, or it would play about 3 dB
+// too loud), and its model standing still, for a custom spec's. A twin's two as one. Measured, a
+// family at a time (its rows are within 0.4 dB of one another); the sheet and a test measure every
+// plane and step against it.
+[[nodiscard]] float recipe_over_db(const EngineSound& e) noexcept;
 [[nodiscard]] float engine_over_db(const EngineSound& e) noexcept;
 // How an engine's loudness falls as it's throttled back, dB under full: the engine model's own, 7
 // at half throttle and 26 at idle.

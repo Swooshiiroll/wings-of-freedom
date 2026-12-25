@@ -87,8 +87,8 @@ TEST_CASE("No engine is cut flat inside the model as it howls down: every plane,
           "step, yours and another's") {
     // (the owner heard it: "The twin ends up peaking and causing audio crackles". No level after
     // the model shows it, so it's counted there)
-    const EngineSpecSource shipped = [](std::string_view family) -> std::optional<std::string> {
-        std::ifstream in(std::filesystem::path(WOF_ASSETS_DIR) / "sound" / "engines" /
+    const EngineSpecSource kept = [](std::string_view family) -> std::optional<std::string> {
+        std::ifstream in(std::filesystem::path(WOF_ENGINE_SPECS_DIR) /
                              (std::string(family) + ".txt"),
                          std::ios::binary);
         if (!in) {
@@ -105,8 +105,8 @@ TEST_CASE("No engine is cut flat inside the model as it howls down: every plane,
     recipes.recipe.fill(&loop);
     std::array<std::optional<EngineSpec>, kEngineFamilies> specs{};
     for (std::size_t f = 0; f < specs.size(); ++f) {
-        if (const auto text = shipped(family_id(static_cast<EngineFamily>(f)))) {
-            const EngineSpecParse parse = parse_engine_spec(*text, shipped);
+        if (const auto text = kept(family_id(static_cast<EngineFamily>(f)))) {
+            const EngineSpecParse parse = parse_engine_spec(*text, kept);
             REQUIRE(parse.ok());
             specs[f] = parse.spec;
             recipes.model[f] = true;

@@ -764,11 +764,12 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
 ## Japan's engines (2026-12-22)
 
 Asked for by the contributor, 2026-12-22; **the owner's and the contributor's ears pending:** nobody
-has listened to any of these yet. They follow the owner's standing rules: one generic sound per
-real engine family on the engine model (decided 31, 32), each plane at its own rpm and prop
-(decided 33), no whine (decided 38), a quiet idle (decided 39), the rpm straight with the throttle
-(decided 30). The five new families are engine-model specs (`assets/sound/engines/<id>.txt`), each
-with a fallback recipe; their numbers are in `design/sound_engine_model.md`, Japan's families.
+has listened to any of these yet. They follow the owner's standing rules: one generic sound per real
+engine family (decided 31, 32), each plane at its own rpm and prop (decided 33), no whine (decided
+38), a quiet idle (decided 39), the rpm straight with the throttle (decided 30). The five new
+families were made as engine-model specs, each with a fallback recipe (their numbers are in
+`design/sound_engine_model.md`, Japan's families). **Since decided 58 the recipes are what plays,**
+with pops, and the specs are in `tests/engines/`.
 
 **Where the figures come from:** mostly the engines' own Japanese manuals, held by the US Strategic
 Bombing Survey and digitised by Japan's National Diet Library [J1-J10]. A figure with no source is
@@ -931,11 +932,13 @@ pinned by a fifth.
 
 ## The recipes
 
-Twenty-four, `assets/sound/engine-<id>.txt`, each a loop with a 2 s preview, written at its
-family's full throttle. Japan's five (2026-12-22) play only when their engine-model spec can't, and
-aren't in the comparisons below, made before them. **What each is meant to be,** its numbers from `--sound-sheet` (its preview, as
-written, no plane), and how it reads against the recordings. Whether any sounds right is the
-owner's call, by ear on the sound board (as each plane, Q and E) or the sheet's WAVs.
+Twenty-four, `assets/sound/engine-<id>.txt`, each a loop with a 2 s preview, written at its family's
+full throttle. **They're what every plane plays** (decided 57 and 58 in
+`design/sound_engine_model.md`), and all but the jet's pop as the throttle comes back (their
+`afterfire` lines; The families on recipes there). Japan's five (2026-12-22) aren't in the
+comparisons below, made before them. **What each is meant to be,** its numbers from `--sound-sheet`
+(its preview, as written, no plane), and how it reads against the recordings. Whether any sounds
+right is the owner's call, by ear on the sound board (as each plane, Q and E) or the sheet's WAVs.
 
 **The common build** (warm since 2026-12-20, The warm rework): a soft noise bark at the firing
 rate (rough, dark, its band following the rpm, a little louder with it); a narrow-duty square at
@@ -971,11 +974,11 @@ The table's "Its own touch" is as written since the warm rework; the pulses are 
 | `double-wasp` | The R-2800's deep eighteen | 405 Hz | 202.5 Hz (half) | the half-rate voice louder than the firing (as the F4U-4 reads), a big prop |
 | `double-wasp-turbo` | The P-47: the R-2800 muffled by its turbo | 405 Hz | 202.5 Hz (half, +25 dB) | as the Allison turbo's treatment: a shallow, low-passed bark, turbo sines at 3.6 and 5.4 kHz |
 | `cyclone` | A big slow nine, the prop leading | 165 Hz | 165.0 Hz | rough half orders (a crank voice at 36.7 Hz), the loudest prop of all with its overtone (`prop 2`) |
-| `kotobuki` | A nine of big cylinders in a collector ring (fallback) | 195 Hz | 195.0 Hz | as the Mercury in kind; its uneven voice at 2.5 times the crank (108 Hz), as half the firing would wobble against the A5M4's prop; no supercharger |
-| `sakae` | A small, quick fourteen in a collector ring (fallback) | 315 Hz | 315.0 Hz | a rounder, darker bark than its stacks', no supercharger |
-| `sakae-stacks` | The Sakae through separate stacks (fallback) | 321 Hz | 320.8 Hz | a sharper bark, cut at 8.5 kHz, no supercharger |
-| `ha109` | A big fourteen in a collector ring (fallback) | 309 Hz | 309.2 Hz | a strong half-rate voice (155 Hz), the darkest of Japan's fourteens (centre 399 Hz), no supercharger |
-| `homare` | A small, fast eighteen through separate stacks (fallback) | 450 Hz | 225.0 Hz (half) | the half-rate voice over the firing, as the Double Wasps; no supercharger |
+| `kotobuki` | A nine of big cylinders in a collector ring | 195 Hz | 195.0 Hz | as the Mercury in kind; its uneven voice at 2.5 times the crank (108 Hz), as half the firing would wobble against the A5M4's prop; no supercharger |
+| `sakae` | A small, quick fourteen in a collector ring | 315 Hz | 315.0 Hz | a rounder, darker bark than its stacks', no supercharger |
+| `sakae-stacks` | The Sakae through separate stacks | 321 Hz | 320.8 Hz | a sharper bark, cut at 8.5 kHz, no supercharger |
+| `ha109` | A big fourteen in a collector ring | 309 Hz | 309.2 Hz | a strong half-rate voice (155 Hz), the darkest of Japan's fourteens (centre 399 Hz), no supercharger |
+| `homare` | A small, fast eighteen through separate stacks | 450 Hz | 225.0 Hz (half) | the half-rate voice over the firing, as the Double Wasps; no supercharger |
 | `jet` | The F-22's broadband roar | none | none | a rumble under 220 Hz, a roar band at 300 to 900 Hz following the spool, a faint hiss, a soft afterburner crackle (bark 22, rough 0.9) and fan tones at 2.9 and 4.7 kHz (by ear: their real frequencies not found), spooling from 60% at idle; centre 534 Hz |
 
 **Against the recordings** (re-rendered after the warm rework, 2026-12-20): each family with a
@@ -1426,10 +1429,10 @@ closed canopy (S2.4, #410), and your own guns thump through the airframe in SIMU
 
 27. **The Ki-10 on the BMW VI's recipe:** 2 to 3 dB louder at full throttle than Japan's other
     single-engined fighters, and at idle as loud as at full, where theirs drop by about 26 dB. The
-    He 51B and Ar 65E are the same. The A2N3's HIKARI 1 would be too, on the Cyclone's recipe.
-    Leave them until the other 12 families go on the model (decided 53), or move the BMW VI and the
+    He 51B and Ar 65E are the same. The A2N3's HIKARI 1 would be too, on the Cyclone's recipe. Leave
+    them until the other 12 families go on the model (decided 53), or move the BMW VI and the
     Cyclone sooner? **Answered:** the balance (#455) made every engine as loud as the next at every
-    throttle, and the BMW VI stays on its recipe (decided 57).
+    throttle, and every family stays on its recipe (decided 57 and 58).
 28. **Shared sounds:** the Ki-45's Ha-102, and its HA-112-II and the A6M5's KINSEI 62, on the
     Sakae's two sounds. Close enough by ear, or a Mitsubishi family of their own?
 29. **The Ki-44's THRUST STACKS** (engine step 1) sounds as the Ki-44 does as built: the Ha-109 has

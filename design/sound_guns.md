@@ -312,7 +312,7 @@ sound `design/sound.md` keeps for other effects, is Q1.
 ### The gun spec files
 
 `assets/sound/guns/<id>.txt`, one per gun type, with `like` inheritance and mistakes reported by
-line, as `assets/sound/engines/` does. A `custom/sound/guns/` file of the same name comes first.
+line, as the engine specs do. A `custom/sound/guns/` file of the same name comes first.
 
 | Line | Meaning |
 |---|---|

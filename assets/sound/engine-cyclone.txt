@@ -11,6 +11,10 @@ kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 highcut 16000               # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
 rpm 2200
+# Its pops after a chop and in a dive (#419): over it, never in it. A start value, by the radials
+# measured before it (design/sound_engine_model.md, The families on recipes): 3.3 L a cylinder, the
+# biggest of the radials, so pops as big as the Double Wasp's, the most any has.
+afterfire 0.5
 voice noise                 # the exhaust bark: rough, soft thumps
   pitch 3800
   bark 165 width 0.5 depth 0.75 rise 0.12

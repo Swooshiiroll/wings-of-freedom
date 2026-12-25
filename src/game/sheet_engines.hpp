@@ -1,11 +1,14 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
 
 #include "core/engine_listen.hpp"
 #include "core/engine_spec.hpp"
+#include "core/mixer.hpp"
+#include "core/planes.hpp"
 #include "core/sound_recipe.hpp"
 
 namespace wof::game {
@@ -25,6 +28,11 @@ struct Engines {
     std::optional<Recipe> prop;
 };
 void load_engines(const std::string& base, Engines& e);
+// A plane's engine at full throttle as the game plays it: its recipe (or the engine model, for a
+// family with a custom spec), with its balance, and heard as `v` besides. Not valid with nothing to
+// play it from.
+VoiceId play_at_full(Mixer& mixer, const Engines& engines, PlaneId plane, const SoundParams& p,
+                     VoiceParams v, std::uint32_t seed);
 // A loop's recipe beside the game (a custom one first); none if it's missing, bad or no loop.
 [[nodiscard]] std::optional<Recipe> loop_of(const std::string& base, const std::string& name);
 

@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -33,6 +34,7 @@
 #include "core/world.hpp"
 #include "game/asset_path.hpp"
 #include "game/audio.hpp"
+#include "game/sheet_engines.hpp"
 #include "game/sheet_files.hpp"
 
 namespace wof::game {
@@ -82,7 +84,7 @@ std::size_t samples_at(int tick) noexcept {
 struct Kit {
     GunTableSet guns;
     HitTables hits;
-    std::array<std::optional<EngineSpec>, kEngineFamilies> engines;
+    std::unique_ptr<Engines> engines;
     Rules rules;
 };
 
@@ -96,17 +98,8 @@ Kit make_kit(const std::string& base, const SoundParams& p) {
     }
     kit.guns = build_gun_table_set(good, gun_table_keys(), gun);
     kit.hits = build_hit_tables(gun.level_spread);
-    const EngineSpecSource source = [&base](std::string_view family) {
-        return read_text(asset_file(base, "sound/engines", std::string(family) + ".txt"));
-    };
-    for (std::size_t f = 0; f < kit.engines.size(); ++f) {
-        if (const auto text = source(family_id(static_cast<EngineFamily>(f)))) {
-            const EngineSpecParse parse = parse_engine_spec(*text, source);
-            if (parse.ok()) {
-                kit.engines[f] = parse.spec;
-            }
-        }
-    }
+    kit.engines = std::make_unique<Engines>();
+    load_engines(base, *kit.engines);
     return kit;
 }
 
@@ -136,26 +129,10 @@ class Scene {
 
     // Your engine at full throttle.
     void engine(PlaneId plane, HearMode mode) {
-        const EngineSound e = engine_sound(plane, Outfit{});
-        const std::optional<EngineSpec>& spec = kit_.engines[static_cast<std::size_t>(e.family)];
-        if (!spec) {
-            return;
-        }
-        const EngineRow row = engine_row(e);
         VoiceParams v;
         v.gain = own_engine_gain(mode, p_);
         v.muffle_hz = own_engine_muffle(mode, cockpit_of(plane), p_).hz;
-        const int engines = std::clamp(e.engines, 1, 2);
-        for (int k = 0; k < engines; ++k) {
-            const float rpm = static_cast<float>(e.rpm) * (k == 1 ? 1.0f + p_.twin_detune : 1.0f);
-            v.model[static_cast<std::size_t>(k)] = {
-                static_cast<std::int32_t>(rpm * kUnity), kUnity, 0, 150, true,
-                highcut_q16(p_.engine_highcut)};
-        }
-        v.trim = model_balance(e, 1.0f, 1.0f, 150.0f, 150.0f).trim; // (#455: at its top speed)
-        const char* id = family_id(e.family);
-        (void)mixer_.play_engine(build_engine(*spec, row), row, engines,
-                                 {engine_seed(id, 0, 0), engine_seed(id, 1, 0)}, left(v));
+        (void)play_at_full(mixer_, *kit_.engines, plane, p_, left(v), 0);
     }
 
     // A plane's guns: yours in `mode`, or another's heard as `outside`; `who` seeds them.
@@ -553,15 +530,9 @@ double cost_percent(const Kit& kit, const SoundParams& p, bool engine, bool guns
     for (int run = 0; run < kTimings; ++run) {
         Mixer mixer(48, 8);
         if (engine) {
-            const EngineSound e = engine_sound(PlaneId::Hurricane1, Outfit{});
-            const auto& spec = kit.engines[static_cast<std::size_t>(e.family)];
-            if (spec) {
-                VoiceParams v;
-                v.muffle_hz = p.sim_own_canopy_hz;
-                v.model[0] = {e.rpm * kUnity, kUnity, 0, 150, true};
-                const EngineRow row = engine_row(e);
-                (void)mixer.play_engine(build_engine(*spec, row), row, 1, {1, 2}, v);
-            }
+            VoiceParams v;
+            v.muffle_hz = p.sim_own_canopy_hz;
+            (void)play_at_full(mixer, *kit.engines, PlaneId::Hurricane1, p, v, 1);
         }
         std::vector<VoiceId> firing;
         for (int g = 0; guns && g < 9; ++g) {

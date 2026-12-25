@@ -13,10 +13,12 @@
 namespace wof {
 
 // An engine family's spec file (#419; design/sound_engine_model.md, The spec files, decided 31):
-// assets/sound/engines/<family>.txt, the generic engine the engine model (core/engine_model.hpp)
-// sounds a family's planes from. Pure: the front end reads the file (a custom/sound/engines/ one of
-// the same name first) and hands its text here. Numbers are read with integer maths only, so every
-// compiler reads a file the same way and the model's golden hashes hold.
+// custom/sound/engines/<family>.txt, the generic engine the engine model (core/engine_model.hpp)
+// sounds a family's planes from. None is shipped (decided 57 and 58: every engine plays its
+// recipe); the eleven there were are the tests' (tests/engines/). Pure: the front end reads the
+// file (one in assets/sound/engines/ too, if there ever is one again) and hands its text here.
+// Numbers are read with integer maths only, so every compiler reads a file the same way and the
+// model's golden hashes hold.
 //
 // One setting a line; '#' starts a comment; blank lines and indentation don't matter. Numbers are
 // decimals, signed where a range goes below 0 (dB). Every mistake is listed with its line, and a

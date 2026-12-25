@@ -1382,12 +1382,11 @@ int save_sound_sheet(const char* dir) {
         }
         SDL_DestroySurface(s);
     }
-    // The engine model's renders (#419, step 2): the Merlins' specs at idle, cruise, full, N1's
-    // run-up and a chop.
+    // The engine model's renders (#419), for a custom/ spec, and what a busy fight's engines cost.
     if (game::save_engine_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
-    // The pops of the engines on their recipes (#419, decided 57), beside the Merlin's.
+    // The pops of the engines on their recipes (#419, decided 57 and 58): every piston family's.
     if (game::save_recipe_pops(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
@@ -8130,8 +8129,8 @@ int main(int argc, char** argv) {
             // Your engines' revs (core/engine_revs.hpp, #419), which the tachometer reads: on your
             // own ticks, as your engine's sound (#408, decided 43).
             const Body& turning = world.bodies[you];
-            // Idling at its engine family's spec idle over its rated rpm, so the needle and the
-            // sound idle together (#419, build plan C); a family on its recipe at revs.idle_share.
+            // Idling at revs.idle_share, as every family on its recipe; one a custom/ spec plays at
+            // the spec's idle over its rated rpm, so the needle and the sound idle together (#419).
             RevsInput turning_in = revs_input(turning);
             const EngineSound turning_engine = body_engine(turning, tuning.rules);
             const game::EngineSpecEntry& turning_spec =

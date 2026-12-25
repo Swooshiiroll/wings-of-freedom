@@ -441,8 +441,8 @@ void read_line(Reader& r, int line, const std::vector<std::string_view>& t,
         return true;
     };
     if (key == "like") {
-        // A variant's name is its file's (assets/sound/engines/NAME.txt): nothing that reaches
-        // another folder.
+        // A variant's name is its file's (sound/engines/NAME.txt): nothing that reaches another
+        // folder.
         const auto variant_name = [](std::string_view v) {
             return !v.empty() && std::all_of(v.begin(), v.end(), [](char c) {
                 return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';

@@ -45,32 +45,16 @@ Kit make_kit(const std::string& base, const SoundParams& p) {
         good[t] = specs[t].ok() ? &specs[t].parse.spec : nullptr;
     }
     kit.guns = build_gun_table_set(good, gun_table_keys(), gun);
-    const EngineSpecSource source = [&base](std::string_view family) {
-        return read_text(asset_file(base, "sound/engines", std::string(family) + ".txt"));
-    };
-    const EngineSound e = engine_sound(PlaneId::Hurricane1, Outfit{});
-    if (const auto text = source(family_id(e.family))) {
-        const EngineSpecParse parse = parse_engine_spec(*text, source);
-        if (parse.ok()) {
-            kit.engine = parse.spec;
-        }
-    }
+    kit.engines = std::make_unique<Engines>();
+    load_engines(base, *kit.engines);
     return kit;
 }
 
 void Flight::engine() {
-    if (!kit_.engine) {
-        return;
-    }
-    const EngineSound e = engine_sound(PlaneId::Hurricane1, Outfit{});
-    const EngineRow row = engine_row(e);
     VoiceParams v;
     v.gain = own_engine_gain(mode_, p_);
     v.muffle_hz = own_engine_muffle(mode_, cockpit_of(PlaneId::Hurricane1), p_).hz;
-    v.model[0] = {e.rpm * kUnity, kUnity, 0, 150, true, highcut_q16(p_.engine_highcut)};
-    const char* id = family_id(e.family);
-    engine_ = mixer_.play_engine(build_engine(*kit_.engine, row), row, 1,
-                                 {engine_seed(id, 0, 0), engine_seed(id, 1, 0)}, placed(v));
+    engine_ = play_at_full(mixer_, *kit_.engines, PlaneId::Hurricane1, p_, placed(v), 0);
 }
 
 void Flight::guns() {
@@ -101,17 +85,10 @@ void Flight::another(float away) {
     const Muffle canopy = outside_muffle(mode_, true, Cockpit::Closed, p_);
     others_ = mixer_.play_guns(slots, fit.count, seeds, outside_gun_params(p_),
                                placed(outside_guns_heard(away, canopy, p_)));
-    if (kit_.engine) {
-        const EngineSound e = engine_sound(PlaneId::Hurricane1, Outfit{});
-        const EngineRow row = engine_row(e);
-        VoiceParams v;
-        v.gain = distance_gain(away, p_) * canopy.gain;
-        v.muffle_hz = canopy.hz;
-        v.model[0] = {e.rpm * kUnity, kUnity, 0, 150, true, highcut_q16(p_.engine_highcut)};
-        const char* id = family_id(e.family);
-        (void)mixer_.play_engine(build_engine(*kit_.engine, row), row, 1,
-                                 {engine_seed(id, 0, 1), engine_seed(id, 1, 1)}, placed(v));
-    }
+    VoiceParams v;
+    v.gain = distance_gain(away, p_) * canopy.gain;
+    v.muffle_hz = canopy.hz;
+    (void)play_at_full(mixer_, *kit_.engines, PlaneId::Hurricane1, p_, placed(v), 1);
 }
 
 void Flight::fire_rounds(VoiceId id, int held) {

@@ -16,6 +16,7 @@
 #include "core/engine_sound.hpp"
 #include "core/mixer.hpp"
 #include "core/sound_sheet.hpp"
+#include "core/upgrades.hpp"
 #include "game/sheet_fight.hpp"
 #include "game/sheet_files.hpp"
 #include "game/sheet_flight.hpp"
@@ -31,13 +32,25 @@ constexpr double kManyWithin = 0.35;
 constexpr double kMostDb = -0.1;
 constexpr double kMostOverCost = 1.5; // % of a core, nine recipes all popping over nine without
 
-constexpr std::array<std::pair<EngineFamily, PlaneId>, 7> kPlanes{
-    {{EngineFamily::Allison, PlaneId::P40E},
-     {EngineFamily::AllisonTurbo, PlaneId::P38F},
-     {EngineFamily::Jumo, PlaneId::Ju87D},
-     {EngineFamily::Jumo213, PlaneId::Fw190D9},
-     {EngineFamily::Kestrel, PlaneId::Fury1},
-     {EngineFamily::BmwVI, PlaneId::He51B},
+// The plane and engine step each family is heard on (the ones the owner compared them on); the
+// Merlin first, which the others are measured against.
+struct HeardOn {
+    EngineFamily family;
+    PlaneId plane;
+    int step = 0;
+};
+constexpr std::array<HeardOn, 23> kPlanes{
+    {{EngineFamily::Merlin, PlaneId::Spitfire1},   {EngineFamily::Merlin2Stage, PlaneId::Spitfire9},
+     {EngineFamily::Db60x, PlaneId::Bf109G6},      {EngineFamily::Bmw801, PlaneId::Fw190A8},
+     {EngineFamily::DoubleWasp, PlaneId::F6F3},    {EngineFamily::DoubleWaspTurbo, PlaneId::P47D},
+     {EngineFamily::Kotobuki, PlaneId::Ki27b},     {EngineFamily::Sakae, PlaneId::A6M2},
+     {EngineFamily::SakaeStacks, PlaneId::A6M5},   {EngineFamily::Ha109, PlaneId::Ki44},
+     {EngineFamily::Homare, PlaneId::Ki84},        {EngineFamily::Wasp, PlaneId::P26A},
+     {EngineFamily::TwinWasp, PlaneId::F4F4},      {EngineFamily::Cyclone, PlaneId::P36A, 3},
+     {EngineFamily::Mercury, PlaneId::Gladiator1}, {EngineFamily::Hercules, PlaneId::Beaufighter1},
+     {EngineFamily::Allison, PlaneId::P40E},       {EngineFamily::AllisonTurbo, PlaneId::P38F},
+     {EngineFamily::Jumo, PlaneId::Ju87D},         {EngineFamily::Jumo213, PlaneId::Fw190D9},
+     {EngineFamily::Kestrel, PlaneId::Fury1},      {EngineFamily::BmwVI, PlaneId::He51B},
      {EngineFamily::Sabre, PlaneId::Tempest5}}};
 
 // The chop's take: its throttle at `s`.
@@ -103,8 +116,9 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
     const SoundParams p;
     SceneTables t{make_kit(base, p), {}, build_hit_tables(gun_params_of(p).level_spread), {}};
     load_engines(base, t.engines);
-    numbers += "\nthe pops of the engines on their recipes (#419, decided 57), as the game hears "
-               "them, beside the Merlin's\n";
+    numbers +=
+        "\nthe pops of the engines (#419, decided 57 and 58), as the game hears them, against "
+        "the Merlin's\n";
     int most = 0;
     std::int64_t cut = 0;
     const auto guard = [&](const std::string& what, bool held, bool counts = true) {
@@ -121,9 +135,9 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
         result |= save_sound(folder, id, title, s, n) ? 0 : 1;
     };
     // Yours in ARCADE, `take` another draw of the pops.
-    const auto fly = [&](PlaneId plane, bool dive, std::uint32_t take, bool fades) {
+    const auto fly = [&](const HeardOn& on, bool dive, std::uint32_t take, bool fades) {
         SheetFight f(t.kit.rules);
-        f.add(plane, 0.0f, 0.0f, dive ? 1.0f : 0.0f, 0, 0, dive ? 1.0f : 0.6f);
+        f.add(on.plane, 0.0f, 0.0f, dive ? 1.0f : 0.0f, on.step, 0, dive ? 1.0f : 0.6f);
         HeardScene s(t, p, HearMode::Arcade, HeardScene::How{false, false, take});
         const float top = f.top(f.at(0));
         const float limit = f.limit(f.at(0));
@@ -146,56 +160,47 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
 
     struct Family {
         std::string id;
-        PlaneId plane;
+        HeardOn on;
         double size;
         std::size_t at;
     };
-    const auto entries = engine_entries();
-    std::vector<Family> families{{"merlin", PlaneId::Spitfire1, 0.0, 0}};
-    if (const auto& merlin = t.engines.specs[static_cast<std::size_t>(EngineFamily::Merlin)]) {
-        families[0].size = static_cast<double>(merlin->afterfire) / kUnity;
-    }
-    for (std::size_t f = 0; f < static_cast<std::size_t>(kEngineFamilies); ++f) {
-        const auto family = static_cast<EngineFamily>(f);
+    std::vector<Family> families;
+    for (const HeardOn& on : kPlanes) {
+        const auto f = static_cast<std::size_t>(on.family);
         const Recipe* r = t.engines.recipes.recipe[f];
         if (r == nullptr || r->afterfire.size == 0 || t.engines.recipes.model[f]) {
+            guard(std::string(family_id(on.family)) + " plays its recipe, and pops", false);
             continue;
         }
-        // The plane it was first compared on, or for any other its first fighter as built.
-        const auto known = std::find_if(kPlanes.begin(), kPlanes.end(),
-                                        [family](const auto& k) { return k.first == family; });
-        const auto e = std::find_if(entries.begin(), entries.end(), [&](const EngineEntry& x) {
-            return x.sound.family == family && x.step == 0 &&
-                   plane_type(x.plane).role == Role::Fighter;
-        });
-        if (known != kPlanes.end() || e != entries.end()) {
-            families.push_back({family_id(family),
-                                known != kPlanes.end() ? known->second : e->plane,
-                                static_cast<double>(r->afterfire.size) / kUnity, f});
-        }
+        families.push_back(
+            {family_id(on.family), on, static_cast<double>(r->afterfire.size) / kUnity, f});
+    }
+    if (families.empty() || families[0].id != "merlin") {
+        return 1; // nothing to measure the others against
     }
 
     constexpr std::uint32_t kTakes = 12;
-    double merlin_chop = 0.0;
-    double merlin_dive = 0.0;
+    double merlin_rate = 0.0;
     double merlin_full = 0.0;
     double merlin_dive_full = 0.0;
     double worst_loud = 0.0;
     double worst_many = 0.0;
-    double turbo = 0.0;
+    double turbo = 0.0; // the turbo Allison's
     double softest = 1e9;
     bool same = true;
     std::string table =
-        "    family          pops a second: chop, dive   loudest pop over its engine at full "
+        "    family             pops a second: chop, dive   loudest pop over its engine at full "
         "throttle: chop, dive   over it at idle: chop, dive\n";
     for (const Family& f : families) {
         const bool merlin = f.id == "merlin";
-        const std::string word = upper(std::string(plane_type(f.plane).id)) + ", " + upper(f.id);
-        const Samples with = fly(f.plane, false, 0, false);
-        if (!merlin) {
+        const std::string word = upper(std::string(plane_type(f.on.plane).id)) +
+                                 (f.on.step > 0 ? " STEP " + std::to_string(f.on.step) : "") +
+                                 ", " + upper(f.id);
+        const Samples with = fly(f.on, false, 0, false);
+        {
             RecipeAfterfire& line = t.engines.kept[f.at].afterfire;
             const RecipeAfterfire was = std::exchange(line, RecipeAfterfire{});
-            const Samples before = fly(f.plane, false, 0, false);
+            const Samples before = fly(f.on, false, 0, false);
             line = was;
             // At full throttle, and at half once the last has rung out: not a sample of it moved.
             const auto alike = [&](double from, double to) {
@@ -220,7 +225,7 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
              out);
         keep("pops-" + f.id + "-dive", word + ", DIVED WITH ITS THROTTLE SHUT  (ARCADE)",
              "ARCADE, yours: full, the throttle shut at 1 s, to the dive limit by 6 s and held",
-             fly(f.plane, true, 0, true));
+             fly(f.on, true, 0, true));
 
         // Over some takes: how many, and how loud. The chop's while its revs fall; and its engine
         // at full throttle and closed, by its 10 ms peaks.
@@ -229,8 +234,8 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
         double full = 0.0;
         double idle = 0.0;
         for (std::uint32_t k = 0; k < kTakes; ++k) {
-            const Samples c = fly(f.plane, false, 1 + k, false);
-            const Samples d = fly(f.plane, true, 1 + k, false);
+            const Samples c = fly(f.on, false, 1 + k, false);
+            const Samples d = fly(f.on, true, 1 + k, false);
             chop.add(c, 7.4, 8.4);
             dive.add(d, 3.0, 8.0);
             full += static_cast<double>(middle(peaks(c, 4.0, 7.0))) / kTakes;
@@ -238,13 +243,14 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
         }
         const double chop_full = over_db(chop.most, full);
         const double dive_full = over_db(dive.most, full);
-        table += "    " + pad_to(f.id, 16) + fixed(chop.rate(), 1) + ", " + fixed(dive.rate(), 1) +
+        // (the two together: a second after a chop is too short to count by)
+        const double rate = (chop.many + dive.many) / (chop.seconds + dive.seconds);
+        table += "    " + pad_to(f.id, 19) + fixed(chop.rate(), 1) + ", " + fixed(dive.rate(), 1) +
                  "   " + signed_db(chop_full) + ", " + signed_db(dive_full) + "   " +
                  signed_db(over_db(chop.most, idle)) + ", " + signed_db(over_db(dive.most, idle)) +
                  "\n";
         if (merlin) {
-            merlin_chop = chop.rate();
-            merlin_dive = dive.rate();
+            merlin_rate = rate;
             merlin_full = chop_full;
             merlin_dive_full = dive_full;
             continue;
@@ -254,11 +260,14 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
         if (line.muffle_mhz == 0) {
             worst_loud = std::max({worst_loud, std::abs(chop_full - merlin_full - share),
                                    std::abs(dive_full - merlin_dive_full - share)});
-            worst_many = std::max({worst_many, std::abs(chop.rate() / merlin_chop - 1.0),
-                                   std::abs(dive.rate() / merlin_dive - 1.0)});
-            softest = std::min(softest, dive_full);
-        } else {
+        }
+        // (a twin's two pop on their own, so up to twice as many)
+        const auto engines = static_cast<double>(plane_type(f.on.plane).engines);
+        worst_many = std::max({worst_many, 1.0 - rate / merlin_rate, rate / merlin_rate - engines});
+        if (f.on.family == EngineFamily::AllisonTurbo) {
             turbo = dive_full;
+        } else {
+            softest = std::min(softest, dive_full);
         }
     }
     numbers += table;
@@ -268,11 +277,12 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
         double best = 1e30;
         for (int run = 0; run < 3; ++run) {
             Mixer mixer(48, 8);
-            for (std::uint32_t k = 0; k < 9 && families.size() > 1; ++k) {
-                const Family& f = families[1 + k % (families.size() - 1)];
+            for (std::uint32_t k = 0; k < 9; ++k) {
+                const Family& f = families[k % families.size()];
                 Recipe r = t.engines.kept[f.at];
                 r.afterfire = line ? r.afterfire : RecipeAfterfire{};
-                const EngineSound e = engine_sound(f.plane, Outfit{});
+                const EngineSound e =
+                    engine_sound(f.on.plane, outfit_with(FitPart::Engine, f.on.step));
                 VoiceParams v;
                 v.gain = 0.4f;
                 v.engine = engine_tune(e, r, p.twin_detune);
@@ -304,7 +314,8 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
           worst_loud < kLoudWithin);
     guard("and as often: " + fixed(100.0 * worst_many, 0) + "% off at most",
           worst_many < kManyWithin);
-    guard("the turbo's are the softest: " + signed_db(turbo) + " against " + signed_db(softest),
+    guard("the turbo Allison's are the softest of all: " + signed_db(turbo) + " against " +
+              signed_db(softest),
           turbo < softest);
     const double most_db = 20.0 * std::log10(std::max(1, most) / 32768.0);
     guard("nothing passes full scale: " + fixed(most_db, 1) + " dBFS at most", most_db <= kMostDb);

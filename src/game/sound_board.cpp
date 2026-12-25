@@ -1921,7 +1921,8 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
                      upper(model_name(x->plane)) +
                      (ladder ? " STEP " + std::to_string(x->step) : ""),
                  ui::kTitle);
-            // What it plays (#419): its family's engine model, else its recipe and why.
+            // Its family's custom engine spec (#419), or its mistakes: every engine plays its
+            // recipe otherwise, so that's not said.
             const auto f = static_cast<std::size_t>(engine.family);
             const EngineSpecEntry* entry =
                 f < library.engine_specs().size() ? &library.engine_specs()[f] : nullptr;
@@ -1931,8 +1932,6 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
                      ui::kGood);
             } else if (entry != nullptr && entry->read) {
                 note("RECIPE: ITS SPEC HAS MISTAKES", ui::kWarn);
-            } else {
-                note("RECIPE: NO ENGINE SPEC", ui::kText);
             }
             const std::string twin = engine.engines > 1 ? ", TWIN" : "";
             if (engine.rpm > 0) {

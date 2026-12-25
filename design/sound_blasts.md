@@ -132,11 +132,10 @@ the loudest. If both planes fall, each then has its own crash.
 - **A twin's engines** each run rough by themselves, and one dead engine leaves only the live one
   (both play today).
 - **Every plane** does it, so you can hear a damaged enemy.
-- **Two kinds of engine sound:** 11 of the 24 engine families play on the engine model, which can
-  drop single firings. The other 13 (the Allisons, Kestrel, Sabre, Hercules, Wasps, Jumos and so on,
-  and the jet) still play from their recipes (#419). Those get a simpler version: short dropouts, a
-  wavering pitch and the same bangs, grinding and stop over them. The seven inline ones stay on
-  their recipes, which the owner prefers (#419, decided 57 in design/sound_engine_model.md).
+- **Every engine plays its recipe** (#419, decided 57 and 58 in design/sound_engine_model.md; when
+  this was decided 11 of the 24 families played on the engine model, which can drop single firings).
+  So every plane has the simpler version: short dropouts, a wavering pitch and the bangs, grinding
+  and stop over them. Only a `custom/` spec's engine misses firing by firing.
 
 ### Dying, by its cause (decided 2)
 
@@ -530,6 +529,11 @@ a **(start)** value for the owner's ear.
     cut to 16 bits. Turned down after that, by its voice's gain, the howl crackled (the owner, on
     the Bf 110's: "The twin ends up peaking and causing audio crackles"). No sample is cut now, on
     any plane or engine step (a unit test, and the sheet's guard).
+  - **On its recipe, as every engine is since #419's decided 58,** the howl is another shape. It
+    comes up at once as the fall begins, higher as it races, and then sinks by about 3 dB to the
+    ground, where the model's rose by 5 to 7. Another plane's, passing right by you, is 3.4 to 4.8
+    dB under your own engine; it was up to 3.1 over it. The levels above and the twins' and singles'
+    below are the model's.
   - **A twin's,** on the model and with the camera, is held further, with two of them right there,
     and for the rest of the fall if it loses one. So every twin's howl is under its own softest
     crash: by 1.4 dB at the closest (the Ki-45), and by 3.3 and 3.4 dB on the P-38F and the
@@ -551,8 +555,9 @@ a **(start)** value for the owner's ear.
   and it's heard on top until it has rung out (2.1 s shot out, 1.7 s burnt out, 3.9 s out of fuel).
   So two of them dying as you glide make 52, and the very most is 58, with all 16 planes heard
   (`design/sound_guns.md`, Voices in a 16-plane dogfight).
-- **Cost:** a whole engine costs what it did (nine on the model 2.9% of a core). In a hard fight,
-  two of nine nearly dead and two dying, 0.7% more; all nine nearly dead at once 1.7% more, their
+- **Cost:** a whole engine costs what it did (nine on the model 2.9% of a core then; on their
+  recipes, as all are now, 6.3%, and 0.6% more in a hard fight). In a hard fight, on the model, two
+  of nine nearly dead and two dying, 0.7% more; all nine nearly dead at once 1.7% more, their
   backfires with it. The glide's wind and propeller 0.9%, and another falling plane's wind 0.5%, in
   the place of an engine that costs 0.3 to 0.7%.
 - **No clicks, no ticks, no held note:** the hits' limits, held by a unit test for every death and

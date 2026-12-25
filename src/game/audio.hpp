@@ -58,8 +58,8 @@ struct SoundEntry {
 };
 
 // An engine family's spec as the game has it (#419, design/sound_engine_model.md, The spec
-// files): assets/sound/engines/<family>.txt (a custom/sound/engines/ file of the same name in its
-// place), read with the files it's `like`. A good one plays the family's planes on the engine
+// files): custom/sound/engines/<family>.txt, or assets/sound/engines/'s if it has one (none since
+// decided 58), read with the files it's `like`. A good one plays the family's planes on the engine
 // model; none, or one with mistakes (logged by line), leaves them on its recipe (decided 2).
 struct EngineSpecEntry {
     std::string path; // the file read; empty: the family has none
@@ -89,7 +89,7 @@ struct GunSpecEntry {
 [[nodiscard]] std::array<GunSpecEntry, kGunTypes> read_gun_specs(const std::string& base, bool log);
 
 // Every recipe in assets/sound/ beside the game (a file of the same name in custom/sound/ taking
-// its place), every engine family's spec in assets/sound/engines/ (#419), every gun type's in
+// its place), any engine family's spec in custom/sound/engines/ (#419), every gun type's in
 // assets/sound/guns/ (#408) with its shot tables, and the tunes in assets/music/ (wof-music's,
 // played from M1).
 class SoundLibrary {

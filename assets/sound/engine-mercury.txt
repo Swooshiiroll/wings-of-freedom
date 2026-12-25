@@ -11,6 +11,10 @@ kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)
 highcut 18000               # its scratchy top cut, 24 dB an octave (sound.engine_highcut moves it)
 rpm 2750
+# Its pops after a chop and in a dive (#419): over it, never in it. A start value, by the radials
+# measured before it (design/sound_engine_model.md, The families on recipes): 2.8 L a cylinder into a
+# collector ring, as the Kotobuki's nine.
+afterfire 0.45
 voice noise                 # the exhaust through the collector ring: a soft thump
   pitch 3500
   bark 206.25 width 0.55 depth 0.65 rise 0.15

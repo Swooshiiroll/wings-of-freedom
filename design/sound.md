@@ -56,10 +56,10 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   The families, which plane and step uses each, and the research behind them are in
   `design/sound_engines.md`.
   - **Being redone** (owner, 2026-12-20): an engine model per engine family,
-    `design/sound_engine_model.md`. A family with a good engine spec plays the model in flight and
-    on the board (#419, build plan C: six, and Japan's five, `assets/sound/engines/`); the others,
-    and the jet, play their recipes as below. The seven inline ones among them pop after a throttle
-    chop and in a dive with it back, as the Merlin does (decided 57 there, The families on recipes).
+    `design/sound_engine_model.md`. The owner heard it beside the recipes and chose the recipes
+    (decided 57 and 58 there), so every family plays its recipe as below. What came of it: every
+    piston engine pops after a throttle chop and in a dive with it back (The families on recipes
+    there). A `custom/sound/engines/` spec still plays its family's planes on the model.
   - **Finding an engine's recipe** (`core/engine_sound.hpp`): a plane and its engine step (its
     `Outfit`'s ENGINE level) give an `EngineSound`: the step's real engine, its family, its rated
     rpm, its prop's blades and reduction, and how many engines the plane has. A step the table
@@ -91,9 +91,9 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   - **The prop:** a recipe's prop voice (`prop`) plays the plane's own blade-pass (blades x
     reduction x rated rpm / 60), so a prop-only fit is heard (owner).
   - **Twins** (every plane with 2 engines: the Heyford, Blenheim, Bf 110, Beaufighter, P-38,
-    Mosquito, B-10, B-6, He 111, Do 23 and F-22) play two engines, the second
-    `sound.twin_detune` faster (0.4%), so the two beat as real twins do (owner). On a recipe the
-    recipe plays twice, mixed at 0.707 each so the pair is as loud as one; on the engine model each
+    Mosquito, B-10, B-6, He 111, Do 23 and F-22) play two engines, the second `sound.twin_detune`
+    faster (0.4%), so the two beat as real twins do (owner). On a recipe the recipe plays twice,
+    mixed at 0.707 each so the pair is as loud as one; on the engine model (a `custom/` spec's) each
     engine is its own model and the two add as in air, with no twin gain
     (`design/sound_engine_model.md`, Headroom: your own twin under full scale up to a gain of about
     1.5, so not at the own-engine keys' most).
@@ -406,8 +406,8 @@ fits, and never changes them.
 - **A plane whose engine or recipe changes** (another plane in its body, a recipe read again)
   starts again on it. A family with no recipe plays `engine-default`, logged once.
 - **Stopping:** an engine that stops in the air dies by its cause first (#410, Hurt engines and
-  gliding). One still running as its plane lands or crashes spins down on the model, and on a recipe
-  is let go over its releases; so is a plane that's gone.
+  gliding). One still running as its plane lands or crashes is let go over its recipe's releases (on
+  the model it spins down); so is a plane that's gone.
 - **Pausing** (`Audio::hold_effects`): the effects pause while a menu holds the battle (the pause
   menu, Options, Training Options) and while a singleplayer world waits (the base panel, the death
   and end screens), and resume as it flies on. A network game never pauses: its engines play on
@@ -645,19 +645,21 @@ and rules are in `core/balance.*` (pure and unit-tested); the planners put them 
     fire. By their average the Ju 87D's two BK 37s are the quietest guns there are, 9 dB under the
     eight Brownings, though each shot is as loud: it's mostly the silence between them. Levelled by
     that, every shot would jump 8 dB.
-- **Your own engine** (one family's number, and its propeller's by the model's own formula):
-  - **Every plane and engine step is as loud as the Merlin** at full throttle and top speed, within
-    0.5 dB, a twin's pair as one.
-  - **The 13 recipes fall with the throttle** as the model does: 7 dB at half throttle, 26 at idle
+- **Your own engine** (each family's recipe has its own row of numbers; one on the engine model has
+  one, and its propeller's by the model's own formula):
+  - **Every plane and engine step is as loud** at full throttle and top speed as the engine model's
+    Merlin was, within 0.5 dB, a twin's pair as one. A recipe is 3.0 to 3.7 dB over it as made.
+  - **The recipes fall with the throttle** as the model does: 7 dB at half throttle, 26 at idle
     (`EngineTune::level`). It's the engine's own sound alone, so a knock or a backfire over it is as
     loud as ever.
   - **In a dive** the propeller takes over from the engine as its tips near the speed of sound, and
     every family's is about as loud there. So the balance is let go from Mach 1.05 to 1.2 at the
     tips: near its dive limit your engine is as loud as it was.
-- **The dive crackle** (#454): 16 of the 149 engine steps were cut flat inside the model near their
-  dive limit (the P-47D, the P-51s and the F4U-1D the worst), and crackled. Now the model has up to
-  3.6 dB more room as the tips pass Mach 1.10 (`EngineInputs::level`), which its voice gives back
-  after. No level flight reaches that: the fastest tips there are the P-47D's at Mach 1.03.
+- **The dive crackle** (#454), on the engine model only, so now for a `custom/` spec's: 16 of the
+  149 engine steps were cut flat inside the model near their dive limit (the P-47D, the P-51s and
+  the F4U-1D the worst), and crackled. Now the model has up to 3.6 dB more room as the tips pass
+  Mach 1.10 (`EngineInputs::level`), which its voice gives back after. No level flight reaches that:
+  the fastest tips there are the P-47D's at Mach 1.03.
 - **Other planes' engines:**
   - **One right beside you is as loud as your own** at full throttle in ARCADE
     (`sound.other_engines`), and quieter by the same distance rule as ever. In SIMULATION it's at
@@ -699,10 +701,10 @@ and rules are in `core/balance.*` (pure and unit-tested); the planners put them 
     (`sound.own_engine`, `sim_own_engine`), so going from your cockpit to a teammate, to another and
     back doesn't jump. It was 8 dB louder in ARCADE. Its wind as it glides goes with it.
   - **Shot down as you watch,** it rises to full loudness, as your own fall is heard, but keeps its
-    own balance: a Merlin's as loud as yours, one on a recipe 2.6 to 3.6 dB under what yours would
-    be.
+    own balance, its recipe's row: 3.0 to 3.7 dB under what yours would be.
   - **Your own fall** (howl, crash, wind) is as the owner approved it, in both. Landed in co-op, or
-    gone from the battle area, your engine spins down at the level it had in your cockpit.
+    gone from the battle area, your engine is let go over its recipe's releases (one on the model
+    spins down at the level it had in your cockpit).
   - **As the view cuts** every engine and gun goes to its level at once: one held down far off may
     be the nearest now.
   - **The other planes'** are at ARCADE's level in both Sound Modes (`outside_engine_gain`), as
@@ -716,23 +718,24 @@ and rules are in `core/balance.*` (pure and unit-tested); the planners put them 
   sheet prints them as it measures them), and a new engine family its loudness. A test fails
   without.
 
-Measured in LUFS, before the balance and now (the sheet prints them again as it runs):
+Measured in LUFS, before the balance (most engines on the model then) and now, every one on its
+recipe (the sheet prints them again as it runs; its `-before` files are now the recipes unbalanced):
 
 | | Before | Now |
 |---|---|---|
-| Your own engine at full throttle, ARCADE | -31.9 to -24.9 | -29.1 to -28.4 |
-| The same in SIMULATION | -23.9 to -17.2 | -21.3 to -20.4 |
+| Your own engine at full throttle, ARCADE | -31.9 to -24.9 | -29.2 to -28.5 |
+| The same in SIMULATION | -23.9 to -17.2 | -21.2 to -20.5 |
 | A recipe at half throttle, against full | 0 to -2 dB | -6 to -7 dB |
 | A recipe at idle, against full | -2 to -6 dB | -25 to -27 dB |
-| Others right beside you, ARCADE: one | -21.6 | -28.8 |
+| Others right beside you, ARCADE: one | -21.6 | -28.6 |
 | ... four | -13.7 | -26.2 |
-| ... eight | -10.1 | -26.1 |
-| Others 150 u off, ARCADE: one | -24.3 | -31.6 |
-| ... eight | -12.9 | -26.4 |
+| ... eight | -10.1 | -25.9 |
+| Others 150 u off, ARCADE: one | -24.3 | -31.3 |
+| ... eight | -12.9 | -26.1 |
 | Others right beside you, SIMULATION: one | -27.9 | -35.2 (-27.2 until #463) |
-| ... eight | -16.5 | -32.5 (-24.6 until #463) |
-| Another at its dive limit beside you, over your own engine, ARCADE | up to +16.8 dB | up to +0.6 dB |
-| Another howling down beside you, over your own engine, ARCADE | up to +17.2 dB | up to +3.1 dB |
+| ... eight | -16.5 | -32.6 (-24.6 until #463) |
+| Another at its dive limit beside you, over your own engine, ARCADE | up to +16.8 dB | up to +0.4 dB |
+| Another howling down beside you, over your own engine, ARCADE | up to +17.2 dB | -4.8 to -3.4 dB (up to +3.1 on the model, until #419's decided 58) |
 | Every fit of guns against the eight Brownings, yours in ARCADE | -5.0 to +1.5 dB | -1.2 to +1.8 dB |
 
 ### Engine high-cut (owner, 2026-12-19)
@@ -762,14 +765,11 @@ clean ones barely touched.
   once (`worth_sending`) and its synth glides the cutoff there over 10 ms (480 samples), with no
   restart. The board sets what it plays again when the tuning reloads. Each engine's own cutoff
   lives in its recipe, live-reloaded and overridable from `custom/sound/`.
-- **On the engine model** (#419, decided 50): the same key, by the same rule. A family's engine
-  spec plays through its own `highcut` line (not its recipe's) times `sound.engine_highcut`, held
-  to 10 Hz-20,000 Hz, two low-passes in a row, gliding over 480 samples when the key moves (each
-  engine's `EngineInputs::highcut`, sent once when it changes); a spec with no `highcut` line cuts
-  nothing whatever the key, as a recipe with none. Each of the six shipped specs has
-  `highcut 20000` of its own (decided 52; a test checks, as for the recipes), so the key scales
-  every family on the model too, and at its default of 1 their loudness and brightness are as
-  before (design/sound_engine_model.md, Decided 47-50, as built).
+- **On the engine model** (#419, decided 50; a `custom/` spec's): the same key, by the same rule. It
+  plays through its own `highcut` line (not its recipe's) times `sound.engine_highcut`, held to 10
+  Hz-20,000 Hz, two low-passes in a row, gliding over 480 samples when the key moves (each engine's
+  `EngineInputs::highcut`, sent once when it changes); a spec with no `highcut` line cuts nothing
+  whatever the key, as a recipe with none (design/sound_engine_model.md, Decided 47-50, as built).
 - **Under the muffles:** the canopy's and the open cockpit's (the outside's, and your engine's own
   in SIMULATION), and the board's M are the mixer's, after the synth: they stack
   on the high-cut as they are, in both Sound Modes. Only the mixer's muffles stack with each other
@@ -938,26 +938,26 @@ every build has it.
     1750 RPM`), the jet's its spool (`SPOOL 80%`). A loop playing restarts as the new plane, and so
     does a fly-by (it flies past again from the start: the plane may change between the model and
     the recipe). Picking another sound goes back to as written.
-  - **On the engine model** (#419, build plan C): as a plane whose family has a good engine spec,
-    Enter and F play the model on that plane's row instead of the recipe, and the line under the
-    plane says so: `ENGINE MODEL: MERLIN-2STAGE` (`(CUSTOM)` for a `custom/sound/engines/` spec,
-    `, SHROUDS` for the Mosquito's); else `RECIPE: ITS SPEC HAS MISTAKES` or `RECIPE: NO ENGINE
-    SPEC YET`, and the recipe plays. On the model the engine line has no factor (`MERLIN 66: 3000
-    RPM`: the model plays the rpm itself) and it plays as heard in flight (decided 49): its rpm from
-    its spec's idle to rated with the throttle, following it over about a second as the game's revs
-    do (`revs.*`), at the speed that plane and step fly level at that throttle (the game's flight
-    model, `level_speed_u_s`: no dive, so no dive's afterfire). The throttle line reads where the
-    revs head and that speed (`THROTTLE 100%: 3000 RPM AT 407 MPH`, a Spitfire IX at step 1).
-    The waveform is still the recipe's preview.
+  - **On the engine model** (#419, build plan C): as a plane whose family has a good
+    `custom/sound/engines/` spec, Enter and F play the model on that plane's row instead of the
+    recipe, and the line under the plane says so: `ENGINE MODEL: MERLIN-2STAGE (CUSTOM)` (`,
+    SHROUDS` for the Mosquito's). A spec with mistakes says `RECIPE: ITS SPEC HAS MISTAKES`, and the
+    recipe plays. With no spec, as shipped, there's no such line. On the model the engine line has
+    no factor (`MERLIN 66: 3000 RPM`: the model plays the rpm itself) and it plays as heard in
+    flight (decided 49): its rpm from its spec's idle to rated with the throttle, following it over
+    about a second as the game's revs do (`revs.*`), at the speed that plane and step fly level at
+    that throttle (the game's flight model, `level_speed_u_s`: no dive, so no dive's afterfire). The
+    throttle line reads where the revs head and that speed (`THROTTLE 100%: 3000 RPM AT 407 MPH`, a
+    Spitfire IX at step 1). The waveform is still the recipe's preview.
   - **Sound Mode as a plane** (#407, Sound Mode): C (the pad's RT) switches the preview between
     ARCADE and SIMULATION. It starts in ARCADE, always, never in the game's Sound Mode (owner,
     2026-12-19; `--board-mode` below opens it in SIMULATION for a shot), and keeps its mode as the
     sound or plane changes, heard only as a plane. The panel shows it with that plane's cockpit
     (`ARCADE, OPEN COCKPIT`, `SIMULATION, CLOSED CANOPY`), and under it Enter's level and the
-    outside: `YOU -8.0 DB, OUTSIDE OPEN AIR` in ARCADE; in SIMULATION your engine's level and its
-    cockpit's cutoff, then the outside's, on two lines (one would pass the panel's 37 characters):
-    `YOU 0.0 DB 2000 HZ` and `OUTSIDE 1200 HZ -6.0 DB`. As the waveform's lines grow, the waveform
-    gives them room.
+    outside: `YOU -11.3 DB, OUTSIDE OPEN AIR` in ARCADE (a Spitfire I's: -8.0, less what its recipe
+    is turned down by, Balance); in SIMULATION your engine's level and its cockpit's cutoff, then
+    the outside's, on two lines (one would pass the panel's 37 characters): `YOU -3.3 DB 2000 HZ`
+    and `OUTSIDE 1200 HZ -6.0 DB`. As the waveform's lines grow, the waveform gives them room.
     - **Enter plays it as your engine at that mode's in-flight level** (owner, 2026-12-19), so C
       compares the two modes: centred, at `own_engine_gain`; open air in ARCADE, through that
       plane's cockpit in SIMULATION (`own_engine_muffle`).
@@ -1047,20 +1047,21 @@ every build has it.
     interval spread, spectrum shares, slope, flatness, crest, kurtosis, roughness and third
     octaves, looked for near its pulse. A recipe has no cylinders, so a recipe loop's r(half)
     and r(cycle) always read "-" (and it has no comb); the engine model's renders have both.
-  - **The engine model's renders** (#419, build plan B): each engine family on the model (its
-    `assets/sound/engines/FAMILY.txt`, `custom/sound/engines/` first) as a representative plane:
-    the Merlin as the Spitfire I, the Merlin two-stage as the Spitfire IX, the DB 60X as the
-    Bf 109G-6, the BMW 801 as the Fw 190A-8, the Double Wasp as the F6F-3, the Double Wasp turbo as
-    the P-47D, the Kotobuki as the Ki-27b, the Sakae as the A6M2, the Sakae with stacks as the
-    A6M5, the Ha-109 as the Ki-44 and the Homare as the Ki-84. Each is rendered at idle, half throttle, full and a throttle chop, as
-    `model-FAMILY-CONDITION.wav` and `.png`, with their numbers, measures and render cost
+  - **The engine model's renders** (#419, build plan B): each engine family with a
+    `custom/sound/engines/FAMILY.txt` (none is shipped) as a representative plane: the Merlin as the
+    Spitfire I, the Merlin two-stage as the Spitfire IX, the DB 60X as the Bf 109G-6, the BMW 801 as
+    the Fw 190A-8, the Double Wasp as the F6F-3, the Double Wasp turbo as the P-47D, the Kotobuki as
+    the Ki-27b, the Sakae as the A6M2, the Sakae with stacks as the A6M5, the Ha-109 as the Ki-44
+    and the Homare as the Ki-84. Each is rendered at idle, half throttle, full and a throttle chop,
+    as `model-FAMILY-CONDITION.wav` and `.png`, with their numbers, measures and render cost
     (`design/sound_engine_model.md`, The sheet's renders). A spec with mistakes is listed by line
-    and left out (exit code 1).
-  - **The pops of the engines on recipes** (#419, `game/pops_sheet`), yours in ARCADE: for each
-    family whose recipe has an `afterfire` line `pops-FAMILY` (idling, opened to full, chopped, then
-    at half), `-before`, the same without them, and `-dive`, dived with the throttle shut; and
-    `pops-merlin` and `-dive` to hear them against. Then how many and how loud against the
-    Merlin's, their cost and the limits.
+    and left out (exit code 1). Then `recipe-busy-single` and `recipe-busy-twins` in `numbers.txt`,
+    with no WAV: what the engines of a busy fight cost, yours and eight others' (`model-busy-*` with
+    a `custom/` spec).
+  - **The pops of the engines** (#419, `game/pops_sheet`), yours in ARCADE: for each of the 23
+    piston families `pops-FAMILY` (idling, opened to full, chopped, then at half), `-before`, the
+    same without them, and `-dive`, dived with the throttle shut. Then how many and how loud against
+    the Merlin's, their cost and the limits.
   - **The bombs' renders** (#409, `game/blast_sheet`): `blast-WEIGHT-near` and `-far` for eight
     weights, 1,000 and 5,000 ft below you, four variants in turn; `rush-WEIGHT`, one falling past;
     `bombs-stick-1000ft` and `-5000ft`, `bomb-near-you`, and `bombs-guns`, your guns over a stick
@@ -1078,11 +1079,11 @@ every build has it.
     `-sim`; and `flak-busy`, bombs, guns, a crash and flak at once. Then their measures, their
     loudness against your guns, their cost, and the spec's guards.
   - **The hurt engines' renders** (#410, `game/fault_sheet`), for a V12 (`merlin`), a radial
-    (`bmw801`), an engine on its recipe (`allison`) and a twin with only its right engine hurt
-    (`twin`), each in ARCADE and, `-sim`, in SIMULATION: `hurt-rough-ID`, `hurt-shot-out-ID`,
-    `hurt-burnt-out-ID`, `hurt-out-of-fuel-ID` and `hurt-tank-ID`, with the glide after; then
-    `hurt-howl-past-ID` and `hurt-howl-yours-ID`, `hurt-fall-dead`, `hurt-dying-beside`,
-    `hurt-glide-open-sim`, `hurt-jet` and `hurt-busy`. Then what they cost and the guards.
+    (`bmw801`), another V12 (`allison`) and a twin with only its right engine hurt (`twin`), each in
+    ARCADE and, `-sim`, in SIMULATION: `hurt-rough-ID`, `hurt-shot-out-ID`, `hurt-burnt-out-ID`,
+    `hurt-out-of-fuel-ID` and `hurt-tank-ID`, with the glide after; then `hurt-howl-past-ID` and
+    `hurt-howl-yours-ID`, `hurt-fall-dead`, `hurt-dying-beside`, `hurt-glide-open-sim`, `hurt-jet`
+    and `hurt-busy`. Then what they cost and the guards.
   - **The balance's renders** (#455, `game/balance_sheet`), each as it is and, `-before`, as it was:
     `balance-engines` and `balance-engines-half`, every engine family in turn; `balance-throttle`;
     `balance-passes` and `balance-arriving`, one plane to eight; `balance-guns` and

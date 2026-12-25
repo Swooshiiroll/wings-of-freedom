@@ -862,8 +862,12 @@ std::int32_t EngineModel::sample() noexcept {
 
 void EngineModel::rest_after(std::int32_t x) noexcept {
     // (a filter at rest may hold its last bit or two)
-    const bool still = x >= -2 && x <= 2 && active_ == 0 && pop_count_ == 0;
-    quiet_ = still ? quiet_ + 1 : 0;
+    const bool over = active_ == 0 && pop_count_ == 0;
+    quiet_ = over && x >= -2 && x <= 2 ? quiet_ + 1 : 0;
+    gone_ = over ? gone_ + 1 : 0;
+    if (gone_ >= kPopsGone && x >= -kPopsHeld && x <= kPopsHeld) {
+        quiet_ = kPopsRest;
+    }
     if (quiet_ < kPopsRest) {
         return;
     }

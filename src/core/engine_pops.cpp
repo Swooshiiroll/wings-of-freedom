@@ -11,7 +11,7 @@ EngineBuild pops_build(const Recipe& recipe, int rated_rpm) noexcept {
     b.idle_rpm = recipe.idle > 0
                      ? static_cast<std::int32_t>((std::int64_t{b.rated_rpm} * recipe.idle) >> 16)
                      : b.rated_rpm / 6;
-    // The Merlin's pulse and exhausts (assets/sound/engines/merlin.txt), its two banks'.
+    // The Merlin's pulse and exhausts (tests/engines/merlin.txt), its two banks'.
     b.rise_us = 400;
     b.decay_us = 900;
     b.dip = kUnity * 6 / 10;

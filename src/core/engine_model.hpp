@@ -332,6 +332,12 @@ class EngineModel {
     int pop_count_ = 0;
     static constexpr int kPopsRest = 480; // samples next to nothing (10 ms) that end a pop
     int quiet_ = kPopsRest;
+    // ... or half a second after the last of it, with only what the filters' rounding holds left (a
+    // few of 32,767: three filters in a row may never come nearer 0). No pop's own tail is that
+    // long.
+    static constexpr int kPopsGone = 24'000;
+    static constexpr std::int32_t kPopsHeld = 8;
+    int gone_ = 0;
     // The turbo's muffle, and the shrouds'.
     Svf muffle_;
     Svf shroud_;

@@ -18,14 +18,16 @@
 #include "core/planes.hpp"
 #include "core/sound_sheet.hpp"
 #include "game/asset_path.hpp"
+#include "game/sheet_engines.hpp"
 #include "game/sheet_files.hpp"
 
 namespace wof::game {
 namespace {
 
-// The engine families on the model (design/sound_engine_model.md, Generic engines: build plan B),
-// each as a plane and engine step of the game's table: its row (core/engine_sound.hpp, engine_row:
-// its rated rpm, blades, reduction and prop diameter, decided 9).
+// The engine families there have been specs of (design/sound_engine_model.md, Generic engines:
+// build plan B; none shipped since decided 58, so only a custom one is rendered), each as a plane
+// and engine step of the game's table: its row (core/engine_sound.hpp, engine_row: its rated rpm,
+// blades, reduction and prop diameter, decided 9).
 struct SheetEngine {
     const char* family;
     PlaneId plane;
@@ -84,10 +86,13 @@ int save_engine_models(const std::string& base, const std::string& folder, std::
         const std::string path = asset_file(base, "sound/engines", std::string(e.family) + ".txt");
         const std::optional<std::string> text = read_text(path);
         const EngineEntry* entry = engine_entry(e.plane, e.step);
-        if (!text || entry == nullptr) {
-            std::fprintf(stderr, "%s: can't read it\n", path.c_str());
+        if (!text) {
+            continue; // on its recipe, as every engine is but for a custom spec's (decided 58)
+        }
+        if (entry == nullptr) {
+            std::fprintf(stderr, "%s: no plane to play it as\n", path.c_str());
             numbers +=
-                std::string("model-") + e.family + "  NOT RENDERED: can't read " + path + "\n";
+                std::string("model-") + e.family + "  NOT RENDERED: no plane to play it as\n";
             result = 1;
             continue;
         }
@@ -160,17 +165,61 @@ int save_engine_models(const std::string& base, const std::string& folder, std::
         rows.push_back(row);
     }
     // The busy scene (#419, build plan C): your own engine and the engine_voices cap (8) of other
-    // planes heard, every one on the model, through the game's mixer, the others a little off
-    // pitch with Doppler; once with single engines, once with every plane a twin.
+    // planes heard, through the game's mixer, the others a little off pitch with Doppler; once with
+    // single engines, once with every plane a twin. On their recipes, as the game plays them; and
+    // on the model, if there are custom specs to.
+    Engines all;
+    load_engines(base, all);
+    const auto cost = [](Mixer& mixer) {
+        std::vector<std::int16_t> out(static_cast<std::size_t>(2 * kRate));
+        const std::uint64_t t0 = SDL_GetPerformanceCounter();
+        for (int s = 0; s < kSeconds; ++s) {
+            mixer.mix(out.data(), kRate);
+        }
+        return 100.0 * static_cast<double>(SDL_GetPerformanceCounter() - t0) /
+               static_cast<double>(SDL_GetPerformanceFrequency()) / kSeconds;
+    };
+    const auto place = [](int v) {
+        VoiceParams heard;
+        heard.gain = v == 0 ? 1.0f : 0.3f;
+        heard.pan = v == 0 ? 0.0f : static_cast<float>(v % 3 - 1) * 0.5f;
+        heard.pitch = v == 0 ? 1.0f : 0.92f + 0.02f * static_cast<float>(v);
+        return heard;
+    };
+    const auto say = [&](const char* on, int engines, double percent) {
+        const std::string line = std::string(on) + (engines == 1 ? "-busy-single" : "-busy-twins") +
+                                 "  your own and 8 heard, " + std::to_string(9 * engines) +
+                                 " engines on " +
+                                 (std::string_view(on) == "model" ? "the model" : "their recipes") +
+                                 ", mixed: " + fixed(percent, 2) + "% of a core\n";
+        numbers += line;
+        SDL_Log("%s", line.c_str());
+    };
+    for (const int engines : {1, 2}) {
+        Mixer mixer(32, 8);
+        for (int v = 0; v < 9; ++v) {
+            const SheetEngine& s = kSheetEngines[static_cast<std::size_t>(v)];
+            EngineSound e = engine_entry(s.plane, s.step)->sound;
+            e.engines = engines;
+            const Recipe* recipe = all.recipes.recipe[static_cast<std::size_t>(e.family)];
+            if (recipe == nullptr) {
+                continue;
+            }
+            VoiceParams heard = place(v);
+            heard.engine = engine_tune(e, *recipe, SoundParams{}.twin_detune);
+            heard.pops = {e.rpm * kUnity, kUnity, 0, engines == 1 ? 1u : 3u};
+            PlayOptions how;
+            how.seed = engine_seed("busy", 0, v);
+            (void)mixer.play_continuous(*recipe, heard, how);
+        }
+        say("recipe", engines, cost(mixer));
+    }
     if (!builds.empty()) {
         for (const int engines : {1, 2}) {
             Mixer mixer(32, 8);
             for (int v = 0; v < 9; ++v) {
                 const EngineBuild& b = builds[static_cast<std::size_t>(v) % builds.size()];
-                VoiceParams heard;
-                heard.gain = v == 0 ? 1.0f : 0.3f;
-                heard.pan = v == 0 ? 0.0f : static_cast<float>(v % 3 - 1) * 0.5f;
-                heard.pitch = v == 0 ? 1.0f : 0.92f + 0.02f * static_cast<float>(v);
+                VoiceParams heard = place(v);
                 for (EngineInputs& in : heard.model) {
                     in = {b.rated_rpm * kUnity, kUnity, 0, 150, true};
                 }
@@ -178,20 +227,7 @@ int save_engine_models(const std::string& base, const std::string& folder, std::
                 (void)mixer.play_engine(
                     b, row, engines, {engine_seed("busy", 0, v), engine_seed("busy", 1, v)}, heard);
             }
-            std::vector<std::int16_t> out(static_cast<std::size_t>(2 * kRate));
-            const std::uint64_t t0 = SDL_GetPerformanceCounter();
-            for (int s = 0; s < kSeconds; ++s) {
-                mixer.mix(out.data(), kRate);
-            }
-            const double took = static_cast<double>(SDL_GetPerformanceCounter() - t0) /
-                                static_cast<double>(SDL_GetPerformanceFrequency());
-            const std::string line =
-                std::string("model-busy-") + (engines == 1 ? "single" : "twins") +
-                "  your own and 8 heard, " + std::to_string(9 * engines) +
-                " engines on the model, mixed: " + fixed(100.0 * took / kSeconds, 2) +
-                "% of a core\n";
-            numbers += line;
-            SDL_Log("%s", line.c_str());
+            say("model", engines, cost(mixer));
         }
     }
     return result;

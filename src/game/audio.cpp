@@ -105,7 +105,8 @@ SDL_Time modified_at(const std::string& path) {
 } // namespace
 
 std::string SoundLibrary::engines_stamp() const {
-    // Each family's file and every spec in assets/sound/engines/ (one may be only another's like).
+    // Each family's file, and every spec in assets/sound/engines/ if there is any (one may be only
+    // another's like).
     std::vector<std::string> names = asset_names(base_, kEngineSpecs, ".txt");
     for (int f = 0; f < kEngineFamilies; ++f) {
         names.emplace_back(family_id(static_cast<EngineFamily>(f)));

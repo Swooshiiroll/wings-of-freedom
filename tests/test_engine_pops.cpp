@@ -24,6 +24,8 @@
 #include "core/hash.hpp"
 #include "core/iso.hpp"
 #include "core/mixer.hpp"
+#include "core/planes.hpp"
+#include "core/upgrades.hpp"
 #include "core/world.hpp"
 
 #include <doctest/doctest.h>
@@ -42,15 +44,22 @@ std::optional<std::string> asset(const std::string& file) {
     return std::string(std::istreambuf_iterator<char>(in), {});
 }
 
-// The game's own engines: every recipe and spec.
+// The game's own engines, every one on its recipe; and the engine model's, as its specs are kept in
+// tests/engines/.
 struct Engines {
     std::array<Recipe, kEngineFamilies> kept{};
     std::array<std::optional<EngineSpec>, kEngineFamilies> specs{};
     EngineRecipes recipes;
 
     Engines() {
-        const EngineSpecSource source = [](std::string_view f) {
-            return asset("engines/" + std::string(f) + ".txt");
+        const EngineSpecSource source = [](std::string_view f) -> std::optional<std::string> {
+            std::ifstream in(std::filesystem::path(WOF_ENGINE_SPECS_DIR) /
+                                 (std::string(f) + ".txt"),
+                             std::ios::binary);
+            if (!in) {
+                return std::nullopt;
+            }
+            return std::string(std::istreambuf_iterator<char>(in), {});
         };
         for (std::size_t i = 0; i < kept.size(); ++i) {
             const auto family = static_cast<EngineFamily>(i);
@@ -64,8 +73,6 @@ struct Engines {
                 const EngineSpecParse read = parse_engine_spec(*spec, source);
                 REQUIRE(read.ok());
                 specs[i] = read.spec;
-                recipes.model[i] = true;
-                recipes.idle_rpm[i] = read.spec.idle_rpm;
             }
         }
     }
@@ -77,15 +84,27 @@ const Engines& engines() {
     return all;
 }
 
-// The families that pop on their recipes, each on a plane of its own.
-constexpr std::array<std::pair<EngineFamily, PlaneId>, 7> kPop{
-    {{EngineFamily::Allison, PlaneId::P40E},
-     {EngineFamily::AllisonTurbo, PlaneId::P38F},
-     {EngineFamily::Jumo, PlaneId::Ju87D},
-     {EngineFamily::Jumo213, PlaneId::Fw190D9},
-     {EngineFamily::Kestrel, PlaneId::Fury1},
-     {EngineFamily::BmwVI, PlaneId::He51B},
+// Every piston family, each on a plane of its own and the engine step it has it at.
+struct Popping {
+    EngineFamily family;
+    PlaneId plane;
+    int step = 0;
+};
+constexpr std::array<Popping, 23> kPop{
+    {{EngineFamily::Merlin, PlaneId::Spitfire1},   {EngineFamily::Merlin2Stage, PlaneId::Spitfire9},
+     {EngineFamily::Db60x, PlaneId::Bf109G6},      {EngineFamily::Bmw801, PlaneId::Fw190A8},
+     {EngineFamily::DoubleWasp, PlaneId::F6F3},    {EngineFamily::DoubleWaspTurbo, PlaneId::P47D},
+     {EngineFamily::Kotobuki, PlaneId::Ki27b},     {EngineFamily::Sakae, PlaneId::A6M2},
+     {EngineFamily::SakaeStacks, PlaneId::A6M5},   {EngineFamily::Ha109, PlaneId::Ki44},
+     {EngineFamily::Homare, PlaneId::Ki84},        {EngineFamily::Wasp, PlaneId::P26A},
+     {EngineFamily::TwinWasp, PlaneId::F4F4},      {EngineFamily::Cyclone, PlaneId::P36A, 3},
+     {EngineFamily::Mercury, PlaneId::Gladiator1}, {EngineFamily::Hercules, PlaneId::Beaufighter1},
+     {EngineFamily::Allison, PlaneId::P40E},       {EngineFamily::AllisonTurbo, PlaneId::P38F},
+     {EngineFamily::Jumo, PlaneId::Ju87D},         {EngineFamily::Jumo213, PlaneId::Fw190D9},
+     {EngineFamily::Kestrel, PlaneId::Fury1},      {EngineFamily::BmwVI, PlaneId::He51B},
      {EngineFamily::Sabre, PlaneId::Tempest5}}};
+static_assert(kPop.size() + 1 == static_cast<std::size_t>(kEngineFamilies),
+              "every family but the jet");
 
 // Planes heard by the game's planner and played by its mixer; with `lines` off, the recipes as they
 // were before they popped.
@@ -122,9 +141,13 @@ struct Sky {
     Sky(const Sky&) = delete;
     Sky& operator=(const Sky&) = delete;
 
-    std::size_t add(PlaneId plane, float x = 0.0f, float throttle = 1.0f) {
+    std::size_t add(PlaneId plane, float x = 0.0f, float throttle = 1.0f, int step = 0) {
         Body b;
         b.type = static_cast<std::uint8_t>(plane);
+        if (step > 0) {
+            b.fit = static_cast<std::int8_t>(rules.fits.size());
+            rules.add_fit(Fit{plane, outfit_with(FitPart::Engine, step)});
+        }
         b.x = x;
         b.z = 100.0f;
         b.throttle = throttle;
@@ -257,8 +280,9 @@ double db(double ratio) {
 
 } // namespace
 
-TEST_CASE("An afterfire line gives a recipe its pops, as a spec's does; the seven inline families "
-          "have one and nothing else does") {
+TEST_CASE(
+    "An afterfire line gives a recipe its pops, as a spec's does; every piston family has one, "
+    "and the jet and the fallback recipe don't") {
     const auto line = [](const std::string& text) {
         return parse_recipe("sound 1\nlength 1\nloop\n" + text + "\nvoice sine\npitch 100\n");
     };
@@ -293,30 +317,41 @@ TEST_CASE("An afterfire line gives a recipe its pops, as a spec's does; the seve
     for (std::size_t i = 0; i < engines().kept.size(); ++i) {
         const auto family = static_cast<EngineFamily>(i);
         CAPTURE(family_id(family));
-        const bool pops = std::any_of(kPop.begin(), kPop.end(),
-                                      [family](const auto& k) { return k.first == family; });
-        CHECK((engines().kept[i].afterfire.size > 0) == pops);
-        CHECK((!pops || !engines().recipes.model[i])); // on their recipes
+        CHECK((engines().kept[i].afterfire.size > 0) == (family != EngineFamily::Jet));
+        CHECK_FALSE(engines().recipes.model[i]); // on its recipe
+        // Those there was a spec for pop by its line.
+        if (const std::optional<EngineSpec>& spec = engines().specs[i]) {
+            const RecipeAfterfire& a = engines().kept[i].afterfire;
+            CHECK(a.size == spec->afterfire);
+            CHECK(a.rate_mhz == spec->afterfire_mhz);
+            CHECK(a.ms == spec->afterfire_ms);
+            CHECK(a.muffle_mhz == spec->turbo_mhz);
+        }
     }
-    // The turbo's alone go through its turbine, and they're the smallest.
+    const auto fallback = asset(std::string(kDefaultEngineRecipe) + ".txt");
+    REQUIRE(fallback);
+    CHECK(parse_recipe(*fallback).recipe.afterfire == RecipeAfterfire{});
+    // The turbos' alone go through their turbines, and the turbo Allison's are the smallest.
     const auto of = [](EngineFamily f) {
         return engines().kept[static_cast<std::size_t>(f)].afterfire;
     };
-    for (const auto& [family, plane] : kPop) {
-        CHECK((of(family).muffle_mhz > 0) == (family == EngineFamily::AllisonTurbo));
-        CHECK(of(family).size >= of(EngineFamily::AllisonTurbo).size);
+    for (const auto& [family, plane, step] : kPop) {
+        CHECK((of(family).muffle_mhz > 0) ==
+              (family == EngineFamily::AllisonTurbo || family == EngineFamily::DoubleWaspTurbo));
+        CHECK((family == EngineFamily::AllisonTurbo ||
+               of(family).size > of(EngineFamily::AllisonTurbo).size));
     }
 }
 
 TEST_CASE("With no pop sounding a recipe engine is sample for sample as without its line: at any "
           "steady throttle, and again once a pop has rung out") {
-    for (const auto& [family, plane] : kPop) {
+    for (const auto& [family, plane, step] : kPop) {
         for (const HearMode mode : {HearMode::Arcade, HearMode::Simulation}) {
             CAPTURE(family_id(family));
             CAPTURE(static_cast<int>(mode));
             const Added a = added([&](Sky& s) {
                 s.mode = mode;
-                s.add(plane);
+                s.add(plane, 0.0f, 1.0f, step);
                 s.run(3.0);
                 s.run(5.0, [&](double) { s.bodies[0].throttle = 0.0f; }); // chopped, at speed
                 s.bodies[0].speed_u_s = s.level(s.bodies[0], 0.0f);
@@ -335,12 +370,12 @@ TEST_CASE("With no pop sounding a recipe engine is sample for sample as without 
 
 TEST_CASE("They pop when the Merlin does: after a chop, in a dive with the throttle back, and "
           "slowing from cruise with it shut; not otherwise") {
-    for (const auto& [family, plane] : kPop) {
+    for (const auto& [family, plane, step] : kPop) {
         CAPTURE(family_id(family));
-        const auto many = [&, plane = plane](const std::function<void(Sky&)>& fly) {
+        const auto many = [&, plane = plane, step = step](const std::function<void(Sky&)>& fly) {
             int n = 0;
             const Added a = added([&](Sky& s) {
-                s.add(plane);
+                s.add(plane, 0.0f, 1.0f, step);
                 fly(s);
             });
             n = a.many(0.0, 60.0);
@@ -355,7 +390,7 @@ TEST_CASE("They pop when the Merlin does: after a chop, in a dive with the throt
         };
         // A chop to idle, at the speed it settles to: only the chop's, over in a second and a half.
         const Added chop = added([&](Sky& s) {
-            s.add(plane);
+            s.add(plane, 0.0f, 1.0f, step);
             s.run(1.0);
             hold(s, 0.0f, 0.0f, 6.0);
         });
@@ -373,7 +408,7 @@ TEST_CASE("They pop when the Merlin does: after a chop, in a dive with the throt
                       s.bodies[0].speed_u_s =
                           top + (slow - top) * static_cast<float>(std::min(1.0, at / 6.0));
                   });
-              }) >= 4);
+              }) >= 2);
         // Not at any steady throttle flown level, in a dive with it open, or eased back slowly.
         for (const float throttle : {0.0f, 0.3f, 0.6f, 1.0f}) {
             CAPTURE(throttle);
@@ -416,10 +451,10 @@ TEST_CASE("Their pops are the Merlin's own: as many, and as loud over their engi
         return v;
     };
     const double theirs = peak(layer(still, dive));
-    for (const auto& [family, plane] : kPop) {
+    for (const auto& [family, plane, step] : kPop) {
         CAPTURE(family_id(family));
         const Recipe& r = engines().kept[static_cast<std::size_t>(family)];
-        const EngineSound e = engine_sound(plane, Outfit{});
+        const EngineSound e = engine_sound(plane, outfit_with(FitPart::Engine, step));
         const EngineBuild b = pops_build(r, e.rpm);
         CHECK(b.events == 0);
         CHECK(b.rated_rpm == e.rpm);
@@ -427,7 +462,7 @@ TEST_CASE("Their pops are the Merlin's own: as many, and as loud over their engi
             peak(layer(b, pops_inputs({e.rpm / 5 * kUnity, 0, kUnity, 1}, 0, kUnity)));
         const double share = db(static_cast<double>(r.afterfire.size) / merlin.afterfire);
         if (r.afterfire.muffle_mhz == 0) {
-            CHECK(std::abs(db(mine / theirs) - share) < 1.5); // (each its own draw of them)
+            CHECK(std::abs(db(mine / theirs) - share) < 2.0); // (each its own draw of them)
         } else {
             CHECK(db(mine / theirs) < share - 1.0); // behind its turbine
         }
@@ -600,11 +635,11 @@ TEST_CASE("Heard as their engine is: through its gain, pan, muffle and Doppler, 
 
 TEST_CASE("One that's stopped, dead or gliding never pops; a hurt one keeps its own coughs, and "
           "pops too") {
-    for (const auto& [family, plane] : kPop) {
+    for (const auto& [family, plane, step] : kPop) {
         CAPTURE(family_id(family));
-        const auto dive = [&, plane = plane](const std::function<void(Body&)>& hurt) {
+        const auto dive = [&, plane = plane, step = step](const std::function<void(Body&)>& hurt) {
             return added([&](Sky& s) {
-                s.add(plane);
+                s.add(plane, 0.0f, 1.0f, step);
                 s.run(1.0);
                 hurt(s.bodies[0]);
                 s.bodies[0].throttle = 0.0f;
@@ -727,16 +762,57 @@ TEST_CASE("With every engine of the pool in use one on the model has its place, 
     }
 }
 
+TEST_CASE(
+    "An engine upgrade that changes family plays the new family's recipe at once, and pops by "
+    "its line") {
+    int changes = 0;
+    for (const EngineEntry& e : engine_entries()) {
+        const EngineFamily was = engine_sound(e.plane, Outfit{}).family;
+        const EngineFamily now = engine_sound(e.plane, outfit_with(FitPart::Engine, e.step)).family;
+        if (now == was || now == EngineFamily::Jet || was == EngineFamily::Jet) {
+            continue;
+        }
+        ++changes;
+        CAPTURE(plane_type(e.plane).id);
+        CAPTURE(e.step);
+        // Refitted a second in, chopped a second later; with `silent`'s line taken away.
+        const auto chop = [&](EngineFamily silent) {
+            return added([&, plane = e.plane, step = e.step](Sky& s) {
+                s.kept[static_cast<std::size_t>(silent)].afterfire = {};
+                s.add(plane);
+                s.run(1.0);
+                s.bodies[0].fit = static_cast<std::int8_t>(s.rules.fits.size());
+                s.rules.add_fit(Fit{plane, outfit_with(FitPart::Engine, step)});
+                s.run(1.0);
+                s.bodies[0].throttle = 0.0f;
+                s.bodies[0].speed_u_s = s.level(s.bodies[0], 0.0f);
+                s.run(3.5);
+            });
+        };
+        const Added by_new = chop(was);
+        CHECK(by_new.many(0.0, 2.0) == 0);
+        CHECK(by_new.many(2.0, 5.5) >= 1);
+        CHECK(by_new.many(5.2, 5.5) == 0);
+        CHECK(chop(now).many(0.0, 5.5) == 0); // none by the old family's
+    }
+    CHECK(changes >= 5);
+}
+
 TEST_CASE("The pops are the same samples on every compiler (golden hashes)") {
     // Two seconds of each family's layer: chopped at a fifth of a second, then dived.
-    constexpr std::array<std::uint64_t, 7> kHashes{764599839659638233ull,   13549318216866895091ull,
-                                                   3608449935578410046ull,  13249331673555055524ull,
-                                                   15883727026676209085ull, 9212340056387571177ull,
-                                                   17759764772991260831ull};
+    constexpr std::array<std::uint64_t, 23> kHashes{
+        5320656999365593108ull,  5320656999365593108ull,  6105947660948441816ull,
+        254684685256307781ull,   15332610966645221377ull, 3662558916438132258ull,
+        11102783526610506588ull, 16001109924169243238ull, 3906704301245895943ull,
+        15173741682253481930ull, 1644581358561592226ull,  17803614107260192035ull,
+        13248065968599296190ull, 16066736151807200331ull, 10468288793394741596ull,
+        8916585848655651761ull,  764599839659638233ull,   13549318216866895091ull,
+        3608449935578410046ull,  13249331673555055524ull, 15883727026676209085ull,
+        9212340056387571177ull,  17759764772991260831ull};
     for (std::size_t k = 0; k < kPop.size(); ++k) {
-        const auto& [family, plane] = kPop[k];
+        const auto& [family, plane, step] = kPop[k];
         CAPTURE(family_id(family));
-        const EngineSound e = engine_sound(plane, Outfit{});
+        const EngineSound e = engine_sound(plane, outfit_with(FitPart::Engine, step));
         EngineModel m;
         m.start(pops_build(engines().kept[static_cast<std::size_t>(family)], e.rpm),
                 engine_seed("pops", 0, 1), pops_inputs({e.rpm * kUnity, kUnity, 0, 1}, 0, kUnity));

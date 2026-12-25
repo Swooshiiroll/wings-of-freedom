@@ -1,5 +1,11 @@
 # Engine sounds: the engine model (redo of #407's engines)
 
+> **No engine plays the model now (decided 57 and 58, 2026-12-25).** The owner heard eighteen
+> families on it beside their old recipes and chose the recipes, with the model's pops: The families
+> on recipes. The model stays in the code. The pops are its own, a `custom/sound/engines/` spec
+> still plays through it, and the jet's may be built on it. Its eleven spec files are the tests'
+> now, in `tests/engines/`. What's below says how it was built, as of its dates.
+
 > **Generic engines now (the owner's third round, 2026-12-20, decided 31-46):** one generic sound
 > per engine family on the engine model, tuned by ear, not one per variant matched to recordings.
 > The next section is the plan; the rest of this document is the research and the model it builds
@@ -30,8 +36,9 @@ quality of the samples."**
   DB 60X, BMW 801, Double Wasp and Double Wasp Turbo** families onto the model; the other
   families keep today's recipes until the next build. The recipes stay the fallback for any
   family without a good spec (decided 2).
-  - **Japan's five** (asked for by the contributor, 2026-12-22; the owner's and the contributor's ears
-    pending) came straight onto the model: eleven families on it now, of 24 (Japan's families).
+  - **Japan's five** (asked for by the contributor, 2026-12-22; the owner's and the contributor's
+    ears pending) came straight onto the model, which made eleven families on it, of 24 (Japan's
+    families). All eleven are back on their recipes since decided 58.
 - **The jet keeps today's recipe** until its own model (decided 55, which replaces 36).
 - **Direction stays** (decided 37): the sound changes with where it's heard from (prop ahead,
   exhaust bark beside, roar behind, a fly-by sweeping through them, on every plane; your own
@@ -680,11 +687,12 @@ The F119 (two-spool afterburning turbofan, bypass 0.30, counter-rotating spools 
 
 ## The spec files
 
-- **Where:** `assets/sound/engines/<variant>.txt`, one per variant (34). A file of the same name in
-  `custom/sound/engines/` wins, as recipes do. Read by the front end, parsed in `src/core`
-  (`core/engine_spec.*`, pure). Mistakes are logged by line number and the file is left out: the
-  variant falls back to its family's recipe (decided 2). They aren't listed on the sound board
-  (decided 20). Live reload as recipes: the sound board picks up a changed file.
+- **Where:** `custom/sound/engines/<family>.txt`, one per family. None is shipped since decided 58
+  (one in `assets/sound/engines/` would still be read, after a `custom/` one of its name); the
+  eleven that were are in `tests/engines/`, for the model's tests. Read by the front end, parsed in
+  `src/core` (`core/engine_spec.*`, pure). Mistakes are logged by line number and the file is left
+  out: the variant falls back to its family's recipe (decided 2). They aren't listed on the sound
+  board (decided 20). Live reload as recipes: the sound board picks up a changed file.
 - **The game's table** (`core/engine_sound.cpp`) keeps every row (plane, step, engine name, rated
   rpm, blades, reduction) and gains the variant's id (beside the family, which names the fallback
   recipe) and the prop's diameter (sound only, decided 9). Whether a prop is fixed or
@@ -792,16 +800,16 @@ What the build of step 2 settled where the plan above left it open. The code: `c
     (`cockpit` build plan D). Step 2 refused `fan`, `turbo` and `pipe` too; build plan B built
     them.
 - **`like VARIANT`** must be the first setting, VARIANT lower-case letters, digits and `-` (its
-  file's name in `assets/sound/engines/`: nothing that reaches another folder, such as
-  `../../x`). The base's settings come first; each line after
-  replaces the base's whole line (a `supercharger` line its stages, gears and vanes together),
-  and the first `formant` replaces all the base's formants. A new `layout` needs its `order` given
-  again; a new `order` drops the base's trims unless `trim` follows. A base's mistakes, a missing
-  base and a chain over four deep (a loop) are each one mistake at the `like` line. Each key once a
-  file (formants up to four). A `layout` line with a mistake is that one mistake: the order, its
-  angles and trims aren't read against it; an order with no layout at all says "the order needs a
-  layout" once, not "an engine needs a layout" too (build plan A). `#` starts a comment. As
-  recipes, the files are plain UTF-8 with no byte-order mark.
+  file's name in `custom/sound/engines/`: nothing that reaches another folder, such as `../../x`;
+  with none shipped, a `custom/` spec's base must be a `custom/` file too). The base's settings come
+  first; each line after replaces the base's whole line (a `supercharger` line its stages, gears and
+  vanes together), and the first `formant` replaces all the base's formants. A new `layout` needs
+  its `order` given again; a new `order` drops the base's trims unless `trim` follows. A base's
+  mistakes, a missing base and a chain over four deep (a loop) are each one mistake at the `like`
+  line. Each key once a file (formants up to four). A `layout` line with a mistake is that one
+  mistake: the order, its angles and trims aren't read against it; an order with no layout at all
+  says "the order needs a layout" once, not "an engine needs a layout" too (build plan A). `#`
+  starts a comment. As recipes, the files are plain UTF-8 with no byte-order mark.
 - **The two Merlins (step 2):** `merlin-66.txt` was fitted to N1, and `merlin-iii.txt` was `like
   merlin-66` with one stage at 8.588, pairs and a longer stub. Build plan B made them the
   `merlin-2stage` and `merlin` family files (Generic families as built, below).
@@ -921,9 +929,10 @@ What the build of step 2 settled where the plan above left it open. The code: `c
 
 ### The sheet's renders
 
-`--sound-sheet` renders each engine family on the model as a representative plane (build plan B;
-its row's rated rpm, blades and reduction, and its prop's diameter: its plane doc's, else a
-typical one for its blades, decided 9):
+`--sound-sheet` renders each engine family that has a `custom/` spec on the model as a
+representative plane (every family with a shipped spec until decided 58; build plan B; its row's
+rated rpm, blades and reduction, and its prop's diameter: its plane doc's, else a typical one for
+its blades, decided 9):
 
 | Family | Plane | rpm, blades, reduction | Prop |
 |---|---|---|---|
@@ -1035,11 +1044,11 @@ be is said here; whether it is is the owner's ear (decided 32).
 
 ### B: the families
 
-Six spec files in `assets/sound/engines/`, named by family id: the five of decided 35 and 42 and
-the P-47's `double-wasp-turbo` (the owner's answer, decided 45; the BMW 801's fan, decided 46).
-`merlin-iii.txt` and `merlin-66.txt` are gone; the Merlin 66's values are the `merlin-2stage`
-family's. No spec gives `vanes` (decided 38). Layout, firing order and outlets come from each
-family's real engine; the rest is generic, set by ear within the two guards:
+Six spec files (in `tests/engines/` since decided 58), named by family id: the five of decided 35
+and 42 and the P-47's `double-wasp-turbo` (the owner's answer, decided 45; the BMW 801's fan,
+decided 46). `merlin-iii.txt` and `merlin-66.txt` are gone; the Merlin 66's values are the
+`merlin-2stage` family's. No spec gives `vanes` (decided 38). Layout, firing order and outlets come
+from each family's real engine; the rest is generic, set by ear within the two guards:
 
 | Family | Layout, order | Outlets | Pulse (ms) | Idle | Its own values, and why |
 |---|---|---|---|---|---|
@@ -1131,12 +1140,12 @@ headroom change: each family is about 1 dB quieter now.)
 
 **C, as built:**
 
-- **Which planes:** every plane whose family has a good spec (`assets/sound/engines/FAMILY.txt`,
-  a `custom/sound/engines/` file first) plays the model at its own row: the six families' planes.
-  The other families and the jet keep their recipes. A missing spec, or one with mistakes
-  (logged by line as it's read, and again on every reload), leaves its family on its recipe
-  (decided 2). The specs are watched with the recipes, all read again when any changes (one may be
-  another's `like`), and a changed spec starts its engines again.
+- **Which planes:** every plane whose family has a good spec plays the model at its own row: the six
+  families' planes then, only a `custom/sound/engines/FAMILY.txt`'s since decided 58. The other
+  families and the jet keep their recipes. A missing spec, or one with mistakes (logged by line as
+  it's read, and again on every reload), leaves its family on its recipe (decided 2). The specs are
+  watched with the recipes, all read again when any changes (one may be another's `like`), and a
+  changed spec starts its engines again.
 - **The table** (`core/engine_sound.cpp`) gained each row's prop diameter (decided 9, hidden: the
   plane doc's where it gives one for that prop, else a typical one for its blades, Still
   unconfirmed) and the Mosquito's shrouds (decided 44: its rows, not its family); `engine_row`
@@ -1300,70 +1309,127 @@ model changed for them.
   note 12 Hz higher, 1.2 dB less above 2 kHz.
 - **Cost:** 0.13 to 0.18% of a core an engine on the PC they were made on (another than the tables'
   above); the busy mix there 1.5% with nine engines, 2.9% with eighteen.
-- **On the Ki-10:** its BMW VI plays its recipe, with pops (decided 57).
+- **Since decided 58** the five play their recipes, with pops, as every family does.
 
-## The families on recipes (decided 57, 2026-12-24)
+## The families on recipes (decided 57 and 58, 2026-12-25)
 
-The owner heard the seven inline families on the model beside their recipes and prefers the recipes:
-"a steadier, cleaner note, and fuller, more body". So the Allison, Allison Turbo, Jumo 210/211, Jumo
-213, Kestrel, BMW VI and Sabre keep them, exactly as they were, and gained one thing: they pop after
-a throttle chop, as the Merlin has. The pops are as the test build v0.1.2-pre.22 played them, merged
-on the owner's word (2026-12-25).
+The owner heard eighteen families on the model beside their old recipes, the seven inline ones first
+and then the eleven that had flown on it, and chose the recipes both times: "a steadier, cleaner
+note, and fuller, more body", then "Use the old with pops". So **all 23 piston families play their
+recipes,** exactly as they were, and gained one thing: they pop after a throttle chop, as the
+model's Merlin did.
 
+- **The eleven specs** left `assets/sound/engines/` for `tests/engines/`, where the model's tests
+  read them. The build clears `sound/engines` out of its own copy of the assets, or an old build
+  folder would go on playing the model.
+- **A `custom/sound/engines/FAMILY.txt`** still puts its family on the model. One that's `like`
+  another needs that file in `custom/` too, as none is shipped.
 - **How a family is switched on:** a line in its recipe, `afterfire SIZE [rate N] [for S] [muffle
   HZ]` (`design/sound.md`, Engine lines), the engine specs' own line of that name. A recipe without
-  it never pops: the radials, the jet, and the fallback recipes of the families on the model. It's
-  in the recipe because it belongs to that sound: it's read again as the file is saved, a `custom/`
-  recipe has its own, and there's no tuning key and no list of families in the code.
-- **When they pop** is the Merlin's rule and the Merlin's code: after a chop (decided 5), in a dive
+  it never pops: the jet's and `engine-default`. It's in the recipe because it belongs to that
+  sound: it's read again as the file is saved, a `custom/` recipe has its own, and there's no tuning
+  key and no list of families in the code.
+- **When they pop** is the model's rule and the model's code: after a chop (decided 5), in a dive
   with the throttle back (47) and slowing from cruise with it shut (51). Each engine's pops are an
   `EngineModel` of an engine with no cylinders (`EngineBuild::events` 0; `core/engine_pops.*`), so
   only its afterfire is left. It's fed the plane's revs, throttle and overrun as a Merlin's model
   is.
-- **What they sound like** is the Merlin's too: its pulse and its exhausts, at the size and rate of
-  the family's line, lengthening as its revs fall. The turbo Allison's go through a 720 Hz low-pass,
-  its turbine, and are the smallest.
-- **How loud:** as far over their own engine as the Merlin's over it. A recipe plays about 3.2 dB
-  over a model and its balance takes that off again, so the pops go up by as much (`kPopsOver`).
+- **What they sound like** is the model's Merlin's: its pulse and its exhausts, at the size and rate
+  of the family's line, lengthening as its revs fall. The two turbos' go through a low-pass, their
+  turbines (720 Hz the Allison's, 700 Hz the Double Wasp's), and are the smallest.
+- **How loud:** as far over their own engine as the model's Merlin's were over it. A recipe plays
+  about 3.2 dB over a model and its balance takes that off again, so the pops go up by as much
+  (`kPopsOver`).
 - **Never in the recipe:** the mixer adds them to what the recipe's voice plays, before that voice's
   muffle, gain and pan. So the canopy, distance, Doppler, the ceilings and your wounds treat them as
   part of the engine, and they need no voice of their own. The sum is wider than 16 bits, so nothing
   is cut flat.
 - **With no pop sounding the recipe is sample for sample as it was** (tests): at any steady
   throttle, and again once a pop has rung out, through any muffle. Two things see to that. Between
-  pops the layer is exactly 0 (`EngineModel::resting`). And what the pops need is sent apart from
-  the rest (`VoiceParams::pops`, `pops_worth_sending`): a change in it alone leaves the recipe's own
-  glides as they were (`Mixer::apply`).
+  pops the layer is exactly 0 (`EngineModel::resting`: half a second after the last pop it's
+  emptied, whatever a filter's rounding still holds; the turbo Double Wasp's held one step in 32,768
+  for good). And what the pops need is sent apart from the rest (`VoiceParams::pops`,
+  `pops_worth_sending`): a change in it alone leaves the recipe's own glides as they were
+  (`Mixer::apply`).
 - **Hurt engines** (#410) keep their coughs and backfires, and pop as well. One that's stopped,
   dead, dying or racing as its plane falls doesn't.
 - **The pool:** the pops use the engine models' pool (`kEngineModelVoices`). If it ever ran out, an
   engine on the model would have the place and the recipe would play on without its pops.
 - **On the sound board** they pop as a plane, as the throttle is brought back there.
 
-Each line's size is what the family had worked out for the model (the Merlin's is 0.5): Allison,
-Jumo and Jumo 213 0.3, turbo Allison 0.2, Kestrel and BMW VI 0.45, Sabre 0.4; all at 4 a second for
-1.5 s after a chop.
+**Each line's size:**
+
+- **The eighteen that had a spec** pop by its size, all at 4 a second for 1.5 s after a chop.
+- **The five radials that never had one are start values,** for the owner's ear. They go by the
+  radials that did: roughly, a bigger cylinder pops bigger (the Kotobuki and the Ha-109 0.45 at 2.7
+  L, the Sakae and the Homare 0.4 at 2.0; the Double Wasp is over that line, 0.5 at 2.5), and a
+  muffled or direct-injected engine less (the turbo Double Wasp 0.25, the BMW 801 0.3).
+
+| Family | Size (start) | Why |
+|---|---|---|
+| `cyclone` | 0.5 | 3.3 L a cylinder, the biggest of the radials: as the Double Wasp, the most any has |
+| `wasp` | 0.45 | 2.4 L a cylinder, near the Kotobuki's 2.7 |
+| `mercury` | 0.45 | 2.8 L a cylinder into a collector ring, as the Kotobuki |
+| `twin-wasp` | 0.4 | 2.1 L a cylinder, as the Sakae |
+| `hercules` | 0.3 | 2.8 L a cylinder, but known for how quiet it was; its exhaust wasn't found |
 
 **Measured** (`--sound-sheet`, twelve takes each, yours in ARCADE; peaks against the engine's own at
 full throttle and at idle):
 
 | Family | Size | Pops a second: chop, dive | Loudest over full throttle: chop, dive | Over idle: chop, dive |
 |---|---|---|---|---|
-| `merlin` | 0.5 | 3.0, 2.7 | +4.3, +6.9 dB | +29.6, +32.2 dB |
-| `kestrel` | 0.45 | 2.7, 2.7 | +5.1, +5.0 dB | +31.1, +31.0 dB |
-| `sabre` | 0.4 | 2.7, 2.7 | +2.8, +5.4 dB | +28.8, +31.5 dB |
-| `bmw6` | 0.45 | 3.2, 2.9 | +3.6, +6.5 dB | +29.0, +31.9 dB |
-| `jumo` | 0.3 | 3.0, 2.9 | -0.9, +1.8 dB | +25.8, +28.5 dB |
-| `jumo-213` | 0.3 | 3.0, 2.9 | +0.1, +2.1 dB | +26.1, +28.1 dB |
+| `merlin` | 0.5 | 3.1, 2.6 | +5.7, +6.2 dB | +32.2, +32.7 dB |
+| `merlin-2stage` | 0.5 | 4.3, 2.6 | +3.9, +5.9 dB | +30.9, +32.9 dB |
+| `db60x` | 0.3 | 2.8, 2.8 | -0.1, +3.1 dB | +25.6, +28.7 dB |
+| `bmw801` | 0.3 | 2.9, 2.8 | +3.1, +2.7 dB | +28.2, +27.9 dB |
+| `double-wasp` | 0.5 | 2.3, 2.5 | +4.7, +6.4 dB | +29.0, +30.7 dB |
+| `double-wasp-turbo` | 0.25, muffled | 2.7, 2.8 | -1.0, +2.3 dB | +23.9, +27.2 dB |
+| `kotobuki` | 0.45 | 1.8, 2.4 | +4.8, +8.6 dB | +28.8, +32.6 dB |
+| `sakae` | 0.4 | 2.0, 2.5 | +1.2, +6.4 dB | +27.2, +32.3 dB |
+| `sakae-stacks` | 0.4 | 3.1, 2.7 | +3.4, +6.4 dB | +29.4, +32.4 dB |
+| `ha109` | 0.45 | 2.6, 2.5 | +3.8, +6.7 dB | +29.0, +31.9 dB |
+| `homare` | 0.4 | 2.4, 2.7 | +3.2, +4.4 dB | +28.5, +29.7 dB |
+| `wasp` | 0.45 | 2.9, 3.0 | +2.8, +6.3 dB | +27.7, +31.2 dB |
+| `twin-wasp` | 0.4 | 2.8, 2.8 | +4.0, +4.4 dB | +30.0, +30.3 dB |
+| `cyclone` | 0.5 | 3.1, 2.9 | +7.4, +8.4 dB | +30.8, +31.9 dB |
+| `mercury` | 0.45 | 2.8, 2.5 | +5.4, +8.1 dB | +29.9, +32.6 dB |
+| `hercules` | 0.3 | 3.8, 4.4 | +2.9, +4.7 dB | +28.1, +29.8 dB |
 | `allison` | 0.3 | 2.3, 2.7 | +0.5, +2.9 dB | +26.8, +29.1 dB |
 | `allison-turbo` | 0.2, muffled | 4.4, 4.4 | -5.1, -0.8 dB | +19.1, +23.4 dB |
+| `jumo` | 0.3 | 3.0, 2.9 | -0.9, +1.8 dB | +25.8, +28.5 dB |
+| `jumo-213` | 0.3 | 3.0, 2.9 | +0.1, +2.1 dB | +26.1, +28.1 dB |
+| `kestrel` | 0.45 | 2.7, 2.7 | +5.1, +5.0 dB | +31.1, +31.0 dB |
+| `bmw6` | 0.45 | 3.2, 2.9 | +3.6, +6.5 dB | +29.0, +31.9 dB |
+| `sabre` | 0.4 | 2.7, 2.7 | +2.8, +5.4 dB | +28.8, +31.5 dB |
 
-The turbo Allison's are the P-38F's two engines', so there are more of them.
+The turbo Allison's are the P-38F's two engines' and the Hercules's the Beaufighter's two, so there
+are more of them.
 
-- **The cost:** nothing to speak of between pops, and 0.13% of a core a plane while it pops. Nine
-  engines on recipes, mixed: 6.4% of a core without the line, 6.6% with it and none popping, 7.6%
-  with all nine popping at once.
-- **What else moved:** nothing. Every other WAV of the sheet is byte for byte as before the pops.
+- **The cost** (the sheet, both on one PC, yours and eight others', mixed):
+
+  | | On the model | On recipes |
+  |---|---|---|
+  | Nine single engines | 3.0% of a core | 5.5% |
+  | Nine twins, 18 engines | 5.7% | 10.3% |
+
+  The pops cost nothing to speak of between them, and 1.2% more with all nine planes popping at
+  once.
+- **What the eleven gave up with the model:**
+  - **Their revs' lag:** a recipe's note follows the throttle at once. The rev counter still takes
+    about a second (`revs.*`), and every engine idles at `revs.idle_share` on it, not at its spec's
+    idle (500 or 600 rpm).
+  - **Spinning down** after a landing or a crash: a recipe is let go over its releases.
+  - **Single missed firings** as a hurt engine misses: short dropouts and a wavering pitch instead.
+  - **The howl's build-up** (`design/sound_blasts.md`, Falling): your own no longer rises to the
+    ground, and another plane's is about 7 dB quieter as it passes.
+  - **The Mosquito's shrouds** (decided 7, 44): its Merlins play unmuffled, as every other Merlin.
+  - **A propeller that grows with airspeed and its own diameter,** in a dive most of all: a recipe's
+    has the plane's blade-pass, and no more.
+- **What came back with the recipes:** the faint supercharger and turbo whines that decided 38 left
+  off the model, and the BMW 801's fan as its recipe has it. The owner heard them in the comparison.
+- **What else moved:** nothing. The eleven with their pops taken out are byte for byte what the
+  owner compared, the seven are byte for byte as before, and so is every WAV of the sheet with none
+  of the sixteen in it.
 
 ## Validation
 
@@ -1428,13 +1494,14 @@ Steps 1 and 2 are built (PR #420).
   (`v0.1.2-pre.N`) with WAVs. **Hear:** a Spitfire I, a Spitfire IX, a Bf 109, an Fw 190 and a
   P-47 on the board and in flight. **Built** (The review of B, and C), but the board's reference
   playback.
-- **D. Direction** (`wof-sound`, step 3 below; decided 43): outlet patterns and delays, a flyby on
-  the sheet, the angle effect on every heard plane. **Goes last,** after E and F, over every engine
-  (decided 56).
-- **E. The other 12 piston families** (Kestrel, Mercury, Hercules, Sabre, BMW VI, Jumo 210/211,
-  Jumo 213, Allison, Allison Turbo, Wasp, Twin Wasp, Cyclone), in two batches, the inline engines
-  first (decided 54); then levels of detail and the cost check (step 8). The inline engines keep
-  their recipes, with pops (decided 57: The families on recipes).
+- **D. Direction** (`wof-sound`, step 3 below; decided 43; **open since decided 58:** it was planned
+  on the model's outlets, and a recipe has none): outlet patterns and delays, a flyby on the sheet,
+  the angle effect on every heard plane. **Goes last,** after E and F, over every engine (decided
+  56).
+- **E. The other 12 piston families** (Kestrel, Mercury, Hercules, Sabre, BMW VI, Jumo 210/211, Jumo
+  213, Allison, Allison Turbo, Wasp, Twin Wasp, Cyclone), in two batches, the inline engines first
+  (decided 54); then levels of detail and the cost check (step 8). **Replaced** (decided 57 and 58):
+  every piston family keeps its recipe, with pops (The families on recipes). **Built.**
 - **F. The jet** (decided 55; The jet, below): a model of its own.
 
 Each step a test build the owner can listen to.

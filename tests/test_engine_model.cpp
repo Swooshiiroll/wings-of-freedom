@@ -115,9 +115,10 @@ EngineSpec spec_of(const std::string& text) {
     return p.spec;
 }
 
-std::optional<std::string> shipped(std::string_view variant) {
-    const std::filesystem::path path = std::filesystem::path(WOF_ASSETS_DIR) / "sound" / "engines" /
-                                       (std::string(variant) + ".txt");
+std::optional<std::string> kept(std::string_view variant) {
+    // (tests/engines/: none is shipped, #419 decided 58)
+    const std::filesystem::path path =
+        std::filesystem::path(WOF_ENGINE_SPECS_DIR) / (std::string(variant) + ".txt");
     std::ifstream in(path, std::ios::binary);
     if (!in) {
         return std::nullopt;
@@ -127,10 +128,10 @@ std::optional<std::string> shipped(std::string_view variant) {
     return s.str();
 }
 
-EngineSpec shipped_spec(std::string_view variant) {
-    const std::optional<std::string> text = shipped(variant);
+EngineSpec kept_spec(std::string_view variant) {
+    const std::optional<std::string> text = kept(variant);
     REQUIRE(text.has_value());
-    const EngineSpecParse p = parse_engine_spec(*text, shipped);
+    const EngineSpecParse p = parse_engine_spec(*text, kept);
     REQUIRE(p.ok());
     return p.spec;
 }
@@ -183,7 +184,7 @@ double level_at(const std::vector<std::int16_t>& s, double hz) {
 // A family's engine `engine` (0 or 1, a twin's second a little higher: sound.twin_detune's 0.4%)
 // as the sheet renders it at full power, chopped at 3 s or not, seeded for `voice`.
 std::vector<std::int16_t> sheet_full(const Family& f, int engine, int voice, bool chop) {
-    const EngineBuild b = build_engine(shipped_spec(f.id), f.row);
+    const EngineBuild b = build_engine(kept_spec(f.id), f.row);
     const std::int64_t rpm_q16 =
         std::int64_t{f.row.rated_rpm} * kUnity * (engine == 0 ? 1000 : 1004) / 1000;
     EngineInputs in = inputs(0, 1.0, 150);
@@ -588,9 +589,9 @@ TEST_CASE("Every pulse ends near 0, sums to about 0 and peaks at its spike, over
     CHECK(refused > 0);
 }
 
-TEST_CASE("The shipped Merlin's pulse lengthens as the rpm falls, and at idle and 200 rpm still "
+TEST_CASE("The kept Merlin's pulse lengthens as the rpm falls, and at idle and 200 rpm still "
           "ends near 0") {
-    const EngineBuild b = build_engine(shipped_spec("merlin-2stage"), kSpitfireIX);
+    const EngineBuild b = build_engine(kept_spec("merlin-2stage"), kSpitfireIX);
     static EnginePulse pulse;
     int longer = 0;
     for (const int rpm : {3000, 2630, 1800, 1200, 600, 200}) {
@@ -762,7 +763,7 @@ TEST_CASE("The high-cut is the spec's times sound.engine_highcut, gliding there,
     CHECK(render_engine(plain, 3, open, kRate / 2) == as_built);
 }
 
-TEST_CASE("Headroom: every shipped family peaks at -6 dBFS or under, full and through a chop; a "
+TEST_CASE("Headroom: every kept family peaks at -6 dBFS or under, full and through a chop; a "
           "twin's two engines together stay under full scale") {
     // The review of build plan B: the mixer only clips after summing every voice, and a twin's
     // engines add with no gain (the spec dropped pre.6's 1/sqrt 2), so each engine keeps 6 dB of
@@ -857,10 +858,10 @@ TEST_CASE("The whine and the fan fade out from 16 kHz to nothing at 20 kHz, and 
     CHECK(tone(fan, 300, 2000.0) - tone(fan, 600, 4000.0) == doctest::Approx(-12.04).epsilon(0.05));
 }
 
-TEST_CASE("Every shipped family, stopped, stays silent four minutes on; silent() says so") {
+TEST_CASE("Every kept family, stopped, stays silent four minutes on; silent() says so") {
     for (const Family& f : kFamilies) {
         CAPTURE(f.id);
-        const EngineBuild b = build_engine(shipped_spec(f.id), f.row);
+        const EngineBuild b = build_engine(kept_spec(f.id), f.row);
         EngineModel m;
         m.start(b, engine_seed(f.id, 0, 0), inputs(f.row.rated_rpm, 1.0, 150));
         std::vector<std::int16_t> block(kRate / 10);
@@ -929,7 +930,7 @@ TEST_CASE(
 
 TEST_CASE("A shrouded plane's exhaust is duller and its bark softer; its prop the same") {
     // decided 44: the Mosquito's flame-damping shrouds, its row's, not its family's.
-    const EngineSpec merlin = shipped_spec("merlin");
+    const EngineSpec merlin = kept_spec("merlin");
     EngineRow mosquito{3000, 3, 4200, 3658, false};
     const EngineBuild open = build_engine(merlin, mosquito);
     mosquito.shroud = true;
@@ -986,7 +987,7 @@ TEST_CASE("The families' rows here are the game's table's, as the sheet plays th
         REQUIRE(e != nullptr);
         CHECK(engine_row(e->sound) == f.row);
         CHECK(std::string(family_id(e->sound.family)) == f.id);
-        CHECK(shipped_spec(f.id).idle_rpm == f.idle);
+        CHECK(kept_spec(f.id).idle_rpm == f.idle);
     }
 }
 
@@ -1006,11 +1007,11 @@ TEST_CASE("The model gives the same samples on every compiler (golden hashes)") 
     //   multiply, its last bits not exp_fixed's), a pulse stretched past the table the same
     //   pulse however far, the phase step's glide ending exactly, the load's too, a closed
     //   throttle's firings an eighth (decided 39, was a quarter), the formants on the groups' sum;
-    //   the test spec gained `closed`, `pipe`, `fan` and `turbo`; the shipped specs are the six
+    //   the test spec gained `closed`, `pipe`, `fan` and `turbo`; the kept specs are the six
     //   families, each at its plane's row (merlin-iii and merlin-66 went).
     // - the review of build plan B (headroom): the whole engine 1 dB down (kEngineGain 15,500 to
     //   13,815) and the afterfire's pops half the size (kPopGain 3 to 1.5), every hash.
-    // - decided 52: each shipped spec gained `highcut 20000`, so its engine now plays through the
+    // - decided 52: each kept spec gained `highcut 20000`, so its engine now plays through the
     //   high-cut's two low-passes at 20 kHz (the key's default): the eighteen family hashes moved
     //   in their last bits (the cut near 20 kHz and the two filters' rounding, under -90 dBFS).
     //   The sheet's peaks and RMS are as they were to 0.1 dB. The test spec's (its own `highcut
@@ -1024,7 +1025,7 @@ TEST_CASE("The model gives the same samples on every compiler (golden hashes)") 
                           kRate / 2, inputs(3000, 0.0, 150));
         CHECK(hash_samples(s) == 9886775480637806613ull);
     }
-    // The shipped families at idle, half throttle and full (the sheet's conditions), a second each.
+    // The kept families at idle, half throttle and full (the sheet's conditions), a second each.
     const std::uint64_t hashes[][3] = {
         {8422765125893182382ull, 8301176635588382109ull, 16062222870649249249ull},   // merlin
         {18371262136550998329ull, 4313190573225137335ull, 15986779436085476267ull},  // 2stage
@@ -1041,7 +1042,7 @@ TEST_CASE("The model gives the same samples on every compiler (golden hashes)") 
     REQUIRE(std::size(hashes) == std::size(kFamilies));
     for (std::size_t f = 0; f < std::size(kFamilies); ++f) {
         const Family& family = kFamilies[f];
-        const EngineBuild b = build_engine(shipped_spec(family.id), family.row);
+        const EngineBuild b = build_engine(kept_spec(family.id), family.row);
         const int rated = family.row.rated_rpm;
         const Golden goldens[] = {
             {"idle", inputs(family.idle, 0.0, 0), hashes[f][0]},

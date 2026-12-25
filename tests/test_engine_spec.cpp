@@ -65,9 +65,10 @@ void one_mistake(const std::string& line, const char* what) {
     CHECK(p.errors[0].message.find(what) != std::string::npos);
 }
 
-std::optional<std::string> shipped(std::string_view variant) {
-    const std::filesystem::path path = std::filesystem::path(WOF_ASSETS_DIR) / "sound" / "engines" /
-                                       (std::string(variant) + ".txt");
+std::optional<std::string> kept(std::string_view variant) {
+    // (tests/engines/: none is shipped, #419 decided 58)
+    const std::filesystem::path path =
+        std::filesystem::path(WOF_ENGINE_SPECS_DIR) / (std::string(variant) + ".txt");
     std::ifstream in(path, std::ios::binary);
     if (!in) {
         return std::nullopt;
@@ -642,12 +643,11 @@ TEST_CASE("A radial missing its outlets is shown a radial's") {
     CHECK(said.find("outlets stubs") == std::string::npos);
 }
 
-TEST_CASE("Every shipped engine spec is a family's, and reads cleanly; the first six and "
+TEST_CASE("Every kept engine spec is a family's, and reads cleanly; the first six and "
           "Japan's five are there") {
     // design/sound_engine_model.md, Generic engines (decided 31-35): one spec a family, named by
     // its id (core/engine_sound.hpp).
-    const std::filesystem::path folder =
-        std::filesystem::path(WOF_ASSETS_DIR) / "sound" / "engines";
+    const std::filesystem::path folder = WOF_ENGINE_SPECS_DIR;
     int read = 0;
     for (const auto& entry : std::filesystem::directory_iterator(folder)) {
         const std::string file = entry.path().filename().string();
@@ -659,10 +659,10 @@ TEST_CASE("Every shipped engine spec is a family's, and reads cleanly; the first
             family = family || id == family_id(static_cast<EngineFamily>(f));
         }
         CHECK(family);
-        const std::optional<std::string> text = shipped(id);
+        const std::optional<std::string> text = kept(id);
         REQUIRE(text.has_value());
-        const EngineSpecParse p = parse_engine_spec(*text, shipped);
-        INFO(mistakes(*text, shipped));
+        const EngineSpecParse p = parse_engine_spec(*text, kept);
+        INFO(mistakes(*text, kept));
         CHECK(p.ok());
         // No whine on any engine (decided 38): no spec gives vanes.
         CHECK(p.spec.vanes[0] == 0);
@@ -670,9 +670,9 @@ TEST_CASE("Every shipped engine spec is a family's, and reads cleanly; the first
     }
     CHECK(read >= 11);
     const auto spec = [](const char* id) {
-        const std::optional<std::string> text = shipped(id);
+        const std::optional<std::string> text = kept(id);
         REQUIRE(text.has_value());
-        return parse_engine_spec(*text, shipped).spec;
+        return parse_engine_spec(*text, kept).spec;
     };
     // Each from its family's real engine: layout, order and outlets.
     const EngineSpec merlin = spec("merlin");
@@ -704,9 +704,9 @@ TEST_CASE("Japan's engine specs fire as their manuals say, their exhausts by the
           "or thrust stacks") {
     // design/sound_engines.md, Japan's engines (2026-12-22).
     const auto spec = [](const char* id) {
-        const std::optional<std::string> text = shipped(id);
+        const std::optional<std::string> text = kept(id);
         REQUIRE(text.has_value());
-        const EngineSpecParse p = parse_engine_spec(*text, shipped);
+        const EngineSpecParse p = parse_engine_spec(*text, kept);
         REQUIRE(p.ok());
         return p.spec;
     };
@@ -783,18 +783,17 @@ TEST_CASE("Japan's engine specs fire as their manuals say, their exhausts by the
     CHECK(groups(homare)[kGroupUnder] > 0);
 }
 
-TEST_CASE("Every shipped engine spec has a highcut line of its own, as every engine recipe has "
+TEST_CASE("Every kept engine spec has a highcut line of its own, as every engine recipe has "
           "(decided 52)") {
     // So sound.engine_highcut scales each family's top as it does each recipe's (decided 50): a
     // spec with none would cut nothing whatever the key (the format still takes one without, a
     // custom/ file's). Its own line, not only its like's, so each family's cut is set in its file.
-    const std::filesystem::path folder =
-        std::filesystem::path(WOF_ASSETS_DIR) / "sound" / "engines";
+    const std::filesystem::path folder = WOF_ENGINE_SPECS_DIR;
     int read = 0;
     for (const auto& entry : std::filesystem::directory_iterator(folder)) {
         const std::string id = entry.path().stem().string();
         CAPTURE(id);
-        const std::optional<std::string> text = shipped(id);
+        const std::optional<std::string> text = kept(id);
         REQUIRE(text.has_value());
         bool own = false;
         std::istringstream lines(*text);
@@ -804,11 +803,17 @@ TEST_CASE("Every shipped engine spec has a highcut line of its own, as every eng
             own = own || (words >> key && key == "highcut");
         }
         CHECK(own);
-        const EngineSpecParse p = parse_engine_spec(*text, shipped);
+        const EngineSpecParse p = parse_engine_spec(*text, kept);
         REQUIRE(p.ok());
         CHECK(p.spec.highcut_mhz >= 4'000'000); // a cut, never a muffle (as the recipes')
         CHECK(p.spec.highcut_mhz <= 20'000'000);
         ++read;
     }
     CHECK(read >= 11);
+}
+
+TEST_CASE("No engine spec is shipped: every engine plays its recipe (decided 57 and 58)") {
+    // One in assets/sound/engines/ would put its family back on the engine model, for everyone.
+    CHECK_FALSE(
+        std::filesystem::exists(std::filesystem::path(WOF_ASSETS_DIR) / "sound" / "engines"));
 }

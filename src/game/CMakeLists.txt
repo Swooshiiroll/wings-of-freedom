@@ -65,8 +65,11 @@ if(WIN32)
   target_compile_definitions(wof PRIVATE WOF_EXE_ICON)
 endif()
 
-# The art beside the built game, as installed.
+# The art beside the built game, as installed. The copy only ever adds: so the engine specs an older
+# build left there (sound/engines, in the build's own folder) go first, or their engines would play
+# the engine model still (#419, decided 58).
 add_custom_command(TARGET wof POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E rm -rf $<TARGET_FILE_DIR:wof>/assets/sound/engines
   COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:wof>/assets)
 
 # tools/dev.sh build stages the game with: cmake --install <dir> --component game

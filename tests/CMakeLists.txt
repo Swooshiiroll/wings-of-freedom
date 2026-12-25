@@ -132,7 +132,10 @@ add_executable(wof_tests
   test_wreck.cpp
   test_wreck_fx.cpp
   test_wreck_site.cpp)
+# WOF_ENGINE_SPECS_DIR: the engine model's real engines, which no plane plays any more (#419,
+# decided 58), kept here for its tests.
 target_compile_definitions(wof_tests PRIVATE WOF_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets"
+  WOF_ENGINE_SPECS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/engines"
   WOF_CORE_DIR="${PROJECT_SOURCE_DIR}/src/core")
 # ENet too: the session tests play a raw peer, to send what no real game would (test_net_session).
 # Threads: the audio ring's test hands items between two threads (test_spsc_ring).
