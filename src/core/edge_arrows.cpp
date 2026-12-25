@@ -273,6 +273,11 @@ std::span<const MarkRect> mark_rects(EdgeMark mark) noexcept {
 std::vector<PlacedArrow> EdgeArrows::place(const std::vector<OffScreen>& seen, int view_w,
                                            int view_h, float margin, float dt_s) {
     const float dt = std::max(0.0f, dt_s);
+    if (view_w != view_w_ || view_h != view_h_) { // zoomed or resized: another edge altogether
+        last_.clear();
+        view_w_ = view_w;
+        view_h_ = view_h;
+    }
     struct Arrow {
         std::size_t plane = 0; // in `seen`
         bool bomber = false;

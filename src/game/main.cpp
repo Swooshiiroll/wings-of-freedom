@@ -1912,10 +1912,10 @@ void draw_edge_arrows(SDL_Renderer* r, EdgeArrows& edge, const ViewXf& xf, const
         s.distance = std::hypot(b.x - eye.x, b.y - eye.y);
         s.bomber = bomber;
         s.locked = static_cast<int>(i) == locked;
-        // A friend may be about to fly in. (Not while the plane you watch is falling: nobody's
-        // height is worth knowing against it.)
+        s.above_u = b.z - eye.z;
+        // A friend may be about to fly in: none new while the plane the view follows is falling or
+        // down.
         if (side[i] != kEnemyArrows && in_the_fight(eye)) {
-            s.above_u = b.z - eye.z;
             s.fly_in = flies_in(xf, mine, track_of(rules, b), view_w, view_h);
         }
         seen.push_back(s);
@@ -3349,11 +3349,12 @@ int main(int argc, char** argv) {
         RangeSetup flown;
         // The arrows toward the planes off screen (core/edge_arrows.hpp).
         EdgeArrows edge_arrows;
-        TargetLock lock;       // the targeting gauge's enemy
-        AssistState steering;  // auto-targeting's hold on it
-        CockpitDamage cockpit; // the damage your panel shows
-        NeedleWag wag;         // its needles' springs
-        EngineRevs revs;       // your engines' revs, the tachometer's (#419)
+        std::size_t arrows_from = 0; // the plane they were last measured from
+        TargetLock lock;             // the targeting gauge's enemy
+        AssistState steering;        // auto-targeting's hold on it
+        CockpitDamage cockpit;       // the damage your panel shows
+        NeedleWag wag;               // its needles' springs
+        EngineRevs revs;             // your engines' revs, the tachometer's (#419)
         // What the targeting gauge and auto-targeting aim in (#391): the world, or in a player's
         // game the others where they are at your plane's time rather than where they're shown.
         World aim_view;
@@ -8067,10 +8068,13 @@ int main(int argc, char** argv) {
                                     sdl_colour(height_aid_colour(kEnemyArrows, mark.level)));
                 }
             }
-            // No edge arrows while the run is opening (#233).
-            if (opening) {
+            // No edge arrows while the run is opening (#233), and none sliding on from the view of
+            // another plane.
+            if (opening || eye_body != arrows_from) {
                 edge_arrows.clear();
-            } else {
+                arrows_from = eye_body;
+            }
+            if (!opening) {
                 draw_edge_arrows(renderer, edge_arrows, xf, tuning.rules, eye, drawn,
                                  arrow_sides(world, you), area.w, area.h, locked,
                                  shot_mode ? static_cast<float>(ticks) * kTickSeconds : frame_s);

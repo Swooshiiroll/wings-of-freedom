@@ -446,18 +446,21 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
   (`core/edge_arrows`).
   - **Its height against yours:** an arrow over the "!" when they're higher, one under it when
     they're lower, and a flat bar over and under it when they're level, within **15 u** (750 ft):
-    about where pilots start to evade one another. (The height chevrons beside planes in view are
-    the other way about: they mark where *you* are against the plane.)
+    about where pilots start to evade one another. Once level it stays so up to 18 u, so it doesn't
+    flicker. (The height chevrons beside planes in view are the other way about: they mark where
+    *you* are against the plane.)
   - **One each,** side by side, where each will come in, which can be round a corner from its
     direction. It slides there, and is drawn over every arrow.
   - **On course:** by its path and yours, each holding its turn for **0.3 s** and then straight. One
     flying beside you just out of view stays an arrow.
-  - **Kept** for **0.5 s** after they turn away, so it doesn't flicker.
+  - **Kept** for **0.5 s** after they turn away, so it doesn't flicker. None comes up while your
+    plane, or the teammate's you watch, is falling or down.
   - **The look:** steady, with a dark edge, since a teammate's green is close to the fields'.
   - No setting, and it shows with the Targeting Aid off. The times and the 15 u are start values.
-    In bots' battles with 5 teammates some "!" is up a quarter to half of the time, usually for the
-    last 0.7 to 1.1 s before its friend comes in: planes in a fight turn too much to be sure of the
-    full 2 s.
+    In bots' battles, seen from the seat of one of six, the "!" is usually up for the last 0.7 to
+    1.1 s before its friend comes in, as planes in a fight turn too much to be sure of the full 2 s,
+    and about one in three comes to nothing. With five friends fighting close round you some "!" is
+    up a quarter to half of the time; flying straight on, away from them, hardly ever.
 - **Names:** a small green name tag over each teammate's plane tells you who it is.
 - **Radar and targeting:** teammates show on the jet's radar, and the targeting gauge never locks
   them, as with the escort.

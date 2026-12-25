@@ -87,8 +87,8 @@ struct PlacedArrow {
 };
 
 // How much of the edge an arrow takes, px: a fighter's and a bomber's, with a gap, however it's
-// turned and round the corners too. A "!" is taller than an arrow is wide, so it takes more: they
-// never overlap one another, though round a corner one can just touch an arrow.
+// turned and round the corners too. A "!" is taller than an arrow is wide, so it takes more: up to
+// four in one place never overlap, though round a corner one can just touch an arrow.
 inline constexpr float kArrowRoomPx = 16.0f;
 inline constexpr float kBomberArrowRoomPx = 32.0f;
 inline constexpr float kMarkRoomPx = 28.0f;
@@ -98,10 +98,10 @@ inline constexpr float kBomberArrowSize = 1.7f;
 // how far each moves from `along`, its own place on it. They keep their order and move no further
 // than they have to (least squares). A thing moving a little moves the places taken a little; two
 // passing each other swap theirs, once one is plainly past by `last`, their nudges so far (none:
-// at once). A crowd of more than about six in one place squeezes: those further out are packed ever
-// tighter, over one another, so none ends far from its own place. (Several beside a crowd of a
-// dozen or more can still be moved a little further than they need. With 30 or so all round the
-// edge, those either side of its widest gap can meet and overlap.)
+// at once). A crowd of more than about six in one place (four "!"s) squeezes: those further out are
+// packed ever tighter, over one another, so none ends far from its own place. (Several beside a
+// crowd of a dozen or more can still be moved a little further than they need. With 30 or so all
+// round the edge, those either side of its widest gap can meet and overlap.)
 [[nodiscard]] std::vector<float> spread_along(const std::vector<float>& along,
                                               const std::vector<float>& room, float length,
                                               const std::vector<float>& last = {});
@@ -146,6 +146,8 @@ class EdgeArrows {
         [[nodiscard]] float stands() const noexcept { return along + nudge + slide; }
     };
     std::vector<Last> last_;
+    int view_w_ = 0; // the view they stood in
+    int view_h_ = 0;
 };
 
 } // namespace wof

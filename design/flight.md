@@ -721,10 +721,11 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
     true way, keeps its order round the edge, and moves no further than it has to. They slide there,
     so no enemy fighter's jumps when one arrives or goes or two change places. (The bombers' shared
     one moves over at once when another of its planes becomes the nearest; friends' slides, #466.)
-  - **A crowd squeezes** (owner; the 80 px is a start value): past about six in one place, those
-    further out are packed ever tighter, over one another, and none ends more than **80 px** from
-    its own place. One player at Wave Scaling 1:1 never meets that many: 6 fighters are in the air
-    at most, 12 at 2:1, 27 with 8 players and 54 with both.
+  - **A crowd squeezes** (owner; the 80 px is a start value): past about six in one place, or four
+    friends' "!"s, which are taller, those further out are packed ever tighter, over one another,
+    and none ends more than **80 px** from its own place. One player at Wave Scaling 1:1 never meets
+    that many enemies: 6 fighters are in the air at most, 12 at 2:1, 27 with 8 players and 54
+    with both.
   - **Farther is darker** (owner; start values): full red within **400 u**, down to half as bright
     at **6,000 u**, where a wave sets out. The locked target is white at any distance.
   - **On top:** the nearer enemy over the farther, friends' arrows over enemies', the locked target
