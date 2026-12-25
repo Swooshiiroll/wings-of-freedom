@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 419> kFloats = {{
+constexpr std::array<FloatKey, 425> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -957,10 +957,15 @@ constexpr std::array<FloatKey, 419> kFloats = {{
      0.0f, 5.0f},
     {"Auto-targeting: takes hold with the aim point within these of the nose (degrees), lets go "
      "past these, the share of full turn and pitch it adds, how far off it uses all of that "
-     "(degrees). Hard follows at this share of your gun's reach, wants this closing speed (u/s) "
-     "per u further, moves the throttle fully this far off that speed (u/s), only when the enemy "
-     "heads within this of your way (degrees). Below the floor (ft) it never pushes the nose "
-     "down; below the stall speed times the margin it won't slow you or climb",
+     "(degrees). Up close Hard also takes hold this near the line of the nose (u), and lets go "
+     "past this many times that angle. Hard follows at this share of your gun's reach, wants this "
+     "closing speed "
+     "(u/s) per u further, uses all of the throttle this far off that speed (u/s), and follows "
+     "only an enemy heading within this of your way (degrees). With the enemy heading this far "
+     "off your way (degrees), or turning this fast (degrees a second), it never slows below your "
+     "best turning speed. Below the floor (ft) it never pushes the nose down; below the stall "
+     "speed times the margin it opens the throttle and won't climb. It leads the aim point's "
+     "movement by turn_lead_s, and turns along with this share of it (follow_share)",
      "autotarget.engage_turn_deg",
      [](Tuning& t) -> float& { return t.rules.autotarget.engage_turn_deg; }, 0.0f, 90.0f},
     {nullptr, "autotarget.engage_pitch_deg",
@@ -969,6 +974,10 @@ constexpr std::array<FloatKey, 419> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.autotarget.slight_release_deg; }, 0.0f, 90.0f},
     {nullptr, "autotarget.hard_release_deg",
      [](Tuning& t) -> float& { return t.rules.autotarget.hard_release_deg; }, 0.0f, 90.0f},
+    {nullptr, "autotarget.near_u", [](Tuning& t) -> float& { return t.rules.autotarget.near_u; },
+     0.0f, 200.0f},
+    {nullptr, "autotarget.near_release_share",
+     [](Tuning& t) -> float& { return t.rules.autotarget.near_release_share; }, 1.0f, 10.0f},
     {nullptr, "autotarget.slight_strength",
      [](Tuning& t) -> float& { return t.rules.autotarget.slight_strength; }, 0.0f, 1.0f},
     {nullptr, "autotarget.hard_strength",
@@ -985,12 +994,20 @@ constexpr std::array<FloatKey, 419> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.autotarget.full_throttle_u_s; }, 0.1f, 200.0f},
     {nullptr, "autotarget.throttle_heading_deg",
      [](Tuning& t) -> float& { return t.rules.autotarget.throttle_heading_deg; }, 0.0f, 180.0f},
+    {nullptr, "autotarget.fight_heading_deg",
+     [](Tuning& t) -> float& { return t.rules.autotarget.fight_heading_deg; }, 1.0f, 180.0f},
+    {nullptr, "autotarget.fight_turn_deg_s",
+     [](Tuning& t) -> float& { return t.rules.autotarget.fight_turn_deg_s; }, 1.0f, 360.0f},
     {nullptr, "autotarget.floor_ft",
      [](Tuning& t) -> float& { return t.rules.autotarget.floor_ft; }, 0.0f, 30000.0f},
     {nullptr, "autotarget.stall_margin",
      [](Tuning& t) -> float& { return t.rules.autotarget.stall_margin; }, 1.0f, 3.0f},
+    {nullptr, "autotarget.tight_stall_margin",
+     [](Tuning& t) -> float& { return t.rules.autotarget.tight_stall_margin; }, 1.0f, 3.0f},
     {nullptr, "autotarget.turn_lead_s",
      [](Tuning& t) -> float& { return t.rules.autotarget.turn_lead_s; }, 0.0f, 2.0f},
+    {nullptr, "autotarget.follow_share",
+     [](Tuning& t) -> float& { return t.rules.autotarget.follow_share; }, 0.0f, 2.0f},
     {nullptr, "autotarget.takeover_s",
      [](Tuning& t) -> float& { return t.rules.autotarget.takeover_s; }, 0.0f, 5.0f},
     {nullptr, "autotarget.resume_s",

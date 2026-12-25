@@ -594,8 +594,9 @@ before.
     to its player's earlier attacker instead put Ace Wingmen below Seasoned again: over 8 runs of
     7 Wingmen, kills were 165 / 188 / 161 for Seasoned / Veteran / Ace that way, and
     161 / 212 / 190 fighting on.
-- **It aims like the targeting gauge.** It uses the same lead sum players see, and fires when the
-  gauge says the shot would hit, out to its guns' real reach. Its skill sets how far off it is, and
+- **It aims like the targeting gauge.** It uses the gauge's sums, but leads its target as if it
+  flew straight on, where a player's gauge leads it round its turn (#468), and fires when they say
+  the shot would hit, out to its guns' real reach. Its skill sets how far off it is, and
   since #432 how often it misreads its shot (`skill.md`).
 - **It defends itself.** With an enemy on its tail, it breaks hard with Maneuver, turns the fight
   round and takes that enemy as its target. Its skill sets how soon it notices.

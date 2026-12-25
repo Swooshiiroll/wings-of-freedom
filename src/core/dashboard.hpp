@@ -257,9 +257,10 @@ struct MessageInput {
     float notice_s = 0.0f;
     std::string hold_name; // a button being held (core/controls.hpp): over everything
     float hold_share = 0.0f;
-    std::string offer;           // the next wave, yours to call
-    bool turning_back = false;   // over a closed runway
-    float runway_warn_s = -1.0f; // near the edge with it closed: for this much longer
+    Tone hold_tone = Tone::Warning; // red for the emergencies; a target's isn't one (#472)
+    std::string offer;              // the next wave, yours to call
+    bool turning_back = false;      // over a closed runway
+    float runway_warn_s = -1.0f;    // near the edge with it closed: for this much longer
     // #361's Runway Usage Once: shut until the wave is cleared, so no time to show (owner).
     bool runway_once = false;
     std::string sos_key; // when the SOS can be called: its key

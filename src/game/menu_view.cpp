@@ -353,8 +353,9 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
             return !s.targeting ? "Turn the targeting aid on to use it"
                    : s.auto_targeting == AutoTargeting::Slight
                        ? "A gentle pull onto a lined-up enemy"
-                   : s.auto_targeting == AutoTargeting::Hard ? "Holds your aim; steer to take over"
-                                                             : "You do all the aiming";
+                   : s.auto_targeting == AutoTargeting::Hard
+                       ? "Holds your aim; steer away to take over"
+                       : "You do all the aiming";
         case kGameplayCockpit:
             return s.cockpit == CockpitMode::Full        ? "Hits mark the panel and upset gauges"
                    : s.cockpit == CockpitMode::LooksOnly ? "Marks only: gauges read true"
