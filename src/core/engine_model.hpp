@@ -266,6 +266,13 @@ class EngineModel {
     [[nodiscard]] bool firing() const noexcept {
         return hurt_ && fault_.ending() ? fault_.fires() : target_.firing;
     }
+    // An engine with no cylinders (EngineBuild::events 0), only its pops (core/engine_pops.hpp):
+    // whether none is due and the last has rung out, so it's exactly silent, and costs next to
+    // nothing, till the next. `x` its last sample.
+    [[nodiscard]] bool resting() const noexcept {
+        return b_.events == 0 && quiet_ >= kPopsRest && active_ == 0 && pop_count_ == 0;
+    }
+    void rest_after(std::int32_t x) noexcept;
     void control() noexcept;
     void build_pulse() noexcept;
     void build_prop() noexcept;
@@ -323,6 +330,8 @@ class EngineModel {
     std::int32_t after_left_ = 0; // control blocks
     std::array<Pop, 8> pops_{};
     int pop_count_ = 0;
+    static constexpr int kPopsRest = 480; // samples next to nothing (10 ms) that end a pop
+    int quiet_ = kPopsRest;
     // The turbo's muffle, and the shrouds'.
     Svf muffle_;
     Svf shroud_;

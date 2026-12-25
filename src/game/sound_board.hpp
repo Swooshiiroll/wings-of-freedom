@@ -259,6 +259,7 @@ class SoundBoard {
     // What plays is the engine model (#419): its revs (core/engine_revs.hpp) follow the throttle
     // by the board's own clock in the world's ticks, as the game's do, started on their aim.
     bool model_ = false;
+    bool pops_ = false; // on a recipe that pops (its `afterfire` line), as a plane
     EngineRevs revs_;
     double clock_s_ = 0.0;
     RevsParams revs_params_;

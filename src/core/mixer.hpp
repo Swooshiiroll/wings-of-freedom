@@ -7,6 +7,7 @@
 #include "core/crash_model.hpp"
 #include "core/engine_fault.hpp"
 #include "core/engine_model.hpp"
+#include "core/engine_pops.hpp"
 #include "core/gun_voice.hpp"
 #include "core/hit_voice.hpp"
 #include "core/sound_recipe.hpp"
@@ -47,6 +48,11 @@ namespace wof {
 // half and 2. It fades in over kModelAttack as it starts, and stopping it fades it out over
 // kModelRelease (a dead engine stops firing by its inputs, not by stopping); it's gone at the end
 // of that, or sooner once every engine has stopped turning (EngineModel::silent).
+//
+// An engine on its recipe that pops (its `afterfire` line, #419) has its pops from the same pool
+// (core/engine_pops.hpp), added to what its synth plays before its muffle, gain and pan, so
+// they're heard as it is: no voice of their own. With the pool all in use an engine on the model
+// has its place, and the recipe plays on without its pops.
 //
 // A fourth plays a plane's guns (#408 build plans B and C; core/gun_voice.hpp): a gun voice from a
 // pool of kGunVoices set aside when the mixer is made (10 KB each on MSVC), its slots on a bank's
@@ -221,6 +227,10 @@ struct VoiceParams {
     // its rpm and load from its revs, a dive's overrun, whether it fires, its airspeed, the
     // high-cut's scale), the left or only one first.
     std::array<EngineInputs, 2> model{};
+    // An engine recipe's pops (#419, its `afterfire` line; ignored by every other voice). A set
+    // that changes them alone leaves the recipe's own glides as they are, so it plays on sample for
+    // sample.
+    PopsHeard pops;
 
     friend constexpr bool operator==(const VoiceParams&, const VoiceParams&) = default;
 };
@@ -488,10 +498,12 @@ class Mixer {
         std::array<std::int64_t, kMaxEngines> turns{};
         std::uint32_t dead = 0;
         int fault_at = 0;
-        int run = -1;   // an engine-model voice's engines (runs_); -1 for any other
-        int gun = -1;   // a gun voice's (guns_); -1 for any other
-        int hit = -1;   // a hit stream's (hits_); -1 for any other
-        int crash = -1; // a crash's (crashes_); -1 for any other
+        int run = -1;      // an engine-model voice's engines (runs_); -1 for any other
+        int pops = -1;     // an engine recipe's pops (runs_ too); -1 for any other
+        VoiceParams asked; // what it was last set to, with pops
+        int gun = -1;      // a gun voice's (guns_); -1 for any other
+        int hit = -1;      // a hit stream's (hits_); -1 for any other
+        int crash = -1;    // a crash's (crashes_); -1 for any other
         bool keep = false;
         bool rings = false;
         Ramp hold; // a ringing voice's own share: 0 while a menu holds it (Q16)
@@ -553,6 +565,10 @@ class Mixer {
     void apply(Slot& s, const VoiceParams& params, bool glide) noexcept;
     [[nodiscard]] Slot* find(VoiceId id) noexcept;
     [[nodiscard]] const Slot* find(VoiceId id) const noexcept;
+    // An engine of the pool nobody has; -1 with all in use.
+    [[nodiscard]] int spare_run() const noexcept;
+    // An engine recipe's pops, from the pool, if there's one to spare.
+    void start_pops(Slot& s, const Recipe& recipe, const VoiceParams& p) noexcept;
     // An engine recipe's faults, as `p` has them (VoiceParams::model).
     static void apply_faults(Slot& s, const VoiceParams& p, bool glide) noexcept;
     void mix_voice(Slot& s, std::int32_t* acc, int frames) noexcept;

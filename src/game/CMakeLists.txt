@@ -14,7 +14,9 @@ add_executable(wof
   ground_view.cpp
   gun_sheet.cpp
   gun_sounds.cpp
+  pops_sheet.cpp
   balance_sheet.cpp
+  outside_sheet.cpp
   blast_sheet.cpp
   blast_sounds.cpp
   crash_sound_sheet.cpp

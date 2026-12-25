@@ -948,23 +948,19 @@ TEST_CASE("The nearest gun_voices firing planes are heard, one already heard ran
     CHECK(a.voice_of(foes[0]) == 0);
 }
 
-TEST_CASE("How others' guns are heard: a share of yours in each mode, by the distance, through the "
-          "air and your cockpit; from the camera in open air at your ARCADE level, the plane it "
-          "rides with full and with no Doppler") {
-    const SoundParams p; // own_guns 0.4, sim_own_guns 0.63, other_guns 1
+TEST_CASE(
+    "How others' guns are heard: a share of yours in ARCADE, in either mode, by the distance, "
+    "through the air and your cockpit; from the camera in open air, the plane it rides with "
+    "full and with no Doppler") {
+    const SoundParams p; // own_guns 0.4, other_guns 1
     const Muffle open;
     // Right beside you: as loud as your own.
-    CHECK(outside_guns_heard(0.0f, HearMode::Arcade, true, open, p).gain ==
-          doctest::Approx(p.own_guns));
-    CHECK(outside_guns_heard(0.0f, HearMode::Simulation, true, open, p).gain ==
-          doctest::Approx(p.sim_own_guns));
-    CHECK(outside_guns_heard(0.0f, HearMode::Simulation, false, open, p).gain ==
-          doctest::Approx(p.own_guns));
+    CHECK(outside_guns_heard(0.0f, open, p).gain == doctest::Approx(p.own_guns));
     // They follow if yours move, and by their share.
     SoundParams q;
     q.own_guns = 0.2f;
     q.other_guns = 0.5f;
-    CHECK(outside_guns_heard(0.0f, HearMode::Arcade, true, open, q).gain == doctest::Approx(0.1f));
+    CHECK(outside_guns_heard(0.0f, open, q).gain == doctest::Approx(0.1f));
 
     Around a;
     a.add(PlaneId::Spitfire9, 0.0f); // you: a closed canopy
@@ -987,16 +983,16 @@ TEST_CASE("How others' guns are heard: a share of yours in each mode, by the dis
     CHECK(v.pan > 0.1f);
     const float pitch = v.pitch;
     CHECK(pitch > 1.1f);
-    // SIMULATION: yours there, through your canopy.
+    // SIMULATION: the same, through your canopy (#463).
     a.mode = HearMode::Simulation;
     v = start(20, 0);
-    CHECK(v.gain == doctest::Approx(0.63f * 0.5f * p.canopy_gain));
+    CHECK(v.gain == doctest::Approx(0.4f * 0.5f * p.canopy_gain));
     CHECK(v.muffle_hz == doctest::Approx(p.canopy_hz));
     CHECK(v.pitch == doctest::Approx(pitch));
     // An open cockpit muffles less.
     a.bodies[0].type = static_cast<std::uint8_t>(PlaneId::Fury1);
     v = start(30, 0);
-    CHECK(v.gain == doctest::Approx(0.63f * 0.5f * p.open_cockpit_gain));
+    CHECK(v.gain == doctest::Approx(0.4f * 0.5f * p.open_cockpit_gain));
     CHECK(v.muffle_hz == doctest::Approx(p.open_cockpit_hz));
     // You down, watching it: open air in SIMULATION too, full, and no Doppler.
     a.bodies[0].outcome = Outcome::Crashed;
@@ -1020,11 +1016,10 @@ TEST_CASE("How others' guns are heard: a share of yours in each mode, by the dis
     CHECK(a.count(K::Stop, 0) == 1);
 
     // Far away: dulled by the air.
-    CHECK(outside_guns_heard(3000.0f, HearMode::Arcade, true, open, p).muffle_hz ==
+    CHECK(outside_guns_heard(3000.0f, open, p).muffle_hz ==
           doctest::Approx(air_muffle(3000.0f, p).hz));
-    CHECK(outside_guns_heard(3000.0f, HearMode::Simulation, true,
-                             cockpit_muffle(Cockpit::Closed, p), p)
-              .muffle_hz < p.canopy_hz);
+    CHECK(outside_guns_heard(3000.0f, cockpit_muffle(Cockpit::Closed, p), p).muffle_hz <
+          p.canopy_hz);
 }
 
 TEST_CASE("A voice playing follows its plane far off and back; Sound Mode sets it once, and starts "
@@ -1079,7 +1074,7 @@ TEST_CASE("Far guns keep their churn (decided 46): eight Brownings 2,000 u off f
     dry.attack_us = 0;
     const auto shots_from = [&](float distance_u) {
         Mixer m(8, 2);
-        VoiceParams v = outside_guns_heard(distance_u, HearMode::Arcade, true, Muffle{}, p);
+        VoiceParams v = outside_guns_heard(distance_u, Muffle{}, p);
         v.muffle_hz = kOpenHz; // (the air's low-pass would smear a click)
         const VoiceId id = m.play_guns(slots, fit.count, seeds, dry, v);
         REQUIRE(m.gun_voice(id) != nullptr);

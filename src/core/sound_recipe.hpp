@@ -82,6 +82,14 @@ namespace wof {
 //                              a straight line to full at full throttle (0.01-1); without it (a
 //                              piston engine) the throttle's 500-3000 line (engine_rpm), a sixth
 //                              at idle
+//   afterfire 0.3 rate 4 for 1.5   it pops after a throttle chop and in a dive with the throttle
+//                              back, as the engine specs' line of the same name says it
+//                              (core/engine_spec.hpp): their size (0-1), how often (1-20 a second;
+//                              4) and how long after a chop (0.2-5 s; 1.5); and `muffle 720`, a
+//                              low-pass they sound through (Hz, 100-4000), a turbo's turbine. Heard
+//                              only as a plane's engine, over the recipe and never in it
+//                              (core/engine_pops.hpp). Without it (every family but those that have
+//                              it), no pops
 //   voice noise
 //     bark 300 width 0.4 depth 0.9   the exhaust bark: the voice swells 300 times a second (at the
 //                              reference rpm, following the engine's speed like a pitch), each
@@ -197,6 +205,16 @@ struct RecipeVoice {
     friend constexpr bool operator==(const RecipeVoice&, const RecipeVoice&) = default;
 };
 
+// An engine recipe's pops (its `afterfire` line; core/engine_pops.hpp).
+struct RecipeAfterfire {
+    std::int32_t size = 0; // Q16 of a full-load pulse x 1.5, as EngineSpec::afterfire; 0: none
+    std::int32_t rate_mhz = 4000;
+    std::int32_t ms = 1500;
+    std::int32_t muffle_mhz = 0; // 0: none
+
+    friend constexpr bool operator==(const RecipeAfterfire&, const RecipeAfterfire&) = default;
+};
+
 struct Recipe {
     std::int32_t length = 0; // samples
     bool loop = false;
@@ -204,6 +222,7 @@ struct Recipe {
     std::int32_t idle = 0; // a jet's idle share of its full pitch (Q16); 0: a piston's 500-3000
     SoundKind kind = SoundKind::None; // its type volume; None: Effects alone
     std::int32_t highcut = 0;         // milli-Hz: the whole sound's 24 dB high-cut; 0: none
+    RecipeAfterfire afterfire;        // its pops as a plane's engine; none without the line
     std::vector<RecipeVoice> voices;  // at most kMaxRecipeVoices
 
     friend bool operator==(const Recipe&, const Recipe&) = default;

@@ -229,13 +229,13 @@ Outside render_outside(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int c
 // loudness, its fit's balance (`trim`, #455), its distance and Doppler, through `outside`.
 template <typename Fires>
 Outside render_fly_by(const std::array<GunSlotPlay, kMaxGunSlots>& slots, int count,
-                      std::string_view who, HearMode mode, const Muffle& outside,
-                      const SoundParams& p, float trim, Fires fires) {
+                      std::string_view who, const Muffle& outside, const SoundParams& p, float trim,
+                      Fires fires) {
     return render_outside(
         slots, count, who, outside_gun_params(p), kFlyByTicks, kFlyByTailTicks,
         [&](int tick) {
             const Heard h = fly_by_heard(static_cast<float>(tick) / 60.0f, p);
-            VoiceParams v = outside_guns_heard(h.distance_u, mode, true, outside, p);
+            VoiceParams v = outside_guns_heard(h.distance_u, outside, p);
             v.pitch = h.pitch;
             v.trim = trim;
             return v;
@@ -609,7 +609,6 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
                             const std::string& what,
                             const std::array<GunSlotPlay, kMaxGunSlots>& slots, int count,
                             bool simulation, bool bursts, float trim = 1.0f) {
-        const HearMode mode = simulation ? HearMode::Simulation : HearMode::Arcade;
         const Muffle outside = simulation ? cockpit_muffle(Cockpit::Closed, params) : Muffle{};
         // A bomber's gunners fire bursts, all at once, as the game's do (core/gunners.hpp), one of
         // them as it's closest; the trigger's guns fire all the way past.
@@ -617,10 +616,9 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
         const auto on = static_cast<int>(std::lround(gunner.burst_s * 60.0f));
         const int cycle = on + static_cast<int>(std::lround(gunner.pause_s * 60.0f));
         const int first = kFlyByTicks / 2 - on / 2; // the middle one's start
-        const Outside o =
-            render_fly_by(slots, count, name, mode, outside, params, trim, [&](int tick) {
-                return !bursts || ((tick - first) % cycle + cycle) % cycle < on;
-            });
+        const Outside o = render_fly_by(slots, count, name, outside, params, trim, [&](int tick) {
+            return !bursts || ((tick - first) % cycle + cycle) % cycle < on;
+        });
         const SoundNumbers n = sound_numbers(o.samples);
         const auto part = [&o](double from, double to) {
             return rms_db(o.samples, static_cast<std::size_t>(from * kRate),
@@ -745,7 +743,7 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
         for (const int u : kFarSteps) {
             const double level = steady(
                 theirs, outside_gun_params(params),
-                outside_guns_heard(static_cast<float>(u), at.mode, true,
+                outside_guns_heard(static_cast<float>(u),
                                    outside_muffle(at.mode, true, at.cockpit, params), params));
             numbers += pad_to(fixed(level, 1) + " dBFS, " + signed_db(level - own) + ", " +
                                   signed_db(level - engine),
@@ -758,8 +756,7 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
     const auto outside_voice = [&](const std::array<GunSlotPlay, kMaxGunSlots>& slots, int count,
                                    float distance_u, float pitch) {
         CostVoice c{slots, count, {}, outside_gun_params(params)};
-        c.heard = outside_guns_heard(distance_u, HearMode::Simulation, true,
-                                     cockpit_muffle(Cockpit::Closed, params), params);
+        c.heard = outside_guns_heard(distance_u, cockpit_muffle(Cockpit::Closed, params), params);
         c.heard.pitch = pitch;
         return c;
     };

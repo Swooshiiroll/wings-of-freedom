@@ -425,7 +425,7 @@ VoiceParams SoundBoard::gun_heard(const SoundLibrary& library, const SoundParams
         const HearMode mode = as ? mode_ : HearMode::Arcade;
         const Cockpit cockpit = as ? cockpit_of(as->plane) : Cockpit::Closed;
         const Heard h = gun_fly_ ? fly_by_heard(fly_s_, p) : Heard{};
-        v = outside_guns_heard(h.distance_u, mode, true, outside_muffle(mode, true, cockpit, p), p);
+        v = outside_guns_heard(h.distance_u, outside_muffle(mode, true, cockpit, p), p);
         v.pan = h.pan;
         v.pitch = h.pitch;
         through = stack_muffles(Muffle{v.muffle_hz, 1.0f}, through);
@@ -518,7 +518,7 @@ VoiceParams SoundBoard::hits_heard(const SoundParams& p) const {
     VoiceParams v = hits_on_you_heard(mode_, p);
     if (hit_fly_) {
         const Heard h = fly_by_heard(fly_s_, p);
-        v = outside_hits_heard(h.distance_u, mode_, true,
+        v = outside_hits_heard(HitsBy::Others, h.distance_u,
                                outside_muffle(mode_, true, Cockpit::Closed, p), p);
         v.pan = h.pan;
         v.pitch = h.pitch;
@@ -1286,6 +1286,15 @@ VoiceParams SoundBoard::heard(const SoundLibrary& library, const SoundParams& p,
                 const float t = static_cast<float>(throttle_) / 100.0f;
                 v.trim = recipe_balance(engine, t).trim;
                 v.engine.level = recipe_level(engine.family, t);
+                if (pops_) {
+                    // Its pops as the throttle is shut (its `afterfire` line), its revs following;
+                    // flown level, so none of a dive's.
+                    v.pops.firing = engine.engines > 1 ? 3u : 1u;
+                    v.pops.load = static_cast<std::int32_t>(std::lround(t * kUnity));
+                    v.pops.rpm = static_cast<std::int32_t>(
+                        std::lround(std::max(revs_.revs(0), revs_.revs(1)) *
+                                    static_cast<float>(engine.rpm) * kUnity));
+                }
             }
         } else {
             v.engine.highcut = highcut_q16(p.engine_highcut);
@@ -1302,7 +1311,7 @@ VoiceParams SoundBoard::heard(const SoundLibrary& library, const SoundParams& p,
         v.pan = h.pan;
         v.pitch *= h.pitch;
         if (x != nullptr) {
-            v.trim *= own_engine_gain(mode, p) * std::max(0.0f, p.other_engines);
+            v.trim *= outside_engine_gain(p) * std::max(0.0f, p.other_engines);
             through = stack_muffles(outside_muffle(mode, true, cockpit_of(x->plane), p), through);
         }
     } else if (x != nullptr) {
@@ -1326,6 +1335,7 @@ void SoundBoard::stop(Audio* audio) {
     playing_ = false;
     fly_ = false;
     model_ = false;
+    pops_ = false;
     stop_guns(audio);
     stop_hits(audio);
     stop_bombs(audio);
@@ -1361,11 +1371,17 @@ void SoundBoard::start(Audio* audio, const SoundLibrary& library, const SoundPar
             engine.family, engine_row(engine), std::clamp(engine.engines, 1, 2),
             {engine_seed(id, 0, 0), engine_seed(id, 1, 0)}, heard(library, p, rules), how);
     } else {
+        pops_ = x != nullptr && e->parse.recipe.afterfire.size > 0;
+        if (pops_) {
+            revs_ = EngineRevs{};
+            revs_.update(revs_in(library), ticks(), revs_params_);
+        }
         voice_ = audio->start(audio->sound(e->name), heard(library, p, rules), how);
     }
     tuned_ = p;
     playing_ = voice_.valid();
     model_ = model_ && playing_;
+    pops_ = pops_ && playing_;
     fly_ = fly_ && playing_;
     // Started on a bank before the library's (a new one still waiting, Audio::update): a loop
     // starts again once it's there (update).
@@ -1627,12 +1643,13 @@ void SoundBoard::update(float dt, Audio* audio, const SoundLibrary& library, con
     if (!playing_ || audio == nullptr) {
         return;
     }
-    // On the model, its revs follow the throttle (the world's ticks, by the board's clock).
+    // On the model, its revs follow the throttle (the world's ticks, by the board's clock); and for
+    // a recipe's pops.
     const std::array<float, 2> was = revs_.all();
-    if (model_) {
+    if (model_ || pops_) {
         revs_.update(revs_in(library), ticks(), revs_params_);
     }
-    const bool revving = model_ && revs_.all() != was;
+    const bool revving = (model_ || pops_) && revs_.all() != was;
     const VoiceParams now = heard(library, p, rules);
     played_s_ += dt * (loop_ ? 1.0f : now.pitch); // a one-shot's place in its samples
     // The tuning reloaded while it plays (its sound.* keys; sound.engine_highcut moves an
@@ -1915,7 +1932,7 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
             } else if (entry != nullptr && entry->read) {
                 note("RECIPE: ITS SPEC HAS MISTAKES", ui::kWarn);
             } else {
-                note("RECIPE: NO ENGINE SPEC YET", ui::kText);
+                note("RECIPE: NO ENGINE SPEC", ui::kText);
             }
             const std::string twin = engine.engines > 1 ? ", TWIN" : "";
             if (engine.rpm > 0) {
@@ -2032,11 +2049,9 @@ void SoundBoard::draw(SDL_Renderer* r, const SoundLibrary& library, const Settin
             // you, as another plane's (flown past, the line below says).
             if (!gun_fly_) {
                 const VoiceParams own =
-                    bomber
-                        ? outside_guns_heard(0.0f, mode_, true,
-                                             outside_muffle(mode_, true, cockpit_of(as->plane), p),
-                                             p)
-                        : own_guns_heard(mode_, cockpit_of(as->plane), p);
+                    bomber ? outside_guns_heard(
+                                 0.0f, outside_muffle(mode_, true, cockpit_of(as->plane), p), p)
+                           : own_guns_heard(mode_, cockpit_of(as->plane), p);
                 const bool sim = mode_ == HearMode::Simulation;
                 note(std::string(sim ? "SIMULATION, " : "ARCADE, ") +
                          (bomber ? "BESIDE YOU " : "YOU ") +

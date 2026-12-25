@@ -75,8 +75,31 @@ VoiceParams HeardScene::heard_from_camera(const EngineAction& a) const noexcept 
     VoiceParams v = a.params;
     if (how_.camera_before && camera_ && a.body != 0) {
         const float now = a.body == eye_ ? (eye_falls_ ? 1.0f : own_engine_gain(mode_, p_))
-                                         : outside_engine_gain(mode_, false, p_);
+                                         : outside_engine_gain(p_);
         v.trim *= (a.body == eye_ ? 1.0f : own_engine_gain(mode_, p_)) / now;
+    }
+    return v;
+}
+
+// How much louder than ARCADE's the outside's level was before the standard: SIMULATION's own,
+// from your cockpit.
+float HeardScene::sim_over_arcade(float sim, float arcade) const noexcept {
+    const bool louder = old_outside() && mode_ == HearMode::Simulation && !camera_;
+    return louder && arcade > 0.0f ? sim / arcade : 1.0f;
+}
+
+VoiceParams HeardScene::hits_before(const HitStreamAction& a) const noexcept {
+    VoiceParams v = a.params;
+    if (!old_outside() || a.stream == kHitsOnYou) {
+        return v;
+    }
+    const float guns = p_.own_guns * sim_over_arcade(p_.sim_own_guns, p_.own_guns);
+    if (a.stream <= kMaxYourTargets) {
+        v.gain = 1.0f * guns; // (sound.your_hits, format 72's)
+        v.muffle_hz = p_.own_hits_hz;
+        v.pitch = 1.0f;
+    } else {
+        v.gain *= 0.7f / p_.other_hits * guns / p_.own_guns; // (sound.other_hits)
     }
     return v;
 }
@@ -108,7 +131,10 @@ void HeardScene::ring(float gain) {
 }
 
 void HeardScene::run(const EngineAction& a) {
-    const VoiceParams params = heard(heard_from_camera(a));
+    VoiceParams params = heard(heard_from_camera(a));
+    if (a.body != 0 && !how_.before) { // (before the balance they had no such level)
+        params.trim *= sim_over_arcade(p_.sim_own_engine, p_.own_engine);
+    }
     VoiceId& v = engine_voice_[static_cast<std::size_t>(a.slot)];
     if (a.kind == EngineAction::Kind::Set) {
         mixer_.set(v, params);
@@ -135,7 +161,10 @@ void HeardScene::run(const EngineAction& a) {
 }
 
 void HeardScene::run(const GunVoiceAction& a) {
-    const VoiceParams params = heard(a.params);
+    VoiceParams params = heard(a.params);
+    if (a.voice != kOwnGuns) {
+        params.gain *= sim_over_arcade(p_.sim_own_guns, p_.own_guns);
+    }
     VoiceId& v = gun_voice_[static_cast<std::size_t>(a.voice)];
     switch (a.kind) {
     case GunVoiceAction::Kind::Start: {
@@ -165,12 +194,13 @@ void HeardScene::run(const GunVoiceAction& a) {
 
 void HeardScene::run(const HitStreamAction& a) {
     VoiceId& v = hit_voice_[static_cast<std::size_t>(a.stream)];
+    const VoiceParams params = hits_before(a);
     switch (a.kind) {
     case HitStreamAction::Kind::Start: {
         PlayOptions how;
         how.keep = a.keep;
         how.kind = SoundKind::Guns;
-        v = mixer_.play_hits(&t_.hits, a.gun, a.under, a.wide, a.params, how);
+        v = mixer_.play_hits(&t_.hits, a.gun, a.under, a.wide, params, how);
         break;
     }
     case HitStreamAction::Kind::Hits:
@@ -179,7 +209,7 @@ void HeardScene::run(const HitStreamAction& a) {
         }
         break;
     case HitStreamAction::Kind::Set:
-        mixer_.set(v, a.params);
+        mixer_.set(v, params);
         break;
     case HitStreamAction::Kind::Stop:
         mixer_.stop(v);
@@ -201,6 +231,13 @@ void HeardScene::run(const BlastAction& a) {
     } else if (a.kind == BlastAction::Kind::Blast) {
         if (const BlastTables::Sound* s = t_.kit.blasts.find(a.size, a.variant)) {
             v = mixer_.play(t_.kit.blasts.at(*s), s->length, a.params, how);
+        }
+    } else if (a.kind == BlastAction::Kind::Burst || a.kind == BlastAction::Kind::Fire) {
+        const FlakTables& flak = t_.kit.flak;
+        if (const FlakTables::Sound* s = a.kind == BlastAction::Kind::Burst
+                                             ? flak.burst(a.size, a.variant)
+                                             : flak.fire(a.size, a.variant)) {
+            v = mixer_.play(flak.at(*s), s->length, a.params, how);
         }
     } else if (a.kind == BlastAction::Kind::Crash) {
         how.keep = a.slot == kOwnCrashSlot;

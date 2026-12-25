@@ -32,7 +32,7 @@ quality of the samples."**
   family without a good spec (decided 2).
   - **Japan's five** (asked for by the contributor, 2026-12-22; the owner's and the contributor's ears
     pending) came straight onto the model: eleven families on it now, of 24 (Japan's families).
-- **The jet keeps today's recipe** (decided 36); a jet model may come later.
+- **The jet keeps today's recipe** until its own model (decided 55, which replaces 36).
 - **Direction stays** (decided 37): the sound changes with where it's heard from (prop ahead,
   exhaust bark beside, roar behind, a fly-by sweeping through them, on every plane; your own
   plane from the chase view: decided 10 and 11). It comes in the test build after the first
@@ -1300,7 +1300,70 @@ model changed for them.
   note 12 Hz higher, 1.2 dB less above 2 kHz.
 - **Cost:** 0.13 to 0.18% of a core an engine on the PC they were made on (another than the tables'
   above); the busy mix there 1.5% with nine engines, 2.9% with eighteen.
-- **On the Ki-10:** its BMW VI is one of the twelve families still on recipes (decided 53).
+- **On the Ki-10:** its BMW VI plays its recipe, with pops (decided 57).
+
+## The families on recipes (decided 57, 2026-12-24)
+
+The owner heard the seven inline families on the model beside their recipes and prefers the recipes:
+"a steadier, cleaner note, and fuller, more body". So the Allison, Allison Turbo, Jumo 210/211, Jumo
+213, Kestrel, BMW VI and Sabre keep them, exactly as they were, and gained one thing: they pop after
+a throttle chop, as the Merlin has. The pops are as the test build v0.1.2-pre.22 played them, merged
+on the owner's word (2026-12-25).
+
+- **How a family is switched on:** a line in its recipe, `afterfire SIZE [rate N] [for S] [muffle
+  HZ]` (`design/sound.md`, Engine lines), the engine specs' own line of that name. A recipe without
+  it never pops: the radials, the jet, and the fallback recipes of the families on the model. It's
+  in the recipe because it belongs to that sound: it's read again as the file is saved, a `custom/`
+  recipe has its own, and there's no tuning key and no list of families in the code.
+- **When they pop** is the Merlin's rule and the Merlin's code: after a chop (decided 5), in a dive
+  with the throttle back (47) and slowing from cruise with it shut (51). Each engine's pops are an
+  `EngineModel` of an engine with no cylinders (`EngineBuild::events` 0; `core/engine_pops.*`), so
+  only its afterfire is left. It's fed the plane's revs, throttle and overrun as a Merlin's model
+  is.
+- **What they sound like** is the Merlin's too: its pulse and its exhausts, at the size and rate of
+  the family's line, lengthening as its revs fall. The turbo Allison's go through a 720 Hz low-pass,
+  its turbine, and are the smallest.
+- **How loud:** as far over their own engine as the Merlin's over it. A recipe plays about 3.2 dB
+  over a model and its balance takes that off again, so the pops go up by as much (`kPopsOver`).
+- **Never in the recipe:** the mixer adds them to what the recipe's voice plays, before that voice's
+  muffle, gain and pan. So the canopy, distance, Doppler, the ceilings and your wounds treat them as
+  part of the engine, and they need no voice of their own. The sum is wider than 16 bits, so nothing
+  is cut flat.
+- **With no pop sounding the recipe is sample for sample as it was** (tests): at any steady
+  throttle, and again once a pop has rung out, through any muffle. Two things see to that. Between
+  pops the layer is exactly 0 (`EngineModel::resting`). And what the pops need is sent apart from
+  the rest (`VoiceParams::pops`, `pops_worth_sending`): a change in it alone leaves the recipe's own
+  glides as they were (`Mixer::apply`).
+- **Hurt engines** (#410) keep their coughs and backfires, and pop as well. One that's stopped,
+  dead, dying or racing as its plane falls doesn't.
+- **The pool:** the pops use the engine models' pool (`kEngineModelVoices`). If it ever ran out, an
+  engine on the model would have the place and the recipe would play on without its pops.
+- **On the sound board** they pop as a plane, as the throttle is brought back there.
+
+Each line's size is what the family had worked out for the model (the Merlin's is 0.5): Allison,
+Jumo and Jumo 213 0.3, turbo Allison 0.2, Kestrel and BMW VI 0.45, Sabre 0.4; all at 4 a second for
+1.5 s after a chop.
+
+**Measured** (`--sound-sheet`, twelve takes each, yours in ARCADE; peaks against the engine's own at
+full throttle and at idle):
+
+| Family | Size | Pops a second: chop, dive | Loudest over full throttle: chop, dive | Over idle: chop, dive |
+|---|---|---|---|---|
+| `merlin` | 0.5 | 3.0, 2.7 | +4.3, +6.9 dB | +29.6, +32.2 dB |
+| `kestrel` | 0.45 | 2.7, 2.7 | +5.1, +5.0 dB | +31.1, +31.0 dB |
+| `sabre` | 0.4 | 2.7, 2.7 | +2.8, +5.4 dB | +28.8, +31.5 dB |
+| `bmw6` | 0.45 | 3.2, 2.9 | +3.6, +6.5 dB | +29.0, +31.9 dB |
+| `jumo` | 0.3 | 3.0, 2.9 | -0.9, +1.8 dB | +25.8, +28.5 dB |
+| `jumo-213` | 0.3 | 3.0, 2.9 | +0.1, +2.1 dB | +26.1, +28.1 dB |
+| `allison` | 0.3 | 2.3, 2.7 | +0.5, +2.9 dB | +26.8, +29.1 dB |
+| `allison-turbo` | 0.2, muffled | 4.4, 4.4 | -5.1, -0.8 dB | +19.1, +23.4 dB |
+
+The turbo Allison's are the P-38F's two engines', so there are more of them.
+
+- **The cost:** nothing to speak of between pops, and 0.13% of a core a plane while it pops. Nine
+  engines on recipes, mixed: 6.4% of a core without the line, 6.6% with it and none popping, 7.6%
+  with all nine popping at once.
+- **What else moved:** nothing. Every other WAV of the sheet is byte for byte as before the pops.
 
 ## Validation
 
@@ -1366,12 +1429,13 @@ Steps 1 and 2 are built (PR #420).
   P-47 on the board and in flight. **Built** (The review of B, and C), but the board's reference
   playback.
 - **D. Direction** (`wof-sound`, step 3 below; decided 43): outlet patterns and delays, a flyby on
-  the sheet, the angle effect on every heard plane; the second test build. **Waits** (decided
-  53: the engines are good for now).
+  the sheet, the angle effect on every heard plane. **Goes last,** after E and F, over every engine
+  (decided 56).
 - **E. The other 12 piston families** (Kestrel, Mercury, Hercules, Sabre, BMW VI, Jumo 210/211,
-  Jumo 213, Allison, Allison Turbo, Wasp, Twin Wasp, Cyclone; the jet keeps its recipe, decided
-  36), a third test build; then levels of detail and the cost check (step 8). **Waits** (decided
-  53).
+  Jumo 213, Allison, Allison Turbo, Wasp, Twin Wasp, Cyclone), in two batches, the inline engines
+  first (decided 54); then levels of detail and the cost check (step 8). The inline engines keep
+  their recipes, with pops (decided 57: The families on recipes).
+- **F. The jet** (decided 55; The jet, below): a model of its own.
 
 Each step a test build the owner can listen to.
 
@@ -1533,6 +1597,21 @@ samples."
 | 53 | What next after the first test build (v0.1.2-pre.7) | "Engines are good for now, lets move on": the six families stand as built; D (direction) and E (the other 12 piston families) wait for a later round, and the sound work moves on to guns (#408). | Build plan D, E |
 
 The owner confirmed the plan: "Yes, build it" (2026-12-20).
+
+### The remaining engines (2026-12-23)
+
+v0.1.2 was ready to release. Asked whether to, or to wait for the engines still on recipes: "Hold for
+the remaining engines".
+
+| # | Question | Owner's answer | Where |
+|---|---|---|---|
+| 54 | The families still on recipes | In v0.1.2, which waits for them. In two batches: first the inline engines (Allison, Allison Turbo, Jumo 210/211, Jumo 213, Kestrel, BMW VI, Sabre), then the radials (Wasp, Twin Wasp, Cyclone, Mercury, Hercules) | Build plan E |
+| 55 | The jet | **Build a jet model,** in v0.1.2 too. Replaces 36; 13 holds: an afterburner above 95% throttle and real spool lag | The jet; Build plan F |
+| 56 | Direction (37, 43) | In v0.1.2 too, on every engine | Build plan D |
+| 57 | The seven inline families on the model, heard against their recipes (2026-12-24) | "I think I prefer the before ones": a steadier, cleaner note, and fuller, more body. **Old sound, plus the pops:** the seven keep their recipes, and pop after a throttle chop as the Merlin does. Replaces 54's first batch; the radials wait until the owner has compared the first eleven families the same way | The families on recipes |
+
+The order: E's inline engines, E's radials, F, then D over all of them, with the volume balance (#455)
+measured again. Each is heard before the next.
 
 ## Still unconfirmed
 

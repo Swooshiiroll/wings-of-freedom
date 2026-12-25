@@ -418,8 +418,8 @@ void crowd_ceiling(std::span<CrowdOne> crowd, float over_db) noexcept {
     }
 }
 
-float outside_engine_gain(HearMode mode, bool from_cockpit, const SoundParams& p) noexcept {
-    return own_engine_gain(from_cockpit ? mode : HearMode::Arcade, p);
+float outside_engine_gain(const SoundParams& p) noexcept {
+    return own_engine_gain(HearMode::Arcade, p);
 }
 
 float glide_db(float now_db, float to_db, std::uint32_t ticks, float up_ticks) noexcept {

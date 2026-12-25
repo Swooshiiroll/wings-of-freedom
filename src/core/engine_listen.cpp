@@ -192,6 +192,28 @@ float hurt_inputs(EngineListen::Voice& v, const Body& b, const EngineSound& engi
     return level;
 }
 
+// What a recipe engine's pops are worked out from (its `afterfire` line; core/engine_pops.hpp): its
+// revs, throttle and overrun as the model's engines are fed theirs (model_inputs), so they come
+// just when a Merlin's would. None from an engine stopped, dead or dying, nor from one racing as
+// its plane falls.
+PopsHeard pops_heard(const EngineListen::Voice& v, const Body& b, const EngineSound& e,
+                     const Rules& rules) noexcept {
+    PopsHeard out;
+    const RevsInput in = revs_input(b);
+    for (int k = 0; k < std::clamp(e.engines, 1, 2); ++k) {
+        const auto i = static_cast<std::size_t>(k);
+        out.firing |= in.running[i] && v.life[i].good && !v.racing ? 1u << i : 0u;
+    }
+    if (out.firing == 0) {
+        return out;
+    }
+    const float rpm = std::max(v.revs.revs(0), v.revs.revs(1)) * static_cast<float>(e.rpm);
+    out.rpm = static_cast<std::int32_t>(std::lround(std::clamp(rpm, 0.0f, 30'000.0f) * kUnity));
+    out.load = static_cast<std::int32_t>(std::lround(engine_load(in.throttle, true) * kUnity));
+    out.overrun = static_cast<std::int32_t>(std::lround(body_overrun(b, rules) * kUnity));
+    return out;
+}
+
 // Whose an engine is and where it's heard from: yours from your cockpit; yours from the camera, as
 // you fall or crash; one the camera rides with otherwise, another's or yours landed; or another's
 // outside.
@@ -204,8 +226,7 @@ constexpr float kHowlOverDb = 3.0f;
 // `crowd` what the others' ceiling leaves of it.
 void balance_engine(EngineListen::Voice& v, const EngineSound& e, const Body& b, Place place,
                     float top_m_s, float held, float crowd, bool fresh, std::uint32_t now,
-                    HearMode mode, bool from_cockpit, const SoundParams& p,
-                    VoiceParams& heard) noexcept {
+                    HearMode mode, const SoundParams& p, VoiceParams& heard) noexcept {
     // The throttle it's heard at: racing, all of it; dying, what it had.
     float throttle = b.throttle;
     if (v.racing) {
@@ -257,8 +278,8 @@ void balance_engine(EngineListen::Voice& v, const EngineSound& e, const Body& b,
         heard.trim *= bal.trim * glided(b.damage.going_down ? 0.0f : mine);
         return;
     }
-    // Another plane's: a share of your own engine's loudness, and no louder than that at full
-    // throttle however fast it dives; howling down, up to kHowlOverDb over it.
+    // Another plane's: a share of your own engine's loudness in ARCADE (#463), and no louder than
+    // that at full throttle however fast it dives; howling down, up to kHowlOverDb over it.
     const float past = std::max(v.revs.revs(0), v.revs.revs(1)) - 1.0f;
     const float most = v.racing ? kHowlOverDb * std::clamp(past / 0.05f, 0.0f, 1.0f) : 0.0f;
     const float loud = bal.over_db + 20.0f * std::log10(std::max(held, 0.01f));
@@ -266,8 +287,7 @@ void balance_engine(EngineListen::Voice& v, const EngineSound& e, const Body& b,
     // its bang and its grinding, as loud as in level flight.
     const float over = dies ? 0.0f : std::min(0.0f, most - loud);
     const float to = over + 20.0f * std::log10(std::max(crowd, 0.001f));
-    heard.trim *= bal.trim * outside_engine_gain(mode, from_cockpit, p) *
-                  std::max(0.0f, p.other_engines) * glided(to);
+    heard.trim *= bal.trim * outside_engine_gain(p) * std::max(0.0f, p.other_engines) * glided(to);
 }
 
 // Whether either engine still turns.
@@ -608,6 +628,13 @@ bool worth_sending(const VoiceParams& sent, const VoiceParams& now) noexcept {
            moved(sent.pitch, now.pitch, kPitchStep, 0.0f) ||
            moved(sent.rpm, now.rpm, kPitchStep, 0.0f) ||
            moved(sent.muffle_hz, now.muffle_hz, kPitchStep, 0.0f);
+}
+
+bool pops_worth_sending(const PopsHeard& sent, const PopsHeard& now) noexcept {
+    return sent.firing != now.firing || (sent.overrun == 0) != (now.overrun == 0) ||
+           std::abs(sent.load - now.load) > kLoadStep ||
+           std::abs(sent.overrun - now.overrun) > kLoadStep ||
+           moved(static_cast<float>(sent.rpm), static_cast<float>(now.rpm), kPitchStep, 0.0f);
 }
 
 void take_loudest(std::vector<HeardRank>& ranked, int cap, std::vector<int>& out) {
@@ -962,6 +989,9 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
             }
             held = hurt_inputs(*slot, b, engine, rules, p, body == listener.you,
                                body == listener.eye, race, heard);
+            if (recipe.afterfire.size > 0) {
+                heard.pops = pops_heard(*slot, b, engine, rules);
+            }
         }
         const Place place = own                    ? Place::Own
                             : body != listener.eye ? Place::Outside
@@ -972,8 +1002,7 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
         balance_engine(
             *slot, engine, b, place,
             static_cast<float>(airspeed_m_s(plane_of(rules, b).flight.max_level_u_s, rules.scale)),
-            held, crowd_[at].gain, starts || cuts, clocks.own, listener.mode,
-            ear.from == HearFrom::Cockpit, p, heard);
+            held, crowd_[at].gain, starts || cuts, clocks.own, listener.mode, p, heard);
         EngineAction a;
         a.slot = static_cast<int>(slot - voices_.begin());
         a.body = body;
@@ -1007,10 +1036,14 @@ void EngineListen::plan(std::span<const Body> bodies, const Rules& rules, const 
             }
         } else if (worth_sending(slot->sent, heard)) {
             a.kind = EngineAction::Kind::Set;
+        } else if (pops_worth_sending(slot->sent.pops, heard.pops)) {
+            a.kind = EngineAction::Kind::Set;
+            a.params = slot->sent;
+            a.params.pops = heard.pops;
         } else {
             continue;
         }
-        slot->sent = heard;
+        slot->sent = a.params;
         out.push_back(a);
     }
 }

@@ -21,6 +21,8 @@
 #include "core/glide_listen.hpp"
 #include "core/gun_listen.hpp"
 #include "core/gun_spec.hpp"
+#include "core/hit_listen.hpp"
+#include "core/hit_model.hpp"
 #include "core/hurt_flight.hpp"
 #include "core/iso.hpp"
 #include "core/loudness.hpp"
@@ -176,8 +178,9 @@ struct Sky {
         REQUIRE(it != body.end());
         return heard[static_cast<std::size_t>(it - body.begin())];
     }
-    // How loud it is over your own engine at full throttle, from the voices' own numbers: each a
-    // whole engine at full throttle, so its gain and trim over its own balance.
+    // How loud they are over one right beside you in the open, as loud as your own at full throttle
+    // in ARCADE, from the voices' own numbers: each a whole engine at full throttle, so its gain
+    // and trim over its own balance.
     [[nodiscard]] double others_power() const {
         double sum = 0.0;
         for (std::size_t s = 0; s < body.size(); ++s) {
@@ -189,7 +192,7 @@ struct Sky {
                 const float mine = model ? model_balance(e, 1.0f, 1.0f, air, air).trim
                                          : recipe_balance(e, 1.0f).trim;
                 const double g = static_cast<double>(heard[s].gain) * heard[s].trim / mine /
-                                 own_engine_gain(mode, p);
+                                 outside_engine_gain(p);
                 sum += g * g;
             }
         }
@@ -249,7 +252,11 @@ TEST_CASE(
         sky.rules.add_fit(Fit{plane, outfit_with(FitPart::Engine, step)});
         sky.bodies = {flying(sky.rules, plane, 0.0f, 0.0f, throttle)};
         sky.bodies[0].fit = 0;
-        sky.bodies[0].speed_u_s = plane_of(sky.rules, sky.bodies[0]).flight.max_level_u_s;
+        const PlaneRules& flown = plane_of(sky.rules, sky.bodies[0]);
+        sky.bodies[0].speed_u_s = flown.flight.max_level_u_s;
+        if (throttle < 1.0f) { // (level: any faster with its throttle shut, one that pops would)
+            sky.bodies[0].speed_u_s = level_speed_u_s(flown.aero, flown.flight, throttle);
+        }
         for (int t = 0; t < (seconds + 1) * kTicksPerSecond; ++t) {
             sky.frame(true);
         }
@@ -1379,7 +1386,61 @@ TEST_CASE(
         HurtFlight f(Rules{}, PlaneId::Fw190A8, Outfit{}, Trouble::Rough, HurtFlight::From::Beside);
         const SoundParams hushed = f.heard_with(p);
         CHECK(own_engine_gain(mode, hushed) < 1e-5f);
-        CHECK(own_engine_gain(mode, hushed) * hushed.other_engines ==
-              doctest::Approx(own_engine_gain(mode, p) * p.other_engines));
+        CHECK(outside_engine_gain(hushed) * hushed.other_engines ==
+              doctest::Approx(outside_engine_gain(p) * p.other_engines));
+    }
+}
+
+TEST_CASE(
+    "Hits on another plane sit under your own engine at full throttle even right beside you "
+    "(#463), the big guns' louder than the small ones'; and in SIMULATION far further under") {
+    const auto engine = [](HearMode mode) {
+        Sky sky;
+        sky.mode = mode;
+        sky.bodies = {flying(sky.rules, PlaneId::Hurricane1, 0.0f, 0.0f)};
+        for (int t = 0; t < 3 * kTicksPerSecond; ++t) {
+            sky.frame(true);
+        }
+        return loudness_stereo_lufs(std::span(sky.out).subspan(2 * 48'000));
+    };
+    static const HitTables bank = build_hit_tables();
+    const SoundParams p;
+    // A burst of one calibre's, every `every` ticks, `away` u off: its loudest 125 ms, both sides.
+    const auto hits = [&p](Calibre c, int every, float away, const Muffle& through) {
+        Mixer mixer(8, 2);
+        const VoiceId id = mixer.play_hits(&bank, gun_params_of(p), HitBody::Air, false,
+                                           outside_hits_heard(HitsBy::You, away, through, p));
+        std::vector<std::int16_t> one;
+        std::vector<std::int16_t> out(1600);
+        for (int t = 0; t < 120; ++t) {
+            if (t % every == 0) {
+                std::array<HitShot, 2> shots{};
+                const auto surface = static_cast<HitSurface>(t / every % 3);
+                (void)hit_shots(c, surface, false, t / every % kHitVariants, 0, 0, 800, shots);
+                mixer.hit(id, shots[0]);
+            }
+            mixer.mix(out.data(), 800);
+            for (std::size_t i = 0; i < 800; ++i) {
+                one.push_back(out[2 * i]);
+            }
+        }
+        return loudest_lufs(one, 0.125) + 3.01;
+    };
+    const double arcade = engine(HearMode::Arcade);
+    const double sim = engine(HearMode::Simulation);
+    const double rifle = hits(Calibre::Rifle, 3, 1.0f, {});
+    const double cannon = hits(Calibre::Cannon20, 9, 1.0f, {});
+    CHECK(rifle < arcade - 6.0);
+    CHECK(rifle > arcade - 20.0); // (you can still make it out)
+    CHECK(cannon < arcade - 3.0);
+    CHECK(cannon > rifle);
+    CHECK(hits(Calibre::Cannon57, 60, 1.0f, {}) < arcade);
+    // Farther, quieter; and through either cockpit, quieter than in ARCADE and further under your
+    // engine, which is louder there.
+    CHECK(hits(Calibre::Rifle, 3, 800.0f, {}) < rifle - 9.0);
+    for (const Cockpit c : {Cockpit::Closed, Cockpit::Open}) {
+        const double through = hits(Calibre::Cannon20, 9, 1.0f, cockpit_muffle(c, p));
+        CHECK(through < cannon - 3.0);
+        CHECK(through - sim < cannon - arcade - 10.0);
     }
 }

@@ -210,7 +210,11 @@ struct Tuning {
 // 73 (#468): Hard target assistance: its throttle's new sums (autotarget.full_throttle_u_s, now 20,
 // fight_heading_deg, fight_turn_deg_s, tight_stall_margin), its hold up close (near_u,
 // near_release_share) and its steering (follow_share).
-inline constexpr int kTuningFormat = 73;
+// 74 (#463): hits on other planes far quieter, yours (sound.your_hits from 1 to 0.25) and others'
+// (other_hits from 0.7 to 0.18), and yours by distance too. What's outside is a share of ARCADE's
+// levels in both Sound Modes: other planes' guns, hits and light flak of own_guns, no longer
+// sim_own_guns, and their engines of own_engine, no longer sim_own_engine.
+inline constexpr int kTuningFormat = 74;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

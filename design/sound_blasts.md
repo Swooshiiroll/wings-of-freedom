@@ -135,8 +135,8 @@ the loudest. If both planes fall, each then has its own crash.
 - **Two kinds of engine sound:** 11 of the 24 engine families play on the engine model, which can
   drop single firings. The other 13 (the Allisons, Kestrel, Sabre, Hercules, Wasps, Jumos and so on,
   and the jet) still play from their recipes (#419). Those get a simpler version: short dropouts, a
-  wavering pitch and the same bangs, grinding and stop over them. They get the full one as #419
-  moves each to the model.
+  wavering pitch and the same bangs, grinding and stop over them. The seven inline ones stay on
+  their recipes, which the owner prefers (#419, decided 57 in design/sound_engine_model.md).
 
 ### Dying, by its cause (decided 2)
 
@@ -496,7 +496,8 @@ a **(start)** value for the owner's ear.
     for sample as it was without them. The one key sets both how many and how hard. The owner heard
     1 and 2 and chose 2 (decided 24); at 1 there are a third fewer on the last fuel, 3 dB softer.
   - **Not the engine model's own afterfire:** that's a flurry of pops, each the size of one firing,
-    a few milliseconds apart, and 11 of the 24 families have it. These are one bang each, the same
+    a few milliseconds apart, and 18 of the 24 families have it (the seven inline ones on their
+    recipes too, #419). These are one bang each, the same
     on every engine.
 - **How it's known** (`core/engine_listen.*`): from what every plane's state already carries, frame
   by frame. The game writes down why an engine stopped only if the plane isn't already falling, and
@@ -593,11 +594,11 @@ ear.
   - **In ARCADE** a low-pass on everything: 7,000 Hz after the first wound and 2,500 Hz after the
     second (`wound_dull_hz`, `wound_dull_2_hz`).
   - **In SIMULATION** the four cutoffs of your cockpit (other sounds' and your own engine's, closed
-    and open) go down half an octave for each wound (`wound_cockpit`, in octaves). Hits on you, and
-    yours on others, aren't heard through the cockpit, so wounded they get a cutoff of their own, an
-    octave over your engine's: 2,830 Hz after the first wound and 2,000 Hz after the second under a
-    canopy, 6,360 and 4,500 Hz in an open cockpit. The shock opens to just there, so nothing jumps
-    as it ends.
+    and open) go down half an octave for each wound (`wound_cockpit`, in octaves). Your hits on
+    other planes go with the other sounds (#463). Hits on you aren't heard through the cockpit, so
+    wounded they get a cutoff of their own, an octave over your engine's: 2,830 Hz after the first
+    wound and 2,000 Hz after the second under a canopy, 6,360 and 4,500 Hz in an open cockpit. The
+    shock opens to just there, so nothing jumps as it ends.
 - **One place for it:** the mixer (`Mixer::set_hearing`), on the sum of everything that pauses with
   the game, not each planner and not each voice. So a sound that starts in the shock is muffled from
   its first sample, no planner has to know, and it costs one filter however much is playing. Music,
