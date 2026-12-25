@@ -252,8 +252,6 @@ namespace {
     return std::clamp((setting - self.throttle) / kEase, -1.0f, 1.0f);
 }
 
-constexpr float kTightMargin = 1.05f; // over a tight turn's stall speed: closer, Hard won't climb
-
 // The stick for a turn of `need` (1: your full turn). Held tight, the stick is a share of the
 // deeper bank (fly()), which turns up to tight_turn as fast.
 [[nodiscard]] float stick_for(float need, const FlightParams& f, bool tight) noexcept {
@@ -339,7 +337,14 @@ float note_aim(AssistState& state, const Body& self, const AimSolution& aim) noe
         return key != 0 && static_cast<float>(key > 0 ? 1 : -1) * need_deg < 1.0f;
     };
     const bool turn_away = away(in.turn, need_turn);
-    const bool pitch_away = away(in.pitch, need_pitch);
+    // (A pad's stick asks for an angle: one near the aim point's goes with the chase too, as when
+    // it holds the climb you're both in.)
+    const float stick_deg =
+        static_cast<float>(in.pitch) / static_cast<float>(kAxisFull) * flight.pitch_limit_deg;
+    const bool stick_near =
+        in.pitch_follows && aim.locked &&
+        std::abs(stick_deg - (self.pitch_deg + aim.pitch_deg)) <= p.engage_pitch_deg;
+    const bool pitch_away = away(in.pitch, need_pitch) && !stick_near;
     // You've taken the plane back from Hard: it stands off while you steer away from the target,
     // and a moment after.
     if (mode == AutoTargeting::Hard && state.taken) {
@@ -418,7 +423,7 @@ float note_aim(AssistState& state, const Body& self, const AimSolution& aim) noe
     }
     // The margin over the level stall speed covers the turns it flies; a tight one stalls sooner.
     const bool slow = self.stalled || self.speed_u_s < flight.stall_u_s * p.stall_margin ||
-                      (tight && self.speed_u_s < stall_speed(self, flight) * kTightMargin);
+                      (tight && self.speed_u_s < stall_speed(self, flight) * p.tight_stall_margin);
     if (slow) {
         pitch = std::min(pitch, 0.0f); // no climbing into a stall,
         if (works_throttle) {

@@ -103,12 +103,13 @@ struct AutoTargetParams {
     // Hard never slows below your best turning speed. Less of either, and it may slow further.
     float fight_heading_deg = 45.0f;
     float fight_turn_deg_s = 30.0f;
-    float floor_ft = 1000.0f;  // below this it never pushes the nose down
-    float stall_margin = 1.2f; // below the stall speed times this it won't slow or climb
-    float takeover_s = 0.35f;  // Hard: a held key carrying you past lets go after this
-    float resume_s = 1.0f;     // and after your last key away, before it holds again
-    float turn_lead_s = 0.3f;  // steering leads the aim point's movement by this long
-    float follow_share = 1.0f; // how much of the aim point's own movement it turns with
+    float floor_ft = 1000.0f;         // below this it never pushes the nose down
+    float stall_margin = 1.2f;        // below the stall speed times this it won't slow or climb
+    float tight_stall_margin = 1.05f; // in a tight turn, below its own stall speed times this too
+    float takeover_s = 0.35f;         // Hard: a held key carrying you past lets go after this
+    float resume_s = 1.0f;            // and after your last key away, before it holds again
+    float turn_lead_s = 0.3f;         // steering leads the aim point's movement by this long
+    float follow_share = 1.0f;        // how much of the aim point's own movement it turns with
 
     friend constexpr bool operator==(const AutoTargetParams&, const AutoTargetParams&) = default;
 };

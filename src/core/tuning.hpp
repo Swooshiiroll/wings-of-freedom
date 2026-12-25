@@ -208,8 +208,8 @@ struct Tuning {
 // ceilings on theirs and on their guns (engine_crowd_db, gun_crowd_db), and how far apart the
 // lightest guns and the heaviest are (gun_range_db).
 // 73 (#468): Hard target assistance: its throttle's new sums (autotarget.full_throttle_u_s, now 20,
-// fight_heading_deg, fight_turn_deg_s), its hold up close (near_u, near_release_share) and its
-// steering (follow_share).
+// fight_heading_deg, fight_turn_deg_s, tight_stall_margin), its hold up close (near_u,
+// near_release_share) and its steering (follow_share).
 inline constexpr int kTuningFormat = 73;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from

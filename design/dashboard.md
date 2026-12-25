@@ -262,6 +262,8 @@ same. All numbers are (start) values, `tuning.txt` `autotarget.*`.
   - **Which way is away** (#468) counts where the aim point is going, not only how far off it is:
     turning after an enemy, the key of that turn goes with the chase. Lined up, it used to count as
     away, so holding it lost Hard after 0.35 s and kept it off for as long as you steered.
+  - **A pad's stick** asks for a climb or dive angle, so held within 10° of the aim point's
+    (`engage_pitch_deg`) it goes with the chase too.
   - **A key that goes with the chase** adds nothing to Hard's own turn, so it can't throw the nose
     past the aim point. **Maneuver** held with it makes Hard's turn a tight one; Hard never uses it
     by itself.
@@ -280,12 +282,13 @@ same. All numbers are (start) values, `tuning.txt` `autotarget.*`.
     for, unless you move it yourself.
 - **Measured** (#468; 40 one-minute fights each against level-10 pilots, neither plane able to be
   shot down, a simulated pilot who lets go of the keys while it holds): on target 13% before and
-  55% after in a P-26A, 4% and 92% in a P-36A, 2% and 83% in a P-51D (19%, 29% and 16% with it
+  54% after in a P-26A, 4% and 92% in a P-36A, 2% and 83% in a P-51D (19%, 29% and 16% with it
   off); stalled 52%, 45% and 13% of the time before, 5%, 0% and 0% after. A pilot who holds the key
   of the turn was held 2 to 5% of the time before, 79 to 96% after. The figures with it off are from
   after the change, the gauge leading turns.
-- **A plane much faster than its enemy** (a P-51D after an He 51B, the F-22 after anything) can't fly
-  slowly enough to stay behind it and still flies past. Hard hits 2 to 6 times as often as no
+- **A plane much faster than its enemy** (a P-51D after an He 51B, the F-22 after a propeller plane)
+  still flies past it in a turning fight: slowed to its enemy's speed it turns far slower than it, so
+  Hard keeps its turning speed up. It hits 2 to 6 times as often as no
   assistance there too, but holds only a quarter of the time or less.
 - **Safety:** below 1,000 ft it never pushes the nose down, and it lets go if the aim point is
   below that. Near the stall it doesn't climb and opens the throttle all the way, and your

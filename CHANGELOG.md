@@ -20,10 +20,11 @@ them under its version (see CLAUDE.md, "Releasing").
   - **Throttle:** it finds the setting that holds the speed it wants, never slows below your best
     turning speed in a turning fight, opens up fully near the stall, and goes back to where you had
     it when Hard lets go (owner).
-  - **Measured** against level-10 pilots, 40 one-minute fights each: on target 13% to 55% in a P-26A,
+  - **Measured** against level-10 pilots, 40 one-minute fights each: on target 13% to 54% in a P-26A,
     4% to 92% in a P-36A, 2% to 83% in a P-51D; stalled 52% to 5%, 45% to 0% and 13% to 0%.
-  - `kTuningFormat` 73: `autotarget.near_u`, `fight_heading_deg`, `fight_turn_deg_s` and
-    `follow_share` are new, and `full_throttle_u_s` is 20, from 10. No protocol change.
+  - `kTuningFormat` 73: `autotarget.near_u`, `near_release_share`, `fight_heading_deg`,
+    `fight_turn_deg_s`, `tight_stall_margin` and `follow_share` are new, and `full_throttle_u_s` is
+    20, from 10. No protocol change.
 - **Bot skill rework: one skill ladder** (#432, design/skill.md; owner, 2026-12-22). The bots' four
   skills played almost the same, an Ace no better than a Veteran, and none ever wasted a shot. Now
   every number that changes with skill sits on a ladder of ten levels (`core/skill`, `SkillParams`,

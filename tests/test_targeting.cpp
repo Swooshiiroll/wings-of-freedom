@@ -694,6 +694,29 @@ TEST_CASE("On a pad, Hard's pitch is a rate, not the angle a stick asks for (#46
     }
     CHECK(l.state.holding);
     CHECK(std::abs(aim_at(l.w, l.r, 0, l.t).pitch_deg) < 0.7f);
+    // Lined up in that climb, the stick held at its angle goes with it, however long;
+    const float climbing = l.me().pitch_deg;
+    REQUIRE(climbing > 5.0f);
+    const auto at_angle = [&](float deg) {
+        InputCommand in;
+        in.pitch_follows = true;
+        in.pitch = static_cast<std::int8_t>(
+            std::lround(deg / plane_of(l.r, l.me()).flight.pitch_limit_deg * 127.0f));
+        return in;
+    };
+    for (int i = 0; i < kTicksPerSecond; ++i) {
+        static_cast<void>(l.ask(AutoTargeting::Hard, at_angle(climbing + 3.0f)));
+    }
+    CHECK(l.state.holding);
+    // held well past it, it takes the plane back after the moment a held key has.
+    for (int i = 0; i < kTicksPerSecond; ++i) {
+        static_cast<void>(l.ask(AutoTargeting::Hard, at_angle(climbing + 20.0f)));
+    }
+    CHECK_FALSE(l.state.holding);
+    for (int i = 0; i < 2 * kTicksPerSecond; ++i) {
+        static_cast<void>(l.ask(AutoTargeting::Hard));
+    }
+    REQUIRE(l.state.holding);
     // Pushed away from it, the stick is yours at once, angle and all.
     InputCommand down;
     down.pitch = -kAxisFull;
