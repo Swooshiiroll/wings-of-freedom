@@ -269,8 +269,8 @@ struct MessageInput {
 struct Message {
     std::string text;
     Tone tone = Tone::Status;
-    float hold = -1.0f; // a bar after the text, 0..1 (-1: none)
-    std::string accent; // the part of the text in the notices' colour (none: empty)
+    float hold = -1.0f;   // a bar after the text, 0..1 (-1: none)
+    std::string accent{}; // the part of the text in the notices' colour (none: empty)
 };
 [[nodiscard]] Message panel_message(const MessageInput& in);
 
