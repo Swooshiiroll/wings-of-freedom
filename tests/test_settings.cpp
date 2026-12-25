@@ -189,6 +189,25 @@ TEST_CASE("Navigation Tips: on by default, saved, and on for a file from before 
     CHECK(bad.nav_tips);
 }
 
+TEST_CASE("Kill Feed: on by default, saved, and on for a file from before it (#469)") {
+    const Settings s;
+    CHECK(s.kill_feed);
+    CHECK(to_settings(s).find("kill_feed = on\n") != std::string::npos);
+    Settings off;
+    off.kill_feed = false;
+    Settings back;
+    std::string errors;
+    CHECK(from_settings(to_settings(off), back, errors));
+    CHECK_FALSE(back.kill_feed);
+    CHECK(back == off);
+    Settings old; // no key
+    CHECK(from_settings("vsync = off\n", old, errors));
+    CHECK(old.kill_feed);
+    Settings bad;
+    CHECK_FALSE(from_settings("kill_feed = maybe\n", bad, errors));
+    CHECK(bad.kill_feed);
+}
+
 TEST_CASE("Audio: the owner's defaults, saved, and kept for a file from before it (#210)") {
     const Settings s;
     CHECK(s.master_volume == 100);

@@ -173,6 +173,7 @@ struct Settings {
     bool vsync = true;
     bool needle_wag = true; // the dashboard's needles wag (design/dashboard.md)
     bool nav_tips = true;   // the menus' key-prompt lines (Navigation Tips, #358)
+    bool kill_feed = true;  // multiplayer's kill feed (#469, design/kill_feed.md)
     // Options, Audio (#210, design/sound.md): each volume 0 to 100 in steps of kVolumeStep (owner,
     // 2026-12-19).
     int master_volume = 100;

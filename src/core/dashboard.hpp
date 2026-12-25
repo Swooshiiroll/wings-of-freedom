@@ -154,7 +154,8 @@ struct PanelState {
     bool own_blast = false;
     std::string message;
     Tone tone = Tone::Status;
-    float hold = -1.0f;                     // a button held: how full its bar is, 0..1 (-1: none)
+    std::string accent; // the part of the message in the notices' colour: points just won (#469)
+    float hold = -1.0f; // a button held: how full its bar is, 0..1 (-1: none)
     PadFamily pad_family = PadFamily::Xbox; // whose buttons the strip draws
     // What's left of each part (by Part), 1 whole to 0 gone.
     std::array<float, kParts> health{1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
@@ -263,11 +264,13 @@ struct MessageInput {
     bool runway_once = false;
     std::string sos_key; // when the SOS can be called: its key
     std::string status;
+    std::string status_accent; // the part of the status that stands out: points just won (#469)
 };
 struct Message {
     std::string text;
     Tone tone = Tone::Status;
     float hold = -1.0f; // a bar after the text, 0..1 (-1: none)
+    std::string accent; // the part of the text in the notices' colour (none: empty)
 };
 [[nodiscard]] Message panel_message(const MessageInput& in);
 

@@ -765,7 +765,8 @@ void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, con
         if (s.wrecked) {
             broken_words(c, strip, s.message, said, s.shake);
         } else {
-            p.strip_words(strip.cx(), strip.cy(), s.message, said, s.hold, s.pad_family);
+            p.strip_words(strip.cx(), strip.cy(), s.message, said, s.hold, s.pad_family, s.accent,
+                          kAccent);
         }
         lamps(s, p);
         weapons(s, p);

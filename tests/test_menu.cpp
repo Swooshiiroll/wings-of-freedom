@@ -95,6 +95,13 @@ TEST_CASE("Gameplay settings: values change with left, right and select, and Bac
     CHECK_FALSE(s.nav_tips);
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
     CHECK(s.nav_tips);
+    press(m, s, MenuInput::Down); // Kill Feed: on until turned off (#469)
+    REQUIRE(m.row == kGameplayFeed);
+    CHECK(s.kill_feed);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK_FALSE(s.kill_feed);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
+    CHECK(s.kill_feed);
     press(m, s, MenuInput::Down);
     REQUIRE(m.row == kGameplayBack);
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);

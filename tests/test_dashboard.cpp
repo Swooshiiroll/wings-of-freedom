@@ -178,6 +178,19 @@ TEST_CASE("The next wave is offered on the strip, under warnings and notices") {
     CHECK(panel_message(in).text == "EDGE OF THE BATTLE AREA");
 }
 
+TEST_CASE("Points just won stand out on the status line, and on nothing louder (#469)") {
+    MessageInput in;
+    in.status = "WAVE 4   KILLS 8   POINTS 1,240 + 120";
+    in.status_accent = " + 120";
+    CHECK(panel_message(in).text == in.status);
+    CHECK(panel_message(in).accent == " + 120");
+    CHECK(panel_message(in).hold < 0.0f);
+    in.notice = "WAVE 5";
+    in.notice_s = 1.0f;
+    CHECK(panel_message(in).text == "WAVE 5");
+    CHECK(panel_message(in).accent.empty());
+}
+
 TEST_CASE("The message strip says the loudest thing first") {
     MessageInput in;
     in.status = "WAVE 1";
