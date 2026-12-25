@@ -1858,18 +1858,18 @@ std::string format(const char* fmt, ...) {
     return widest;
 }
 
-// Lines of text on a dark backing, with the block's top-left at (x, y). Drawn as the menus' text
-// is (game::ui::text): in capitals (#381), and a pad button's token as the button's picture, not
-// a raw byte the debug font can't draw (#403: the runway pop-up's HOLD <button>: SOS).
+// Lines of text on a dark backing (`backing` its alpha), the block's top-left at (x, y). Drawn as
+// the menus' text is (game::ui::text): in capitals (#381), and a pad button's token as the button's
+// picture, not a raw byte the debug font can't draw (#403: the runway pop-up's HOLD <button>: SOS).
 void draw_text_block(SDL_Renderer* r, float x, float y, const std::vector<std::string>& lines,
-                     SDL_Color colour) {
+                     SDL_Color colour, Uint8 backing = 160) {
     // On whole pixels, so the backing and its text (which ui::text floors) snap together: the
     // runway pop-up's y is a quarter of the view's height.
     x = std::floor(x);
     y = std::floor(y);
     const SDL_FRect back{x, y, widest_line(lines) + 4.0f,
                          static_cast<float>(lines.size()) * 10.0f + 2.0f};
-    SDL_SetRenderDrawColor(r, 0, 0, 0, 160);
+    SDL_SetRenderDrawColor(r, 0, 0, 0, backing);
     SDL_RenderFillRect(r, &back);
     float line_y = y + 2.0f;
     for (const std::string& l : lines) {
@@ -1880,9 +1880,10 @@ void draw_text_block(SDL_Renderer* r, float x, float y, const std::vector<std::s
 
 // The same, centred across a view `view_w` pixels wide.
 void draw_text_centred(SDL_Renderer* r, int view_w, float y, const std::vector<std::string>& lines,
-                       SDL_Color colour) {
+                       SDL_Color colour, Uint8 backing = 160) {
     const float w = widest_line(lines) + 4.0f;
-    draw_text_block(r, std::floor((static_cast<float>(view_w) - w) * 0.5f), y, lines, colour);
+    draw_text_block(r, std::floor((static_cast<float>(view_w) - w) * 0.5f), y, lines, colour,
+                    backing);
 }
 
 [[nodiscard]] SDL_FPoint on_view(const ViewXf& xf, float x, float y, float z) {
@@ -8365,6 +8366,17 @@ int main(int argc, char** argv) {
             if (shot_down) {
                 dashboard.draw_canopy(fit.w, ui_h); // under the dashboard, messages and menus
             }
+            // The kill feed (#469), top right, under the frame rate if that shows: not under the
+            // scoreboard, a menu or the base's panel, where its rows still run out. Over the battle
+            // and its edge arrows, but under every alert and message (#475): the strip, the title
+            // and the runway's pop-up are drawn after it.
+            const bool feed_up = feeding() && !opening && !opts.show_mp &&
+                                 menu.page == MenuPage::Closed && !players_up() && !battle_over() &&
+                                 my_state() != SeatState::AtBase && !keys[SDL_SCANCODE_TAB] &&
+                                 !pad_now.down(PadButton::Back) && !feed.rows().empty();
+            if (feed_up) {
+                feed_view.draw(feed, fit.w, settings.show_fps ? 14 : 4);
+            }
             // The run's opening (#233): the panel slides up from the bottom, lit, its needles at
             // zero and its damage diagram dark; the diagram flickers alive as the needles swing up.
             if (panel_shown(intro, tuning.intro)) {
@@ -8394,7 +8406,8 @@ int main(int argc, char** argv) {
                 title(0.0f, SDL_Color{255, 236, 170, 255}); // the menus' title colour
             }
 
-            // The runway warning pops up over the game as well as on the strip.
+            // The runway warning pops up over the game as well as on the strip. It can reach the
+            // kill feed's rows, so its backing is solid while they show: no name through its words.
             if (!opening && !at_base && !run_ended &&
                 (said.turning_back || said.runway_warn_s >= 0.0f)) {
                 MessageInput runway;
@@ -8403,7 +8416,8 @@ int main(int argc, char** argv) {
                 runway.runway_once = said.runway_once;
                 runway.sos_key = said.sos_key;
                 draw_text_centred(renderer, fit.w, static_cast<float>(ui_h) * 0.25f,
-                                  {panel_message(runway).text}, SDL_Color{255, 96, 72, 255});
+                                  {panel_message(runway).text}, SDL_Color{255, 96, 72, 255},
+                                  feed_up ? Uint8{255} : Uint8{160});
             }
 
             if (training && !overlay && !opening) {
@@ -8476,13 +8490,6 @@ int main(int argc, char** argv) {
                     lines.push_back(std::move(line));
                 }
                 draw_text_block(renderer, 0.0f, 0.0f, lines, SDL_Color{236, 232, 200, 255});
-            }
-            // The kill feed (#469), top right, under the frame rate if that shows: not under the
-            // scoreboard, a menu or the base's panel, where its rows still run out.
-            if (feeding() && !opening && !opts.show_mp && menu.page == MenuPage::Closed &&
-                !players_up() && !battle_over() && my_state() != SeatState::AtBase &&
-                !keys[SDL_SCANCODE_TAB] && !pad_now.down(PadButton::Back)) {
-                feed_view.draw(feed, fit.w, settings.show_fps ? 14 : 4);
             }
             if (opts.show_mp) { // a multiplayer screen over the battle, from samples (#338)
                 game::draw_mp_screen(renderer, opts.mp_screen, mp_sample_for(opts.mp_screen), fit.w,

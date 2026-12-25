@@ -43,6 +43,10 @@ In the play area's top right corner, under the frame rate if that shows.
   the plane it ran into. Two planes that bring each other down are one row.
 - **A crash** is also being lost outside the battle area, and to your own bomb.
 - **Leaving the game** in the air shows nothing.
+- **What it covers** (#475; owner, 2026-12-25: "Kill Feed shows over all", "All except on-screen alerts
+  or messages"): it's drawn over the battle, name tags, and the edge arrows and "!"s, which don't move
+  out of its way. The runway pop-up, the message strip and the opening's title are drawn over it. The
+  pop-up can reach the third row, so its backing is solid while the feed shows.
 - **Hidden** under the scoreboard, a menu, the base's panel and the game's end; its rows still run out.
   It carries on while you watch a teammate.
 - **The setting:** Options > Gameplay, Kill Feed: On (default) or Off (`kill_feed` in `settings.txt`).

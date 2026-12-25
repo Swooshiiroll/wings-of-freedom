@@ -16,6 +16,9 @@ them under its version (see CLAUDE.md, "Releasing").
     announces kills as before.
   - The host tells each loss once, as an event (`EventKind::PlaneLost`). `kNetProtocol` 16.
   - `--kill-feed N` fills it with sample rows for a shot.
+  - It shows over everything in the battle, edge arrows too, but under alerts and messages (#475; owner,
+    2026-12-25): the runway pop-up is drawn over it, with a solid backing while the feed shows. Before,
+    the feed's third row could cover part of it.
 - **Sighted target is quicker, and no warning** (#472; owner, 2026-12-24): holding the target button
   (T, or B on a pad) takes 0.5 s, from 1 s (`kTargetHoldS`), and the message strip says SIGHTING
   TARGET, from SIGHTED TARGET, in its notice amber, not its warning red. SOS and the extinguisher
