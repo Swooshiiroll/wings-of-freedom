@@ -113,7 +113,7 @@ the Controls page (keys) and the Controller page (pad).
 | X / Square | Heavy weapon, held | X |
 | A / Cross | Switch heavy weapon | C |
 | LB / L1 | Maneuver (tight turn; the dive brakes where fitted), held | Space |
-| B / Circle | Tap: next target, further out. Hold 1 s: sighted target, nearest the nose (#396; was the closest) | T (tap / hold) |
+| B / Circle | Tap: next target, further out. Hold 0.5 s: sighted target, nearest the nose (#396; was the closest) | T (tap / hold) |
 | D-pad Up / Down | Zoom the play area in / out | + / - |
 | D-pad Left / Right | Nothing: free to bind (the aiming buttons until #433, below) | |
 | LT / L2 | Extinguisher, hold 1 s | F, hold 1 s |
@@ -211,17 +211,19 @@ Today every gun a plane carries fires on one key. Now (owner, 2026-12-09):
 
 ### Tap and hold
 
-- **One hold time:** 1 s for every hold (owner).
+- **The hold time:** 1 s (owner), but 0.5 s for the target button (owner, 2026-12-24, #472): a
+  stray one wastes nothing.
 - **A button with a tap and a hold job** (B and T: targets):
-  - The tap acts when you let go before 1 s.
-  - The hold acts at 1 s, while the button is still held.
+  - The tap acts when you let go before the hold's time.
+  - The hold acts at that time, while the button is still held.
   - Letting go after a hold does nothing more.
   - So Next target now acts as the key comes up, not as it goes down.
 - **A hold-only button** (the extinguisher and SOS, pad and keyboard): letting go before 1 s does
   nothing, so a stray press can't waste the bottle or the round's one SOS.
 - **The fill** (owner: "Yes, on the message strip"): while a hold is under way, the strip shows
   its name and a filling bar, e.g. `SOS ▮▮▮▯▯`. It takes the strip while held and gives it back
-  on release. A picture is approved before it's built.
+  on release. A picture is approved before it's built. SOS and the extinguisher's are in the
+  strip's red; SIGHTED TARGET is in its notice amber, as news is (owner, 2026-12-24, #472).
 
 ### The new actions
 
@@ -455,7 +457,7 @@ Each phase is its own pull request and test build:
 - **Unit tests** (`src/core`, no SDL):
   - **Pad to command:** the pad state becomes an input command, with dead zone, response, invert,
     the throttle rate and the trigger threshold.
-  - **Tap and hold:** the tap on release before 1 s, the hold at 1 s, the fill, the hold-only
+  - **Tap and hold:** the tap on release before the hold's time, the hold at it, the fill, the hold-only
     actions.
   - **Guns and cannons:** which guns fire for one-kind and mixed planes.
   - **Settings:** the new settings and bindings, read and written back the same; binding a used

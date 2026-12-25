@@ -192,6 +192,28 @@ TEST_CASE("A tap acts on release; a hold acts once at 1 s and its release does n
     CHECK_FALSE(t.update(false, dt).tap);
 }
 
+TEST_CASE("The target button's hold takes half a second, its tap acting before that (#472)") {
+    constexpr float dt = 1.0f / 60.0f;
+    HoldTimer t{.takes_s = kTargetHoldS};
+    int fired_at = 0;
+    for (int i = 1; i <= 60; ++i) {
+        if (t.update(true, dt).hold) {
+            CHECK(fired_at == 0); // once
+            fired_at = i;
+        }
+        if (i == 15) {
+            REQUIRE(t.share());
+            CHECK(*t.share() == doctest::Approx(0.5f).epsilon(0.02));
+        }
+    }
+    CHECK(fired_at == 30);
+    CHECK_FALSE(t.update(false, dt).tap); // letting go after it does nothing more
+    for (int i = 0; i < 28; ++i) {
+        CHECK_FALSE(t.update(true, dt).hold);
+    }
+    CHECK(t.update(false, dt).tap);
+}
+
 TEST_CASE("A plane with both kinds fires each from its own button; one kind fires from either") {
     CHECK(fired(PlaneId::P26A, true, false) > 0); // machine guns only
     CHECK(fired(PlaneId::P26A, false, true) == fired(PlaneId::P26A, true, false));

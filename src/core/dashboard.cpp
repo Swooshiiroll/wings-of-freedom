@@ -193,7 +193,7 @@ std::vector<Caution> cautions_of(const PanelState& s) {
 
 Message panel_message(const MessageInput& in) {
     if (!in.hold_name.empty()) {
-        return {in.hold_name, Tone::Warning, std::clamp(in.hold_share, 0.0f, 1.0f)};
+        return {in.hold_name, in.hold_tone, std::clamp(in.hold_share, 0.0f, 1.0f)};
     }
     if (in.edge_countdown_s >= 0.0f) {
         return {"RETURN TO THE BATTLE AREA " +
