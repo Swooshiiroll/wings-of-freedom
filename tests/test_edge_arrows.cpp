@@ -2,8 +2,6 @@
 
 #include "core/mp_screens.hpp"
 #include "core/radar.hpp"
-#include "core/track.hpp"
-#include "core/view_xf.hpp"
 
 #include <algorithm>
 #include <array>
@@ -35,8 +33,10 @@ OffScreen plane(std::size_t body, float deg, std::pair<int, int> view, int side 
     OffScreen s;
     s.body = body;
     s.side = side;
-    s.at = edge_arrow(static_cast<float>(w) * 0.5f + 5'000.0f * std::cos(a),
-                      static_cast<float>(h) * 0.5f + 5'000.0f * std::sin(a), w, h, kMargin);
+    const float x = static_cast<float>(w) * 0.5f + 5'000.0f * std::cos(a);
+    const float y = static_cast<float>(h) * 0.5f + 5'000.0f * std::sin(a);
+    s.at = edge_arrow(x, y, w, h, kMargin);
+    s.screens = screens_out(x, y, w, h);
     s.distance = distance;
     return s;
 }
@@ -98,24 +98,20 @@ bool overlap(const PlacedArrow& a, const PlacedArrow& b) {
     });
 }
 
-// A friend `deg` round, about to come into view where its line from the middle meets the edge.
-OffScreen coming(std::size_t body, float deg, std::pair<int, int> view, float above_u = 0.0f,
-                 int side = kPlayerArrows, float distance = 300.0f) {
-    OffScreen s = plane(body, deg, view, side, distance);
-    const float a = deg * std::numbers::pi_v<float> / 180.0f;
-    const EdgeArrow in = edge_arrow(static_cast<float>(view.first) * 0.5f + 5'000.0f * std::cos(a),
-                                    static_cast<float>(view.second) * 0.5f + 5'000.0f * std::sin(a),
-                                    view.first, view.second, 0.0f);
-    s.fly_in = {true, in.x, in.y};
-    s.above_u = above_u;
-    return s;
-}
-
 const PlacedArrow& of(const std::vector<PlacedArrow>& arrows, std::size_t body) {
     const auto at = std::find_if(arrows.begin(), arrows.end(),
                                  [body](const PlacedArrow& a) { return a.body == body; });
     REQUIRE(at != arrows.end());
     return *at;
+}
+
+// A friend `deg` round, close to the view.
+OffScreen close_by(std::size_t body, float deg, std::pair<int, int> view, float above_u = 0.0f,
+                   int side = kPlayerArrows, float distance = 300.0f) {
+    OffScreen s = plane(body, deg, view, side, distance);
+    s.screens = 0.2f;
+    s.above_u = above_u;
+    return s;
 }
 
 } // namespace
@@ -494,172 +490,16 @@ TEST_CASE("The locked enemy is white however far, and on top; friends are over t
     CHECK(arrows[3].colour == kLockedArrow);
 }
 
-namespace {
-
-// A plane at (x, y, z) flying `heading` degrees, `level` u/s across the ground, climbing at
-// `climb` and turning at `turn` degrees a second.
-Track flying(float x, float y, float z, float heading, float level, float climb = 0.0f,
-             float turn = 0.0f) {
-    constexpr float kToRad = std::numbers::pi_v<float> / 180.0f;
-    Track t;
-    t.x = x;
-    t.y = y;
-    t.z = z;
-    t.heading = heading * kToRad;
-    t.sin_h = std::sin(t.heading);
-    t.cos_h = std::cos(t.heading);
-    t.level = level;
-    t.climb = climb;
-    t.turn = turn * kToRad;
-    return t;
-}
-
-} // namespace
-
-TEST_CASE("A plane on course into the view within 2 s is about to fly in, and where (#466)") {
-    // You at 100 u, the view 640 x 254 round you: 1.41 px a u across it, 0.71 up it.
-    constexpr int kW = 640;
-    constexpr int kH = 254;
-    constexpr float kZ = 100.0f;
-    const ViewXf xf = make_view(to_screen(0.0f, 0.0f, kZ), kZ, 600.0f, 0.25f, kW, kH);
-    const Track still = flying(0.0f, 0.0f, kZ, 0.0f, 0.0f);
-    const auto in = [&](const Track& plane) { return flies_in(xf, still, plane, kW, kH); };
-    // The right edge is 226 u east of you, the top 180 u north.
-    CHECK(xf.at(320.0f / std::numbers::sqrt2_v<float>, 0.0f, kZ).x == doctest::Approx(640.0f));
-    // From the east, west, north and south at 200 u/s: there in time, at that edge.
-    const FlyIn east = in(flying(500.0f, 0.0f, kZ, 270.0f, 200.0f));
-    CHECK(east.coming);
-    CHECK(east.x == doctest::Approx(640.0f));
-    CHECK(east.y == doctest::Approx(127.0f).epsilon(0.01));
-    const FlyIn west = in(flying(-500.0f, 0.0f, kZ, 90.0f, 200.0f));
-    CHECK(west.coming);
-    CHECK(std::abs(west.x) < 0.01f);
-    const FlyIn north = in(flying(0.0f, 500.0f, kZ, 180.0f, 200.0f));
-    CHECK(north.coming);
-    CHECK(std::abs(north.y) < 0.01f);
-    CHECK(north.x == doctest::Approx(320.0f).epsilon(0.01));
-    const FlyIn south = in(flying(0.0f, -500.0f, kZ, 0.0f, 200.0f));
-    CHECK(south.coming);
-    CHECK(south.y == doctest::Approx(254.0f));
-    // From 620 u it's there in 1.97 s, from 635 u in 2.05 s. Twice as fast, from twice as far out.
-    CHECK(in(flying(620.0f, 0.0f, kZ, 270.0f, 200.0f)).coming);
-    CHECK_FALSE(in(flying(635.0f, 0.0f, kZ, 270.0f, 200.0f)).coming);
-    CHECK(in(flying(1'000.0f, 0.0f, kZ, 270.0f, 400.0f)).coming);
-    // Still just out of view, going away, or passing outside it: not coming.
-    CHECK_FALSE(in(flying(230.0f, 0.0f, kZ, 0.0f, 0.0f)).coming);
-    CHECK_FALSE(in(flying(230.0f, 0.0f, kZ, 90.0f, 50.0f)).coming);
-    CHECK_FALSE(in(flying(230.0f, 300.0f, kZ, 180.0f, 300.0f)).coming);
-    // Across a corner, however quickly: where it comes in, not where it is now.
-    const FlyIn corner = in(flying(240.0f, 220.0f, kZ, 225.0f, 1'400.0f));
-    CHECK(corner.coming);
-    CHECK(std::abs(corner.y) < 0.01f);
-    CHECK(corner.x > 560.0f);
-    CHECK(corner.x < 630.0f);
-    // From above and below, diving and climbing to you.
-    CHECK(in(flying(400.0f, 0.0f, 400.0f, 270.0f, 150.0f, -80.0f)).coming);
-    CHECK(in(flying(400.0f, 0.0f, 20.0f, 270.0f, 150.0f, 30.0f)).coming);
-}
-
-TEST_CASE("Your own way counts as much as the friend's: caught up, turned to, or flown beside") {
-    constexpr int kW = 640;
-    constexpr int kH = 254;
-    // The view goes with you, wherever you are.
-    const auto in = [&](const Track& you, const Track& plane) {
-        const ViewXf xf = make_view(to_screen(you.x, you.y, you.z), you.z, 600.0f, 0.25f, kW, kH);
-        return flies_in(xf, you, plane, kW, kH);
-    };
-    const Track you = flying(3'000.0f, -2'000.0f, 100.0f, 0.0f, 200.0f, 5.0f);
-    // In formation just out of view, climbing as you do: it stays an arrow.
-    const Track beside = flying(3'240.0f, -2'000.0f, 100.0f, 0.0f, 200.0f, 5.0f);
-    CHECK_FALSE(in(you, beside).coming);
-    // You turn toward it, and it comes in at that side; away from it, and it doesn't.
-    Track turning = flying(3'000.0f, -2'000.0f, 100.0f, 0.0f, 200.0f, 5.0f, 60.0f);
-    const FlyIn turned_to = in(turning, beside);
-    CHECK(turned_to.coming);
-    CHECK(turned_to.x == doctest::Approx(640.0f));
-    turning.turn = -turning.turn;
-    CHECK_FALSE(in(turning, beside).coming);
-    // One ahead of you and slower: you catch it up, and it comes in at the top.
-    const FlyIn caught = in(you, flying(3'000.0f, -1'750.0f, 100.0f, 0.0f, 120.0f, 5.0f));
-    CHECK(caught.coming);
-    CHECK(std::abs(caught.y) < 0.01f);
-    // The same one as fast as you, or one behind and slower: not.
-    CHECK_FALSE(in(you, flying(3'000.0f, -1'750.0f, 100.0f, 0.0f, 200.0f, 5.0f)).coming);
-    CHECK_FALSE(in(you, flying(3'000.0f, -2'250.0f, 100.0f, 0.0f, 120.0f, 5.0f)).coming);
-}
-
-TEST_CASE("Heights count: a plane comes in where it's drawn, higher up the view and bigger") {
-    // Checked against the view itself: where a plane is drawn as it first shows, flown a
-    // thousandth of a second at a time, the view going with you.
-    constexpr int kW = 640;
-    constexpr int kH = 254;
-    const auto shows = [&](const Track& you, const Track& plane) {
-        for (int ms = 0; ms <= 2'000; ++ms) {
-            const float s = 0.001f * static_cast<float>(ms);
-            const Track me = ahead(you, s);
-            const Track it = ahead(plane, s);
-            const ViewXf xf = make_view(to_screen(me.x, me.y, me.z), me.z, 600.0f, 0.25f, kW, kH);
-            const ScreenPt at = xf.at(it.x, it.y, it.z);
-            if (at.x >= 0.0f && at.y >= 0.0f && at.x <= 640.0f && at.y <= 254.0f) {
-                return FlyIn{true, at.x, at.y};
-            }
-        }
-        return FlyIn{};
-    };
-    int came = 0;
-    int stayed = 0;
-    for (const float my_climb : {0.0f, 40.0f, -40.0f}) {
-        const Track you = flying(500.0f, 500.0f, 300.0f, 30.0f, 150.0f, my_climb);
-        const ViewXf xf = make_view(to_screen(you.x, you.y, you.z), you.z, 600.0f, 0.25f, kW, kH);
-        for (const float above : {0.0f, 250.0f, -250.0f}) {
-            for (const float climb : {0.0f, 50.0f, -50.0f}) {
-                for (int from = 0; from < 360; from += 30) { // round you, flying at you
-                    CAPTURE(my_climb);
-                    CAPTURE(above);
-                    CAPTURE(climb);
-                    CAPTURE(from);
-                    const float a = static_cast<float>(from) * std::numbers::pi_v<float> / 180.0f;
-                    const Track plane =
-                        flying(you.x + 520.0f * std::sin(a), you.y + 520.0f * std::cos(a),
-                               you.z + above, static_cast<float>(from) + 180.0f, 200.0f, climb);
-                    const ScreenPt now = xf.at(plane.x, plane.y, plane.z);
-                    if (now.x >= 0.0f && now.y >= 0.0f && now.x <= 640.0f && now.y <= 254.0f) {
-                        continue; // in view already
-                    }
-                    const FlyIn said = flies_in(xf, you, plane, kW, kH);
-                    const FlyIn does = shows(you, plane);
-                    CHECK(said.coming == does.coming);
-                    if (said.coming && does.coming) {
-                        CHECK(std::abs(said.x - does.x) < 8.0f);
-                        CHECK(std::abs(said.y - does.y) < 8.0f);
-                    }
-                    (does.coming ? came : stayed) += 1;
-                }
-            }
-        }
-    }
-    CHECK(came > 100);
-    CHECK(stayed > 20);
-}
-
-TEST_CASE("A turning friend is taken to hold its turn a moment, then fly straight on") {
-    constexpr int kW = 640;
-    constexpr int kH = 254;
-    const ViewXf xf = make_view(to_screen(0.0f, 0.0f, 100.0f), 100.0f, 600.0f, 0.25f, kW, kH);
-    const Track still = flying(0.0f, 0.0f, 100.0f, 0.0f, 0.0f);
-    const auto in = [&](float heading, float turn) {
-        return flies_in(xf, still, flying(350.0f, 0.0f, 100.0f, heading, 200.0f, 0.0f, turn), kW,
-                        kH);
-    };
-    // East of you, flying north, it passes outside; turning left, toward you, it's coming.
-    CHECK_FALSE(in(0.0f, 0.0f).coming);
-    CHECK_FALSE(in(0.0f, 150.0f).coming);
-    CHECK(in(0.0f, -150.0f).coming);
-    // Flying northwest it's coming; turning right, away from you, it isn't.
-    CHECK(in(-45.0f, 0.0f).coming);
-    CHECK_FALSE(in(-45.0f, 150.0f).coming);
-    // Flying away in a hard turn, which would bring it round: only the first 0.3 s counts.
-    CHECK_FALSE(in(90.0f, -120.0f).coming);
+TEST_CASE("How far out of the view, in screens: by the side it's furthest past") {
+    CHECK(screens_out(320.0f, 127.0f, 640, 254) == 0.0f);
+    CHECK(screens_out(0.0f, 254.0f, 640, 254) == 0.0f);
+    CHECK(screens_out(-320.0f, 127.0f, 640, 254) == doctest::Approx(0.5f));
+    CHECK(screens_out(960.0f, 127.0f, 640, 254) == doctest::Approx(0.5f));
+    CHECK(screens_out(320.0f, -127.0f, 640, 254) == doctest::Approx(0.5f));
+    CHECK(screens_out(320.0f, 508.0f, 640, 254) == doctest::Approx(1.0f));
+    // Past a corner: half a screen below, a quarter to the right.
+    CHECK(screens_out(800.0f, 381.0f, 640, 254) == doctest::Approx(0.5f));
+    CHECK(screens_out(1'280.0f, 260.0f, 640, 254) == doctest::Approx(1.0f));
 }
 
 TEST_CASE("A friend's height: higher, about level or lower, without flickering between") {
@@ -735,19 +575,17 @@ TEST_CASE("The three marks: the same ! in each, all one size, the arrow over it 
     CHECK(mark_rects(EdgeMark::Arrow).empty());
 }
 
-TEST_CASE("Each friend about to fly in has its own !, where it comes in, in its colour (#466)") {
+TEST_CASE("Each friend close to the view has its own ! in its colour, and no enemy has (#466)") {
     const std::pair<int, int> view = kViews[1];
     std::vector<OffScreen> seen = {
-        coming(1, 0.0f, view, 100.0f), coming(2, 3.0f, view, -100.0f), coming(3, 6.0f, view, 5.0f),
-        coming(4, 180.0f, view, 50.0f, kEscortArrows),
-        // Two more teammates the same way, not coming in: they still share.
+        close_by(1, 0.0f, view, 100.0f), close_by(2, 3.0f, view, -100.0f),
+        close_by(3, 6.0f, view, 5.0f), close_by(4, 180.0f, view, 50.0f, kEscortArrows),
+        // Two more teammates the same way, farther out: they still share.
         plane(5, 1.0f, view, kPlayerArrows, 2'000.0f),
         plane(6, 4.0f, view, kPlayerArrows, 1'500.0f),
-        // An enemy that is: its arrow doesn't change.
+        // An enemy as close: its arrow doesn't change.
         plane(7, 90.0f, view)};
-    seen.back().fly_in = {true, 320.0f, 254.0f};
-    // The escort's comes in somewhere other than its direction: at the top left.
-    seen[3].fly_in = {true, 60.0f, 0.0f};
+    seen.back().screens = 0.2f;
     EdgeArrows edge;
     const auto arrows = edge.place(seen, view.first, view.second, kMargin, kFrame);
     REQUIRE(arrows.size() == 6u);
@@ -760,8 +598,8 @@ TEST_CASE("Each friend about to fly in has its own !, where it comes in, in its 
     CHECK(of(arrows, 1).colour == kTeammateArrow);
     CHECK(of(arrows, 4).colour == kEscortArrow);
     CHECK(of(arrows, 7).colour == enemy_arrow_colour(1'000.0f));
-    CHECK(of(arrows, 4).x == doctest::Approx(60.0f));
-    CHECK(of(arrows, 4).y == doctest::Approx(kMargin));
+    CHECK(of(arrows, 4).x == doctest::Approx(kMargin));
+    CHECK(of(arrows, 4).y == doctest::Approx(127.0f));
     CHECK(of(arrows, 1).x == doctest::Approx(640.0f - kMargin));
     for (std::size_t i = 0; i < arrows.size(); ++i) {
         for (std::size_t j = i + 1; j < arrows.size(); ++j) {
@@ -785,7 +623,7 @@ TEST_CASE("Six within 50 degrees: no two !s overlap, hardly any touches an arrow
             std::vector<OffScreen> seen;
             for (std::size_t i = 0; i < 6; ++i) {
                 const float deg = toward + near(dice);
-                seen.push_back(all || i % 2 == 0 ? coming(i + 1, deg, view, any(dice) - 180.0f)
+                seen.push_back(all || i % 2 == 0 ? close_by(i + 1, deg, view, any(dice) - 180.0f)
                                                  : plane(i + 1, deg, view));
             }
             EdgeArrows edge;
@@ -817,68 +655,36 @@ TEST_CASE("Six within 50 degrees: no two !s overlap, hardly any touches an arrow
     CHECK(outside == 0);
 }
 
-TEST_CASE("A ! is kept half a second after its friend turns away, then it's an arrow again") {
+TEST_CASE("A ! comes up only within half a screen of the view, without flickering") {
     const std::pair<int, int> view = kViews[1];
     EdgeArrows edge;
-    const auto mark = [&](const OffScreen& s) {
+    const auto mark = [&](float screens, float above_u) {
+        OffScreen s = plane(1, 0.0f, view, kPlayerArrows);
+        s.screens = screens;
+        s.above_u = above_u;
         const auto arrows = edge.place({s}, view.first, view.second, kMargin, kFrame);
         REQUIRE(arrows.size() == 1u);
+        // Where its arrow stands: only the shape changes.
+        CHECK(arrows[0].x == doctest::Approx(s.at.x));
+        CHECK(arrows[0].y == doctest::Approx(s.at.y));
         return arrows[0].mark;
     };
-    const OffScreen away = plane(1, 0.0f, view, kPlayerArrows);
-    CHECK(mark(away) == EdgeMark::Arrow); // never coming: no "!"
-    CHECK(mark(coming(1, 0.0f, view)) == EdgeMark::Level);
-    int frames = 0;
-    while (mark(away) != EdgeMark::Arrow) {
-        ++frames;
-        REQUIRE(frames < 60);
+    // Closer and closer: at half a screen, at once.
+    CHECK(mark(1.0f, 100.0f) == EdgeMark::Arrow);
+    CHECK(mark(kCloseScreens + 0.01f, 100.0f) == EdgeMark::Arrow);
+    CHECK(mark(kCloseScreens, 100.0f) == EdgeMark::Higher);
+    CHECK(mark(0.01f, 100.0f) == EdgeMark::Higher);
+    // Its height follows, and it stays as long as it's close, however long that is.
+    for (int i = 0; i < 600; ++i) {
+        CHECK(mark(0.3f, -100.0f) == EdgeMark::Lower);
     }
-    CHECK(static_cast<float>(frames) * kFrame == doctest::Approx(kMarkHoldS).epsilon(0.05));
-    // On and off course in turn, it stays a "!", and its height still follows.
-    for (int i = 0; i < 120; ++i) {
-        const float above = i < 60 ? 100.0f : -100.0f;
-        OffScreen s = i % 20 == 0 ? coming(1, 0.0f, view) : away;
-        s.above_u = above;
-        CHECK(mark(s) == (above > 0.0f ? EdgeMark::Higher : EdgeMark::Lower));
-    }
-    // In view and out again: an arrow, not the "!" it was.
-    CHECK(mark(coming(1, 0.0f, view)) != EdgeMark::Arrow);
-    CHECK(edge.place({}, view.first, view.second, kMargin, kFrame).empty());
-    CHECK(mark(away) == EdgeMark::Arrow);
-}
-
-TEST_CASE("A friend's arrow slides to where its ! belongs, and back") {
-    const std::pair<int, int> view = kViews[1];
-    EdgeArrows edge;
-    const auto stands = [&](const OffScreen& s) {
-        const auto arrows = edge.place({s}, view.first, view.second, kMargin, kFrame);
-        REQUIRE(arrows.size() == 1u);
-        return arrows[0];
-    };
-    // To the right of the view, but on course into it at the top, 150 px from the corner.
-    const OffScreen away = plane(1, 0.0f, view, kPlayerArrows);
-    OffScreen in = away;
-    in.fly_in = {true, 490.0f, 0.0f};
-    const PlacedArrow arrow = stands(away);
-    PlacedArrow was = arrow;
-    for (const OffScreen& s : {in, away}) {
-        float furthest = 0.0f;
-        for (int i = 0; i < 90; ++i) {
-            const PlacedArrow now = stands(s);
-            furthest = std::max(furthest, std::hypot(now.x - was.x, now.y - was.y));
-            was = now;
-        }
-        CHECK(furthest > 10.0f); // it moves over,
-        CHECK(furthest < 60.0f); // not in one go (264 px round the edge)
-        if (s.fly_in.coming) {
-            CHECK(was.mark != EdgeMark::Arrow);
-            CHECK(was.x == doctest::Approx(490.0f));
-            CHECK(was.y == doctest::Approx(kMargin));
-        }
-    }
-    CHECK(was.mark == EdgeMark::Arrow);
-    CHECK(was.x == doctest::Approx(arrow.x));
-    CHECK(was.y == doctest::Approx(arrow.y));
+    CHECK(mark(0.3f, 0.0f) == EdgeMark::Level);
+    CHECK(mark(0.3f, kLevelU + 0.5f * kLevelSlackU) == EdgeMark::Level);
+    // Out again: a little past half a screen, then at once; and back in at half a screen.
+    CHECK(mark(kCloseScreens + 0.5f * kCloseSlack, 0.0f) == EdgeMark::Level);
+    CHECK(mark(kCloseScreens + 1.1f * kCloseSlack, 0.0f) == EdgeMark::Arrow);
+    CHECK(mark(kCloseScreens + 0.5f * kCloseSlack, 0.0f) == EdgeMark::Arrow);
+    CHECK(mark(kCloseScreens, 0.0f) == EdgeMark::Level);
 }
 
 TEST_CASE("Friends' shared arrow slides over when another becomes the nearest (#466)") {
@@ -915,7 +721,7 @@ TEST_CASE("Friends' shared arrow slides over when another becomes the nearest (#
 
     // The nearest turns into a "!": it starts from the shared arrow, and so does what's left.
     std::vector<OffScreen> split = friends(600.0f, 500.0f);
-    split[1] = coming(2, 10.0f, view);
+    split[1] = close_by(2, 10.0f, view);
     const auto two = edge.place(split, view.first, view.second, kMargin, kFrame);
     REQUIRE(two.size() == 2u);
     CHECK(of(two, 2).mark == EdgeMark::Level);
@@ -941,7 +747,7 @@ TEST_CASE("Friends' shared arrow slides over when another becomes the nearest (#
 
 TEST_CASE("A ! is over everything, the locked enemy's arrow too") {
     const std::pair<int, int> view = kViews[1];
-    std::vector<OffScreen> seen = {coming(1, 0.0f, view), plane(2, 0.0f, view),
+    std::vector<OffScreen> seen = {close_by(1, 0.0f, view), plane(2, 0.0f, view),
                                    plane(3, 0.0f, view, kPlayerArrows), plane(4, 0.0f, view)};
     seen[1].locked = true;
     EdgeArrows edge;
@@ -960,7 +766,7 @@ TEST_CASE("Up to four !s in one place don't overlap, anywhere round the view") {
             CAPTURE(deg);
             std::vector<OffScreen> seen;
             for (std::size_t i = 0; i < 4; ++i) {
-                seen.push_back(coming(i + 1, static_cast<float>(deg), view));
+                seen.push_back(close_by(i + 1, static_cast<float>(deg), view));
             }
             EdgeArrows edge;
             const auto arrows = edge.place(seen, view.first, view.second, kMargin, kFrame);
@@ -971,25 +777,6 @@ TEST_CASE("Up to four !s in one place don't overlap, anywhere round the view") {
                 }
             }
         }
-    }
-}
-
-TEST_CASE("A kept ! stays where its friend last would have come in") {
-    const std::pair<int, int> view = kViews[1];
-    EdgeArrows edge;
-    // To the right of the view, coming in at the top; then it turns away.
-    OffScreen in = plane(1, 0.0f, view, kPlayerArrows);
-    in.fly_in = {true, 300.0f, 0.0f};
-    in.above_u = 120.0f;
-    OffScreen away = in;
-    away.fly_in = {};
-    (void)edge.place({in}, view.first, view.second, kMargin, kFrame);
-    for (int i = 0; i < 20; ++i) { // a third of a second
-        const auto arrows = edge.place({away}, view.first, view.second, kMargin, kFrame);
-        REQUIRE(arrows.size() == 1u);
-        CHECK(arrows[0].mark == EdgeMark::Higher);
-        CHECK(arrows[0].x == doctest::Approx(300.0f));
-        CHECK(arrows[0].y == doctest::Approx(kMargin));
     }
 }
 
@@ -1013,21 +800,5 @@ TEST_CASE("A nearer friend joining two others takes over the arrow nearer to it"
         const float whole = std::hypot(third.at.x - from.x, third.at.y - from.y);
         REQUIRE(whole > 40.0f);
         CHECK(std::hypot(one[0].x - from.x, one[0].y - from.y) < 0.25f * whole);
-    }
-}
-
-TEST_CASE("In a view of another size every arrow is at its place at once") {
-    EdgeArrows edge;
-    for (int i = 0; i < 2; ++i) {
-        for (const auto& view : kViews) {
-            CAPTURE(view.first);
-            const OffScreen in = coming(1, 90.0f, view);
-            for (int frame = 0; frame < 3; ++frame) {
-                const auto arrows = edge.place({in}, view.first, view.second, kMargin, kFrame);
-                REQUIRE(arrows.size() == 1u);
-                CHECK(arrows[0].x == doctest::Approx(static_cast<float>(view.first) * 0.5f));
-                CHECK(arrows[0].y == doctest::Approx(static_cast<float>(view.second) - kMargin));
-            }
-        }
     }
 }

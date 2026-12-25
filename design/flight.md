@@ -729,7 +729,7 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   - **Farther is darker** (owner; start values): full red within **400 u**, down to half as bright
     at **6,000 u**, where a wave sets out. The locked target is white at any distance.
   - **On top:** the nearer enemy over the farther, friends' arrows over enemies', the locked target
-    over those, and over all the "!" of a friend about to fly in (#466; `multiplayer.md`, Edge
+    over those, and over all the "!" of a friend close to the view (#466; `multiplayer.md`, Edge
     arrows).
   - **Bombers** in about the same direction (25°) share one big arrow; their escorts have their own.
   - No numbers, and no height: the mark beside it for higher, level or lower was taken out (owner,

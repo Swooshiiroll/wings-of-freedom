@@ -6,33 +6,15 @@
 #include <vector>
 
 #include "core/colour.hpp"
-#include "core/track.hpp"
 #include "core/view.hpp"
-#include "core/view_xf.hpp"
 
 namespace wof {
 
 // The arrows at the view's edge toward the planes off screen (design/flight.md, Enemies; #464):
 // one for each enemy, and for each direction with teammates, escorts or bombers in it. Those in
 // about the same direction stand side by side along the edge instead of over one another, each
-// still pointing its plane's true way. A friend about to fly into view shows a "!" with its height
+// still pointing its plane's true way. A friend close to the view shows a "!" with its height
 // instead (design/multiplayer.md, Edge arrows; #466).
-
-// Where a plane off screen comes into view, on the view's edge, if it does in time.
-struct FlyIn {
-    bool coming = false;
-    float x = 0.0f;
-    float y = 0.0f;
-};
-
-// Whether `plane` comes into the view within kFlyInS, by its path and that of the plane the view
-// follows (track_of): each holds its turn for kHoldsTurnS, then flies straight on. (Taking them as
-// straight from the start warns later, as planes in a fight are nearly always turning; holding
-// the turn for longer warns a little sooner, but of many more that then turn away.)
-inline constexpr float kFlyInS = 2.0f;
-inline constexpr float kHoldsTurnS = 0.3f;
-[[nodiscard]] FlyIn flies_in(const ViewXf& xf, const Track& followed, const Track& plane,
-                             int view_w, int view_h) noexcept;
 
 // A plane off screen, by its body.
 struct OffScreen {
@@ -42,9 +24,18 @@ struct OffScreen {
     float distance = 0.0f; // across the ground, u
     bool bomber = false;   // a bigger arrow, shared by the bombers in about its direction
     bool locked = false;   // the targeting gauge's enemy: white
-    float above_u = 0.0f;  // a friend's height over the plane the view follows
-    FlyIn fly_in;          // a friend's
+    float screens = 0.0f;  // how far out of the view it is (screens_out)
+    float above_u = 0.0f;  // its height over the plane the view follows
 };
+
+// How far (px, py) is out of the view, in screens: 0.5 is half the view's width past its left or
+// right edge, or half its height past the top or bottom, whichever is the more. 0 inside it.
+[[nodiscard]] float screens_out(float px, float py, int view_w, int view_h) noexcept;
+
+// A friend's arrow is a "!" within this of the view, whichever way it's flying (owner, 2026-12-24),
+// and stays one until kCloseSlack past that, so it doesn't flicker.
+inline constexpr float kCloseScreens = 0.5f;
+inline constexpr float kCloseSlack = 0.05f;
 
 // What stands for a plane: an arrow, or a friend's "!" by where it is against you: with an arrow
 // over it when it's higher, between two bars when it's about level, with an arrow under it when
@@ -53,13 +44,10 @@ struct OffScreen {
 enum class EdgeMark : std::uint8_t { Arrow, Higher, Level, Lower };
 
 // Level is within this of your height: 750 ft, about where pilots start to evade one another
-// (ai.cpp). It stays level until kLevelSlackU past that, so it doesn't flicker.
+// (ai.cpp). It stays level until kLevelSlackU past that.
 inline constexpr float kLevelU = 15.0f;
 inline constexpr float kLevelSlackU = 3.0f;
 [[nodiscard]] EdgeMark height_mark(float above_u, EdgeMark was = EdgeMark::Arrow) noexcept;
-
-// How long a "!" is kept once its friend is no longer about to fly in.
-inline constexpr float kMarkHoldS = 0.5f;
 
 // A "!"'s filled rectangles, px from its middle: no further than kMarkHalfW to each side of it and
 // kMarkHalfH up and down. Drawn with a dark edge 1 px wide all round, as it's thinner than an arrow
@@ -119,14 +107,14 @@ inline constexpr float kArrowFarU = 6'000.0f;
 inline constexpr float kFarArrowShare = 0.5f;
 [[nodiscard]] Colour enemy_arrow_colour(float distance_u) noexcept;
 
-// The arrows from frame to frame, so that none jumps: the nudges slide as one arrives or leaves or
-// two change places, a friend's slides between its arrow's place and its "!"'s, and friends' shared
-// arrow slides over when another of them becomes the nearest.
+// The arrows from frame to frame: the nudges slide, so one arriving or leaving, or two changing
+// places, doesn't make the others jump, and friends' shared arrow slides over when another of them
+// becomes the nearest.
 class EdgeArrows {
   public:
     // This frame's, in drawing order: enemies' from the farthest to the nearest, then friends',
-    // the locked one, and friends about to fly in. `margin` is edge_arrow's; `dt_s` the time since
-    // the last frame.
+    // the locked one, and friends' "!"s. `margin` is edge_arrow's; `dt_s` the time since the last
+    // frame.
     [[nodiscard]] std::vector<PlacedArrow> place(const std::vector<OffScreen>& seen, int view_w,
                                                  int view_h, float margin, float dt_s);
     void clear() noexcept { last_.clear(); }
@@ -136,18 +124,14 @@ class EdgeArrows {
     struct Last {
         std::size_t body = 0;
         std::vector<std::size_t> sharing; // the friends it stood for, if they share
-        float along = 0.0f;               // its own place on the edge, px round it
-        float nudge = 0.0f;               // beside it, clear of the others
-        float slide = 0.0f;               // and what's left of a move here from elsewhere
-        float angle_rad = 0.0f;           // as drawn, `turn` in it: the same for its direction
-        float turn = 0.0f;
+        float nudge = 0.0f;               // from its own place, clear of the others
+        float slide = 0.0f;               // and what's left of its way from the one it took over
+        float stands = 0.0f;              // where that left it, px round the edge
+        float turn = 0.0f;                // what's left of its turn from that one's angle
+        float angle_rad = 0.0f;           // and the angle it was drawn at
         EdgeMark mark = EdgeMark::Arrow;
-        float held_s = 0.0f; // since a "!"'s friend was last on course into view
-        [[nodiscard]] float stands() const noexcept { return along + nudge + slide; }
     };
     std::vector<Last> last_;
-    int view_w_ = 0; // the view they stood in
-    int view_h_ = 0;
 };
 
 } // namespace wof

@@ -12,7 +12,6 @@
 #include <span>
 
 #include "core/map.hpp"
-#include "core/track.hpp"
 #include "core/world.hpp"
 
 namespace wof {
@@ -192,6 +191,57 @@ void ai_parts::keep_flying(Pilot& p, const Body& self, const PlaneRules& plane, 
 }
 
 namespace {
+
+// Where a plane is and how it's moving: along its heading at its speed across the ground, turning
+// as its bank turns it now (core/flight), and up or down at its height rate.
+struct Track {
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float heading = 0.0f; // radians
+    float sin_h = 0.0f;   // and its sine and cosine
+    float cos_h = 1.0f;
+    float level = 0.0f; // u/s across the ground
+    float climb = 0.0f; // u/s of height (at the height share)
+    float turn = 0.0f;  // radians a second, right positive
+};
+[[nodiscard]] Track track_of(const Rules& rules, const Body& b) noexcept {
+    const PlaneRules& plane = plane_of(rules, b);
+    const FlightParams& f = plane.flight;
+    const float pitch = b.pitch_deg * kToRad;
+    const float control = b.stalled ? f.stall_control : 1.0f;
+    const float turn = b.damage.going_down
+                           ? 0.0f
+                           : turn_lean(b.bank_deg, f) * control * turn_rate(f, b.speed_u_s) *
+                                 handling_of(b, plane.damage).turn_share;
+    const float h = b.heading_deg * kToRad;
+    return {b.x,
+            b.y,
+            b.z,
+            h,
+            std::sin(h),
+            std::cos(h),
+            b.speed_u_s * std::cos(pitch),
+            b.speed_u_s * std::sin(pitch) * f.height_share,
+            turn * kToRad};
+}
+// Where it will be `s` seconds on, holding its turn.
+[[nodiscard]] Track ahead(const Track& k, float s) noexcept {
+    Track at = k;
+    at.z += k.climb * s;
+    if (std::abs(k.turn) < 1e-4f) {
+        at.x += k.sin_h * k.level * s;
+        at.y += k.cos_h * k.level * s;
+        return at;
+    }
+    at.heading = k.heading + k.turn * s;
+    at.sin_h = std::sin(at.heading);
+    at.cos_h = std::cos(at.heading);
+    const float r = k.level / k.turn;
+    at.x += r * (k.cos_h - at.cos_h);
+    at.y += r * (at.sin_h - k.sin_h);
+    return at;
+}
 
 // Two planes' avoid zone: avoid_u across, scaled by their size, and a few collision heights up
 // and down.

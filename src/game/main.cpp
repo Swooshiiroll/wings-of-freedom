@@ -227,7 +227,6 @@
 #include "core/targeting.hpp"
 #include "core/targets.hpp"
 #include "core/text.hpp"
-#include "core/track.hpp"
 #include "core/training.hpp"
 #include "core/tuning.hpp"
 #include "core/units.hpp"
@@ -1880,16 +1879,15 @@ SDL_Color sdl_colour(Colour c) {
 }
 
 // Arrows at the view's edge toward the planes off screen (core/edge_arrows.hpp): each enemy's own,
-// and one per direction for friends, side by side, with a "!" by its height for each friend about
-// to fly into view (design/flight.md, Enemies; design/multiplayer.md, Edge arrows). `eye` is the
-// plane the view follows, `drawn` every plane as drawn this frame, by body, and `side` whose it is
+// and one per direction for friends, side by side, with a "!" by its height for each friend close
+// to the view (design/flight.md, Enemies; design/multiplayer.md, Edge arrows). `plane` is the one
+// the view follows, `drawn` every plane as drawn this frame, by body, and `side` whose it is
 // (arrow_sides); `view_h` is the world's rows, above the dashboard; `locked` the body the targeting
 // gauge holds, whose arrow is white; `dt_s` the time since the last frame.
-void draw_edge_arrows(SDL_Renderer* r, EdgeArrows& edge, const ViewXf& xf, const Rules& rules,
-                      const Body& eye, const std::vector<Body>& drawn, const std::vector<int>& side,
-                      int view_w, int view_h, int locked, float dt_s) {
+void draw_edge_arrows(SDL_Renderer* r, EdgeArrows& edge, const ViewXf& xf, const Body& plane,
+                      const std::vector<Body>& drawn, const std::vector<int>& side, int view_w,
+                      int view_h, int locked, float dt_s) {
     constexpr float kMargin = 12.0f;
-    const Track mine = track_of(rules, eye);
     std::vector<OffScreen> seen;
     for (std::size_t i = 0; i < drawn.size() && i < side.size(); ++i) {
         const Body& b = drawn[i];
@@ -1905,20 +1903,9 @@ void draw_edge_arrows(SDL_Renderer* r, EdgeArrows& edge, const ViewXf& xf, const
                             at.y > -reach && at.y < static_cast<float>(view_h) + reach)) {
             continue;
         }
-        OffScreen s;
-        s.body = i;
-        s.side = side[i];
-        s.at = a;
-        s.distance = std::hypot(b.x - eye.x, b.y - eye.y);
-        s.bomber = bomber;
-        s.locked = static_cast<int>(i) == locked;
-        s.above_u = b.z - eye.z;
-        // A friend may be about to fly in: none new while the plane the view follows is falling or
-        // down.
-        if (side[i] != kEnemyArrows && in_the_fight(eye)) {
-            s.fly_in = flies_in(xf, mine, track_of(rules, b), view_w, view_h);
-        }
-        seen.push_back(s);
+        seen.push_back({i, side[i], a, std::hypot(b.x - plane.x, b.y - plane.y), bomber,
+                        static_cast<int>(i) == locked, screens_out(at.x, at.y, view_w, view_h),
+                        b.z - plane.z});
     }
     const auto triangle = [r](SDL_FPoint a, SDL_FPoint b, SDL_FPoint c, SDL_FColor colour) {
         const std::array<SDL_Vertex, 3> v{
@@ -3349,12 +3336,11 @@ int main(int argc, char** argv) {
         RangeSetup flown;
         // The arrows toward the planes off screen (core/edge_arrows.hpp).
         EdgeArrows edge_arrows;
-        std::size_t arrows_from = 0; // the plane they were last measured from
-        TargetLock lock;             // the targeting gauge's enemy
-        AssistState steering;        // auto-targeting's hold on it
-        CockpitDamage cockpit;       // the damage your panel shows
-        NeedleWag wag;               // its needles' springs
-        EngineRevs revs;             // your engines' revs, the tachometer's (#419)
+        TargetLock lock;       // the targeting gauge's enemy
+        AssistState steering;  // auto-targeting's hold on it
+        CockpitDamage cockpit; // the damage your panel shows
+        NeedleWag wag;         // its needles' springs
+        EngineRevs revs;       // your engines' revs, the tachometer's (#419)
         // What the targeting gauge and auto-targeting aim in (#391): the world, or in a player's
         // game the others where they are at your plane's time rather than where they're shown.
         World aim_view;
@@ -8068,15 +8054,12 @@ int main(int argc, char** argv) {
                                     sdl_colour(height_aid_colour(kEnemyArrows, mark.level)));
                 }
             }
-            // No edge arrows while the run is opening (#233), and none sliding on from the view of
-            // another plane.
-            if (opening || eye_body != arrows_from) {
+            // No edge arrows while the run is opening (#233).
+            if (opening) {
                 edge_arrows.clear();
-                arrows_from = eye_body;
-            }
-            if (!opening) {
-                draw_edge_arrows(renderer, edge_arrows, xf, tuning.rules, eye, drawn,
-                                 arrow_sides(world, you), area.w, area.h, locked,
+            } else {
+                draw_edge_arrows(renderer, edge_arrows, xf, eye, drawn, arrow_sides(world, you),
+                                 area.w, area.h, locked,
                                  shot_mode ? static_cast<float>(ticks) * kTickSeconds : frame_s);
             }
 

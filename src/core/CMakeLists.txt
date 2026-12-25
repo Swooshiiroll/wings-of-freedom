@@ -113,7 +113,6 @@ add_library(wof_core STATIC
   launcher_ui.cpp
   targeting.cpp
   targets.cpp
-  track.cpp
   training.cpp
   tuning.cpp
   upgrades.cpp
