@@ -39,6 +39,7 @@ changes the game adds a line under Unreleased.
 - Colours now tell you whose side a plane is on: teammates are green, your escort is blue and enemies are red, on the arrows at the screen's edge, the name tags and the jet's radar. Your friends' height marks match; an enemy's still turn red only when you're level with it. The lobby and the scoreboard keep each player's own colour.
 - The arrows at the screen's edge no longer have a height sign beside them, and they're slimmer, so you can see at once where they point.
 - Every enemy off screen now has its own arrow at the edge, so you can see how many are coming: they line up side by side instead of sharing one, and none hides a teammate's or your escort's. The farther away an enemy is, the darker its arrow.
+- When a teammate or your escort gets close to your screen, its arrow turns into a "!", so you aren't surprised by it. An arrow above the "!" means it's higher than you, one below means it's lower, and flat bars mean it's at your height.
 
 ## [0.1.1-3] - 2026-12-23
 

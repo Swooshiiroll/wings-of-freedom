@@ -33,8 +33,10 @@ OffScreen plane(std::size_t body, float deg, std::pair<int, int> view, int side 
     OffScreen s;
     s.body = body;
     s.side = side;
-    s.at = edge_arrow(static_cast<float>(w) * 0.5f + 5'000.0f * std::cos(a),
-                      static_cast<float>(h) * 0.5f + 5'000.0f * std::sin(a), w, h, kMargin);
+    const float x = static_cast<float>(w) * 0.5f + 5'000.0f * std::cos(a);
+    const float y = static_cast<float>(h) * 0.5f + 5'000.0f * std::sin(a);
+    s.at = edge_arrow(x, y, w, h, kMargin);
+    s.screens = screens_out(x, y, w, h);
     s.distance = distance;
     return s;
 }
@@ -62,22 +64,38 @@ bool overlap(const Triangle& a, const Triangle& b) {
     return true;
 }
 
-bool overlap(const PlacedArrow& a, const PlacedArrow& b) {
-    const auto halves = [](const PlacedArrow& p) {
+// What's drawn for an arrow, in triangles: its two halves, or each of a "!"'s rectangles with its
+// dark edge, on whole pixels.
+std::vector<Triangle> drawn(const PlacedArrow& p) {
+    std::vector<Triangle> parts;
+    const auto add = [&parts](const std::array<Point, 4>& o) {
+        parts.push_back({o[0], o[1], o[2]});
+        parts.push_back({o[0], o[2], o[3]});
+    };
+    for (const MarkRect& m : mark_rects(p.mark)) {
+        const float x = std::round(p.x) + static_cast<float>(m.x - 1);
+        const float y = std::round(p.y) + static_cast<float>(m.y - 1);
+        const auto w = static_cast<float>(m.w + 2);
+        const auto h = static_cast<float>(m.h + 2);
+        add({Point{x, y}, Point{x + w, y}, Point{x + w, y + h}, Point{x, y + h}});
+    }
+    if (p.mark == EdgeMark::Arrow) {
         std::array<Point, 4> o = arrow_outline(p.angle_rad, p.size);
         for (Point& at : o) {
             at = {at[0] + p.x, at[1] + p.y};
         }
-        return std::array<Triangle, 2>{Triangle{o[0], o[1], o[2]}, Triangle{o[0], o[2], o[3]}};
-    };
-    for (const Triangle& s : halves(a)) {
-        for (const Triangle& t : halves(b)) {
-            if (overlap(s, t)) {
-                return true;
-            }
-        }
+        add(o);
     }
-    return false;
+    return parts;
+}
+
+bool overlap(const PlacedArrow& a, const PlacedArrow& b) {
+    const std::vector<Triangle> one = drawn(a);
+    const std::vector<Triangle> other = drawn(b);
+    return std::any_of(one.begin(), one.end(), [&other](const Triangle& s) {
+        return std::any_of(other.begin(), other.end(),
+                           [&s](const Triangle& t) { return overlap(s, t); });
+    });
 }
 
 const PlacedArrow& of(const std::vector<PlacedArrow>& arrows, std::size_t body) {
@@ -85,6 +103,15 @@ const PlacedArrow& of(const std::vector<PlacedArrow>& arrows, std::size_t body) 
                                  [body](const PlacedArrow& a) { return a.body == body; });
     REQUIRE(at != arrows.end());
     return *at;
+}
+
+// A friend `deg` round, close to the view.
+OffScreen close_by(std::size_t body, float deg, std::pair<int, int> view, float above_u = 0.0f,
+                   int side = kPlayerArrows, float distance = 300.0f) {
+    OffScreen s = plane(body, deg, view, side, distance);
+    s.screens = 0.2f;
+    s.above_u = above_u;
+    return s;
 }
 
 } // namespace
@@ -461,4 +488,317 @@ TEST_CASE("The locked enemy is white however far, and on top; friends are over t
     CHECK(arrows[2].body == 3u); // the teammate
     CHECK(arrows[3].body == 1u); // the locked
     CHECK(arrows[3].colour == kLockedArrow);
+}
+
+TEST_CASE("How far out of the view, in screens: by the side it's furthest past") {
+    CHECK(screens_out(320.0f, 127.0f, 640, 254) == 0.0f);
+    CHECK(screens_out(0.0f, 254.0f, 640, 254) == 0.0f);
+    CHECK(screens_out(-320.0f, 127.0f, 640, 254) == doctest::Approx(0.5f));
+    CHECK(screens_out(960.0f, 127.0f, 640, 254) == doctest::Approx(0.5f));
+    CHECK(screens_out(320.0f, -127.0f, 640, 254) == doctest::Approx(0.5f));
+    CHECK(screens_out(320.0f, 508.0f, 640, 254) == doctest::Approx(1.0f));
+    // Past a corner: half a screen below, a quarter to the right.
+    CHECK(screens_out(800.0f, 381.0f, 640, 254) == doctest::Approx(0.5f));
+    CHECK(screens_out(1'280.0f, 260.0f, 640, 254) == doctest::Approx(1.0f));
+}
+
+TEST_CASE("A friend's height: higher, about level or lower, without flickering between") {
+    CHECK(height_mark(0.0f) == EdgeMark::Level);
+    CHECK(height_mark(kLevelU) == EdgeMark::Level); // 750 ft
+    CHECK(height_mark(-kLevelU) == EdgeMark::Level);
+    CHECK(height_mark(kLevelU + 0.1f) == EdgeMark::Higher);
+    CHECK(height_mark(-kLevelU - 0.1f) == EdgeMark::Lower);
+    // Level, it stays so a little further out; not level, it has to come all the way in.
+    CHECK(height_mark(kLevelU + 0.9f * kLevelSlackU, EdgeMark::Level) == EdgeMark::Level);
+    CHECK(height_mark(-kLevelU - 0.9f * kLevelSlackU, EdgeMark::Level) == EdgeMark::Level);
+    CHECK(height_mark(kLevelU + 1.1f * kLevelSlackU, EdgeMark::Level) == EdgeMark::Higher);
+    CHECK(height_mark(kLevelU + 0.1f, EdgeMark::Higher) == EdgeMark::Higher);
+    CHECK(height_mark(kLevelU, EdgeMark::Higher) == EdgeMark::Level);
+}
+
+TEST_CASE("The three marks: the same ! in each, all one size, the arrow over it or under it") {
+    using Pixels = std::vector<std::vector<bool>>;
+    const auto drawn = [](EdgeMark mark) {
+        Pixels rows(2 * kMarkHalfH + 1, std::vector<bool>(2 * kMarkHalfW + 1, false));
+        for (const MarkRect& m : mark_rects(mark)) {
+            for (int y = m.y; y < m.y + m.h; ++y) {
+                for (int x = m.x; x < m.x + m.w; ++x) {
+                    REQUIRE(std::abs(x) <= kMarkHalfW);
+                    REQUIRE(std::abs(y) <= kMarkHalfH);
+                    rows[static_cast<std::size_t>(y + kMarkHalfH)]
+                        [static_cast<std::size_t>(x + kMarkHalfW)] = true;
+                }
+            }
+        }
+        return rows;
+    };
+    const auto width = [](const std::vector<bool>& row) {
+        return std::count(row.begin(), row.end(), true);
+    };
+    const Pixels higher = drawn(EdgeMark::Higher);
+    const Pixels level = drawn(EdgeMark::Level);
+    const Pixels lower = drawn(EdgeMark::Lower);
+    // Each the same either side of the middle, and its rectangles not over one another.
+    for (const EdgeMark mark : {EdgeMark::Higher, EdgeMark::Level, EdgeMark::Lower}) {
+        std::ptrdiff_t filled = 0;
+        for (const std::vector<bool>& row : drawn(mark)) {
+            CHECK(row == std::vector<bool>(row.rbegin(), row.rend()));
+            filled += width(row);
+        }
+        int parts = 0;
+        for (const MarkRect& m : mark_rects(mark)) {
+            parts += m.w * m.h;
+        }
+        CHECK(filled == parts);
+    }
+    // The "!", 9 rows: a stem that narrows, a gap and a dot.
+    const std::array<int, 9> bang{3, 3, 3, 3, 1, 1, 0, 3, 3};
+    for (std::size_t i = 0; i < bang.size(); ++i) {
+        CAPTURE(i);
+        CHECK(width(lower[i]) == bang[i]);
+        CHECK(higher[i + 7] == lower[i]);
+        CHECK(level[i + 4] == lower[i]);
+    }
+    // Three rows clear of it, the arrow comes to a point away from it, or a bar is each side.
+    for (std::size_t i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        CHECK(width(higher[i]) == static_cast<int>(1 + 2 * i));
+        CHECK(lower[15 - i] == higher[i]);
+        CHECK(width(level[i]) == (i == 0 ? 7 : 0));
+        CHECK(level[16 - i] == level[i]);
+    }
+    for (std::size_t i = 4; i < 7; ++i) {
+        CAPTURE(i);
+        CHECK(width(higher[i]) == 0);
+        CHECK(width(lower[i + 5]) == 0);
+    }
+    CHECK(mark_rects(EdgeMark::Arrow).empty());
+}
+
+TEST_CASE("Each friend close to the view has its own ! in its colour, and no enemy has (#466)") {
+    const std::pair<int, int> view = kViews[1];
+    std::vector<OffScreen> seen = {
+        close_by(1, 0.0f, view, 100.0f), close_by(2, 3.0f, view, -100.0f),
+        close_by(3, 6.0f, view, 5.0f), close_by(4, 180.0f, view, 50.0f, kEscortArrows),
+        // Two more teammates the same way, farther out: they still share.
+        plane(5, 1.0f, view, kPlayerArrows, 2'000.0f),
+        plane(6, 4.0f, view, kPlayerArrows, 1'500.0f),
+        // An enemy as close: its arrow doesn't change.
+        plane(7, 90.0f, view)};
+    seen.back().screens = 0.2f;
+    EdgeArrows edge;
+    const auto arrows = edge.place(seen, view.first, view.second, kMargin, kFrame);
+    REQUIRE(arrows.size() == 6u);
+    CHECK(of(arrows, 1).mark == EdgeMark::Higher);
+    CHECK(of(arrows, 2).mark == EdgeMark::Lower);
+    CHECK(of(arrows, 3).mark == EdgeMark::Level);
+    CHECK(of(arrows, 4).mark == EdgeMark::Higher);
+    CHECK(of(arrows, 6).mark == EdgeMark::Arrow);
+    CHECK(of(arrows, 7).mark == EdgeMark::Arrow);
+    CHECK(of(arrows, 1).colour == kTeammateArrow);
+    CHECK(of(arrows, 4).colour == kEscortArrow);
+    CHECK(of(arrows, 7).colour == enemy_arrow_colour(1'000.0f));
+    CHECK(of(arrows, 4).x == doctest::Approx(kMargin));
+    CHECK(of(arrows, 4).y == doctest::Approx(127.0f));
+    CHECK(of(arrows, 1).x == doctest::Approx(640.0f - kMargin));
+    for (std::size_t i = 0; i < arrows.size(); ++i) {
+        for (std::size_t j = i + 1; j < arrows.size(); ++j) {
+            CHECK_FALSE(overlap(arrows[i], arrows[j]));
+        }
+    }
+}
+
+TEST_CASE("Six within 50 degrees: no two !s overlap, hardly any touches an arrow, all in view") {
+    std::mt19937 dice(466); // the same every run
+    std::uniform_real_distribution<float> any(0.0f, 360.0f);
+    std::uniform_real_distribution<float> near(-25.0f, 25.0f);
+    int marks = 0;  // "!"s over one another
+    int arrows = 0; // or over an arrow: two can just touch round a corner
+    int outside = 0;
+    constexpr int kRounds = 3'000;
+    for (const auto& view : kViews) {
+        for (int round = 0; round < kRounds; ++round) {
+            const float toward = any(dice);
+            const bool all = round % 2 == 0; // of them "!"s, or every other one
+            std::vector<OffScreen> seen;
+            for (std::size_t i = 0; i < 6; ++i) {
+                const float deg = toward + near(dice);
+                seen.push_back(all || i % 2 == 0 ? close_by(i + 1, deg, view, any(dice) - 180.0f)
+                                                 : plane(i + 1, deg, view));
+            }
+            EdgeArrows edge;
+            const auto placed = edge.place(seen, view.first, view.second, kMargin, kFrame);
+            REQUIRE(placed.size() == 6u);
+            for (std::size_t i = 0; i < placed.size(); ++i) {
+                for (const Triangle& part : drawn(placed[i])) {
+                    outside += std::any_of(part.begin(), part.end(),
+                                           [&view](const Point& at) {
+                                               return at[0] < 0.0f || at[1] < 0.0f ||
+                                                      at[0] > static_cast<float>(view.first) ||
+                                                      at[1] > static_cast<float>(view.second);
+                                           })
+                                   ? 1
+                                   : 0;
+                }
+                for (std::size_t j = i + 1; j < placed.size(); ++j) {
+                    if (overlap(placed[i], placed[j])) {
+                        ++(placed[i].mark != EdgeMark::Arrow && placed[j].mark != EdgeMark::Arrow
+                               ? marks
+                               : arrows);
+                    }
+                }
+            }
+        }
+    }
+    CHECK(marks == 0);
+    CHECK(arrows <= 6); // of 90,000 pairs with one of each or two arrows
+    CHECK(outside == 0);
+}
+
+TEST_CASE("A ! comes up only within half a screen of the view, without flickering") {
+    const std::pair<int, int> view = kViews[1];
+    EdgeArrows edge;
+    const auto mark = [&](float screens, float above_u) {
+        OffScreen s = plane(1, 0.0f, view, kPlayerArrows);
+        s.screens = screens;
+        s.above_u = above_u;
+        const auto arrows = edge.place({s}, view.first, view.second, kMargin, kFrame);
+        REQUIRE(arrows.size() == 1u);
+        // Where its arrow stands: only the shape changes.
+        CHECK(arrows[0].x == doctest::Approx(s.at.x));
+        CHECK(arrows[0].y == doctest::Approx(s.at.y));
+        return arrows[0].mark;
+    };
+    // Closer and closer: at half a screen, at once.
+    CHECK(mark(1.0f, 100.0f) == EdgeMark::Arrow);
+    CHECK(mark(kCloseScreens + 0.01f, 100.0f) == EdgeMark::Arrow);
+    CHECK(mark(kCloseScreens, 100.0f) == EdgeMark::Higher);
+    CHECK(mark(0.01f, 100.0f) == EdgeMark::Higher);
+    // Its height follows, and it stays as long as it's close, however long that is.
+    for (int i = 0; i < 600; ++i) {
+        CHECK(mark(0.3f, -100.0f) == EdgeMark::Lower);
+    }
+    CHECK(mark(0.3f, 0.0f) == EdgeMark::Level);
+    CHECK(mark(0.3f, kLevelU + 0.5f * kLevelSlackU) == EdgeMark::Level);
+    // Out again: a little past half a screen, then at once; and back in at half a screen.
+    CHECK(mark(kCloseScreens + 0.5f * kCloseSlack, 0.0f) == EdgeMark::Level);
+    CHECK(mark(kCloseScreens + 1.1f * kCloseSlack, 0.0f) == EdgeMark::Arrow);
+    CHECK(mark(kCloseScreens + 0.5f * kCloseSlack, 0.0f) == EdgeMark::Arrow);
+    CHECK(mark(kCloseScreens, 0.0f) == EdgeMark::Level);
+}
+
+TEST_CASE("Friends' shared arrow slides over when another becomes the nearest (#466)") {
+    const std::pair<int, int> view = kViews[1];
+    const auto friends = [&view](float first_u, float second_u) {
+        return std::vector<OffScreen>{plane(1, -10.0f, view, kPlayerArrows, first_u),
+                                      plane(2, 10.0f, view, kPlayerArrows, second_u)};
+    };
+    const auto one = [&view](EdgeArrows& edge, const std::vector<OffScreen>& seen) {
+        const auto arrows = edge.place(seen, view.first, view.second, kMargin, kFrame);
+        REQUIRE(arrows.size() == 1u);
+        return arrows[0];
+    };
+    EdgeArrows edge;
+    const PlacedArrow first = one(edge, friends(500.0f, 600.0f));
+    CHECK(first.body == 1u);
+    // The second is the nearer now: the arrow is its, but starts from where the first's stood.
+    PlacedArrow now = one(edge, friends(600.0f, 500.0f));
+    CHECK(now.body == 2u);
+    EdgeArrows fresh;
+    const PlacedArrow there = one(fresh, friends(600.0f, 500.0f)); // where it belongs
+    const float apart = std::hypot(there.x - first.x, there.y - first.y);
+    REQUIRE(apart > 60.0f);
+    CHECK(std::hypot(now.x - first.x, now.y - first.y) < 0.25f * apart);
+    CHECK(std::abs(now.angle_rad - first.angle_rad) <
+          0.25f * std::abs(there.angle_rad - first.angle_rad));
+    for (int i = 0; i < 60; ++i) {
+        const PlacedArrow next = one(edge, friends(600.0f, 500.0f));
+        CHECK(std::hypot(next.x - now.x, next.y - now.y) < 0.25f * apart);
+        now = next;
+    }
+    CHECK(now.y == doctest::Approx(there.y));
+    CHECK(now.angle_rad == doctest::Approx(there.angle_rad));
+
+    // The nearest turns into a "!": it starts from the shared arrow, and so does what's left.
+    std::vector<OffScreen> split = friends(600.0f, 500.0f);
+    split[1] = close_by(2, 10.0f, view);
+    const auto two = edge.place(split, view.first, view.second, kMargin, kFrame);
+    REQUIRE(two.size() == 2u);
+    CHECK(of(two, 2).mark == EdgeMark::Level);
+    CHECK(of(two, 1).mark == EdgeMark::Arrow);
+    CHECK(std::hypot(of(two, 1).x - now.x, of(two, 1).y - now.y) < 0.25f * apart);
+
+    // One leaving for a direction of its own takes a new arrow there: the first keeps its own.
+    edge.clear();
+    (void)one(edge, friends(500.0f, 600.0f));
+    std::vector<OffScreen> parted = friends(500.0f, 600.0f);
+    parted[1] = plane(2, 60.0f, view, kPlayerArrows, 600.0f);
+    const auto both = edge.place(parted, view.first, view.second, kMargin, kFrame);
+    REQUIRE(both.size() == 2u);
+    CHECK(of(both, 2).x == doctest::Approx(parted[1].at.x));
+    CHECK(of(both, 1).y == doctest::Approx(first.y));
+
+    // An escort's never comes from a teammate's.
+    edge.clear();
+    (void)one(edge, {plane(1, -10.0f, view, kPlayerArrows)});
+    const PlacedArrow escort = one(edge, {plane(2, 10.0f, view, kEscortArrows)});
+    CHECK(escort.y == doctest::Approx(plane(2, 10.0f, view).at.y));
+}
+
+TEST_CASE("A ! is over everything, the locked enemy's arrow too") {
+    const std::pair<int, int> view = kViews[1];
+    std::vector<OffScreen> seen = {close_by(1, 0.0f, view), plane(2, 0.0f, view),
+                                   plane(3, 0.0f, view, kPlayerArrows), plane(4, 0.0f, view)};
+    seen[1].locked = true;
+    EdgeArrows edge;
+    const auto arrows = edge.place(seen, view.first, view.second, kMargin, kFrame);
+    REQUIRE(arrows.size() == 4u);
+    CHECK(arrows[0].body == 4u);
+    CHECK(arrows[1].body == 3u);
+    CHECK(arrows[2].body == 2u);
+    CHECK(arrows[3].body == 1u);
+}
+
+TEST_CASE("Up to four !s in one place don't overlap, anywhere round the view") {
+    for (const auto& view : kViews) {
+        CAPTURE(view.first);
+        for (int deg = 0; deg < 360; deg += 3) {
+            CAPTURE(deg);
+            std::vector<OffScreen> seen;
+            for (std::size_t i = 0; i < 4; ++i) {
+                seen.push_back(close_by(i + 1, static_cast<float>(deg), view));
+            }
+            EdgeArrows edge;
+            const auto arrows = edge.place(seen, view.first, view.second, kMargin, kFrame);
+            REQUIRE(arrows.size() == 4u);
+            for (std::size_t i = 0; i < arrows.size(); ++i) {
+                for (std::size_t j = i + 1; j < arrows.size(); ++j) {
+                    CHECK_FALSE(overlap(arrows[i], arrows[j]));
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("A nearer friend joining two others takes over the arrow nearer to it") {
+    const std::pair<int, int> view = kViews[1];
+    // Two far enough apart for an arrow each, whichever is the nearer to you, then a third between
+    // them, nearest of all and beside the second.
+    for (const float second_u : {700.0f, 900.0f}) {
+        CAPTURE(second_u);
+        const OffScreen first = plane(1, -20.0f, view, kPlayerArrows, 800.0f);
+        const OffScreen second = plane(2, 15.0f, view, kPlayerArrows, second_u);
+        const OffScreen third = plane(3, 2.0f, view, kPlayerArrows, 300.0f);
+        EdgeArrows edge;
+        const auto two = edge.place({first, second}, view.first, view.second, kMargin, kFrame);
+        REQUIRE(two.size() == 2u);
+        const PlacedArrow from = of(two, 2);
+        const auto one =
+            edge.place({first, second, third}, view.first, view.second, kMargin, kFrame);
+        REQUIRE(one.size() == 1u);
+        CHECK(one[0].body == 3u);
+        const float whole = std::hypot(third.at.x - from.x, third.at.y - from.y);
+        REQUIRE(whole > 40.0f);
+        CHECK(std::hypot(one[0].x - from.x, one[0].y - from.y) < 0.25f * whole);
+    }
 }

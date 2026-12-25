@@ -436,8 +436,30 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
   red** (`kTeammateArrow`, `kEscortArrow`, `kEnemyArrow`, `core/mp_screens.hpp`), and the target
   you've locked white.
 - **Edge arrows:** a teammate off screen gets a green edge arrow, whoever they are; teammates in
-  about the same direction share one. It stands beside enemies' arrows, never under them
-  (`flight.md`, Enemies; #464).
+  about the same direction share one, which slides over when another of them becomes the nearest
+  (owner, 2026-12-24, #466). It stands beside enemies' arrows, never under them (`flight.md`,
+  Enemies; #464).
+- **Close to your screen** (owner, 2026-12-24, #466: "Have friendly arrows turn into exclamation
+  marks with an arrow above or below it (depending on altitude relative to the player) when they are
+  getting close to the players screen"): a teammate or an SOS escort within **half a screen** of your
+  view shows a **"!"** in place of its arrow, in the same green or blue (`core/edge_arrows`).
+  - **By distance alone,** whichever way they're flying (owner: "just when a player is within the
+    threshold"; the first build went by who was on course to come in): within half the view's width
+    of its left or right edge and half its height of its top or bottom. It's an arrow again **5%** of
+    a screen past that, so it doesn't flicker.
+  - **Its height against yours:** an arrow over the "!" when they're higher, one under it when
+    they're lower, and a flat bar over and under it when they're level, within **15 u** (750 ft):
+    about where pilots start to evade one another. Once level it stays so up to 18 u, so it doesn't
+    flicker. (The height chevrons beside planes in view are the other way about: they mark where
+    *you* are against the plane.)
+  - **One each,** where their arrow would stand, side by side with the others and drawn over every
+    arrow. Those farther out still share one by direction.
+  - **The look:** steady, with a dark edge, since a teammate's green is close to the fields'.
+  - No setting, and it shows with the Targeting Aid off. The half screen and the 15 u are start
+    values. In bots' battles, seen from the seat of one of six, the "!" is typically up for about a
+    second before its friend comes in (0.3 s with jets), and some "!" is up about two thirds of the
+    time. A friend flying beside you just out of view shows one all along, and so does one that has
+    just flown out.
 - **Names:** a small green name tag over each teammate's plane tells you who it is.
 - **The kill feed,** top right, says who shot down whom, and how (#469, `kill_feed.md`).
 - **Radar and targeting:** teammates show on the jet's radar, and the targeting gauge never locks
