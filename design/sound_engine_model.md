@@ -1608,10 +1608,12 @@ the remaining engines".
 | 54 | The families still on recipes | In v0.1.2, which waits for them. In two batches: first the inline engines (Allison, Allison Turbo, Jumo 210/211, Jumo 213, Kestrel, BMW VI, Sabre), then the radials (Wasp, Twin Wasp, Cyclone, Mercury, Hercules) | Build plan E |
 | 55 | The jet | **Build a jet model,** in v0.1.2 too. Replaces 36; 13 holds: an afterburner above 95% throttle and real spool lag | The jet; Build plan F |
 | 56 | Direction (37, 43) | In v0.1.2 too, on every engine | Build plan D |
-| 57 | The seven inline families on the model, heard against their recipes (2026-12-24) | "I think I prefer the before ones": a steadier, cleaner note, and fuller, more body. **Old sound, plus the pops:** the seven keep their recipes, and pop after a throttle chop as the Merlin does. Replaces 54's first batch; the radials wait until the owner has compared the first eleven families the same way | The families on recipes |
+| 57 | The seven inline families on the model, heard against their recipes (2026-12-24) | "I think I prefer the before ones": a steadier, cleaner note, and fuller, more body. **Old sound, plus the pops:** the seven keep their recipes, and pop after a throttle chop as the Merlin does. Replaces 54's first batch; the radials wait until the owner has compared the first eleven families the same way (58) | The families on recipes |
+| 58 | The first eleven families (both Merlins, DB 60x, BMW 801, both Double Wasps, Kotobuki, both Sakaes, Ha-109, Homare) on the model, heard against their recipes (2026-12-25) | **"Use the old with pops":** all eleven go back to their recipes, with pops as the seven's. The radials follow, as the owner had been told they would: they keep their recipes and gain pops. So every piston family plays its recipe with pops, and none the model. Replaces 53's six families as built and 54's second batch | The families on recipes |
+| 59 | Whether v0.1.2 still waits for the rest | "Yes wait": for these, the jet (55) and direction (56) | Build plan D, F |
 
-The order: E's inline engines, E's radials, F, then D over all of them, with the volume balance (#455)
-measured again. Each is heard before the next.
+The order: every piston family on its recipe with pops (57, 58), F, then D over all of them, with the
+volume balance (#455) measured again. Each is heard before the next.
 
 ## Still unconfirmed
 
