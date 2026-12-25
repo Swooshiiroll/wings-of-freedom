@@ -198,6 +198,9 @@ TEST_CASE("Planes in about the same direction share one arrow, toward the neares
     CHECK_FALSE(groups[1].bomber);
     CHECK(groups[2].nearest == 2u);
     CHECK(groups[2].locked); // the locked one among them: a white arrow
+    CHECK(groups[0].members == std::vector<std::size_t>{1, 0}); // the nearest first
+    CHECK(groups[1].members == std::vector<std::size_t>{4});
+    CHECK(groups[2].members == std::vector<std::size_t>{2, 3});
     CHECK(group_arrows({}, 0.45f).empty());
 }
 

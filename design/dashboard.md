@@ -225,7 +225,8 @@ big dial in the middle of the panel, under your plane.
     "3px, centered, slightly wider", owner; they were 4 x 1), the bars centred on the middle row
     as the chevrons are, their inner ends at the chevrons' tips; only their places scale.
   - **Hidden** with the aid off, during a run's opening and while your plane isn't flying.
-    Off-screen planes have only their edge arrow: its height mark went with #461.
+    Off-screen planes have only their edge arrow: its height mark went with #461. (A friend close
+    to the view shows a "!" with its height, #466: `multiplayer.md`, Edge arrows.)
 - **Off** (owner, 2026-11-29): the dial and its centre ring stay, with LEAD above the ring and
   OFF below it. No needles, range, brackets or height chevrons.
 - The gauge itself only reads; only auto-targeting, below, steers.
