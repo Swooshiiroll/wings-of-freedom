@@ -392,10 +392,10 @@ TEST_CASE("A held button takes the message strip, red but for the target's; a no
     CHECK(held.hold == doctest::Approx(0.6f));
 
     // The target button's isn't an emergency: a notice, still over everything (#472).
-    in.hold_name = "SIGHTED TARGET";
+    in.hold_name = "SIGHTING TARGET";
     in.hold_tone = Tone::Notice;
     const Message target = panel_message(in);
-    CHECK(target.text == "SIGHTED TARGET");
+    CHECK(target.text == "SIGHTING TARGET");
     CHECK(target.tone == Tone::Notice);
     CHECK(target.hold == doctest::Approx(0.6f));
 

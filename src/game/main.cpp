@@ -8194,12 +8194,12 @@ int main(int argc, char** argv) {
             filling(holds.sos, "SOS",
                     runway_shut(world.base) &&
                         (sos_available(world, static_cast<int>(you)) || confirming));
-            constexpr const char* kSighted = "SIGHTED TARGET";
-            filling(holds.target, kSighted, true, Tone::Notice); // no emergency (#472)
+            constexpr const char* kSighting = "SIGHTING TARGET";
+            filling(holds.target, kSighting, true, Tone::Notice); // no emergency (#472)
             if (shot_mode) {
                 said.hold_name = opts.hold_name;
                 said.hold_share = opts.hold_share;
-                said.hold_tone = opts.hold_name == kSighted ? Tone::Notice : Tone::Warning;
+                said.hold_tone = opts.hold_name == kSighting ? Tone::Notice : Tone::Warning;
             }
             // Touched the pad last: its buttons stand where the keys' names would.
             if (game::ui::prompting()) {

@@ -223,14 +223,15 @@ Today every gun a plane carries fires on one key. Now (owner, 2026-12-09):
 - **The fill** (owner: "Yes, on the message strip"): while a hold is under way, the strip shows
   its name and a filling bar, e.g. `SOS ▮▮▮▯▯`. It takes the strip while held and gives it back
   on release. A picture is approved before it's built. SOS and the extinguisher's are in the
-  strip's red; SIGHTED TARGET is in its notice amber, as news is (owner, 2026-12-24, #472).
+  strip's red; SIGHTING TARGET is in its notice amber, as news is (owner, 2026-12-24, #472).
 
 ### The new actions
 
 - **Sighted target** (#396; owner, 2026-12-19): T's hold jumps the targeting gauge's lock to the
   enemy plane nearest your nose, and Next target (the tap) steps by distance, from the closest
   out to the farthest and round again (`dashboard.md`). The row is "Next / sighted target", the
-  hold's fill SIGHTED TARGET. Until #396 the two were the other way round: the hold was
+  hold's fill SIGHTING TARGET (owner, 2026-12-24, #472; it was SIGHTED TARGET). Until #396 the two
+  were the other way round: the hold was
   **Closest target**, jumping to the closest enemy plane by distance, and Next target stepped
   outwards from your nose.
 - **No aiming buttons** (#433; owner, 2026-12-22): Aiming Tolerance, Target Assistance and the
