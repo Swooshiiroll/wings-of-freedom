@@ -190,7 +190,9 @@ big dial in the middle of the panel, under your plane.
   pitch), and park at the ends with no enemy.
 - **Range** across the ground under them, in the panel's units.
 - **Lead:** out of your guns' reach it points at the plane; in reach (LEAD) it points where the
-  plane will be when a round gets there, allowing for your first gun's speed.
+  plane will be when a round gets there, allowing for your first gun's speed and, since #468, for
+  the turn the plane is in (it took every plane to fly straight on). Enemy pilots and bots still
+  aim as if it flew straight on.
 - **Would hit:** the rim turns green when firing now would hit, under your height rule: your Aiming
   Tolerance, or a multiplayer game's Player Aiming Tolerance (#441).
 - **Lock:** the **closest** enemy plane (fighter, escort or bomber), across the ground, kept until
@@ -240,21 +242,50 @@ same. All numbers are (start) values, `tuning.txt` `autotarget.*`.
 - **Takes hold** of the locked enemy when it's in gun reach (LEAD) and the aim point is within 15°
   of turn and 10° of pitch. **Lets go** past 20° (Slight) or 45° (Hard), in turn or pitch, or out
   of reach; it takes hold again as soon as the enemy is back within 15° and 10°.
+- **Up close Hard goes by distance too** (#468; owner, 2026-12-24: it "disengaged/fails to engage
+  as close range"): it also takes hold with the aim point within **25 u** of the line of the nose
+  (`autotarget.near_u`; 32° at 40 u), beside it or above and below, and lets go past twice that, up
+  to 90°. That's the wider rule from about 95 u in for turn, 140 u for pitch and 60 u for letting
+  go; further off, the angles above are.
 - **Steers** toward the lead point: Slight with up to a quarter of full turn and pitch, Hard with
   all of it; full strength from 10° off in turn, 5° in pitch. Auto-leveling waits while it holds.
+  It **turns along with the aim point** as well (#468, `autotarget.follow_share`): steering only by
+  how far off it was, it always trailed an enemy that kept turning.
 - **Your keys** (owner, 2026-11-29): with **Slight** they add to it, so you can help or fight it.
   Steering, it leads how fast the aim point is moving off the nose by 0.3 s
   (`autotarget.turn_lead_s`), as the plane takes a moment to roll (design/flight.md, Turning).
   **Hard** takes hold even while you steer onto the target. A key **pressed away** from
   the target **takes the plane back at once** (owner, 2026-11-30); a key you were already holding
   that carries you past does after 0.35 s (`autotarget.takeover_s`). It lets go, stays off while
-  you steer, and may take hold again 1 s after you let go (`autotarget.resume_s`). Your
-  throttle keys take just the throttle back.
-- **Hard works the throttle:** it closes to half your first gun's reach and holds that range by
-  matching the enemy's speed, throttling back rather than flying past. Against a plane heading
-  more than 90° from your way it leaves the throttle alone.
+  you steer away, and may take hold again 1 s after your last key away from the target
+  (`autotarget.resume_s`). Your throttle keys take just the throttle back.
+  - **Which way is away** (#468) counts where the aim point is going, not only how far off it is:
+    turning after an enemy, the key of that turn goes with the chase. Lined up, it used to count as
+    away, so holding it lost Hard after 0.35 s and kept it off for as long as you steered.
+  - **A key that goes with the chase** adds nothing to Hard's own turn, so it can't throw the nose
+    past the aim point. **Maneuver** held with it makes Hard's turn a tight one; Hard never uses it
+    by itself.
+- **Hard works the throttle** (reworked in #468; owner: it "needs to be heavily reworked as it
+  fails to recover"): it closes to half your first gun's reach and holds that range by matching the
+  enemy's speed, throttling back rather than flying past. It moves the throttle to the setting that
+  holds the speed it wants, as your plane climbs or dives and with its engine as damaged as it is,
+  and up to all of it more or less until it's at that speed (`autotarget.full_throttle_u_s`).
+  - **In a turning fight it never slows below your best turning speed:** the enemy heading 45° or
+    more off your way, or turning 30° a second or faster (`fight_heading_deg`, `fight_turn_deg_s`),
+    and part of the way there below those. It used to match the enemy's speed *along your way*, so
+    one turning across your nose looked nearly stopped, and Hard throttled back into a stall.
+  - Against a plane heading more than 90° from your way there's no range to hold: it goes for your
+    best turning speed, ready to turn after it.
+  - **When it lets go, the throttle goes back to where you had it** (owner), whatever it let go
+    for, unless you move it yourself.
+- **Measured** (#468; 40 one-minute fights each against level-10 pilots, neither plane able to be
+  shot down, a simulated pilot who lets go of the keys while it holds): on target 13% before and
+  55% after in a P-26A, 4% and 92% in a P-36A, 2% and 83% in a P-51D (19%, 29% and 16% with it
+  off); stalled 52%, 45% and 13% of the time before, 5%, 0% and 0% after. A pilot who holds the key
+  of the turn was held 2 to 5% of the time before, 77 to 96% after.
 - **Safety:** below 1,000 ft it never pushes the nose down, and it lets go if the aim point is
-  below that. Near the stall it neither climbs nor throttles back, and your auto-leveling applies.
+  below that. Near the stall it doesn't climb and opens the throttle all the way, and your
+  auto-leveling applies.
   It lets go during the area-edge countdown and once you're going down.
 - **While it holds:** the brackets turn amber and the gauge's LEAD reads AUTO.
 - It only adds to your input command (`assist` in `src/core/targeting.*`), so it works the same on a
