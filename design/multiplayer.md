@@ -438,6 +438,7 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
 - **Edge arrows:** a teammate off screen gets a green edge arrow, whoever they are; teammates in
   about the same direction share one, as enemies do.
 - **Names:** a small green name tag over each teammate's plane tells you who it is.
+- **The kill feed,** top right, says who shot down whom, and how (#469, `kill_feed.md`).
 - **Radar and targeting:** teammates show on the jet's radar, and the targeting gauge never locks
   them, as with the escort.
 

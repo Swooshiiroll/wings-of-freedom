@@ -6,6 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- Multiplayer has a kill feed in the top right corner: who shot down whom, and how, with both planes drawn and the part that was lost lit up red (or a flak cannon, a collision or a crash). Points you've just won show next to your total for a moment before they're added up. Turn it off in Options > Gameplay.
 - Bot skills now make a real difference: an Ace shoots down about three times as many enemies as a Rookie. Rookies miss a lot, turn wide and pick their fights badly; Aces rarely miss and stay on a tail. Veterans and Aces also no longer circle an enemy endlessly without getting a shot. A Seasoned bot is about an average player.
 - Enemy pilots learn their planes: when a new enemy type first shows up its pilots are green (they miss, turn wide and soon break off), and they get better every wave until that type is replaced. Pilots in the same wave now differ, too. The first waves are a little easier, and the later ones about as hard as before.
 - Flak guns and rear gunners that hold their fire for their own side no longer let loose a burst of saved-up rounds when the way clears.

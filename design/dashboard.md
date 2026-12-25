@@ -330,6 +330,10 @@ blow (owner, 2026-12-01: it broke the plane, or its damage stopped the engine or
 it says COLLISION; a plane already falling keeps its first cause. The run summary and training's end
 banner use the same words.
 
+**In multiplayer with the kill feed on** (owner, 2026-12-24, #469, `kill_feed.md`), the strip doesn't
+say "enemy down": the feed does. Points just won show apart in amber for 2 s, POINTS 1,240 + 120,
+then add up.
+
 ## Open questions
 
 1. Later eras (WWII, Korea, Vietnam, Cold War): their panel styles and instruments (gyro horizon,
