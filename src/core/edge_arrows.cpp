@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <numbers>
 #include <numeric>
+#include <utility>
 
 #include "core/mp_screens.hpp"
 #include "core/radar.hpp"
@@ -14,6 +16,7 @@ namespace {
 
 // Planes of a side within about 25 degrees of each other share an arrow, where they share.
 constexpr float kShareRad = 0.45f;
+constexpr float kFullTurn = 2.0f * std::numbers::pi_v<float>;
 // The nudges' time constant: they've all but settled in a quarter of a second.
 constexpr float kSlideS = 0.08f;
 // How much of its last nudge an arrow leans, for its order: two side by side change places once one
@@ -34,6 +37,10 @@ struct Edge {
           h(std::max(1.0f, static_cast<float>(view_h) - 2.0f * margin)) {}
 
     [[nodiscard]] float length() const noexcept { return 2.0f * (w + h); }
+    // How far round from `a` to `b`, the shorter way: negative anticlockwise.
+    [[nodiscard]] float between(float a, float b) const noexcept {
+        return std::remainder(b - a, length());
+    }
     // How far round a point on it is: by the side it's nearest.
     [[nodiscard]] float along(float x, float y) const noexcept {
         const float dx = std::clamp(x - left, 0.0f, w);
@@ -65,6 +72,28 @@ struct Edge {
         return {left, top + h - (s - 2.0f * w - h)};
     }
 };
+
+// How far along the line `from` to `to`, 0..1, is the first of it inside a view `w` x `h` px, or
+// -1 if none is.
+[[nodiscard]] float first_inside(ScreenPt from, ScreenPt to, float w, float h) noexcept {
+    float in = 0.0f;
+    float out = 1.0f;
+    const std::array<std::array<float, 3>, 2> ways{
+        {{from.x, to.x - from.x, w}, {from.y, to.y - from.y, h}}};
+    for (const auto& [at, way, size] : ways) {
+        if (way == 0.0f) {
+            if (at < 0.0f || at > size) {
+                return -1.0f;
+            }
+            continue;
+        }
+        const float a = -at / way;
+        const float b = (size - at) / way;
+        in = std::max(in, std::min(a, b));
+        out = std::min(out, std::max(a, b));
+    }
+    return in <= out ? in : -1.0f;
+}
 
 [[nodiscard]] Colour darker(Colour c, float share) noexcept {
     const auto part = [c, share](unsigned shift) {
@@ -177,71 +206,222 @@ Colour enemy_arrow_colour(float distance_u) noexcept {
     return darker(kEnemyArrow, 1.0f - (1.0f - kFarArrowShare) * far);
 }
 
+FlyIn flies_in(const ViewXf& xf, const Track& followed, const Track& plane, int view_w,
+               int view_h) noexcept {
+    const auto on = [](const Track& k, float s) {
+        Track straight = ahead(k, std::min(s, kHoldsTurnS));
+        straight.turn = 0.0f;
+        return ahead(straight, std::max(0.0f, s - kHoldsTurnS));
+    };
+    constexpr int kSteps = 8; // each taken as straight across the view
+    ScreenPt from = xf.at(plane.x, plane.y, plane.z);
+    for (int i = 1; i <= kSteps; ++i) {
+        const float s = kFlyInS * static_cast<float>(i) / static_cast<float>(kSteps);
+        const Track its = on(plane, s);
+        const Track yours = on(followed, s);
+        // The view goes with the plane it follows: as it is now, for the other less that one's way.
+        const ScreenPt to = xf.at(its.x - (yours.x - followed.x), its.y - (yours.y - followed.y),
+                                  its.z - (yours.z - followed.z));
+        const float in = first_inside(from, to, static_cast<float>(view_w), //
+                                      static_cast<float>(view_h));
+        if (in >= 0.0f) {
+            return {true, from.x + (to.x - from.x) * in, from.y + (to.y - from.y) * in};
+        }
+        from = to;
+    }
+    return {};
+}
+
+EdgeMark height_mark(float above_u, EdgeMark was) noexcept {
+    if (std::abs(above_u) <= kLevelU + (was == EdgeMark::Level ? kLevelSlackU : 0.0f)) {
+        return EdgeMark::Level;
+    }
+    return above_u > 0.0f ? EdgeMark::Higher : EdgeMark::Lower;
+}
+
+std::span<const MarkRect> mark_rects(EdgeMark mark) noexcept {
+    // The "!" is 3 x 9: its stem, narrower at the foot, a gap and its dot.
+    static constexpr std::array<MarkRect, 7> kHigher{{{0, -8, 1, 1}, // the arrow over it
+                                                      {-1, -7, 3, 1},
+                                                      {-2, -6, 5, 1},
+                                                      {-3, -5, 7, 1},
+                                                      {-1, -1, 3, 4},
+                                                      {0, 3, 1, 2},
+                                                      {-1, 6, 3, 2}}};
+    static constexpr std::array<MarkRect, 5> kLevel{
+        {{-3, -8, 7, 1}, {-1, -4, 3, 4}, {0, 0, 1, 2}, {-1, 3, 3, 2}, {-3, 8, 7, 1}}};
+    static constexpr std::array<MarkRect, 7> kLower{{{-1, -8, 3, 4},
+                                                     {0, -4, 1, 2},
+                                                     {-1, -1, 3, 2},
+                                                     {-3, 4, 7, 1}, // the arrow under it
+                                                     {-2, 5, 5, 1},
+                                                     {-1, 6, 3, 1},
+                                                     {0, 7, 1, 1}}};
+    switch (mark) {
+    case EdgeMark::Higher:
+        return kHigher;
+    case EdgeMark::Level:
+        return kLevel;
+    case EdgeMark::Lower:
+        return kLower;
+    case EdgeMark::Arrow:
+        break;
+    }
+    return {};
+}
+
 std::vector<PlacedArrow> EdgeArrows::place(const std::vector<OffScreen>& seen, int view_w,
                                            int view_h, float margin, float dt_s) {
+    const float dt = std::max(0.0f, dt_s);
     struct Arrow {
         std::size_t plane = 0; // in `seen`
         bool bomber = false;
         bool locked = false;
+        std::vector<std::size_t> sharing; // friends' bodies, if they share it
+        EdgeMark mark = EdgeMark::Arrow;
+        float held_s = 0.0f;
     };
     std::vector<Arrow> arrows;
-    // Each enemy fighter has its own.
+    const auto was = [this](std::size_t body) -> const Last* {
+        const auto it = std::find_if(last_.begin(), last_.end(),
+                                     [body](const Last& l) { return l.body == body; });
+        return it != last_.end() ? &*it : nullptr;
+    };
+    // Each enemy fighter has its own, and each friend about to fly in its "!".
+    std::vector<bool> own(seen.size(), false);
     for (std::size_t i = 0; i < seen.size(); ++i) {
-        if (seen[i].side == kEnemyArrows && !seen[i].bomber) {
-            arrows.push_back({i, false, seen[i].locked});
+        const OffScreen& s = seen[i];
+        Arrow a;
+        a.plane = i;
+        a.locked = s.locked;
+        if (s.side == kEnemyArrows) {
+            own[i] = !s.bomber;
+        } else {
+            const Last* before = was(s.body);
+            const bool had = before != nullptr && before->mark != EdgeMark::Arrow;
+            a.held_s = s.fly_in.coming ? 0.0f : had ? before->held_s + dt : kMarkHoldS;
+            a.mark = height_mark(s.above_u, had ? before->mark : EdgeMark::Arrow);
+            own[i] = a.held_s < kMarkHoldS;
+        }
+        if (own[i]) {
+            arrows.push_back(std::move(a));
         }
     }
-    // The enemy's bombers, teammates and escorts share: one arrow a direction.
+    // The enemy's bombers, and other teammates and escorts, share: one arrow a direction.
     for (const int side : {kEnemyArrows, kEscortArrows, kPlayerArrows}) {
         std::vector<Sighting> sharing;
         std::vector<std::size_t> planes;
         for (std::size_t i = 0; i < seen.size(); ++i) {
             const OffScreen& s = seen[i];
-            if (s.side == side && (side != kEnemyArrows || s.bomber)) {
+            if (s.side == side && !own[i]) {
                 sharing.push_back({s.at.angle_rad, s.distance, s.bomber, s.locked});
                 planes.push_back(i);
             }
         }
         for (const ArrowGroup& g : group_arrows(sharing, kShareRad)) {
-            arrows.push_back({planes[g.nearest], g.bomber, g.locked});
+            Arrow a;
+            a.plane = planes[g.nearest];
+            a.bomber = g.bomber;
+            a.locked = g.locked;
+            for (std::size_t i = 0; side != kEnemyArrows && i < g.members.size(); ++i) {
+                a.sharing.push_back(seen[planes[g.members[i]]].body);
+            }
+            arrows.push_back(std::move(a));
         }
     }
 
-    // Side by side, sliding to where they belong; a new one starts there.
+    // Side by side, sliding to where they belong; a new one starts there. A "!" belongs where its
+    // friend comes in, or last would have.
     const Edge edge(view_w, view_h, margin);
     std::vector<float> along;
     std::vector<float> room;
-    for (const Arrow& a : arrows) {
-        const EdgeArrow& at = seen[a.plane].at;
-        along.push_back(edge.along(at.x, at.y));
-        room.push_back(a.bomber ? kBomberArrowRoomPx : kArrowRoomPx);
-    }
-    const auto was = [this](std::size_t body) {
-        return std::find_if(nudges_.begin(), nudges_.end(),
-                            [body](const Nudge& n) { return n.body == body; });
-    };
     std::vector<float> last;
     for (const Arrow& a : arrows) {
-        const auto it = was(seen[a.plane].body);
-        last.push_back(it != nudges_.end() ? it->px : 0.0f);
+        const OffScreen& s = seen[a.plane];
+        const Last* before = was(s.body);
+        along.push_back(a.mark == EdgeMark::Arrow ? edge.along(s.at.x, s.at.y)
+                        : s.fly_in.coming         ? edge.along(s.fly_in.x, s.fly_in.y)
+                                                  : before->along);
+        room.push_back(a.mark != EdgeMark::Arrow ? kMarkRoomPx
+                       : a.bomber                ? kBomberArrowRoomPx
+                                                 : kArrowRoomPx);
+        last.push_back(before != nullptr ? before->nudge : 0.0f);
     }
-    std::vector<float> nudge = spread_along(along, room, edge.length(), last);
-    const float left = std::exp(-std::max(0.0f, dt_s) / kSlideS); // of the way still to go
-    std::vector<Nudge> now;
-    for (std::size_t i = 0; i < arrows.size(); ++i) {
-        const std::size_t body = seen[arrows[i].plane].body;
-        if (was(body) != nudges_.end()) {
-            nudge[i] += (last[i] - nudge[i]) * left;
+    const std::vector<float> nudge = spread_along(along, room, edge.length(), last);
+    // The friends' arrow that this new one takes over: another friend was its nearest last frame,
+    // and it stood for this one too, or that friend shares this one now. (The nearer, of two that
+    // have joined.)
+    const auto has = [](const std::vector<std::size_t>& bodies, std::size_t body) {
+        return std::find(bodies.begin(), bodies.end(), body) != bodies.end();
+    };
+    const auto leads = [&](std::size_t body) { // still the nearest of those sharing one
+        return std::any_of(arrows.begin(), arrows.end(), [&](const Arrow& a) {
+            return !a.sharing.empty() && seen[a.plane].body == body;
+        });
+    };
+    const auto taken_over = [&](const Arrow& a, float place) -> const Last* {
+        const OffScreen& s = seen[a.plane];
+        const Last* from = nullptr;
+        float nearest = edge.length();
+        for (const Last& l : last_) {
+            if (l.sharing.empty() || leads(l.body) ||
+                (!has(l.sharing, s.body) && !has(a.sharing, l.body))) {
+                continue;
+            }
+            const float off = std::abs(edge.between(place, l.stands()));
+            if (off < nearest) {
+                from = &l;
+                nearest = off;
+            }
         }
-        now.push_back({body, nudge[i]});
+        return from;
+    };
+    const float left = std::exp(-dt / kSlideS); // of the way still to go
+    std::vector<Last> now;
+    for (std::size_t i = 0; i < arrows.size(); ++i) {
+        const Arrow& a = arrows[i];
+        const OffScreen& s = seen[a.plane];
+        Last l;
+        l.body = s.body;
+        l.sharing = a.sharing;
+        l.along = along[i];
+        l.nudge = nudge[i];
+        l.mark = a.mark;
+        l.held_s = a.held_s;
+        // Where it slides from: its own last place, for a "!", whose own can move a long way at
+        // once, and for the arrow after it; or the one it takes over.
+        const Last* before = was(s.body);
+        const Last* from = nullptr;
+        if (before != nullptr) {
+            l.nudge += (before->nudge - l.nudge) * left;
+            l.slide = before->slide * left;
+            l.turn = before->turn * left;
+            if (before->mark != EdgeMark::Arrow || l.mark != EdgeMark::Arrow) {
+                from = before;
+            }
+        } else if (!a.sharing.empty()) {
+            from = taken_over(a, along[i]);
+            if (from != nullptr) {
+                l.turn = std::remainder(from->angle_rad - s.at.angle_rad, kFullTurn) * left;
+            }
+        }
+        if (from != nullptr) {
+            l.slide = edge.between(l.along + l.nudge, from->stands()) * left;
+        }
+        l.angle_rad = s.at.angle_rad + l.turn;
+        now.push_back(std::move(l));
     }
-    nudges_ = std::move(now);
+    last_ = std::move(now);
 
-    // The nearest enemies over the farther, friends' clear of the lot, and the locked one on top.
+    // The nearest enemies over the farther, friends' clear of the lot, the locked one over those,
+    // and a "!" over all.
     std::vector<std::size_t> order(arrows.size());
     std::iota(order.begin(), order.end(), std::size_t{0});
     const auto layer = [&](std::size_t i) {
-        return arrows[i].locked ? 2 : seen[arrows[i].plane].side == kEnemyArrows ? 0 : 1;
+        return arrows[i].mark != EdgeMark::Arrow            ? 3
+               : arrows[i].locked                           ? 2
+               : seen[arrows[i].plane].side == kEnemyArrows ? 0
+                                                            : 1;
     };
     std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
         if (layer(a) != layer(b)) {
@@ -252,13 +432,13 @@ std::vector<PlacedArrow> EdgeArrows::place(const std::vector<OffScreen>& seen, i
     std::vector<PlacedArrow> placed;
     for (const std::size_t i : order) {
         const OffScreen& s = seen[arrows[i].plane];
-        const auto [x, y] = edge.at(along[i] + nudge[i]);
+        const auto [x, y] = edge.at(last_[i].stands());
         const Colour colour = arrows[i].locked          ? kLockedArrow
                               : s.side == kEnemyArrows  ? enemy_arrow_colour(s.distance)
                               : s.side == kEscortArrows ? kEscortArrow
                                                         : kTeammateArrow;
-        placed.push_back(
-            {s.body, x, y, s.at.angle_rad, arrows[i].bomber ? kBomberArrowSize : 1.0f, colour});
+        placed.push_back({s.body, x, y, last_[i].angle_rad,
+                          arrows[i].bomber ? kBomberArrowSize : 1.0f, colour, arrows[i].mark});
     }
     return placed;
 }

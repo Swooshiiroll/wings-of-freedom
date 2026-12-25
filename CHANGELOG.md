@@ -44,6 +44,16 @@ them under its version (see CLAUDE.md, "Releasing").
   `core/gunners`). A gun that never holds its fire is unchanged. No change to tuning, saves or
   messages.
 
+- **A friend about to fly into view shows a "!"** (#466; owner, 2026-12-24: "Have friendly arrows
+  turn into exclamation marks with an arrow above or below it (depending on altitude relative to the
+  player) when they are getting close to the players screen"). A teammate or an SOS escort on course
+  into your view within 2 s has its own "!" at the place it will come in, in its green or blue with a
+  dark edge: an arrow over it when they're higher than you, under it when they're lower, a bar over
+  and under it when they're within 750 ft of your height. It's kept half a second after they turn
+  away, and is drawn over every arrow. Friends' shared arrow now slides over when another of them
+  becomes the nearest, in place of jumping. `flies_in`, `height_mark` and `mark_rects` in
+  `core/edge_arrows`; the pilots' own look ahead moved from `core/ai.cpp` to `core/track` to share
+  it, unchanged. No tuning or protocol change.
 - **An edge arrow for each enemy** (#464; owner, 2026-12-24: "de-cluster enemy arrow indicators").
   Enemies within about 25 degrees of each other shared one arrow; now each fighter off screen has its
   own. Arrows too close together, teammates' and the escort's too, stand side by side along the edge

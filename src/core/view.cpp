@@ -141,8 +141,9 @@ std::vector<ArrowGroup> group_arrows(const std::vector<Sighting>& seen, float sp
         if (joined != groups.end()) {
             joined->bomber = joined->bomber || s.bomber;
             joined->locked = joined->locked || s.locked;
+            joined->members.push_back(i);
         } else {
-            groups.push_back({s.angle_rad, i, s.bomber, s.locked});
+            groups.push_back({s.angle_rad, i, {i}, s.bomber, s.locked});
         }
     }
     return groups;

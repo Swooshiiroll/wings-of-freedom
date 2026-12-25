@@ -79,7 +79,9 @@ sortie, so a stray press does nothing.
 - Their kills pay **half**, outside your chain and your "shot down" tally.
 - They cover you until you land. Land before they arrive and they meet you at take-off. After an
   SOS landing they stay **30 s** past take-off, then head home.
-- Blue edge arrows (owner, 2026-12-23, #461; they were green); the targeting gauge never locks them.
+- Blue edge arrows (owner, 2026-12-23, #461; they were green), each a "!" with its height when it's
+  about to fly into view (#466; `multiplayer.md`, Edge arrows). The targeting gauge never locks
+  them.
 
 ## Training
 

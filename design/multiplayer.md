@@ -436,8 +436,28 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
   red** (`kTeammateArrow`, `kEscortArrow`, `kEnemyArrow`, `core/mp_screens.hpp`), and the target
   you've locked white.
 - **Edge arrows:** a teammate off screen gets a green edge arrow, whoever they are; teammates in
-  about the same direction share one. It stands beside enemies' arrows, never under them
-  (`flight.md`, Enemies; #464).
+  about the same direction share one, which slides over when another of them becomes the nearest
+  (owner, 2026-12-24, #466). It stands beside enemies' arrows, never under them (`flight.md`,
+  Enemies; #464).
+- **About to fly in** (owner, 2026-12-24, #466: "Have friendly arrows turn into exclamation marks
+  with an arrow above or below it (depending on altitude relative to the player) when they are
+  getting close to the players screen"): a teammate or an SOS escort on course into your view
+  within **2 s** shows a **"!"** in place of its arrow, in the same green or blue
+  (`core/edge_arrows`).
+  - **Its height against yours:** an arrow over the "!" when they're higher, one under it when
+    they're lower, and a flat bar over and under it when they're level, within **15 u** (750 ft):
+    about where pilots start to evade one another. (The height chevrons beside planes in view are
+    the other way about: they mark where *you* are against the plane.)
+  - **One each,** side by side, where each will come in, which can be round a corner from its
+    direction. It slides there, and is drawn over every arrow.
+  - **On course:** by its path and yours, each holding its turn for **0.3 s** and then straight. One
+    flying beside you just out of view stays an arrow.
+  - **Kept** for **0.5 s** after they turn away, so it doesn't flicker.
+  - **The look:** steady, with a dark edge, since a teammate's green is close to the fields'.
+  - No setting, and it shows with the Targeting Aid off. The times and the 15 u are start values.
+    In bots' battles with 5 teammates some "!" is up a quarter to half of the time, usually for the
+    last 0.7 to 1.1 s before its friend comes in: planes in a fight turn too much to be sure of the
+    full 2 s.
 - **Names:** a small green name tag over each teammate's plane tells you who it is.
 - **Radar and targeting:** teammates show on the jet's radar, and the targeting gauge never locks
   them, as with the escort.

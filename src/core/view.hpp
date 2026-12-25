@@ -101,9 +101,10 @@ struct Sighting {
 };
 struct ArrowGroup {
     float angle_rad = 0.0f;
-    std::size_t nearest = 0; // the sighting the arrow points at
-    bool bomber = false;     // any of them a bomber
-    bool locked = false;     // the locked enemy is among them
+    std::size_t nearest = 0;          // the sighting the arrow points at
+    std::vector<std::size_t> members; // every sighting sharing it, the nearest first
+    bool bomber = false;              // any of them a bomber
+    bool locked = false;              // the locked enemy is among them
 };
 [[nodiscard]] std::vector<ArrowGroup> group_arrows(const std::vector<Sighting>& seen,
                                                    float spread_rad);

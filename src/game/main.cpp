@@ -227,6 +227,7 @@
 #include "core/targeting.hpp"
 #include "core/targets.hpp"
 #include "core/text.hpp"
+#include "core/track.hpp"
 #include "core/training.hpp"
 #include "core/tuning.hpp"
 #include "core/units.hpp"
@@ -1879,14 +1880,16 @@ SDL_Color sdl_colour(Colour c) {
 }
 
 // Arrows at the view's edge toward the planes off screen (core/edge_arrows.hpp): each enemy's own,
-// and one per direction for friends, side by side (design/flight.md, Enemies;
-// design/multiplayer.md, Teammates). `drawn` is every plane as drawn this frame, by body, and
-// `side` whose it is (arrow_sides); `view_h` is the world's rows, above the dashboard; `locked` the
-// body the targeting gauge holds, whose arrow is white; `dt_s` the time since the last frame.
-void draw_edge_arrows(SDL_Renderer* r, EdgeArrows& edge, const ViewXf& xf, const Body& plane,
-                      const std::vector<Body>& drawn, const std::vector<int>& side, int view_w,
-                      int view_h, int locked, float dt_s) {
+// and one per direction for friends, side by side, with a "!" by its height for each friend about
+// to fly into view (design/flight.md, Enemies; design/multiplayer.md, Edge arrows). `eye` is the
+// plane the view follows, `drawn` every plane as drawn this frame, by body, and `side` whose it is
+// (arrow_sides); `view_h` is the world's rows, above the dashboard; `locked` the body the targeting
+// gauge holds, whose arrow is white; `dt_s` the time since the last frame.
+void draw_edge_arrows(SDL_Renderer* r, EdgeArrows& edge, const ViewXf& xf, const Rules& rules,
+                      const Body& eye, const std::vector<Body>& drawn, const std::vector<int>& side,
+                      int view_w, int view_h, int locked, float dt_s) {
     constexpr float kMargin = 12.0f;
+    const Track mine = track_of(rules, eye);
     std::vector<OffScreen> seen;
     for (std::size_t i = 0; i < drawn.size() && i < side.size(); ++i) {
         const Body& b = drawn[i];
@@ -1902,8 +1905,20 @@ void draw_edge_arrows(SDL_Renderer* r, EdgeArrows& edge, const ViewXf& xf, const
                             at.y > -reach && at.y < static_cast<float>(view_h) + reach)) {
             continue;
         }
-        seen.push_back({i, side[i], a, std::hypot(b.x - plane.x, b.y - plane.y), bomber,
-                        static_cast<int>(i) == locked});
+        OffScreen s;
+        s.body = i;
+        s.side = side[i];
+        s.at = a;
+        s.distance = std::hypot(b.x - eye.x, b.y - eye.y);
+        s.bomber = bomber;
+        s.locked = static_cast<int>(i) == locked;
+        // A friend may be about to fly in. (Not while the plane you watch is falling: nobody's
+        // height is worth knowing against it.)
+        if (side[i] != kEnemyArrows && in_the_fight(eye)) {
+            s.above_u = b.z - eye.z;
+            s.fly_in = flies_in(xf, mine, track_of(rules, b), view_w, view_h);
+        }
+        seen.push_back(s);
     }
     const auto triangle = [r](SDL_FPoint a, SDL_FPoint b, SDL_FPoint c, SDL_FColor colour) {
         const std::array<SDL_Vertex, 3> v{
@@ -1911,11 +1926,26 @@ void draw_edge_arrows(SDL_Renderer* r, EdgeArrows& edge, const ViewXf& xf, const
         SDL_RenderGeometry(r, nullptr, v.data(), 3, nullptr, 0);
     };
     for (const PlacedArrow& a : edge.place(seen, view_w, view_h, kMargin, dt_s)) {
+        const SDL_Color c = sdl_colour(a.colour);
+        if (a.mark != EdgeMark::Arrow) {
+            const auto fill = [&](SDL_Color with, int more) {
+                SDL_SetRenderDrawColor(r, with.r, with.g, with.b, with.a);
+                for (const MarkRect& m : mark_rects(a.mark)) {
+                    const SDL_FRect box{std::round(a.x) + static_cast<float>(m.x - more),
+                                        std::round(a.y) + static_cast<float>(m.y - more),
+                                        static_cast<float>(m.w + 2 * more),
+                                        static_cast<float>(m.h + 2 * more)};
+                    SDL_RenderFillRect(r, &box);
+                }
+            };
+            fill(sdl_colour(kMarkEdge), 1);
+            fill(c, 0);
+            continue;
+        }
         const auto outline = arrow_outline(a.angle_rad, a.size);
         const auto at = [&](std::size_t i) {
             return SDL_FPoint{a.x + outline[i][0], a.y + outline[i][1]};
         };
-        const SDL_Color c = sdl_colour(a.colour);
         const SDL_FColor colour{static_cast<float>(c.r) / 255.0f, static_cast<float>(c.g) / 255.0f,
                                 static_cast<float>(c.b) / 255.0f, 1.0f};
         triangle(at(0), at(1), at(2), colour);
@@ -8041,8 +8071,8 @@ int main(int argc, char** argv) {
             if (opening) {
                 edge_arrows.clear();
             } else {
-                draw_edge_arrows(renderer, edge_arrows, xf, eye, drawn, arrow_sides(world, you),
-                                 area.w, area.h, locked,
+                draw_edge_arrows(renderer, edge_arrows, xf, tuning.rules, eye, drawn,
+                                 arrow_sides(world, you), area.w, area.h, locked,
                                  shot_mode ? static_cast<float>(ticks) * kTickSeconds : frame_s);
             }
 
