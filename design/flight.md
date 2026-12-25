@@ -714,11 +714,25 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   the air; the rest of a wave waits for a place.
 - **Every wave is announced** with a notice on the dashboard (its size and height), which also counts waves
   and kills (owner).
-- **Off-screen enemies** get a red arrow at the screen edge (owner, 2026-11-27; a clear red since
-  #461, white for the target you've locked). Enemies in about the same direction share one, toward
-  the nearest of them. No numbers, and no height: the mark beside it for higher, level or lower was
-  taken out (owner, 2026-12-23, #461). The arrow is slim, with a notch behind, so you can tell its
-  tip however it's turned.
+- **Off-screen enemies** each get a red arrow at the screen edge (owner, 2026-11-27; a clear red since
+  #461, white for the target you've locked). Until #464, those in about the same direction shared one.
+  - **Side by side** (owner, 2026-12-24, #464; `core/edge_arrows`): arrows too close together, every
+    side's, stand next to each other along the edge, none overlapping. Each still points its plane's
+    true way, keeps its order round the edge, and moves no further than it has to. They slide there,
+    so no enemy fighter's jumps when one arrives or goes or two change places. (A shared one still
+    moves over at once when another of its planes becomes the nearest.)
+  - **A crowd squeezes** (owner; the 80 px is a start value): past about six in one place, those
+    further out are packed ever tighter, over one another, and none ends more than **80 px** from
+    its own place. One player at Wave Scaling 1:1 never meets that many: 6 fighters are in the air
+    at most, 12 at 2:1, 27 with 8 players and 54 with both.
+  - **Farther is darker** (owner; start values): full red within **400 u**, down to half as bright
+    at **6,000 u**, where a wave sets out. The locked target is white at any distance.
+  - **On top:** the nearer enemy over the farther, friends' arrows over enemies', and the locked
+    target over all.
+  - **Bombers** in about the same direction (25°) share one big arrow; their escorts have their own.
+  - No numbers, and no height: the mark beside it for higher, level or lower was taken out (owner,
+    2026-12-23, #461). The arrow is slim, with a notch behind, so you can tell its tip however it's
+    turned.
 - A plane **shot down** loses its arrow and bracket at once, while it is still falling (owner,
   2026-11-29).
 
@@ -982,7 +996,7 @@ input commands, so tests can replay scripted flights.
 - **View:** north draws straight up and east to the right; planes' noses follow their headings.
 - **Enemies:** pilots turn to their target and only fire close and nose on, pull out of dives, stay
   in the area, get onto a tail, climb before diving, aim better each wave, and never run out; kills
-  are credited; edge arrows point the right way and group by direction.
+  are credited; edge arrows point the right way and stand side by side.
 - **Determinism:** the same seed and inputs give the same result.
 
 **Playtest by the owner:** the CI Windows build. Numbers change in `tuning.txt` from the notes.

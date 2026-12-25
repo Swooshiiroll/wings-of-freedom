@@ -79,6 +79,14 @@ them under its version (see CLAUDE.md, "Releasing").
   `core/gunners`). A gun that never holds its fire is unchanged. No change to tuning, saves or
   messages.
 
+- **An edge arrow for each enemy** (#464; owner, 2026-12-24: "de-cluster enemy arrow indicators").
+  Enemies within about 25 degrees of each other shared one arrow; now each fighter off screen has its
+  own. Arrows too close together, teammates' and the escort's too, stand side by side along the edge
+  instead of over one another, each still pointing its plane's true way, and slide as planes come, go
+  and change places. Past about six in one place (big waves) they squeeze together. Farther
+  enemies' arrows are darker, to half as bright at 6,000 u; the locked target's stays white and is on
+  top. Teammates still share by direction, as bombers would. New `core/edge_arrows` (`EdgeArrows`,
+  `spread_along`); `draw_edge_arrows` only gathers and draws. No tuning or protocol change.
 - **Teammates green, your escort blue, enemies red** (#461; owner, 2026-12-23). In a battle every
   teammate, player or bot, has the same green name tag, edge arrow and height chevrons, instead of
   their own colour, and teammates in about the same direction share an arrow; the SOS escort's are
