@@ -5,6 +5,30 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Sighted target is quicker, and no warning** (#472; owner, 2026-12-24): holding the target button
+  (T, or B on a pad) takes 0.5 s, from 1 s (`kTargetHoldS`), and the message strip says SIGHTING
+  TARGET, from SIGHTED TARGET, in its notice amber, not its warning red. SOS and the extinguisher
+  keep 1 s and the red.
+- **Hard target assistance reworked** (#468, design/dashboard.md, Auto-targeting; owner, 2026-12-24:
+  it "had difficulties leading targets and disengaged/fails to engage as close range. Also the
+  throttle control needs to be heavily reworked as it fails to recover").
+  - **Leading:** the gauge's aim point goes round the turn the enemy is in (`LeadBy::Turn`,
+    `turning_deg_s`), and the steering turns along with it instead of trailing it. Slight has both
+    too. Enemy pilots and bots aim as before (`LeadBy::Course`).
+  - **Close range:** Hard also takes hold within 25 u of the line of the nose, whatever the angle,
+    and lets go past twice that angle.
+  - **Your keys:** holding the key of a turn you're both in counted as steering away, so Hard let go
+    after 0.35 s and stayed off as long as you steered. Such a key now goes with it (with Maneuver,
+    Hard's turn is a tight one), and a key away from the target still takes the plane back at once.
+    Hard may take hold again 1 s after the last key away, not the last key.
+  - **Throttle:** it finds the setting that holds the speed it wants, never slows below your best
+    turning speed in a turning fight, opens up fully near the stall, and goes back to where you had
+    it when Hard lets go (owner).
+  - **Measured** against level-10 pilots, 40 one-minute fights each: on target 13% to 54% in a P-26A,
+    4% to 92% in a P-36A, 2% to 83% in a P-51D; stalled 52% to 5%, 45% to 0% and 13% to 0%.
+  - `kTuningFormat` 73: `autotarget.near_u`, `near_release_share`, `fight_heading_deg`,
+    `fight_turn_deg_s`, `tight_stall_margin` and `follow_share` are new, and `full_throttle_u_s` is
+    20, from 10. No protocol change.
 - **Bot skill rework: one skill ladder** (#432, design/skill.md; owner, 2026-12-22). The bots' four
   skills played almost the same, an Ace no better than a Veteran, and none ever wasted a shot. Now
   every number that changes with skill sits on a ladder of ten levels (`core/skill`, `SkillParams`,
@@ -206,7 +230,7 @@ them under its version (see CLAUDE.md, "Releasing").
   engine's level. In SIMULATION the rest is about 6 dB louder and clearer from there than through
   your canopy.
   `tests/test_sound_standard.cpp` holds every kind of outside sound to it. `--sound-sheet` renders
-  `hits-quiet-*` and `outside-*`. Tuning format 73.
+  `hits-quiet-*` and `outside-*`. Tuning format 74.
 - **Sound: pops for engines on recipes** (#419, decided 57, design/sound_engine_model.md, The
   families on recipes; owner, 2026-12-24). The Allison, Allison Turbo, Jumo 210/211, Jumo 213,
   Kestrel, BMW VI and Sabre keep their recipes, whose steadier, fuller note the owner prefers to

@@ -46,8 +46,9 @@ struct PadState {
 // Combined fire (#444): while it's `on`, either fire button fires the machine guns and the cannons.
 [[nodiscard]] InputCommand combine_fire(InputCommand c, bool on) noexcept;
 
-inline constexpr float kHoldS = 1.0f;     // how long a hold takes
-inline constexpr float kHoldShowS = 0.2f; // and when its bar shows, so a tap doesn't flash it
+inline constexpr float kHoldS = 1.0f;       // how long a hold takes (SOS, the extinguisher),
+inline constexpr float kTargetHoldS = 0.5f; // and the target button's, which wastes nothing (#472)
+inline constexpr float kHoldShowS = 0.2f;   // when its bar shows, so a tap doesn't flash it
 
 // A button with a hold job, and maybe a tap job too.
 struct HoldTimer {
@@ -55,6 +56,7 @@ struct HoldTimer {
         bool tap = false;  // let go before the hold
         bool hold = false; // held long enough, once
     };
+    float takes_s = kHoldS; // how long its hold takes
     float held_s = 0.0f;
     bool fired = false;
 

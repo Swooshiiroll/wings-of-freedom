@@ -744,7 +744,7 @@ ARCADE, `sim_own_guns` in SIMULATION from your cockpit), those on other planes A
 others' guns' is (#463; design/sound.md, The standard for every sound). This spec set them against
 your guns at 1.0, and decided 39 and 40 have turned those down since. The owner picked the first by
 ear, from mixes, as decided 44 was (decided 48). #463 replaces decided 49's set level for yours on
-others, and lowers decided 50's in step: which of its three strengths is the owner's to pick.
+others, and lowers decided 50's in step, at the second of the three strengths made (decided 51).
 
 | Hit | Level | Heard |
 |---|---|---|
@@ -1436,7 +1436,7 @@ what to listen for.
 **Step D's** (2026-12-23), waiting on the owner:
 
 1. **How loud hits on you are.** Answered: decided 48.
-2. **How loud your hits on others are.** Answered: decided 49.
+2. **How loud your hits on others are.** Answered: decided 49, then 51.
 3. **The CPU budget** in the case nobody should meet, 3.5% against 3%. **Recommended: accept it.**
 4. **A limiter on the final mix.** Built with #409's step 1 (`FinalLimiter`; design/sound_blasts.md,
    Step 1 as built): both sides under one gain, a ceiling of −0.3 dBFS, and every sound under it as
@@ -1444,7 +1444,7 @@ what to listen for.
 
 **Step C's** (2026-12-22; 2 and 3 are still the owner's to answer):
 
-1. **How loud others' guns are** (`sound.other_guns`). Answered: decided 44.
+1. **How loud others' guns are** (`sound.other_guns`). Answered: decided 44, then 52.
 2. **Doppler on the rhythm.** The pitch carries it; an approaching plane's rhythm can't quicken
    without shots before their rounds, or every burst starting late. **Recommended: leave it.**
 3. **Others' shots in a joined game.** Counted from their rounds, which misses point-blank ones and
@@ -1545,7 +1545,7 @@ They stay below for their reasoning.
 | # | Question | The owner's answer | In this spec |
 |---|---|---|---|
 | 5 | Surface by what? | Per part, by its real construction (engine, left or right wing, fuselage, tail, pilot): a Hurricane I's fabric wings rip while its engine clangs, and a hit at the pilot pings off armour plate where the plane really had it. | The construction table, all 43 planes. Armour by the game's `armour_share`. The Hurricane I's wings: Q2. Where armour pings: Q5. |
-| 6 | Your hits on others? | Always clear, as feedback, at a set level a bit under hits on your own plane, whatever the distance. | `sound.your_hits` 0.7 against `sound.hits_on_you` 1.0 (−3 dB). No falloff, no Doppler, never muffled. |
+| 6 | Your hits on others? | Always clear, as feedback, at a set level a bit under hits on your own plane, whatever the distance. | `sound.your_hits` 0.7 against `sound.hits_on_you` 1.0 (−3 dB). No falloff, no Doppler, never muffled. (Until decided 51: by distance now, as every outside sound.) |
 | 7 | Extras, yes? | An empty-gun click, and near misses (rounds cracking or whizzing past your plane). | The click (F3); near misses (F2) by Whitham's N-wave with a close whizz (Q9, Q10). |
 | 8 | Extras, no? | Rounds hitting the ground. | None. Ground targets: Q14. |
 | 9 | Your own guns? | In ARCADE: full and punchy, the loudest thing when you fire, over your engine. In SIMULATION: heard through the cockpit, as the engine is. | ARCADE: the close mix, 1.0, 8 dB over the bed (0.4 since decided 39). SIMULATION: your engine's muffle and the cockpit mix by installation. Level: Q15. |
@@ -1615,7 +1615,7 @@ step 0.
 | 41 | Step B's sounds as played in v0.1.2-pre.9: the 17 new guns, every fit, and your guns' levels in both modes (39 and 40) | Approved: "I am quite happy with the sounds so far". No change asked for to any gun, plane or gunner. | Step B. |
 | 42 | The Fw 190s' inner (wing-root) guns, which differ in SIMULATION between the A-3/A-8 (the cowl mix) and the F-8/D-9 (the wing mix) | The same on every version. The cowl mix, by their synchronising: they fire through the propeller, and it's how the A-8 sounded in the approved build. | The calibre's weight; step C. |
 | 43 | In a joined game your engine's revs pause while snapshots are late | Fix it with step C. | Multiplayer; step C. |
-| 44 | How loud others' guns are, as a share of yours (step C, v0.1.2-pre.10) | "B for both arcade and simulation": of four mixes in each mode (a share of 0.5, 1, 1.4 or 2), the second, 1. The same guns right beside you are as loud as your own, before the distance and the canopy. | ARCADE and SIMULATION; step C. |
+| 44 | How loud others' guns are, as a share of yours (step C, v0.1.2-pre.10) | "B for both arcade and simulation": of four mixes in each mode (a share of 0.5, 1, 1.4 or 2), the second, 1. The same guns right beside you are as loud as your own, before the distance and the canopy. (Since decided 52, as loud as ARCADE's own guns in both modes: 4 dB lower than this in SIMULATION.) | ARCADE and SIMULATION; step C. |
 | 45 | A click on the guns, clearest on the Molins (v0.1.2-pre.10) | "There's a click noise on the guns that can be removed". Of four versions (as now; without the mechanism; with a softer start to each shot; both), "D sounds the best": both. | The report; The mechanism's cycle; The shot tables. |
 | 46 | The far merge: past 1,500 u a plane's barrels became one steady beat (step C, v0.1.2-pre.11) | "Turn off blending". Far guns keep their churn. | Distance, Doppler and pan. |
 
@@ -1625,8 +1625,15 @@ step 0.
 |---|---|---|---|
 | 47 | How the hits sound (step D's first WAVs) | "The sounds feel a little too cartoonish". Of four versions (A as built; B dry and real; C, B with more thump, cannon hits led by the explosion; D, B dulled), "Yeah, B". Its armour is a short tack with a trace of ring, in place of decided 4's ping. | What a hit sounds like. |
 | 48 | How loud hits on you are, as a share of your guns' loudness | "C" of four mixes in each mode (0.5, 1, 1.4, 2): 1.4, in both. A rifle hit's loudest moment is then about 6 dB over your engine in ARCADE and 3 in SIMULATION. | Levels. |
-| 49 | How loud your hits on others are | "C" of four (0.35, 0.7, 1, 1.4): 1, in both modes, 3 dB under hits on you (decided 6). | Levels. |
-| 50 | The guns and hits in flight (v0.1.2-pre.12 to pre.15) | "I like the sounds", then "go ahead and merge": others' guns, the hits, and others' hits on others at 0.7 stay as built. | Levels. |
+| 49 | How loud your hits on others are | "C" of four (0.35, 0.7, 1, 1.4): 1, in both modes, 3 dB under hits on you (decided 6). Replaced by 51. | Levels. |
+| 50 | The guns and hits in flight (v0.1.2-pre.12 to pre.15) | "I like the sounds", then "go ahead and merge": others' guns, the hits, and others' hits on others at 0.7 stay as built. (Since then 51 lowered others' hits, and 52 others' guns in SIMULATION.) | Levels. |
+
+### After the balance (2026-12-23 to 2026-12-25): what's outside turned down (#463)
+
+| # | Question | The owner's answer | In this spec |
+|---|---|---|---|
+| 51 | How loud hits on other planes are, once the engines were balanced (#455) | "When in arcade mode, hits on other planes should be fairly quiet even up close from all the engine noise, but should be even more quiet in simulation mode". Three strengths were made (yours 0.5, 0.25 or 0.125, others' 3 dB under). The test build v0.1.2-pre.22 played the second, 0.25 and 0.18, both by distance; the owner then said "Merge for v0.1.2", without naming a strength, so it stands as played. Replaces 49 and decided 6's set level, and lowers 50's 0.7. | Levels. |
+| 52 | Whether that holds for other sounds too | "That should be standard for all sound rules pretty much": everything outside your plane, but for the engine and gliding wind of a plane you watch, plays at ARCADE's level in both modes, fades with distance, then goes through your canopy. Your own guns keep 39's and 40's levels. | Levels; design/sound.md, The standard for every sound. |
 
 ## Still unconfirmed
 

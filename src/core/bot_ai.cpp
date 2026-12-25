@@ -106,7 +106,7 @@ void forget_attacker(Pilot& p) noexcept {
 }
 
 // A bot on its shot (#375, owner): its own target within its guns' reach and within bots.shot_deg
-// of its nose (the gauge's lead), so it finishes that first.
+// of its nose (by the lead, straight on), so it finishes that first.
 [[nodiscard]] bool on_its_shot(const Pilot& p, const World& w, const Rules& rules) noexcept {
     if (p.duty != Duty::Hunt || !enemy_up(w, p.target)) {
         return false;

@@ -132,7 +132,8 @@
 //                     and the bombs, crashes and flak (blast-*, rush-*, bomb*-*, crash*-*,
 //                     collision-* and flak-*.wav, #409), and hits on other planes at three
 //                     strengths and what's outside your plane before and since #463
-//                     (hits-quiet-*, outside-*.wav), with their measures and guards
+//                     (hits-quiet-*, outside-*.wav), and the pops of the engines on recipes
+//                     (pops-*.wav, #419), with their measures and guards
 //     --ref-sheet DIR developer tool: picture every *.wav in DIR (48 kHz mono 16-bit, a real
 //                     recording to match a recipe against) as NAME.png like the sound sheet's,
 //                     with numbers.txt, and exit; --ref-from S and --ref-len S picture a stretch
@@ -5136,7 +5137,7 @@ int main(int argc, char** argv) {
         Uint64 nav_at = SDL_GetTicksNS();
         std::array<bool, kActions> tapped{}; // pressed since the last tick
         struct Holds {
-            HoldTimer target;
+            HoldTimer target{.takes_s = kTargetHoldS};
             HoldTimer extinguish;
             HoldTimer sos;
         } holds;
@@ -8185,11 +8186,13 @@ int main(int argc, char** argv) {
                                : std::string("BIND A NEXT WAVE BUTTON");
                 }
             }
-            const auto filling = [&](const HoldTimer& hold, const char* name, bool matters) {
+            const auto filling = [&](const HoldTimer& hold, const char* name, bool matters,
+                                     Tone tone = Tone::Warning) {
                 const auto share = hold.share();
                 if (said.hold_name.empty() && matters && share) {
                     said.hold_name = name;
                     said.hold_share = *share;
+                    said.hold_tone = tone;
                 }
             };
             const Body& flown_now = world.bodies[you];
@@ -8204,10 +8207,12 @@ int main(int argc, char** argv) {
             filling(holds.sos, "SOS",
                     runway_shut(world.base) &&
                         (sos_available(world, static_cast<int>(you)) || confirming));
-            filling(holds.target, "SIGHTED TARGET", true);
+            constexpr const char* kSighting = "SIGHTING TARGET";
+            filling(holds.target, kSighting, true, Tone::Notice); // no emergency (#472)
             if (shot_mode) {
                 said.hold_name = opts.hold_name;
                 said.hold_share = opts.hold_share;
+                said.hold_tone = opts.hold_name == kSighting ? Tone::Notice : Tone::Warning;
             }
             // Touched the pad last: its buttons stand where the keys' names would.
             if (game::ui::prompting()) {

@@ -1307,7 +1307,8 @@ model changed for them.
 The owner heard the seven inline families on the model beside their recipes and prefers the recipes:
 "a steadier, cleaner note, and fuller, more body". So the Allison, Allison Turbo, Jumo 210/211, Jumo
 213, Kestrel, BMW VI and Sabre keep them, exactly as they were, and gained one thing: they pop after
-a throttle chop, as the Merlin has. **The owner's ears pending on the pops.**
+a throttle chop, as the Merlin has. The pops are as the test build v0.1.2-pre.22 played them, merged
+on the owner's word (2026-12-25).
 
 - **How a family is switched on:** a line in its recipe, `afterfire SIZE [rate N] [for S] [muffle
   HZ]` (`design/sound.md`, Engine lines), the engine specs' own line of that name. A recipe without
@@ -1428,8 +1429,8 @@ Steps 1 and 2 are built (PR #420).
   P-47 on the board and in flight. **Built** (The review of B, and C), but the board's reference
   playback.
 - **D. Direction** (`wof-sound`, step 3 below; decided 43): outlet patterns and delays, a flyby on
-  the sheet, the angle effect on every heard plane. **Goes last,** after E and F, over every engine (decided
-  56).
+  the sheet, the angle effect on every heard plane. **Goes last,** after E and F, over every engine
+  (decided 56).
 - **E. The other 12 piston families** (Kestrel, Mercury, Hercules, Sabre, BMW VI, Jumo 210/211,
   Jumo 213, Allison, Allison Turbo, Wasp, Twin Wasp, Cyclone), in two batches, the inline engines
   first (decided 54); then levels of detail and the cost check (step 8). The inline engines keep

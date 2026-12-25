@@ -66,7 +66,7 @@ InputCommand bot_fight(Pilot& p, const World& world, const Rules& rules, Rng& rn
     const float d = std::hypot(tx - self.x, ty - self.y);
     const float dz = tz - self.z;
 
-    // The gauge's lead on that picture, in its guns' reach; out of it, the plane itself.
+    // The lead on that picture, straight on, in its guns' reach; out of it, the plane itself.
     const Lead lead = lead_of(rules, self, tx, ty, tz, p.seen_vx, p.seen_vy, p.seen_vz);
     const float ax = lead.reach ? lead.x : tx;
     const float ay = lead.reach ? lead.y : ty;
@@ -159,8 +159,8 @@ InputCommand bot_fight(Pilot& p, const World& world, const Rules& rules, Rng& rn
               (turn_off > (cutting ? sk.cut_in_deg : how.maneuver_deg) || breaking ||
                std::abs(need) > kNeedsManeuver);
 
-    // It fires when the gauge says a round would hit, out to its guns' reach; misreading its shot
-    // (by its skill), when its own aim says it's lined up, however far off that is.
+    // It fires when a round would hit (the bots' aim_at), out to its guns' reach; misreading its
+    // shot (by its skill), when its own aim says it's lined up, however far off that is.
     if (hunting && !p.hold_fire) {
         const AimSolution aim = aim_at(world, rules, static_cast<std::size_t>(p.body), p.target,
                                        enemy_height_rule(world.match.rules));

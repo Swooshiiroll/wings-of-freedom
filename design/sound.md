@@ -127,7 +127,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   - **Where:** `SoundParams` with `sound.*` keys, and `MusicParams` with `music.*` keys.
   - **Changing one:** bumps `kTuningFormat`.
   - **The sound keys (#210, format 54; #407, formats 55, 56, 57 and 58; #408, formats 60, 61, 65 and
-    66; #409, formats 67, 68 and 69; #410, formats 70 and 71; #455, format 72; #463, format 73):**
+    66; #409, formats 67, 68 and 69; #410, formats 70 and 71; #455, format 72; #463, format 74):**
 
     | Key | Start | What |
     |---|---|---|
@@ -170,8 +170,8 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     | `sound.gun_range_db` | 3 | How far apart the lightest fit of guns and the heaviest are, dB; the Hurricane I's eight Brownings stay as they are (0 to 12) |
     | `sound.gun_crowd_db` | 3 | How much louder than one plane's all the others' guns together can be, dB (0 to 20) |
     | `sound.hits_on_you` | 1.4 | Hits on your own plane, as a share of your guns' loudness in the Sound Mode (+3 dB; format 66, #408, as the next three: Hits in flight; 0 to 2) |
-    | `sound.your_hits` | 0.25 | Your hits on other planes, as a share of `sound.own_guns` in both Sound Modes, then by distance and through your canopy (1, at any distance, until format 73, #463; 0 to 2) |
-    | `sound.other_hits` | 0.18 | Others' hits on others, the same way, 3 dB under yours (0.7 until format 73; 0 to 2) |
+    | `sound.your_hits` | 0.25 | Your hits on other planes, as a share of `sound.own_guns` in both Sound Modes, then by distance and through your canopy (1, at any distance, until format 74, #463; 0 to 2) |
+    | `sound.other_hits` | 0.18 | Others' hits on others, the same way, 3 dB under yours (0.7 until format 74; 0 to 2) |
     | `sound.hit_voices` | 6 | Planes others are hitting heard at once, the nearest, with the hits on you and yours on others on top (0 to 16) |
     | `sound.blasts` | 1 | How loud every bomb's blast is: at 1, a 500 lb bomb 1,000 ft below you is about as loud as eight Brownings of yours in ARCADE (format 67, #409, as the next four: Blasts in flight; 0 to 2) |
     | `sound.whistles` | 1 | The rush of air over a falling bomb: at 1, a 500 lb bomb at 375 mph right beside you is about as loud as those guns (0 to 2) |
@@ -213,7 +213,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
     A change to `own_gunner` or a `gun_` key is heard once your guns' voice starts afresh, 2.5 s
     after their last shots (`gun_level_spread` builds the guns' and the hits' tables, and the
     blasts' and the flak's, again first; the `gun_` keys of the voice itself are read by every
-    plane's as it starts, and by every hit stream's). The others apply at once, format 65's to 73's
+    plane's as it starts, and by every hit stream's). The others apply at once, format 65's to 74's
     among them.
 
 ### The standard for every sound (#463)
