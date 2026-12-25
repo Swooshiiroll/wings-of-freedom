@@ -1636,7 +1636,7 @@ samples."
 | 35 | All at once or a few | A few first: Merlin, DB 60X, BMW 801, Double Wasp. | Build plan |
 | 36 | The jet | Keeps today's recipe. | Generic engines |
 | 37 | Sound by direction and the fly-by | Keep it. | Generic engines; Build plan D |
-| 38 | Supercharger whine | None, on any engine. Replaces 17 and 24. | Generic engines |
+| 38 | Supercharger whine | None, on any engine. Replaces 17 and 24. (On the model. The recipes the engines play since 58 have a faint one, heard and approved with them: 60.) | Generic engines |
 | 39 | Idle | Quieter than step 2's quarter at a closed throttle. | Build plan A |
 | 40 | The pulse rebuild's cost | Fix it now. | Build plan A |
 | 41 | The click fix | Keep it. | The model's numbers |
@@ -1678,6 +1678,7 @@ the remaining engines".
 | 57 | The seven inline families on the model, heard against their recipes (2026-12-24) | "I think I prefer the before ones": a steadier, cleaner note, and fuller, more body. **Old sound, plus the pops:** the seven keep their recipes, and pop after a throttle chop as the Merlin does. Replaces 54's first batch; the radials wait until the owner has compared the first eleven families the same way (58) | The families on recipes |
 | 58 | The first eleven families (both Merlins, DB 60x, BMW 801, both Double Wasps, Kotobuki, both Sakaes, Ha-109, Homare) on the model, heard against their recipes (2026-12-25) | **"Use the old with pops":** all eleven go back to their recipes, with pops as the seven's. The radials follow, as the owner had been told they would: they keep their recipes and gain pops. So every piston family plays its recipe with pops, and none the model. Replaces 53's six families as built and 54's second batch | The families on recipes |
 | 59 | Whether v0.1.2 still waits for the rest | "Yes wait": for these, the jet (55) and direction (56) | Build plan D, F |
+| 60 | The sixteen as built: the eleven on their recipes with pops, the five radials' pops at their start sizes, and the howl of a falling plane, which no longer builds up and is about 7 dB quieter on another's plane (2026-12-25) | "Everything is fine now": all of it stays as built | The families on recipes |
 
 The order: every piston family on its recipe with pops (57, 58), F, then D over all of them, with the
 volume balance (#455) measured again. Each is heard before the next.

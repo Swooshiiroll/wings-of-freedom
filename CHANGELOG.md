@@ -212,11 +212,12 @@ them under its version (see CLAUDE.md, "Releasing").
 - **Sound S2.4, first part, step 4: hurt and dying engines** (#410, design/sound_blasts.md). Every
   engine runs rougher as it's damaged, by its own health, each of a twin's by itself: misfires from
   a third of its health gone, a metal knock from two thirds, coughs near the end
-  (`core/engine_fault`), heard as dropouts and a wavering pitch (on the engine model, each firing is
-  played or missed by itself; no engine shipped plays it since decided 58). It dies by its cause: shot out (a bang,
-  grinding, a dead stop), burnt out (it seizes), out of fuel or its tank ruptured (it sputters,
-  backfires and fades). Most of a nearly dead engine's coughs backfire too. The cause is worked out
-  from what the game already sends (`core/engine_listen`), so a joined game hears the same.
+  (`core/engine_fault`), heard as dropouts and a wavering pitch (on the engine model, each firing
+  is played or missed by itself; no engine shipped plays it since decided 58). It dies by its
+  cause: shot out (a bang, grinding, a dead stop), burnt out (it seizes), out of fuel or its tank
+  ruptured (it sputters, backfires and fades). Most of a nearly dead engine's coughs backfire too.
+  The cause is worked out from what the game already sends (`core/engine_listen`), so a joined game
+  hears the same.
   **Gliding** has the wind, and the propeller's whoosh while it still turns (`core/glide_listen`,
   `game/glide_sounds`, `glide-wind` and `glide-prop`). A plane falling with a good engine races up
   to 25% over its rated revs. **Options > Audio:** the Wind & Cues volume is live, the last of the

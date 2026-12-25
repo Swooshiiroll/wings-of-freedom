@@ -33,7 +33,6 @@ changes the game adds a line under Unreleased.
 - Watching a teammate is as loud as your own cockpit, so the sound no longer jumps when the view switches to one.
 - Every piston-engined plane now pops and crackles when you chop the throttle, or dive with it closed.
 - Hits on other planes are quieter, under the engines, and fade the farther away the plane is. In Simulation everything outside your cockpit is quieter still, and duller: other planes' engines, guns and hits.
-- Some engines no longer crackle in a fast dive.
 - In a multiplayer game you've joined, your engine's sound and rev counter no longer stop for a moment when the connection lags.
 - In a multiplayer game you've joined, your own crash now always leaves its wreck and fire. Now and then it left nothing.
 - Colours now tell you whose side a plane is on: teammates are green, your escort is blue and enemies are red, on the arrows at the screen's edge, the name tags and the jet's radar. Your friends' height marks match; an enemy's still turn red only when you're level with it. The lobby and the scoreboard keep each player's own colour.
