@@ -537,11 +537,11 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
             // Its ends eased over 0.1 s: cut square they would be all the harshness there is.
             const std::size_t n = samples_at(0.1);
             for (std::size_t i = 0; i < n; ++i) {
-                const double share = 0.5 - 0.5 * std::cos(3.14159265 * static_cast<double>(i) /
-                                                          static_cast<double>(n));
-                s[i] = static_cast<std::int16_t>(s[i] * share);
+                const double mix = 0.5 - 0.5 * std::cos(3.14159265 * static_cast<double>(i) /
+                                                        static_cast<double>(n));
+                s[i] = static_cast<std::int16_t>(s[i] * mix);
                 std::int16_t& last = s[s.size() - 1 - i];
-                last = static_cast<std::int16_t>(last * share);
+                last = static_cast<std::int16_t>(last * mix);
             }
             return band_share_db(s, 5'000.0, 24'001.0);
         };
