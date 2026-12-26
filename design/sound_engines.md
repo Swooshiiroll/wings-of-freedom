@@ -10,8 +10,9 @@ is in Each plane's cockpit.
 **Being redone (owner, 2026-12-20):** every engine modelled from its real specs, per engine variant, in `design/sound_engine_model.md`.
 
 **Japan's engines (2026-12-22):** five more families, 20 to 24, and a row for each of Japan's twelve
-fighters (Japan's engines, below). Asked for by the contributor, 2026-12-22; the owner's and the
-contributor's ears pending. The owner's nineteen families and rules are as they were.
+fighters (Japan's engines, below). Asked for by the contributor, 2026-12-22; the owner approved
+their recipes, 2026-12-25 (the contributor's ears pending). The owner's nineteen families and rules
+are as they were.
 
 ## The owner's rules (2026-12-19)
 
@@ -763,11 +764,12 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
 
 ## Japan's engines (2026-12-22)
 
-Asked for by the contributor, 2026-12-22; **the owner's and the contributor's ears pending:** nobody
-has listened to any of these yet. They follow the owner's standing rules: one generic sound per real
-engine family (decided 31, 32), each plane at its own rpm and prop (decided 33), no whine (decided
-38), a quiet idle (decided 39), the rpm straight with the throttle (decided 30). The five new
-families were made as engine-model specs, each with a fallback recipe (their numbers are in
+Asked for by the contributor, 2026-12-22. **The owner heard them on their recipes and approved them,
+2026-12-25** (decided 58 and 60 in `design/sound_engine_model.md`); the contributor's ears are
+pending. They follow the owner's standing rules: one generic sound per real engine family (decided
+31, 32), each plane at its own rpm and prop (decided 33), no whine (decided 38), a quiet idle
+(decided 39), the rpm straight with the throttle (decided 30). The five new families were made as
+engine-model specs, each with a fallback recipe (their numbers are in
 `design/sound_engine_model.md`, Japan's families). **Since decided 58 the recipes are what plays,**
 with pops, and the specs are in `tests/engines/`.
 
@@ -1437,7 +1439,8 @@ closed canopy (S2.4, #410), and your own guns thump through the airframe in SIMU
     Sakae's two sounds. Close enough by ear, or a Mitsubishi family of their own?
 29. **The Ki-44's THRUST STACKS** (engine step 1) sounds as the Ki-44 does as built: the Ha-109 has
     no stacks spec. Leave it, or add one, as the Sakae's has?
-30. **The five by ear:** each family's values are set by numbers alone.
+30. **The five by ear:** each family's values are set by numbers alone. **Answered:** the owner
+    approved the five recipes as they are (2026-12-25, decided 60).
 
 ## Sources
 

@@ -29,6 +29,8 @@ namespace {
 // them, within what so few seconds wander by.
 constexpr double kLoudWithin = 4.0;
 constexpr double kManyWithin = 0.35;
+constexpr double kChopAtLeast =
+    1.0 / 3.0; // of the Merlin's after a chop alone: few, so a loose one
 constexpr double kMostDb = -0.1;
 constexpr double kMostOverCost = 1.5; // % of a core, nine recipes all popping over nine without
 
@@ -158,6 +160,38 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
         return out;
     };
 
+    // Chopped at 1 s from full, and at once at the speed it flies level so, where a dive's never
+    // come: how many pops follow. By what they add to the same flight without the line, as a rough
+    // idle stands out by itself. (The takes above are faster than level with the throttle shut.)
+    const auto after_chop = [&](const HeardOn& on, Recipe& recipe, std::uint32_t take) {
+        const auto chopped = [&] {
+            SheetFight f(t.kit.rules);
+            f.add(on.plane, 0.0f, 0.0f, 1.0f, on.step);
+            HeardScene s(t, p, HearMode::Arcade, HeardScene::How{false, false, take});
+            f.hear(s, HearMode::Arcade, 3.0, [&](int tick) {
+                if (seconds_of(tick) >= 1.0f) {
+                    f.at(0).throttle = 0.0f;
+                    f.at(0).speed_u_s = f.level(f.at(0), 0.0f);
+                }
+            });
+            most = std::max(most, s.most());
+            cut += s.cut();
+            return s.take();
+        };
+        const Samples with = chopped();
+        const RecipeAfterfire line = std::exchange(recipe.afterfire, RecipeAfterfire{});
+        const Samples without = chopped();
+        recipe.afterfire = line;
+        int pops = 0;
+        std::size_t quiet = samples_at(1.0);
+        for (std::size_t i = 0; i < std::min(with.size(), without.size()); ++i) {
+            const bool sounds = with[i] != without[i];
+            pops += sounds && quiet > samples_at(0.02) ? 1 : 0;
+            quiet = sounds ? 0 : quiet + 1;
+        }
+        return static_cast<double>(pops);
+    };
+
     struct Family {
         std::string id;
         HeardOn on;
@@ -185,6 +219,8 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
     double merlin_dive_full = 0.0;
     double worst_loud = 0.0;
     double worst_many = 0.0;
+    double merlin_chop = 0.0;
+    double fewest_chop = 1e9;
     double turbo = 0.0; // the turbo Allison's
     double softest = 1e9;
     bool same = true;
@@ -230,6 +266,7 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
         // Over some takes: how many, and how loud. The chop's while its revs fall; and its engine
         // at full throttle and closed, by its 10 ms peaks.
         Pops chop;
+        double alone = 0.0; // pops after each chop
         Pops dive;
         double full = 0.0;
         double idle = 0.0;
@@ -237,6 +274,7 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
             const Samples c = fly(f.on, false, 1 + k, false);
             const Samples d = fly(f.on, true, 1 + k, false);
             chop.add(c, 7.4, 8.4);
+            alone += after_chop(f.on, t.engines.kept[f.at], 1 + k) / kTakes;
             dive.add(d, 3.0, 8.0);
             full += static_cast<double>(middle(peaks(c, 4.0, 7.0))) / kTakes;
             idle += static_cast<double>(middle(peaks(c, 8.5, 10.4))) / kTakes;
@@ -251,6 +289,7 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
                  "\n";
         if (merlin) {
             merlin_rate = rate;
+            merlin_chop = alone;
             merlin_full = chop_full;
             merlin_dive_full = dive_full;
             continue;
@@ -261,6 +300,7 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
             worst_loud = std::max({worst_loud, std::abs(chop_full - merlin_full - share),
                                    std::abs(dive_full - merlin_dive_full - share)});
         }
+        fewest_chop = std::min(fewest_chop, alone);
         // (a twin's two pop on their own, so up to twice as many)
         const auto engines = static_cast<double>(plane_type(f.on.plane).engines);
         worst_many = std::max({worst_many, 1.0 - rate / merlin_rate, rate / merlin_rate - engines});
@@ -314,6 +354,9 @@ int save_recipe_pops(const std::string& base, const std::string& folder, std::st
           worst_loud < kLoudWithin);
     guard("and as often: " + fixed(100.0 * worst_many, 0) + "% off at most",
           worst_many < kManyWithin);
+    guard("each pops after a chop alone: " + fixed(fewest_chop, 1) + " times at least, against " +
+              fixed(merlin_chop, 1),
+          fewest_chop >= kChopAtLeast * merlin_chop);
     guard("the turbo Allison's are the softest of all: " + signed_db(turbo) + " against " +
               signed_db(softest),
           turbo < softest);

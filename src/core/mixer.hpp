@@ -320,8 +320,9 @@ class Mixer {
     VoiceId play_engine(const EngineBuild& build, const EngineRow& row, int engines,
                         const std::array<std::uint32_t, 2>& seeds, const VoiceParams& params,
                         const PlayOptions& how = {}) noexcept;
-    // Samples the engine models have cut flat, by the voices of each place's last start
-    // (EngineModel::cut): the sheet's guard, as no level after it can show it.
+    // Samples the engines have cut flat, on the engine model (EngineModel::cut) or on their recipes
+    // (ContinuousVoice::cut_flat, any loop's), by the voices of each place's last start: the
+    // sheet's guard, as no level after it can show it.
     [[nodiscard]] std::int64_t engines_cut() const noexcept;
     // Engine-model voices in use (fading out counts).
     [[nodiscard]] int engines_playing() const noexcept;

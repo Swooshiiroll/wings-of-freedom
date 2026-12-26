@@ -527,13 +527,17 @@ a **(start)** value for the owner's ear.
     the howl. The faster it turns the louder the model makes it, up to 3.4 dB over full scale, so
     half of that is taken off, **inside the model** (`EngineInputs::level`), before its samples are
     cut to 16 bits. Turned down after that, by its voice's gain, the howl crackled (the owner, on
-    the Bf 110's: "The twin ends up peaking and causing audio crackles"). No sample is cut now, on
-    any plane or engine step (a unit test, and the sheet's guard).
+    the Bf 110's: "The twin ends up peaking and causing audio crackles"). On the model no sample is
+    cut now, on any plane or engine step (a unit test, on the specs kept for the tests).
   - **On its recipe, as every engine is since #419's decided 58,** the howl is another shape. It
     comes up at once as the fall begins, higher as it races, and then sinks by about 3 dB to the
     ground, where the model's rose by 5 to 7. Another plane's, passing right by you, is 3.4 to 4.8
     dB under your own engine; it was up to 3.1 over it. The levels above and the twins' and singles'
-    below are the model's.
+    below are the model's. **It's never cut flat either,** in every flight that looked: each engine
+    step held at the top of its race for ten minutes, and each one's fall with the game's own noise
+    for 32 places in a battle (the closest a Spitfire IX's, 0.18 dB under full scale). A unit test
+    and the sheet's guards count it on their own flights (`Mixer::engines_cut`), and the sheet holds
+    a howl to being no harsher than the same one made at half the level.
   - **A twin's,** on the model and with the camera, is held further, with two of them right there,
     and for the rest of the fall if it loses one. So every twin's howl is under its own softest
     crash: by 1.4 dB at the closest (the Ki-45), and by 3.3 and 3.4 dB on the P-38F and the

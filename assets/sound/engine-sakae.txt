@@ -5,8 +5,8 @@ sound 1
 # firing 315 Hz, light and quick; a quiet half-rate voice; a 3-blade prop at 11:16 beating 93 Hz
 # (each plane its own). Warm, as every engine since 2026-12-20: rounded tones and a dark, soft bark,
 # their filters following the rpm (track). No supercharger voice: the owner's no-whine rule (decided
-# 38). Played only if its engine-model spec (assets/sound/engines/sakae.txt) can't be. Asked for by
-# the contributor, 2026-12-22; set by numbers alone (nobody has listened yet).
+# 38). What its planes play (#419, decided 58), heard and approved by the owner, 2026-12-25. Asked
+# for by the contributor, 2026-12-22.
 loop
 kind engines                # its type: Options > Audio's Engines volume (#407)
 length 2.0                  # the preview (--sound-sheet's WAV, the board's picture)

@@ -36,9 +36,9 @@ quality of the samples."**
   DB 60X, BMW 801, Double Wasp and Double Wasp Turbo** families onto the model; the other
   families keep today's recipes until the next build. The recipes stay the fallback for any
   family without a good spec (decided 2).
-  - **Japan's five** (asked for by the contributor, 2026-12-22; the owner's and the contributor's
-    ears pending) came straight onto the model, which made eleven families on it, of 24 (Japan's
-    families). All eleven are back on their recipes since decided 58.
+  - **Japan's five** (asked for by the contributor, 2026-12-22) came straight onto the model, which
+    made eleven families on it, of 24 (Japan's families). All eleven are back on their recipes since
+    decided 58.
 - **The jet keeps today's recipe** until its own model (decided 55, which replaces 36).
 - **Direction stays** (decided 37): the sound changes with where it's heard from (prop ahead,
   exhaust bark beside, roar behind, a fly-by sweeping through them, on every plane; your own
@@ -1274,12 +1274,12 @@ headroom change: each family is about 1 dB quieter now.)
 
 ## Japan's families (2026-12-22)
 
-Five more generic families, asked for by the contributor, 2026-12-22; **the owner's and the
-contributor's ears pending.** The engines behind them, their sources and what each is meant to be
-are in `design/sound_engines.md`, Japan's engines (20 to 24). Built as build plan B's, within the
-same guards, and with the owner's rules: no `vanes` (decided 38), the idle as quiet as the others'
-(`closed` left at its eighth, decided 39), a `highcut 20000` line each (decided 52). Nothing in the
-model changed for them.
+Five more generic families, asked for by the contributor, 2026-12-22. **The owner chose their
+recipes over them, 2026-12-25** (decided 58 and 60). The engines behind them, their sources and what
+each is meant to be are in `design/sound_engines.md`, Japan's engines (20 to 24). Built as build
+plan B's, within the same guards, and with the owner's rules: no `vanes` (decided 38), the idle as
+quiet as the others' (`closed` left at its eighth, decided 39), a `highcut 20000` line each (decided
+52). Nothing in the model changed for them.
 
 | Family | Layout, order | Outlets | Pulse (ms) | Idle | Its own values, and why |
 |---|---|---|---|---|---|
@@ -1342,15 +1342,15 @@ model's Merlin did.
   (`kPopsOver`).
 - **Never in the recipe:** the mixer adds them to what the recipe's voice plays, before that voice's
   muffle, gain and pan. So the canopy, distance, Doppler, the ceilings and your wounds treat them as
-  part of the engine, and they need no voice of their own. The sum is wider than 16 bits, so nothing
-  is cut flat.
+  part of the engine, and they need no voice of their own. The sum is wider than 16 bits, so the
+  pops are never cut flat. The recipe under them can be (Near full scale, below).
 - **With no pop sounding the recipe is sample for sample as it was** (tests): at any steady
   throttle, and again once a pop has rung out, through any muffle. Two things see to that. Between
   pops the layer is exactly 0 (`EngineModel::resting`: half a second after the last pop it's
-  emptied, whatever a filter's rounding still holds; the turbo Double Wasp's held one step in 32,768
-  for good). And what the pops need is sent apart from the rest (`VoiceParams::pops`,
-  `pops_worth_sending`): a change in it alone leaves the recipe's own glides as they were
-  (`Mixer::apply`).
+  emptied, whatever a filter's rounding still holds. Two steps in 32,768 always counted as quiet;
+  the turbo Double Wasp's filters held three, for good). And what the pops need is sent apart from
+  the rest (`VoiceParams::pops`, `pops_worth_sending`): a change in it alone leaves the recipe's own
+  glides as they were (`Mixer::apply`).
 - **Hurt engines** (#410) keep their coughs and backfires, and pop as well. One that's stopped,
   dead, dying or racing as its plane falls doesn't.
 - **The pool:** the pops use the engine models' pool (`kEngineModelVoices`). If it ever ran out, an
@@ -1414,6 +1414,14 @@ are more of them.
 
   The pops cost nothing to speak of between them, and 1.2% more with all nine planes popping at
   once.
+- **Near full scale:** a recipe's voice is made in 16 bits, and at full throttle its noise now and
+  then piles up past that and is cut flat. Measured with an hour of full throttle for each of the 65
+  engine steps in the six families that come closest: on twelve steps a stray peak is cut, about
+  once in 20 to 60 minutes, for 9 samples at most (0.2 ms) and by 0.6 dB at most. They're the
+  Mosquito FB.VI's 0 and 1, the Spitfire IX's 0 to 3, the P-51B's 2 to 4, the P-51D's 0, the Bf
+  110C's 0 and the Fw 190D-9's 2. The other 18 families had none in ten minutes a step. Howls had
+  none at all (`design/sound_blasts.md`, Falling), and nor do the sheet's or the tests' own flights,
+  which their guards hold to it.
 - **What the eleven gave up with the model:**
   - **Their revs' lag:** a recipe's note follows the throttle at once. The rev counter still takes
     about a second (`revs.*`), and every engine idles at `revs.idle_share` on it, not at its spec's
@@ -1708,7 +1716,8 @@ After the second pass (2026-12-20):
 - **Japan's families:** which cylinders feed which outlets on all five, and the rest of
   `design/sound_engines.md`, Japan's engines, Still needs a source.
 - **Idle rpm:** each family's spec's (600 the V12s, 550 the BMW 801, 500 the other radials),
-  generic, set by ear; `revs.idle_share` for the families still on their recipes.
+  generic, set by ear. On their recipes, as every engine is since decided 58, they idle at
+  `revs.idle_share`.
 - **The F119's** fan blade counts and spool speeds (not published).
 - **The Kestrel's** marks' differences and the **Hercules XI's and VI's** rpm and superchargers.
 - **The cause** of the V12s' half-turn pattern (the model fits it from the recordings either way).

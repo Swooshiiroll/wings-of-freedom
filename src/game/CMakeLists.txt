@@ -70,7 +70,8 @@ endif()
 # the engine model still (#419, decided 58).
 add_custom_command(TARGET wof POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E rm -rf $<TARGET_FILE_DIR:wof>/assets/sound/engines
-  COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:wof>/assets)
+  COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:wof>/assets
+  VERBATIM)
 
 # tools/dev.sh build stages the game with: cmake --install <dir> --component game
 install(TARGETS wof RUNTIME DESTINATION . COMPONENT game)

@@ -51,9 +51,9 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
 
 - **Weapons** by calibre.
 - **Engines:** one recipe per real engine family (owner, 2026-12-19, #407), 19 of them and Japan's
-  five (asked for by the contributor, 2026-12-22; the owner's and the contributor's ears pending), so
-  planes that share an engine sound alike and an engine fit that changes the engine changes the sound.
-  The families, which plane and step uses each, and the research behind them are in
+  five (asked for by the contributor, 2026-12-22; approved by the owner, 2026-12-25), so planes that
+  share an engine sound alike and an engine fit that changes the engine changes the sound. The
+  families, which plane and step uses each, and the research behind them are in
   `design/sound_engines.md`.
   - **Being redone** (owner, 2026-12-20): an engine model per engine family,
     `design/sound_engine_model.md`. The owner heard it beside the recipes and chose the recipes
@@ -605,7 +605,8 @@ the wind. The spec, and what was built of it, is `design/sound_blasts.md`, Engin
   The tachometer reads the same revs' rules without it, so it's as it was.
 - **A racing engine is held down inside the model** (`EngineInputs::level`), as its samples would go
   over full scale and be cut flat there: turned down later, by its voice's gain, it crackles.
-  `EngineModel::cut` counts any that are.
+  `EngineModel::cut` counts any that are, `ContinuousVoice::cut_flat` a recipe's own, and
+  `Mixer::engines_cut` both.
 - **The wind and the propeller** have a planner of their own (`core/glide_listen.*`), carried out by
   `game/glide_sounds.*`: yours or the camera's, then the nearest planes falling with no engine, in
   the places the 8 engines leave. One the mixer drops comes back when there's room, after the
@@ -648,7 +649,10 @@ and rules are in `core/balance.*` (pure and unit-tested); the planners put them 
 - **Your own engine** (each family's recipe has its own row of numbers; one on the engine model has
   one, and its propeller's by the model's own formula):
   - **Every plane and engine step is as loud** at full throttle and top speed as the engine model's
-    Merlin was, within 0.5 dB, a twin's pair as one. A recipe is 3.0 to 3.7 dB over it as made.
+    Merlin was, within 0.5 dB, a twin's pair as one. A recipe is 3.0 to 3.7 dB over it as made. A
+    `custom/` spec's engine isn't measured: it goes by the number its family's shipped spec had (the
+    eleven families that had one), or by the Merlin's for any other, so one made louder than that
+    plays louder.
   - **The recipes fall with the throttle** as the model does: 7 dB at half throttle, 26 at idle
     (`EngineTune::level`). It's the engine's own sound alone, so a knock or a backfire over it is as
     loud as ever.

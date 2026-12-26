@@ -136,7 +136,7 @@ void SoundLibrary::read_engines(bool again) {
             asset_file(base_, kEngineSpecs, std::string(family_id(family)) + ".txt");
         const std::optional<std::string> text = read_text(path);
         if (!text) {
-            continue; // no spec yet: its recipe
+            continue; // no spec, as shipped (decided 58): its recipe
         }
         e.path = path;
         e.custom = path.starts_with(base_ + "custom/");

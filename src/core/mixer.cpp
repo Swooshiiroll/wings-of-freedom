@@ -613,6 +613,9 @@ std::int64_t Mixer::engines_cut() const noexcept {
             all += m.cut();
         }
     }
+    for (const Slot& s : slots_) {
+        all += s.synth.cut_flat();
+    }
     return all;
 }
 

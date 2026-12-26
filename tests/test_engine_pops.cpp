@@ -398,17 +398,19 @@ TEST_CASE("They pop when the Merlin does: after a chop, in a dive with the throt
         CHECK(chop.many(3.2, 7.0) == 0);
         // Dived with it shut: all the way down, more of them the faster.
         CHECK(many([&](Sky& s) { hold(s, 0.0f, 1.0f, 6.0); }) >= 8);
-        // Slowing from its top speed with it shut (decided 51).
-        CHECK(many([&](Sky& s) {
-                  s.run(0.5);
-                  const float top = s.bodies[0].speed_u_s;
-                  const float slow = s.level(s.bodies[0], 0.0f);
-                  s.run(6.0, [&](double at) {
-                      s.bodies[0].throttle = 0.0f;
-                      s.bodies[0].speed_u_s =
-                          top + (slow - top) * static_cast<float>(std::min(1.0, at / 6.0));
-                  });
-              }) >= 2);
+        // Slowing from its top speed with it shut (decided 51): once the chop's own are over (1.5 s
+        // after it's shut), the slowing's. (A Spitfire IX takes 19 s to slow; 12 here.)
+        const Added slowing = added([&](Sky& s) {
+            s.add(plane, 0.0f, 1.0f, step);
+            s.run(0.5);
+            const float top = s.bodies[0].speed_u_s;
+            const float slow = s.level(s.bodies[0], 0.0f);
+            s.run(12.0, [&](double at) {
+                s.bodies[0].throttle = 0.0f;
+                s.bodies[0].speed_u_s = top + (slow - top) * static_cast<float>(at / 12.0);
+            });
+        });
+        CHECK(slowing.many(0.5 + 1.6, 12.5) >= 1);
         // Not at any steady throttle flown level, in a dive with it open, or eased back slowly.
         for (const float throttle : {0.0f, 0.3f, 0.6f, 1.0f}) {
             CAPTURE(throttle);
@@ -443,14 +445,18 @@ TEST_CASE("Their pops are the Merlin's own: as many, and as loud over their engi
         CHECK(m.cut() == 0);
         return out;
     };
-    const auto peak = [](const std::vector<std::int16_t>& s) {
-        int v = 0;
+    // By their energy. All are drawn alike here (one seed, one rate), so they're the same pops at
+    // the same moments, and within 0.3 dB of their size's share. Their loudest one's peak isn't: up
+    // to 1.7 dB off here and 3.6 over a dozen seeds, by the turbulence that happens to lie under
+    // it.
+    const auto energy = [](const std::vector<std::int16_t>& s) {
+        double e = 0.0;
         for (const std::int16_t x : s) {
-            v = std::max(v, std::abs(static_cast<int>(x)));
+            e += static_cast<double>(x) * x;
         }
-        return v;
+        return std::sqrt(e / static_cast<double>(s.size()));
     };
-    const double theirs = peak(layer(still, dive));
+    const double theirs = energy(layer(still, dive));
     for (const auto& [family, plane, step] : kPop) {
         CAPTURE(family_id(family));
         const Recipe& r = engines().kept[static_cast<std::size_t>(family)];
@@ -459,10 +465,10 @@ TEST_CASE("Their pops are the Merlin's own: as many, and as loud over their engi
         CHECK(b.events == 0);
         CHECK(b.rated_rpm == e.rpm);
         const double mine =
-            peak(layer(b, pops_inputs({e.rpm / 5 * kUnity, 0, kUnity, 1}, 0, kUnity)));
+            energy(layer(b, pops_inputs({e.rpm / 5 * kUnity, 0, kUnity, 1}, 0, kUnity)));
         const double share = db(static_cast<double>(r.afterfire.size) / merlin.afterfire);
         if (r.afterfire.muffle_mhz == 0) {
-            CHECK(std::abs(db(mine / theirs) - share) < 2.0); // (each its own draw of them)
+            CHECK(std::abs(db(mine / theirs) - share) < 0.5);
         } else {
             CHECK(db(mine / theirs) < share - 1.0); // behind its turbine
         }

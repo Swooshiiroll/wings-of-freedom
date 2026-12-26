@@ -316,6 +316,7 @@ void ContinuousVoice::start(const Recipe& recipe, std::uint32_t seed, std::int32
         s.rough_rng = seed_of((std::uint64_t{seed} << 8u) + 0x80u + static_cast<std::uint64_t>(k));
     }
     now_ = 0;
+    over_ = 0;
     released_ = false;
     pitch_.jump(std::clamp(pitch, kMinPitchRatio, kMaxPitchRatio));
     gain_.jump(std::clamp(gain, 0, kMaxLiveGain));
@@ -622,7 +623,7 @@ void ContinuousVoice::render_hurt(std::int16_t* out, int count,
         const std::int64_t loud = level_.next();
         sum = cut(sum);
         sum = loud == kUnity ? sum : (sum * loud) >> 16;
-        out[i] = saturate16((under_ceiling(sum + extra * 5 / 4) * gain) >> 16);
+        out[i] = to16((under_ceiling(sum + extra * 5 / 4) * gain) >> 16);
         ++now_;
     }
 }
@@ -643,7 +644,7 @@ void ContinuousVoice::render(std::int16_t* out, int count) noexcept {
         if (const std::int64_t level = level_.next(); level != kUnity) {
             sum = (sum * level) >> 16;
         }
-        out[i] = saturate16((sum * gain) >> 16);
+        out[i] = to16((sum * gain) >> 16);
         ++now_;
     }
 }

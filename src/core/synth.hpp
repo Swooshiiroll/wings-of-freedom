@@ -177,6 +177,8 @@ class ContinuousVoice {
     [[nodiscard]] bool finished() const noexcept;
     // Samples played since the start.
     [[nodiscard]] std::int64_t position() const noexcept { return now_; }
+    // Samples since the start cut flat at full scale (saturate16): no level after shows it.
+    [[nodiscard]] std::int64_t cut_flat() const noexcept { return over_; }
 
     // The next `count` samples into `out`.
     void render(std::int16_t* out, int count) noexcept;
@@ -230,10 +232,16 @@ class ContinuousVoice {
     // The high-cut on the engines' sum, if the recipe has one.
     [[nodiscard]] std::int64_t cut(std::int64_t sum) noexcept;
     void tune_voices() noexcept;
+    // saturate16, counting what it cuts.
+    [[nodiscard]] std::int16_t to16(std::int64_t v) noexcept {
+        over_ += v > 32767 || v < -32768 ? 1 : 0;
+        return saturate16(v);
+    }
 
     std::array<VoiceState, kMaxRecipeVoices * kMaxEngines> voices_{};
     int count_ = 0;
     std::int64_t now_ = 0;
+    std::int64_t over_ = 0; // cut_flat
     Glide pitch_;
     Glide gain_;
     Glide rpm_;

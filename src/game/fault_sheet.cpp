@@ -39,8 +39,13 @@ using From = HurtFlight::From;
 constexpr int kTimings = 3;
 // The guards: nothing cut flat, no click, and the engines' cost over whole ones (the brief's 1%).
 constexpr double kMostDb = -0.1;
-// (a backfire's crack is noise, up to 6,835 from one sample to the next as the owner approved them)
+// A click is a step near a file's own peak, however quiet it is; and in a loud one, a step past any
+// backfire's crack (noise: up to 6,835 from one sample to the next as the owner approved them).
+constexpr double kMaxShare = 0.95;
 constexpr double kMaxStep = 7'000.0;
+// A howl's share over 5 kHz over the same howl's at half the level inside, where nothing is cut (a
+// clean one's is within 0.03 dB; with 1,344 samples cut over seven of them, 0.4 over).
+constexpr double kMostHarsher = 0.1;
 constexpr double kMostOver = 1.0;
 
 struct Ship {
@@ -346,6 +351,7 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
         return 1;
     }
     numbers += "\nhurt engines (#410), as the game hears them, by the final mix\n";
+    double share = 0.0; // the biggest step, of its file's peak; and the biggest of all
     double step = 0.0;
     int most = 0;
     std::int64_t cut = 0; // inside the engines
@@ -353,13 +359,16 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
                           const std::string& what, Samples samples, const std::string& more = {}) {
         fade_ends(samples);
         const SoundNumbers n = sound_numbers(samples);
-        step = std::max(step, biggest_step(samples) * loudest_sample(samples));
+        const double of_peak = biggest_step(samples);
+        share = std::max(share, of_peak);
+        step = std::max(step, of_peak * loudest_sample(samples));
         numbers += numbers_line(name, n, what) + more + "\n";
         result |= save_sound(folder, name, title, samples, n) ? 0 : 1;
     };
-    const auto fly = [&](PlaneId plane, Trouble trouble, From from, HearMode mode) {
+    const auto fly_on = [&](const Engines& on, PlaneId plane, Trouble trouble, From from,
+                            HearMode mode) {
         HurtFlight f(kit.rules, plane, Outfit{}, trouble, from);
-        Hearing hear(engines, f.heard_with(p));
+        Hearing hear(on, f.heard_with(p));
         while (!f.over()) {
             f.tick();
             hear.tick(f.bodies(), f.rules(), f.listener(mode), f.clock());
@@ -367,6 +376,9 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
         most = std::max(most, hear.most());
         cut += hear.cut();
         return hear.take();
+    };
+    const auto fly = [&](PlaneId plane, Trouble trouble, From from, HearMode mode) {
+        return fly_on(engines, plane, trouble, from, mode);
     };
     const auto join = [](Samples& all, Samples more) {
         fade_ends(more);
@@ -500,18 +512,28 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
                fixed(glide_cost(engines, 8, false), 2) + "%\n";
     // Your howl against your own crash, the softest look of it: the loudest 125 ms of each, for the
     // twins and the loudest singles.
-    // And each howl's share over 5 kHz as it races against before it did (-55 dB at least, a
-    // muffled engine's being next to nothing): a crackle's is 6 to 14 dB over it.
+    // And how harsh each howl is, its share over 5 kHz as it races. On the engine model, against
+    // before it did (-55 dB at least, a muffled engine's being next to nothing): a crackle's is 6
+    // to 14 dB over it. A recipe's own top rises with its revs (the P-38's turbos by 8.5 dB), so on
+    // its recipe it's against the same howl made at half the level, which nothing could cut.
+    Engines soft;
+    load_engines(base, soft);
+    for (Recipe& r : soft.kept) {
+        for (RecipeVoice& v : r.voices) {
+            v.gain /= 2;
+        }
+    }
     double howl_over_crash = -99.0;
     double harsher = -99.0;
+    double harsher_recipe = -99.0;
     double single_over_crash = -99.0;
     for (const PlaneId plane : {PlaneId::Bf110C, PlaneId::Ki45, PlaneId::Mosquito6, PlaneId::P38F,
                                 PlaneId::Beaufighter1, PlaneId::P51B, PlaneId::Spitfire9}) {
         const Samples howl = fly(plane, Trouble::Howling, From::Yours, HearMode::Arcade);
         const double loud = loudest_125(howl, 0, howl.size());
-        const auto over_5k = [&howl](double from, double to) {
-            Samples s(howl.begin() + static_cast<std::ptrdiff_t>(samples_at(from)),
-                      howl.begin() + static_cast<std::ptrdiff_t>(samples_at(to)));
+        const auto over_5k = [](const Samples& of, double from, double to) {
+            Samples s(of.begin() + static_cast<std::ptrdiff_t>(samples_at(from)),
+                      of.begin() + static_cast<std::ptrdiff_t>(samples_at(to)));
             // Its ends eased over 0.1 s: cut square they would be all the harshness there is.
             const std::size_t n = samples_at(0.1);
             for (std::size_t i = 0; i < n; ++i) {
@@ -523,8 +545,14 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
             }
             return band_share_db(s, 5'000.0, 24'001.0);
         };
-        if (engines.recipes.on_model(engine_sound(plane, Outfit{}))) { // (a recipe's just rises)
-            harsher = std::max(harsher, over_5k(4.5, 6.0) - std::max(-55.0, over_5k(0.3, 1.4)));
+        if (engines.recipes.on_model(engine_sound(plane, Outfit{}))) {
+            harsher = std::max(harsher,
+                               over_5k(howl, 4.5, 6.0) - std::max(-55.0, over_5k(howl, 0.3, 1.4)));
+        } else {
+            const Samples half =
+                fly_on(soft, plane, Trouble::Howling, From::Yours, HearMode::Arcade);
+            harsher_recipe =
+                std::max(harsher_recipe, over_5k(howl, 4.5, 6.0) - over_5k(half, 4.5, 6.0));
         }
         for (const float angle : {60.0f, 30.0f, 7.0f}) {
             Flight f(kit, p, HearMode::Arcade, 20.0f, 0.0f, {true, true}, plane);
@@ -547,13 +575,20 @@ int save_fault_models(const std::string& base, const std::string& folder, std::s
         }
     };
     guard("nothing passes full scale: " + fixed(most_db, 1) + " dBFS at most", most_db <= kMostDb);
-    guard("no click sharper than a backfire's crack: a step of " + fixed(step, 0) + " at most",
+    guard("no click: the biggest step " + fixed(100.0 * share, 0) + "% of its file's peak",
+          share <= kMaxShare);
+    guard("and none sharper than a backfire's crack: a step of " + fixed(step, 0) + " at most",
           step <= kMaxStep);
     guard("no sample is cut flat inside an engine: " + std::to_string(cut), cut == 0);
     if (harsher > -99.0) { // (one on the model)
         guard("a howl is no harsher than the engine was: " + signed_db(harsher) +
                   " over 5 kHz at most",
               harsher <= 3.0);
+    }
+    if (harsher_recipe > -99.0) { // (one on its recipe)
+        guard("a howl is no harsher than at half the level inside: " + fixed(harsher_recipe, 2) +
+                  " dB over 5 kHz at most",
+              harsher_recipe <= kMostHarsher);
     }
     guard("a twin's howl stays under its own crash: " + fixed(howl_over_crash, 1) + " dB at most",
           howl_over_crash < 0.0);
