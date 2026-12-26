@@ -23,6 +23,8 @@ struct PadState {
     float left_y = 0.0f; // -1 forward .. 1 back
     float right_y = 0.0f;
     std::uint32_t buttons = 0; // one bit a PadButton
+    float left_trigger = 0.0f; // 0 .. 1: past kTriggerPress it's a button too
+    float right_trigger = 0.0f;
 
     [[nodiscard]] constexpr bool down(PadButton b) const noexcept {
         return ((buttons >> static_cast<unsigned>(b)) & 1u) != 0u;

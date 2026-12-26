@@ -60,6 +60,34 @@ owner wants a pad to do everything the keyboard does, with a layout of their own
 - **Steam Input layouts:** the game reads the buttons Steam hands it. Use Steam's standard Gamepad
   layout, or the game's prompts won't match what you press.
 
+### One press, once (#477)
+
+With Steam running and the game started outside it, Steam's desktop layout types a key for each of the
+pad's buttons, while the game reads the same pad itself. So every press came twice: a D-pad tap moved
+two rows, A chose twice, and in flight B (Steam's Esc) opened the pause menu. A bug fix, not a design
+round: the owner hasn't been asked about it yet.
+
+- **The pad's press counts; the key that echoes it doesn't** (`core/pad_echo`), in menus and in flight,
+  whether it's tapped or held. If Steam's key comes first and has acted, the pad's press is the one
+  dropped.
+- **An echo** is the key Steam's desktop layouts give that button, within 0.2 s of its press: the D-pad
+  and left stick the arrows, A Enter, B Esc (Space on Steam's PlayStation and Xbox layouts), Start
+  Esc, Y Space, Select Tab, LB and RB Left Ctrl and Left Alt, RT and LT the left and right mouse buttons,
+  the right stick's click the left one too (Left Shift on the PlayStation and Xbox layouts, where X and
+  Y are Page Up and Page Down).
+- **The keyboard and mouse still work alongside:** any other key, or one of those pressed at any other
+  time, is a real one. A stick that rests off centre takes nothing away from the arrow keys.
+- **Left as Steam sends them:**
+  - The trackpads and the right stick moving the pointer, and a trackpad's click: only Steam's.
+  - The triggers' clicks on screens where the triggers do nothing themselves, and the right stick's
+    click in menus.
+  - The stick's arrows at base and while watching a teammate (multiplayer), where only the D-pad has a
+    job.
+- **A pad that isn't yours** has its buttons' echoes dropped too, so A on it can open and answer USE
+  THIS PAD?
+- **Not covered:** X on a Steam Controller opens Steam's own on-screen keyboard, which the game can't stop; and a layout you've
+  changed in Steam to type other keys.
+
 ## Which pad is yours
 
 Your pad flies your plane and drives the menus. Other pads are ignored, menus included, except for

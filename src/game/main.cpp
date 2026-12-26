@@ -216,6 +216,7 @@
 #include "core/mp_front.hpp"
 #include "core/mp_screens.hpp"
 #include "core/net_play.hpp"
+#include "core/pad_echo.hpp"
 #include "core/pad_icons.hpp"
 #include "core/progress.hpp"
 #include "core/radar.hpp"
@@ -1682,6 +1683,45 @@ constexpr SDL_KeyboardID kGameKeys = 0x574F4600u; // "WOF"
     default:
         return SDL_SCANCODE_UNKNOWN;
     }
+}
+
+// The keys Steam's desktop layouts type for a pad (core/pad_echo.hpp).
+[[nodiscard]] std::optional<EchoKey> echo_key(SDL_Scancode key) noexcept {
+    switch (key) {
+    case SDL_SCANCODE_UP:
+        return EchoKey::Up;
+    case SDL_SCANCODE_DOWN:
+        return EchoKey::Down;
+    case SDL_SCANCODE_LEFT:
+        return EchoKey::Left;
+    case SDL_SCANCODE_RIGHT:
+        return EchoKey::Right;
+    case SDL_SCANCODE_RETURN:
+        return EchoKey::Enter;
+    case SDL_SCANCODE_ESCAPE:
+        return EchoKey::Escape;
+    case SDL_SCANCODE_SPACE:
+        return EchoKey::Space;
+    case SDL_SCANCODE_TAB:
+        return EchoKey::Tab;
+    case SDL_SCANCODE_LCTRL:
+        return EchoKey::LeftCtrl;
+    case SDL_SCANCODE_LALT:
+        return EchoKey::LeftAlt;
+    case SDL_SCANCODE_LSHIFT:
+        return EchoKey::LeftShift;
+    case SDL_SCANCODE_PAGEUP:
+        return EchoKey::PageUp;
+    case SDL_SCANCODE_PAGEDOWN:
+        return EchoKey::PageDown;
+    default:
+        return std::nullopt;
+    }
+}
+[[nodiscard]] std::optional<EchoKey> echo_click(std::uint8_t button) noexcept {
+    return button == SDL_BUTTON_LEFT    ? std::optional(EchoKey::LeftClick)
+           : button == SDL_BUTTON_RIGHT ? std::optional(EchoKey::RightClick)
+                                        : std::nullopt;
 }
 
 // The text boxes' keys (#456): Ctrl with A, C, X or V, by the keyboard's layout. AltGr counts as
@@ -5161,6 +5201,9 @@ int main(int argc, char** argv) {
         // Menus by pad, and the game's own repeat for a direction key held (#320): both reach
         // the screens as key presses from kGameKeys, through the same handlers as real keys.
         PadNav pad_menu;
+        PadEcho pad_echo;       // the keys Steam types for your pad's presses, which don't count
+        bool text_echo = false; // the last key down was one, Space: so is the text it types
+        std::uint64_t pad_bound_ns = 0;        // when the Controller page last took a button
         bool pad_menu_live = false;            // a menu was showing last frame
         bool pad_last = false;                 // the pad was touched after the keyboard and mouse
         std::optional<SDL_JoystickID> offered; // USE THIS PAD? is up, for this one
@@ -6787,16 +6830,112 @@ int main(int argc, char** argv) {
                     SDL_ShowCursor();
                 }
             };
+            // The Controller page's binding, waiting for a button or just given one.
+            const auto pad_binding = [&]() {
+                return menu.page == MenuPage::Controller &&
+                       (menu.capturing || SDL_GetTicksNS() - pad_bound_ns < kEchoNs);
+            };
+            // Your pad as its echoes see it. At base and watching a teammate the stick has no job,
+            // so there the arrows Steam types for it are the only press, and count; so does its
+            // click for the right stick's, in the menus.
+            const auto see_pad = [&](PadState pad, std::uint32_t pressed) {
+                if (!busy() && (my_state() == SeatState::AtBase || spectating())) {
+                    pad.left_x = 0.0f;
+                    pad.left_y = 0.0f;
+                }
+                if (busy() && !pad_binding()) {
+                    constexpr std::uint32_t kClick =
+                        1u << static_cast<unsigned>(PadButton::RightStick);
+                    pad.buttons &= ~kClick;
+                    pressed &= ~kClick;
+                }
+                pad_echo.see(pad, pressed, SDL_GetTicksNS());
+            };
+            // The buttons pressed this frame, on any pad: Steam types keys for one that isn't yours
+            // too, and its A would answer USE THIS PAD? for the keyboard.
+            std::uint32_t pads_new = 0;
+            const auto pads_press = [&](const SDL_Event& ev) {
+                if (ev.gbutton.button < static_cast<int>(PadButton::LeftTrigger)) {
+                    pads_new |= 1u << ev.gbutton.button;
+                }
+            };
+            // A key or click that only repeats what the pad did (core/pad_echo.hpp).
+            const auto is_echo = [&](const SDL_Event& ev) {
+                // The pad as it is now, with its presses still queued behind this event, and when
+                // the event happened: its own time, as this frame may be slow, or now, if that
+                // makes no sense.
+                const auto look = [&](Uint64 at) {
+                    std::array<SDL_Event, 32> queued{};
+                    const int n = SDL_PeepEvents(queued.data(), static_cast<int>(queued.size()),
+                                                 SDL_PEEKEVENT, SDL_EVENT_GAMEPAD_BUTTON_DOWN,
+                                                 SDL_EVENT_GAMEPAD_BUTTON_DOWN);
+                    for (int i = 0; i < n; ++i) {
+                        pads_press(queued[static_cast<std::size_t>(i)]);
+                    }
+                    see_pad(pads.read(), pads_new);
+                    const Uint64 now = SDL_GetTicksNS();
+                    return at <= now && now - at < SDL_NS_PER_SECOND ? at : now;
+                };
+                switch (ev.type) {
+                case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+                    pads_press(ev);
+                    return false;
+                case SDL_EVENT_KEY_DOWN: {
+                    const std::optional<EchoKey> k = echo_key(ev.key.scancode);
+                    const bool echo =
+                        k && (ev.key.repeat ? pad_echo.echoing(*k)
+                                            : pad_echo.key_down(*k, look(ev.key.timestamp)));
+                    text_echo = echo && k == EchoKey::Space;
+                    return echo;
+                }
+                case SDL_EVENT_KEY_UP:
+                    if (const auto k = echo_key(ev.key.scancode)) {
+                        pad_echo.key_up(*k);
+                    }
+                    return false;
+                case SDL_EVENT_TEXT_INPUT:
+                    return text_echo && std::string_view(ev.text.text) == " ";
+                case SDL_EVENT_MOUSE_BUTTON_DOWN: {
+                    const std::optional<EchoKey> k = echo_click(ev.button.button);
+                    if (!k || ev.button.which == SDL_TOUCH_MOUSEID) {
+                        return false;
+                    }
+                    // Only where the triggers have a job of their own: in flight, on the plane
+                    // screen and the Hangar (the nations), on the sound board and as a binding.
+                    // Elsewhere Steam's click with a trigger, the pointer moved by a trackpad, is
+                    // the only one, and the trigger mustn't then be what a binding was waiting for.
+                    const bool job = (!busy() && !battle_over()) || board_open || pad_binding() ||
+                                     (menu.page == MenuPage::Closed && !fitting && !rules_page &&
+                                      (in_showcase || (in_hangar && !at_front)));
+                    const Uint64 at = look(ev.button.timestamp);
+                    if (job) {
+                        return pad_echo.key_down(*k, at);
+                    }
+                    pad_echo.key_acts(*k, at);
+                    return false;
+                }
+                case SDL_EVENT_MOUSE_BUTTON_UP:
+                    if (const auto k = echo_click(ev.button.button)) {
+                        pad_echo.key_up(*k);
+                    }
+                    return false;
+                default:
+                    return false;
+                }
+            };
             keep_pointer(); // a menu that opened since the last frame, before its first click
             mouse_new = 0;
             SDL_Event e;
             while (SDL_PollEvent(&e)) {
-                on_event(e);
+                if (!is_echo(e)) {
+                    on_event(e);
+                }
             }
             // Your pad: Start pauses and resumes, its buttons act, and unplugged it pauses.
             const PadState pad_now = pads.read();
             const std::uint32_t pad_new = (pad_now.buttons | pads.take_pressed()) & ~pad_prev;
             pad_prev = pad_now.buttons;
+            see_pad(pad_now, pad_new | pads_new);
             pad_gate.begin(pad_now.buttons);
             const bool unplugged = pads.take_unplugged();
             if (pads.take_connected()) {
@@ -6813,6 +6952,20 @@ int main(int argc, char** argv) {
                 const auto use = [&](PadButton b) {
                     pad_started.buttons &= ~(1u << static_cast<unsigned>(b));
                 };
+                if (my_state() == SeatState::AtBase || spectating()) {
+                    // Steam's arrow came first, and has acted.
+                    constexpr std::array<std::pair<PadButton, EchoKey>, 4> kArrows = {{
+                        {PadButton::DpadUp, EchoKey::Up},
+                        {PadButton::DpadDown, EchoKey::Down},
+                        {PadButton::DpadLeft, EchoKey::Left},
+                        {PadButton::DpadRight, EchoKey::Right},
+                    }};
+                    for (const auto& [button, arrow] : kArrows) {
+                        if (pad_started.down(button) && pad_echo.spent(arrow)) {
+                            use(button);
+                        }
+                    }
+                }
                 if (battle_over() &&
                     (pad_started.down(PadButton::A) || pad_started.down(PadButton::Start))) {
                     back_to_lobby();
@@ -6843,7 +6996,7 @@ int main(int argc, char** argv) {
                 }
             }
             if (pad_started.down(PadButton::Start) && !at_front && !in_hangar && !fitting &&
-                !board_open) {
+                !board_open && !pad_echo.spent(EchoKey::Escape)) {
                 if (menu.page == MenuPage::Pause) {
                     apply_menu(menu_input(menu, MenuInput::Back, settings));
                 } else if (menu.page == MenuPage::Closed &&
@@ -6897,8 +7050,14 @@ int main(int argc, char** argv) {
             // A binding on the Controller page takes the next button pressed.
             const bool binding = menu.page == MenuPage::Controller && menu.capturing;
             if (binding && !offered) {
+                // A trigger whose click chose the row isn't the button it waits for.
+                if (pad_started.down(PadButton::RightTrigger) &&
+                    pad_echo.spent(EchoKey::LeftClick)) {
+                    pad_started.buttons &= ~(1u << static_cast<unsigned>(PadButton::RightTrigger));
+                }
                 for (int b = 0; b < kPadButtons; ++b) {
                     if (pad_started.down(static_cast<PadButton>(b))) {
+                        pad_bound_ns = SDL_GetTicksNS();
                         apply_menu(menu_pad(menu, static_cast<PadButton>(b), settings));
                         break;
                     }
@@ -6917,12 +7076,16 @@ int main(int argc, char** argv) {
                 const bool came_up = !pad_menu_live;
                 if (came_up) {
                     nav_hold_off(pad_menu, pad_now);
+                    pad_echo.forget_spent();
                 }
                 const std::vector<NavKey> nav =
                     pad_nav(pad_menu, pad_now, came_up ? 0u : pad_new, nav_dt);
                 for (const NavKey k : nav) {
                     if (!busy()) {
                         break; // the last one closed the menu: the rest aren't flight input
+                    }
+                    if (const auto twin = echo_key(key_of(k)); twin && pad_echo.spent(*twin)) {
+                        continue; // Steam's key for this press came first, and has acted
                     }
                     const bool plane_screen = !fitting && !at_front && in_hangar && !in_showcase &&
                                               !rules_page && menu.page == MenuPage::Closed;
@@ -6993,7 +7156,8 @@ int main(int argc, char** argv) {
             if (held_key.key != SDL_SCANCODE_UNKNOWN) {
                 const bool* keys_down = SDL_GetKeyboardState(nullptr);
                 const auto still = [&]() {
-                    return busy() && !menu.capturing &&
+                    const std::optional<EchoKey> twin = echo_key(held_key.key);
+                    return busy() && !menu.capturing && !(twin && pad_echo.echoing(*twin)) &&
                            keys_down[static_cast<std::size_t>(held_key.key)];
                 };
                 // The press's own frame: the time it covers began before the press.
@@ -7614,6 +7778,18 @@ int main(int argc, char** argv) {
             for (int b = 1; b <= kMouseButtons; ++b) {
                 keys[static_cast<std::size_t>(mouse_code(b))] =
                     (mouse_held & SDL_BUTTON_MASK(b)) != 0u;
+            }
+            // Nor the ones Steam holds for your pad: LB's Left Ctrl would close the throttle.
+            for (std::size_t k = 0; k < keys.size(); ++k) {
+                const std::optional<EchoKey> twin = k < static_cast<std::size_t>(kScancodes)
+                                                        ? echo_key(static_cast<SDL_Scancode>(k))
+                                                        : std::nullopt;
+                keys[k] = keys[k] && !(twin && pad_echo.echoing(*twin));
+            }
+            for (const int b : {SDL_BUTTON_LEFT, SDL_BUTTON_RIGHT}) {
+                if (pad_echo.echoing(*echo_click(static_cast<std::uint8_t>(b)))) {
+                    keys[static_cast<std::size_t>(mouse_code(b))] = false;
+                }
             }
             if (closed_by > 0 && closed_by < static_cast<int>(keys.size())) {
                 if (keys[static_cast<std::size_t>(closed_by)]) {

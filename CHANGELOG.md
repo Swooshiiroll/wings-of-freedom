@@ -5,6 +5,11 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **One pad press counts once with Steam open** (#477, design/controller.md, One press, once). With the game
+  started outside Steam, Steam's desktop layout types a key for each button of a Steam Controller while
+  the game reads the pad itself, so a press moved two rows or chose twice, and in flight B opened the
+  pause menu. The key that echoes a pad press within 0.2 s is dropped (`core/pad_echo`), or the pad's
+  press if the key came first; other keys and the mouse work alongside as before.
 - **Multiplayer's kill feed** (#469, design/kill_feed.md; owner, 2026-12-24). The top right corner says
   who shot down whom, and how: the pilot, their plane, LEFT WING, TAIL, PILOT, ENGINE or BURNED DOWN,
   and the plane they shot down with the lost part lit red. Everyone's kills on both sides, 3 rows, 5 s
