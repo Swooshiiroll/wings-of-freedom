@@ -2,6 +2,7 @@
 #include <vector>
 
 #include "core/mp_front.hpp"
+#include "core/rules_page.hpp"
 
 #include <doctest/doctest.h>
 
@@ -1448,7 +1449,7 @@ TEST_CASE("Host game's co-op saves: a new one named and made, a save played, BAC
     CHECK(f.page == MpPage::Menu);
 }
 
-TEST_CASE("Once a co-op save has flown, its rules are the host's to read only") {
+TEST_CASE("Once a co-op save has flown, only the runway's rules are the host's to change (#481)") {
     MpFront f = at_menu();
     mp_to_lobby(f);
     LobbyView host = view_of(true, false, false);
@@ -1457,12 +1458,44 @@ TEST_CASE("Once a co-op save has flown, its rules are the host's to read only") 
     REQUIRE(f.lobby_on_rules);
     CHECK(lobby_hint(f, host) == "Modify game rules.");
     host.rules_locked = true; // its first battle has flown
-    CHECK(lobby_hint(f, host) == "Read game rules.");
+    CHECK(lobby_hint(f, host) == "Modify Runway Usage.");
     key(f, MenuInput::Select, host);
     REQUIRE(f.page == MpPage::Rules);
-    for (int i = 0; i < 30; ++i) {
-        CHECK(key(f, MenuInput::Right, host) == MpAction::None); // nothing changes
+    int changes = 0;
+    for (int i = 0; i < 40; ++i) { // round the page once and more
+        if (key(f, MenuInput::Right, host) == MpAction::RulesChanged) {
+            ++changes;
+            CHECK(with_runway(host.rules, f.settings.rules) == f.settings.rules);
+            CHECK_FALSE(f.settings.rules == host.rules);
+        }
         key(f, MenuInput::Down, host);
+    }
+    CHECK(changes >= 3); // Runway Usage, Return Window and Runway Cooldown
+    // The mouse: a click on every line shown changes only the runway's too.
+    f.page = MpPage::Lobby;
+    f.lobby_on_rules = true;
+    key(f, MenuInput::Select, host); // opens on Runway Usage, its sub-rows shown
+    REQUIRE(f.page == MpPage::Rules);
+    int clicked = 0;
+    for (float y = kRulesListY; y < kRulesListY + static_cast<float>(f.rules_area); y += 4.0f) {
+        if (mp_point(f, rules_list_x(kW) + 20.0f, y, true, 1, host, kW, kH) ==
+            MpAction::RulesChanged) {
+            ++clicked;
+            CHECK(with_runway(host.rules, f.settings.rules) == f.settings.rules);
+        }
+    }
+    CHECK(clicked >= 3);
+    CHECK(f.page == MpPage::Rules);
+    LobbyView player = view_of(false, false, false); // a player's page still only reads
+    player.rules_locked = true;
+    CHECK(lobby_hint(f, player) == "Read game rules.");
+    f.page = MpPage::Lobby;
+    f.lobby_on_rules = true;
+    key(f, MenuInput::Select, player);
+    REQUIRE(f.page == MpPage::Rules);
+    for (int i = 0; i < 40; ++i) {
+        CHECK(key(f, MenuInput::Right, player) == MpAction::None);
+        key(f, MenuInput::Down, player);
     }
     // The page as drawn: read-only, no warning; before the lock, the yellow warning for the host.
     Lobby l = open_lobby(LobbySettings{}, "KESTREL", PlaneId::P12E);
@@ -1470,7 +1503,7 @@ TEST_CASE("Once a co-op save has flown, its rules are the host's to read only") 
     MpSample m = front_sample(f, &l, 0);
     CHECK(m.rules_read_only);
     CHECK_FALSE(m.rules_fixed_later);
-    CHECK(m.rules_host_locked); // BACK: "Rules are locked." (owner)
+    CHECK(m.rules_host_locked); // only the runway's change; BACK says so
     m = front_sample(f, &l, 2);
     CHECK_FALSE(m.rules_host_locked); // a player's BACK still says the host sets them
     f.rules_locked = false;

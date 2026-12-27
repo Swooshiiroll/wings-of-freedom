@@ -8,7 +8,7 @@ here. Numbers are **(start)** values, set in `tuning.txt` and changed by playtes
 in Open questions; nothing there is built until it's answered.
 
 **Co-op saves** (owner, 2026-12-15, `coop_saves.md`): Co-op Escalation's games become saves the
-host keeps, with their rules fixed after the first battle and each player's planes, fits, paint
+host keeps, with their rules fixed after the first battle (except Runway Usage, #481) and each player's planes, fits, paint
 and points in a data file inside each save; today's one-per-player multiplayer saves below start
 fresh.
 
@@ -395,8 +395,8 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
   - They're set on Host setup and remembered for next time, the password too (owner,
     2026-12-13), in `multiplayer.txt`. The lobby shows them; to change them, the host goes back
     to Host setup (which closes the lobby). The GAME RULES are changed in the lobby itself and kept
-    in the co-op save, until its first battle fixes them (`coop_saves.md`; a change cancels
-    everyone's Ready, #361).
+    in the co-op save, until its first battle fixes them, except Runway Usage (#481;
+    `coop_saves.md`; a change cancels everyone's Ready, #361).
 - **Each player** sees the list of players and picks their plane (Co-op) with the lobby's
   **HANGAR** button: the singleplayer hangar's own screen, on their multiplayer save (owner,
   2026-12-12).

@@ -31,7 +31,8 @@ float fw(int v) {
 }
 
 std::string keys_line(const RulesContext& ctx, const RuleLine* lit) {
-    if (ctx.read_only) {
+    if (ctx.read_only &&
+        (lit == nullptr || lit->kind == RuleKind::Button || !rule_changeable(ctx, lit->id))) {
         return "UP/DOWN: READ   ESC: BACK";
     }
     if (lit != nullptr && lit->kind == RuleKind::Tick) {
@@ -61,9 +62,11 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
     frame(r, panel, kDim);
     centred(r, 0.0f, w, 14.0f, "GAME RULES", kTitle, 2.0f);
     // A player reading the host's says whose they are; rules still to be fixed once flown warn, in
-    // yellow (owner, 2026-12-15; the slot's has no line otherwise).
+    // yellow (owner, 2026-12-15); once fixed, your own page says what still changes.
     if (ctx.fixed_later && !ctx.read_only) {
-        centred(r, 0.0f, w, 33.0f, "! RULES CANNOT BE CHANGED LATER !", kWarn);
+        centred(r, 0.0f, w, 33.0f, "! ONLY RUNWAY USAGE CAN BE CHANGED LATER !", kWarn);
+    } else if (runway_changeable(ctx)) {
+        centred(r, 0.0f, w, 33.0f, "LOCKED, EXCEPT RUNWAY USAGE", kDim);
     } else if (ctx.multiplayer && ctx.read_only) {
         centred(r, 0.0f, w, 33.0f, "SET BY " + host + " - READ ONLY", kDim);
     }
@@ -110,7 +113,7 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
             text(r, x + 6.0f + (l.sub ? kSubIndent : 0.0f), ty, l.label, label);
             std::string value =
                 l.kind == RuleKind::Tick ? (l.value.empty() ? "[ ]" : "[X]") : l.value;
-            const bool steps = l.kind == RuleKind::Row && !ctx.read_only && !l.greyed;
+            const bool steps = l.kind == RuleKind::Row && rule_changeable(ctx, l.id) && !l.greyed;
             if (steps) {
                 value = "< " + value + " >";
             }
@@ -146,15 +149,20 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
     centred(r, 0.0f, w, h - 14.0f, tip(keys_line(ctx, lit_line)), kDim);
 }
 
-void draw_rules_sample(SDL_Renderer* r, bool allied_pilot, int view_w, int view_h) {
+void draw_rules_sample(SDL_Renderer* r, bool allied_pilot, bool locked, int view_w, int view_h) {
     RulesContext ctx;
     ctx.multiplayer = false;
     ctx.allied_pilot = allied_pilot;
-    ctx.fixed_later = true; // a slot not flown yet: the yellow warning
+    ctx.read_only = locked;
+    ctx.fixed_later = !locked; // a slot not flown yet: the yellow warning
     GameRules rules = default_rules(ctx);
     // Half the enemies, and collisions Enemies Only, on a slot not flown yet.
     rules.waves = WaveScaling::Half;
     rules.collisions = Collisions::EnemiesOnly;
+    if (locked) { // as it opens
+        draw_rules_page(r, ctx, rules, rules_open(ctx, rules), "", view_w, view_h);
+        return;
+    }
     const std::vector<RuleLine> lines = rules_lines(ctx, rules);
     RulesPage page;
     page.lit = std::max(0, line_of(lines, RuleId::Collisions));

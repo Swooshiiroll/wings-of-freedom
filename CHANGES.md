@@ -6,6 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- You can now change how often and how long the runway closes in a save you've already flown: Runway Usage, Runway Cooldown and, in co-op, Return Window. Open RULES on the plane screen, or GAME RULES in the lobby as the host, between battles. Every other rule stays locked, Banks and Points too.
 - With a Steam Controller and Steam open, menus no longer jump two rows or choose twice for one press. In flight, its B button no longer opens the pause menu, and in multiplayer a stick held as you respawn no longer turns you at full force.
 - In multiplayer, the RUNWAY CLOSED warning now shows on top of the kill feed instead of partly under it.
 - Multiplayer has a kill feed in the top right corner: who shot down whom, and how, with both planes drawn and the part that was lost lit up red (or a flak cannon, a collision or a crash). Points you've just won show next to your total for a moment before they're added up. Turn it off in Options > Gameplay.

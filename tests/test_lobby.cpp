@@ -213,6 +213,13 @@ TEST_CASE("A change of the game rules clears everyone's Ready and the countdown"
     for (const LobbySeat& seat : l.seats) {
         CHECK_FALSE(seat.ready);
     }
+    // Never during a battle, the runway's neither (#481).
+    Lobby flying = l;
+    lobby_start(flying);
+    GameRules runway = harder;
+    runway.runway = RunwayUsage::Once;
+    CHECK_FALSE(lobby_rules(flying, runway));
+    CHECK(flying.settings.rules == harder);
     // A message whose rules aren't valid doesn't read.
     Lobby bad = l;
     bad.settings.rules.cooldown_s = 7;

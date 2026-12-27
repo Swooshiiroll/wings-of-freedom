@@ -409,11 +409,12 @@ TEST_CASE("The mock-ups' bot samples: bots and a free seat in the lobby, bots bl
                        [](const LobbyPlayer& p) { return p.bot || p.empty; }));
     CHECK(today.rules == GameRules{});
     // The page's samples light a line that can be lit, and show it.
-    for (MpScreen s :
-         {MpScreen::Rules, MpScreen::RulesMid, MpScreen::RulesEnd, MpScreen::RulesGuest}) {
+    for (MpScreen s : {MpScreen::Rules, MpScreen::RulesMid, MpScreen::RulesEnd,
+                       MpScreen::RulesGuest, MpScreen::RulesLocked}) {
         const MpSample page = mp_sample_for(s);
         RulesContext ctx;
         ctx.read_only = page.rules_read_only;
+        ctx.host_locked = page.rules_host_locked;
         const std::vector<RuleLine> lines = rules_lines(ctx, page.rules);
         CAPTURE(static_cast<int>(s));
         REQUIRE(page.rules_page.lit < static_cast<int>(lines.size()));

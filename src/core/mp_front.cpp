@@ -1143,8 +1143,10 @@ std::string lobby_hint(const MpFront& f, const LobbyView& lobby) {
         return "RULES CHANGED - READY CANCELED";
     }
     if (f.lobby_on_rules) {
-        // (owner, 2026-12-15; once its co-op save has flown, the host reads them too)
-        return lobby.host && !lobby.rules_locked ? "Modify game rules." : "Read game rules.";
+        // (owner, 2026-12-15; once its co-op save has flown, only Runway Usage changes: #481)
+        return !lobby.host          ? "Read game rules."
+               : lobby.rules_locked ? "Modify Runway Usage."
+                                    : "Modify game rules.";
     }
     if (f.lobby_in_list) {
         if (!lobby.host) {
@@ -1327,8 +1329,9 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
     case MpPage::Players:
         return players_input(f, in, lobby);
     case MpPage::Rules: {
-        // The host changes the co-op save's rules until its first battle (kept in its save.txt),
-        // which go to the lobby; a player's page only reads the host's.
+        // The host changes the co-op save's rules until its first battle, and the runway's between
+        // battles after it (kept in its save.txt), which go to the lobby; a player's page only
+        // reads the host's.
         GameRules shown = lobby.rules;
         const RulesDo did =
             rules_input(f.rules_page, lobby_rules_ctx(lobby), shown, in, f.rules_area);

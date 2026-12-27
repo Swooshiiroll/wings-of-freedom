@@ -111,10 +111,10 @@ RulesDo press(RulesPage& p, const RulesContext& ctx, GameRules& r, int dir, int 
         relight(p, ctx, r, RuleId::Reset, area);
         return r == was ? RulesDo::None : RulesDo::Changed;
     }
-    if (ctx.read_only) {
+    const RuleId id = l.id;
+    if (!rule_changeable(ctx, id)) {
         return RulesDo::None;
     }
-    const RuleId id = l.id;
     if (!rules_step(ctx, r, id, dir)) {
         return RulesDo::None;
     }
@@ -184,6 +184,11 @@ RulesPage rules_open(const RulesContext& ctx, const GameRules& r) {
     p.lit = lines.empty() ? 0 : next_lit(lines, -1, 1, false);
     if (p.lit < 0) {
         p.lit = 0;
+    }
+    if (runway_changeable(ctx)) { // the first it can change, with the ones under it in view
+        p.lit = std::max(p.lit, line_of(lines, RuleId::Cooldown));
+        rules_keep_visible(p, lines, kRulesArea);
+        p.lit = std::max(0, line_of(lines, RuleId::Runway));
     }
     return p;
 }

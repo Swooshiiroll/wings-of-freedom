@@ -299,8 +299,9 @@ enum class MpScreen : std::uint8_t {
     ServerAdd,
     ServerEdit,
     ServerRemove,
+    RulesLocked, // the host's GAME RULES once the co-op save has flown: only the runway's change
 };
-inline constexpr int kMpScreens = 37;
+inline constexpr int kMpScreens = 38;
 // The --menu name of each, and back.
 [[nodiscard]] const char* mp_screen_name(MpScreen s) noexcept;
 [[nodiscard]] bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept;
@@ -387,7 +388,7 @@ struct MpSample {
     RulesPage rules_page{};
     bool rules_read_only = false;
     bool rules_fixed_later = false; // the host's, before its co-op save's first battle: the warning
-    bool rules_host_locked = false; // the host's, after it: BACK says they're locked
+    bool rules_host_locked = false; // the host's, after it: only the runway's rows change
     // Host game's co-op saves (design/coop_saves.md).
     SlotList coop;
     // The seat being filled (ADD A BOT?: YES 0, NO 1), and the bot's panel: its

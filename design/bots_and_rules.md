@@ -70,7 +70,8 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   - The rules can't be changed during a battle (owner).
   - **Fixed per co-op save** (owner, 2026-12-15; `coop_saves.md`): a Co-op Escalation game is a
     save the host keeps; its rules are the host's to change only until the save's first battle
-    takes off, then read-only for everyone. (Step 2C, built before this, lets the host change them
+    takes off, then read-only for everyone, except Runway Usage (Changing Runway Usage later,
+    below). (Step 2C, built before this, lets the host change them
     between battles; the co-op saves pull request fixes them.)
   - **The keys** reach it by Up from the right-hand buttons (KICK, BAN, SAVE, LEAVE); Up from
     READY, HANGAR and START goes to the pilot list as before, and Down comes back (owner,
@@ -419,10 +420,24 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 - **Kept per save slot** (owner): each slot keeps its own rules, so one slot can be a hard run and
   another an easy one. New slots start on the defaults. They're **fixed once the slot's first
   campaign run takes off** (owner, 2026-12-15; Training never fixes them); a slot from before the
-  rules is fixed at once (owner). After that RULES shows them read-only (`coop_saves.md`).
-  Until then the page warns, in yellow under its title: **! RULES CANNOT BE CHANGED LATER !**;
-  once fixed it reads as a player reads the host's, with no line under the title (owner,
-  2026-12-15: the slot's page has no THIS SAVE SLOT'S RULES line).
+  rules is fixed at once (owner). After that RULES shows them read-only (`coop_saves.md`), except
+  Runway Usage (below). Until then the page warns, in yellow under its title.
+- **Changing Runway Usage later** (#481; asked for by Newton667, who passed on the owner's approval,
+  2026-12-26): once a save has flown, **Runway Usage** and its two sub-rows, **Return Window** and
+  **Runway Cooldown**, still change: how often the runway shuts, and for how long. The next battle
+  flies by them.
+  - **When:** between battles, never during one: a slot's on the plane screen's RULES, a co-op save's
+    in the lobby's GAME RULES, by the host. A change there cancels everyone's Ready, as before the lock.
+  - **Everything else stays fixed,** Points and **Banks** above all: points already banked are in each
+    pilot's save or in the vault, so changing Banks would upset who has what. The save takes only
+    those three rules from the page (`with_runway`), whatever the page says. Runway Time (how long you
+    stay at base) and the SOS rows stay fixed too, and there's no RESET TO DEFAULTS.
+  - **The page:** opens on Runway Usage, only those rows have `<` and `>`, and under the title it says
+    **LOCKED, EXCEPT RUNWAY USAGE** (a slot's had no line there once fixed: owner, 2026-12-15). Before the first battle the yellow warning reads **! ONLY RUNWAY
+    USAGE CAN BE CHANGED LATER !** (it was RULES CANNOT BE CHANGED LATER, owner, 2026-12-15).
+  - **The lobby's line** for a host with GAME RULES lit is then *Modify Runway Usage.*; BACK's hint says
+    "Rules are locked, except Runway Usage. Back to the lobby."
+  - **Saves from before this** can change them too: the lock is saved as it was.
 - **Its rows:**
   - Enemy Nation(s): only the other side's nations (owner).
     - An Axis pilot chooses the United States, the United Kingdom, or both; an Allied one, since

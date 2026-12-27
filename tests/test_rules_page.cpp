@@ -403,6 +403,96 @@ TEST_CASE("A slot's rules are fixed after its first campaign run; an older slot'
     CHECK(slot_rules_locked(bad));
 }
 
+TEST_CASE("A flown save's page changes only the runway's rules (#481)") {
+    RulesContext slot = slot_ctx(); // a slot after its first campaign run
+    slot.read_only = true;
+    RulesContext host; // the host's co-op save after its first battle
+    host.read_only = true;
+    host.host_locked = true;
+    const std::set<RuleId> runway{RuleId::Runway, RuleId::ReturnWindow, RuleId::Cooldown};
+    for (const RulesContext& ctx : {slot, host}) {
+        CAPTURE(ctx.multiplayer);
+        GameRules r = default_rules(ctx);
+        r.banks = BanksRule::Shared;
+        RulesPage p = rules_open(ctx, r);
+        CHECK(lit_line(p, ctx, r).id == RuleId::Runway); // the first it can change, and shown
+        CHECK(p.lit >= p.top);
+        CHECK(line_of(rules_lines(ctx, r), RuleId::Cooldown) < // with the ones under it
+              p.top + rules_shown(rules_lines(ctx, r), p.top, kRulesArea));
+        // Every line in turn, by key and by click: nothing but the runway's moves.
+        std::set<RuleId> moved;
+        const std::vector<RuleLine> lines = rules_lines(ctx, r);
+        for (int at = 0; at < static_cast<int>(lines.size()); ++at) {
+            const RuleLine& l = lines[static_cast<std::size_t>(at)];
+            if (!line_choosable(l) || l.id == RuleId::Back) {
+                continue;
+            }
+            CAPTURE(l.label);
+            for (const MenuInput in : {MenuInput::Left, MenuInput::Right, MenuInput::Select}) {
+                GameRules now = r;
+                RulesPage q{at, 0};
+                const RulesDo did = rules_input(q, ctx, now, in, kRulesArea);
+                CHECK((did == RulesDo::Changed) == (runway.count(l.id) == 1));
+                CHECK(with_runway(r, now) == now); // and only its own three
+                if (did == RulesDo::Changed) {
+                    moved.insert(l.id);
+                }
+            }
+            GameRules now = r;
+            RulesPage q{at, 0};
+            CHECK((rules_click(q, ctx, now, at, rules_list_x(640) + 10.0f, 640, kRulesArea) ==
+                   RulesDo::Changed) == (runway.count(l.id) == 1));
+        }
+        CHECK(moved.count(RuleId::Runway) == 1);
+        CHECK(moved.count(RuleId::Cooldown) == 1);
+        CHECK(moved.count(RuleId::ReturnWindow) == (ctx.multiplayer ? 1u : 0u)); // one pilot: none
+        CHECK_FALSE(rule_changeable(ctx, RuleId::Banks));
+        CHECK_FALSE(rule_changeable(ctx, RuleId::Points));
+        CHECK(line_of(lines, RuleId::Reset) < 0); // it would reset the rest too
+    }
+    RulesContext guest; // a player reads the host's, flown or not
+    guest.read_only = true;
+    CHECK_FALSE(rule_changeable(guest, RuleId::Runway));
+    CHECK(rule_changeable(RulesContext{}, RuleId::Banks)); // not flown yet: every rule
+}
+
+TEST_CASE("with_runway takes the runway's three rules, and nothing else") {
+    const GameRules kept;
+    GameRules page;
+    page.enemy_nations = kEnemyJapan;
+    page.waves = WaveScaling::Double;
+    page.life = LifeRule::Permadeath;
+    page.runway_time_s = 60;
+    page.sos = SosRule::Unlimited;
+    page.points = PointsRule::Split;
+    page.banks = BanksRule::Shared;
+    page.multiplier = MultiplierRule::Persistent;
+    CHECK(with_runway(kept, page) == kept);
+    page.runway = RunwayUsage::Once;
+    page.return_window_s = 90;
+    page.cooldown_s = 45;
+    GameRules want = kept;
+    want.runway = RunwayUsage::Once;
+    want.return_window_s = 90;
+    want.cooldown_s = 45;
+    CHECK(with_runway(kept, page) == want);
+}
+
+TEST_CASE("A flown slot keeps its lock and its new runway rules when saved") {
+    SlotStamp stamp;
+    stamp.has_rules = true;
+    stamp.rules_locked = true;
+    stamp.rules = default_rules(slot_ctx());
+    stamp.rules.runway = RunwayUsage::Cooldown;
+    stamp.rules.cooldown_s = 30;
+    Progress back;
+    SlotStamp read;
+    std::string errors;
+    CHECK(from_slot(to_slot(Progress{}, stamp), back, read, errors));
+    CHECK(slot_rules_locked(read));
+    CHECK(read.rules == stamp.rules);
+}
+
 TEST_CASE("A fixed slot's page is read-only and goes back to the plane screen") {
     RulesContext fixed = slot_ctx();
     fixed.read_only = true;
@@ -417,7 +507,8 @@ TEST_CASE("A fixed slot's page is read-only and goes back to the plane screen") 
     CHECK(rule_hint(guest, RuleId::Back, r) == "The host sets the rules. Back to the lobby.");
     RulesContext host = guest; // the host's own co-op save, once its first battle has flown
     host.host_locked = true;
-    CHECK(rule_hint(host, RuleId::Back, r) == "Rules are locked. Back to the lobby.");
+    CHECK(rule_hint(host, RuleId::Back, r) ==
+          "Rules are locked, except Runway Usage. Back to the lobby.");
     CHECK(rule_hint(RulesContext{}, RuleId::Back, r) == "Back to the lobby.");
     const std::vector<RuleLine> lines = rules_lines(fixed, r);
     CHECK(line_of(lines, RuleId::Reset) < 0); // no RESET TO DEFAULTS

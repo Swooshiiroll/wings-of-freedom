@@ -79,20 +79,33 @@ inline constexpr std::array<int, 6> kMultTimerChoices{10, 15, 20, 30, 45, 60};
 // own (a network message's rules are checked with it).
 [[nodiscard]] bool rules_valid(const GameRules& r) noexcept;
 
+enum class RuleId : std::uint8_t; // a line of the page (below)
+
 // Whose page it is.
 struct RulesContext {
     bool multiplayer = true;
     // Singleplayer: the slot's plane screen is on an Allied nation, which fights the Axis.
     bool allied_pilot = false;
     // A player reading the host's rules, or rules fixed since (a slot's after its first campaign
-    // run, a co-op save's after its first battle; owner): shown, never changed.
+    // run, a co-op save's after its first battle; owner): shown, never changed, but for the
+    // runway's rows on a page of your own (runway_changeable).
     bool read_only = false;
     // Changeable now, but fixed once flown (owner, 2026-12-15): the page warns, in yellow.
     bool fixed_later = false;
-    // The host reading their co-op save's rules once its first battle has fixed them: BACK's hint
+    // The host's page of their co-op save once its first battle has fixed the rules: BACK's hint
     // says they're locked, not that the host sets them (owner, 2026-12-15).
     bool host_locked = false;
 };
+
+// Whose page still changes the runway's rows once its rules are fixed: a flown slot's, and the
+// host's of a co-op save that has flown. (A player only reads the host's.)
+[[nodiscard]] bool runway_changeable(const RulesContext& ctx) noexcept;
+// Whether the page can change rule `id`: any while the rules aren't fixed, then only how often and
+// how long the runway shuts (Runway Usage, Return Window, Runway Cooldown).
+[[nodiscard]] bool rule_changeable(const RulesContext& ctx, RuleId id) noexcept;
+// A flown save's rules after a change on its page: `kept` with only the runway's from `page`, so
+// nothing else of a save's, its Banks above all, can move once points are banked under it.
+[[nodiscard]] GameRules with_runway(const GameRules& kept, const GameRules& page) noexcept;
 
 // The nations a page offers a tick for: every one in the lobby, the other side's in a slot.
 [[nodiscard]] std::uint8_t page_nations(const RulesContext& ctx) noexcept;
