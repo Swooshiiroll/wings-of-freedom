@@ -6,7 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
-- With a Steam Controller and Steam open, menus no longer jump two rows or choose twice for one press. In flight, its B button no longer opens the pause menu.
+- With a Steam Controller and Steam open, menus no longer jump two rows or choose twice for one press. In flight, its B button no longer opens the pause menu, and in multiplayer a stick held as you respawn no longer turns you at full force.
 - In multiplayer, the RUNWAY CLOSED warning now shows on top of the kill feed instead of partly under it.
 - Multiplayer has a kill feed in the top right corner: who shot down whom, and how, with both planes drawn and the part that was lost lit up red (or a flak cannon, a collision or a crash). Points you've just won show next to your total for a moment before they're added up. Turn it off in Options > Gameplay.
 - Holding the target button to pick the enemy nearest your nose takes half a second, down from a second, and its text says SIGHTING TARGET, no longer in warning red.

@@ -211,6 +211,61 @@ TEST_CASE("Another key in the same slow frame doesn't part a press from its echo
     CHECK_FALSE(e.spent(EchoKey::Escape)); // the pad's press still counts
 }
 
+TEST_CASE("Two quick taps in one slow frame: neither key acts") {
+    PadEcho e = at_rest();
+    e.see(PadState{}, 0, 1000 * kMs);
+    e.new_frame(); // 400 ms long: Down tapped at 1020, A at 1080, both let go
+    const std::uint32_t taps = with(PadButton::DpadDown).buttons | with(PadButton::A).buttons;
+    e.see(PadState{}, taps, 1400 * kMs);
+    CHECK(e.key_down(EchoKey::Down, 1030 * kMs));
+    e.see(PadState{}, taps, 1401 * kMs);
+    CHECK(e.key_down(EchoKey::Enter, 1090 * kMs));
+    e.see(PadState{}, taps, 1402 * kMs);
+    CHECK_FALSE(e.spent(EchoKey::Down)); // the pad's own presses still count
+    CHECK_FALSE(e.spent(EchoKey::Enter));
+}
+
+TEST_CASE("The key first, in a frame that looks at the pad again: still spent") {
+    PadEcho e = at_rest();
+    CHECK_FALSE(e.key_down(EchoKey::Enter, 990 * kMs));
+    e.new_frame();
+    const std::uint32_t tap = with(PadButton::A).buttons;
+    e.see(PadState{}, tap, 1000 * kMs); // for another key
+    e.see(PadState{}, tap, 1001 * kMs); // the frame's own look
+    CHECK(e.spent(EchoKey::Enter));
+}
+
+TEST_CASE("The same button tapped in one frame after another is new each time") {
+    PadEcho e = at_rest();
+    const std::uint32_t tap = with(PadButton::A).buttons;
+    for (std::uint64_t t = 1000; t < 3000; t += 500) {
+        e.new_frame();
+        e.see(PadState{}, tap, t * kMs);
+        CHECK(e.key_down(EchoKey::Enter, (t + 5) * kMs));
+        e.key_up(EchoKey::Enter);
+    }
+}
+
+TEST_CASE("The stick's arrow or the D-pad's: which one typed it") {
+    PadEcho e = at_rest();
+    e.see(stick(-0.8f, 0.0f), 0, 1000 * kMs);
+    CHECK(e.key_down(EchoKey::Left, 1010 * kMs));
+    CHECK(e.by_stick(EchoKey::Left)); // it may count as a press where the stick has no job
+    CHECK(e.echoing(EchoKey::Left));  // but held on into flight, it's the stick's
+    PadEcho d = at_rest();
+    d.see(with(PadButton::DpadLeft), 0, 1000 * kMs);
+    CHECK(d.key_down(EchoKey::Left, 1010 * kMs));
+    CHECK_FALSE(d.by_stick(EchoKey::Left));
+    PadEcho both = at_rest(); // a jittery stick, leaning the same way as the D-pad is pressed
+    PadState p = with(PadButton::DpadLeft);
+    p.left_x = -0.1f;
+    both.see(p, 0, 1000 * kMs);
+    p.left_x = -0.15f;
+    both.see(p, 0, 1016 * kMs);
+    CHECK(both.key_down(EchoKey::Left, 1020 * kMs));
+    CHECK_FALSE(both.by_stick(EchoKey::Left));
+}
+
 TEST_CASE("A stick resting off centre leaves the arrow keys alone") {
     PadEcho e = at_rest();
     e.see(stick(0.0f, 0.3f), 0, 1000 * kMs);

@@ -44,6 +44,9 @@ inline constexpr float kEchoMove = 0.03f;
 
 class PadEcho {
   public:
+    // Before a frame's first look at the pad. Its presses are told again at each look, and are new
+    // only once.
+    void new_frame() noexcept { told_ = 0; }
     // Your pad now, and the buttons pressed since the last frame, let go again or not: each frame,
     // and before a key. The presses still queued behind that key count too, or a tap shorter than
     // the frame would look like no press.
@@ -59,6 +62,12 @@ class PadEcho {
         return twins_[static_cast<std::size_t>(k)].echo;
     }
 
+    // Whether the pad press a key goes with was the stick's, not a button's: where the stick has no
+    // job, the event counts, but the key held on is still the pad's.
+    [[nodiscard]] bool by_stick(EchoKey k) const noexcept {
+        return twins_[static_cast<std::size_t>(k)].stick;
+    }
+
     // The key came first and has acted already: true once, for the pad press it goes with.
     [[nodiscard]] bool spent(EchoKey k) noexcept;
     // A menu came up: nothing before it spends a press in it.
@@ -71,6 +80,7 @@ class PadEcho {
         std::uint64_t to = 0;    // and when it was seen with it
         std::uint64_t acted = 0; // when a key of its own last went down
         bool fresh = false;      // that key has no pad press to go with it so far
+        bool stick = false;      // the pad's press was the stick's
         bool down = false;
         bool echo = false;
         std::uint64_t spent_to = 0; // the pad press is spent until then
@@ -83,6 +93,7 @@ class PadEcho {
     std::array<Twin, kEchoKeys> twins_{};
     PadState rest_;             // where the sticks and triggers last came to rest
     std::uint32_t buttons_ = 0; // held when last seen
+    std::uint32_t told_ = 0;    // pressed this frame, and seen already
     std::uint64_t seen_ = 0;
 };
 

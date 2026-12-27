@@ -5203,9 +5203,10 @@ int main(int argc, char** argv) {
         PadNav pad_menu;
         PadEcho pad_echo;       // the keys Steam types for your pad's presses, which don't count
         bool text_echo = false; // the last key down was one, Space: so is the text it types
-        std::uint64_t pad_bound_ns = 0;        // when the Controller page last took a button
-        bool pad_menu_live = false;            // a menu was showing last frame
-        bool pad_last = false;                 // the pad was touched after the keyboard and mouse
+        std::optional<PadButton> pad_bound; // what the Controller page last took, till it's let go
+        std::uint64_t pad_bound_ns = 0;     // and when it was last held
+        bool pad_menu_live = false;         // a menu was showing last frame
+        bool pad_last = false;              // the pad was touched after the keyboard and mouse
         std::optional<SDL_JoystickID> offered; // USE THIS PAD? is up, for this one
         std::size_t pad_row_shown = 0;         // the Controller page's Pad row, last synced
         PadCode pad_code;
@@ -6833,16 +6834,16 @@ int main(int argc, char** argv) {
             // The Controller page's binding, waiting for a button or just given one.
             const auto pad_binding = [&]() {
                 return menu.page == MenuPage::Controller &&
-                       (menu.capturing || SDL_GetTicksNS() - pad_bound_ns < kEchoNs);
+                       (menu.capturing || pad_bound || SDL_GetTicksNS() - pad_bound_ns < kEchoNs);
             };
-            // Your pad as its echoes see it. At base and watching a teammate the stick has no job,
-            // so there the arrows Steam types for it are the only press, and count; so does its
-            // click for the right stick's, in the menus.
+            // At base and watching a teammate the stick has no job, so there the arrows Steam types
+            // for it are the only press, and count.
+            const auto stick_idle = [&]() {
+                return !busy() && (my_state() == SeatState::AtBase || spectating());
+            };
+            // Your pad as its echoes see it. In the menus the right stick's click has no job, so
+            // there Steam's click for it counts.
             const auto see_pad = [&](PadState pad, std::uint32_t pressed) {
-                if (!busy() && (my_state() == SeatState::AtBase || spectating())) {
-                    pad.left_x = 0.0f;
-                    pad.left_y = 0.0f;
-                }
                 if (busy() && !pad_binding()) {
                     constexpr std::uint32_t kClick =
                         1u << static_cast<unsigned>(PadButton::RightStick);
@@ -6854,6 +6855,7 @@ int main(int argc, char** argv) {
             // The buttons pressed this frame, on any pad: Steam types keys for one that isn't yours
             // too, and its A would answer USE THIS PAD? for the keyboard.
             std::uint32_t pads_new = 0;
+            pad_echo.new_frame();
             const auto pads_press = [&](const SDL_Event& ev) {
                 if (ev.gbutton.button < static_cast<int>(PadButton::LeftTrigger)) {
                     pads_new |= 1u << ev.gbutton.button;
@@ -6886,7 +6888,7 @@ int main(int argc, char** argv) {
                         k && (ev.key.repeat ? pad_echo.echoing(*k)
                                             : pad_echo.key_down(*k, look(ev.key.timestamp)));
                     text_echo = echo && k == EchoKey::Space;
-                    return echo;
+                    return echo && !(stick_idle() && pad_echo.by_stick(*k));
                 }
                 case SDL_EVENT_KEY_UP:
                     if (const auto k = echo_key(ev.key.scancode)) {
@@ -6899,6 +6901,14 @@ int main(int argc, char** argv) {
                     const std::optional<EchoKey> k = echo_click(ev.button.button);
                     if (!k || ev.button.which == SDL_TOUCH_MOUSEID) {
                         return false;
+                    }
+                    // The button just bound, still held: Steam may click only at the end of the
+                    // pull.
+                    if (pad_bound && menu.page == MenuPage::Controller &&
+                        (k == EchoKey::RightClick ? pad_bound == PadButton::LeftTrigger
+                                                  : pad_bound == PadButton::RightTrigger ||
+                                                        pad_bound == PadButton::RightStick)) {
+                        return true;
                     }
                     // Only where the triggers have a job of their own: in flight, on the plane
                     // screen and the Hangar (the nations), on the sound board and as a binding.
@@ -6936,6 +6946,12 @@ int main(int argc, char** argv) {
             const std::uint32_t pad_new = (pad_now.buttons | pads.take_pressed()) & ~pad_prev;
             pad_prev = pad_now.buttons;
             see_pad(pad_now, pad_new | pads_new);
+            if (pad_bound) {
+                pad_bound_ns = SDL_GetTicksNS();
+                if (!pad_now.down(*pad_bound)) {
+                    pad_bound.reset();
+                }
+            }
             pad_gate.begin(pad_now.buttons);
             const bool unplugged = pads.take_unplugged();
             if (pads.take_connected()) {
@@ -7050,13 +7066,16 @@ int main(int argc, char** argv) {
             // A binding on the Controller page takes the next button pressed.
             const bool binding = menu.page == MenuPage::Controller && menu.capturing;
             if (binding && !offered) {
-                // A trigger whose click chose the row isn't the button it waits for.
-                if (pad_started.down(PadButton::RightTrigger) &&
-                    pad_echo.spent(EchoKey::LeftClick)) {
-                    pad_started.buttons &= ~(1u << static_cast<unsigned>(PadButton::RightTrigger));
+                // The trigger or stick whose click chose the row isn't the button it waits for.
+                constexpr std::uint32_t kClicks =
+                    (1u << static_cast<unsigned>(PadButton::RightTrigger)) |
+                    (1u << static_cast<unsigned>(PadButton::RightStick));
+                if ((pad_started.buttons & kClicks) != 0u && pad_echo.spent(EchoKey::LeftClick)) {
+                    pad_started.buttons &= ~kClicks;
                 }
                 for (int b = 0; b < kPadButtons; ++b) {
                     if (pad_started.down(static_cast<PadButton>(b))) {
+                        pad_bound = static_cast<PadButton>(b);
                         pad_bound_ns = SDL_GetTicksNS();
                         apply_menu(menu_pad(menu, static_cast<PadButton>(b), settings));
                         break;
