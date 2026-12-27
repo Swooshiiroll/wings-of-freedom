@@ -167,10 +167,12 @@ PadState Gamepads::read() const {
             s.press(static_cast<PadButton>(b));
         }
     }
-    if (axis_value(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kTriggerPress) {
+    s.left_trigger = axis_value(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+    s.right_trigger = axis_value(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+    if (s.left_trigger > kTriggerPress) {
         s.press(PadButton::LeftTrigger);
     }
-    if (axis_value(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kTriggerPress) {
+    if (s.right_trigger > kTriggerPress) {
         s.press(PadButton::RightTrigger);
     }
     return s;

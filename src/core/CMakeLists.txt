@@ -81,6 +81,7 @@ add_library(wof_core STATIC
   mp_front.cpp
   mp_screens.cpp
   menu_nav.cpp
+  pad_echo.cpp
   intro.cpp
   summary_layout.cpp
   needle_wag.cpp
