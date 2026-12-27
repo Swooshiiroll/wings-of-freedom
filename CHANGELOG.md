@@ -10,6 +10,9 @@ them under its version (see CLAUDE.md, "Releasing").
   the game reads the pad itself, so a press moved two rows or chose twice, and in flight B opened the
   pause menu. The key that echoes a pad press within 0.2 s is dropped (`core/pad_echo`), or the pad's
   press if the key came first; other keys and the mouse work alongside as before.
+  - Rarer cases (#479): two quick taps in one slow frame count once each; a Controller row chosen with the right
+    stick's click doesn't take that click as its button, nor a slow trigger pull start the wait again;
+    and in multiplayer a stick held through a respawn or take-off no longer turns as hard as a key.
 - **Multiplayer's kill feed** (#469, design/kill_feed.md; owner, 2026-12-24). The top right corner says
   who shot down whom, and how: the pilot, their plane, LEFT WING, TAIL, PILOT, ENGINE or BURNED DOWN,
   and the plane they shot down with the lost part lit red. Everyone's kills on both sides, 3 rows, 5 s

@@ -66,7 +66,7 @@ constexpr std::array<std::uint32_t, kEchoKeys> kButtons = {
 
 void PadEcho::see(const PadState& pad, std::uint32_t pressed, std::uint64_t now_ns) noexcept {
     const std::uint32_t held = pad.buttons | pressed;
-    const std::uint32_t new_buttons = held & ~buttons_;
+    const std::uint32_t new_buttons = held & ~buttons_ & ~told_;
     // Both ways at once: rolled round, the stick presses a direction it was leaning in already.
     const bool stick_x = moved(rest_.left_x, pad.left_x);
     const bool stick_y = moved(rest_.left_y, pad.left_y);
@@ -82,9 +82,11 @@ void PadEcho::see(const PadState& pad, std::uint32_t pressed, std::uint64_t now_
         if (!leans && (held & kButtons[i]) == 0u) {
             t.spent_to = 0; // let go: the next press is a new one
         }
-        if ((new_buttons & kButtons[i]) == 0u && !(leans && moving)) {
+        const bool button = (new_buttons & kButtons[i]) != 0u;
+        if (!button && !(leans && moving)) {
             continue;
         }
+        t.stick = (held & kButtons[i]) == 0u; // not while its button is held too
         t.pressed = true;
         t.from = seen_ != 0 ? seen_ : now_ns;
         t.to = now_ns;
@@ -95,6 +97,7 @@ void PadEcho::see(const PadState& pad, std::uint32_t pressed, std::uint64_t now_
         t.fresh = false;
     }
     buttons_ = pad.buttons;
+    told_ |= pressed;
     seen_ = now_ns;
 }
 

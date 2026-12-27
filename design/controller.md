@@ -76,7 +76,7 @@ round: the owner hasn't been asked about it yet.
   the right stick's click the left one too (Left Shift on the PlayStation and Xbox layouts, where X and
   Y are Page Up and Page Down).
 - **The keyboard and mouse still work alongside:** any other key, or one of those pressed at any other
-  time, is a real one. A stick that rests off centre takes nothing away from the arrow keys.
+  time, is a real one. A stick resting still off centre takes nothing away from the arrow keys.
 - **Left as Steam sends them:**
   - The trackpads and the right stick moving the pointer, and a trackpad's click: only Steam's.
   - The triggers' clicks on screens where the triggers do nothing themselves, and the right stick's
