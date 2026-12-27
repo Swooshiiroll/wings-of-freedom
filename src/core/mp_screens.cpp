@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "core/mp_front.hpp"
+#include "core/rules_page.hpp"
 #include "core/slots.hpp"
 #include "core/units.hpp"
 #include "core/version.hpp"
@@ -296,10 +297,11 @@ constexpr std::array<const char*, kMpScreens> kScreenNames = {
     // #361's mock-ups
     "mp-rules", "mp-rules-mid", "mp-rules-end", "mp-rules-guest", "mp-lobby-bots", "mp-lobby-ruled",
     "mp-bot-fill", "mp-bot-panel", "mp-bot-edit", "scoreboard-bots", "players-bots",
-    "mp-coop-saves",                                        // (design/coop_saves.md)
-    "mp-leave", "mp-leave-host",                            // (#377)
-    "scoreboard-vault", "scoreboard-left",                  // (#380)
-    "mp-server-add", "mp-server-edit", "mp-server-remove"}; // (#388)
+    "mp-coop-saves",                                       // (design/coop_saves.md)
+    "mp-leave", "mp-leave-host",                           // (#377)
+    "scoreboard-vault", "scoreboard-left",                 // (#380)
+    "mp-server-add", "mp-server-edit", "mp-server-remove", // (#388)
+    "mp-rules-locked"};
 
 // #361's samples: a lobby of three players and two bots, three seats free (one between them).
 void with_bots(MpSample& m) {
@@ -486,6 +488,17 @@ MpSample mp_sample_for(MpScreen s) {
         RulesContext guest;
         guest.read_only = true;
         rules_on(m, guest, RuleId::Waves, RuleId::Gameplay);
+        break;
+    }
+    case MpScreen::RulesLocked: { // as it opens, on Runway Usage
+        with_bots(m);
+        m.rules_read_only = true;
+        m.rules_host_locked = true;
+        m.rules.banks = BanksRule::Shared;
+        RulesContext flown;
+        flown.read_only = true;
+        flown.host_locked = true;
+        m.rules_page = rules_open(flown, m.rules);
         break;
     }
     case MpScreen::LobbyBots: // the host lights ROBIN

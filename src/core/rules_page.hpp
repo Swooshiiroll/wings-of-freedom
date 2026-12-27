@@ -28,7 +28,8 @@ enum class RulesDo : std::uint8_t {
     Back,    // close the page
 };
 
-// The page as it opens: the first line that can be lit, the list at its top.
+// The page as it opens: the first line that can be lit, the list at its top; once the rules are
+// fixed, your own page opens on Runway Usage, the first that still changes.
 [[nodiscard]] RulesPage rules_open(const RulesContext& ctx, const GameRules& r);
 
 // Steps rule `id` one choice `dir` (-1 or 1), round its ends, in the page's order of choices (a
@@ -40,8 +41,9 @@ bool rules_step(const RulesContext& ctx, GameRules& r, RuleId id, int dir);
 // Keys (as MenuInput): Up and Down light the next line that can be lit, round the ends, past the
 // greyed rows, headings and blank lines; Left and Right step the lit rule, or tick the lit nation
 // (owner); Enter steps it on, ticks a nation, or presses a button (RESET TO DEFAULTS: every rule
-// back to its default; BACK); Esc goes back. A read-only page only moves and goes back. The lit
-// line stays on its rule when the rows change round it, and shown in `area` pixels (rules_area).
+// back to its default; BACK); Esc goes back. A read-only page only moves and goes back, but for the
+// rows it can still change (rule_changeable). The lit line stays on its rule when the rows change
+// round it, and shown in `area` pixels (rules_area).
 RulesDo rules_input(RulesPage& p, const RulesContext& ctx, GameRules& r, MenuInput in, int area);
 
 // The mouse, in view pixels: the line under a point (only one that can be lit), or -1.

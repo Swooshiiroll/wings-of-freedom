@@ -14,7 +14,8 @@ namespace wof::game {
 // Step 1 draws it from samples for the owner's approval.
 void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& rules,
                      const RulesPage& page, const std::string& host, int view_w, int view_h);
-// The slot's page from a sample (--menu rules; an Allied pilot's, or a German one's).
-void draw_rules_sample(SDL_Renderer* r, bool allied_pilot, int view_w, int view_h);
+// The slot's page from a sample (--menu rules; an Allied pilot's, or a German one's; `locked`, once
+// it has flown: --menu rules-locked).
+void draw_rules_sample(SDL_Renderer* r, bool allied_pilot, bool locked, int view_w, int view_h);
 
 } // namespace wof::game

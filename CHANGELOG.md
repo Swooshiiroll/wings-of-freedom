@@ -5,6 +5,12 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Runway Usage can change in a flown save** (#481, design/bots_and_rules.md, Changing Runway Usage
+  later). Runway Usage, Return Window and Runway Cooldown stay changeable between battles once a save's
+  rules are fixed: a slot's on the plane screen's RULES, a co-op save's in the lobby by the host. Every
+  other rule stays fixed, Banks and Points above all (`with_runway` takes only those three). The page
+  opens on them and says LOCKED, EXCEPT RUNWAY USAGE; the yellow warning before the first battle, the
+  lobby's line and BACK's hint say so too. `kNetProtocol` stays: no message changed. `--menu rules-locked` and `mp-rules-locked` show it.
 - **One pad press counts once with Steam open** (#477, design/controller.md, One press, once). With the game
   started outside Steam, Steam's desktop layout types a key for each button of a Steam Controller while
   the game reads the pad itself, so a press moved two rows or chose twice, and in flight B opened the

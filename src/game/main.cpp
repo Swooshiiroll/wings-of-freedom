@@ -389,6 +389,7 @@ struct Options {
     // --menu rules: a save slot's GAME RULES over the campaign plane screen, from a sample (#361's
     // mock-up; --nation de for a German pilot's)
     bool sp_rules = false;
+    bool sp_rules_locked = false;   // ...of a slot that has flown
     bool mp_hangar = false;         // --menu mp-hangar: the Hangar as a multiplayer save shows it
     bool mp_hangar_base = false;    // --menu mp-hangar-base: opened at base, a sample clock
     bool mp_hangar_vault = false;   // --menu mp-hangar-vault: its points a co-op save's VAULT
@@ -748,7 +749,8 @@ int parse_options(int argc, char** argv, Options& out) {
             out.mp_hangar = page == "mp-hangar" || out.mp_hangar_base || out.mp_hangar_vault;
             out.fitting_armour_fits = page == "armour-fits";
             out.fitting_armour = page == "armour" || out.fitting_armour_fits;
-            out.sp_rules = page == "rules";
+            out.sp_rules_locked = page == "rules-locked";
+            out.sp_rules = page == "rules" || out.sp_rules_locked;
             out.show_hangar = page == "hangar" || page == "fitting" || out.fitting_fits ||
                               out.fitting_armour || out.show_training_hangar || out.mp_hangar ||
                               out.sp_rules;
@@ -801,7 +803,7 @@ int parse_options(int argc, char** argv, Options& out) {
                              "mp-summary, mp-joining, mp-hangar, mp-hangar-base, "
                              "mp-hangar-vault, mp-hangar-refused, mp-give-save, "
                              "mp-ip-list, mp-ip-add, mp-ip-pilots, mp-coop-saves, players, "
-                             "rules, mp-rules, "
+                             "rules, rules-locked, mp-rules, mp-rules-locked, "
                              "mp-rules-mid, mp-rules-end, mp-rules-guest, mp-lobby-bots, "
                              "mp-lobby-ruled, mp-bot-fill, mp-bot-panel, mp-bot-edit, "
                              "scoreboard-bots, players-bots, mp-leave, mp-leave-host, "
@@ -3298,7 +3300,7 @@ int main(int argc, char** argv) {
             RulesContext c;
             c.multiplayer = false;
             c.allied_pilot = alliance_of(nation) != Alliance::Axis;
-            c.read_only = slot_locked;    // fixed since its first campaign run (owner)
+            c.read_only = slot_locked;    // fixed since its first campaign run, but the runway's
             c.fixed_later = !slot_locked; // until then, the yellow warning
             return c;
         };
@@ -4950,13 +4952,15 @@ int main(int argc, char** argv) {
                 break;
             case MpAction::RulesChanged:
                 // The host changed a game rule (#361): to the lobby, which clears everyone's Ready
-                // and the countdown and goes out to the players; and kept in the co-op save, while
-                // they can still change (design/coop_saves.md).
+                // and the countdown and goes out to the players; and kept in the co-op save. Once
+                // it has flown only the runway's change (design/coop_saves.md), and never during a
+                // battle.
                 if (coop.stamp.rules_locked) {
-                    break; // (the page is read-only then: never here)
+                    mp.settings.rules = with_runway(coop.stamp.rules, mp.settings.rules);
                 }
-                if (mp_host) {
-                    (void)lobby_rules(host_link.lobby(), mp.settings.rules);
+                if (mp_host && !lobby_rules(host_link.lobby(), mp.settings.rules)) {
+                    mp.settings.rules = coop.stamp.rules;
+                    break;
                 }
                 coop.stamp.rules = mp.settings.rules;
                 keep_coop();
@@ -5863,6 +5867,7 @@ int main(int argc, char** argv) {
         // change is saved at once; Esc or BACK closes it, back to the plane screen.
         const auto rules_event = [&](const SDL_Event& e) {
             const RulesContext ctx = slot_rules_ctx();
+            const GameRules were = slot_rules;
             const int area = rules_area(settings.nav_tips);
             RulesDo did = RulesDo::None;
             if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
@@ -5906,6 +5911,9 @@ int main(int argc, char** argv) {
                 }
             }
             if (did == RulesDo::Changed) {
+                if (slot_locked) { // a run has flown under them: only the runway's change
+                    slot_rules = with_runway(were, slot_rules);
+                }
                 save_slot();
             } else if (did == RulesDo::Back) {
                 rules_page.reset();
@@ -7700,7 +7708,7 @@ int main(int argc, char** argv) {
                 }
                 if (opts.sp_rules) { // #361's mock-up: the save slot's GAME RULES
                     game::draw_rules_sample(renderer, alliance_of(nation) != Alliance::Axis,
-                                            screen.fit.w, screen.fit.h);
+                                            opts.sp_rules_locked, screen.fit.w, screen.fit.h);
                 }
                 draw_fit(screen.fit.w, screen.fit.h);
                 if (offered) {

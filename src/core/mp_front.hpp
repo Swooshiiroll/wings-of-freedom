@@ -159,7 +159,7 @@ struct MpFront {
     bool seen_ready = false;
     // Host game's co-op saves (design/coop_saves.md): the list (the slot list's own model), what
     // the game is to do with it, and whether the save hosted has its rules fixed (its first battle
-    // has flown: the host reads them then, as a player does).
+    // has flown: the host then changes only the runway's, #481).
     SlotList coop;
     SlotAction coop_do;
     bool rules_locked = false;

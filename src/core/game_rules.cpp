@@ -313,6 +313,24 @@ Penalty penalty_of(bool on) noexcept {
     return on ? Penalty::OneOne : Penalty::None;
 }
 
+bool runway_changeable(const RulesContext& ctx) noexcept {
+    return ctx.read_only && (!ctx.multiplayer || ctx.host_locked);
+}
+
+bool rule_changeable(const RulesContext& ctx, RuleId id) noexcept {
+    return !ctx.read_only ||
+           (runway_changeable(ctx) &&
+            (id == RuleId::Runway || id == RuleId::ReturnWindow || id == RuleId::Cooldown));
+}
+
+GameRules with_runway(const GameRules& kept, const GameRules& page) noexcept {
+    GameRules r = kept;
+    r.runway = page.runway;
+    r.return_window_s = page.return_window_s;
+    r.cooldown_s = page.cooldown_s;
+    return r;
+}
+
 std::uint8_t page_nations(const RulesContext& ctx) noexcept {
     if (ctx.multiplayer) {
         return kEnemyAll;
@@ -644,7 +662,7 @@ std::string rule_hint(const RulesContext& ctx, RuleId id, const GameRules& r) {
         return "Every rule back to its default.";
     case RuleId::Back:
         return !mp               ? "Back to the plane screen."
-               : ctx.host_locked ? "Rules are locked. Back to the lobby."
+               : ctx.host_locked ? "Rules are locked, except Runway Usage. Back to the lobby."
                : ctx.read_only   ? "The host sets the rules. Back to the lobby."
                                  : "Back to the lobby.";
     case RuleId::Gameplay:

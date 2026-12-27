@@ -1,7 +1,7 @@
 # Co-op saves
 
 Co-op Escalation's games become **saves the host keeps**, like singleplayer's save slots: a co-op
-save has its own GAME RULES, fixed once its first battle flies, and each player has their own
+save has its own GAME RULES, fixed once its first battle flies (except Runway Usage, #481), and each player has their own
 planes, fits, paint and points inside it. It replaces #361's planned step 2D (Banks Shared as a
 purse split at a game's end) and changes how the game rules are fixed in both modes.
 
@@ -28,9 +28,10 @@ data file for the save.
 - **Its rules** (owner):
   - a new save starts on the **default** rules;
   - the host changes them in the lobby **until the save's first battle takes off**; from then on
-    they're read-only for everyone, the host included (the page shows them as a player's does).
-    Until then the host's page warns, in yellow under its title: **! RULES CANNOT BE CHANGED
-    LATER !** (owner, 2026-12-15), as a slot's does before its first campaign run.
+    they're read-only for everyone, the host included, except Runway Usage and its sub-rows, which
+    the host still changes between battles (#481; `bots_and_rules.md`, Changing Runway Usage later).
+    Until then the host's page warns, in yellow under its title, as a slot's does before its first
+    campaign run (owner, 2026-12-15).
 - **Who plays in it:** **anyone** (owner). A player joining a save for the first time gets a new
   data file in it.
 
@@ -96,10 +97,10 @@ data file for the save.
     whether they're locked, the vault, the best wave, every data file (owner).
 - **Host setup** stays as step 2C made it (the connection only).
 - **The lobby** shows the save in its subtitle: `CO-OP ESCALATION - THURSDAY CREW - HOSTED BY
-  KESTREL` (owner). GAME RULES is the host's to change until the save's first battle, then read-only for
-  all; a change before then cancels everyone's Ready, as step 2C made it. Once they're fixed, the
-  host's BACK says "Rules are locked. Back to the lobby." (owner); a player's still says the host
-  sets them.
+  KESTREL` (owner). GAME RULES is the host's to change until the save's first battle, then only Runway
+  Usage is (#481); a change cancels everyone's Ready, as step 2C made it. Once they're fixed, the
+  host's BACK says "Rules are locked, except Runway Usage. Back to the lobby."; a player's still says
+  the host sets them.
 - The LAN list shows the save's name beside the host's (owner); Join's saved servers (#388), which
   replace it for now, show it beside the server's name.
 - **Bots** (`bots_and_rules.md`, #361 step 3; owner, 2026-12-15): a save keeps none, and the host
@@ -114,10 +115,10 @@ data file for the save.
 ## Singleplayer's rules, fixed too
 
 - A save slot's GAME RULES are **changeable until its first campaign run takes off**, then
-  read-only (owner). **Training never locks them** (owner).
+  read-only (owner), except Runway Usage (#481, above). **Training never locks them** (owner).
 - **A slot from before the rules** (played already) gets the default rules, with Options' old
   Enemy Aim and Collisions, and they're **locked at once** (owner).
-- The plane screen's RULES still opens the page: read-only once locked.
+- The plane screen's RULES still opens the page once locked.
 
 ## Files (owner)
 
@@ -160,7 +161,7 @@ None: the owner answered the five proposals on 2026-12-15 (the list's rows, name
 DELETE, the save's name in the lobby and the LAN list, the vault's name, the files), and the
 questions from building it the same day:
 
-- The host's BACK hint on locked rules: "Rules are locked." (above).
+- The host's BACK hint on locked rules: "Rules are locked." (above; since #481 it adds "except Runway Usage").
 - Under Shared the Hangar still says "NEED 900 MORE POINTS" (owner: keep it).
 - A vault purchase the host refuses (a teammate spent it first) says "INSUFFICIENT FUNDS" (F2).
 - Shared saves flown on pre.21, before the vault, banked into each pilot's points: left as they
