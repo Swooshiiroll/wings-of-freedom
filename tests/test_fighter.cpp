@@ -591,8 +591,8 @@ TEST_CASE("The X-wing is its true size and shape, in a few flat colours") {
     CHECK(wings.span == doctest::Approx(r.span));
     CHECK((wings.engine_in + wings.engine_out) * 0.5f > 3.0f); // the pods are outboard
     CHECK(wings.engine_out > wings.engine_in);
-    CHECK(wings.back == doctest::Approx(-12.8f));
-    CHECK(wings.front == doctest::Approx(1.25f)); // the S-foils' cannon tips reach forward
+    CHECK(wings.back == doctest::Approx(-13.0f));
+    CHECK(wings.front == doctest::Approx(2.8f)); // the S-foils' cannon tips reach forward
     const BodyShape& body = body_shape(ModelId::XWing);
     CHECK(body.nose == doctest::Approx(r.nose));
     CHECK(body.rear == doctest::Approx(-15.8f));

@@ -128,12 +128,16 @@ published manoeuvrability; the game's turn factor makes it a 200°/s full circle
 - **Size and model.** `size` 1.25 by the area rule against the P-36A: 29.7 × 33.8 u against
   29 × 22 gives sqrt(1003.9 / 638) = 1.25. At 1.3 ft per u, the model is 29.7 u across (11.76 m),
   33.8 u long (13.4 m) and 6.1 u high (2.4 m): off-white and light grey with red stripes, a dark
-  canopy, a blue-and-white R2 dome behind it, four S-foils open in an X, four engine pods with a
-  red glow, and four wingtip cannons. No national insignia and no spinner. It is original block
-  art; no images or other art are copied. It takes **two sprite cells** (`model_cells` = 2, as the
-  F-22A does): its 33.8 u length fills 47.8 px of a fighter's 48 px cell at heading 90 and full
-  size (the 29.7 u span alone reaches 42.0 px), so only the length forces the double cell
-  (`core/fighter.hpp`).
+  bubble canopy at mid-body, the blue-and-white R2 dome behind it between the engine pods, four
+  S-foils open in an X, four engine pods with a red glow, and four wingtip cannons. No national
+  insignia and no spinner. It is original block art; no images or other art are copied. It takes
+  **two sprite cells** (`model_cells` = 2, as the F-22A does): its 33.8 u length fills 47.8 px of
+  a fighter's 48 px cell at heading 90 and full size (the 29.7 u span alone reaches 42.0 px), so
+  only the length forces the double cell (`core/fighter.hpp`).
+- **Layout from the reference views.** The canopy sits at 51-62% of the length from the nose, R2
+  at about 67%, the engine-pod fronts at about 72%, the S-foil roots at 73-88%, and the wingtip
+  cannon tips reach forward to about 42% (checked against the T-65B top/side blueprint and
+  papercraft views kept in `../WingsOfFreedom-references/xwing/`).
 - **Sound and crash.** Its engine row is `4L4 FUSIAL` in the game's jet family
   (`core/engine_sound.cpp`); its hits are all metal, the titanium alloy hull and S-foils
   (`core/hit_sound.cpp`); its crash weight is 10,000 kg, the 10 metric tons

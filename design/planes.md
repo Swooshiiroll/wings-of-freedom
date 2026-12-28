@@ -1446,10 +1446,10 @@ Star Wars figures or game estimates, with the sources in `planes/xwing.md`.
   panel with a radar (`jet_panel.md`), as the F-22A's. Losing one wing-pair engine node loses that
   pair and half the thrust.
 - **The model,** at 1.3 ft per u: 29.7 u across (11.76 m), 33.8 u long (13.4 m), 6.1 u high
-  (2.4 m). Off-white and light grey with red stripes, a dark canopy, a blue-and-white R2 dome,
-  four S-foils open in an X, four engine pods with a red glow and four wingtip cannons; no
-  national insignia or spinner. Original block art, on two sprite cells (`model_cells` 2), as the
-  F-22A's.
+  (2.4 m). Off-white and light grey with red stripes, a dark canopy at mid-body with the
+  blue-and-white R2 dome behind it, four S-foils open in an X, four engine pods with a red glow
+  and four wingtip cannons; no national insignia or spinner. Original block art, on two sprite
+  cells (`model_cells` 2), as the F-22A's.
 - **No fits or upgrades**, and **no points** are earned or banked in it (kills still count); it is
   session-only and never flies as an enemy. Its cannons use the game's 20 mm calibre and the
   M61A2's sound as a stand-in.

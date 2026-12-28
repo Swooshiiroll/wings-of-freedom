@@ -922,10 +922,10 @@ struct XFoil {
 // -1 lower).
 constexpr float kXFoilRootX = 1.2f;
 constexpr float kXFoilTipX = 13.3f;
-constexpr float kXFoilRootBack = -12.8f;
-constexpr float kXFoilRootFront = -2.3f;
-constexpr float kXFoilTipBack = -11.6f;
-constexpr float kXFoilTipFront = -6.4f;
+constexpr float kXFoilRootBack = -13.0f;
+constexpr float kXFoilRootFront = -7.7f;
+constexpr float kXFoilTipBack = -12.6f;
+constexpr float kXFoilTipFront = -10.2f;
 constexpr float kXFoilRootZ = 0.62f;
 constexpr float kXFoilTipZ = 2.70f;
 
@@ -1003,14 +1003,15 @@ std::vector<Block> xwing_model() {
                           b.half * 0.94f, b.bottom, 0.0f, kXGrey, part));
     }
 
-    // The dark bubble canopy: the windscreen rising over the pilot and the hood falling back to
-    // the spine. The pilot's head shows just above the glass, as the other fighters'.
+    // The dark bubble canopy at mid-body: the windscreen rising over the pilot and the hood
+    // falling back to the spine. The pilot's head shows just above the glass, as the other
+    // fighters'.
     constexpr std::array<XBody, 5> kCanopy{{
-        {7.2f, 0.48f, 0.98f, 1.08f},
-        {6.4f, 0.74f, 0.98f, 1.50f},
-        {5.2f, 0.86f, 0.98f, 1.86f},
-        {4.0f, 0.84f, 0.98f, 1.80f},
-        {2.9f, 0.56f, 0.98f, 1.32f},
+        {-0.3f, 0.48f, 0.98f, 1.08f},
+        {-1.1f, 0.74f, 0.98f, 1.50f},
+        {-2.3f, 0.86f, 0.98f, 1.86f},
+        {-3.5f, 0.84f, 0.98f, 1.80f},
+        {-4.6f, 0.56f, 0.98f, 1.32f},
     }};
     for (std::size_t i = 0; i + 1 < kCanopy.size(); ++i) {
         const XBody a = kCanopy[i];
@@ -1018,18 +1019,18 @@ std::vector<Block> xwing_model() {
         m.push_back(bevel(a.y, a.half * 0.92f, a.half * 0.64f, a.bottom, a.top, b.y, b.half * 0.92f,
                           b.half * 0.64f, b.bottom, b.top, kGlass, Part::Cockpit));
     }
-    m.push_back(box(-0.32f, 0.32f, 4.5f, 5.3f, 1.02f, 1.98f, kLeather, Part::Cockpit));
+    m.push_back(box(-0.32f, 0.32f, -3.0f, -2.2f, 1.02f, 1.98f, kLeather, Part::Cockpit));
 
-    // The astromech behind the cockpit: its white drum, a blue band, the white dome and its blue
-    // cap, sitting in the spine.
-    m.push_back(bevel(-0.35f, 0.72f, 0.66f, 0.92f, 1.50f, 1.50f, 0.68f, 0.62f, 0.92f, 1.50f,
+    // The astromech behind the cockpit, between the engine pods: its white drum, a blue band, the
+    // white dome and its blue cap, sitting in the spine.
+    m.push_back(bevel(-6.85f, 0.72f, 0.66f, 0.92f, 1.50f, -5.00f, 0.68f, 0.62f, 0.92f, 1.50f,
                       kXWhite, Part::Fuselage));
-    m.push_back(bevel(0.10f, 0.76f, 0.70f, 0.98f, 1.53f, 0.90f, 0.75f, 0.69f, 0.98f, 1.53f, kXBlue,
-                      Part::Fuselage));
-    m.push_back(bevel(-0.10f, 0.56f, 0.48f, 1.48f, 1.70f, 1.20f, 0.54f, 0.46f, 1.48f, 1.70f,
+    m.push_back(bevel(-6.40f, 0.76f, 0.70f, 0.98f, 1.53f, -5.60f, 0.75f, 0.69f, 0.98f, 1.53f,
+                      kXBlue, Part::Fuselage));
+    m.push_back(bevel(-6.60f, 0.56f, 0.48f, 1.48f, 1.70f, -5.30f, 0.54f, 0.46f, 1.48f, 1.70f,
                       kXWhite, Part::Fuselage));
-    m.push_back(bevel(0.15f, 0.44f, 0.34f, 1.68f, 1.84f, 0.95f, 0.42f, 0.32f, 1.68f, 1.84f, kXBlue,
-                      Part::Fuselage));
+    m.push_back(bevel(-6.35f, 0.44f, 0.34f, 1.68f, 1.84f, -5.55f, 0.42f, 0.32f, 1.68f, 1.84f,
+                      kXBlue, Part::Fuselage));
 
     // The four engine pods in two pairs at the wing roots, one above and one below on each side:
     // each has its dark intake at the front, red bands, the off-white/light-grey body, the grey
@@ -1056,10 +1057,10 @@ std::vector<Block> xwing_model() {
             };
             // The dark intake stands proud of the pod's front, inside its lip.
             const auto [in_lo, in_hi] = inside(0.80f, 1.76f);
-            pod(-3.3f, -2.6f, 0.82f, in_lo, in_hi, kXDark, kXDark);
+            pod(-8.1f, -7.4f, 0.82f, in_lo, in_hi, kXDark, kXDark);
             // The front red band, the body, the rear red band and the nozzle.
-            pod(-4.3f, -3.3f, kPodHalf, low, high, kXRed, kXRed);
-            pod(-13.7f, -4.3f, kPodHalf, low, high, kXWhite, kXGrey);
+            pod(-9.1f, -8.1f, kPodHalf, low, high, kXRed, kXRed);
+            pod(-13.7f, -9.1f, kPodHalf, low, high, kXWhite, kXGrey);
             pod(-14.7f, -13.7f, kPodHalf, low, high, kXRed, kXRed);
             const auto [no_lo, no_hi] = inside(0.72f, 1.84f);
             pod(-15.8f, -14.7f, 0.92f, no_lo, no_hi, kXGrey, kXGrey);
@@ -1088,12 +1089,12 @@ std::vector<Block> xwing_model() {
                 m.push_back(box(std::min(side * in, side * out), std::max(side * in, side * out),
                                 y0, y1, lo, hi, c, wing));
             };
-            span_box(13.0f, 14.25f, -11.6f, -6.4f, z0, z1, colour);
-            span_box(14.25f, 14.85f, -11.6f, -6.4f, z0, z1, kXRed);
+            span_box(13.0f, 14.25f, -12.6f, -10.2f, z0, z1, colour);
+            span_box(14.25f, 14.85f, -12.6f, -10.2f, z0, z1, kXRed);
             // The laser cannon: a dark barrel standing out ahead of the tip, and a red muzzle band.
-            span_box(13.75f, 14.55f, -6.9f, 0.6f, zsign > 0.0f ? 2.34f : -3.04f,
+            span_box(13.75f, 14.55f, -10.8f, 2.2f, zsign > 0.0f ? 2.34f : -3.04f,
                      zsign > 0.0f ? 3.04f : -2.34f, kXDark);
-            span_box(13.70f, 14.60f, 0.6f, 1.25f, zsign > 0.0f ? 2.34f : -3.04f,
+            span_box(13.70f, 14.60f, 2.2f, 2.8f, zsign > 0.0f ? 2.34f : -3.04f,
                      zsign > 0.0f ? 3.04f : -2.34f, kXRed);
             // Three red stripes on the rear half of the wing.
             for (const auto& [x0, x1] :
