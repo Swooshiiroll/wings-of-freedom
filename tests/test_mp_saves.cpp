@@ -353,11 +353,14 @@ TEST_CASE("The Hangar on a multiplayer save: PAINT then DONE, no Quit, reset or 
     Progress p;
     Hangar h = open_hangar(us(p));
     h.multiplayer = true;
-    hangar_secret(h, true, false); // even unlocked, it isn't offered
+    hangar_secret(h, PlaneId::F22A, true, false); // even unlocked, they aren't offered
+    hangar_secret(h, PlaneId::XWing, true, false);
     hangar_point(h, kHangarQuit);
     CHECK(h.row != kHangarQuit);
     hangar_point(h, kHangarSecret);
     CHECK(h.row != kHangarSecret);
+    hangar_point(h, kHangarSecret + 1);
+    CHECK(h.row != kHangarSecret + 1);
     hangar_point(h, kHangarReset);
     REQUIRE(h.row == kHangarReset);
     const int points = us(p).points;

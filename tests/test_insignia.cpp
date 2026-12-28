@@ -51,10 +51,10 @@ constexpr std::array<Fighter, 48> kFighters{{
     {ModelId::Ki61, Line::Jp},        {ModelId::A6M5, Line::Jp},
     {ModelId::Ki84, Line::Jp},        {ModelId::N1K2, Line::Jp},
 }};
-// The bombers (out of the game for now) and the secret F-22: no insignia.
-constexpr std::array<ModelId, 7> kUnmarked{ModelId::B6,    ModelId::Do23,    ModelId::B10,
+// The bombers (out of the game for now) and the secret planes: no insignia.
+constexpr std::array<ModelId, 8> kUnmarked{ModelId::B6,    ModelId::Do23,    ModelId::B10,
                                            ModelId::He111, ModelId::Heyford, ModelId::Blenheim,
-                                           ModelId::F22};
+                                           ModelId::F22,   ModelId::XWing};
 
 bool pre_war_uk(ModelId id) {
     return id == ModelId::Fury || id == ModelId::Gauntlet || id == ModelId::Gladiator;
@@ -831,7 +831,8 @@ TEST_CASE("Each fighter's real spinner on its plain look; the bombers and the F-
             // The structure in the red; not the F-22's nozzle glow, which is paint.
             CHECK(b.spinner == (b.colour == kSpinnerColour && !b.detail));
         }
-        CHECK(red == (id == ModelId::F22 ? 0 : 2)); // the bombers' two; the F-22's glow is paint
+        // The bombers' two; the secret planes' glows are paint.
+        CHECK(red == (id == ModelId::F22 || id == ModelId::XWing ? 0 : 2));
     }
 }
 

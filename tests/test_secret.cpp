@@ -7,6 +7,7 @@
 
 #include "core/camera.hpp"
 #include "core/hangar.hpp"
+#include "core/hitbox.hpp"
 #include "core/menu.hpp"
 #include "core/plane_rules.hpp"
 #include "core/planes.hpp"
@@ -33,6 +34,15 @@ int typed(std::string_view text) {
     return times;
 }
 
+int typed_xwing(std::string_view text) {
+    CodeEntry entry;
+    int times = 0;
+    for (const char c : text) {
+        times += code_feed_xwing(entry, c) ? 1 : 0;
+    }
+    return times;
+}
+
 } // namespace
 
 TEST_CASE("RAPTOR, in either case, completes the code; a wrong letter starts over") {
@@ -47,10 +57,27 @@ TEST_CASE("RAPTOR, in either case, completes the code; a wrong letter starts ove
     CHECK(typed("APTOR") == 0);
 }
 
-TEST_CASE("The F-22 is outside both trees, so no enemy flies it") {
-    const PlaneType& t = plane_type(PlaneId::F22A);
-    CHECK(t.secret);
-    CHECK(t.nation == Nation::US);
+TEST_CASE("XWING, in either case, completes its code; the codes don't unlock each other") {
+    CHECK(typed_xwing("XWING") == 1);
+    CHECK(typed_xwing("xwing") == 1);
+    CHECK(typed_xwing("XwInG") == 1);
+    CHECK(typed_xwing("XXWING") == 1);
+    CHECK(typed_xwing("XWXWING") == 1);
+    CHECK(typed_xwing("XWINGXWING") == 2);
+    CHECK(typed_xwing("XWXNG") == 0);
+    CHECK(typed_xwing("XWIN") == 0);
+    CHECK(typed_xwing("WING") == 0);
+    CHECK(typed("XWING") == 0);
+    CHECK(typed_xwing("RAPTOR") == 0);
+}
+
+TEST_CASE("The secret planes are outside both trees, so no enemy flies them") {
+    for (const PlaneId secret : kSecretPlanes) {
+        const PlaneType& t = plane_type(secret);
+        CAPTURE(std::string(t.id));
+        CHECK(t.secret);
+        CHECK(t.nation == Nation::US);
+    }
     for (const Nation n : kRosterNations) {
         for (const PlaneId id : fighter_line(n)) {
             CHECK_FALSE(plane_type(id).secret);
@@ -59,6 +86,9 @@ TEST_CASE("The F-22 is outside both trees, so no enemy flies it") {
     PlaneId found{};
     CHECK(find_plane("f22", found));
     CHECK(found == PlaneId::F22A);
+    CHECK(find_plane("xwing", found));
+    CHECK(found == PlaneId::XWing);
+    CHECK(std::string(model_name(PlaneId::XWing)) == "T-65 X-wing");
 }
 
 TEST_CASE("The F-22: 65,000 ft, a jet's thrust, twice the HP, one cannon, no bombs") {
@@ -83,17 +113,61 @@ TEST_CASE("The F-22: 65,000 ft, a jet's thrust, twice the HP, one cannon, no bom
     CHECK(f22.bombs == 0);
 }
 
+TEST_CASE("The X-wing: 65,000 ft, jet's thrust, wing-pair engines, four cannons in two pairs") {
+    const Rules rules;
+    const PlaneRules& x = rules.planes[static_cast<std::size_t>(PlaneId::XWing)];
+    const PlaneRules& p26 = rules.planes[static_cast<std::size_t>(PlaneId::P26A)];
+    CHECK(plane_type(PlaneId::XWing).top_mph == doctest::Approx(652.0f));
+    CHECK(x.flight.ceiling_u == doctest::Approx(1300.0f));
+    CHECK(plane_type(PlaneId::XWing).size == doctest::Approx(1.25f));
+    // Constant thrust, as the F-22's: same at rest, half and full speed.
+    const float top = x.flight.max_level_u_s;
+    CHECK(thrust(x.aero, 10.0f, 1.0f) == doctest::Approx(thrust(x.aero, top * 0.5f, 1.0f)));
+    CHECK(thrust(x.aero, top, 1.0f) == doctest::Approx(thrust(x.aero, top * 0.5f, 1.0f)));
+    // Four engines grouped in two wing pairs: one engine node each side, out on the wing.
+    CHECK(x.damage.engines == 2);
+    CHECK_FALSE(x.damage.engines_inboard);
+    CHECK(wing_shape(ModelId::XWing).engine_out > 0.0f);
+    CHECK(x.damage.engine_hp == doctest::Approx(60.0f));
+    CHECK(x.damage.wing_hp == doctest::Approx(60.0f));
+    CHECK(x.damage.fuselage_hp == doctest::Approx(100.0f));
+    CHECK(x.damage.tail_hp == doctest::Approx(50.0f));
+    CHECK(2.0f * x.damage.engine_hp + 2.0f * x.damage.wing_hp + x.damage.fuselage_hp +
+              x.damage.tail_hp >
+          p26.damage.engine_hp + 2.0f * p26.damage.wing_hp + p26.damage.fuselage_hp +
+              p26.damage.tail_hp);
+    // Four Taim & Bak KX9s as two wingtip pairs, 2,000 rounds a minute and 400 rounds a pair
+    // (200 a cannon, 1,000 rounds a minute each).
+    REQUIRE(x.gun_count == 2);
+    for (int g = 0; g < x.gun_count; ++g) {
+        const GunSpec& gun = x.guns[static_cast<std::size_t>(g)];
+        CHECK(gun.calibre == Calibre::Cannon20);
+        CHECK(gun.rpm == doctest::Approx(2000.0f));
+        CHECK(gun.rounds == 400);
+        CHECK(gun.barrels == 2);
+        CHECK(gun.mount == Mount::Fixed);
+        CHECK(gun.type == GunType::M61a2);
+    }
+    CHECK(x.guns[0].side_u == doctest::Approx(-14.4f));
+    CHECK(x.guns[1].side_u == doctest::Approx(14.4f));
+    CHECK(x.bombs == 0);
+    const Body b = new_plane(rules, PlaneId::XWing, 0.0f, 0.0f, 0.0f);
+    CHECK(rounds_left(b, plane_of(rules, b), Calibre::Cannon20) == 800);
+}
+
 TEST_CASE("It takes no fits") {
     const Rules r;
-    const PlaneRules bare =
-        fit_plane(PlaneId::F22A, Outfit{}, r.flight, r.damage, r.scale, r.upgrade);
     Outfit all;
     all.step.fill(2);
-    const PlaneRules asked = fit_plane(PlaneId::F22A, all, r.flight, r.damage, r.scale, r.upgrade);
-    for (int p = 0; p < kFitParts; ++p) {
-        CHECK(ladder_steps(PlaneId::F22A, static_cast<FitPart>(p)) == 1);
+    for (const PlaneId secret : kSecretPlanes) {
+        CAPTURE(std::string(plane_type(secret).id));
+        const PlaneRules bare = fit_plane(secret, Outfit{}, r.flight, r.damage, r.scale, r.upgrade);
+        const PlaneRules asked = fit_plane(secret, all, r.flight, r.damage, r.scale, r.upgrade);
+        for (int p = 0; p < kFitParts; ++p) {
+            CHECK(ladder_steps(secret, static_cast<FitPart>(p)) == 1);
+        }
+        CHECK(bare == asked);
     }
-    CHECK(bare == asked);
 }
 
 TEST_CASE("The rotary cannon keeps its 6,000 rounds a minute, more than one a tick") {
@@ -147,61 +221,118 @@ TEST_CASE("Kills in it count, but earn no points") {
     CHECK(s.guns == 1);
 }
 
-TEST_CASE("The plane screen shows its row only when told to, and picks it without saving") {
+TEST_CASE("The plane screen shows its rows only when told to, and picks each without saving") {
     const Prices prices;
     NationProgress n;
     Hangar h = open_hangar(n);
     hangar_point(h, kHangarSecret);
     CHECK(h.row != kHangarSecret); // not there yet
+    hangar_point(h, kHangarSecret + 1);
+    CHECK(h.row != kHangarSecret + 1);
 
-    hangar_secret(h, true, false);
+    hangar_secret(h, PlaneId::F22A, true, false);
+    hangar_secret(h, PlaneId::XWing, true, false);
     CHECK(h.row == 0); // it just appears
-    // Down from the third plane is the secret one, then Fly.
+    // Down from the third plane: the F-22A, the X-wing, then Fly.
     hangar_point(h, 2);
     hangar_move(h, 1);
     CHECK(h.row == kHangarSecret);
-    CHECK(h.showing_secret);
+    CHECK(shown_secret(h) == PlaneId::F22A);
+    hangar_move(h, 1);
+    CHECK(h.row == kHangarSecret + 1);
+    CHECK(shown_secret(h) == PlaneId::XWing);
     hangar_side(h, 1);
-    CHECK(h.row == kHangarSecret); // no upgrades to go over to
+    CHECK(h.row == kHangarSecret + 1); // no upgrades to go over to
     const NationProgress before = n;
     CHECK(hangar_select(h, n, prices) == HangarAction::None);
     CHECK(n == before);
-    CHECK(h.secret_flying);
+    CHECK(chosen_secret(h) == PlaneId::XWing);
+    CHECK_FALSE(h.secret_flying[0]);
+    CHECK(h.secret_flying[1]);
     CHECK(h.row == kHangarFly);
+
+    // Choosing the F-22A instead takes the X-wing's place.
+    hangar_point(h, kHangarSecret);
+    CHECK(hangar_select(h, n, prices) == HangarAction::None);
+    CHECK(chosen_secret(h) == PlaneId::F22A);
+    CHECK_FALSE(h.secret_flying[1]);
+    CHECK(h.row == kHangarFly);
+
+    // Showing the chosen secret again (as a second code's unlock does) doesn't pull the cursor
+    // off the row the player is on.
+    hangar_point(h, 0);
+    hangar_secret(h, PlaneId::F22A, true, true);
+    CHECK(chosen_secret(h) == PlaneId::F22A);
+    CHECK(h.row == 0);
 
     // It opens on it, and choosing another plane takes its place.
     Hangar again = open_hangar(n);
-    hangar_secret(again, true, true);
+    hangar_secret(again, PlaneId::F22A, true, true);
     CHECK(again.row == kHangarSecret);
     hangar_point(again, 0);
     (void)hangar_select(again, n, prices);
-    CHECK_FALSE(again.secret_flying);
+    CHECK_FALSE(chosen_secret(again));
 
-    // Reset progress leaves it.
-    hangar_secret(h, true, true);
+    // Reset progress leaves both rows and the chosen one.
+    hangar_secret(h, PlaneId::XWing, true, true);
     hangar_point(h, kHangarReset);
     (void)hangar_select(h, n, prices);
     CHECK(hangar_select(h, n, prices) == HangarAction::Changed);
-    CHECK(h.secret);
-    CHECK(h.secret_flying);
+    CHECK(h.secret_shown[0]);
+    CHECK(h.secret_shown[1]);
+    CHECK(chosen_secret(h) == PlaneId::XWing);
 }
 
-TEST_CASE("Training can fly it, takes no fits for it and never saves it") {
-    Settings s;
-    Hangar h = open_training_hangar(Nation::US, s.range);
-    hangar_secret(h, true, false);
-    hangar_point(h, kHangarSecret);
-    CHECK(hangar_select_training(h, s.range) == HangarAction::Changed);
-    CHECK(s.range.plane == static_cast<int>(PlaneId::F22A));
+TEST_CASE("With only one secret row shown, it sits directly under the page's planes") {
+    const Prices prices;
+    NationProgress n;
+    Hangar h = open_hangar(n);
+    hangar_secret(h, PlaneId::XWing, true, false); // the F-22A still locked
+    CHECK(h.secret_shown[0] == false);
+    CHECK(h.secret_shown[1]);
+    hangar_point(h, 2);
+    hangar_move(h, 1);
+    CHECK(h.row == kHangarSecret + 1); // directly under the last plane, no F-22A gap
+    CHECK(shown_secret(h) == PlaneId::XWing);
+    hangar_move(h, 1);
+    CHECK(h.row == kHangarFly);
 
-    const std::string text = to_settings(s);
-    CHECK(text.find("f22") == std::string::npos);
-    CHECK(text.find("training.plane = first") != std::string::npos);
+    // Unlocking the F-22A inserts its row before the X-wing's; the page's planes and the buttons
+    // stay in order and both rows are reachable.
+    hangar_secret(h, PlaneId::F22A, true, false);
+    hangar_point(h, 2);
+    hangar_move(h, 1);
+    CHECK(h.row == kHangarSecret);
+    CHECK(shown_secret(h) == PlaneId::F22A);
+    hangar_move(h, 1);
+    CHECK(h.row == kHangarSecret + 1);
+    CHECK(shown_secret(h) == PlaneId::XWing);
+    hangar_move(h, 1);
+    CHECK(h.row == kHangarFly);
+    CHECK(hangar_select(h, n, prices) == HangarAction::Fly);
+}
 
-    Settings read;
-    std::string errors;
-    CHECK_FALSE(from_settings("training.plane = f22\n", read, errors));
-    CHECK(read.range.plane == -1);
+TEST_CASE("Training can fly each secret plane, takes no fits for it and never saves it") {
+    for (int i = 0; i < kSecretPlaneCount; ++i) {
+        const PlaneId plane = kSecretPlanes[static_cast<std::size_t>(i)];
+        CAPTURE(std::string(plane_type(plane).id));
+        Settings one;
+        Hangar h = open_training_hangar(Nation::US, one.range);
+        hangar_secret(h, plane, true, false);
+        hangar_point(h, kHangarSecret + i);
+        CHECK(hangar_select_training(h, one.range) == HangarAction::Changed);
+        CHECK(one.range.plane == static_cast<int>(plane));
+
+        const std::string text = to_settings(one);
+        CHECK(text.find(plane_type(plane).id) == std::string::npos);
+        CHECK(text.find("training.plane = first") != std::string::npos);
+
+        Settings read;
+        std::string errors;
+        CHECK_FALSE(from_settings("training.plane = " + std::string(plane_type(plane).id) + "\n",
+                                  read, errors));
+        CHECK(read.range.plane == -1);
+    }
 }
 
 TEST_CASE("The default tuning keeps every size as it was: the zoom is measured from 30,000 ft") {

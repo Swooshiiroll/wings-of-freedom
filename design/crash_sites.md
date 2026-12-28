@@ -184,7 +184,7 @@ Leaving the battle area, or getting home, doesn't wait.
 - **Developer tools:** `--crash-sheet FILE.png` (the mock-up sheet), `--wrecks AGE` (one site of
   each look ahead of you, AGE seconds old when the shot is saved) and, from PR B, `--wreck-plane
   ID` so those shots can show any plane's wrecks, bombers included (owner, 2026-12-03).
-- **The secret F-22** leaves wrecks like any plane, and stays off the mock-up sheet.
+- **The secret planes** leave wrecks like any plane, and stay off the mock-up sheet.
 
 ## Built in three steps, after a mock-up
 

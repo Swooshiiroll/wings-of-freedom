@@ -96,10 +96,23 @@ void nav_hold_off(PadNav& nav, const PadState& pad) noexcept;
 [[nodiscard]] std::vector<NavKey> pad_nav(PadNav& nav, const PadState& pad, std::uint32_t pressed,
                                           float dt);
 
-// The pad's secret code on the plane screen: with Select held, R2 A L3 B L1 L1 R1 Up. A wrong
-// press, or letting Select go, starts it over.
+// The pad's secret codes on the plane screen, with Select held: RAPTOR's is R2 A L3 B L1 L1 R1 Up;
+// the X-wing's is the Konami sequence, Up Up Down Down Left Right Left Right. A wrong press, or
+// letting Select go, starts it over.
+inline constexpr std::array<PadButton, 8> kPadCodeRaptor{
+    PadButton::RightTrigger,  PadButton::A,
+    PadButton::LeftStick,     PadButton::B,
+    PadButton::LeftShoulder,  PadButton::LeftShoulder,
+    PadButton::RightShoulder, PadButton::DpadUp};
+inline constexpr std::array<PadButton, 8> kPadCodeXwing{
+    PadButton::DpadUp,   PadButton::DpadUp,    PadButton::DpadDown, PadButton::DpadDown,
+    PadButton::DpadLeft, PadButton::DpadRight, PadButton::DpadLeft, PadButton::DpadRight};
 struct PadCode {
     std::size_t step = 0;
+    std::array<PadButton, 8> code = kPadCodeRaptor;
+
+    PadCode() noexcept = default;
+    explicit constexpr PadCode(std::array<PadButton, 8> c) noexcept : code(c) {}
 
     // This frame's held and newly pressed buttons; true as the last one goes in.
     bool feed(std::uint32_t held, std::uint32_t pressed) noexcept;

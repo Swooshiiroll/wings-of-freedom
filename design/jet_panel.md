@@ -1,7 +1,8 @@
 # The jet panel
 
-The secret F-22's own dashboard (`aircraft_tree.md`). Agreed with the owner on 2026-11-30, from
-mock-up pictures; the pre-war panel (`dashboard.md`) is unchanged.
+The secret planes' own glass-cockpit dashboard (`aircraft_tree.md`): the F-22A's, agreed with the
+owner on 2026-11-30 from mock-up pictures; the X-wing uses it too. The pre-war panel
+(`dashboard.md`) is unchanged.
 
 ## Style
 

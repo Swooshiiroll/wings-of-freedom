@@ -423,6 +423,8 @@ TEST_CASE("Training's Upgrades row opens the fitting screen; the F-22 takes none
     CHECK(m.page == MenuPage::Training); // to come back to
     s.range.plane = static_cast<int>(PlaneId::F22A);
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
+    s.range.plane = static_cast<int>(PlaneId::XWing);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
 }
 
 TEST_CASE("Nothing can sell a rear gunner to a plane that never had one (#246)") {

@@ -95,7 +95,19 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         }
         return {};
     case HangarKind::Secret: // under the page's planes
-        return {o.x + 8.0f, top + count * kRowH, kLeftW, kRowH};
+        if (h.multiplayer || kind.index < 0 || kind.index >= kSecretPlaneCount ||
+            !h.secret_shown[static_cast<std::size_t>(kind.index)]) {
+            return {};
+        }
+        {
+            // Only the rows shown count: the X-wing sits directly under the F-22A when that's
+            // hidden, or directly under the planes when both are.
+            float before = 0.0f;
+            for (int i = 0; i < kind.index; ++i) {
+                before += h.secret_shown[static_cast<std::size_t>(i)] ? 1.0f : 0.0f;
+            }
+            return {o.x + 8.0f, top + (count + before) * kRowH, kLeftW, kRowH};
+        }
     case HangarKind::Fly:
     case HangarKind::Reset:
     case HangarKind::Quit:
@@ -106,15 +118,21 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     if (slot < 0) {
         return {};
     }
-    const float rows = count + (h.secret ? 1.0f : 0.0f);
+    float rows = count;
+    for (const bool shown : h.secret_shown) {
+        rows += shown ? 1.0f : 0.0f;
+    }
     const float buttons = std::max(106.0f, list_top(h) + rows * kRowH + 2.0f);
     return {o.x + 8.0f, o.y + buttons + static_cast<float>(slot) * kRowH, kLeftW, kRowH};
 }
 
 // The plane's name without its maker: "P-12E", "HE 51B".
 [[nodiscard]] std::string short_name(PlaneId id) {
-    if (plane_type(id).secret) {
+    if (id == PlaneId::F22A) {
         return "F-22A RAPTOR"; // "Lockheed Martin" is two words of maker
+    }
+    if (id == PlaneId::XWing) {
+        return "T-65 X-WING";
     }
     return capitals(model_name(id));
 }
@@ -255,8 +273,8 @@ using StatLines = std::vector<StatLine>;
         const int price = plane_price(row.index, p);
         switch (plane_state(n, row.index, p)) {
         case BuyState::Owned:
-            return n.flying == row.index && !h.secret_flying ? "YOUR PLANE. ENTER: FIT IT OUT"
-                                                             : "ENTER: FLY AND FIT OUT THIS PLANE";
+            return n.flying == row.index && !chosen_secret(h) ? "YOUR PLANE. ENTER: FIT IT OUT"
+                                                              : "ENTER: FLY AND FIT OUT THIS PLANE";
         case BuyState::Locked: // not in the line: can't happen
             return "";
         case BuyState::TooDear:
@@ -277,8 +295,8 @@ using StatLines = std::vector<StatLine>;
         if (h.multiplayer) {
             return "DONE: FLY THE " + short_name(tree[static_cast<std::size_t>(n.flying)]);
         }
-        return "FLY THE " + short_name(h.secret_flying ? PlaneId::F22A
-                                                       : tree[static_cast<std::size_t>(n.flying)]);
+        return "FLY THE " +
+               short_name(chosen_secret(h).value_or(tree[static_cast<std::size_t>(n.flying)]));
     case HangarKind::Reset:
         if (h.multiplayer) {
             return "ITS PAINT LOOKS";
@@ -296,7 +314,8 @@ using StatLines = std::vector<StatLine>;
 // What the highlighted row does in training.
 [[nodiscard]] std::string training_hangar_hint(const Hangar& h, const NationProgress& n) {
     const FighterLine tree = h.line;
-    switch (hangar_row(h.row).kind) {
+    const HangarRow row = hangar_row(h.row);
+    switch (row.kind) {
     case HangarKind::Nation: // only keys: none with Navigation Tips off (#358)
         return ui::tips() ? "LEFT/RIGHT: CHOOSE THE NATION" : "";
     case HangarKind::Page:
@@ -307,7 +326,8 @@ using StatLines = std::vector<StatLine>;
         }
         return "ENTER: FIT OUT THE " + short_name(tree[static_cast<std::size_t>(h.step)]);
     case HangarKind::Secret:
-        return "ENTER: PRACTISE IN THE F-22A";
+        return "ENTER: PRACTISE IN THE " +
+               short_name(kSecretPlanes[static_cast<std::size_t>(row.index)]);
     case HangarKind::Fly:
         return "ENTER: FLY THE RANGE";
     case HangarKind::Reset: // Rules
@@ -412,31 +432,35 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
         // Training too has only the save's own planes (#310).
         const bool owned = n.planes[static_cast<std::size_t>(step)].owned;
         // The plane whose stats show, marked.
-        if (step == h.step && !h.showing_secret) {
+        if (step == h.step && !shown_secret(h)) {
             text(r, rc.x, rc.y + 3.0f, ">", kTitle);
         }
         text(r, rc.x + 10.0f, rc.y + 3.0f, short_name(id), owned ? kText : kDim);
         SDL_Color c = kText;
         std::string s;
         if (h.training) {
-            s = !owned ? "NOT OWNED" : step == chosen && !h.secret_flying ? "CHOSEN" : "";
+            s = !owned ? "NOT OWNED" : step == chosen && !chosen_secret(h) ? "CHOSEN" : "";
             c = owned ? kGood : kDim;
         } else {
             s = status(plane_state(n, step, rules.price), plane_price(step, rules.price), c);
             if (owned && n.flying == step) {
-                s = h.secret_flying ? "OWNED" : "FLYING";
+                s = chosen_secret(h) ? "OWNED" : "FLYING";
             }
         }
         right(r, rc.x + rc.w - 4.0f, rc.y + 3.0f, s, c);
     }
-    if (h.secret) {
-        const SDL_FRect rc = row_rect(view_w, view_h, h, kHangarSecret);
-        if (h.showing_secret) {
+    for (int i = 0; i < kSecretPlaneCount; ++i) {
+        if (h.multiplayer || !h.secret_shown[static_cast<std::size_t>(i)]) {
+            continue;
+        }
+        const SDL_FRect rc = row_rect(view_w, view_h, h, kHangarSecret + i);
+        if (h.showing_secret == i + 1) {
             text(r, rc.x, rc.y + 3.0f, ">", kTitle);
         }
-        text(r, rc.x + 10.0f, rc.y + 3.0f, short_name(PlaneId::F22A), kText);
-        const char* s =
-            h.secret_flying ? (h.training ? "CHOSEN" : "FLYING") : (h.training ? "" : "FREE");
+        text(r, rc.x + 10.0f, rc.y + 3.0f, short_name(kSecretPlanes[static_cast<std::size_t>(i)]),
+             kText);
+        const bool flying = h.secret_flying[static_cast<std::size_t>(i)];
+        const char* s = flying ? (h.training ? "CHOSEN" : "FLYING") : (h.training ? "" : "FREE");
         right(r, rc.x + rc.w - 4.0f, rc.y + 3.0f, s, kGood);
     }
     // The campaign's Fly, Rules, Reset progress, Quit (#361); training has its Rules in Reset's
@@ -455,12 +479,12 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
 
     // The shown plane's stats as fitted (#262): factory for one you don't own; in training what the
     // range flies it with.
-    const PlaneId shown = h.showing_secret ? PlaneId::F22A : tree[static_cast<std::size_t>(h.step)];
+    const PlaneId shown = shown_secret(h).value_or(tree[static_cast<std::size_t>(h.step)]);
     const PlaneProgress& mine = n.planes[static_cast<std::size_t>(h.step)];
-    const Outfit fitted = h.showing_secret ? Outfit{}
-                          : h.training     ? range.fits[static_cast<std::size_t>(shown)]
-                          : mine.owned     ? mine.fitted
-                                           : Outfit{};
+    const Outfit fitted = shown_secret(h) ? Outfit{}
+                          : h.training    ? range.fits[static_cast<std::size_t>(shown)]
+                          : mine.owned    ? mine.fitted
+                                          : Outfit{};
     const float rx = o.x + kRightX;
     text(r, rx, o.y + 40.0f, capitals(plane_type(shown).name), kTitle);
     float y = o.y + 56.0f;
@@ -469,7 +493,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
         right(r, rx + kRightW, y, line.value, kText);
         y += kStatRowH;
     }
-    if (!h.training && !h.showing_secret && !mine.owned) {
+    if (!h.training && !shown_secret(h) && !mine.owned) {
         y += 4.0f;
         text(r, rx, y, "PRICE", kDim);
         right(r, rx + kRightW, y, grouped(static_cast<float>(plane_price(h.step, rules.price)), 1),

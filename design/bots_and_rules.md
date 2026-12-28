@@ -301,8 +301,8 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     work as today (`base.md`). Between the window's end and the last lander's take-off, when the
     cooldown hasn't started, they show the longest it can still be: that lander's time left at
     base plus the cooldown (owner). Under Once, the dial shows full and the strip says **RUNWAY
-    CLOSED - CLEAR THE WAVE** (owner). The step-1 mock-ups settle the look. The F-22's small runway
-    screen, which has no dial, reads CLOSED then (owner, 2026-12-15).
+    CLOSED - CLEAR THE WAVE** (owner). The step-1 mock-ups settle the look. The secret planes'
+    small runway screen, which has no dial, reads CLOSED then (owner, 2026-12-15).
   - Each enemy bomber reaching the base adds 30 s while the runway is shut, as today (owner;
     asleep while bombers are out of the waves). What it does under Once (no timer), or before a
     cooldown has started, is decided with #248, when bombers come back (owner).

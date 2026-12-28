@@ -32,8 +32,8 @@ the owner in five question rounds, 2026-12-01/02 (#201).
   edge you can see or reach.
   - **Past an edge:** past the east, west or north edge you get 10 s to fly back in, at most about
     half a mile at full speed.
-  - **The exception:** the secret F-22, which is much faster and sees much further from its
-    height. It can see, and nearly reach, past the margin.
+  - **The exception:** the secret planes, which are much faster and see further from height; the
+    F-22A can see, and nearly reach, past the margin.
 - **Past that, the endless generated farmland gets scattered civilization of its own** (phase 2):
   villages, farmsteads and the roads between them, so nowhere looks empty.
 - **Your home airfield sits in the south margin,** just past the south edge, as scenery. Flying

@@ -109,8 +109,8 @@ These replace the gain rule's armour price (`hangar_parts.md`, prices by gain) a
 ## Data
 
 `wof-plane` regroups each fighter's ARMOUR rows in `design/ladders/<id>.md` (36 fighters; the
-F-22 takes none) into an **Armour by zone** table, for the owner to approve on a page before any
-code (owner):
+secret planes take none) into an **Armour by zone** table, for the owner to approve on a page
+before any code (owner):
 
 | Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
 |---|---|---|---|---|---|---|---|---|

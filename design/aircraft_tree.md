@@ -165,22 +165,39 @@ covers, and sealed tanks halve fuel leaks. Tanks can't be dropped.
 ## Developer options
 
 `--plane ID` and `--fits LIST` (`engine=2,guns=1`, or `all`; #267) fly at once; `--points N`, `--unlock-all` set up the hangar;
-`--menu hangar` with `--shot` saves its screen.
+`--raptor` (as before) opens the F-22A unlocked, and `--xwing` the X-wing; `--plane f22` and
+`--plane xwing` fly them directly. `--menu hangar` with `--shot` saves its screen.
 
 ## Not in this
 
 Flying the bombers (the enemy raids are in `flight.md`), pilots and the campaign (v0.2), and later eras.
 
-## The secret plane
+## The secret planes
 
-(owner, 2026-11-30) A hidden **Lockheed Martin F-22A Raptor**, for fun: its real stats at the usual
-scale (`planes.md`), far beyond anything else, and kept out of the campaign's economy.
+(owner, 2026-11-30; the X-wing added 2026-12-28) Two hidden planes for fun, both outside the
+historical lines and kept out of the campaign's economy:
 
-- **Unlocking:** type **RAPTOR** on the plane screen, in the campaign or training (`menus.md`).
-  Nothing announces it: the plane just appears.
-- **Until the game closes.** Nothing about it is saved, in `progress.txt` or `settings.txt`.
-- **A fourth row under the US planes**, marked FREE. Germany never gets it. Reset progress leaves it.
-- **No points** are earned or banked in it. Kills still count.
-- **No upgrades**, in the hangar, at base or in training.
-- It's outside both trees, so no enemy flies it.
-- Its dashboard is its own glass-cockpit **jet panel**, with a radar (`jet_panel.md`).
+- **Lockheed Martin F-22A Raptor** (`f22`): the first secret plane, its real stats at the usual
+  scale (`planes.md`), far beyond anything else.
+- **Incom T-65 X-wing** (`xwing`): the second, a fictional easter egg from *Star Wars* (1977) and
+  the game's one exception to the real-aircraft rule. Its figures, sources and game values are in
+  `planes/xwing.md`.
+
+- **Unlocking:** type **RAPTOR** on the plane screen, in the campaign or training (`menus.md`), for
+  the F-22A, or **XWING** for the X-wing. Nothing announces either: the plane just appears. Each
+  code is its own; the case doesn't matter, there is no time limit, a wrong letter or any other
+  key starts over, and the letters keep their usual jobs while you type (A moves left, W moves up).
+  On a pad, with Select held, the F-22A's sequence is in `controller.md`; the X-wing's is the
+  Konami sequence, Up, Up, Down, Down, Left, Right, Left, Right.
+- **Two FREE rows on the US tab**, under the page's planes: on 1931-39, after the three pre-war
+  fighters, the F-22A is the fourth row and the X-wing the fifth. Germany and the other nations
+  never get either. With only the X-wing unlocked, its row sits directly under the page's planes
+  (fourth on 1931-39). Reset progress leaves them.
+- **Until the game closes.** Nothing about either is saved, in `progress.txt` or `settings.txt`.
+  Neither is offered on a multiplayer save.
+- **No points** are earned or banked in either. Kills still count.
+- **No upgrades**, in the hangar, at base or in training: no fitting screen, and no bombs. The
+  X-wing's proton torpedoes aren't modelled.
+- **Outside both trees**, so no enemy flies either.
+- **Dashboards:** the F-22A keeps its own glass-cockpit **jet panel**, with a radar
+  (`jet_panel.md`); the X-wing uses the same jet panel.

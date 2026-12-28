@@ -11,7 +11,7 @@ enum class PlaneId : std::uint8_t;
 // looks earned by flying it. The Ace look (Experte on German planes) unlocks for kills in one
 // sortie, the Tour Complete look for clearing a wave in one run. Paint only: a look never changes a
 // plane's shape, its hits or how it flies. Enemies and escorts always fly Plain; the bombers and
-// the secret plane have no other looks.
+// the secret planes have no other looks.
 enum class Look : std::uint8_t { Plain, Ace, Tour };
 inline constexpr int kLookCount = 3;
 

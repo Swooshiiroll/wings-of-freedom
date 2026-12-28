@@ -38,8 +38,12 @@ namespace {
 // buttons.
 [[nodiscard]] std::vector<int> list_rows(const Hangar& h) {
     std::vector<int> out = page_steps(h.line, h.page);
-    if (h.secret && !h.multiplayer) {
-        out.push_back(kHangarSecret);
+    if (!h.multiplayer) {
+        for (int i = 0; i < kSecretPlaneCount; ++i) {
+            if (h.secret_shown[static_cast<std::size_t>(i)]) {
+                out.push_back(kHangarSecret + i);
+            }
+        }
     }
     for (int b = 0; b < hangar_buttons(h); ++b) {
         out.push_back(hangar_button(h, b));
@@ -112,8 +116,8 @@ HangarRow hangar_row(int row) noexcept {
     if (row == kHangarReset) {
         return {HangarKind::Reset, 0};
     }
-    if (row == kHangarSecret) {
-        return {HangarKind::Secret, 0};
+    if (row >= kHangarSecret && row < kHangarSecret + kSecretPlaneCount) {
+        return {HangarKind::Secret, row - kHangarSecret};
     }
     if (row == kHangarPage) {
         return {HangarKind::Page, 0};
@@ -155,22 +159,55 @@ Hangar open_training_hangar(Nation nation, const RangeSetup& s,
     return h;
 }
 
-void hangar_secret(Hangar& h, bool shown, bool chosen) noexcept {
-    shown = shown && !h.multiplayer; // never on a multiplayer save
-    h.secret = shown;
-    h.secret_flying = shown && chosen;
-    if (!shown) {
-        h.showing_secret = false;
-    } else if (chosen) {
-        h.row = kHangarSecret;
-        h.showing_secret = true;
+void hangar_secret(Hangar& h, PlaneId plane, bool shown, bool chosen) noexcept {
+    const auto found = std::find(kSecretPlanes.begin(), kSecretPlanes.end(), plane);
+    if (found == kSecretPlanes.end()) {
+        return;
     }
+    const auto at = static_cast<std::size_t>(found - kSecretPlanes.begin());
+    shown = shown && !h.multiplayer; // never on a multiplayer save
+    const bool was_flying = h.secret_flying[at];
+    h.secret_shown[at] = shown;
+    h.secret_flying[at] = shown && chosen;
+    if (!shown) {
+        if (h.showing_secret == static_cast<int>(at) + 1) {
+            h.showing_secret = 0;
+        }
+    } else if (chosen) {
+        h.secret_flying.fill(false);
+        h.secret_flying[at] = true;
+        // It opens on the plane when it is newly chosen; a later unlock of the other secret plane
+        // shows that row without pulling the cursor off where the player left it.
+        if (!was_flying) {
+            h.row = kHangarSecret + static_cast<int>(at);
+            h.showing_secret = static_cast<int>(at) + 1;
+        }
+    }
+}
+
+std::optional<PlaneId> chosen_secret(const Hangar& h) noexcept {
+    for (int i = 0; i < kSecretPlaneCount; ++i) {
+        if (h.secret_flying[static_cast<std::size_t>(i)]) {
+            return kSecretPlanes[static_cast<std::size_t>(i)];
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<PlaneId> shown_secret(const Hangar& h) noexcept {
+    if (h.showing_secret < 1 || h.showing_secret > kSecretPlaneCount) {
+        return std::nullopt;
+    }
+    return kSecretPlanes[static_cast<std::size_t>(h.showing_secret - 1)];
 }
 
 void hangar_point(Hangar& h, int row) {
     row = std::clamp(row, 0, kHangarRows - 1);
-    if ((!h.secret || h.multiplayer) && row == kHangarSecret) {
-        return;
+    if (row >= kHangarSecret && row < kHangarSecret + kSecretPlaneCount) {
+        const auto at = static_cast<std::size_t>(row - kHangarSecret);
+        if (!h.secret_shown[at] || h.multiplayer) {
+            return;
+        }
     }
     if (h.multiplayer && row == kHangarQuit) {
         return; // none on a multiplayer save: DONE goes back
@@ -188,9 +225,9 @@ void hangar_point(Hangar& h, int row) {
     if (row < kHangarFly) {
         h.step = row;
         h.page = page_of(h.line, row);
-        h.showing_secret = false;
-    } else if (row == kHangarSecret) {
-        h.showing_secret = true;
+        h.showing_secret = 0;
+    } else if (row >= kHangarSecret && row < kHangarSecret + kSecretPlaneCount) {
+        h.showing_secret = row - kHangarSecret + 1;
     }
 }
 
@@ -206,7 +243,7 @@ void hangar_page(Hangar& h, int page) {
     }
     h.page = page;
     h.step = steps.front();
-    h.showing_secret = false;
+    h.showing_secret = 0;
 }
 
 void hangar_page_step(Hangar& h, int dir) {
@@ -272,13 +309,14 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) {
             (plane_state(n, row.index, p) == BuyState::Open && confirmed() &&
              buy_plane(n, row.index, p))) {
             n.flying = row.index;
-            h.secret_flying = false;
+            h.secret_flying.fill(false);
             h.confirm = false;
             return HangarAction::Fit;
         }
         return HangarAction::None;
     case HangarKind::Secret: // free, and nothing to save
-        h.secret_flying = true;
+        h.secret_flying.fill(false);
+        h.secret_flying[static_cast<std::size_t>(row.index)] = true;
         chosen(h);
         return HangarAction::None;
     case HangarKind::Fly:
@@ -301,8 +339,8 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) {
             const Hangar was = h;
             h = hangar_on(was.line, 0);
             h.row = kHangarReset;
-            // The secret plane was never part of the progress.
-            h.secret = was.secret;
+            // The secret planes were never part of the progress.
+            h.secret_shown = was.secret_shown;
             h.secret_flying = was.secret_flying;
             return HangarAction::Changed;
         }
@@ -351,11 +389,12 @@ HangarAction hangar_select_training(Hangar& h, RangeSetup& s, const NationProgre
         }
         h.step = row.index;
         s.plane = static_cast<int>(h.line[static_cast<std::size_t>(row.index)]);
-        h.secret_flying = false;
+        h.secret_flying.fill(false);
         return HangarAction::Fit;
     case HangarKind::Secret:
-        s.plane = static_cast<int>(PlaneId::F22A);
-        h.secret_flying = true;
+        s.plane = static_cast<int>(kSecretPlanes[static_cast<std::size_t>(row.index)]);
+        h.secret_flying.fill(false);
+        h.secret_flying[static_cast<std::size_t>(row.index)] = true;
         chosen(h);
         return HangarAction::Changed;
     case HangarKind::Fly:

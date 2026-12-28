@@ -885,6 +885,229 @@ std::vector<Block> f22_model() {
 
 namespace {
 
+// The Incom T-65B X-wing (design/planes/xwing.md), the US easter egg, in the game's own blocky
+// style: an original T-65B from Star Wars, off-white and light grey with the Red Squadron's red
+// stripes and trim, a dark bubble canopy over the pilot, a blue-and-white astromech behind it,
+// four S-foils open in an X with a laser cannon at each wingtip, and four wing-root engine pods
+// (two a side) with a red exhaust glow. No national insignia and no spinner: the glow is the
+// game's red on detail blocks only, so airframe_model() doesn't take it for a spinner.
+constexpr Rgb8 kXWhite{214, 214, 206}; // the hull and the upper S-foils
+constexpr Rgb8 kXGrey{152, 156, 160};  // the belly, the lower S-foils and the nozzles
+constexpr Rgb8 kXDark{66, 66, 64};     // the intakes and the cannons
+constexpr Rgb8 kXRed{172, 50, 44};     // the stripes and trim
+constexpr Rgb8 kXBlue{50, 92, 170};    // the astromech
+constexpr Rgb8 kXGlow = kSpinnerColour;
+constexpr float kXCoat = 0.05f; // a coat of paint: a plate a hair thick
+
+// The body's section at a station along it: y, half-width, belly and top.
+struct XBody {
+    float y = 0.0f;
+    float half = 0.0f;
+    float bottom = 0.0f;
+    float top = 0.0f;
+};
+
+// An S-foil's section at a place along its span: x, trailing and leading edges, middle height and
+// thickness.
+struct XFoil {
+    float x = 0.0f;
+    float back = 0.0f;
+    float front = 0.0f;
+    float middle = 0.0f;
+    float thick = 0.0f;
+};
+
+// The X-wing's S-foils: the root buried in the body and the engine pods, the tip under the cannon
+// housing, a swept leading edge and a nearly straight trailing edge, opening to `zsign` (1 upper,
+// -1 lower).
+constexpr float kXFoilRootX = 1.2f;
+constexpr float kXFoilTipX = 13.3f;
+constexpr float kXFoilRootBack = -12.8f;
+constexpr float kXFoilRootFront = -2.3f;
+constexpr float kXFoilTipBack = -11.6f;
+constexpr float kXFoilTipFront = -6.4f;
+constexpr float kXFoilRootZ = 0.62f;
+constexpr float kXFoilTipZ = 2.70f;
+
+XFoil xfoil_at(float x, float zsign) {
+    const float t = (x - kXFoilRootX) / (kXFoilTipX - kXFoilRootX);
+    XFoil s;
+    s.x = x;
+    s.back = kXFoilRootBack + (kXFoilTipBack - kXFoilRootBack) * t;
+    s.front = kXFoilRootFront + (kXFoilTipFront - kXFoilRootFront) * t;
+    s.middle = zsign * (kXFoilRootZ + (kXFoilTipZ - kXFoilRootZ) * t);
+    s.thick = 0.44f + (0.28f - 0.44f) * t;
+    return s;
+}
+
+// The S-foil panel between sections a and b on `side`.
+Block xfoil_panel(float side, const XFoil& a, const XFoil& b, Rgb8 colour, Part part) {
+    return plan_block(side,
+                      {{{a.x, a.back, a.middle - a.thick * 0.5f, a.middle + a.thick * 0.5f},
+                        {b.x, b.back, b.middle - b.thick * 0.5f, b.middle + b.thick * 0.5f},
+                        {b.x, b.front, b.middle - b.thick * 0.5f, b.middle + b.thick * 0.5f},
+                        {a.x, a.front, a.middle - a.thick * 0.5f, a.middle + a.thick * 0.5f}}},
+                      colour, part);
+}
+
+// A stripe of paint on the rear of an S-foil's upper surface, between spans x0 and x1, from its
+// trailing edge forward by `share` of its chord.
+void xfoil_stripe(std::vector<Block>& m, float side, float zsign, float x0, float x1, float share,
+                  Rgb8 colour) {
+    const XFoil a = xfoil_at(x0, zsign);
+    const XFoil b = xfoil_at(x1, zsign);
+    const auto point = [](const XFoil& s, float along) {
+        const float z = s.middle + s.thick * 0.5f;
+        return PlanPoint{s.x, s.back + (s.front - s.back) * along, z, z + kXCoat};
+    };
+    m.push_back(
+        paint(plan_block(side, {{point(a, 0.0f), point(b, 0.0f), point(b, share), point(a, share)}},
+                         colour, side < 0.0f ? Part::LeftWing : Part::RightWing)));
+}
+
+} // namespace
+
+std::vector<Block> xwing_model() {
+    std::vector<Block> m;
+    // A block that's only for looks, kept off the damage wireframe.
+    const auto detail = [&m](Block b) {
+        b.detail = true;
+        m.push_back(b);
+    };
+
+    // The body: a long narrow fuselage from the pointed nose to the rounded rear between the
+    // engines, off-white above and light grey below, with two red bands round the nose. The rear
+    // section between the engine pods is the tail, so tail damage shows on it and in the wireframe.
+    constexpr std::array<XBody, 12> kBody{{
+        {16.9f, 0.09f, -0.13f, 0.10f}, // the nose point
+        {15.2f, 0.34f, -0.36f, 0.36f},
+        {13.7f, 0.55f, -0.55f, 0.58f}, // the forward red band
+        {13.0f, 0.64f, -0.62f, 0.66f},
+        {12.3f, 0.72f, -0.68f, 0.73f}, // the aft red band
+        {11.6f, 0.80f, -0.74f, 0.80f},
+        {9.5f, 1.00f, -0.88f, 0.94f},
+        {7.4f, 1.16f, -0.96f, 1.02f},  // under the windscreen
+        {2.6f, 1.34f, -1.03f, 1.10f},  // alongside the astromech
+        {-7.8f, 1.36f, -1.06f, 1.02f}, // between the engine pods
+        {-12.6f, 1.10f, -0.94f, 0.84f},
+        {-15.8f, 0.55f, -0.66f, 0.46f}, // the rounded rear
+    }};
+    for (std::size_t i = 0; i + 1 < kBody.size(); ++i) {
+        const XBody a = kBody[i];
+        const XBody b = kBody[i + 1];
+        const Rgb8 upper = (i == 2 || i == 4) ? kXRed : kXWhite;
+        const Part part = i >= kBody.size() - 3 ? Part::Tail : Part::Fuselage;
+        m.push_back(bevel(a.y, a.half * 0.94f, a.half * 0.62f, 0.0f, a.top, b.y, b.half * 0.94f,
+                          b.half * 0.62f, 0.0f, b.top, upper, part));
+        m.push_back(bevel(a.y, a.half * 0.62f, a.half * 0.94f, a.bottom, 0.0f, b.y, b.half * 0.62f,
+                          b.half * 0.94f, b.bottom, 0.0f, kXGrey, part));
+    }
+
+    // The dark bubble canopy: the windscreen rising over the pilot and the hood falling back to
+    // the spine. The pilot's head shows just above the glass, as the other fighters'.
+    constexpr std::array<XBody, 5> kCanopy{{
+        {7.2f, 0.48f, 0.98f, 1.08f},
+        {6.4f, 0.74f, 0.98f, 1.50f},
+        {5.2f, 0.86f, 0.98f, 1.86f},
+        {4.0f, 0.84f, 0.98f, 1.80f},
+        {2.9f, 0.56f, 0.98f, 1.32f},
+    }};
+    for (std::size_t i = 0; i + 1 < kCanopy.size(); ++i) {
+        const XBody a = kCanopy[i];
+        const XBody b = kCanopy[i + 1];
+        m.push_back(bevel(a.y, a.half * 0.92f, a.half * 0.64f, a.bottom, a.top, b.y, b.half * 0.92f,
+                          b.half * 0.64f, b.bottom, b.top, kGlass, Part::Cockpit));
+    }
+    m.push_back(box(-0.32f, 0.32f, 4.5f, 5.3f, 1.02f, 1.98f, kLeather, Part::Cockpit));
+
+    // The astromech behind the cockpit: its white drum, a blue band, the white dome and its blue
+    // cap, sitting in the spine.
+    m.push_back(bevel(-0.35f, 0.72f, 0.66f, 0.92f, 1.50f, 1.50f, 0.68f, 0.62f, 0.92f, 1.50f,
+                      kXWhite, Part::Fuselage));
+    m.push_back(bevel(0.10f, 0.76f, 0.70f, 0.98f, 1.53f, 0.90f, 0.75f, 0.69f, 0.98f, 1.53f, kXBlue,
+                      Part::Fuselage));
+    m.push_back(bevel(-0.10f, 0.56f, 0.48f, 1.48f, 1.70f, 1.20f, 0.54f, 0.46f, 1.48f, 1.70f,
+                      kXWhite, Part::Fuselage));
+    m.push_back(bevel(0.15f, 0.44f, 0.34f, 1.68f, 1.84f, 0.95f, 0.42f, 0.32f, 1.68f, 1.84f, kXBlue,
+                      Part::Fuselage));
+
+    // The four engine pods in two pairs at the wing roots, one above and one below on each side:
+    // each has its dark intake at the front, red bands, the off-white/light-grey body, the grey
+    // nozzle and the red exhaust glow. Engine the left pair, Engine2 the right.
+    constexpr float kPodAt = 3.65f;
+    constexpr float kPodHalf = 1.20f;
+    for (const float side : {-1.0f, 1.0f}) {
+        const Part engine = engine_of(side);
+        for (const float zsign : {1.0f, -1.0f}) {
+            const float at = side * kPodAt;
+            const float low = zsign > 0.0f ? 0.55f : -2.01f;
+            const float high = zsign > 0.0f ? 2.01f : -0.55f;
+            // One pod section, `half` wide either side of its middle, in `up` and `down`.
+            const auto pod = [&](float y0, float y1, float half, float bottom, float top, Rgb8 up,
+                                 Rgb8 down) {
+                const float mid = (bottom + top) * 0.5f;
+                m.push_back(bevel(y0, half * 0.94f, half * 0.62f, mid, top, y1, half * 0.94f,
+                                  half * 0.62f, mid, top, up, engine, at));
+                m.push_back(bevel(y0, half * 0.62f, half * 0.94f, bottom, mid, y1, half * 0.62f,
+                                  half * 0.94f, bottom, mid, down, engine, at));
+            };
+            const auto inside = [zsign](float lo, float hi) {
+                return zsign > 0.0f ? std::pair{lo, hi} : std::pair{-hi, -lo};
+            };
+            // The dark intake stands proud of the pod's front, inside its lip.
+            const auto [in_lo, in_hi] = inside(0.80f, 1.76f);
+            pod(-3.3f, -2.6f, 0.82f, in_lo, in_hi, kXDark, kXDark);
+            // The front red band, the body, the rear red band and the nozzle.
+            pod(-4.3f, -3.3f, kPodHalf, low, high, kXRed, kXRed);
+            pod(-13.7f, -4.3f, kPodHalf, low, high, kXWhite, kXGrey);
+            pod(-14.7f, -13.7f, kPodHalf, low, high, kXRed, kXRed);
+            const auto [no_lo, no_hi] = inside(0.72f, 1.84f);
+            pod(-15.8f, -14.7f, 0.92f, no_lo, no_hi, kXGrey, kXGrey);
+            // The glowing exhaust, the game's red on a detail block so it isn't taken for a
+            // spinner.
+            const auto [gl_lo, gl_hi] = inside(0.88f, 1.68f);
+            detail(box(side * kPodAt - 0.70f, side * kPodAt + 0.70f, -16.9f, -15.8f, gl_lo, gl_hi,
+                       kXGlow, engine));
+        }
+    }
+
+    // The S-foils: the upper off-white and the lower light grey, from the root in the body and
+    // pods to the cannon housing at the tip, each with its wingtip cannon, red stripes on the rear
+    // of its upper surface and a red tip.
+    for (const float side : {-1.0f, 1.0f}) {
+        const Part wing = side < 0.0f ? Part::LeftWing : Part::RightWing;
+        for (const float zsign : {1.0f, -1.0f}) {
+            const Rgb8 colour = zsign > 0.0f ? kXWhite : kXGrey;
+            m.push_back(xfoil_panel(side, xfoil_at(kXFoilRootX, zsign), xfoil_at(kXFoilTipX, zsign),
+                                    colour, wing));
+            // The cannon housing at the tip: a box around the S-foil's end, its outer end red.
+            const float z0 = zsign > 0.0f ? 2.35f : -3.05f;
+            const float z1 = zsign > 0.0f ? 3.05f : -2.35f;
+            const auto span_box = [&m, side, wing](float in, float out, float y0, float y1,
+                                                   float lo, float hi, Rgb8 c) {
+                m.push_back(box(std::min(side * in, side * out), std::max(side * in, side * out),
+                                y0, y1, lo, hi, c, wing));
+            };
+            span_box(13.0f, 14.25f, -11.6f, -6.4f, z0, z1, colour);
+            span_box(14.25f, 14.85f, -11.6f, -6.4f, z0, z1, kXRed);
+            // The laser cannon: a dark barrel standing out ahead of the tip, and a red muzzle band.
+            span_box(13.75f, 14.55f, -6.9f, 0.6f, zsign > 0.0f ? 2.34f : -3.04f,
+                     zsign > 0.0f ? 3.04f : -2.34f, kXDark);
+            span_box(13.70f, 14.60f, 0.6f, 1.25f, zsign > 0.0f ? 2.34f : -3.04f,
+                     zsign > 0.0f ? 3.04f : -2.34f, kXRed);
+            // Three red stripes on the rear half of the wing.
+            for (const auto& [x0, x1] :
+                 {std::pair{6.0f, 6.8f}, std::pair{8.0f, 8.8f}, std::pair{10.0f, 10.8f}}) {
+                xfoil_stripe(m, side, zsign, x0, x1, 0.5f, kXRed);
+            }
+        }
+    }
+    hang_engines(m);
+    return m;
+}
+
+namespace {
+
 // The RAF's camouflage of 1940 (design/planes/hurricane1.md, spitfire1.md, blenheim1.md): the
 // Temperate Land Scheme's Dark Earth and Dark Green above, as built, not lightened. Underneath,
 // the fighters wear Sky (owner, 2026-12-04, picked from the paint pictures) and the Blenheim I the
@@ -5200,6 +5423,8 @@ std::vector<Block> built_model(ModelId id) {
     switch (id) {
     case ModelId::F22:
         return f22_model();
+    case ModelId::XWing:
+        return xwing_model();
     case ModelId::He51:
         return he51_model();
     case ModelId::P12:
@@ -5387,6 +5612,7 @@ Rgb8 plain_spinner(ModelId id) {
     case ModelId::Heyford:
     case ModelId::Blenheim:
     case ModelId::F22:
+    case ModelId::XWing: // no propeller or spinner: its red is the engine glow, in detail blocks
         break;
     }
     return kSpinnerColour;

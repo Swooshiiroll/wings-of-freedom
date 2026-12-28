@@ -54,6 +54,8 @@
 //     --points N      developer tool: the hangar with N points; nothing is saved
 //     --unlock-all    developer tool: the hangar with every plane, fit and paint look; nothing
 //                     is saved
+//     --raptor        developer tool: the F-22A secret plane already unlocked (nothing is saved)
+//     --xwing         developer tool: the X-wing easter egg already unlocked (nothing is saved)
 //     --look L        your plane's paint in a shot or sheet: plain, ace or tour (#290)
 //     --units U       arrows and banners in nation, imperial or metric units (else settings.txt)
 //     --zoom Z        the play area: close, medium or far (else settings.txt); a screenshot is
@@ -402,7 +404,8 @@ struct Options {
     bool fitting_armour = false;
     bool fitting_armour_fits = false;
     bool has_fits = false;   // --fits LIST
-    bool raptor = false;     // --raptor: the secret plane already unlocked
+    bool raptor = false;     // --raptor: the F-22A secret plane already unlocked
+    bool xwing = false;      // --xwing: the X-wing easter egg already unlocked
     std::string fits;        // --fits LIST, read once the plane is known
     int points = -1;         // --points N: the hangar's points
     bool unlock_all = false; // --unlock-all
@@ -466,7 +469,7 @@ bool parse_number(const char* text, float& out) {
 }
 
 // Every plane's command-line id (find_plane's), fighters and bombers in the roster's order; the
-// secret plane's works too but isn't listed, as with --plane.
+// secret planes' work too but aren't listed, as with --plane.
 std::string plane_ids() {
     std::string out;
     for (int i = 0; i < kPlaneTypes; ++i) {
@@ -830,6 +833,8 @@ int parse_options(int argc, char** argv, Options& out) {
             out.unlock_all = true;
         } else if (std::strcmp(argv[i], "--raptor") == 0) {
             out.raptor = true;
+        } else if (std::strcmp(argv[i], "--xwing") == 0) {
+            out.xwing = true;
         } else if (std::strcmp(argv[i], "--no-targets") == 0) {
             out.targets = false;
         } else if (std::strcmp(argv[i], "--targets") == 0) {
@@ -990,7 +995,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--fire] [--bomb] "
                          "[--wrecks AGE] [--wreck-plane ID] "
                          "[--nation us|de|uk|jp] [--plane ID] [--fits LIST] [--points N] "
-                         "[--unlock-all] "
+                         "[--unlock-all] [--raptor] [--xwing] "
                          "[--units nation|imperial|metric] [--zoom close|medium|far] "
                          "[--auto-target off|slight|hard] "
                          "[--sprite-sheet FILE.png] "
@@ -3371,21 +3376,34 @@ int main(int argc, char** argv) {
         enum class FitFrom : std::uint8_t { Hangar, Base, Training };
         std::optional<Fitting> fitting;
         FitFrom fit_from = FitFrom::Hangar;
-        // The secret plane: unlocked by typing the code on the plane screen, until the game
-        // closes. Nothing about it is saved (design/aircraft_tree.md).
-        bool raptor_unlocked = opts.raptor;
-        bool raptor_chosen = false; // the campaign flies it
-        CodeEntry secret_code;
-        // The plane screen shows it once unlocked, on the US tab.
-        const auto show_secret = [&]() {
-            const bool chosen = training_hangar
-                                    ? settings.range.plane == static_cast<int>(PlaneId::F22A)
-                                    : raptor_chosen;
-            hangar_secret(hangar, raptor_unlocked && nation == Nation::US, chosen);
+        // The secret planes: unlocked by typing their codes on the plane screen, until the game
+        // closes. Nothing about them is saved (design/aircraft_tree.md).
+        // A shot with --plane on a secret plane shows that plane in the hangar, unlocked and
+        // chosen, as --raptor/--xwing do for the rows (dev options never save).
+        const auto shot_plane = [&](PlaneId id) {
+            return shot_mode && opts.has_plane && opts.plane == id;
         };
-        show_secret();
+        bool raptor_unlocked = opts.raptor || shot_plane(PlaneId::F22A);
+        bool xwing_unlocked = opts.xwing || shot_plane(PlaneId::XWing);
+        bool raptor_chosen = shot_plane(PlaneId::F22A); // the campaign flies the F-22A
+        bool xwing_chosen = shot_plane(PlaneId::XWing); // the campaign flies the X-wing
+        CodeEntry secret_code;
+        CodeEntry xwing_code;
+        // The plane screen shows each once unlocked, on the US tab.
+        const auto show_secret = [&]() {
+            const bool us = nation == Nation::US;
+            const auto chosen = [&](PlaneId id, bool campaign_chosen) {
+                return training_hangar ? settings.range.plane == static_cast<int>(id)
+                                       : campaign_chosen;
+            };
+            hangar_secret(hangar, PlaneId::F22A, raptor_unlocked && us,
+                          chosen(PlaneId::F22A, raptor_chosen));
+            hangar_secret(hangar, PlaneId::XWing, xwing_unlocked && us,
+                          chosen(PlaneId::XWing, xwing_chosen));
+        };
         hangar.multiplayer = opts.mp_hangar; // --menu mp-hangar: DONE and PAINT, no Quit
         hangar.vault = opts.mp_hangar_vault;
+        show_secret();
         // How long the Hangar's INSUFFICIENT FUNDS has left (the host refused a purchase; owner).
         constexpr float kRefusedShowS = 3.0f;
         float refused_s = opts.mp_hangar_refused ? 1e6f : 0.0f;
@@ -5214,6 +5232,7 @@ int main(int argc, char** argv) {
         std::optional<SDL_JoystickID> offered; // USE THIS PAD? is up, for this one
         std::size_t pad_row_shown = 0;         // the Controller page's Pad row, last synced
         PadCode pad_code;
+        PadCode xwing_pad(kPadCodeXwing);
         struct HeldKey {
             SDL_Scancode key = SDL_SCANCODE_UNKNOWN;
             RepeatTimer timer;
@@ -5439,7 +5458,7 @@ int main(int argc, char** argv) {
             fit_from = from;
             if (fit_free()) {
                 const PlaneId plane = range_plane(settings.range, nation);
-                if (!plane_type(plane).secret) { // the F-22 takes none
+                if (!plane_type(plane).secret) { // the secret planes take none
                     fitting =
                         open_fitting(plane, hangar.step,
                                      settings.range.fits[static_cast<std::size_t>(plane)], true);
@@ -5685,8 +5704,11 @@ int main(int argc, char** argv) {
             const auto step_index = static_cast<std::size_t>(n.flying);
             player_type = fighter_line(nation)[step_index];
             player_fits = n.planes[step_index].fitted;
-            if (raptor_unlocked && raptor_chosen && nation == Nation::US) {
+            if (nation == Nation::US && raptor_unlocked && raptor_chosen) {
                 player_type = PlaneId::F22A;
+                player_fits = Outfit{};
+            } else if (nation == Nation::US && xwing_unlocked && xwing_chosen) {
+                player_type = PlaneId::XWing;
                 player_fits = Outfit{};
             }
             // The refund notice was said on the way in (#267).
@@ -5793,8 +5815,13 @@ int main(int argc, char** argv) {
                              : hangar_select_training(hangar, settings.range, training_own()))
                     : (right ? hangar_right(hangar, my_progress(), tuning.rules.price)
                              : hangar_select(hangar, my_progress(), tuning.rules.price));
-            if (!training_hangar && hangar.secret) {
-                raptor_chosen = hangar.secret_flying;
+            if (!training_hangar) {
+                for (int i = 0; i < kSecretPlaneCount; ++i) {
+                    if (hangar.secret_shown[static_cast<std::size_t>(i)]) {
+                        (i == 0 ? raptor_chosen : xwing_chosen) =
+                            hangar.secret_flying[static_cast<std::size_t>(i)];
+                    }
+                }
             }
             hangar_do(action);
         };
@@ -5802,8 +5829,10 @@ int main(int argc, char** argv) {
             if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                 const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
                 const int row = game::hangar_row_at(screen.fit.w, screen.fit.h, hangar, at.x, at.y);
-                // A row that isn't there: the hidden plane's.
-                const bool absent = row == kHangarSecret && !hangar.secret;
+                // A row that isn't there: a hidden secret plane's.
+                const bool absent =
+                    row >= kHangarSecret && row < kHangarSecret + kSecretPlaneCount &&
+                    !hangar.secret_shown[static_cast<std::size_t>(row - kHangarSecret)];
                 if (row >= 0 && !absent) {
                     hangar_point(hangar, row);
                     if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
@@ -5834,8 +5863,13 @@ int main(int argc, char** argv) {
                         raptor_unlocked = true;
                         show_secret();
                     }
+                    if (code_feed_xwing(xwing_code, letter) && !xwing_unlocked) {
+                        xwing_unlocked = true;
+                        show_secret();
+                    }
                 } else {
                     secret_code = CodeEntry{};
+                    xwing_code = CodeEntry{};
                 }
                 if (key == SDL_SCANCODE_F11) {
                     toggle_fullscreen();
@@ -7090,11 +7124,15 @@ int main(int argc, char** argv) {
                     }
                 }
             }
-            // The secret code, with Select held on the plane screen: nothing else answers then.
+            // The secret codes, with Select held on the plane screen: nothing else answers then.
             const bool coding = !fitting && !at_front && in_hangar && !rules_page &&
                                 menu.page == MenuPage::Closed && pad_now.down(PadButton::Back);
             if (pad_code.feed(coding ? pad_now.buttons : 0u, pad_new) && !raptor_unlocked) {
                 raptor_unlocked = true;
+                show_secret();
+            }
+            if (xwing_pad.feed(coding ? pad_now.buttons : 0u, pad_new) && !xwing_unlocked) {
+                xwing_unlocked = true;
                 show_secret();
             }
             if (coding || offered || answered || binding) {

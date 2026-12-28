@@ -56,8 +56,9 @@ TEST_CASE("Every built fighter has its researched ladders, step 0 the factory fi
             CHECK(same.guns == t.guns);
         }
     }
-    // The secret plane and the bombers have none.
+    // The secret planes and the bombers have none.
     CHECK(researched_steps(PlaneId::F22A, FitPart::Engine) == 0);
+    CHECK(researched_steps(PlaneId::XWing, FitPart::Engine) == 0);
     CHECK(researched_steps(PlaneId::Heyford, FitPart::Guns) == 0);
 }
 

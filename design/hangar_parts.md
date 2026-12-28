@@ -20,7 +20,7 @@ a short ladder of the fits that plane really had.
   and opens its fitting screen; buying one does the same. Left and right move between the parts and
   the fits. Esc goes back to the plane list, the cursor on Fly.
 - **Right in, Left out** (owner, 2026-12-09, #298): on the plane list, Right on a plane you own does
-  what Enter does (in training, on any plane); on a plane to buy, or the secret plane, it does
+  what Enter does (in training, on any plane); on a plane to buy, or either secret plane, it does
   nothing, so buying stays on Enter. On the fitting screen opened from the plane list, Left on the
   parts (or on BACK) goes back to the plane list, the cursor on that plane; in the fits it still
   steps back to the parts first. The base shop's and Training Options' fitting screens don't close
@@ -251,7 +251,7 @@ question rounds on 2026-12-07.
 - **Generic parts** stay as today, as ladders: BOMB SIGHT (none, the sight), FIRE SUPPRESSION
   (none, the extinguisher, the second bottle), AMMUNITION (factory, +50%, double), REAR GUNNER
   (none, the gunner).
-- **The fighters of 1943-45 (#247)** get their fits with their models. The F-22 takes none.
+- **The fighters of 1943-45 (#247)** get their fits with their models. The secret planes take none.
 - **Enemies fly factory fits**, as today.
 
 ### What a fit sets

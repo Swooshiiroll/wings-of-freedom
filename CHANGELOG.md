@@ -5,6 +5,19 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **A second secret plane: the X-wing** (design/planes/xwing.md, design/aircraft_tree.md). A free
+  US easter egg beside the F-22A Raptor, outside the historical lines: the Incom T-65 X-wing from
+  *Star Wars* (1977), the game's one fictional aircraft. Type **XWING** on the plane screen (in
+  either case, no time limit, a wrong letter starts over) and a FREE row appears under the US
+  planes beside RAPTOR's; `--xwing` opens it unlocked and `--plane xwing` flies it at once. It is
+  session-only (nothing is saved), takes no fits or upgrades, earns no points or banked score
+  (kills still count), is never flown by enemies and is not offered on a multiplayer save. Four
+  Incom 4L4 engines are modelled as two wing-pair engine nodes (losing one side loses that pair
+  and half the thrust), and four Taim & Bak KX9 laser cannons as two wingtip pairs of
+  20 mm-equivalent guns, 2,000 rounds a minute and 400 rounds a pair (200 a cannon), with the
+  M61A2's sound as a stand-in and no bombs. Its dashboard is the jet panel. Its model is new
+  original block art at 1.3 ft per u (29.7 u span, 33.8 u long, 6.1 u high), and it has its own
+  engine, crash, hit and gun-balance rows.
 - **Runway Usage can change in a flown save** (#481, design/bots_and_rules.md, Changing Runway Usage
   later). Runway Usage, Return Window and Runway Cooldown stay changeable between battles once a save's
   rules are fixed: a slot's on the plane screen's RULES, a co-op save's in the lobby by the host. Every

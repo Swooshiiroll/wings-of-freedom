@@ -221,8 +221,8 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   arcade|simulation` hears it in that Sound Mode (with `--board-as`), and `--board-fly S` (with `--shot`) shows it S seconds into its fly-by. Shots and sheets skip the title
   and the hangar, and never save progress. `--menu pause|options|display|audio|gameplay|controls|controller|base|shop|end` shows a menu page over the shot (controls and controller are the Controls page's Keyboard and Controller tabs; base and shop
   land you first, shop with the fitting screen open; end ends the run), `--runway S` closes the runway (`--runway once`: shut until the wave is cleared, #361's mock-up), `--sos` calls the SOS, `--tips off` turns Navigation Tips off and `--targeting off` the Targeting Aid (its bracket, gauge needles and height chevrons, #394), `--stick-layout classic|twin` sets the pad's stick layout (#399), and `--combined-fire on` turns Combined fire on (#444); `--menu hangar`
-  (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the secret plane
-  unlocked), `--menu fitting` its fitting screen (`--menu armour` with ARMOUR's zones open,
+  (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the F-22A unlocked,
+  `--xwing` with the X-wing unlocked), `--menu fitting` its fitting screen (`--menu armour` with ARMOUR's zones open,
   `--menu armour-fits` on PILOT's next fit, #315; `--menu fits` with the cursor on the engine's next
   fit; with `--plane ID` that plane, owned and flown, `--fits` bought and fitted), `--menu title|slots|single|modes|training-hangar`
   those screens (`slots` a sample slot list, `single` the Singleplayer Menu; `--menu showcase` the Hangar on your plane, `showcase-looks` with its looks open; `--look plain|ace|tour` paints your plane in a shot or sheet, #290; `--game-dir DIR` keeps a run's save slots and

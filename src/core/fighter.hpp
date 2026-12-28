@@ -123,11 +123,19 @@ inline constexpr Rgb8 kPilotColour{98, 68, 42};
 [[nodiscard]] std::vector<Block> bf109f_model();
 [[nodiscard]] std::vector<Block> fw190_model();
 
-// The Lockheed Martin F-22A (the secret plane), shaped from a three-view of the real one at its
-// true size: swept diamond wings, six-sided tailplanes, canted fins, a chined nose, a gold bubble
-// canopy, a deep body with parallelogram intakes, and two glowing nozzles. Flat greys with a dark
-// belly, like the other fighters. About 35 u across and 49 u long.
+// The Lockheed Martin F-22A (the first secret plane), shaped from a three-view of the real one at
+// its true size: swept diamond wings, six-sided tailplanes, canted fins, a chined nose, a gold
+// bubble canopy, a deep body with parallelogram intakes, and two glowing nozzles. Flat greys with a
+// dark belly, like the other fighters. About 35 u across and 49 u long.
 [[nodiscard]] std::vector<Block> f22_model();
+
+// The Incom T-65B X-wing (the US easter egg, design/planes/xwing.md), shaped from the T-65B at its
+// true size at 1.3 ft per u: a long narrow body with a pointed nose, a dark bubble canopy and the
+// pilot, a blue-and-white astromech behind it, four S-foils open in an X with a laser cannon at
+// each tip, and four wing-root engine pods in two pairs with a red exhaust glow. Off-white and
+// light grey with red stripes and trim, plain with no national insignia and no spinner. 29.7 u
+// across, 33.8 u long, 6.1 u from the lower cannons to the upper.
+[[nodiscard]] std::vector<Block> xwing_model();
 
 // The bombers (design/flight.md, Bombers), twin-engined and about twice a fighter across: the B-6A
 // biplane, the Do 23G with its spatted gear, the B-10B and the He 111B with its rounded wings.
@@ -231,11 +239,13 @@ inline constexpr Rgb8 kPilotColour{98, 68, 42};
 
 // A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22, the
 // Hurricanes, the Bf 110C, the Ju 87D, the P-38F, the Beaufighter, the Typhoon, the Mosquito, the
-// Tempest, the P-47D, the F6F-3, the F4U-1D, the A6M2, the Ki-45 and the Ki-61 at their true sizes
-// (the Hurricane's rounded wingtips reach 16.1 u from its middle, past what a fighter's cell holds
-// at the smallest sizes, a quarter and 3/8; the Ju 87D's 17.4 u, the Bf 110C's 20.5 u, the P-38F's
-// 20 u, the Typhoon's 16.0 u, the Mosquito's 20.8 u, the Tempest's 15.8 u, the P-47D's 16.5 u, the
-// F6F-3's 16.5 u and the F4U-1D's 15.8 u).
+// Tempest, the P-47D, the F6F-3, the F4U-1D, the A6M2, the Ki-45, the Ki-61 and the X-wing at
+// their true sizes (the Hurricane's rounded wingtips reach 16.1 u from its middle, past what a
+// fighter's cell holds at the smallest sizes, a quarter and 3/8; the Ju 87D's 17.4 u, the Bf 110C's
+// 20.5 u, the P-38F's 20 u, the Typhoon's 16.0 u, the Mosquito's 20.8 u, the Tempest's 15.8 u, the
+// P-47D's 16.5 u, the F6F-3's 16.5 u and the F4U-1D's 15.8 u; the X-wing's 33.8 u length (13.4 m)
+// fills 47.8 px of a fighter's 48 px cell nose to tail at heading 90 and full size, past it with
+// its outline at every size; its 29.7 u span alone would reach 42.0 px).
 [[nodiscard]] constexpr int model_cells(ModelId id) noexcept {
     return id == ModelId::B6 || id == ModelId::Do23 || id == ModelId::B10 || id == ModelId::He111 ||
                    id == ModelId::Heyford || id == ModelId::Blenheim || id == ModelId::F22 ||
@@ -243,7 +253,8 @@ inline constexpr Rgb8 kPilotColour{98, 68, 42};
                    id == ModelId::P38 || id == ModelId::Beaufighter || id == ModelId::Hurricane2c ||
                    id == ModelId::Typhoon || id == ModelId::Mosquito || id == ModelId::Tempest5 ||
                    id == ModelId::P47 || id == ModelId::Hellcat || id == ModelId::Corsair ||
-                   id == ModelId::A6M2 || id == ModelId::Ki45 || id == ModelId::Ki61
+                   id == ModelId::A6M2 || id == ModelId::Ki45 || id == ModelId::Ki61 ||
+                   id == ModelId::XWing
                ? 2
                : 1;
 }

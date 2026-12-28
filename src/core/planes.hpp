@@ -169,9 +169,11 @@ enum class ModelId : std::uint8_t {
     Ki61,
     A6M5,
     Ki84,
-    N1K2
+    N1K2,
+    // The US easter egg (design/aircraft_tree.md): an Incom T-65 X-wing.
+    XWing
 };
-inline constexpr int kModels = 55;
+inline constexpr int kModels = 56;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -185,7 +187,7 @@ enum class PlaneId : std::uint8_t {
     Bf109B,
     B6A,
     Do23G,
-    F22A, // the secret plane (design/aircraft_tree.md)
+    F22A, // the first secret plane (design/aircraft_tree.md)
     // The UK's first fighters (#250), its line from the Fury I to the Spitfire I.
     Fury1,
     Gauntlet2,
@@ -246,9 +248,16 @@ enum class PlaneId : std::uint8_t {
     Ki61,
     A6M5,
     Ki84,
-    N1K2
+    N1K2,
+    // The second US secret plane: the X-wing easter egg.
+    XWing
 };
-inline constexpr int kPlaneTypes = 55;
+inline constexpr int kPlaneTypes = 56;
+
+// The planes outside the historical lines, in the hangar's row order (design/aircraft_tree.md,
+// The secret planes). Both are US-only, free, session-only and take no fits.
+inline constexpr std::array<PlaneId, 2> kSecretPlanes{PlaneId::F22A, PlaneId::XWing};
+inline constexpr int kSecretPlaneCount = static_cast<int>(kSecretPlanes.size());
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {

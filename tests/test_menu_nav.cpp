@@ -265,3 +265,26 @@ TEST_CASE("The pad's code: with Select held, and a wrong press or letting go sta
     CHECK_FALSE(type(c, 4, code.size()));
     CHECK(type(c, 0, code.size()));
 }
+
+TEST_CASE("The pad's X-wing code is the Konami sequence, with Select held") {
+    const auto bit = [](PadButton b) { return 1u << static_cast<unsigned>(b); };
+    const std::uint32_t select = bit(PadButton::Back);
+    PadCode c(kPadCodeXwing);
+    for (std::size_t i = 0; i < kPadCodeXwing.size(); ++i) {
+        const bool done = c.feed(select | bit(kPadCodeXwing[i]), bit(kPadCodeXwing[i]));
+        CHECK(done == (i + 1 == kPadCodeXwing.size()));
+        CHECK_FALSE(c.feed(select, 0u));
+    }
+    // The F-22A's code doesn't complete it; letting Select go starts it over.
+    PadCode wrong(kPadCodeXwing);
+    for (const PadButton b : kPadCodeRaptor) {
+        CHECK_FALSE(wrong.feed(select | bit(b), bit(b)));
+    }
+    CHECK_FALSE(wrong.feed(0u, 0u));
+    CHECK(wrong.step == 0);
+    // Nor does the X-wing's sequence complete the default (F-22A) code.
+    PadCode raptor;
+    for (const PadButton b : kPadCodeXwing) {
+        CHECK_FALSE(raptor.feed(select | bit(b), bit(b)));
+    }
+}

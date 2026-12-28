@@ -166,7 +166,7 @@ choose a slot:
 - **`progress.txt` beside the exe** is no longer read or written: replaced by slots.
 - **The aircraft tree and the hangar** (`aircraft_tree.md`, `aircraft_roster.md`): unchanged,
   they read and write the chosen slot instead of `progress.txt`.
-- **The secret plane** stays session-only: never in a slot.
+- **The secret planes** stay session-only: never in a slot.
 - **The nation tab** stays remembered in `settings.txt`, so it's shared by every slot.
 - **Training** reads the slot it's in (its planes, bought fits and paint looks, #310) and writes
   nothing to it.

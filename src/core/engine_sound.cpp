@@ -108,6 +108,7 @@ constexpr std::array kEntries{
     at(P::B6A, 0, "R-1820-1 CYCLONE", F::Cyclone, 1900, 2, 10000, 3000),
     at(P::B10B, 0, "R-1820-33 CYCLONE", F::Cyclone, 2200, 3, 5625, 3280),
     at(P::F22A, 0, "F119-PW-100", F::Jet, 0, 0, 0, 0),
+    at(P::XWing, 0, "4L4 FUSIAL", F::Jet, 0, 0, 0, 0),
     // Germany.
     at(P::Ar65E, 0, "BMW VI 7.3Z", F::BmwVI, 1700, 2, 10000, 3000),
     at(P::Ar65E, 1, "BMW VI 7.3Z", F::BmwVI, 1700, 2, 10000, 3000),
@@ -250,6 +251,7 @@ constexpr std::array<CockpitEntry, kPlaneTypes> kCockpits{{
     {P::B6A, kOpen},
     {P::B10B, kClosed},
     {P::F22A, kClosed},
+    {P::XWing, kClosed},
     // Germany.
     {P::He51B, kOpen},
     {P::Ar65E, kOpen},

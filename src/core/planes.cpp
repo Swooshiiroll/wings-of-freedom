@@ -289,7 +289,7 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      2.0f,
      12000.0f,
      13800.0f}, // its service ceiling, ft (owner, 2026-12-07, #259)
-    // Lockheed Martin F-22A Raptor, US, 2005: the secret plane. One M61A2 20 mm cannon, twin
+    // Lockheed Martin F-22A Raptor, US, 2005: the first secret plane. One M61A2 20 mm cannon, twin
     // engines side by side in the fuselage, twice a fighter's HP (owner, 2026-11-30).
     {"f22",
      "Lockheed Martin F-22A Raptor",
@@ -1769,6 +1769,39 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      0.0f,
      35300.0f},
     // --- end of Japan's ---
+    // Incom T-65 X-wing, US easter egg, 1977: four Taim & Bak KX9 laser cannons as two wingtip
+    // pairs, four Incom 4L4 fusial engines grouped in two wing pairs (one engine node a side, so a
+    // lost wing takes its pair), deflector shields worth more hit points than a fighter's, no
+    // bombs. The model and figures follow the T-65B from Star Wars (design/planes/xwing.md).
+    {"xwing",
+     "Incom T-65 X-wing",
+     Nation::US,
+     Role::Fighter,
+     1977,
+     652.0f,   // 1,050 km/h, the maximum atmospheric speed
+     40000.0f, // est.: the 3,700 G peak acceleration, kept inside the game's ceiling
+     85.0f,    // est.
+     8.0f,     // est.
+     4.0f,     // est.: enough for a long sortie
+     60.0f,
+     2,
+     {{{Calibre::Cannon20, 2000.0f, 400, -14.4f, Mount::Fixed, 2, false, GunType::M61a2, false},
+       {Calibre::Cannon20, 2000.0f, 400, 14.4f, Mount::Fixed, 2, false, GunType::M61a2, false}}},
+     2,
+     0.0f,
+     0,
+     60.0f,
+     60.0f,
+     100.0f,
+     50.0f,
+     ModelId::XWing,
+     0.0f,
+     1.25f, // by area against the P-36A: sqrt((29.7 x 33.8) / (29 x 22)) = 1.25
+     0.0f,
+     65000.0f,
+     true,
+     true,
+     PanelKind::Jet},
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.

@@ -40,7 +40,7 @@ struct Outfit {
 }
 
 // Which fighters left the factory with flaps (their stall speeds count them), and which can have
-// them fitted: the others, but for the secret plane (design/aircraft_tree.md).
+// them fitted: the others, but for the secret planes (design/aircraft_tree.md).
 [[nodiscard]] bool factory_flaps(PlaneId plane) noexcept;
 [[nodiscard]] bool takes_flaps(PlaneId plane) noexcept;
 // Whether a plane left the factory with armour: the P-40E, F4F-4 and P-38F (owner, C6).

@@ -207,7 +207,7 @@ void only_changes_in(const Canvas& a, const Canvas& b, std::initializer_list<con
 
 } // namespace
 
-TEST_CASE("Only the secret jet has the jet's panel") {
+TEST_CASE("Only the secret planes have the jet's panel") {
     for (int i = 0; i < kPlaneTypes; ++i) {
         CHECK((plane_type(i).panel == PanelKind::Jet) == plane_type(i).secret);
     }

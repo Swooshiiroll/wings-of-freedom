@@ -18,7 +18,7 @@
   its own clock, a little off the others' rate and phase. Eight Brownings become eight rhythms
   drifting in and out of step: a thick roar. The shot count matches the simulation's exactly.
 - **Hits by calibre × surface:** fabric, metal, an engine's block, armour and wood. The surface is
-  chosen per part, from a construction table covering all 55 planes.
+  chosen per part, from a construction table covering all 56 planes.
 - **Near misses** crack by calibre (the real N-wave), with a whizz on very close passes. **An
   empty-gun click** sounds in your cockpit.
 - **Most of it is derived in the front end** from what the simulation already sends. The main
@@ -118,7 +118,7 @@ one gun's, in the game's data.
 | `bk37` | **Bf 110C:** 4 (1). **Ju 87D:** 3 (2 pods). |
 | `vickers-s` | **Hurricane IIc:** 2 (2 pods). |
 | `molins-57` | **Mosquito VI:** 2 (1). |
-| `m61a2` | **F-22A** (1). |
+| `m61a2` | **F-22A** (1). **X-wing** (2 pairs, 2 barrels each). |
 
 - **The Fury I's Yugoslav wing guns** (GUNS 1: 1,000 est.) are of unknown type: the ladder gives
   no calibre beyond 7.7 mm. Q13e.
@@ -698,6 +698,7 @@ Hits use the game's calibre (the projectile), not the gun type.
 | F4U-1D | metal | metal, the outer wing fabric aft of the spar (Q4) | metal (spot-welded panels) | metal; fabric rudder and plywood elevators (Q4) | a real fit (150 lb of plate) | S18 |
 | P-51D | metal | metal *nc* | metal *nc* | metal *nc* | a real fit | general |
 | F-22A | metal | metal (and composites *nc*) | metal | metal | none (no fits) | general |
+| X-wing | metal | metal | metal | metal | none (no fits) | alloy hull, `planes/xwing.md` |
 | B-10B | metal | metal | metal | metal | none (no fits) | S25 ("all-metal monoplane airframe") |
 | He 111B-2 | metal | metal *nc* | metal *nc* | metal *nc* | none (no fits) | general |
 | B-6A | metal | fabric *nc* | fabric *nc* | fabric *nc* | none (no fits) | S24 (its forebear the B-4A: "canvas-and-wood") |

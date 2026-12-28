@@ -98,7 +98,7 @@ A crash is heard when its crash site appears, and by the same look (`core/wreck_
 - **By what it's made of,** from the construction table the hits use: metal crumples and tears,
   fabric over tube rips and snaps, wood splinters.
 - **Dry and real,** as the hits the owner picked: no clean ringing notes and no pitch sweeps.
-- **Built from layers** (slam, tear, slide, fuel), so 55 planes don't each need their own.
+- **Built from layers** (slam, tear, slide, fuel), so 56 planes don't each need their own.
 
 ### Your own crash (decided 9)
 
@@ -151,8 +151,8 @@ The game cuts the power at once, whatever the cause.
 
 - **Everyone's:** other planes' engines die the same way, by distance. A plane out of fuel that isn't
   yours sputters from when it stops, as only your own fuel is known exactly enough to start sooner.
-- **The F-22's jet** has no pistons: shot out, a few deep thumps and a falling whine; out of fuel, it
-  simply spools down.
+- **The F-22A's and X-wing's jets** have no pistons: shot out, a few deep thumps and a falling
+  whine; out of fuel, they simply spool down.
 
 ### Gliding (decided 12)
 
@@ -479,8 +479,8 @@ a **(start)** value for the owner's ear.
     backfiring all the while (below).
   - **Tank ruptured, and any other plane out of fuel:** it sputters for 3 s from when the power
     goes, catches twice, backfires, and fades.
-  - **The F-22's jet:** shot out, three deep thumps and a falling whine in 2.2 s; out of fuel, it
-    spools down in 4 s. Hurt, it flutters, with no knock and no backfires.
+  - **The F-22A's and X-wing's jets:** shot out, three deep thumps and a falling whine in 2.2 s;
+    out of fuel, they spool down in 4 s. Hurt, they flutter, with no knock and no backfires.
 - **Backfires** (`sound.backfire`; the owner, on hearing the first build: "Should add more
   backfiring when the engine sputters"): what it didn't burn going off in the carburettor or the
   exhaust. Each is a dry report: a crack, a body and a short thump under it, all noise, down 20 dB
@@ -642,6 +642,7 @@ and a test fails without one. Each is the loaded figure in that plane's own page
 | Do 23G | 8,750 kg gross | [Dornier Do 23](https://en.wikipedia.org/wiki/Dornier_Do_23) |
 | He 111B-2 | 10,000 kg at most | [He 111 B-2](https://airpages.ru/eng/lw/he111b2.shtml) |
 | F-22A | 64,840 lb gross (29,410 kg) | [F-22 Raptor](https://en.wikipedia.org/wiki/Lockheed_Martin_F-22_Raptor) |
+| X-wing | 10 metric tons (10,000 kg) | `planes/xwing.md` (Star Wars reference) |
 
 ## The bombs' charges
 
@@ -763,7 +764,7 @@ How the 500 lb blast compares (each a sound's share of its energy by band, dB):
 - **By ear, the owner:** each sound on the WAVs, on the sound board and in a fight.
 - **Tests:**
   - golden hashes for each new model, the same on MSVC, clang and GCC;
-  - every bomb in the roster and all 55 planes' crashes give a sound;
+  - every bomb in the roster and all 56 planes' crashes give a sound;
   - the delay, the distance levels and which voices are heard;
   - each `EngineStop` and `Fall` gives its own engine ending;
   - the shock's length, the dullness after each wound, and that landing clears it;

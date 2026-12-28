@@ -65,6 +65,7 @@ TEST_CASE("Flaps cut the stall speed of the planes that came without them, at an
         }
     }
     CHECK_FALSE(takes_flaps(PlaneId::F22A));
+    CHECK_FALSE(takes_flaps(PlaneId::XWing));
     // The P-26A: 79 mph without them, 70 with.
     const FlightParams p26 = fit_plane(PlaneId::P26A, outfit_with(FitPart::Flaps, 1), r.flight,
                                        r.damage, r.scale, r.upgrade)
@@ -474,11 +475,15 @@ TEST_CASE("Right on a plane you own opens its fitting screen as Enter does; Left
         CHECK(hangar_right(h, n, p) == HangarAction::None);
         CHECK_FALSE(h.confirm);
     }
-    // The secret plane has no fitting screen.
-    hangar_secret(h, true, false);
+    // The secret planes have no fitting screen.
+    hangar_secret(h, PlaneId::F22A, true, false);
     hangar_point(h, kHangarSecret);
     CHECK(hangar_right(h, n, p) == HangarAction::None);
-    CHECK_FALSE(h.secret_flying);
+    CHECK_FALSE(chosen_secret(h));
+    hangar_secret(h, PlaneId::XWing, true, false);
+    hangar_point(h, kHangarSecret + 1);
+    CHECK(hangar_right(h, n, p) == HangarAction::None);
+    CHECK_FALSE(chosen_secret(h));
     // The nation tab: the next nation, as before.
     hangar_point(h, kHangarNation);
     CHECK(hangar_right(h, n, p) == HangarAction::NextNation);
@@ -499,9 +504,12 @@ TEST_CASE("In training Right opens any plane's fitting screen, everything being 
         hangar_point(h, row);
         CHECK(hangar_right_training(h, s) == HangarAction::None);
     }
-    hangar_secret(h, true, false);
+    hangar_secret(h, PlaneId::F22A, true, false);
     hangar_point(h, kHangarSecret);
     CHECK(hangar_right_training(h, s) == HangarAction::None); // the F-22 takes no fits
+    hangar_secret(h, PlaneId::XWing, true, false);
+    hangar_point(h, kHangarSecret + 1);
+    CHECK(hangar_right_training(h, s) == HangarAction::None); // nor the X-wing
     CHECK(s == before);
 }
 

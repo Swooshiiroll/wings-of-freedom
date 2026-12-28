@@ -76,6 +76,28 @@ Sprite plane(const std::vector<Block>& m, float heading, float pitch, float bank
     return render_model(m, Pose{heading, pitch, bank}, kCell, kCell, kOrigin, kOrigin);
 }
 
+// How far a model reaches: out to either side, forward, back, up and down.
+struct Reach {
+    float span = 0.0f;
+    float nose = -100.0f;
+    float tail = 100.0f;
+    float top = -100.0f;
+    float bottom = 100.0f;
+};
+Reach reach_of(const std::vector<Block>& m) {
+    Reach r;
+    for (const Block& b : m) {
+        for (const Vec3& c : b.corners) {
+            r.span = std::max(r.span, std::abs(c.x));
+            r.nose = std::max(r.nose, c.y);
+            r.tail = std::min(r.tail, c.y);
+            r.top = std::max(r.top, c.z);
+            r.bottom = std::min(r.bottom, c.z);
+        }
+    }
+    return r;
+}
+
 // Where the nose is drawn: the spinner rendered on its own (in the whole plane it's often behind
 // the cowling, seen from the south).
 Centre nose_at(float heading, float pitch) {
@@ -547,6 +569,177 @@ TEST_CASE("The F-22 fits its double cell at every size and attitude") {
     }
 }
 
+TEST_CASE("The X-wing is its true size and shape, in a few flat colours") {
+    // design/planes/xwing.md: the Incom T-65B, 11.76 m (38 ft 7 in) across, 13.4 m long and 2.4 m
+    // tall, at 1.3 ft per u: 29.7 u across, 33.8 u long and 6.1 u from the lower cannons to the
+    // upper, the S-foils open in an X.
+    const std::vector<Block> m = plane_model(ModelId::XWing);
+    const Reach r = reach_of(m);
+    CHECK(r.span * 2.0f == doctest::Approx(29.7f).epsilon(0.01));
+    CHECK((r.nose - r.tail) == doctest::Approx(33.8f).epsilon(0.01));
+    CHECK(r.top - r.bottom == doctest::Approx(6.1f).epsilon(0.02));
+    // x = 0 on the centreline, y = 0 mid-length and z = 0 mid-fuselage.
+    CHECK(r.nose == doctest::Approx(16.9f).epsilon(0.01));
+    CHECK(r.tail == doctest::Approx(-16.9f).epsilon(0.01));
+    CHECK(r.top == doctest::Approx(3.05f).epsilon(0.02));
+    CHECK(r.bottom == doctest::Approx(-3.05f).epsilon(0.02));
+    CHECK(model_cells(ModelId::XWing) == 2);
+    CHECK_FALSE(has_looks(PlaneId::XWing)); // no unlockable looks: the plain paint is its only one
+    // Hits follow what's drawn: the four S-foils out to their tips, the engine pods out on them,
+    // the body from nose to tail with the pilot's cockpit.
+    const WingShape& wings = wing_shape(ModelId::XWing);
+    CHECK(wings.span == doctest::Approx(r.span));
+    CHECK((wings.engine_in + wings.engine_out) * 0.5f > 3.0f); // the pods are outboard
+    CHECK(wings.engine_out > wings.engine_in);
+    CHECK(wings.back == doctest::Approx(-12.8f));
+    CHECK(wings.front == doctest::Approx(1.25f)); // the S-foils' cannon tips reach forward
+    const BodyShape& body = body_shape(ModelId::XWing);
+    CHECK(body.nose == doctest::Approx(r.nose));
+    CHECK(body.rear == doctest::Approx(-15.8f));
+    CHECK(body.engine.empty()); // no engine in the nose or body
+    REQUIRE_FALSE(body.cockpit.empty());
+    CHECK(body.tail_front == doctest::Approx(-7.8f)); // the rear body between the engine pods
+    // The X-wing has no tail fin or tailplane: its tail is the rear body between the engine pods,
+    // which is structure and shows from every heading.
+    int tail = 0;
+    for (const Block& b : m) {
+        if (b.part != Part::Tail || b.detail) {
+            continue;
+        }
+        ++tail;
+        const std::vector<Block> one{b};
+        for (int step = 0; step < 32; ++step) {
+            CAPTURE(step);
+            const Sprite s = plane(one, static_cast<float>(step) * 11.25f, 0.0f, 0.0f);
+            CHECK(
+                std::any_of(s.block.begin(), s.block.end(), [](auto block) { return block >= 0; }));
+        }
+    }
+    CHECK(tail > 0);
+    // Four engine pods, two a side: both left pods on Engine, both right on Engine2, each hung on
+    // its wing; each side has an upper pod and a lower one.
+    int left = 0;
+    int right = 0;
+    int left_up = 0;
+    int left_down = 0;
+    int right_up = 0;
+    int right_down = 0;
+    for (const Block& b : m) {
+        if (b.mount != Part::Fuselage) {
+            float x = 0.0f;
+            for (const Vec3& c : b.corners) {
+                x += c.x / 8.0f;
+            }
+            CHECK((b.mount == Part::LeftWing ? x < -3.0f : x > 3.0f));
+        }
+        if (b.part != Part::Engine && b.part != Part::Engine2) {
+            continue;
+        }
+        const bool is_left = b.part == Part::Engine;
+        CHECK(b.mount == (is_left ? Part::LeftWing : Part::RightWing));
+        left += is_left ? 1 : 0;
+        right += is_left ? 0 : 1;
+        float bottom = 100.0f;
+        float top = -100.0f;
+        for (const Vec3& c : b.corners) {
+            bottom = std::min(bottom, c.z);
+            top = std::max(top, c.z);
+        }
+        const bool up = top > 1.0f;
+        const bool down = bottom < -1.0f;
+        left_up += is_left && up ? 1 : 0;
+        left_down += is_left && down ? 1 : 0;
+        right_up += !is_left && up ? 1 : 0;
+        right_down += !is_left && down ? 1 : 0;
+    }
+    CHECK(left > 0);
+    CHECK(right == left);
+    CHECK(left_up > 0);
+    CHECK(left_down > 0);
+    CHECK(right_up > 0);
+    CHECK(right_down > 0);
+    // A lost wing takes that side's S-foils, cannon and pods with it, and leaves the other side's.
+    const int cell = kCell * model_cells(ModelId::XWing);
+    const float mid = static_cast<float>(cell) * 0.5f;
+    for (const Part lost : {Part::LeftWing, Part::RightWing}) {
+        CAPTURE(static_cast<int>(lost));
+        const auto on_side = [lost](const Block& b) { return b.part == lost || b.mount == lost; };
+        const auto other_side = [lost](const Block& b) {
+            return b.part == (lost == Part::LeftWing ? Part::RightWing : Part::LeftWing) ||
+                   b.mount == (lost == Part::LeftWing ? Part::RightWing : Part::LeftWing);
+        };
+        const Sprite s = render_model(m, Pose{}, cell, cell, mid, mid, kAllParts & ~part_bit(lost));
+        CHECK(centre_of(s, m, on_side).count == 0);
+        CHECK(centre_of(s, m, other_side).count > 0);
+    }
+    // Losing the tail removes the rear body between the engine pods, and leaves the rest.
+    const Sprite no_tail =
+        render_model(m, Pose{}, cell, cell, mid, mid, kAllParts & ~part_bit(Part::Tail));
+    CHECK(centre_of(no_tail, m, [](const Block& b) { return b.part == Part::Tail; }).count == 0);
+    CHECK(centre_of(no_tail, m, [](const Block& b) { return b.part == Part::Fuselage; }).count > 0);
+    // A few flat colours: off-white, light grey, dark, red trim, the blue astromech, the red
+    // exhaust glow, the canopy glass and the pilot. No spinner: the glow is paint, and every red
+    // in the game's spinner red is on a detail block.
+    std::vector<Rgb8> colours;
+    int glow = 0;
+    bool blue = false;
+    bool red = false;
+    for (const Block& b : m) {
+        if (std::none_of(colours.begin(), colours.end(), [&b](Rgb8 c) { return c == b.colour; })) {
+            colours.push_back(b.colour);
+        }
+        CHECK_FALSE(b.spinner);
+        if (b.colour == kSpinnerColour) {
+            CHECK(b.detail); // the exhaust glow: never taken for a spinner
+            CHECK((b.part == Part::Engine || b.part == Part::Engine2));
+            ++glow;
+        }
+        blue = blue || b.colour == Rgb8{50, 92, 170};
+        red = red || b.colour == Rgb8{172, 50, 44};
+    }
+    CHECK(colours.size() <= 8u);
+    CHECK(colours.size() >= 6u);
+    CHECK(glow == 4); // one in each engine pod's exhaust
+    CHECK(blue);      // the astromech's dome
+    CHECK(red);       // the stripes and trim
+    for (const Block& b : airframe_model(ModelId::XWing)) {
+        CHECK_FALSE(b.spinner);
+    }
+    CHECK(plane_model(ModelId::XWing).size() == airframe_model(ModelId::XWing).size());
+}
+
+TEST_CASE("The X-wing fits its cell at every size and attitude") {
+    for (const int step : {2, 4, 8, 12}) {
+        const int cell = 6 * step * model_cells(ModelId::XWing);
+        const std::vector<Block> m =
+            scaled_model(plane_model(ModelId::XWing), static_cast<float>(step) / 8.0f);
+        const int canvas = cell * 2;
+        const int lo = cell / 2;
+        const int hi = lo + cell;
+        for (int h = 0; h < 32; h += 4) {
+            for (int p = -90; p <= 90; p += 45) {
+                for (const float bank : {-60.0f, 0.0f, 60.0f}) {
+                    const Sprite s = render_model(
+                        m, Pose{static_cast<float>(h) * 11.25f, static_cast<float>(p), bank},
+                        canvas, canvas, static_cast<float>(cell), static_cast<float>(cell),
+                        kAllParts, {}, {}, Drawn{.scale = static_cast<float>(step) / 8.0f});
+                    int outside = 0;
+                    for (int y = 0; y < canvas; ++y) {
+                        for (int x = 0; x < canvas; ++x) {
+                            const bool in = x >= lo && x < hi && y >= lo && y < hi;
+                            outside += !in && s.block_at(x, y) != -1 ? 1 : 0;
+                        }
+                    }
+                    CAPTURE(step);
+                    CAPTURE(h);
+                    CAPTURE(p);
+                    REQUIRE(outside == 0);
+                }
+            }
+        }
+    }
+}
+
 TEST_CASE("A tumbling pose is drawn to the nearest heading, 5 degrees of pitch and 15 of bank") {
     CHECK(tumble_key({0.0f, 0.0f, 0.0f}) == TumbleKey{0, 0, 0});
     CHECK(tumble_key({359.0f, -2.0f, 7.0f}) == TumbleKey{0, 0, 0});
@@ -770,28 +963,6 @@ TEST_CASE("The model views sheet lays out its panels and grid as tools/plane-ref
 
 namespace {
 constexpr std::array<ModelId, 3> kUkModels{ModelId::Fury, ModelId::Gauntlet, ModelId::Gladiator};
-
-// How far a model reaches: out to either side, forward, back, up and down.
-struct Reach {
-    float span = 0.0f;
-    float nose = -100.0f;
-    float tail = 100.0f;
-    float top = -100.0f;
-    float bottom = 100.0f;
-};
-Reach reach_of(const std::vector<Block>& m) {
-    Reach r;
-    for (const Block& b : m) {
-        for (const Vec3& c : b.corners) {
-            r.span = std::max(r.span, std::abs(c.x));
-            r.nose = std::max(r.nose, c.y);
-            r.tail = std::min(r.tail, c.y);
-            r.top = std::max(r.top, c.z);
-            r.bottom = std::min(r.bottom, c.z);
-        }
-    }
-    return r;
-}
 
 // A band's colour, not the silver, the dark parts or the glass.
 bool bright(Rgb8 c) {
@@ -2824,11 +2995,12 @@ TEST_CASE("Hits on the F4U-1D and P-51D follow their models, their engine all ah
 
 namespace {
 // The twins with their engines out on their wings: a lost wing takes its engine with it (owner,
-// 2026-12-05). The F-22's are in its body.
-constexpr std::array<ModelId, 11> kWingEngineTwins{
+// 2026-12-05). The F-22's are in its body; the X-wing has a pair of pods on each of its S-foils
+// (Engine the left pair, Engine2 the right).
+constexpr std::array<ModelId, 12> kWingEngineTwins{
     ModelId::B6,          ModelId::Do23,     ModelId::B10,   ModelId::He111,
     ModelId::Heyford,     ModelId::Blenheim, ModelId::Bf110, ModelId::P38,
-    ModelId::Beaufighter, ModelId::Mosquito, ModelId::Ki45};
+    ModelId::Beaufighter, ModelId::Mosquito, ModelId::Ki45,  ModelId::XWing};
 
 [[nodiscard]] bool wing_engines(ModelId id) noexcept {
     return std::find(kWingEngineTwins.begin(), kWingEngineTwins.end(), id) !=

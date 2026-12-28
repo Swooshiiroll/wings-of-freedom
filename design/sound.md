@@ -91,7 +91,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   - **The prop:** a recipe's prop voice (`prop`) plays the plane's own blade-pass (blades x
     reduction x rated rpm / 60), so a prop-only fit is heard (owner).
   - **Twins** (every plane with 2 engines: the Heyford, Blenheim, Bf 110, Beaufighter, P-38,
-    Mosquito, B-10, B-6, He 111, Do 23 and F-22) play two engines, the second
+    Mosquito, B-10, B-6, He 111, Do 23, F-22 and X-wing) play two engines, the second
     `sound.twin_detune` faster (0.4%), so the two beat as real twins do (owner). On a recipe the
     recipe plays twice, mixed at 0.707 each so the pair is as loud as one; on the engine model each
     engine is its own model and the two add as in air, with no twin gain
@@ -654,7 +654,7 @@ and rules are in `core/balance.*` (pure and unit-tested); the planners put them 
   - **In a dive** the propeller takes over from the engine as its tips near the speed of sound, and
     every family's is about as loud there. So the balance is let go from Mach 1.05 to 1.2 at the
     tips: near its dive limit your engine is as loud as it was.
-- **The dive crackle** (#454): 16 of the 149 engine steps were cut flat inside the model near their
+- **The dive crackle** (#454): 16 of the 150 engine steps were cut flat inside the model near their
   dive limit (the P-47D, the P-51s and the F4U-1D the worst), and crackled. Now the model has up to
   3.6 dB more room as the tips pass Mach 1.10 (`EngineInputs::level`), which its voice gives back
   after. No level flight reaches that: the fastest tips there are the P-47D's at Mach 1.03.

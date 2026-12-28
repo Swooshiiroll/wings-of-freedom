@@ -859,8 +859,8 @@ from the same sides and in the same count, taking one of the 6 places.
   swastika (a Balkenkreuz in its place). Enemies and escorts wear theirs too. Each plain look has
   its **real spinner** (the Fury's polished metal; black on the 1940 RAF scheme, Sky on the later
   ones; olive drab, bare or natural metal on the US fighters, the F4U-1D's black hub; RLM 70 on the
-  German fighters, RLM 02 on the He 51B and Ar 65E). The bombers and the F-22 have no insignia and
-  keep their red spinners.
+  German fighters, RLM 02 on the He 51B and Ar 65E). The bombers and the secret planes have no
+  insignia; the bombers and the F-22A keep their red spinners.
 - The models are drawn in the true 2:1 view, flat-shaded by a sun from the upper left. A 1 px
   dark outline makes them read on any field.
 - **Thin parts stay drawn** (#300): a block's faces fill only the pixels whose centres they hold,

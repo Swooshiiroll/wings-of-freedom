@@ -287,6 +287,7 @@ TEST_CASE(
                                                           {PlaneId::Heyford, 21000.0f},
                                                           {PlaneId::Blenheim1, 27280.0f},
                                                           {PlaneId::F22A, 65000.0f},
+                                                          {PlaneId::XWing, 65000.0f},
                                                           // The US fighters of 1943-45 (#247).
                                                           {PlaneId::P47D, 40500.0f},
                                                           {PlaneId::F6F3, 37000.0f},
@@ -1989,8 +1990,8 @@ TEST_CASE("Every plane with its engines out on its wings loses an engine with a 
         CHECK(hung == out_on_wings);
     }
     // The B-10B, He 111B-2, B-6A, Do 23G, Heyford, Blenheim I, Bf 110C, P-38F, Beaufighter I,
-    // Mosquito FB.VI and Ki-45.
-    CHECK(twins == 11);
+    // Mosquito FB.VI, Ki-45 and the X-wing's wing-pair engines.
+    CHECK(twins == 12);
 }
 
 TEST_CASE("Germany's fighters of 1943-45, batch 1, carry the owner's approved figures (#247)") {
