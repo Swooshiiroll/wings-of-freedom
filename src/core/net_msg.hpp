@@ -32,8 +32,9 @@ namespace wof {
 // points to spend and the vault (#380); 14: a round's gun slot and a round hit's, for the guns'
 // sounds (#408); 15: Japan's twelve fighters in the plane list (design/japan.md), as a plane
 // crosses as its number, and Japan's tick in the game rules; 16: the kill feed's losses
-// (EventKind::PlaneLost, #469).
-inline constexpr std::uint32_t kNetProtocol = 16;
+// (EventKind::PlaneLost, #469); 17: the XF-77 Starling in the plane list
+// (design/planes/xwing.md), as a plane crosses as its number.
+inline constexpr std::uint32_t kNetProtocol = 17;
 inline constexpr std::uint16_t kDefaultPort = 47815;    // (proposed, design/multiplayer.md)
 inline constexpr std::uint32_t kLanMagic = 0x4C464F57u; // "WOFL": a LAN query or reply
 inline constexpr std::size_t kKeyBytes = 32;            // a public key

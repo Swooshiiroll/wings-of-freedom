@@ -170,8 +170,9 @@ as always. The compass card, the clock, the targeting gauge, the slip ball, the 
 lamps and the message strip are simply there. Only the **damage diagram** is dark, its whole box
 (the plane, the PILOT light, any crack), at `intro.dark_share` of its brightness, and it
 **flickers alive**; nothing else on the panel is ever dimmed. The glass panels do the same, their own
-diagram box dark: its speed and altitude tapes and figures (Mach and the climb too) count up from
-0, and its engine and fuel bars and their figures rise from empty, never past full.
+diagram box dark: its speed and altitude readings (the jet's tapes, the Starling's round dials with
+digital windows) and figures (Mach and the climb too) count up from 0, and its engine and fuel bars
+and their figures rise from empty, never past full.
 
 `core/intro.*` drives it through two numbers on the panel's state: `diagram_glow`, the diagram
 box's brightness (it replaced `glow`, which dimmed the whole panel), and `swing`, how far the

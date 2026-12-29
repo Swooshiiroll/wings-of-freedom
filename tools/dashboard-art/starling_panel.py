@@ -11,8 +11,9 @@ Run it from the repository root:
 
     python3 tools/dashboard-art/starling_panel.py
 
-It writes assets/dashboard_starling/*.png and layout.txt, the same part names and places as the
-jet panel (design/jet_panel.md), so the cockpit's damage and crack maps fit it.
+It writes assets/dashboard_starling/*.png and layout.txt: the same part names and face places as
+the jet panel (design/jet_panel.md), with the runway lamps 4 px higher beside the Starling's RWY
+label, so the cockpit's damage and crack maps fit it.
 """
 
 from pathlib import Path

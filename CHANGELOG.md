@@ -9,9 +9,9 @@ them under its version (see CLAUDE.md, "Releasing").
   design/starling_panel.md). A free US easter egg beside the F-22A Raptor, outside the historical
   lines: the **XF-77 Starling** (internal id `xwing`), an original fictional 1977 US starfighter
   and the game's one fictional aircraft, with a shape and figures inspired by the Incom T-65B
-  X-wing from *Star Wars*; the game's own name, L-7 cannons and cockpit panel. Type **XWING** on
-  the plane screen (the code keeps its original spelling; either case, no time limit, a wrong
-  letter starts over) and a FREE row appears under the US planes beside RAPTOR's; `--xwing` opens
+  X-wing from *Star Wars*; the game's own name, L-7 cannons and cockpit panel. Type
+  **STARFIGHTER** on the plane screen (either case, no time limit, a wrong letter starts over)
+  and a FREE row appears under the US planes beside RAPTOR's; `--xwing` opens
   it unlocked and `--plane xwing` flies it at once. It is session-only (nothing is saved), takes no
   fits or upgrades, earns no points or banked score (kills still count), is never flown by enemies
   and is not offered on a multiplayer save. Four engines (the game's **FJ-77** jets) are modelled

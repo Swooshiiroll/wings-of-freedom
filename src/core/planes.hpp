@@ -108,7 +108,7 @@ struct GunSpec {
     bool synced = false;
     // A fixed gun's height in the model, u: looks only (where its tracer is drawn from, like
     // side_u; the simulation never reads it). The XF-77 Starling's L-7s use it for their upper and
-    // cannons; 0 for every other gun.
+    // lower cannons; 0 for every other gun.
     float height_u = 0.0f;
 
     friend constexpr bool operator==(const GunSpec&, const GunSpec&) = default;

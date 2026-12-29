@@ -185,9 +185,10 @@ historical lines and kept out of the campaign's economy:
   guns and cockpit are original. Its figures, sources and game values are in `planes/xwing.md`.
 
 - **Unlocking:** type **RAPTOR** on the plane screen, in the campaign or training (`menus.md`), for
-  the F-22A, or **XWING** for the XF-77 Starling. Nothing announces either: the plane just appears. Each
-  code is its own; the case doesn't matter, there is no time limit, a wrong letter or any other
-  key starts over, and the letters keep their usual jobs while you type (A moves left, W moves up).
+  the F-22A, or **STARFIGHTER** for the XF-77 Starling. Nothing announces either: the plane just
+  appears. Each code is its own; the case doesn't matter, there is no time limit, a wrong letter
+  or any other key starts over, and the letters keep their usual jobs while you type (A moves
+  left, S moves down, W moves up).
   On a pad, with Select held, the F-22A's sequence is in `controller.md`; the XF-77 Starling's is the
   Konami sequence, Up, Up, Down, Down, Left, Right, Left, Right.
 - **Two FREE rows on the US tab**, under the page's planes: on 1931-39, after the three pre-war

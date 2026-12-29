@@ -57,17 +57,17 @@ TEST_CASE("RAPTOR, in either case, completes the code; a wrong letter starts ove
     CHECK(typed("APTOR") == 0);
 }
 
-TEST_CASE("XWING, in either case, completes its code; the codes don't unlock each other") {
-    CHECK(typed_xwing("XWING") == 1);
-    CHECK(typed_xwing("xwing") == 1);
-    CHECK(typed_xwing("XwInG") == 1);
-    CHECK(typed_xwing("XXWING") == 1);
-    CHECK(typed_xwing("XWXWING") == 1);
-    CHECK(typed_xwing("XWINGXWING") == 2);
-    CHECK(typed_xwing("XWXNG") == 0);
-    CHECK(typed_xwing("XWIN") == 0);
-    CHECK(typed_xwing("WING") == 0);
-    CHECK(typed("XWING") == 0);
+TEST_CASE("STARFIGHTER, in either case, completes its code; the codes don't unlock each other") {
+    CHECK(typed_xwing("STARFIGHTER") == 1);
+    CHECK(typed_xwing("starfighter") == 1);
+    CHECK(typed_xwing("StArFiGhTeR") == 1);
+    CHECK(typed_xwing("SSTARFIGHTER") == 1);
+    CHECK(typed_xwing("STASTARFIGHTER") == 1);
+    CHECK(typed_xwing("STARFIGHTERSTARFIGHTER") == 2);
+    CHECK(typed_xwing("STARFIGHTE") == 0);
+    CHECK(typed_xwing("TARFIGHTER") == 0);
+    CHECK(typed_xwing("XWING") == 0);
+    CHECK(typed("STARFIGHTER") == 0);
     CHECK(typed_xwing("RAPTOR") == 0);
 }
 

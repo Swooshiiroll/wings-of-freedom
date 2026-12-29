@@ -27,7 +27,7 @@ bool code_feed(CodeEntry& entry, char letter) noexcept {
 }
 
 bool code_feed_xwing(CodeEntry& entry, char letter) noexcept {
-    return feed(entry, letter, "XWING");
+    return feed(entry, letter, "STARFIGHTER");
 }
 
 } // namespace wof

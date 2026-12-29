@@ -345,6 +345,10 @@ TEST_CASE(
     CHECK(t.pre == 0);                          // no mechanism: the bolt starts at the shot
     CHECK(t.length == (110 * 3 / 2 + 20) * 48); // its chirp and a tail
     CHECK(t.variants == kDefaultGunVariants);
+    // The laser's tables are integer-only and pinned on MSVC and checked with clang, as the
+    // firearms' are (design/sound_guns.md, Determinism and tests): every mix and variant at 1,000
+    // a minute.
+    CHECK(hash_samples(t.samples) == 10778220322030582110ull);
     // No thump and no mechanism: close and outside are the same report, variant by variant; the
     // cockpit installations are that report turned down.
     for (int v = 0; v < t.variants; ++v) {

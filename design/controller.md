@@ -317,9 +317,8 @@ end menus.
 
 ### The secret codes
 
-The keyboard codes stay as they are (`menus.md`): RAPTOR for the F-22A and XWING for the XF-77
-Starling (the code keeps its original spelling). On a pad (owner, 2026-12-09; the Starling's added
-with its easter egg):
+The keyboard codes stay as they are (`menus.md`): RAPTOR for the F-22A and STARFIGHTER for the
+XF-77 Starling. On a pad (owner, 2026-12-09; the Starling's added with its easter egg):
 
 - **The F-22A's sequence:** hold Select (Share) and press R2, A, L3, B, L1, L1, R1, Up, on the
   plane screen.

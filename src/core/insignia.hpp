@@ -194,7 +194,7 @@ struct Insignia {
 using InsigniaSet = std::vector<Insignia>;
 
 // Every fighter's plain look's insignia (design/insignia.md): its nation's, of its year. The
-// bombers and the F-22 have none (empty).
+// bombers and the secret planes have none (empty).
 [[nodiscard]] InsigniaSet plain_insignia(ModelId id);
 
 // Lays `set` on `model`, adding its paint blocks at the end. Every mark is laid on the model as

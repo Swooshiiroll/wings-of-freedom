@@ -1426,8 +1426,8 @@ The second secret plane (`planes/xwing.md`, `aircraft_tree.md`): the game's own 
 (internal id `xwing`), a fictional 1977 US starfighter and the game's one exception to the
 real-aircraft rule. Its shape and figures are inspired by the Incom T-65B X-wing from *Star Wars*;
 its name, L-7 cannons and cockpit panel are the game's own. It is US-only, a FREE row on the US
-tab beside the Raptor's; type **XWING** on the plane screen to unlock it (the code keeps its
-original spelling). A developer can open it with `--xwing` and fly it with `--plane xwing`. Its
+tab beside the Raptor's; type **STARFIGHTER** on the plane screen to unlock it. A developer can
+open it with `--xwing` and fly it with `--plane xwing`. Its
 figures are published T-65B figures or game estimates, with the sources in `planes/xwing.md`.
 
 | | XF-77 Starling |

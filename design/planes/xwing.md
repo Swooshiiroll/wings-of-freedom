@@ -29,8 +29,9 @@ cockpit.
 
 **In the game:** the XF-77 Starling (`xwing` internally), a fictional 1977 US experimental
 starfighter with four **L-7 laser cannons** and its own dark round-dial cockpit panel
-(`starling_panel.md`). The internal id `xwing`, the unlock code **XWING** and the `--xwing` flag
-keep the name the plane was first built under; the player sees only XF-77 Starling and L-7.
+(`starling_panel.md`). The internal id `xwing` and the `--xwing` flag keep the name the plane was
+first built under; the player sees only XF-77 Starling and L-7, and types **STARFIGHTER** to
+unlock it.
 
 The four cannons could fire singly, in alternating pairs, or all at once [2][3]. The S-foils locked
 together in flight and opened into the X for attack, spreading the cannons' fire [2][3].
@@ -134,13 +135,17 @@ published manoeuvrability; the game's turn factor makes it a 200°/s full circle
   60).
 - **No fits or upgrades.** It has no fitting screen, and nothing to buy in the hangar, at base or
   in training: no bomb sight, flaps, armour, ammunition boxes or bombs. It is flown as built.
+- **The plane list and the protocol.** `kNetProtocol` (`core/net_msg.hpp`) is 17 for it in the
+  shared plane list, as a plane crosses as its number (`design/multiplayer.md`). It is not offered
+  on a multiplayer save, but a developer host (`--host --plane xwing`) sends it like any other
+  plane.
 - **No points; session-only; never an enemy.** It earns no points or banked score (kills still
   count), and nothing about it is saved, in the save slots or `settings.txt`. It is outside both
   trees, so no enemy flies it; it is not offered on a multiplayer save, as the F-22A isn't. Its
   SOS escort, if called, is the US line's last plane (the P-51D), as for the F-22A.
-- **Unlocking.** Type **XWING** on the plane screen (the code keeps its original spelling), in the campaign or training: in either case,
-  with no time limit, a wrong letter or any other key starts over, and the letters keep their
-  usual jobs. It appears as a FREE row on the US tab beside the F-22A Raptor's: on 1931-39 the
+- **Unlocking.** Type **STARFIGHTER** on the plane screen, in the campaign or training: in either
+  case, with no time limit, a wrong letter or any other key starts over, and the letters keep
+  their usual jobs. It appears as a FREE row on the US tab beside the F-22A Raptor's: on 1931-39 the
   F-22A is the fourth row and the XF-77 Starling the fifth, under the three pre-war planes; with only the
   XF-77 Starling unlocked, its row sits directly under the planes (fourth on 1931-39). Each code is
   its own: RAPTOR still opens the F-22A, not the XF-77 Starling. A developer can open it unlocked with

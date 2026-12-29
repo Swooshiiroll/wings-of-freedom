@@ -1246,7 +1246,8 @@ The spec:
   thump-led. Since decided 45 each action is pinned with its mechanism turned back on too, so the
   model kept for it can't drift unheard. The synth's five hashes don't move. Step C adds one of an outside voice, passing with
   its Doppler (`tests/test_gun_voice.cpp`). Step D adds the hits' bank, a hash a surface, and hit
-  streams' (`tests/test_hit_model.cpp`, `tests/test_hit_voice.cpp`).
+  streams' (`tests/test_hit_model.cpp`, `tests/test_hit_voice.cpp`). The XF-77 Starling's L-7 adds
+  one of its laser bolt at 1,000 a minute, every mix and variant (`tests/test_gun_model.cpp`).
 - **Tests:**
   - the budget: exact counts, including a single 57 mm shot;
   - barrel 0 lands on the game's shot times, and the detunes sum to zero;

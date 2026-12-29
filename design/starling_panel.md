@@ -60,8 +60,9 @@ It is a glass panel like the F-22A's, so it uses the same rules (`dashboard.md`,
 ## Art
 
 `assets/dashboard_starling/` holds one PNG per part and `layout.txt`, with the same part names and
-places as `assets/dashboard_jet/`; files of the same names in `custom/dashboard_starling/` take
-their place. `tools/dashboard-art/starling_panel.py` draws the whole set (our own art, in Pillow;
+face places as `assets/dashboard_jet/` (its runway lamps sit 4 px higher, beside the Starling's
+RWY label); files of the same names in `custom/dashboard_starling/` take their place.
+`tools/dashboard-art/starling_panel.py` draws the whole set (our own art, in Pillow;
 `tools/CLAUDE.md`). The frames, static labels, dial faces, ticks, digital-window frames, the round
 radar bezel and the `XF-77 STARLING` plate are in the pictures; the game draws the readings, needles,
 bars, sweep and blips, radar picture, damage and cracks.
@@ -72,10 +73,10 @@ bars, sweep and blips, radar picture, damage and cracks.
   for `Jet` and `Starling`: the shared glass-panel rules (no needle wag, cracks, cut-outs, radar).
 - `paint_starling_panel` (`core/jet_panel.cpp`) paints it; `paint_panel` chooses it by `s.panel`.
 - `DashboardView` loads `dashboard_starling` (`game/dashboard_view.cpp`).
-- `fill_dashboard` labels the XF-77's ammunition `L-7` and its hangar guns `4 x L-7`
-  (`game/main.cpp`, `game/hangar_view.cpp`, `core/units.hpp` `gun_display_label`).
+- `panel_state` (`game/main.cpp`) labels the XF-77's ammunition `L-7` and `guns_text`
+  (`game/hangar_view.cpp`) its hangar guns `4 x L-7`, through `gun_display_label` (`core/units.hpp`).
 - Power-on: the speed and altitude dials count up from zero, and the engine and fuel bars rise, as
-  on the jet panel (`core/dashboard.md`, Power-on); the laser cells stay lit.
+  on the jet panel (`dashboard.md`, Power-on); the laser cells stay lit.
 
 ## Tests
 
