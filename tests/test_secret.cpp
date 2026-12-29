@@ -113,7 +113,7 @@ TEST_CASE("The F-22: 65,000 ft, a jet's thrust, twice the HP, one cannon, no bom
     CHECK(f22.bombs == 0);
 }
 
-TEST_CASE("The X-wing: 65,000 ft, jet's thrust, wing-pair engines, four cannons in two pairs") {
+TEST_CASE("The X-wing: 65,000 ft, jet's thrust, wing-pair engines, four KX9 laser cannons") {
     const Rules rules;
     const PlaneRules& x = rules.planes[static_cast<std::size_t>(PlaneId::XWing)];
     const PlaneRules& p26 = rules.planes[static_cast<std::size_t>(PlaneId::P26A)];
@@ -136,20 +136,24 @@ TEST_CASE("The X-wing: 65,000 ft, jet's thrust, wing-pair engines, four cannons 
               x.damage.tail_hp >
           p26.damage.engine_hp + 2.0f * p26.damage.wing_hp + p26.damage.fuselage_hp +
               p26.damage.tail_hp);
-    // Four Taim & Bak KX9s as two wingtip pairs, 2,000 rounds a minute and 400 rounds a pair
-    // (200 a cannon, 1,000 rounds a minute each).
-    REQUIRE(x.gun_count == 2);
+    // Four Taim & Bak KX9s, one at each S-foil tip: upper and lower on either side, a laser bolt
+    // a shot, 1,000 rounds a minute each and 200 rounds apiece (800 in all).
+    REQUIRE(x.gun_count == 4);
+    constexpr std::array<float, 4> kSide{-14.4f, 14.4f, -14.4f, 14.4f};
+    constexpr std::array<float, 4> kHeight{2.70f, 2.70f, -2.70f, -2.70f};
     for (int g = 0; g < x.gun_count; ++g) {
         const GunSpec& gun = x.guns[static_cast<std::size_t>(g)];
+        CAPTURE(g);
         CHECK(gun.calibre == Calibre::Cannon20);
-        CHECK(gun.rpm == doctest::Approx(2000.0f));
-        CHECK(gun.rounds == 400);
-        CHECK(gun.barrels == 2);
+        CHECK(gun.rpm == doctest::Approx(1000.0f));
+        CHECK(gun.rounds == 200);
+        CHECK(gun.barrels == 1);
         CHECK(gun.mount == Mount::Fixed);
-        CHECK(gun.type == GunType::M61a2);
+        CHECK(gun.type == GunType::XWingLaser);
+        CHECK(gun.tracer);
+        CHECK(gun.side_u == doctest::Approx(kSide[static_cast<std::size_t>(g)]));
+        CHECK(gun.height_u == doctest::Approx(kHeight[static_cast<std::size_t>(g)]));
     }
-    CHECK(x.guns[0].side_u == doctest::Approx(-14.4f));
-    CHECK(x.guns[1].side_u == doctest::Approx(14.4f));
     CHECK(x.bombs == 0);
     const Body b = new_plane(rules, PlaneId::XWing, 0.0f, 0.0f, 0.0f);
     CHECK(rounds_left(b, plane_of(rules, b), Calibre::Cannon20) == 800);

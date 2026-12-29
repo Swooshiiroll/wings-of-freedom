@@ -1437,7 +1437,7 @@ Star Wars figures or game estimates, with the sources in `planes/xwing.md`.
 | Endurance | 4 h (est.) |
 | Ceiling | 65,000 ft (the game's ceiling) |
 | Engines | four Incom 4L4 fusial engines, as two wing-pair nodes (one a side) |
-| Guns | four Taim & Bak KX9 laser cannons, as two wingtip pairs: 20 mm-equivalent, 2,000 rounds a minute and 400 rounds a pair (200 a cannon) |
+| Guns | four Taim & Bak KX9 laser cannons, one at each S-foil tip: 20 mm-equivalent laser bolts, 1,000 rounds a minute and 200 rounds a cannon (800 in all) |
 | Bombs | none (its two proton torpedo launchers aren't modelled) |
 | Hit points | engine 60, each wing 60, fuselage 100, tail 50 (deflector shields) |
 | Size | 1.25 |
@@ -1451,5 +1451,6 @@ Star Wars figures or game estimates, with the sources in `planes/xwing.md`.
   and four wingtip cannons; no national insignia or spinner. Original block art, on two sprite
   cells (`model_cells` 2), as the F-22A's.
 - **No fits or upgrades**, and **no points** are earned or banked in it (kills still count); it is
-  session-only and never flies as an enemy. Its cannons use the game's 20 mm calibre and the
-  M61A2's sound as a stand-in.
+  session-only and never flies as an enemy. Its cannons use the game's 20 mm calibre for their
+  damage and hit sound, fire red laser bolts (9 u, three pixels wide, a pale core), and sound as
+  the game's one laser, `xwing-laser` (`planes/xwing.md`, `sound_guns.md`).

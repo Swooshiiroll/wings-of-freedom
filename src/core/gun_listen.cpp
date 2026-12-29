@@ -131,6 +131,8 @@ std::int32_t gun_sheet_rpm(GunType t) noexcept {
         return 750;
     case GunType::Ho3:
         return 400;
+    case GunType::XWingLaser:
+        return 1000;
     }
     return 1000;
 }
@@ -204,6 +206,7 @@ Calibre gun_type_calibre(GunType t) noexcept {
     case GunType::HispanoV:
     case GunType::AnM2_20:
     case GunType::M61a2:
+    case GunType::XWingLaser:
     case GunType::Type99_2:
     case GunType::Ho5:
     case GunType::Ho3:

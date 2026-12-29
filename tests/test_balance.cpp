@@ -676,8 +676,10 @@ TEST_CASE(
             if (std::find(done.begin(), done.end(), fit) == done.end()) {
                 done.push_back(fit);
                 for (std::size_t h = 0; h < kHeard.size(); ++h) {
-                    CHECK(std::abs(loud(fit, kHeard[h]) - brownings[h] -
-                                   static_cast<double>(table[h])) < 0.1);
+                    const double measured = loud(fit, kHeard[h]) - brownings[h];
+                    CAPTURE(h);
+                    CAPTURE(measured);
+                    CHECK(std::abs(measured - static_cast<double>(table[h])) < 0.1);
                 }
             }
         }

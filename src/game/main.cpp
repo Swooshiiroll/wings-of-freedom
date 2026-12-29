@@ -130,7 +130,7 @@
 //                     preview) and NAME.png (waveform and spectrum), with numbers.txt (length,
 //                     peak, RMS, pitch for each) and exit; needs no window and plays nothing. It
 //                     also renders the engine model's specs (model-*.wav) and the gun model's
-//                     28 guns and every fighter's fit at every GUNS step, ARCADE and SIMULATION,
+//                     29 guns and every fighter's fit at every GUNS step, ARCADE and SIMULATION,
 //                     and guns, fits and bombers' gunners flown past you (gun-*.wav, #408), and
 //                     each calibre's hits on each surface and in flight (hit-*.wav, hits-*.wav),
 //                     and the bombs, crashes and flak (blast-*, rush-*, bomb*-*, crash*-*,
@@ -1399,7 +1399,7 @@ int save_sound_sheet(const char* dir) {
     if (game::save_recipe_pops(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
-    // The gun model's renders (#408): the 28 guns, every fighter's fits, and others' flown past.
+    // The gun model's renders (#408): the 29 guns, every fighter's fits, and others' flown past.
     if (game::save_gun_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
@@ -2379,7 +2379,8 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
                           tuning.look.bomb_min_px);
     }
     // Tracers: a short streak behind each one, along its flight, between ticks (round_between).
-    SDL_SetRenderDrawColor(r, 255, 238, 150, 255);
+    // The X-wing's laser bolts are a little longer (9 u against 7 u), bright red-orange with a
+    // pale core and a small tip, so they read as bolts rather than yellow tracers.
     for (const Round& fired : world.rounds) {
         if (!fired.tracer) {
             continue;
@@ -2387,7 +2388,8 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         const Round round = round_between(fired, alpha);
         const float len =
             std::sqrt(round.vx * round.vx + round.vy * round.vy + round.vz * round.vz);
-        const float back = len > 0.0f ? 7.0f / len : 0.0f;
+        const bool laser = laser_round(world, fired);
+        const float back = len > 0.0f ? (laser ? 9.0f : 7.0f) / len : 0.0f;
         // From the gun the sprite shows (#304): in closer across the ground, and above or below
         // the centre line, as the plane banked, the height at the plane's own drawn size.
         const float x = round.x + round.drawn_dx_u;
@@ -2398,7 +2400,26 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         const float lift = tracer_lift_px(round) * xf.scale_at(round.z);
         a.y -= lift;
         b.y -= lift;
-        SDL_RenderLine(r, std::round(a.x), std::round(a.y), std::round(b.x), std::round(b.y));
+        if (laser) {
+            // A red-orange glow either side of the bolt and a pale core, with a small tip.
+            const float dx = b.x - a.x;
+            const float dy = b.y - a.y;
+            const float n = std::hypot(dx, dy);
+            const float nx = n > 0.0f ? -dy / n : 0.0f;
+            const float ny = n > 0.0f ? dx / n : 0.0f;
+            SDL_SetRenderDrawColor(r, 255, 64, 28, 255);
+            for (const float off : {-1.0f, 0.0f, 1.0f}) {
+                SDL_RenderLine(r, std::round(a.x + nx * off), std::round(a.y + ny * off),
+                               std::round(b.x + nx * off), std::round(b.y + ny * off));
+            }
+            SDL_SetRenderDrawColor(r, 255, 228, 150, 255);
+            SDL_RenderLine(r, std::round(a.x), std::round(a.y), std::round(b.x), std::round(b.y));
+            const SDL_FRect tip{std::round(a.x) - 1.0f, std::round(a.y) - 1.0f, 2.0f, 2.0f};
+            SDL_RenderFillRect(r, &tip);
+        } else {
+            SDL_SetRenderDrawColor(r, 255, 238, 150, 255);
+            SDL_RenderLine(r, std::round(a.x), std::round(a.y), std::round(b.x), std::round(b.y));
+        }
     }
     if (marker && plane.outcome == Outcome::Flying) {
         const GroundSpot spot = bomb_impact(plane, tuning.rules.weapon, tuning.rules.flight);

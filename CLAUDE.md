@@ -190,7 +190,8 @@ coordinates, integer-only ground and synth, the audio thread's mixer), `src/game
   cost as a share of a core; a spec with mistakes is listed by line and left out (exit code 1). It
   also renders the gun model (#408, design/sound_guns.md; specs in `assets/sound/guns/`, a
   `custom/sound/guns/` file of the same name first): `gun-ID-{single,burst}` for each of
-  the 28 gun types (five also `-burst-crack`, the crack-led reference, #408 decided 37),
+  the 29 gun types, `xwing-laser` the X-wing's laser (five also `-burst-crack`, the crack-led
+  reference, #408 decided 37),
   `gun-PLANE-STEP` and `-sim` for every fighter's fit at each GUNS step (ARCADE and SIMULATION),
   a rear gunner's `gun-PLANE-gunner` and `-gunner-sim`, and others' guns flown past you firing
   (`gun-ID-flyby` for each gun type, `gun-PLANE-0-flyby` and `-flyby-sim` for five fits,

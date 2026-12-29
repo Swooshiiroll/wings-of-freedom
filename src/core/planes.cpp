@@ -1769,10 +1769,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      0.0f,
      35300.0f},
     // --- end of Japan's ---
-    // Incom T-65 X-wing, US easter egg, 1977: four Taim & Bak KX9 laser cannons as two wingtip
-    // pairs, four Incom 4L4 fusial engines grouped in two wing pairs (one engine node a side, so a
-    // lost wing takes its pair), deflector shields worth more hit points than a fighter's, no
-    // bombs. The model and figures follow the T-65B from Star Wars (design/planes/xwing.md).
+    // Incom T-65 X-wing, US easter egg, 1977: four Taim & Bak KX9 laser cannons, one at each
+    // S-foil tip (two upper, two lower), firing red laser bolts with the xwing-laser sound; four
+    // Incom 4L4 fusial engines grouped in two wing pairs (one engine node a side, so a lost wing
+    // takes its pair), deflector shields worth more hit points than a fighter's, no bombs. The
+    // model and figures follow the T-65B from Star Wars (design/planes/xwing.md).
     {"xwing",
      "Incom T-65 X-wing",
      Nation::US,
@@ -1785,9 +1786,15 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      4.0f,     // est.: enough for a long sortie
      60.0f,
      2,
-     {{{Calibre::Cannon20, 2000.0f, 400, -14.4f, Mount::Fixed, 2, false, GunType::M61a2, false},
-       {Calibre::Cannon20, 2000.0f, 400, 14.4f, Mount::Fixed, 2, false, GunType::M61a2, false}}},
-     2,
+     {{{Calibre::Cannon20, 1000.0f, 200, -14.4f, Mount::Fixed, 1, true, GunType::XWingLaser, false,
+        2.70f},
+       {Calibre::Cannon20, 1000.0f, 200, 14.4f, Mount::Fixed, 1, true, GunType::XWingLaser, false,
+        2.70f},
+       {Calibre::Cannon20, 1000.0f, 200, -14.4f, Mount::Fixed, 1, true, GunType::XWingLaser, false,
+        -2.70f},
+       {Calibre::Cannon20, 1000.0f, 200, 14.4f, Mount::Fixed, 1, true, GunType::XWingLaser, false,
+        -2.70f}}},
+     4,
      0.0f,
      0,
      60.0f,
@@ -1939,6 +1946,8 @@ const char* gun_type_id(GunType t) noexcept {
         return "molins-57";
     case GunType::M61a2:
         return "m61a2";
+    case GunType::XWingLaser:
+        return "xwing-laser";
     case GunType::Type89:
         return "type89";
     case GunType::Ho103:

@@ -293,6 +293,30 @@ TEST_CASE("The burst's first barrel fires the instant its first round comes; eve
     CHECK(std::any_of(out.begin() + open.pre, out.end(), [](std::int16_t x) { return x != 0; }));
 }
 
+TEST_CASE("A laser's cannons fire together: the X-wing's four KX9s at the press, no start delay") {
+    const GunSoundSpec spec = shipped_spec("xwing-laser");
+    REQUIRE(spec.laser);
+    const GunTables t = build_gun_tables(spec, "xwing-laser", 1000);
+    CHECK(t.laser);
+    CHECK(t.pre == 0);
+    const std::array<GunSlotPlay, kMaxGunSlots> slots{{
+        {&t, GunMix::Close, 1000, 1},
+        {&t, GunMix::Close, 1000, 1},
+        {&t, GunMix::Close, 1000, 1},
+        {&t, GunMix::Close, 1000, 1},
+    }};
+    GunVoice v;
+    v.start(slots, 4, {1, 2, 3, 4}, dry());
+    v.fire({1, 1, 1, 1});
+    std::vector<std::int16_t> out(1024);
+    v.render(out.data(), static_cast<int>(out.size()));
+    for (int s = 0; s < 4; ++s) {
+        CAPTURE(s);
+        CHECK(v.first_shot(s, 0) == 0); // all four, at the press (start_ms would delay 1-3)
+    }
+    CHECK(v.stats().shots == 4); // the one round each, no phantom shot
+}
+
 TEST_CASE("A slot's other barrels are detuned evenly either side, summing to nothing; a lone other "
           "is the detune off") {
     const GunTables t = click();

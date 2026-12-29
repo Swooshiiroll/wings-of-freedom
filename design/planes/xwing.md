@@ -42,7 +42,7 @@ published figures: they are the game's estimates.
 | Top speed | **1,050 km/h (652 mph)**, the maximum atmospheric speed; 100 MGLT in space | [2][3][4][5] | the game uses 652 mph |
 | Maximum acceleration | 3,700 G | [2][3] | not modelled directly: the game gives it a jet's constant thrust |
 | Engines | four Incom 4L4 fusial thrust engines; 4j.4 alternative | [3][5]; [3] | the game groups them in two wing-pair nodes |
-| Armament | four Taim & Bak KX9 laser cannons; two Krupx MG7 proton torpedo launchers, six torpedoes | [1][2][3]; [3] | the game has four 20 mm-equivalent guns; no torpedoes |
+| Armament | four Taim & Bak KX9 laser cannons; two Krupx MG7 proton torpedo launchers, six torpedoes | [1][2][3]; [3] | the game has four 20 mm-equivalent laser cannons; no torpedoes |
 | Crew | one pilot and one astromech droid | [1][2][3] | the game flies it with the pilot alone; the R2 dome is on the model |
 | Defences | deflector shields; titanium alloy hull | [2][3] | the game's extra hit points; hits sound metal |
 | Hyperdrive | Class 1 | [3] | not modelled |
@@ -80,7 +80,7 @@ for the model.
 | `endurance_h` | none published (consumables 1 week [3]) | **4.0 (est.)** | a 1,067 s tank |
 | `ceiling_ft` | none published | **65,000** | 1,300 u, the game's ceiling |
 | `engines` | four 4L4s [3][5] | **2 nodes**, one a side, a wing pair each | |
-| `guns` | four KX9s [1][2][3] | **2 entries, 2 barrels each**: 20 mm-equivalent, 2,000 rpm a pair, 400 rounds a pair (200 a cannon), side ±14.4 u, `GunType::M61a2` | 800 rounds; 12 s on the trigger |
+| `guns` | four KX9s [1][2][3] | **4 entries, 1 barrel each**: 20 mm-equivalent laser bolts, 1,000 rpm and 200 rounds a cannon, one at each S-foil tip (±14.4 u across, ±2.70 u up or down), `GunType::XWingLaser` | 800 rounds; 12 s on the trigger |
 | `bomb_lb`, `bombs` | two MG7 torpedo launchers [3] | **0, 0** | none |
 | Hit points | deflector shields, titanium hull [2][3] | engine **60**, each wing **60**, fuselage **100**, tail **50** (390 in all) | |
 | `size` | | **1.25** | area rule against the P-36A's 29 × 22 u |
@@ -100,12 +100,24 @@ published manoeuvrability; the game's turn factor makes it a 200°/s full circle
 - **Four engines, two nodes.** The four Incom 4L4s are grouped as a wing pair each side, one engine
   node a side (they are not in the body, as the F-22A's are). A hit that takes the node or its wing
   loses that pair and half the thrust; each node has 60 hit points.
-- **Four cannons, two pairs.** The four Taim & Bak KX9s are two wingtip pairs, one pair each side
-  at ±14.4 u, each entry two barrels: the game's 20 mm calibre stands in for the laser cannons, at
-  2,000 rounds a minute and 400 rounds a pair (200 a cannon; 1,000 rounds a minute a cannon), 12 s
-  on the trigger and 800 rounds in all. The F-22A's M61A2 sound stands in for their fire; the
-  hangar counts the barrels (4 × 20mm). **No bombs:** the game has no proton torpedo, so the two
-  MG7 launchers and their six torpedoes are not modelled.
+- **Four cannons, one per S-foil tip.** The four Taim & Bak KX9s are four separate gun entries,
+  one at each S-foil tip: upper left, upper right, lower left and lower right, at ±14.4 u across
+  and ±2.70 u up or down, the heights the model's cannon muzzles are drawn at. Each fires a single
+  bolt: the game's 20 mm calibre stands in for the laser cannon, at 1,000 rounds a minute and 200
+  rounds a cannon (12 s on the trigger and 800 rounds in all, the same weight of fire and
+  ammunition as the two-pair stand-in it first used). Every round is a tracer, so every shot is
+  seen: a red-orange bolt 9 u long and three pixels wide, with a pale core and tip
+  (`game/main.cpp`, `draw_scene`), not a yellow tracer. **No bombs:** the game has no proton
+  torpedo, so the two MG7 launchers and their six torpedoes are not modelled.
+- **Its laser sound.** `assets/sound/guns/xwing-laser.txt` is the game's 29th gun type and its only
+  laser (`GunType::XWingLaser`, `xwing-laser`): a bright falling chirp, 2,400 Hz down to 500 Hz
+  over 0.11 s, the *Star Wars* "pew", synthesized by the gun model's laser branch
+  (`core/gun_model.cpp`, `render_laser`), not sampled (`design/sound_guns.md`, A laser's bolt). It
+  takes no firearm's action, weight or recoil: its 20 mm calibre gives the bolt's damage and hit
+  sound, and the 20 mm shell's 55.1 kJ is a stand-in for its level. The four cannons are four
+  slots of the one gun voice, each at 1,000 rounds a minute, firing together as a quad burst
+  (a laser skips the gun voice's start delay) with each shot's own variant, pitch and noise;
+  the balance row keeps the X-wing's guns as loud as the others' (`core/balance.cpp`).
 - **Deflector shields as hit points.** The game has no separate shield. Its deflector shields are
   extra hit points: engine 60 (two nodes), each wing 60 (two wings), fuselage 100, tail 50: 390 in
   all, against the P-26A's 210 (40 + 2 × 40 + 60 + 30) and the F-22A's 500 (2 × 80 + 2 × 80 + 120 +
@@ -141,7 +153,8 @@ published manoeuvrability; the game's turn factor makes it a 200°/s full circle
 - **Sound and crash.** Its engine row is `4L4 FUSIAL` in the game's jet family
   (`core/engine_sound.cpp`); its hits are all metal, the titanium alloy hull and S-foils
   (`core/hit_sound.cpp`); its crash weight is 10,000 kg, the 10 metric tons
-  (`core/crash_sound.cpp`); and its guns have their balance row in `core/balance.cpp`.
+  (`core/crash_sound.cpp`); its guns are `xwing-laser`, the game's one laser (above), with their
+  balance row in `core/balance.cpp`.
 
 ## Sources
 

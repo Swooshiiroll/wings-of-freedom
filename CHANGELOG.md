@@ -13,9 +13,11 @@ them under its version (see CLAUDE.md, "Releasing").
   session-only (nothing is saved), takes no fits or upgrades, earns no points or banked score
   (kills still count), is never flown by enemies and is not offered on a multiplayer save. Four
   Incom 4L4 engines are modelled as two wing-pair engine nodes (losing one side loses that pair
-  and half the thrust), and four Taim & Bak KX9 laser cannons as two wingtip pairs of
-  20 mm-equivalent guns, 2,000 rounds a minute and 400 rounds a pair (200 a cannon), with the
-  M61A2's sound as a stand-in and no bombs. Its dashboard is the jet panel. Its model is new
+  and half the thrust), and four Taim & Bak KX9 laser cannons as four separate wingtip guns, one
+  at each S-foil tip: four 20 mm-equivalent entries, 1,000 rounds a minute and 200 rounds each
+  (800 in all), each firing a red laser bolt every shot instead of a tracer, with the game's one
+  laser sound, `xwing-laser`, the 29th gun type (a synthesized 2,400 to 500 Hz falling chirp; no
+  recording is copied). No bombs. Its dashboard is the jet panel. Its model is new
   original block art at 1.3 ft per u (29.7 u span, 33.8 u long, 6.1 u high), and it has its own
   engine, crash, hit and gun-balance rows.
 - **Runway Usage can change in a flown save** (#481, design/bots_and_rules.md, Changing Runway Usage

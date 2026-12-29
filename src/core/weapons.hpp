@@ -99,10 +99,11 @@ struct Round {
     bool tracer = false;
     float damage = 1.0f; // by its calibre
     // How far above (below, if negative) the plane's centre line its gun sat as the plane banked,
-    // in the model's own u (#304). Looks only: the round flies as if the plane were level, at its
-    // height and the guns' own spacing, as banking only changes how the guns are seen (owner,
-    // 2026-12-09). Its tracer is drawn from the gun the sprite shows and keeps that offset its
-    // whole flight, so the streaks stay as far apart as the barrels look (owner, 2026-12-09).
+    // in the model's own u (#304), including a gun's own height (GunSpec::height_u). Looks only:
+    // the round flies as if the plane were level, at its height and the guns' own spacing, as
+    // banking only changes how the guns are seen (owner, 2026-12-09). Its tracer is drawn from the
+    // gun the sprite shows and keeps that offset its whole flight, so the streaks stay as far
+    // apart as the barrels look (owner, 2026-12-09).
     float lift_u = 0.0f;
     // And how far across the ground from the round its gun sat (u): a banked wing's gun is seen
     // closer in. Looks only too: the round keeps the guns' own spacing.
@@ -123,6 +124,9 @@ struct Round {
 // at the model's own height scale (core/iso.hpp's kModelHeightPxPerU, taller than altitude), as the
 // sprite draws the gun (#304).
 [[nodiscard]] float tracer_lift_px(const Round& r) noexcept;
+// Whether a round is a laser bolt (its owner's gun is a laser, the X-wing's KX9s): drawn as a
+// bright red bolt and every round a tracer.
+[[nodiscard]] bool laser_round(const World& w, const Round& r) noexcept;
 
 // A bomb falling.
 struct Bomb {

@@ -78,9 +78,12 @@ enum class GunType : std::uint8_t {
     Type99_2, // 20 mm Type 99 Mark 2
     Ho5,      // 20 mm Ho-5
     Ho3,      // 20 mm Ho-3
+    // The X-wing's laser cannons (the easter egg, design/planes/xwing.md).
+    XWingLaser,
 };
-inline constexpr int kGunTypes = 28;
-// Its id, which names its sound's spec file: "browning-303", "mg151-20" ... "m61a2".
+inline constexpr int kGunTypes = 29;
+// Its id, which names its sound's spec file: "browning-303", "mg151-20" ... "m61a2",
+// "xwing-laser".
 [[nodiscard]] const char* gun_type_id(GunType t) noexcept;
 
 struct GunSpec {
@@ -97,6 +100,10 @@ struct GunSpec {
     // miss the blades, #408). The simulation never reads them.
     GunType type = GunType::Browning303;
     bool synced = false;
+    // A fixed gun's height in the model, u: looks only (where its tracer is drawn from, like
+    // side_u; the simulation never reads it). The X-wing's KX9s use it for their upper and lower
+    // cannons; 0 for every other gun.
+    float height_u = 0.0f;
 
     friend constexpr bool operator==(const GunSpec&, const GunSpec&) = default;
 };

@@ -1,6 +1,7 @@
 #include "core/weapons.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -336,6 +337,71 @@ TEST_CASE("A banked gun's tracer keeps the barrels' spacing its whole flight (#3
     }
 }
 
+TEST_CASE("The X-wing's four wingtip cannons each fire a laser bolt, upper and lower, every one "
+          "a tracer") {
+    const Rules r;
+    World w;
+    Body b = new_plane(r, PlaneId::XWing, 1440.0f, 2000.0f, 0.0f);
+    b.z = 100.0f;
+    w.bodies.push_back(b);
+    fire_weapons(w, 0, fire(true), r);
+    // Four KX9s, one at each S-foil tip: upper left, upper right, lower left, lower right; a
+    // thousand rounds a minute each (one a shot, every shot a tracer) and 200 rounds apiece.
+    REQUIRE(w.rounds.size() == 4u);
+    constexpr std::array<float, 4> kSide{-14.4f, 14.4f, -14.4f, 14.4f};
+    constexpr std::array<float, 4> kHeight{2.70f, 2.70f, -2.70f, -2.70f};
+    for (std::size_t g = 0; g < 4; ++g) {
+        CAPTURE(g);
+        const Round& round = w.rounds[g];
+        const GunSpec& spec = plane_type(PlaneId::XWing).guns[g];
+        CHECK(round.gun == g);
+        CHECK(round.tracer);
+        CHECK(round.damage == doctest::Approx(8.0f)); // the 20 mm calibre's
+        CHECK(laser_round(w, round));
+        // The bolt starts as level, at the plane's height, out across the wing; it is drawn from
+        // the cannon's own height too (looks only, as the banked guns' offsets are).
+        CHECK(round.x - b.x == doctest::Approx(kSide[g]));
+        CHECK(round.y - b.y == doctest::Approx(r.weapon.muzzle_u));
+        CHECK(round.z == doctest::Approx(b.z));
+        CHECK(round.lift_u == doctest::Approx(kHeight[g]));
+        CHECK(tracer_lift_px(round) == doctest::Approx(kHeight[g] * kModelHeightPxPerU));
+        CHECK(round.drawn_dx_u == doctest::Approx(0.0f));
+        CHECK(round.drawn_dy_u == doctest::Approx(0.0f));
+        CHECK(spec.side_u == doctest::Approx(kSide[g]));
+        CHECK(spec.height_u == doctest::Approx(kHeight[g]));
+        CHECK(spec.rounds == 200);
+        CHECK(w.bodies[0].loadout.guns[g].rounds == 199);
+    }
+    // Banked 90° right, the upper and lower guns turn with the plane: the left wing's two are
+    // drawn up and the right wing's two down, the upper guns shifted right (the plane's top now
+    // faces right) and the lower ones left. The rounds still fly at the plane's centre height.
+    World rolled;
+    Body r0 = new_plane(r, PlaneId::XWing, 1440.0f, 2000.0f, 0.0f);
+    r0.z = 100.0f;
+    r0.bank_deg = 90.0f;
+    rolled.bodies.push_back(r0);
+    fire_weapons(rolled, 0, fire(true), r);
+    REQUIRE(rolled.rounds.size() == 4u);
+    constexpr std::array<float, 4> kDrawX{2.70f, 2.70f, -2.70f, -2.70f};
+    constexpr std::array<float, 4> kDrawZ{14.4f, -14.4f, 14.4f, -14.4f};
+    for (std::size_t g = 0; g < 4; ++g) {
+        CAPTURE(g);
+        const Round& round = rolled.rounds[g];
+        CHECK(round.x + round.drawn_dx_u == doctest::Approx(r0.x + kDrawX[g]));
+        CHECK(round.y + round.drawn_dy_u == doctest::Approx(r0.y + r.weapon.muzzle_u));
+        CHECK(round.z + round.lift_u == doctest::Approx(r0.z + kDrawZ[g]));
+        CHECK(round.z == doctest::Approx(r0.z));
+    }
+    // Every round from the X-wing's slots is a laser; another plane's isn't.
+    World other;
+    other.bodies.push_back(new_plane(r, PlaneId::P26A, 1440.0f, 2000.0f, 0.0f));
+    fire_weapons(other, 0, fire(true), r);
+    REQUIRE_FALSE(other.rounds.empty());
+    for (const Round& round : other.rounds) {
+        CHECK_FALSE(laser_round(other, round));
+    }
+}
+
 TEST_CASE("Rounds fly along the nose at their calibre's speed plus the plane's, for its life") {
     Rules r = fifty_rules();
     World w = one_plane(r);
@@ -470,6 +536,7 @@ TEST_CASE("Every stock and fitted gun names a real gun, for its sound (#408)") {
         case GunType::HispanoV:
         case GunType::AnM2_20:
         case GunType::M61a2:
+        case GunType::XWingLaser:
         case GunType::Type99_2:
         case GunType::Ho5:
         case GunType::Ho3:
