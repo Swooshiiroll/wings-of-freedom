@@ -1769,13 +1769,14 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      0.0f,
      35300.0f},
     // --- end of Japan's ---
-    // Incom T-65 X-wing, US easter egg, 1977: four Taim & Bak KX9 laser cannons, one at each
-    // S-foil tip (two upper, two lower), firing red laser bolts with the xwing-laser sound; four
-    // Incom 4L4 fusial engines grouped in two wing pairs (one engine node a side, so a lost wing
-    // takes its pair), deflector shields worth more hit points than a fighter's, no bombs. The
-    // model and figures follow the T-65B from Star Wars (design/planes/xwing.md).
+    // XF-77 Starling, US easter egg, 1977 (internal id xwing): the game's fictional starfighter,
+    // named for its own setting; its shape and figures are inspired by the Incom T-65B X-wing
+    // (design/planes/xwing.md). Four L-7 laser cannons, one at each S-foil tip (two upper, two
+    // lower), firing red laser bolts with the xwing-laser sound; four wing-pair engines (one
+    // engine node a side, so a lost wing takes its pair), more hit points than a fighter's, no
+    // bombs.
     {"xwing",
-     "Incom T-65 X-wing",
+     "XF-77 Starling",
      Nation::US,
      Role::Fighter,
      1977,
@@ -1808,7 +1809,7 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      65000.0f,
      true,
      true,
-     PanelKind::Jet},
+     PanelKind::Starling},
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.
@@ -1973,6 +1974,10 @@ const PlaneType& plane_type(int index) noexcept {
 }
 
 std::string_view model_name(PlaneId id) noexcept {
+    // The XF-77 Starling has no maker to leave off: its whole name is its designation and name.
+    if (id == PlaneId::XWing) {
+        return "XF-77 Starling";
+    }
     std::string_view name = plane_type(id).name;
     // Nicknames the short name leaves off (#246): "P-40E", not "P-40E Warhawk".
     for (const std::string_view nickname :

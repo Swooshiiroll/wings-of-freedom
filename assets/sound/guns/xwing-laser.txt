@@ -1,12 +1,12 @@
 gun 1
-# The Incom T-65 X-wing's Taim & Bak KX9 laser cannons (design/planes/xwing.md): the game's one
-# laser, and its one fictional gun. Not a firearm, so no action, weight or recoil: a bright,
-# falling chirp a shot, the Star Wars laser's "pew", synthesized here and not sampled (no
-# recording is copied). Four fire together, one at each S-foil tip, a thousand a minute each.
-name KX9 LASER CANNON
+# The XF-77 Starling's L-7 laser cannons (design/planes/xwing.md): the game's one laser, and its
+# one fictional gun. Not a firearm, so no action, weight or recoil: a bright, falling chirp a
+# shot, the classic screen laser's "pew", synthesized here and not sampled (no recording is copied).
+# Four fire together, one at each S-foil tip, a thousand a minute each.
+name L-7 LASER CANNON
 calibre cannon20
 # The 20 mm cannon's shell energy, a stand-in for its level: 55.1 kJ (S13, nc), the M61A2's too,
-# so the KX9 sits among the 20 mm cannons in loudness.
+# so the L-7 sits among the 20 mm cannons in loudness.
 energy 55.1
 # 2,400 Hz down to 500 Hz over 0.11 s, easing out to the low thrum: its parts die within the
 # chirp, the table's tail half as long again (est., set by ear).

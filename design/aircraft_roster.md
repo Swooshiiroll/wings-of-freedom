@@ -23,7 +23,7 @@ biplanes to the last piston fighters of 1945, with Britain as a third nation.
   - **Italy and the USSR** (v0.3, `planes.md`). Japan has its line now: `japan.md`.
   - **Flying the bombers** (the enemy's raiders only).
 - **Not changed:** how a plane flies, its upgrades (`aircraft_tree.md`), damage, the base
-  (`base.md`), the secret planes (the F-22 and the X-wing, `aircraft_tree.md`).
+  (`base.md`), the secret planes (the F-22A and the XF-77 Starling, `aircraft_tree.md`).
 
 ## The lines
 

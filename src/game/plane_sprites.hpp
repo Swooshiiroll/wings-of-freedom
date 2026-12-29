@@ -26,7 +26,7 @@ namespace wof::game {
 //
 // Planes are drawn in steps of 1/8 of full size, from a quarter to 1.5x, by how far below or above
 // you they are (design/planes.md, Height), each step baked as crisp pixel art in cells of
-// 6 px x its eighths (12 to 72 px; the full size is 48), bombers, the F-22, the X-wing, the
+// 6 px x its eighths (12 to 72 px; the full size is 48), bombers, the F-22, the XF-77 Starling, the
 // Hurricanes, the Bf 110C, the Ju 87D, the P-38F and the Beaufighter twice that (model_cells).
 // Atlases are baked by
 // model, parts drawn and step. A model's full size bakes when asked for; every other one bakes on a

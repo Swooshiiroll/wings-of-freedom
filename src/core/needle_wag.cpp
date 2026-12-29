@@ -126,7 +126,7 @@ void NeedleWag::apply(PanelState& s, const WagParams& p, bool on) const noexcept
     s.quiver_px = {};
     s.ball_wag = 0.0f;
     s.ball_quiver_px = 0.0f;
-    if (!on || !ready_ || s.wrecked || s.panel == PanelKind::Jet) {
+    if (!on || !ready_ || s.wrecked || glass_panel(s.panel)) {
         return;
     }
     const auto now = readings(s);

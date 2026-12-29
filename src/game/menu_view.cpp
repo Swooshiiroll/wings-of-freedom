@@ -104,7 +104,7 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         return "F-22A RAPTOR"; // "Lockheed Martin" is two words of maker
     }
     if (id == PlaneId::XWing) {
-        return "T-65 X-WING";
+        return "XF-77 STARLING";
     }
     return std::string(model_name(id));
 }

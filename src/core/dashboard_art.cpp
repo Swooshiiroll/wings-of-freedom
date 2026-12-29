@@ -667,7 +667,7 @@ Colour ArtLayout::colour(std::string_view name) const noexcept {
 // the gauges between the bombs box and it move left, spaced evenly, and the strip is shorter.
 void arrange_layout(ArtLayout& layout, PanelKind panel) {
     constexpr int kShift = 3;
-    const bool jet = panel == PanelKind::Jet;
+    const bool jet = glass_panel(panel);
     for (auto& [name, r] : layout.parts) {
         if (name == "message_background") {
             r.h += kStripExtra;
@@ -729,7 +729,7 @@ bool parse_art_layout(std::string_view text, ArtLayout& layout, std::string& err
             errors += std::string("layout has no ") + needed + "\n";
         }
     };
-    if (panel == PanelKind::Jet) {
+    if (glass_panel(panel)) {
         std::for_each(kJetNeeded.begin(), kJetNeeded.end(), need);
     } else {
         std::for_each(kNeeded.begin(), kNeeded.end(), need);
@@ -755,6 +755,8 @@ void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, con
     Painter p(c, layout, art);
     if (s.panel == PanelKind::Jet) {
         paint_jet_panel(p, s);
+    } else if (s.panel == PanelKind::Starling) {
+        paint_starling_panel(p, s);
     } else {
         p.image("panel_background");
         p.stretched("message_background");

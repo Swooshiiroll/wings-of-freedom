@@ -23,6 +23,19 @@ constexpr Colour kBrass = rgb(152, 139, 97);
 constexpr Colour kSky = rgb(92, 118, 140);
 constexpr Colour kEarth = rgb(122, 90, 62);
 
+// The XF-77 Starling's panel (design/starling_panel.md): dark gunmetal, steel bezels and amber/red
+// CRTs. Its instruments are the jet's kind (a glass panel), read through round dials and a round
+// radar, with the L-7 laser's four charge cells.
+constexpr Colour kStarSteel = rgb(72, 80, 90);
+constexpr Colour kStarSteelLight = rgb(150, 160, 172);
+constexpr Colour kStarSteelDark = rgb(36, 40, 46);
+constexpr Colour kStarCrt = rgb(8, 10, 12);
+constexpr Colour kStarDim = rgb(166, 136, 86);
+constexpr Colour kStarGrid = rgb(92, 68, 34);
+constexpr Colour kStarOrange = rgb(255, 100, 44);
+constexpr Colour kStarSky = rgb(44, 72, 100);
+constexpr Colour kStarEarth = rgb(104, 68, 46);
+
 constexpr float kRad = std::numbers::pi_v<float> / 180.0f;
 
 // The screens, and the frame each gauge's crack lands on, by Gauge ("" : not on this panel).
@@ -78,13 +91,13 @@ constexpr std::array<const char*, 8> kScreens = {"engine_face",  "radar_face",  
     return (v < 10 ? "0" : "") + std::to_string(v);
 }
 
-void cautions(const PanelState& s, Painter& p) {
+void cautions(const PanelState& s, Painter& p, int top = 5) {
     const ArtRect r = p.rect("caution_face");
     const std::vector<Caution> list = cautions_of(s);
-    const int rows = std::max(0, (r.h - 6) / 8);
+    const int rows = std::max(0, (r.h - top) / 8);
     for (int i = 0; i < std::min(rows, static_cast<int>(list.size())); ++i) {
         const Caution& c = list[static_cast<std::size_t>(i)];
-        p.canvas().text(r.x + 5, r.y + 5 + 8 * i, c.text,
+        p.canvas().text(r.x + 5, r.y + top + 8 * i, c.text,
                         c.tone == Tone::Warning ? kWarn : kAccent);
     }
 }
@@ -484,6 +497,352 @@ void clocks(const PanelState& s, Painter& p) {
     c.text_centred(r.cx(), r.y + 52, words, open ? kGood : s.sos_used ? kWarn : kAccent);
 }
 
+// ---- The XF-77 Starling's instruments (design/starling_panel.md) ----
+
+// A point on a round dial, clockwise from north.
+[[nodiscard]] Point star_polar(float cx, float cy, float radius, float deg) noexcept {
+    const float a = deg * kRad;
+    return {cx + std::sin(a) * radius, cy - std::cos(a) * radius};
+}
+
+// Two engine bars with their health, then fuel, then the L-7's four charge cells (one a cannon)
+// and its total rounds.
+void starling_engines(const PanelState& s, Painter& p) {
+    const ArtRect r = p.rect("engine_face");
+    Canvas& c = p.canvas();
+    const int top = r.y + 12;
+    constexpr int kTall = 21;
+    for (int e = 0; e < std::clamp(s.engines, 1, 2); ++e) {
+        const auto i = static_cast<std::size_t>(e);
+        const int x = r.x + 7 + e * 20;
+        const float thrust =
+            rising(s.engine_running[i] ? std::clamp(s.throttle, 0.0f, 1.0f) : 0.0f, s.swing);
+        const int t = static_cast<int>(std::lround(thrust * static_cast<float>(kTall - 2)));
+        c.fill({x, top, 3, kTall}, rgb(30, 34, 38));
+        c.fill({x, top + kTall - 1 - t, 3, t}, kInk);
+        const float h = std::clamp(s.engine_share[i], 0.0f, 1.0f);
+        const Colour hc = h > 0.66f ? kGood : h > 0.33f ? kAccent : kWarn;
+        const int hh =
+            static_cast<int>(std::lround(rising(h, s.swing) * static_cast<float>(kTall - 2)));
+        c.fill({x + 6, top, 2, kTall}, rgb(30, 34, 38));
+        c.fill({x + 6, top + kTall - 1 - hh, 2, hh}, hc);
+        const int pct = static_cast<int>(std::lround(thrust * 100.0f));
+        c.text_centred(static_cast<float>(x) + 5.5f, top + kTall + 2, std::to_string(pct),
+                       h <= 0.0f ? kWarn : kInk);
+    }
+    const float fuel = std::clamp(s.fuel, 0.0f, 1.0f);
+    const float shown = rising(fuel, s.swing);
+    const std::string pct = std::to_string(static_cast<int>(std::lround(shown * 100.0f)));
+    c.text(r.x + r.w - 4 - text_width(pct), r.y + 43, pct, kInk);
+    c.fill({r.x + 4, r.y + 49, 36, 2}, rgb(30, 34, 38));
+    c.fill({r.x + 4, r.y + 49, static_cast<int>(std::lround(shown * 36.0f)), 2},
+           fuel < kLowFuelShare ? kWarn : kAccent);
+    if (s.ammo_count > 0) {
+        const AmmoCounter& a = s.ammo[0];
+        c.text(r.x + 4, r.y + 53, a.label, kInk);
+        const int rounds = std::clamp(a.rounds, 0, 999);
+        const std::string digits = std::to_string(1000 + rounds).substr(1);
+        c.text(r.x + 29, r.y + 53, digits, kAccent);
+        const int per = rounds / 4; // one of the four cannons, at most 200
+        for (int k = 0; k < 4; ++k) {
+            const int cx = r.x + 4 + k * 9;
+            c.fill({cx, r.y + 60, 8, 3}, rgb(30, 34, 38));
+            const int lit = std::clamp(per * 8 / 200, 0, 8);
+            if (lit > 0) {
+                c.fill({cx, r.y + 60, lit, 3}, kStarOrange);
+            }
+        }
+    }
+}
+
+// The round radar scope: the same north-up picture the jet's square scope draws, inside a circle.
+void starling_radar(const PanelState& s, Painter& p) {
+    const ArtRect r = p.rect("radar_face");
+    Canvas& c = p.canvas();
+    const float cx = r.cx();
+    const float cy = r.cy();
+    const float radius = 25.0f;
+    const RadarPicture& seen = s.radar;
+
+    // The sweep: once round in four seconds, amber rays fading behind it.
+    const std::uint32_t clock = s.wrecked ? s.shake : s.tick;
+    const float at = static_cast<float>(clock % 240u) * 1.5f;
+    for (int k = 0; k < 12; ++k) {
+        const float a = at - static_cast<float>(k) * 2.0f;
+        const Point from = star_polar(cx, cy, 2.0f, a);
+        const Point to = star_polar(cx, cy, radius, a);
+        const float f = 1.0f - static_cast<float>(k) / 12.0f;
+        c.line(from.x, from.y, to.x, to.y,
+               rgb(100 + static_cast<int>(f * 110.0f), 66 + static_cast<int>(f * 74.0f),
+                   28 + static_cast<int>(f * 26.0f)));
+    }
+    // The rings and crosshair.
+    for (const float at_r : {radius / 3.0f, radius * 2.0f / 3.0f}) {
+        c.ring(cx, cy, at_r, kStarGrid);
+    }
+    c.line(cx - radius, cy, cx + radius, cy, kStarGrid);
+    c.line(cx, cy - radius, cx, cy + radius, kStarGrid);
+
+    // The battle area's edges, clipped to the glass.
+    const auto sx = [&](float x) { return cx + std::clamp(x, -1.0f, 1.0f) * radius; };
+    const auto sy = [&](float y) { return cy - std::clamp(y, -1.0f, 1.0f) * radius; };
+    const auto dashed = [&](float x0, float y0, float x1, float y1, Colour col) {
+        const float len = std::hypot(x1 - x0, y1 - y0);
+        const int n = static_cast<int>(len);
+        for (int i = 0; i <= n; ++i) {
+            if (i % 5 >= 3) {
+                continue;
+            }
+            const float t = len > 0.0f ? static_cast<float>(i) / len : 0.0f;
+            const float x = x0 + (x1 - x0) * t;
+            const float y = y0 + (y1 - y0) * t;
+            if (std::hypot(x - cx, y - cy) <= radius) {
+                c.set(static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), col);
+            }
+        }
+    };
+    for (const float x : {seen.west, seen.east}) {
+        if (std::abs(x) <= 1.0f) {
+            dashed(sx(x), sy(seen.north), sx(x), sy(seen.south), kStarDim);
+        }
+    }
+    for (const float y : {seen.south, seen.north}) {
+        if (std::abs(y) <= 1.0f) {
+            dashed(sx(seen.west), sy(y), sx(seen.east), sy(y), kStarDim);
+        }
+    }
+
+    // Home, your runway: south, on the area's edge, or pointed to from the scope's foot.
+    const int hx = static_cast<int>(std::round(cx));
+    const int hy = static_cast<int>(std::round(cy - std::clamp(seen.south, -0.8f, 0.8f) * radius));
+    c.set(hx, hy - 3, kInk);
+    c.fill({hx - 1, hy - 2, 3, 1}, kInk);
+    c.fill({hx - 2, hy - 1, 5, 1}, kInk);
+    c.fill({hx - 3, hy, 7, 1}, kInk);
+    c.fill({hx - 2, hy + 1, 5, 3}, kInk);
+    c.fill({hx, hy + 2, 1, 2}, kStarCrt);
+
+    // You, pointing your heading.
+    const float h = s.heading_deg * kRad;
+    const auto point = [&](float ahead, float side) {
+        return Point{cx + std::sin(h) * ahead + std::cos(h) * side,
+                     cy - std::cos(h) * ahead + std::sin(h) * side};
+    };
+    c.line(point(4.0f, 0.0f).x, point(4.0f, 0.0f).y, point(11.0f, 0.0f).x, point(11.0f, 0.0f).y,
+           kStarDim);
+    c.polygon({point(6.0f, 0.0f), point(-4.0f, 4.0f), point(-2.0f, 0.0f), point(-4.0f, -4.0f)},
+              kInk);
+
+    // The planes, kept inside the glass; over your own so one on top of you still shows.
+    for (const Blip& b : seen.blips) {
+        float bx = std::clamp(b.x, -1.0f, 1.0f) * radius;
+        float by = -std::clamp(b.y, -1.0f, 1.0f) * radius;
+        const float d = std::hypot(bx, by);
+        const float most = radius - 6.0f;
+        if (d > most) {
+            bx *= most / d;
+            by *= most / d;
+        }
+        const int x = static_cast<int>(std::round(cx + bx));
+        const int y = static_cast<int>(std::round(cy + by));
+        if (b.kind == BlipKind::Escort || b.kind == BlipKind::Teammate) {
+            c.fill({x - 1, y - 1, 3, 3},
+                   b.kind == BlipKind::Escort ? kEscortArrow : kTeammateArrow);
+            continue;
+        }
+        if (b.kind == BlipKind::Bomber) {
+            c.fill({x - 3, y - 1, 7, 3}, kWarn);
+            c.fill({x - 1, y - 2, 3, 5}, kWarn);
+        } else {
+            c.fill({x - 1, y - 1, 3, 3}, kWarn);
+        }
+        if (b.locked) {
+            c.frame({x - 4, y - 4, 9, 9}, kInk);
+        }
+        const int mx = x + (b.locked ? 6 : 4);
+        if (b.height > 0) {
+            c.set(mx + 1, y - 1, kInk);
+            c.set(mx, y, kInk);
+            c.set(mx + 2, y, kInk);
+        } else if (b.height < 0) {
+            c.set(mx, y, kInk);
+            c.set(mx + 2, y, kInk);
+            c.set(mx + 1, y + 1, kInk);
+        } else {
+            c.fill({mx, y - 1, 3, 1}, kInk);
+            c.fill({mx, y + 1, 3, 1}, kInk);
+        }
+    }
+    // The range, on a dark patch at the foot of the glass.
+    const std::string range = std::to_string(static_cast<int>(std::lround(seen.miles))) + " MI";
+    const int w = text_width(range);
+    c.fill({static_cast<int>(cx) - w / 2 - 1, r.y + r.h - 14, w + 2, 7}, kStarCrt);
+    c.text_centred(cx, r.y + r.h - 13, range, kAccent);
+}
+
+// The heading tape, in the Starling's steel and amber.
+void starling_heading(const PanelState& s, Painter& p) {
+    const ArtRect r = p.rect("heading_face");
+    Canvas& c = p.canvas();
+    float heading = s.heading_deg + jitter_of(s, Gauge::Compass) + scrambled(s, 1, 90.0f);
+    heading = std::fmod(std::fmod(heading, 360.0f) + 360.0f, 360.0f);
+    for (int d = -90; d < 450; d += 10) {
+        const float x = r.cx() + (static_cast<float>(d) - heading) * 1.45f;
+        if (x < static_cast<float>(r.x) + 5.0f || x > static_cast<float>(r.x + r.w) - 5.0f) {
+            continue;
+        }
+        const int deg = (d + 360) % 360;
+        if (deg % 30 == 0) {
+            const std::string t = deg == 0     ? "N"
+                                  : deg == 90  ? "E"
+                                  : deg == 180 ? "S"
+                                  : deg == 270 ? "W"
+                                               : std::to_string(1000 + deg).substr(1);
+            c.text_centred(x, r.y + 2, t, deg == 0 ? kAccent : deg % 90 == 0 ? kInk : kStarDim);
+        } else {
+            c.fill({static_cast<int>(x), r.y + 6, 1, 2}, kStarDim);
+        }
+    }
+    const int deg = static_cast<int>(std::lround(heading)) % 360;
+    const int x = static_cast<int>(r.cx()) - 9;
+    c.fill({x, r.y, 18, r.h}, kStarSteel);
+    c.fill({x + 1, r.y + 1, 16, r.h - 2}, kStarCrt);
+    c.text(x + 4, r.y + 3, std::to_string(1000 + deg).substr(1), kInk);
+}
+
+// A round speed dial in knots, with a digital window and Mach below it.
+void starling_speed(const PanelState& s, Painter& p) {
+    const ArtRect r = p.rect("speed_face");
+    Canvas& c = p.canvas();
+    const float knots =
+        std::max(0.0f, knots_of(s.speed_mph) + jitter_of(s, Gauge::Airspeed) * 2.0f +
+                           scrambled(s, 2, 200.0f)) *
+        s.swing;
+    const float cx = static_cast<float>(r.x) + 17.5f;
+    const float cy = static_cast<float>(r.y) + 16.5f;
+    const float a = -135.0f + 270.0f * std::clamp(knots / 800.0f, 0.0f, 1.0f);
+    const Point tip = star_polar(cx, cy, 12.0f, a);
+    const Point tail = star_polar(cx, cy, -2.0f, a);
+    c.line(tail.x, tail.y, tip.x, tip.y, kAccent);
+    c.disc(cx, cy, 2.0f, kStarSteelLight);
+    c.disc(cx, cy, 1.0f, kStarSteelDark);
+    c.text_centred(static_cast<float>(r.x) + 17.5f, r.y + 36,
+                   std::to_string(static_cast<int>(std::lround(knots))), kAccent);
+    const float feet = s.height_u * kFeetPerU;
+    const int hundredths = static_cast<int>(std::lround(mach_of(knots / 0.868976f, feet) * 100.0f));
+    const std::string mach =
+        (hundredths >= 100 ? std::to_string(hundredths / 100) : std::string()) + "." +
+        two(hundredths % 100);
+    c.text_centred(static_cast<float>(r.x) + 17.5f, r.y + 46, mach, kInk);
+}
+
+// A round altitude dial in feet, with a digital window and climb below it.
+void starling_alt(const PanelState& s, Painter& p) {
+    const ArtRect r = p.rect("alt_face");
+    Canvas& c = p.canvas();
+    const float feet =
+        std::max(0.0f, s.height_u * kFeetPerU + jitter_of(s, Gauge::Altimeter) * 40.0f +
+                           scrambled(s, 3, 3000.0f)) *
+        s.swing;
+    const float cx = static_cast<float>(r.x) + 17.5f;
+    const float cy = static_cast<float>(r.y) + 16.5f;
+    const float a = -135.0f + 270.0f * std::clamp(feet / 70000.0f, 0.0f, 1.0f);
+    const Point tip = star_polar(cx, cy, 12.0f, a);
+    const Point tail = star_polar(cx, cy, -2.0f, a);
+    c.line(tail.x, tail.y, tip.x, tip.y, kAccent);
+    c.disc(cx, cy, 2.0f, kStarSteelLight);
+    c.disc(cx, cy, 1.0f, kStarSteelDark);
+    const std::string now = std::to_string(static_cast<int>(std::lround(feet / 10.0f)) * 10);
+    c.text_centred(static_cast<float>(r.x) + 17.5f, r.y + 36, now, kAccent);
+    const int tenths = static_cast<int>(std::lround(
+        (s.vz_u_s * kFeetPerU * 60.0f + jitter_of(s, Gauge::Climb) * 200.0f) * s.swing / 100.0f));
+    const int size = std::abs(tenths);
+    std::string climb = tenths < 0 ? "-" : "+";
+    climb += std::to_string(size / 10);
+    if (size < 100) {
+        climb += "." + std::to_string(size % 10);
+    }
+    climb += "K";
+    c.text_centred(static_cast<float>(r.x) + 17.5f, r.y + 46, climb, kInk);
+}
+
+// The round attitude indicator, with the turn needle and slip ball under it.
+void starling_horizon(const PanelState& s, Painter& p) {
+    const ArtRect r = p.rect("horizon_face");
+    Canvas& c = p.canvas();
+    const float cx = static_cast<float>(r.x) + 21.0f;
+    const float cy = static_cast<float>(r.y) + 21.0f;
+    constexpr float kR = 17.0f;
+    const float b = (s.bank_deg + jitter_of(s, Gauge::Pitch) + scrambled(s, 4, 90.0f)) * kRad;
+    const float pitch = s.pitch_deg + jitter_of(s, Gauge::Pitch) * 0.4f + scrambled(s, 5, 25.0f);
+    for (int y = static_cast<int>(cy - kR); y <= static_cast<int>(cy + kR); ++y) {
+        for (int x = static_cast<int>(cx - kR); x <= static_cast<int>(cx + kR); ++x) {
+            const float dx = static_cast<float>(x) + 0.5f - cx;
+            const float dy = static_cast<float>(y) + 0.5f - cy;
+            if (dx * dx + dy * dy > kR * kR) {
+                continue;
+            }
+            const float d = dx * std::sin(b) + dy * std::cos(b) - pitch;
+            c.set(x, y, std::abs(d) < 0.6f ? kAccent : d > 0.0f ? kStarEarth : kStarSky);
+        }
+    }
+    for (const int deg : {-20, -10, 10, 20}) {
+        const float off = pitch - static_cast<float>(deg);
+        const float mx = cx + std::sin(b) * off;
+        const float my = cy + std::cos(b) * off;
+        const float half = std::abs(deg) == 10 ? 5.0f : 8.0f;
+        const Point a{mx - std::cos(b) * half, my + std::sin(b) * half};
+        const Point e{mx + std::cos(b) * half, my - std::sin(b) * half};
+        if (std::hypot(a.x - cx, a.y - cy) <= kR - 1.0f &&
+            std::hypot(e.x - cx, e.y - cy) <= kR - 1.0f) {
+            c.line(a.x, a.y, e.x, e.y, kInk);
+        }
+    }
+    const int ix = static_cast<int>(cx);
+    const int iy = static_cast<int>(cy);
+    c.fill({ix - 10, iy, 6, 2}, kAccent);
+    c.fill({ix + 5, iy, 6, 2}, kAccent);
+    c.fill({ix - 5, iy + 2, 2, 2}, kAccent);
+    c.fill({ix + 4, iy + 2, 2, 2}, kAccent);
+    c.fill({ix, iy, 2, 2}, kAccent);
+    const int y = r.y + 46;
+    const int mid = static_cast<int>(r.x + r.w / 2);
+    c.fill({mid - 15, y, 30, 1}, kStarSteelDark);
+    const float turn =
+        std::clamp((s.turn_deg_s + jitter_of(s, Gauge::TurnBank)) / 120.0f, -1.0f, 1.0f);
+    c.fill({mid - 1 + static_cast<int>(std::lround(turn * 11.0f)), y - 2, 3, 4}, kInk);
+    float ball = 0.0f;
+    if (s.going_down) {
+        ball = s.turn_deg_s < 0.0f ? 1.0f : -1.0f;
+    } else if (s.stall) {
+        ball = std::sin(static_cast<float>(s.tick) * 0.25f);
+    }
+    c.fill({mid - 12, r.y + 53, 24, 1}, kStarSteelDark);
+    c.fill({mid - 1 + static_cast<int>(std::lround(ball * 9.0f)), r.y + 52, 3, 3}, kInk);
+}
+
+// Time, time flown and the runway: the static labels and the XF-77 STARLING plate are in the art.
+void starling_clocks(const PanelState& s, Painter& p) {
+    const ArtRect r = p.rect("clocks_face");
+    Canvas& c = p.canvas();
+    c.text_centred(r.cx(), r.y + 11, two(s.clock_h) + ":" + two(s.clock_m), kInk);
+    const int flown = static_cast<int>(s.run_s);
+    c.text_centred(r.cx(), r.y + 27, two(std::min(99, flown / 60)) + ":" + two(flown % 60), kInk);
+    const bool open = s.runway_closed_s <= 0.0f;
+    const char* lamp = open         ? "runway_lamp_green"
+                       : s.sos_used ? "runway_lamp_red"
+                                    : "runway_lamp_yellow";
+    p.image(lamp);
+    if (s.wrecked) {
+        p.put_out(lamp);
+    }
+    const int left = static_cast<int>(std::ceil(s.runway_closed_s));
+    const std::string words = open            ? std::string("OPEN")
+                              : s.runway_once ? std::string("CLOSED")
+                                              : std::to_string(left / 60) + ":" + two(left % 60);
+    c.text(r.x + 4, r.y + 42, words, open ? kGood : s.sos_used ? kWarn : kAccent);
+}
+
 // ---- the screens' glitches ----
 
 [[nodiscard]] std::vector<Colour> grab(const Canvas& c, const ArtRect& r) {
@@ -712,6 +1071,36 @@ void paint_jet_panel(Painter& p, const PanelState& s) {
     alt_tape(s, p);
     horizon(s, p);
     clocks(s, p);
+    damage_diagram(s, p);
+    wear(s, p);
+}
+
+// The XF-77 Starling's cockpit (design/starling_panel.md): the same glass instruments in dark
+// gunmetal, with amber/red CRTs, round dials, a round radar and the L-7's charge cells.
+void paint_starling_panel(Painter& p, const PanelState& s) {
+    p.image("panel_background");
+    p.stretched("message_background");
+    const ArtRect strip = p.rect("message_background");
+    const Colour said = s.tone == Tone::Warning ? kWarn : s.tone == Tone::Notice ? kAccent : kInk;
+    if (s.wrecked) {
+        broken_words(p.canvas(), strip, s.message, said, s.shake);
+    } else {
+        p.strip_words(strip.cx(), strip.cy(), s.message, said, s.hold, s.pad_family, s.accent,
+                      kAccent);
+    }
+    p.image("caution_face");
+    for (const char* face : kScreens) {
+        p.image(face);
+    }
+    cautions(s, p, 16);
+    starling_engines(s, p);
+    starling_radar(s, p);
+    starling_heading(s, p);
+    starling_speed(s, p);
+    targeting(s, p);
+    starling_alt(s, p);
+    starling_horizon(s, p);
+    starling_clocks(s, p);
     damage_diagram(s, p);
     wear(s, p);
 }

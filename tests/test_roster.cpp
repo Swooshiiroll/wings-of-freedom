@@ -398,7 +398,7 @@ TEST_CASE("Names lose their maker, two-word makers too: the Heyford isn't 'Page 
     CHECK(std::string(model_name(PlaneId::Bf109F4)) == "Bf 109F-4");
     CHECK(std::string(model_name(PlaneId::Fw190A3)) == "Fw 190A-3"); // Focke-Wulf is one word
     CHECK(std::string(model_name(PlaneId::F22A)) == "F-22A Raptor");
-    CHECK(std::string(model_name(PlaneId::XWing)) == "T-65 X-wing");
+    CHECK(std::string(model_name(PlaneId::XWing)) == "XF-77 Starling");
     CHECK(std::string(model_name(PlaneId::Bf110C)) == "Bf 110C");
     CHECK(std::string(model_name(PlaneId::Ju87D)) == "Ju 87D");
 }

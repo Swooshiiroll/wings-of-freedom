@@ -569,7 +569,7 @@ TEST_CASE("The F-22 fits its double cell at every size and attitude") {
     }
 }
 
-TEST_CASE("The X-wing is its true size and shape, in a few flat colours") {
+TEST_CASE("The XF-77 Starling is its true size and shape, in a few flat colours") {
     // design/planes/xwing.md: the Incom T-65B, 11.76 m (38 ft 7 in) across, 13.4 m long and 2.4 m
     // tall, at 1.3 ft per u: 29.7 u across, 33.8 u long and 6.1 u from the lower cannons to the
     // upper, the S-foils open in an X.
@@ -599,8 +599,8 @@ TEST_CASE("The X-wing is its true size and shape, in a few flat colours") {
     CHECK(body.engine.empty()); // no engine in the nose or body
     REQUIRE_FALSE(body.cockpit.empty());
     CHECK(body.tail_front == doctest::Approx(-7.8f)); // the rear body between the engine pods
-    // The X-wing has no tail fin or tailplane: its tail is the rear body between the engine pods,
-    // which is structure and shows from every heading.
+    // The XF-77 Starling has no tail fin or tailplane: its tail is the rear body between the engine
+    // pods, which is structure and shows from every heading.
     int tail = 0;
     for (const Block& b : m) {
         if (b.part != Part::Tail || b.detail) {
@@ -708,7 +708,7 @@ TEST_CASE("The X-wing is its true size and shape, in a few flat colours") {
     CHECK(plane_model(ModelId::XWing).size() == airframe_model(ModelId::XWing).size());
 }
 
-TEST_CASE("The X-wing fits its cell at every size and attitude") {
+TEST_CASE("The XF-77 Starling fits its cell at every size and attitude") {
     for (const int step : {2, 4, 8, 12}) {
         const int cell = 6 * step * model_cells(ModelId::XWing);
         const std::vector<Block> m =
@@ -2995,8 +2995,8 @@ TEST_CASE("Hits on the F4U-1D and P-51D follow their models, their engine all ah
 
 namespace {
 // The twins with their engines out on their wings: a lost wing takes its engine with it (owner,
-// 2026-12-05). The F-22's are in its body; the X-wing has a pair of pods on each of its S-foils
-// (Engine the left pair, Engine2 the right).
+// 2026-12-05). The F-22's are in its body; the XF-77 Starling has a pair of pods on each of its
+// S-foils (Engine the left pair, Engine2 the right).
 constexpr std::array<ModelId, 12> kWingEngineTwins{
     ModelId::B6,          ModelId::Do23,     ModelId::B10,   ModelId::He111,
     ModelId::Heyford,     ModelId::Blenheim, ModelId::Bf110, ModelId::P38,

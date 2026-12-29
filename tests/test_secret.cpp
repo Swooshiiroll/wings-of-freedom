@@ -88,7 +88,8 @@ TEST_CASE("The secret planes are outside both trees, so no enemy flies them") {
     CHECK(found == PlaneId::F22A);
     CHECK(find_plane("xwing", found));
     CHECK(found == PlaneId::XWing);
-    CHECK(std::string(model_name(PlaneId::XWing)) == "T-65 X-wing");
+    CHECK(std::string(model_name(PlaneId::XWing)) == "XF-77 Starling");
+    CHECK(std::string(plane_type(PlaneId::XWing).name) == "XF-77 Starling");
 }
 
 TEST_CASE("The F-22: 65,000 ft, a jet's thrust, twice the HP, one cannon, no bombs") {
@@ -113,7 +114,8 @@ TEST_CASE("The F-22: 65,000 ft, a jet's thrust, twice the HP, one cannon, no bom
     CHECK(f22.bombs == 0);
 }
 
-TEST_CASE("The X-wing: 65,000 ft, jet's thrust, wing-pair engines, four KX9 laser cannons") {
+TEST_CASE(
+    "The XF-77 Starling: 65,000 ft, jet's thrust, wing-pair engines, four L-7 laser cannons") {
     const Rules rules;
     const PlaneRules& x = rules.planes[static_cast<std::size_t>(PlaneId::XWing)];
     const PlaneRules& p26 = rules.planes[static_cast<std::size_t>(PlaneId::P26A)];
@@ -136,8 +138,8 @@ TEST_CASE("The X-wing: 65,000 ft, jet's thrust, wing-pair engines, four KX9 lase
               x.damage.tail_hp >
           p26.damage.engine_hp + 2.0f * p26.damage.wing_hp + p26.damage.fuselage_hp +
               p26.damage.tail_hp);
-    // Four Taim & Bak KX9s, one at each S-foil tip: upper and lower on either side, a laser bolt
-    // a shot, 1,000 rounds a minute each and 200 rounds apiece (800 in all).
+    // Four L-7s, one at each S-foil tip: upper and lower on either side, a laser bolt a shot,
+    // 1,000 rounds a minute each and 200 rounds apiece (800 in all).
     REQUIRE(x.gun_count == 4);
     constexpr std::array<float, 4> kSide{-14.4f, 14.4f, -14.4f, 14.4f};
     constexpr std::array<float, 4> kHeight{2.70f, 2.70f, -2.70f, -2.70f};
@@ -237,7 +239,7 @@ TEST_CASE("The plane screen shows its rows only when told to, and picks each wit
     hangar_secret(h, PlaneId::F22A, true, false);
     hangar_secret(h, PlaneId::XWing, true, false);
     CHECK(h.row == 0); // it just appears
-    // Down from the third plane: the F-22A, the X-wing, then Fly.
+    // Down from the third plane: the F-22A, the XF-77 Starling, then Fly.
     hangar_point(h, 2);
     hangar_move(h, 1);
     CHECK(h.row == kHangarSecret);
@@ -255,7 +257,7 @@ TEST_CASE("The plane screen shows its rows only when told to, and picks each wit
     CHECK(h.secret_flying[1]);
     CHECK(h.row == kHangarFly);
 
-    // Choosing the F-22A instead takes the X-wing's place.
+    // Choosing the F-22A instead takes the XF-77 Starling's place.
     hangar_point(h, kHangarSecret);
     CHECK(hangar_select(h, n, prices) == HangarAction::None);
     CHECK(chosen_secret(h) == PlaneId::F22A);
@@ -301,8 +303,8 @@ TEST_CASE("With only one secret row shown, it sits directly under the page's pla
     hangar_move(h, 1);
     CHECK(h.row == kHangarFly);
 
-    // Unlocking the F-22A inserts its row before the X-wing's; the page's planes and the buttons
-    // stay in order and both rows are reachable.
+    // Unlocking the F-22A inserts its row before the XF-77 Starling's; the page's planes and the
+    // buttons stay in order and both rows are reachable.
     hangar_secret(h, PlaneId::F22A, true, false);
     hangar_point(h, 2);
     hangar_move(h, 1);

@@ -97,8 +97,8 @@ void nav_hold_off(PadNav& nav, const PadState& pad) noexcept;
                                           float dt);
 
 // The pad's secret codes on the plane screen, with Select held: RAPTOR's is R2 A L3 B L1 L1 R1 Up;
-// the X-wing's is the Konami sequence, Up Up Down Down Left Right Left Right. A wrong press, or
-// letting Select go, starts it over.
+// the XF-77 Starling's is the Konami sequence, Up Up Down Down Left Right Left Right. A wrong
+// press, or letting Select go, starts it over.
 inline constexpr std::array<PadButton, 8> kPadCodeRaptor{
     PadButton::RightTrigger,  PadButton::A,
     PadButton::LeftStick,     PadButton::B,

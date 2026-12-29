@@ -169,13 +169,13 @@ void render_mechanism(std::vector<std::int64_t>& mech, std::int64_t pre,
     }
 }
 
-// A laser bolt: a bright, falling chirp instead of a firearm's report (the X-wing's KX9s). The
-// pitch drops from `laser_from` to `laser_to` over `laser_over`, easing out (the high frequencies
-// lead), over a bright saw-and-sine fundamental, a quick inharmonic ring and a low thrum, with a
-// short noise tick at the front. Each part decays in a share of the chirp, so the bolt is as long
-// as its `laser` line says: the fundamental over a third of it, the ring over a sixth, the thrum
-// over half, the tick over a twentieth (at least 2 ms). `pitch_q16` is this variant's small detune
-// (Q16), `seed` its noise.
+// A laser bolt: a bright, falling chirp instead of a firearm's report (the XF-77 Starling's L-7s).
+// The pitch drops from `laser_from` to `laser_to` over `laser_over`, easing out (the high
+// frequencies lead), over a bright saw-and-sine fundamental, a quick inharmonic ring and a low
+// thrum, with a short noise tick at the front. Each part decays in a share of the chirp, so the
+// bolt is as long as its `laser` line says: the fundamental over a third of it, the ring over a
+// sixth, the thrum over half, the tick over a twentieth (at least 2 ms). `pitch_q16` is this
+// variant's small detune (Q16), `seed` its noise.
 void render_laser(std::vector<std::int64_t>& out, std::size_t from, const GunSoundSpec& spec,
                   std::int32_t pitch_q16, std::uint32_t seed) {
     const std::size_t count = out.size() - from;

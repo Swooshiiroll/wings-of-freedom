@@ -335,8 +335,9 @@ TEST_CASE("A spec, id and rate build the same tables every time; another id, oth
           doctest::Approx(shot_centre_hz(table_of(c, GunMix::Outside, 0), 0)).epsilon(0.001));
 }
 
-TEST_CASE("A laser bolt (the X-wing's KX9s): a bright falling chirp, no thump, its mixes the "
-          "report alone") {
+TEST_CASE(
+    "A laser bolt (the XF-77 Starling's L-7s): a bright falling chirp, no thump, its mixes the "
+    "report alone") {
     const GunSoundSpec spec = shipped_spec("xwing-laser");
     REQUIRE(spec.laser);
     const GunTables t = build_gun_tables(spec, "xwing-laser", 1000);

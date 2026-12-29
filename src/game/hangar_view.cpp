@@ -100,8 +100,8 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
             return {};
         }
         {
-            // Only the rows shown count: the X-wing sits directly under the F-22A when that's
-            // hidden, or directly under the planes when both are.
+            // Only the rows shown count: the XF-77 Starling sits directly under the F-22A when
+            // that's hidden, or directly under the planes when both are.
             float before = 0.0f;
             for (int i = 0; i < kind.index; ++i) {
                 before += h.secret_shown[static_cast<std::size_t>(i)] ? 1.0f : 0.0f;
@@ -132,7 +132,7 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         return "F-22A RAPTOR"; // "Lockheed Martin" is two words of maker
     }
     if (id == PlaneId::XWing) {
-        return "T-65 X-WING";
+        return "XF-77 STARLING";
     }
     return capitals(model_name(id));
 }
@@ -140,8 +140,20 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
 // "2 x .30 + 1 x .50" (7.9 for the German rifle calibre, .303 for the British), counting each
 // gun an entry stands for.
 [[nodiscard]] std::string guns_text(const PlaneRules& pr, Nation nation, UnitSystem units) {
-    const std::array<int, kCalibres> count = pilot_guns(pr);
+    std::array<int, kCalibres> count = pilot_guns(pr);
+    int lasers = 0;
+    for (int g = 0; g < pr.gun_count; ++g) {
+        const GunSpec& gun = pr.guns[static_cast<std::size_t>(g)];
+        if (gun.mount == Mount::Fixed && gun.type == GunType::XWingLaser) {
+            lasers += gun.barrels;
+            count[static_cast<std::size_t>(gun.calibre)] -= gun.barrels;
+        }
+    }
     std::string out;
+    if (lasers > 0) {
+        out = std::to_string(lasers) + " x " +
+              gun_display_label(GunType::XWingLaser, Calibre::Cannon20, nation, units);
+    }
     for (int c = 0; c < kCalibres; ++c) {
         const int n = count[static_cast<std::size_t>(c)];
         if (n == 0) {

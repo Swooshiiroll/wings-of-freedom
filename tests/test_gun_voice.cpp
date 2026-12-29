@@ -293,7 +293,8 @@ TEST_CASE("The burst's first barrel fires the instant its first round comes; eve
     CHECK(std::any_of(out.begin() + open.pre, out.end(), [](std::int16_t x) { return x != 0; }));
 }
 
-TEST_CASE("A laser's cannons fire together: the X-wing's four KX9s at the press, no start delay") {
+TEST_CASE("A laser's cannons fire together: the XF-77 Starling's four L-7s at the press, no start "
+          "delay") {
     const GunSoundSpec spec = shipped_spec("xwing-laser");
     REQUIRE(spec.laser);
     const GunTables t = build_gun_tables(spec, "xwing-laser", 1000);

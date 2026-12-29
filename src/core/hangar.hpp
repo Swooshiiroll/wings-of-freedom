@@ -44,7 +44,7 @@ inline constexpr int kHangarRules = kHangarReset;
 inline constexpr int kHangarQuit = kHangarFly + 2;
 inline constexpr int kHangarNation = kHangarFly + 3;
 // The secret planes' rows, under the page's planes once unlocked (design/aircraft_tree.md): the
-// F-22A at kHangarSecret, the X-wing at kHangarSecret + 1.
+// F-22A at kHangarSecret, the XF-77 Starling at kHangarSecret + 1.
 inline constexpr int kHangarSecret = kHangarFly + 4;
 inline constexpr int kHangarPage = kHangarSecret + kSecretPlaneCount; // the page tab row
 // The campaign's Rules button (#361), under Fly: its save slot's GAME RULES.

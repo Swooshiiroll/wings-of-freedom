@@ -266,7 +266,7 @@ TEST_CASE("The pad's code: with Select held, and a wrong press or letting go sta
     CHECK(type(c, 0, code.size()));
 }
 
-TEST_CASE("The pad's X-wing code is the Konami sequence, with Select held") {
+TEST_CASE("The pad's XF-77 Starling code is the Konami sequence, with Select held") {
     const auto bit = [](PadButton b) { return 1u << static_cast<unsigned>(b); };
     const std::uint32_t select = bit(PadButton::Back);
     PadCode c(kPadCodeXwing);
@@ -282,7 +282,7 @@ TEST_CASE("The pad's X-wing code is the Konami sequence, with Select held") {
     }
     CHECK_FALSE(wrong.feed(0u, 0u));
     CHECK(wrong.step == 0);
-    // Nor does the X-wing's sequence complete the default (F-22A) code.
+    // Nor does the XF-77 Starling's sequence complete the default (F-22A) code.
     PadCode raptor;
     for (const PadButton b : kPadCodeXwing) {
         CHECK_FALSE(raptor.feed(select | bit(b), bit(b)));

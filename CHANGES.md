@@ -6,7 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
-- A free US easter egg is hidden behind a code: type XWING on the plane screen and an X-wing from Star Wars appears as a FREE row beside the Raptor. It's just for fun: it takes no upgrades, earns no points, and nothing about it is saved when you close the game. It has its own model, four engines and four wingtip laser cannons that fire red laser bolts with their own Star Wars "pew" sound.
+- A free US easter egg is hidden behind a code: type XWING on the plane screen and the fictional XF-77 Starling appears as a FREE row beside the Raptor. It's just for fun: it takes no upgrades, earns no points, and nothing about it is saved when you close the game. It has its own model, four engines, four wingtip L-7 laser cannons that fire red laser bolts with their own laser "pew" sound, and its own dark, round-dial cockpit panel (the F-22A keeps its jet panel).
 - You can now change how often and how long the runway closes in a save you've already flown: Runway Usage, Runway Cooldown and, in co-op, Return Window. Open RULES on the plane screen, or GAME RULES in the lobby as the host, between battles. Every other rule stays locked, Banks and Points too.
 - With a Steam Controller and Steam open, menus no longer jump two rows or choose twice for one press. In flight, its B button no longer opens the pause menu, and in multiplayer a stick held as you respawn no longer turns you at full force.
 - In multiplayer, the RUNWAY CLOSED warning now shows on top of the kill feed instead of partly under it.

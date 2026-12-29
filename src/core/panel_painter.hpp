@@ -299,5 +299,7 @@ void broken_words(Canvas& c, const ArtRect& strip, std::string_view words, Colou
 
 // The jet's glass cockpit (core/jet_panel.cpp).
 void paint_jet_panel(Painter& p, const PanelState& s);
+// The XF-77 Starling's cockpit (core/jet_panel.cpp; design/starling_panel.md).
+void paint_starling_panel(Painter& p, const PanelState& s);
 
 } // namespace wof

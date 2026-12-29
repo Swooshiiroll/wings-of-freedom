@@ -1,17 +1,21 @@
-# Incom T-65 X-wing (`xwing`)
+# XF-77 Starling (`xwing`)
 
-Researched and written 2026-12-28 for the easter egg. It is the second secret plane
+Researched and written 2026-12-28 for the easter egg; renamed the **XF-77 Starling** and given its
+own cockpit for the game's own setting on 2026-12-28 (owner). It is the second secret plane
 (`aircraft_tree.md`, The secret planes): US-only, free, session-only, takes no fits and earns no
 points. It is the game's **one fictional aircraft**: every other plane is a real aircraft, and
-every figure here is either a published Star Wars reference figure or a game estimate marked
+every figure here is either a published T-65B reference figure or a game estimate marked
 **(est.)**. The model is the game's own original block art; no copyrighted images are used and no
-art is copied. *Star Wars* and its ships are Lucasfilm's; this is a fan easter egg.
+art is copied. The T-65B and *Star Wars* are Lucasfilm's; they are kept here only as the research
+basis, and the game's own name, L-7 cannons and Starling panel are original.
 
-## The ship
+## The research basis: the T-65B X-wing
 
 The **Incom T-65B X-wing starfighter** from the original *Star Wars* trilogy. It first appeared in
 *Star Wars* (*A New Hope*), 1977 [1][2][4]. The later T-70 and T-85 of the sequel films are not the
-one modelled; the game's name is the generic "Incom T-65 X-wing".
+one modelled. Its shape and figures are the basis for the game's fictional **XF-77 Starling**: the
+same four-foil silhouette and proportions (owner, 2026-12-28), with the game's own name, guns and
+cockpit.
 
 | | T-65B |
 |---|---|
@@ -22,6 +26,11 @@ one modelled; the game's name is the generic "Incom T-65 X-wing".
 | Armament | four Taim & Bak KX9 laser cannons, one at each wingtip [1][2][3]; two Krupx MG7 proton torpedo launchers, six torpedoes [3] |
 | Defences | deflector shields and a titanium alloy hull [2][3] |
 | First appearance | *Star Wars*, 1977 [1][2][4] |
+
+**In the game:** the XF-77 Starling (`xwing` internally), a fictional 1977 US experimental
+starfighter with four **L-7 laser cannons** and its own dark round-dial cockpit panel
+(`starling_panel.md`). The internal id `xwing`, the unlock code **XWING** and the `--xwing` flag
+keep the name the plane was first built under; the player sees only XF-77 Starling and L-7.
 
 The four cannons could fire singly, in alternating pairs, or all at once [2][3]. The S-foils locked
 together in flight and opened into the X for attack, spreading the cannons' fire [2][3].
@@ -42,8 +51,8 @@ published figures: they are the game's estimates.
 | Top speed | **1,050 km/h (652 mph)**, the maximum atmospheric speed; 100 MGLT in space | [2][3][4][5] | the game uses 652 mph |
 | Maximum acceleration | 3,700 G | [2][3] | not modelled directly: the game gives it a jet's constant thrust |
 | Engines | four Incom 4L4 fusial thrust engines; 4j.4 alternative | [3][5]; [3] | the game groups them in two wing-pair nodes |
-| Armament | four Taim & Bak KX9 laser cannons; two Krupx MG7 proton torpedo launchers, six torpedoes | [1][2][3]; [3] | the game has four 20 mm-equivalent laser cannons; no torpedoes |
-| Crew | one pilot and one astromech droid | [1][2][3] | the game flies it with the pilot alone; the R2 dome is on the model |
+| Armament | four Taim & Bak KX9 laser cannons; two Krupx MG7 proton torpedo launchers, six torpedoes | [1][2][3]; [3] | the game's four L-7 laser cannons are 20 mm-equivalent; no torpedoes |
+| Crew | one pilot and one astromech droid | [1][2][3] | the game flies it with the pilot alone; the astromech dome is on the model |
 | Defences | deflector shields; titanium alloy hull | [2][3] | the game's extra hit points; hits sound metal |
 | Hyperdrive | Class 1 | [3] | not modelled |
 | Consumables | 1 week | [3] | no flight endurance published |
@@ -71,7 +80,7 @@ for the model.
 
 | Field | Published or basis | In the game | Scale value |
 |---|---|---|---|
-| `id`, `name` | | `xwing`, "Incom T-65 X-wing" | |
+| `id`, `name` | | `xwing`, "XF-77 Starling" | |
 | `nation`, `role`, `year` | US, fighter, 1977 [2][4] | US, Fighter, **1977** | |
 | `top_mph` | 652 [2][3][4][5] | **652** | 418 u/s; dive limit 669 u/s |
 | `climb_fpm` | none published | **40,000 (est.)** | 254 u/s |
@@ -79,13 +88,13 @@ for the model.
 | `turn_s` | none published | **8 (est.)** | 200°/s at its best turn speed (305 u/s) |
 | `endurance_h` | none published (consumables 1 week [3]) | **4.0 (est.)** | a 1,067 s tank |
 | `ceiling_ft` | none published | **65,000** | 1,300 u, the game's ceiling |
-| `engines` | four 4L4s [3][5] | **2 nodes**, one a side, a wing pair each | |
-| `guns` | four KX9s [1][2][3] | **4 entries, 1 barrel each**: 20 mm-equivalent laser bolts, 1,000 rpm and 200 rounds a cannon, one at each S-foil tip (±14.4 u across, ±2.70 u up or down), `GunType::XWingLaser` | 800 rounds; 12 s on the trigger |
+| `engines` | four 4L4s [3][5] | **2 nodes**, one a side, a wing pair each; the game's **FJ-77** jets | |
+| `guns` | four KX9s [1][2][3] | **4 L-7 entries, 1 barrel each**: 20 mm-equivalent laser bolts, 1,000 rpm and 200 rounds a cannon, one at each S-foil tip (±14.4 u across, ±2.70 u up or down), `GunType::XWingLaser` | 800 rounds; 12 s on the trigger |
 | `bomb_lb`, `bombs` | two MG7 torpedo launchers [3] | **0, 0** | none |
 | Hit points | deflector shields, titanium hull [2][3] | engine **60**, each wing **60**, fuselage **100**, tail **50** (390 in all) | |
 | `size` | | **1.25** | area rule against the P-36A's 29 × 22 u |
 | `model` | T-65B [2][3] | `ModelId::XWing` | |
-| `jet`, `panel` | | **true**, Jet | constant thrust, no propeller, jet panel |
+| `jet`, `panel` | | **true**, **Starling** | constant thrust, no propeller, its own Starling panel |
 | `secret` | | **true** | code or `--xwing`; no fits, no points, session-only |
 
 The climb's code note cites the 3,700 G peak acceleration [2][3], kept inside the game's 65,000 ft
@@ -95,12 +104,13 @@ published manoeuvrability; the game's turn factor makes it a 200°/s full circle
 ## What the game makes of it
 
 - **A jet, for the game's rules.** `jet = true`: constant thrust up to its top speed, no
-  propeller, the 65,000 ft ceiling and the **jet panel** with a radar (`jet_panel.md`), the same
-  dashboard the F-22A uses. It is the second plane with the jet panel.
-- **Four engines, two nodes.** The four Incom 4L4s are grouped as a wing pair each side, one engine
-  node a side (they are not in the body, as the F-22A's are). A hit that takes the node or its wing
-  loses that pair and half the thrust; each node has 60 hit points.
-- **Four cannons, one per S-foil tip.** The four Taim & Bak KX9s are four separate gun entries,
+  propeller, the 65,000 ft ceiling and its own dark, round-dial **Starling panel**
+  (`starling_panel.md`), not the F-22A's jet panel. It has a round radar and the L-7 readout.
+- **Four engines, two nodes.** The four engines (T-65B-inspired) are grouped as a wing pair each
+  side, one engine node a side (they are not in the body, as the F-22A's are); the game's engine
+  sound row calls them **FJ-77** (`design/sound_engines.md`). A hit that takes the node or its
+  wing loses that pair and half the thrust; each node has 60 hit points.
+- **Four cannons, one per S-foil tip.** The four **L-7** laser cannons are four separate gun entries,
   one at each S-foil tip: upper left, upper right, lower left and lower right, at ±14.4 u across
   and ±2.70 u up or down, the heights the model's cannon muzzles are drawn at. Each fires a single
   bolt: the game's 20 mm calibre stands in for the laser cannon, at 1,000 rounds a minute and 200
@@ -110,14 +120,14 @@ published manoeuvrability; the game's turn factor makes it a 200°/s full circle
   (`game/main.cpp`, `draw_scene`), not a yellow tracer. **No bombs:** the game has no proton
   torpedo, so the two MG7 launchers and their six torpedoes are not modelled.
 - **Its laser sound.** `assets/sound/guns/xwing-laser.txt` is the game's 29th gun type and its only
-  laser (`GunType::XWingLaser`, `xwing-laser`): a bright falling chirp, 2,400 Hz down to 500 Hz
+  laser (`GunType::XWingLaser`, internal spec `xwing-laser`; in game the **L-7**): a bright falling chirp, 2,400 Hz down to 500 Hz
   over 0.11 s, the *Star Wars* "pew", synthesized by the gun model's laser branch
   (`core/gun_model.cpp`, `render_laser`), not sampled (`design/sound_guns.md`, A laser's bolt). It
   takes no firearm's action, weight or recoil: its 20 mm calibre gives the bolt's damage and hit
   sound, and the 20 mm shell's 55.1 kJ is a stand-in for its level. The four cannons are four
   slots of the one gun voice, each at 1,000 rounds a minute, firing together as a quad burst
   (a laser skips the gun voice's start delay) with each shot's own variant, pitch and noise;
-  the balance row keeps the X-wing's guns as loud as the others' (`core/balance.cpp`).
+  the balance row keeps the XF-77 Starling's guns as loud as the others' (`core/balance.cpp`).
 - **Deflector shields as hit points.** The game has no separate shield. Its deflector shields are
   extra hit points: engine 60 (two nodes), each wing 60 (two wings), fuselage 100, tail 50: 390 in
   all, against the P-26A's 210 (40 + 2 × 40 + 60 + 30) and the F-22A's 500 (2 × 80 + 2 × 80 + 120 +
@@ -128,29 +138,29 @@ published manoeuvrability; the game's turn factor makes it a 200°/s full circle
   count), and nothing about it is saved, in the save slots or `settings.txt`. It is outside both
   trees, so no enemy flies it; it is not offered on a multiplayer save, as the F-22A isn't. Its
   SOS escort, if called, is the US line's last plane (the P-51D), as for the F-22A.
-- **Unlocking.** Type **XWING** on the plane screen, in the campaign or training: in either case,
+- **Unlocking.** Type **XWING** on the plane screen (the code keeps its original spelling), in the campaign or training: in either case,
   with no time limit, a wrong letter or any other key starts over, and the letters keep their
   usual jobs. It appears as a FREE row on the US tab beside the F-22A Raptor's: on 1931-39 the
-  F-22A is the fourth row and the X-wing the fifth, under the three pre-war planes; with only the
-  X-wing unlocked, its row sits directly under the planes (fourth on 1931-39). Each code is
-  its own: RAPTOR still opens the F-22A, not the X-wing. A developer can open it unlocked with
+  F-22A is the fourth row and the XF-77 Starling the fifth, under the three pre-war planes; with only the
+  XF-77 Starling unlocked, its row sits directly under the planes (fourth on 1931-39). Each code is
+  its own: RAPTOR still opens the F-22A, not the XF-77 Starling. A developer can open it unlocked with
   `--xwing` and fly it at once with `--plane xwing`; `--raptor` and `--plane f22` remain the
   F-22A's, as before. On a pad, with Select held, its sequence is the Konami code
   (`controller.md`): Up, Up, Down, Down, Left, Right, Left, Right.
 - **Size and model.** `size` 1.25 by the area rule against the P-36A: 29.7 × 33.8 u against
   29 × 22 gives sqrt(1003.9 / 638) = 1.25. At 1.3 ft per u, the model is 29.7 u across (11.76 m),
   33.8 u long (13.4 m) and 6.1 u high (2.4 m): off-white and light grey with red stripes, a dark
-  bubble canopy at mid-body, the blue-and-white R2 dome behind it between the engine pods, four
+  bubble canopy at mid-body, the blue-and-white astromech dome behind it between the engine pods, four
   S-foils open in an X, four engine pods with a red glow, and four wingtip cannons. No national
   insignia and no spinner. It is original block art; no images or other art are copied. It takes
   **two sprite cells** (`model_cells` = 2, as the F-22A does): its 33.8 u length fills 47.8 px of
   a fighter's 48 px cell at heading 90 and full size (the 29.7 u span alone reaches 42.0 px), so
   only the length forces the double cell (`core/fighter.hpp`).
-- **Layout from the reference views.** The canopy sits at 51-62% of the length from the nose, R2
+- **Layout from the reference views.** The canopy sits at 51-62% of the length from the nose, the astromech dome
   at about 67%, the engine-pod fronts at about 72%, the S-foil roots at 73-88%, and the wingtip
   cannon tips reach forward to about 42% (checked against the T-65B top/side blueprint and
   papercraft views kept in `../WingsOfFreedom-references/xwing/`).
-- **Sound and crash.** Its engine row is `4L4 FUSIAL` in the game's jet family
+- **Sound and crash.** Its engine row is `FJ-77` in the game's jet family
   (`core/engine_sound.cpp`); its hits are all metal, the titanium alloy hull and S-foils
   (`core/hit_sound.cpp`); its crash weight is 10,000 kg, the 10 metric tons
   (`core/crash_sound.cpp`); its guns are `xwing-laser`, the game's one laser (above), with their

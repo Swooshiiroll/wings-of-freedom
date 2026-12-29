@@ -184,7 +184,7 @@ TEST_CASE("Needle wag: the sway is slow and smooth, never a shiver, and fades in
                              idle, p)); // and it gets there (a random sway, so not always flat out)
 }
 
-TEST_CASE("Needle wag: none when turned off, on the jet's panel or shot down") {
+TEST_CASE("Needle wag: none when turned off, on a glass panel or shot down") {
     NeedleWag wag;
     PanelState s = cruise();
     fly(wag, s, 0u);
@@ -195,6 +195,9 @@ TEST_CASE("Needle wag: none when turned off, on the jet's panel or shot down") {
     PanelState jet = s;
     jet.panel = PanelKind::Jet;
     CHECK(steady(fly(wag, jet, 3u)));
+    PanelState starling = s;
+    starling.panel = PanelKind::Starling;
+    CHECK(steady(fly(wag, starling, 5u)));
     PanelState dead = s;
     dead.wrecked = true;
     CHECK(steady(fly(wag, dead, 4u)));

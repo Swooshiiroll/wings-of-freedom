@@ -509,7 +509,7 @@ TEST_CASE("In training Right opens any plane's fitting screen, everything being 
     CHECK(hangar_right_training(h, s) == HangarAction::None); // the F-22 takes no fits
     hangar_secret(h, PlaneId::XWing, true, false);
     hangar_point(h, kHangarSecret + 1);
-    CHECK(hangar_right_training(h, s) == HangarAction::None); // nor the X-wing
+    CHECK(hangar_right_training(h, s) == HangarAction::None); // nor the XF-77 Starling
     CHECK(s == before);
 }
 

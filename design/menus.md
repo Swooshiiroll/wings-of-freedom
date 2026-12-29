@@ -52,8 +52,9 @@ highlighted plane's stats beside them. A plane's upgrades are on its **fitting s
   the page row and the list; Left/Right or a click flip pages. Empty pages are hidden.
 - **A code** (owner, 2026-11-30): typing **RAPTOR** here, in either case and with no time limit,
   unlocks the F-22A Raptor's row on the US tab (`aircraft_tree.md`); typing **XWING** unlocks the
-  X-wing's row beside it. Each code is its own, so RAPTOR doesn't unlock the X-wing, nor the other
-  way. A wrong letter or any other key starts over. The letters keep their usual jobs while you
+  XF-77 Starling's row beside it (the code keeps its original XWING spelling). Each code is its
+  own, so RAPTOR doesn't unlock the XF-77 Starling, nor the other way. A wrong letter or any other
+  key starts over. The letters keep their usual jobs while you
   type (A moves left, W moves up). On a pad, with Select held, the sequences are in `controller.md`.
 - **Below it:** Up/Down move through the list (planes, then buttons). Enter on a plane you own, or
   buying one, makes it the one you fly and opens its fitting screen (owner, 2026-12-06); back from

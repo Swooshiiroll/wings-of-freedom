@@ -207,10 +207,17 @@ void only_changes_in(const Canvas& a, const Canvas& b, std::initializer_list<con
 
 } // namespace
 
-TEST_CASE("Only the secret planes have the jet's panel") {
+TEST_CASE("Only the secret planes fly glass panels: the F-22A's jet and the XF-77 Starling's") {
     for (int i = 0; i < kPlaneTypes; ++i) {
-        CHECK((plane_type(i).panel == PanelKind::Jet) == plane_type(i).secret);
+        const PlaneType& p = plane_type(i);
+        CAPTURE(p.id);
+        CHECK(glass_panel(p.panel) == p.secret);
+        if (!p.secret) {
+            CHECK(p.panel == PanelKind::PreWar);
+        }
     }
+    CHECK(plane_type(PlaneId::F22A).panel == PanelKind::Jet);
+    CHECK(plane_type(PlaneId::XWing).panel == PanelKind::Starling);
 }
 
 TEST_CASE("Knots and Mach: sound is slower up high") {
@@ -390,7 +397,8 @@ TEST_CASE("Damage upsets only the screen it's on; shot down, every screen breaks
     }
 }
 
-TEST_CASE("The jet's cracks land only on its screens; the pre-war panel's never on the radar") {
+TEST_CASE("The glass panels' cracks land only on their screens; the pre-war panel's never on "
+          "the radar") {
     const Rules rules;
     Body b = new_plane(rules, PlaneId::F22A, 0.0f, 0.0f, 0.0f);
     const DamageParams& d = plane_of(rules, b).damage;
@@ -400,12 +408,18 @@ TEST_CASE("The jet's cracks land only on its screens; the pre-war panel's never 
     CockpitParams params;
     params.gauge_share = 1.0f;
     std::set<Gauge> jet;
+    std::set<Gauge> starling;
     std::set<Gauge> war;
     for (std::uint64_t seed = 1; seed <= 60; ++seed) {
         CockpitDamage in_jet(seed);
         in_jet.update(b, d, params, PanelKind::Jet);
         for (const CockpitMark& m : in_jet.marks()) {
             jet.insert(m.gauge);
+        }
+        CockpitDamage in_starling(seed);
+        in_starling.update(b, d, params, PanelKind::Starling);
+        for (const CockpitMark& m : in_starling.marks()) {
+            starling.insert(m.gauge);
         }
         CockpitDamage in_war(seed);
         in_war.update(b, d, params);
@@ -415,6 +429,7 @@ TEST_CASE("The jet's cracks land only on its screens; the pre-war panel's never 
     }
     CHECK(jet == std::set<Gauge>{Gauge::Airspeed, Gauge::Altimeter, Gauge::Compass, Gauge::Pitch,
                                  Gauge::Target, Gauge::Tach, Gauge::Clock, Gauge::Radar});
+    CHECK(starling == jet);
     CHECK(war.count(Gauge::Radar) == 0);
     CHECK(war.size() == 14);
 }
@@ -445,7 +460,8 @@ TEST_CASE("The speed and altitude tapes always show a number beside the readout"
     }
 }
 
-TEST_CASE("Power-on: only the damage diagram's box dims, on both panels; the rest stays lit") {
+TEST_CASE("Power-on: only the damage diagram's box dims, on the pre-war and jet panels; the rest "
+          "stays lit") {
     const ArtLayout war = war_layout();
     const ArtLayout jet = jet_layout();
     const ArtPictures war_art = stand_in(war);

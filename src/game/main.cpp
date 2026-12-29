@@ -55,7 +55,7 @@
 //     --unlock-all    developer tool: the hangar with every plane, fit and paint look; nothing
 //                     is saved
 //     --raptor        developer tool: the F-22A secret plane already unlocked (nothing is saved)
-//     --xwing         developer tool: the X-wing easter egg already unlocked (nothing is saved)
+//     --xwing         developer tool: the XF-77 Starling already unlocked (nothing is saved)
 //     --look L        your plane's paint in a shot or sheet: plain, ace or tour (#290)
 //     --units U       arrows and banners in nation, imperial or metric units (else settings.txt)
 //     --zoom Z        the play area: close, medium or far (else settings.txt); a screenshot is
@@ -405,7 +405,7 @@ struct Options {
     bool fitting_armour_fits = false;
     bool has_fits = false;   // --fits LIST
     bool raptor = false;     // --raptor: the F-22A secret plane already unlocked
-    bool xwing = false;      // --xwing: the X-wing easter egg already unlocked
+    bool xwing = false;      // --xwing: the XF-77 Starling easter egg already unlocked
     std::string fits;        // --fits LIST, read once the plane is known
     int points = -1;         // --points N: the hangar's points
     bool unlock_all = false; // --unlock-all
@@ -2379,8 +2379,8 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
                           tuning.look.bomb_min_px);
     }
     // Tracers: a short streak behind each one, along its flight, between ticks (round_between).
-    // The X-wing's laser bolts are a little longer (9 u against 7 u), bright red-orange with a
-    // pale core and a small tip, so they read as bolts rather than yellow tracers.
+    // The XF-77 Starling's laser bolts are a little longer (9 u against 7 u), bright red-orange
+    // with a pale core and a small tip, so they read as bolts rather than yellow tracers.
     for (const Round& fired : world.rounds) {
         if (!fired.tracer) {
             continue;
@@ -2648,14 +2648,19 @@ PanelState panel_state(const World& w, std::size_t you, const Body& before, cons
     for (int c = 0; c < kCalibres && s.ammo_count < static_cast<int>(s.ammo.size()); ++c) {
         const auto cal = static_cast<Calibre>(c);
         bool carried = false;
+        GunType carried_type = GunType::Browning303;
         for (int g = 0; g < pr.gun_count; ++g) {
             const GunSpec& gun = pr.guns[static_cast<std::size_t>(g)];
-            carried = carried || (gun.mount == Mount::Fixed && gun.calibre == cal);
+            if (gun.mount == Mount::Fixed && gun.calibre == cal) {
+                carried = true;
+                carried_type = gun.type;
+            }
         }
         if (carried) {
             // German panels name the rifle calibre in millimetres, British ones ".303".
             s.ammo[static_cast<std::size_t>(s.ammo_count++)] = {
-                gun_label(cal, nation, nation_units(nation)), rounds_left(now, pr, cal)};
+                gun_display_label(carried_type, cal, nation, nation_units(nation)),
+                rounds_left(now, pr, cal)};
         }
     }
     s.bombs = now.loadout.bombs;
@@ -3407,7 +3412,7 @@ int main(int argc, char** argv) {
         bool raptor_unlocked = opts.raptor || shot_plane(PlaneId::F22A);
         bool xwing_unlocked = opts.xwing || shot_plane(PlaneId::XWing);
         bool raptor_chosen = shot_plane(PlaneId::F22A); // the campaign flies the F-22A
-        bool xwing_chosen = shot_plane(PlaneId::XWing); // the campaign flies the X-wing
+        bool xwing_chosen = shot_plane(PlaneId::XWing); // the campaign flies the XF-77 Starling
         CodeEntry secret_code;
         CodeEntry xwing_code;
         // The plane screen shows each once unlocked, on the US tab.
@@ -6576,7 +6581,7 @@ int main(int argc, char** argv) {
                 break;
             case Action::RadarRange:
                 // Only the jet has a radar.
-                if (plane_type(world.bodies[you].type).panel == PanelKind::Jet) {
+                if (glass_panel(plane_type(world.bodies[you].type).panel)) {
                     radar_range = (radar_range + 1) % static_cast<int>(kRadarMiles.size());
                     banner = format(
                         "RADAR: %d MILES",
@@ -8420,7 +8425,7 @@ int main(int argc, char** argv) {
             gauges.clock_m = clock.minute;
             gauges.targeting = settings.targeting;
             gauges.auto_holding = auto_holding;
-            if (gauges.panel == PanelKind::Jet) {
+            if (glass_panel(gauges.panel)) {
                 gauges.radar = radar_picture(world, you, settings.targeting ? lock.body : -1,
                                              kRadarMiles[static_cast<std::size_t>(radar_range)],
                                              tuning.rules.scale);

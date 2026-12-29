@@ -105,7 +105,7 @@ TEST_CASE("Every setting reads into its plain number") {
 }
 
 TEST_CASE("A laser spec: a falling chirp instead of a firearm, with no action, weight or recoil") {
-    const GunSpecParse p = parse("gun 1\nname KX9 LASER CANNON\ncalibre cannon20\nenergy 55.1\n"
+    const GunSpecParse p = parse("gun 1\nname L-7 LASER CANNON\ncalibre cannon20\nenergy 55.1\n"
                                  "laser 2400 500 0.11\n");
     REQUIRE(p.ok());
     const GunSoundSpec& s = p.spec;
@@ -360,9 +360,9 @@ TEST_CASE("Every gun type's shipped spec reads cleanly, with the figures the spe
          125'000},
         {"ho5", "HO-5 20 MM", Calibre::Cannon20, 24'500, GunAction::ClosedBolt, 37'000, 89'200},
         {"ho3", "HO-3 20 MM", Calibre::Cannon20, 46'700, GunAction::Gas, 45'000, 151'000},
-        // The X-wing's laser: a 20 mm-equivalent bolt, its calibre and energy standing in for the
-        // gun's, and no firearm's action, weight or impulse (the default action, zeros).
-        {"xwing-laser", "KX9 LASER CANNON", Calibre::Cannon20, 55'100, GunAction::ClosedBolt, 0, 0,
+        // The XF-77 Starling's laser: a 20 mm-equivalent bolt, its calibre and energy standing in
+        // for the gun's, and no firearm's action, weight or impulse (the default action, zeros).
+        {"xwing-laser", "L-7 LASER CANNON", Calibre::Cannon20, 55'100, GunAction::ClosedBolt, 0, 0,
          true},
     };
     REQUIRE(std::size(kShipped) == static_cast<std::size_t>(kGunTypes));

@@ -91,7 +91,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   - **The prop:** a recipe's prop voice (`prop`) plays the plane's own blade-pass (blades x
     reduction x rated rpm / 60), so a prop-only fit is heard (owner).
   - **Twins** (every plane with 2 engines: the Heyford, Blenheim, Bf 110, Beaufighter, P-38,
-    Mosquito, B-10, B-6, He 111, Do 23, F-22 and X-wing) play two engines, the second
+    Mosquito, B-10, B-6, He 111, Do 23, F-22 and the XF-77 Starling) play two engines, the second
     `sound.twin_detune` faster (0.4%), so the two beat as real twins do (owner). On a recipe the
     recipe plays twice, mixed at 0.707 each so the pair is as loud as one; on the engine model each
     engine is its own model and the two add as in air, with no twin gain

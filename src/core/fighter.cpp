@@ -885,8 +885,8 @@ std::vector<Block> f22_model() {
 
 namespace {
 
-// The Incom T-65B X-wing (design/planes/xwing.md), the US easter egg, in the game's own blocky
-// style: an original T-65B from Star Wars, off-white and light grey with the Red Squadron's red
+// The XF-77 Starling (design/planes/xwing.md), the US easter egg, in the game's own blocky style:
+// an original shape inspired by the T-65B, off-white and light grey with the Starling's red
 // stripes and trim, a dark bubble canopy over the pilot, a blue-and-white astromech behind it,
 // four S-foils open in an X with a laser cannon at each wingtip, and four wing-root engine pods
 // (two a side) with a red exhaust glow. No national insignia and no spinner: the glow is the
@@ -917,9 +917,9 @@ struct XFoil {
     float thick = 0.0f;
 };
 
-// The X-wing's S-foils: the root buried in the body and the engine pods, the tip under the cannon
-// housing, a swept leading edge and a nearly straight trailing edge, opening to `zsign` (1 upper,
-// -1 lower).
+// The XF-77 Starling's S-foils: the root buried in the body and the engine pods, the tip under the
+// cannon housing, a swept leading edge and a nearly straight trailing edge, opening to `zsign` (1
+// upper, -1 lower).
 constexpr float kXFoilRootX = 1.2f;
 constexpr float kXFoilTipX = 13.3f;
 constexpr float kXFoilRootBack = -13.0f;

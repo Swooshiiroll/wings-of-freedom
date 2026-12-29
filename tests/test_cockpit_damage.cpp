@@ -492,7 +492,7 @@ TEST_CASE("Physical dials never go black; the counters blink and the jet's scree
     b.damage.fuselage = 0.0f;
     b.damage.left_wing = 0.0f;
     b.damage.right_wing = 0.0f; // past the worst level
-    for (const PanelKind panel : {PanelKind::PreWar, PanelKind::Jet}) {
+    for (const PanelKind panel : {PanelKind::PreWar, PanelKind::Jet, PanelKind::Starling}) {
         CockpitDamage cockpit(3);
         cockpit.update(b, d, p, panel);
         std::array<bool, kGauges> blanked{};

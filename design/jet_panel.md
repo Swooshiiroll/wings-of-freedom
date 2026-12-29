@@ -1,7 +1,7 @@
 # The jet panel
 
-The secret planes' own glass-cockpit dashboard (`aircraft_tree.md`): the F-22A's, agreed with the
-owner on 2026-11-30 from mock-up pictures; the X-wing uses it too. The pre-war panel
+The F-22A's own glass-cockpit dashboard (`aircraft_tree.md`), agreed with the owner on 2026-11-30
+from mock-up pictures. The XF-77 Starling has its own panel (`starling_panel.md`). The pre-war panel
 (`dashboard.md`) is unchanged.
 
 ## Style
@@ -74,4 +74,5 @@ pictures; the game draws what's inside the screens. The layered PSD converts wit
 ## Open questions
 
 1. After playtest: the radar's symbol sizes, the tapes' spacing and the warning wording.
-2. Later jets (the Cold War and after): whether they share this panel.
+2. Later jets (the Cold War and after): whether they share this panel. The XF-77 Starling got its
+   own (`starling_panel.md`).

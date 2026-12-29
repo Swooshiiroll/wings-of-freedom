@@ -20,8 +20,14 @@ enum class Nation : std::uint8_t { US, UK, Germany, Italy, Japan, USSR };
 
 enum class Role : std::uint8_t { Fighter, Bomber };
 
-// Which dashboard a plane flies with (design/dashboard.md, design/jet_panel.md).
-enum class PanelKind : std::uint8_t { PreWar, Jet };
+// Which dashboard a plane flies with (design/dashboard.md, design/jet_panel.md,
+// design/starling_panel.md).
+enum class PanelKind : std::uint8_t { PreWar, Jet, Starling };
+// A glass/CRT panel (the F-22A's Jet, the XF-77 Starling's): screens rather than needles, so no
+// needle wag, and damage cracks the glass.
+[[nodiscard]] constexpr bool glass_panel(PanelKind p) noexcept {
+    return p != PanelKind::PreWar;
+}
 
 // Gun calibres, which set the damage a hit does (WeaponParams::calibres): .30 / 7.92 mm,
 // .50 / 12.7 mm, 20 mm, the Hurricane IID's 40 mm (#246), and the five after it that came with the
@@ -78,7 +84,7 @@ enum class GunType : std::uint8_t {
     Type99_2, // 20 mm Type 99 Mark 2
     Ho5,      // 20 mm Ho-5
     Ho3,      // 20 mm Ho-3
-    // The X-wing's laser cannons (the easter egg, design/planes/xwing.md).
+    // The XF-77 Starling's L-7 laser cannons (the easter egg, design/planes/xwing.md).
     XWingLaser,
 };
 inline constexpr int kGunTypes = 29;
@@ -101,7 +107,7 @@ struct GunSpec {
     GunType type = GunType::Browning303;
     bool synced = false;
     // A fixed gun's height in the model, u: looks only (where its tracer is drawn from, like
-    // side_u; the simulation never reads it). The X-wing's KX9s use it for their upper and lower
+    // side_u; the simulation never reads it). The XF-77 Starling's L-7s use it for their upper and
     // cannons; 0 for every other gun.
     float height_u = 0.0f;
 
@@ -177,7 +183,7 @@ enum class ModelId : std::uint8_t {
     A6M5,
     Ki84,
     N1K2,
-    // The US easter egg (design/aircraft_tree.md): an Incom T-65 X-wing.
+    // The US easter egg (design/aircraft_tree.md): the XF-77 Starling.
     XWing
 };
 inline constexpr int kModels = 56;
@@ -256,7 +262,7 @@ enum class PlaneId : std::uint8_t {
     A6M5,
     Ki84,
     N1K2,
-    // The second US secret plane: the X-wing easter egg.
+    // The second US secret plane: the XF-77 Starling easter egg.
     XWing
 };
 inline constexpr int kPlaneTypes = 56;

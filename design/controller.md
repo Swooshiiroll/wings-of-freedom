@@ -317,16 +317,17 @@ end menus.
 
 ### The secret codes
 
-The keyboard codes stay as they are (`menus.md`): RAPTOR for the F-22A and XWING for the X-wing.
-On a pad (owner, 2026-12-09; the X-wing's added with its easter egg):
+The keyboard codes stay as they are (`menus.md`): RAPTOR for the F-22A and XWING for the XF-77
+Starling (the code keeps its original spelling). On a pad (owner, 2026-12-09; the Starling's added
+with its easter egg):
 
 - **The F-22A's sequence:** hold Select (Share) and press R2, A, L3, B, L1, L1, R1, Up, on the
   plane screen.
-- **The X-wing's:** hold Select and press Up, Up, Down, Down, Left, Right, Left, Right (the
+- **The XF-77 Starling's:** hold Select and press Up, Up, Down, Down, Left, Right, Left, Right (the
   Konami sequence).
 - Both are `kPadCodeRaptor` and `kPadCodeXwing` in `core/menu_nav.hpp`, and both are fed only
-  while Select is held. Each unlocks its own plane: RAPTOR does not unlock the X-wing, nor the
-  other way.
+  while Select is held. Each unlocks its own plane: RAPTOR does not unlock the XF-77 Starling, nor
+  the other way.
 - **While Select is held,** those buttons do nothing else, so nothing is bought and you don't
   leave the screen.
 - **A wrong press starts over;** letting go of Select does too.

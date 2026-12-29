@@ -62,10 +62,12 @@ DashboardView::DashboardView(SDL_Renderer* renderer, const std::string& base)
     };
     load(war_, "dashboard", PanelKind::PreWar);
     load(jet_, "dashboard_jet", PanelKind::Jet);
+    load(starling_, "dashboard_starling", PanelKind::Starling);
     for (const std::string& name : damage_art_names()) {
         Picture picture;
         if (load_picture(asset_file(base, "damage", name + ".png"), picture)) {
             jet_.pictures.emplace(name, picture);
+            starling_.pictures.emplace(name, picture);
             war_.pictures.emplace(name, std::move(picture));
         } else {
             SDL_Log("damage art %s: %s", name.c_str(), SDL_GetError());
@@ -123,7 +125,9 @@ void DashboardView::draw(const PanelState& s, int view_w, int view_h, float slid
         SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_NEAREST);
         SDL_SetTextureBlendMode(texture_, SDL_BLENDMODE_NONE);
     }
-    const Art& art = s.panel == PanelKind::Jet ? jet_ : war_;
+    const Art& art = s.panel == PanelKind::Jet        ? jet_
+                     : s.panel == PanelKind::Starling ? starling_
+                                                      : war_;
     paint_panel(canvas_, art.layout, art.pictures, s);
     SDL_UpdateTexture(texture_, nullptr, canvas_.pixels().data(),
                       kPanelW * static_cast<int>(sizeof(Colour)));

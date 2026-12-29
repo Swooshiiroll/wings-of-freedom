@@ -337,15 +337,16 @@ TEST_CASE("A banked gun's tracer keeps the barrels' spacing its whole flight (#3
     }
 }
 
-TEST_CASE("The X-wing's four wingtip cannons each fire a laser bolt, upper and lower, every one "
-          "a tracer") {
+TEST_CASE(
+    "The XF-77 Starling's four wingtip cannons each fire a laser bolt, upper and lower, every one "
+    "a tracer") {
     const Rules r;
     World w;
     Body b = new_plane(r, PlaneId::XWing, 1440.0f, 2000.0f, 0.0f);
     b.z = 100.0f;
     w.bodies.push_back(b);
     fire_weapons(w, 0, fire(true), r);
-    // Four KX9s, one at each S-foil tip: upper left, upper right, lower left, lower right; a
+    // Four L-7s, one at each S-foil tip: upper left, upper right, lower left, lower right; a
     // thousand rounds a minute each (one a shot, every shot a tracer) and 200 rounds apiece.
     REQUIRE(w.rounds.size() == 4u);
     constexpr std::array<float, 4> kSide{-14.4f, 14.4f, -14.4f, 14.4f};
@@ -392,7 +393,7 @@ TEST_CASE("The X-wing's four wingtip cannons each fire a laser bolt, upper and l
         CHECK(round.z + round.lift_u == doctest::Approx(r0.z + kDrawZ[g]));
         CHECK(round.z == doctest::Approx(r0.z));
     }
-    // Every round from the X-wing's slots is a laser; another plane's isn't.
+    // Every round from the XF-77 Starling's slots is a laser; another plane's isn't.
     World other;
     other.bodies.push_back(new_plane(r, PlaneId::P26A, 1440.0f, 2000.0f, 0.0f));
     fire_weapons(other, 0, fire(true), r);

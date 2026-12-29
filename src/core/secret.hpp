@@ -3,8 +3,8 @@
 namespace wof {
 
 // The codes that unlock the secret planes (design/menus.md): RAPTOR for the F-22A and XWING for
-// the X-wing, typed a letter at a time on the plane screen. No SDL; the front end feeds them the
-// letter keys.
+// the XF-77 Starling (internal id xwing), typed a letter at a time on the plane screen. No SDL; the
+// front end feeds them the letter keys.
 struct CodeEntry {
     int matched = 0; // how many letters of the code are in
 };

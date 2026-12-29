@@ -293,7 +293,7 @@ struct GunRow {
     std::string id;
     double energy_kj = 0.0;
     std::int32_t rpm = 0;
-    bool laser = false; // an X-wing laser: a chirp, not a report
+    bool laser = false; // the Starling's laser: a chirp, not a report
     std::string action;
     double report_hz = 0.0;
     double ring_hz = 0.0;

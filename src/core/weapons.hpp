@@ -124,8 +124,8 @@ struct Round {
 // at the model's own height scale (core/iso.hpp's kModelHeightPxPerU, taller than altitude), as the
 // sprite draws the gun (#304).
 [[nodiscard]] float tracer_lift_px(const Round& r) noexcept;
-// Whether a round is a laser bolt (its owner's gun is a laser, the X-wing's KX9s): drawn as a
-// bright red bolt and every round a tracer.
+// Whether a round is a laser bolt (its owner's gun is a laser, the XF-77 Starling's L-7s): drawn as
+// a bright red bolt and every round a tracer.
 [[nodiscard]] bool laser_round(const World& w, const Round& r) noexcept;
 
 // A bomb falling.

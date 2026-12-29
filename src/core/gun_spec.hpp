@@ -70,9 +70,9 @@ namespace wof {
 //   laser 2400 500 0.11        optional: a laser cannon instead of a firearm: a bright falling
 //                              chirp from this pitch to that one (Hz, 200-8000 and 100-8000), over
 //                              this long (s, 0.02-0.5). Its table is a synthesized bolt, not a
-//                              muzzle report (the X-wing's KX9s). Then `action`, `weight` and
+//                              muzzle report (the XF-77 Starling's L-7s). Then `action`, `weight` and
 //                              `impulse` are left out: its `calibre` still sets its damage and hit
-//                              sound, and its `energy` its level (the KX9's 55.1 kJ is the 20 mm's
+//                              sound, and its `energy` its level (the L-7's 55.1 kJ is the 20 mm's
 //                              figure, a stand-in so it sits among the 20 mm cannons)
 // clang-format on
 
