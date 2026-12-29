@@ -1,8 +1,9 @@
 # The cockpit dashboard
 
 Gauges and indicators on an instrument panel across the bottom of the screen. Agreed with the owner
-on 2026-11-27; it replaces v0.1's temporary text readout and pitch ladder. The secret F-22 has its
-own glass-cockpit panel instead (`jet_panel.md`); this page is the pre-war one.
+on 2026-11-27; it replaces v0.1's temporary text readout and pitch ladder. The secret planes have
+their own glass/CRT panels instead: the F-22A's jet panel (`jet_panel.md`) and the XF-77 Starling's
+(`starling_panel.md`); this page is the pre-war one.
 
 ## Styles follow the era
 
@@ -114,7 +115,7 @@ to six a second at the worst** (`look.fuel_blink_slow_hz`, `look.fuel_blink_fast
 period lit and half dark, the rate following the fuel really lost each second (`leak_share` in
 `src/core/damage.*`: the worst is the fuselage all but gone on an unsealed tank, so a sealed tank,
 which leaks half as fast, blinks slower). It blinks even when the fuel is low. With no leak the
-lamp is steady below 20% fuel (where the fuel gauge's red mark ends; it was 15%, which read as coming on late, owner 2026-12-01). The jet's warnings screen lists an amber FUEL LEAK for
+lamp is steady below 20% fuel (where the fuel gauge's red mark ends; it was 15%, which read as coming on late, owner 2026-12-01). The glass panels' warnings screens list an amber FUEL LEAK for
 the same.
 
 ## Needle wag
@@ -145,7 +146,7 @@ tachometer, fuel, oil, clock, targeting, runway timer) stay steady.
   (`look.wag_ball_kick`).
 - **Cockpit damage:** a stuck gauge holds still, wag and all; a cracked one keeps its jitter on top
   of the wag; shot down, the wreck keeps its own hanging and twitching.
-- **The jet's glass cockpit** has no needles and doesn't wag.
+- **The glass panels** (the F-22A's and the XF-77 Starling's) have no needles and don't wag.
 - **Options > Display > Needle wag:** On (the default) or Off, saved in settings.txt as
   `needle_wag`. Off is the steady needles of before.
 
@@ -168,9 +169,10 @@ the height by the swing's overshoot and back; the wag, a crack's jitter or a stu
 as always. The compass card, the clock, the targeting gauge, the slip ball, the weapons box, the
 lamps and the message strip are simply there. Only the **damage diagram** is dark, its whole box
 (the plane, the PILOT light, any crack), at `intro.dark_share` of its brightness, and it
-**flickers alive**; nothing else on the panel is ever dimmed. The jet panel does the same, its own
-diagram box dark: its speed and altitude tapes and figures (Mach and the climb too) count up from
-0, and its engine and fuel bars and their figures rise from empty, never past full.
+**flickers alive**; nothing else on the panel is ever dimmed. The glass panels do the same, their own
+diagram box dark: its speed and altitude readings (the jet's tapes, the Starling's round dials with
+digital windows) and figures (Mach and the climb too) count up from 0, and its engine and fuel bars
+and their figures rise from empty, never past full.
 
 `core/intro.*` drives it through two numbers on the panel's state: `diagram_glow`, the diagram
 box's brightness (it replaced `glow`, which dimmed the whole panel), and `swing`, how far the
@@ -319,7 +321,7 @@ star-shaped impacts, angular shards, jagged torn metal.
   stick at an old reading for a few seconds. The level rises with each crack on it, and at 25% and
   50% damage (owner, 2026-11-30). The pre-war gauges, compass card and clock are physical dials
   and never go black (owner, 2026-12-02: they used to cut out from level 2). The heavy-weapon lamps blink
-  instead, from the first level, and the jet's glass screens cut out from the second. A cracked
+  instead, from the first level, and the glass panels' screens cut out from the second. A cracked
   **ammunition counter** freezes some of its five drums rather than blinking as a whole (owner,
   2026-12-02: "some numbers stay fixed on the number it was at before it was damaged and never
   change"): when it cracks, one drum, picked at random each run, sticks on the digit it showed
@@ -343,7 +345,8 @@ getting home), whatever that setting:
   It's drawn at the dashboard's scale, whatever the zoom.
 - The **dashboard** is wrecked: every instrument cracked, needles hanging and twitching, lamps
   out and smashed (the runway lamp too, owner 2026-12-02: its glass and glint go dull like an
-  unlit status lamp's, under cracked glass; the jet's runway lamp the same), the diagram cracked. The message strip is cracked and behaves like a broken LCD (owner,
+  unlit status lamp's, under cracked glass; the glass panels' runway lamps the same), the diagram
+  cracked. The message strip is cracked and behaves like a broken LCD (owner,
   2026-11-30): its words jitter left and right, leave faint copies to the sides, tear between rows
   and flicker, and still say what happened. The run summary and menus are drawn clean on top.
 

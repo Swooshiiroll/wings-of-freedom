@@ -137,7 +137,8 @@ TEST_CASE("Every fighter's armour comes by zone from its ladder, each zone with 
     }
     CHECK(fighters == 48);
     CHECK(gross_lb(PlaneId::P40E) == doctest::Approx(8280.0f));
-    CHECK(armour_steps(PlaneId::F22A, FitPart::ArmourPilot) == 0); // the secret plane takes none
+    CHECK(armour_steps(PlaneId::F22A, FitPart::ArmourPilot) == 0);  // the secret plane takes none
+    CHECK(armour_steps(PlaneId::XWing, FitPart::ArmourPilot) == 0); // nor the XF-77 Starling
 }
 
 TEST_CASE("A kit fills every zone it covers, and comes off whole (owner, 2026-12-10)") {

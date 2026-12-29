@@ -33,6 +33,10 @@ namespace wof {
 //   the thump (yours only, through the airframe): a low knock at 120 Hz x (10 N s / impulse)^(1/4)
 //   (40-120 Hz) gliding down onto its pitch, the airframe's body (noise round the knock) and a
 //   broad panel rattle, at spread x 10 log10(impulse / 10 N s) dB over the .303's;
+//   a laser's bolt (the spec's `laser`): instead of the report, mechanism and thump, a bright
+//   falling chirp, the fundamental and a saw over an inharmonic ring, a low thrum and a noise
+//   tick, each dying over its share of the chirp, at the energy's level in every mix (no thump,
+//   no lead);
 // each part brought to its level by its energy or its peak (GunLead), the mechanism's at its
 // report's; mixed five ways (GunMix, those levels' dB): close (ARCADE, your guns), the cockpit's
 // three installations (SIMULATION, your guns) and outside (others' guns: the report only). Every
@@ -119,6 +123,7 @@ inline constexpr int kMaxGunTableSamples = kSampleRate;
 struct GunTables {
     std::int32_t rpm = 0;          // one gun's rate the events are placed at
     GunLead lead = GunLead::Crack; // how its parts were balanced
+    bool laser = false;            // a laser bolt: its cannons fire together (no start delay)
     // Samples of each table before the shot: 0, or with the mechanism in a mix an open bolt's lead.
     std::int32_t pre = 0;
     std::int32_t length = 0; // samples a table, `pre` included

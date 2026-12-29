@@ -169,6 +169,71 @@ void render_mechanism(std::vector<std::int64_t>& mech, std::int64_t pre,
     }
 }
 
+// A laser bolt: a bright, falling chirp instead of a firearm's report (the XF-77 Starling's L-7s).
+// The pitch drops from `laser_from` to `laser_to` over `laser_over`, easing out (the high
+// frequencies lead), over a bright saw-and-sine fundamental, a quick inharmonic ring and a low
+// thrum, with a short noise tick at the front. Each part decays in a share of the chirp, so the
+// bolt is as long as its `laser` line says: the fundamental over a third of it, the ring over a
+// sixth, the thrum over half, the tick over a twentieth (at least 2 ms). `pitch_q16` is this
+// variant's small detune (Q16), `seed` its noise.
+void render_laser(std::vector<std::int64_t>& out, std::size_t from, const GunSoundSpec& spec,
+                  std::int32_t pitch_q16, std::uint32_t seed) {
+    const std::size_t count = out.size() - from;
+    if (count == 0) {
+        return;
+    }
+    const auto pitched = [pitch_q16](std::int32_t mhz) {
+        return static_cast<std::int64_t>(mhz) * pitch_q16 >> 16;
+    };
+    const std::int64_t from_mhz = pitched(spec.laser_from_mhz);
+    const std::int64_t to_mhz = pitched(spec.laser_to_mhz);
+    const std::int64_t over = std::clamp<std::int64_t>(
+        std::int64_t{spec.laser_over_ms} * kSampleRate / 1000, 1, static_cast<std::int64_t>(count));
+    // 2 ms to rise; the parts fall over their shares of the chirp.
+    constexpr int kAttack = 96;
+    const std::int64_t d_main = decay_of(over * 256 / 3);
+    const std::int64_t d_high = decay_of(over * 256 / 6);
+    const std::int64_t d_low = decay_of(over * 256 / 2);
+    const std::int64_t d_click = decay_of(std::max<std::int64_t>(over * 256 / 20, 96 * 256));
+    Svf click_hp;
+    click_hp.set_cutoff(2'200'000); // the tick's air, above 2.2 kHz
+    std::uint32_t rng = seed;
+    std::uint32_t ph_fund = 0;
+    std::uint32_t ph_high = 0;
+    std::uint32_t ph_low = 0;
+    std::int64_t e_main = kUnity;
+    std::int64_t e_high = kUnity;
+    std::int64_t e_low = kUnity;
+    std::int64_t e_click = kUnity;
+    for (std::size_t i = 0; i < count; ++i) {
+        const std::int64_t w =
+            std::min<std::int64_t>(static_cast<std::int64_t>(i), over) * kUnity / over;
+        const std::int64_t left = kUnity - w;
+        const std::int64_t ease = (left * left) >> 16; // fast at first, settling on `to`
+        const std::int64_t f_mhz = to_mhz + (((from_mhz - to_mhz) * ease) >> 16);
+        const std::int64_t attack =
+            i < kAttack ? smooth(static_cast<std::int64_t>(i) * kUnity / kAttack) : kUnity;
+        ph_fund += static_cast<std::uint32_t>(phase_step(f_mhz));
+        ph_high += static_cast<std::uint32_t>(phase_step(f_mhz * 274 / 100)); // 2.74 x
+        ph_low += static_cast<std::uint32_t>(phase_step(f_mhz / 2));
+        const std::int32_t saw = static_cast<std::int32_t>(ph_fund >> 16) - 32768;
+        const std::int32_t fund = static_cast<std::int32_t>(sine_q31(ph_fund) >> 16);
+        const std::int32_t high = static_cast<std::int32_t>(sine_q31(ph_high) >> 16);
+        const std::int32_t low = static_cast<std::int32_t>(sine_q31(ph_low) >> 16);
+        const std::int32_t tick = click_hp.high(noise(rng));
+        const std::int64_t main = (fund * 3 + saw * 2) / 5;
+        std::int64_t x = main * ((e_main * attack) >> 16);
+        x += (high * ((e_high * attack) >> 16)) * 36 / 100;
+        x += (low * ((e_low * attack) >> 16)) * 20 / 100;
+        x += (tick * ((e_click * attack) >> 16)) * 18 / 100;
+        out[from + i] = x >> 16;
+        e_main = (e_main * d_main) >> 30;
+        e_high = (e_high * d_high) >> 30;
+        e_low = (e_low * d_low) >> 30;
+        e_click = (e_click * d_click) >> 30;
+    }
+}
+
 } // namespace
 
 // ---- What the figures give ----
@@ -234,6 +299,7 @@ GunTables build_gun_tables(const GunSoundSpec& spec, std::string_view id, int rp
     GunTables t;
     t.rpm = std::clamp(rpm, 20, 7000);
     t.variants = std::clamp(spec.variants, 1, kMaxGunVariants);
+    t.laser = spec.laser;
     t.jitter = std::clamp(spec.jitter, 0, kUnity / 10);
     t.report_mhz = report_mhz_of(spec);
     t.ring_mhz = ring_mhz_of(spec);
@@ -242,10 +308,13 @@ GunTables build_gun_tables(const GunSoundSpec& spec, std::string_view id, int rp
     // The mechanism, if any mix has it (none does, decided 45).
     const bool mechanism = mechanism_heard(mixes);
     std::array<GunEvent, kMaxGunEvents> events{};
-    const int count = mechanism ? gun_events(spec, events) : 0;
+    // A laser has no mechanism: its bolt starts at the shot, whatever the action would say.
+    const int count = mechanism && !spec.laser ? gun_events(spec, events) : 0;
     // The lead: the earliest event before the shot (an open bolt's going home), cut to fit; none
     // without the mechanism, as it'd only be silence.
-    const int after = gun_table_ms(spec.calibre, spec.action) * (kSampleRate / 1000);
+    const int after =
+        (spec.laser ? gun_laser_table_ms(spec) : gun_table_ms(spec.calibre, spec.action)) *
+        (kSampleRate / 1000);
     std::int64_t lead = 0;
     for (int e = 0; e < count; ++e) {
         const std::int64_t at =
@@ -299,6 +368,35 @@ GunTables build_gun_tables(const GunSoundSpec& spec, std::string_view id, int rp
         std::fill(report.begin(), report.end(), 0);
         std::fill(mech.begin(), mech.end(), 0);
         std::fill(thump.begin(), thump.end(), 0);
+        if (spec.laser) {
+            // The laser is its own report: a falling chirp, no muzzle noise, mechanism or thump,
+            // at the energy's level in every mix (no lead).
+            std::uint32_t vr = seed_of(idh ^ 0x6c61736572ull ^ (vv << 40u));
+            const int pct = xorshift(vr) % 61 - 30; // -3% to +3%, each variant its own pitch
+            const std::int32_t pitch = kUnity + kUnity * pct / 1000;
+            render_laser(report, pre, spec, pitch, seed_of(idh ^ 0x6c6173657232ull ^ (vv << 40u)));
+            normalise(report,
+                      (((kReportLevel * report_level) >> 16) * gain_of_cdb(spec.blast_cdb) >> 16) *
+                              var >>
+                          16);
+            if (v == 0) {
+                t.report_peak = static_cast<std::int32_t>(peak_of(report));
+            }
+            for (int m = 0; m < kGunMixes; ++m) {
+                const auto mi = static_cast<std::size_t>(m);
+                std::int16_t* out =
+                    t.samples.data() + (mi * static_cast<std::size_t>(t.variants) + vv) * length;
+                for (std::size_t i = 0; i < length; ++i) {
+                    std::int64_t x = (report[i] * g_report[mi]) >> 16;
+                    const auto left = static_cast<std::int64_t>(length - 1 - i);
+                    if (left < kFadeSamples) {
+                        x = x * left / kFadeSamples;
+                    }
+                    out[i] = saturate16(x);
+                }
+            }
+            continue;
+        }
         // The mechanism at the report's level (the mix's dB set it against the report), the thump
         // at the impulse's.
         if (mechanism) {

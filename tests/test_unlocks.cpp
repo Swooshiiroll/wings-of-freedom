@@ -57,6 +57,7 @@ TEST_CASE("Clearing the wave unlocks the Tour Complete look; reaching it isn't e
 TEST_CASE("Planes without looks never unlock any") {
     PlaneProgress p;
     CHECK(note_progress(p, PlaneId::F22A, 50, 50).empty());
+    CHECK(note_progress(p, PlaneId::XWing, 50, 50).empty());
     CHECK(p.looks == 0);
 }
 

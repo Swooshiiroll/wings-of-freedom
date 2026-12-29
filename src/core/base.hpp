@@ -12,7 +12,7 @@ struct Rules;
 enum class TakeOff : std::uint8_t;
 
 // The SOS escort's fighter for a pilot of `mine`: two steps above it in its nation's line, the
-// line's last past its end, and for a plane outside the line (the secret one) too
+// line's last past its end, and for a plane outside the line (the secret planes) too
 // (design/aircraft_roster.md).
 [[nodiscard]] PlaneId escort_type(PlaneId mine) noexcept;
 

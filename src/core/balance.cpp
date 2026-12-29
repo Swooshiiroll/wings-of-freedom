@@ -141,6 +141,7 @@ constexpr std::array kGuns{
     GunLevel{P::Bf109B, 2, 213, -2.5f, -1.6f, -2.3f},
     GunLevel{P::Bf109B, 3, 267, -1.6f, -0.3f, -1.1f},
     GunLevel{P::F22A, 0, 5510, 1.3f, 1.3f, 2.4f},
+    GunLevel{P::XWing, 0, 3673, 2.26f, 1.81f, 3.24f},
     GunLevel{P::Fury1, 0, 88, -4.8f, -2.6f, -4.9f},
     GunLevel{P::Fury1, 1, 188, -2.4f, -1.3f, -2.4f},
     GunLevel{P::Gauntlet2, 0, 88, -4.8f, -2.6f, -4.9f},

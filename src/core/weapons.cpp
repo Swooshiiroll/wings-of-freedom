@@ -31,19 +31,38 @@ struct Vec {
     return {std::sin(h) * std::cos(p), std::cos(h) * std::cos(p), std::sin(p)};
 }
 
+// Up in the plane's own frame before it banks, pitched only: where the wing and up vectors start,
+// and what banking then turns about the nose.
+[[nodiscard]] Vec level_up_of(const Body& b) noexcept {
+    const float h = b.heading_deg * kDegToRad;
+    const float p = b.pitch_deg * kDegToRad;
+    return {-std::sin(h) * std::sin(p), -std::cos(h) * std::sin(p), std::cos(p)};
+}
+
 // Out along the right wing as the plane is pitched and banked (right wing down is positive): where
 // the sprite draws a fixed gun, so its tracer starts there (#304).
 [[nodiscard]] Vec right_wing_of(const Body& b) noexcept {
     const float h = b.heading_deg * kDegToRad;
-    const float p = b.pitch_deg * kDegToRad;
     const float bank = b.bank_deg * kDegToRad;
     // Unbanked, the wings lie level at right angles to the heading, and the plane's up leans back
     // with the pitch. Banking turns the wings about the nose, from the one toward the other.
     const Vec level{std::cos(h), -std::sin(h), 0.0f};
-    const Vec up{-std::sin(h) * std::sin(p), -std::cos(h) * std::sin(p), std::cos(p)};
+    const Vec up = level_up_of(b);
     const float c = std::cos(bank);
     const float s = std::sin(bank);
     return {level.x * c - up.x * s, level.y * c - up.y * s, level.z * c - up.z * s};
+}
+
+// Up in the plane's own frame, pitched and banked: a fixed gun's height_u lies along it, so a
+// banked plane's upper and lower guns turn with its wings.
+[[nodiscard]] Vec up_of(const Body& b) noexcept {
+    const float h = b.heading_deg * kDegToRad;
+    const float bank = b.bank_deg * kDegToRad;
+    const Vec level{std::cos(h), -std::sin(h), 0.0f};
+    const Vec up = level_up_of(b);
+    const float c = std::cos(bank);
+    const float s = std::sin(bank);
+    return {up.x * c + level.x * s, up.y * c + level.y * s, up.z * c + level.z * s};
 }
 
 [[nodiscard]] int ticks_of(float seconds) noexcept {
@@ -303,6 +322,15 @@ float tracer_lift_px(const Round& r) noexcept {
     return r.lift_u * kModelHeightPxPerU;
 }
 
+bool laser_round(const World& w, const Round& r) noexcept {
+    if (r.owner < 0 || static_cast<std::size_t>(r.owner) >= w.bodies.size() || r.gun >= kMaxGuns) {
+        return false;
+    }
+    const PlaneType& type = plane_type(w.bodies[static_cast<std::size_t>(r.owner)].type);
+    return r.gun < type.gun_count &&
+           type.guns[static_cast<std::size_t>(r.gun)].type == GunType::XWingLaser;
+}
+
 Bomb bomb_between(const Bomb& m, float alpha) noexcept {
     const float back = (1.0f - std::clamp(alpha, 0.0f, 1.0f)) * kTickSeconds;
     Bomb at = m;
@@ -356,6 +384,7 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
     const bool split = has_mg && has_cannon;
     const Vec nose = nose_of(b);
     const Vec wing = right_wing_of(b);
+    const Vec up = up_of(b);
     const float h = b.heading_deg * kDegToRad;
     for (int g = 0; g < std::min(plane.gun_count, kGunSlots); ++g) {
         const GunSpec& spec = plane.guns[static_cast<std::size_t>(g)];
@@ -387,9 +416,9 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
             r.x = b.x + nose.x * out + std::cos(h) * spec.side_u;
             r.y = b.y + nose.y * out - std::sin(h) * spec.side_u;
             r.z = b.z + nose.z * out;
-            r.drawn_dx_u = (wing.x - std::cos(h)) * spec.side_u;
-            r.drawn_dy_u = (wing.y + std::sin(h)) * spec.side_u;
-            r.lift_u = wing.z * spec.side_u;
+            r.drawn_dx_u = (wing.x - std::cos(h)) * spec.side_u + up.x * spec.height_u;
+            r.drawn_dy_u = (wing.y + std::sin(h)) * spec.side_u + up.y * spec.height_u;
+            r.lift_u = wing.z * spec.side_u + up.z * spec.height_u;
             r.vx = nose.x * speed;
             r.vy = nose.y * speed;
             r.vz = nose.z * speed;

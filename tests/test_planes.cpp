@@ -287,6 +287,7 @@ TEST_CASE(
                                                           {PlaneId::Heyford, 21000.0f},
                                                           {PlaneId::Blenheim1, 27280.0f},
                                                           {PlaneId::F22A, 65000.0f},
+                                                          {PlaneId::XWing, 65000.0f},
                                                           // The US fighters of 1943-45 (#247).
                                                           {PlaneId::P47D, 40500.0f},
                                                           {PlaneId::F6F3, 37000.0f},
@@ -514,6 +515,11 @@ TEST_CASE("Guns are named by nation and units: .303 on British planes, 7.9 in me
     CHECK(std::string(gun_label(Calibre::Heavy, Nation::US, UnitSystem::Metric)) == ".50");
     CHECK(std::string(gun_label(Calibre::Heavy, Nation::Japan, UnitSystem::Metric)) == "12.7");
     CHECK(std::string(gun_label(Calibre::Heavy, Nation::Japan, UnitSystem::Imperial)) == ".50");
+    // The XF-77 Starling's laser is named by its gun, not by its 20 mm-equivalent calibre.
+    CHECK(std::string(gun_display_label(GunType::XWingLaser, Calibre::Cannon20, Nation::US,
+                                        UnitSystem::Imperial)) == "L-7");
+    CHECK(std::string(gun_display_label(GunType::M61a2, Calibre::Cannon20, Nation::US,
+                                        UnitSystem::Imperial)) == "20mm");
     CHECK(GunSpec{}.barrels == 1); // one gun an entry, unless it stands for a pair
 }
 
@@ -1989,8 +1995,8 @@ TEST_CASE("Every plane with its engines out on its wings loses an engine with a 
         CHECK(hung == out_on_wings);
     }
     // The B-10B, He 111B-2, B-6A, Do 23G, Heyford, Blenheim I, Bf 110C, P-38F, Beaufighter I,
-    // Mosquito FB.VI and Ki-45.
-    CHECK(twins == 11);
+    // Mosquito FB.VI, Ki-45 and the XF-77 Starling's wing-pair engines.
+    CHECK(twins == 12);
 }
 
 TEST_CASE("Germany's fighters of 1943-45, batch 1, carry the owner's approved figures (#247)") {

@@ -72,6 +72,11 @@ TEST_CASE("A plain gun file reads, with the defaults for what it leaves out") {
     CHECK(s.variants == kDefaultGunVariants);
     CHECK(s.jitter == kDefaultGunJitter);
     CHECK(s.spin_ms == 0);
+    CHECK_FALSE(s.laser);
+    CHECK(s.laser_from_mhz == 0);
+    CHECK(s.laser_to_mhz == 0);
+    CHECK(s.laser_over_ms == 0);
+    CHECK(gun_laser_table_ms(s) == 0);
 }
 
 TEST_CASE("Every setting reads into its plain number") {
@@ -97,6 +102,28 @@ TEST_CASE("Every setting reads into its plain number") {
     CHECK(s.variants == 6);
     CHECK(s.jitter == 1311);
     CHECK(s.spin_ms == 400);
+}
+
+TEST_CASE("A laser spec: a falling chirp instead of a firearm, with no action, weight or recoil") {
+    const GunSpecParse p = parse("gun 1\nname L-7 LASER CANNON\ncalibre cannon20\nenergy 55.1\n"
+                                 "laser 2400 500 0.11\n");
+    REQUIRE(p.ok());
+    const GunSoundSpec& s = p.spec;
+    CHECK(s.laser);
+    CHECK(s.laser_from_mhz == 2'400'000);
+    CHECK(s.laser_to_mhz == 500'000);
+    CHECK(s.laser_over_ms == 110);
+    CHECK(s.calibre == Calibre::Cannon20);
+    CHECK(s.energy_j == 55'100);
+    CHECK(s.action == GunAction::ClosedBolt); // the default, never read for a laser
+    CHECK(s.weight_g == 0);
+    CHECK(s.impulse_mns == 0);
+    // Its table is its chirp and a tail, half as long again plus 20 ms.
+    CHECK(gun_laser_table_ms(s) == 110 * 3 / 2 + 20);
+    // A firearm still needs its action, weight and impulse; a laser doesn't.
+    CHECK(parse("gun 1\nname X\ncalibre rifle\nenergy 3\nlaser 2400 500 0.11\n").ok());
+    CHECK(first_error("gun 1\nname X\ncalibre rifle\nenergy 3\n") ==
+          "4: a gun needs its action (action open-bolt)");
 }
 
 TEST_CASE("Each calibre and action has its word, and reads back from it") {
@@ -165,6 +192,10 @@ TEST_CASE("Mistakes are listed by line") {
     CHECK(first_error(with("jitter 0.2\n")).rfind("8: jitter is", 0) == 0);
     CHECK(first_error(with("jitter -0.01\n")).rfind("8: jitter is", 0) == 0);
     CHECK(first_error(with("spin 6\n")).rfind("8: spin is", 0) == 0);
+    CHECK(first_error(with("laser 100 500 0.1\n")).rfind("8: laser is written like", 0) == 0);
+    CHECK(first_error(with("laser 2400 50 0.1\n")).rfind("8: laser is written like", 0) == 0);
+    CHECK(first_error(with("laser 2400 500 0.01\n")).rfind("8: laser is written like", 0) == 0);
+    CHECK(first_error(with("laser 2400 500\n")).rfind("8: laser is written like", 0) == 0);
     // Words a key doesn't know.
     CHECK(
         first_error("gun 1\nname X\ncalibre 20mm\nenergy 3\naction gas\nweight 10\nimpulse 10\n") ==
@@ -282,6 +313,7 @@ TEST_CASE("Every gun type's shipped spec reads cleanly, with the figures the spe
         GunAction action;
         std::int32_t weight_g;
         std::int32_t impulse_mns;
+        bool laser = false;
     };
     // design/sound_guns.md, The guns in the game (S14: the rounds' masses and speeds, the guns'
     // weights; the impulse 1.3 x the momentum), in GunType's order: the five named guns of build
@@ -328,6 +360,10 @@ TEST_CASE("Every gun type's shipped spec reads cleanly, with the figures the spe
          125'000},
         {"ho5", "HO-5 20 MM", Calibre::Cannon20, 24'500, GunAction::ClosedBolt, 37'000, 89'200},
         {"ho3", "HO-3 20 MM", Calibre::Cannon20, 46'700, GunAction::Gas, 45'000, 151'000},
+        // The XF-77 Starling's laser: a 20 mm-equivalent bolt, its calibre and energy standing in
+        // for the gun's, and no firearm's action, weight or impulse (the default action, zeros).
+        {"xwing-laser", "L-7 LASER CANNON", Calibre::Cannon20, 55'100, GunAction::ClosedBolt, 0, 0,
+         true},
     };
     REQUIRE(std::size(kShipped) == static_cast<std::size_t>(kGunTypes));
     for (std::size_t i = 0; i < std::size(kShipped); ++i) {
@@ -342,9 +378,20 @@ TEST_CASE("Every gun type's shipped spec reads cleanly, with the figures the spe
         CHECK(p.spec.name == s.name);
         CHECK(p.spec.calibre == s.calibre);
         CHECK(p.spec.energy_j == s.energy_j);
-        CHECK(p.spec.action == s.action);
-        CHECK(p.spec.weight_g == s.weight_g);
-        CHECK(p.spec.impulse_mns == s.impulse_mns);
+        CHECK(p.spec.laser == s.laser);
+        if (s.laser) {
+            CHECK(p.spec.action == GunAction::ClosedBolt);
+            CHECK(p.spec.weight_g == 0);
+            CHECK(p.spec.impulse_mns == 0);
+            CHECK(p.spec.laser_from_mhz == 2'400'000);
+            CHECK(p.spec.laser_to_mhz == 500'000);
+            CHECK(p.spec.laser_over_ms == 110);
+            CHECK(p.spec.jitter == 0); // a laser has no mechanism to jitter
+        } else {
+            CHECK(p.spec.action == s.action);
+            CHECK(p.spec.weight_g == s.weight_g);
+            CHECK(p.spec.impulse_mns == s.impulse_mns);
+        }
         // Nothing set by hand but the M61A2's feed and its electric drive: the model's own figures
         // (design/sound_guns.md, The gun spec files: the optional lines are for tuning by ear).
         CHECK(p.spec.report_mhz == 0);

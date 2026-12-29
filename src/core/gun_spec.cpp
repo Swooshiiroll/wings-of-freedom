@@ -123,6 +123,7 @@ enum Key : std::uint8_t {
     kVariants,
     kJitter,
     kSpin,
+    kLaser,
     kKeys
 };
 
@@ -379,6 +380,22 @@ void read_line(Reader& r, int line, const std::vector<std::string_view>& t,
             return;
         }
         s.spin_ms = *ms;
+    } else if (key == "laser") {
+        if (!once(kLaser)) {
+            return;
+        }
+        const auto from = n == 4 ? read_in(t[1], 200 * kMicro, 8000 * kMicro, 1000) : std::nullopt;
+        const auto to = n == 4 ? read_in(t[2], 100 * kMicro, 8000 * kMicro, 1000) : std::nullopt;
+        const auto over = n == 4 ? read_in(t[3], 20'000, 500'000, 1000) : std::nullopt;
+        if (!from || !to || !over) {
+            r.fail(line, "laser is written like: laser 2400 500 0.11 (Hz 200-8000, Hz 100-8000, s "
+                         "0.02-0.5)");
+            return;
+        }
+        s.laser = true;
+        s.laser_from_mhz = *from;
+        s.laser_to_mhz = *to;
+        s.laser_over_ms = *over;
     } else {
         r.fail(line, "unknown setting " + quoted(key));
     }
@@ -424,7 +441,8 @@ void read_text(Reader& r, std::string_view text, const GunSpecSource& source, in
         r.fail(1, "a gun file starts with its format: gun 1");
         return;
     }
-    // Everything a gun needs, its own or its `like`'s.
+    // Everything a gun needs, its own or its `like`'s. A laser has no action, weight or recoil: its
+    // `laser` line is its sound, and its calibre and energy its damage and level.
     const auto has = [&r](Key k) { return r.seen[k] != 0 || r.inherited[k]; };
     const std::array<std::pair<Key, const char*>, 6> needed{
         {{kName, "a name (name BROWNING .303 MK II)"},
@@ -434,6 +452,9 @@ void read_text(Reader& r, std::string_view text, const GunSpecSource& source, in
          {kWeight, "its weight (weight 10)"},
          {kImpulse, "its recoil's impulse (impulse 10)"}}};
     for (const auto& [k, what] : needed) {
+        if (r.spec.laser && (k == kAction || k == kWeight || k == kImpulse)) {
+            continue;
+        }
         if (!has(k)) {
             r.fail(last_line, std::string("a gun needs ") + what);
         }
@@ -493,6 +514,15 @@ int gun_table_ms(Calibre calibre, GunAction action) noexcept {
         return 450;
     }
     return 60;
+}
+
+int gun_laser_table_ms(const GunSoundSpec& spec) noexcept {
+    if (!spec.laser) {
+        return 0;
+    }
+    // The chirp, and half as long again for the thrum to die, less the chirp itself: 1.5 x over
+    // plus 20 ms.
+    return spec.laser_over_ms * 3 / 2 + 20;
 }
 
 GunSpecParse parse_gun_spec(std::string_view text, const GunSpecSource& source) {

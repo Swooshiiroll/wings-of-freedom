@@ -279,7 +279,7 @@ constexpr std::array<LookSpec, 3> kLooks{{{WreckLook::Steep, 70.0f, "STEEP 70: S
 
 std::vector<CrashSection> wreck_sections() {
     std::vector<CrashSection> out;
-    // Every plane in the three looks (the secret F-22 stays off).
+    // Every plane in the three looks (the secret planes stay off).
     constexpr std::array<PlaneId, 6> kFighters{PlaneId::P12E,  PlaneId::P26A,  PlaneId::P36A,
                                                PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B};
     constexpr std::array<PlaneId, 4> kBombers{PlaneId::B6A, PlaneId::Do23G, PlaneId::B10B,

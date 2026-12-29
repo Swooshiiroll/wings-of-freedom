@@ -309,7 +309,10 @@ void GunVoice::heard(std::int32_t pace) noexcept {
 
 void GunVoice::restart(int slot) noexcept {
     // The burst's first barrel (no barrel firing anywhere) at once (decided 29); the rest up to
-    // start_ms late, from the slot's own stream.
+    // start_ms late, from the slot's own stream. A laser's cannons all fire at once, a quad burst:
+    // there are no solenoids or bolts to come up late.
+    const GunSlotPlay& sp = slots_[static_cast<std::size_t>(slot)];
+    const bool together = sp.tables != nullptr && sp.tables->laser;
     bool any = false;
     for (int i = 0; i < barrel_count_; ++i) {
         any = any || barrels_[static_cast<std::size_t>(i)].running;
@@ -320,7 +323,7 @@ void GunVoice::restart(int slot) noexcept {
             continue;
         }
         const bool first = !any && b.gun == 0;
-        const std::int64_t delay = first ? 0 : (next_random(slot) * delay_most_) >> 16;
+        const std::int64_t delay = first || together ? 0 : (next_random(slot) * delay_most_) >> 16;
         b.running = true;
         b.fresh = true;
         b.nominal_q16 = (now_ + delay) << 16;

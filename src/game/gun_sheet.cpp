@@ -293,6 +293,7 @@ struct GunRow {
     std::string id;
     double energy_kj = 0.0;
     std::int32_t rpm = 0;
+    bool laser = false; // the Starling's laser: a chirp, not a report
     std::string action;
     double report_hz = 0.0;
     double ring_hz = 0.0;
@@ -484,7 +485,7 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
                              says + "  (" + std::to_string(rpm) + " A MINUTE, CLOSE, CRACK-LED)", c,
                              cn));
         }
-        guns.push_back({id, spec.energy_j / 1000.0, rpm, action_word(spec.action),
+        guns.push_back({id, spec.energy_j / 1000.0, rpm, spec.laser, action_word(spec.action),
                         t->report_mhz / 1000.0, t->ring_mhz / 1000.0, t->knock_mhz / 1000.0, pulse,
                         bn.peak_db, bn.rms_db,
                         band_share_db(burst.samples, kBodyLowHz, kBodyHighHz), report_centre_hz(*t),
@@ -880,7 +881,12 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
 
     // ---- The guards ----
     const bool pulse_ok = !guns.empty() && std::abs(worst_pulse) < kMaxPulseError;
-    std::vector<GunRow> by_energy = guns;
+    std::vector<GunRow> by_energy;
+    for (const GunRow& g : guns) {
+        if (!g.laser) {
+            by_energy.push_back(g); // a laser has no report whose centre the energy sets
+        }
+    }
     std::sort(by_energy.begin(), by_energy.end(),
               [](const GunRow& a, const GunRow& b) { return a.energy_kj < b.energy_kj; });
     bool order_ok = !by_energy.empty();
@@ -915,13 +921,16 @@ int save_gun_models(const std::string& base, const std::string& folder, std::str
     const bool bed_ok = hurricane != nullptr && over_bed >= kOverBedLow && over_bed <= kOverBedHigh;
     const bool sim_ok = hurricane != nullptr && std::abs(over_sim) <= kSimLevelWithin;
     numbers += "guns' guards (#408 build plans B and C, thump-led)\n";
-    numbers += std::string("  each gun's pulse within 2% of its game rate: ") +
+    numbers += std::string("  each firearm's pulse within 2% of its game rate: ") +
                (pulse_ok ? "pass" : "FAIL") + " (furthest " + worst_pulse_id + ", " +
                fixed(100.0 * worst_pulse, 2) + "%)\n";
     numbers += std::string("  the report centres in the energies' order (energies within ") +
                fixed(100.0 * kOrderTie, 0) +
                "% may fall either way): " + (order_ok ? "pass" : "FAIL (" + out_of_order + ")") +
                " (" + order + " Hz)\n";
+    numbers += "  (xwing-laser is left out of the report-centre guard: its chirp falls from its "
+               "`laser` line, not from its energy. Its dry pulse still reads its 16.7 shots a "
+               "second; the full-level burst's 33.3 a second is that envelope's second harmonic)\n";
     numbers += std::string("  the loudest ARCADE fit under -1 dBFS: ") +
                (peak_ok ? "pass" : "FAIL") +
                (loudest != nullptr ? " (" + loudest->id + ", " + fixed(loudest->peak, 1) + " dBFS)"

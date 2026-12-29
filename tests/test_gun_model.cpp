@@ -335,6 +335,45 @@ TEST_CASE("A spec, id and rate build the same tables every time; another id, oth
           doctest::Approx(shot_centre_hz(table_of(c, GunMix::Outside, 0), 0)).epsilon(0.001));
 }
 
+TEST_CASE(
+    "A laser bolt (the XF-77 Starling's L-7s): a bright falling chirp, no thump, its mixes the "
+    "report alone") {
+    const GunSoundSpec spec = shipped_spec("xwing-laser");
+    REQUIRE(spec.laser);
+    const GunTables t = build_gun_tables(spec, "xwing-laser", 1000);
+    CHECK(t.laser);
+    CHECK(t.pre == 0);                          // no mechanism: the bolt starts at the shot
+    CHECK(t.length == (110 * 3 / 2 + 20) * 48); // its chirp and a tail
+    CHECK(t.variants == kDefaultGunVariants);
+    // The laser's tables are integer-only and pinned on MSVC and checked with clang, as the
+    // firearms' are (design/sound_guns.md, Determinism and tests): every mix and variant at 1,000
+    // a minute.
+    CHECK(hash_samples(t.samples) == 10778220322030582110ull);
+    // No thump and no mechanism: close and outside are the same report, variant by variant; the
+    // cockpit installations are that report turned down.
+    for (int v = 0; v < t.variants; ++v) {
+        CAPTURE(v);
+        const std::vector<std::int16_t> outside = table_of(t, GunMix::Outside, v);
+        CHECK(table_of(t, GunMix::Close, v) == outside);
+        CHECK(table_of(t, GunMix::Cowl, v) != outside);
+        CHECK(energy_db(table_of(t, GunMix::Cowl, v)) < energy_db(outside));
+        CHECK(energy_db(table_of(t, GunMix::Wing, v)) > energy_db(table_of(t, GunMix::Cowl, v)));
+        // Every shot starts and ends in silence, and the variants differ.
+        CHECK(outside.front() == 0);
+        CHECK(outside.back() == 0);
+    }
+    CHECK(table_of(t, GunMix::Outside, 0) != table_of(t, GunMix::Outside, 1));
+    // It's a bright bolt, not a low thump: most of its power is above the thump's 120 Hz knock.
+    const std::vector<std::int16_t> outside = table_of(t, GunMix::Outside, 0);
+    CHECK(band_share_db(outside, 200.0, 24'001.0) > -3.0);
+    // The chirp falls: the first 50 ms' spectrum is higher than the last 50 ms'.
+    const double early = shot_centre_hz(outside, 1000);
+    const double late = shot_centre_hz(outside, 5000);
+    CAPTURE(early);
+    CAPTURE(late);
+    CHECK(early > late * 1.2);
+}
+
 TEST_CASE("Body (decided 26): a shot's power between the thump and the crack, 200-800 Hz, isn't "
           "scooped out") {
     // Step A's Browning burst had 13 dB of its power there less than a flat share would; the
@@ -524,8 +563,8 @@ TEST_CASE("The mechanism, off in every mix since decided 45, gives the same samp
     }
 }
 
-TEST_CASE("The guards (design/sound_guns.md, Validation) on every shipped gun: its pulse within 2% "
-          "of its game rate, and the report centres in the energies' order") {
+TEST_CASE("The guards (design/sound_guns.md, Validation) on every shipped firearm: its pulse "
+          "within 2% of its game rate, and the report centres in the energies' order") {
     struct Measured {
         std::string id;
         std::int32_t energy_j;
@@ -543,7 +582,12 @@ TEST_CASE("The guards (design/sound_guns.md, Validation) on every shipped gun: i
         const std::int32_t rpm = gun_sheet_rpm(type);
         const GunSoundSpec spec = shipped_spec(id);
         const GunTables t = build_gun_tables(spec, id, rpm);
-        centres.push_back({id, spec.energy_j, report_centre(t)});
+        // A laser's bolt isn't a muzzle report: its chirp falls from its `laser` line, not from its
+        // energy, so it has no report centre to keep in that order. Its pulse is still its game
+        // rate (the dry measure reads 16.67 a second), so that guard holds it too.
+        if (type != GunType::XWingLaser) {
+            centres.push_back({id, spec.energy_j, report_centre(t)});
+        }
         const double rate = rpm / 60.0;
         if (rate > 50.0) {
             continue; // the M61A2's shots are a tone: the sheet reads its rate from its spectrum

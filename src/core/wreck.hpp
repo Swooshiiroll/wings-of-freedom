@@ -51,6 +51,7 @@ enum class WreckLook : std::uint8_t {
 [[nodiscard]] constexpr int propeller_blades(PlaneId id) noexcept {
     switch (id) {
     case PlaneId::F22A:
+    case PlaneId::XWing:
         return 0;
     case PlaneId::P26A:
     case PlaneId::He51B:

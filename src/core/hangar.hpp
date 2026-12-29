@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "core/progress.hpp"
@@ -35,19 +36,20 @@ struct HangarRow {
     int index = 0; // the line step
 };
 // The rows: the planes by their line step, Fly, Reset progress (in training: Rules), Quit, the
-// nation tab, the secret plane, the page tab and the campaign's Rules.
+// nation tab, the secret planes' rows, the page tab and the campaign's Rules.
 inline constexpr int kHangarFly = kMaxLine;
 inline constexpr int kHangarReset = kHangarFly + 1;
 // Training's Rules button, in Reset's place: the range's options (#234).
 inline constexpr int kHangarRules = kHangarReset;
 inline constexpr int kHangarQuit = kHangarFly + 2;
 inline constexpr int kHangarNation = kHangarFly + 3;
-// The secret plane's row, under the page's planes once it's unlocked (design/aircraft_tree.md).
+// The secret planes' rows, under the page's planes once unlocked (design/aircraft_tree.md): the
+// F-22A at kHangarSecret, the XF-77 Starling at kHangarSecret + 1.
 inline constexpr int kHangarSecret = kHangarFly + 4;
-inline constexpr int kHangarPage = kHangarFly + 5; // the page tab row
+inline constexpr int kHangarPage = kHangarSecret + kSecretPlaneCount; // the page tab row
 // The campaign's Rules button (#361), under Fly: its save slot's GAME RULES.
-inline constexpr int kHangarSlotRules = kHangarFly + 6;
-inline constexpr int kHangarRows = kHangarFly + 7;
+inline constexpr int kHangarSlotRules = kHangarPage + 1;
+inline constexpr int kHangarRows = kHangarSlotRules + 1;
 [[nodiscard]] HangarRow hangar_row(int row) noexcept;
 
 struct Hangar;
@@ -74,15 +76,20 @@ struct Hangar {
     // The host just refused a purchase (the vault spent first): INSUFFICIENT FUNDS shows in the
     // hint's place for a moment (owner; the front end times it).
     bool refused = false;
-    // The secret plane: whether its row shows (the front end says: unlocked, and on the US tab),
-    // whether it's the plane being looked at (it has no fitting screen), and whether it's the one
-    // picked.
-    bool secret = false;
-    bool showing_secret = false;
-    bool secret_flying = false;
+    // The secret planes (kSecretPlanes, one bit each): whether each row shows (the front end says:
+    // unlocked, and on the US tab), whether one is the plane being looked at (showing_secret is
+    // 0 for none, else its index + 1), and whether each is the one picked.
+    std::array<bool, kSecretPlaneCount> secret_shown{};
+    std::array<bool, kSecretPlaneCount> secret_flying{};
+    int showing_secret = 0;
 };
-// Shows or hides the secret plane's row. `chosen`: it's the plane to fly; the hangar opens on it.
-void hangar_secret(Hangar& h, bool shown, bool chosen) noexcept;
+// Shows or hides one secret plane's row. `chosen`: it's the plane to fly, and no other secret plane
+// is chosen; if it wasn't already chosen, the hangar opens on it.
+void hangar_secret(Hangar& h, PlaneId plane, bool shown, bool chosen) noexcept;
+// The secret plane chosen to fly, if any.
+[[nodiscard]] std::optional<PlaneId> chosen_secret(const Hangar& h) noexcept;
+// The secret plane whose stats show, if any.
+[[nodiscard]] std::optional<PlaneId> shown_secret(const Hangar& h) noexcept;
 // A hangar on `line`, on the plane at `step`, its page shown.
 [[nodiscard]] Hangar hangar_on(FighterLine line, int step) noexcept;
 // The hangar as it opens: on the plane chosen to fly.
@@ -129,8 +136,8 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p);
 // opens the range's options; Fly flies the range.
 HangarAction hangar_select_training(Hangar& h, RangeSetup& s, const NationProgress* own = nullptr);
 // Right (owner, 2026-12-09, #298). On a plane you own, what Enter does: it's the one to fly, and
-// its fitting screen opens. On one to buy, or the secret plane, nothing: buying stays on Enter. On
-// the nation and page tabs, as hangar_side.
+// its fitting screen opens. On one to buy, or either secret plane, nothing: buying stays on
+// Enter. On the nation and page tabs, as hangar_side.
 HangarAction hangar_right(Hangar& h, NationProgress& n, const Prices& p);
 // The same in training, where every plane is free: Right on any plane opens its fitting screen.
 HangarAction hangar_right_training(Hangar& h, RangeSetup& s, const NationProgress* own = nullptr);

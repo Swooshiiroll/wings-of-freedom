@@ -6,19 +6,25 @@
 > the end (rows 1-9). Anything they don't settle is in Open questions, each with a
 > recommendation. Nothing here changes the simulation's results, sync or saves. The audio engine
 > is `design/sound.md`, and the engines' model is `design/sound_engine_model.md`.
+>
+> **The XF-77 Starling's laser (2026-12-28):** the easter egg's `xwing-laser` (the L-7 in game), a
+> 29th gun type and the model's one laser (A laser's bolt), heard and approved by the owner.
+> Nothing else about the guns changes.
 
 ## At a glance
 
 - **28 real gun types** in the game (22, and Japan's six), from the Vickers .303 to the M61A2, each at the rate its
-  data gives (Guns in the game).
+  data gives (Guns in the game), and **one laser**: the XF-77 Starling's L-7 (spec id
+  `xwing-laser`), the game's only fictional gun (A laser's bolt).
 - **A small gun model**, not recipes. Each gun type has a spec file of real figures: muzzle
-  energy, action, cycle and weight. At load, the spec builds a few shot tables, the way the
-  engine model builds from real specs. It is integer-only and deterministic (The gun model).
+  energy, action, cycle and weight (the laser's `laser` line takes the place of the action, weight
+  and recoil). At load, the spec builds a few shot tables, the way the engine model builds from
+  real specs. It is integer-only and deterministic (The gun model).
 - **One gun voice per firing plane**, not one per shot. Inside it, each real gun is a barrel with
   its own clock, a little off the others' rate and phase. Eight Brownings become eight rhythms
   drifting in and out of step: a thick roar. The shot count matches the simulation's exactly.
 - **Hits by calibre × surface:** fabric, metal, an engine's block, armour and wood. The surface is
-  chosen per part, from a construction table covering all 55 planes.
+  chosen per part, from a construction table covering all 56 planes.
 - **Near misses** crack by calibre (the real N-wave), with a whizz on very close passes. **An
   empty-gun click** sounds in your cockpit.
 - **Most of it is derived in the front end** from what the simulation already sends. The main
@@ -58,9 +64,11 @@ The table with each answer and where this spec carries it out is Decided, at the
 
 ### The gun types
 
-Each type is a real gun with its own sound. The id names its spec file. *Rate* is the real
+Each type but one is a real gun with its own sound. The id names its spec file. *Rate* is the real
 cyclic rate of one gun. *Game* is the rate the game's data uses for one gun: `GunSpec::rpm`
-divided by `barrels`.
+divided by `barrels`. The exception is `xwing-laser`: the XF-77 Starling's L-7 laser cannon
+(`design/planes/xwing.md`; the T-65B's Taim & Bak KX9 in its research basis), the game's one
+fictional gun, which fires a falling chirp rather than a muzzle report.
 
 | Id | Real gun | Game calibre | Real rate | Game | Muzzle velocity | Projectile | Action | Sources |
 |---|---|---|---|---|---|---|---|---|
@@ -86,9 +94,10 @@ divided by `barrels`.
 | `vickers-s` | Vickers S 40 mm | Cannon40 | 100 | 100 | 570 m/s (1,870 ft/s) | 1,361 g solid shot | long recoil *nc*, 15-round magazine | S15 |
 | `molins-57` | Molins 6-pdr (Class M) | Cannon57 | about 55 | 55 | 892 m/s | 2,860 g solid shot | autoloader | S16 [cal 12] |
 | `m61a2` | M61A2 | Cannon20 | 4,000 or 6,000 (switchable) | 6,000 | 1,050 m/s *nc* | about 100 g *nc* | electric rotary, 6 barrels | S13 |
+| `xwing-laser` | L-7 laser cannon (the XF-77 Starling) | Cannon20 | — | 1,000 | — | — | laser: a falling chirp, no mechanism | [xwing] |
 
 *nc*: not confirmed. [cal n] is a source in `design/calibres.md`, and [planes n] one in
-`design/planes.md`.
+`design/planes.md`; [xwing] is `design/planes/xwing.md`.
 
 ### Who carries which
 
@@ -119,6 +128,7 @@ one gun's, in the game's data.
 | `vickers-s` | **Hurricane IIc:** 2 (2 pods). |
 | `molins-57` | **Mosquito VI:** 2 (1). |
 | `m61a2` | **F-22A** (1). |
+| `xwing-laser` | **XF-77 Starling** (4: one at each S-foil tip, upper and lower on either side, 1,000 a minute each). |
 
 - **The Fury I's Yugoslav wing guns** (GUNS 1: 1,000 est.) are of unknown type: the ladder gives
   no calibre beyond 7.7 mm. Q13e.
@@ -195,6 +205,10 @@ and the sound plays the game's rate either way.
 | `bk37` | 216.5 | 4.16 | 385 | +9.3 |
 | `vickers-s` | 221.1 | 4.19 | 380 | +9.3 |
 | `molins-57` | 1,138 | 7.24 | 220 | +12.9 |
+
+The XF-77 Starling's L-7 is the one gun type not in this table: it has no muzzle report. Its spec's
+`energy` (55.1 kJ, the 20 mm's) sets only its level; its pitch is its own falling chirp (A laser's
+bolt).
 
 ### The mechanism's cycle
 
@@ -330,10 +344,14 @@ line, as `assets/sound/engines/` does. A `custom/sound/guns/` file of the same n
 | `variants <n>` | shot variants (start 4) |
 | `jitter <share>` | shot-to-shot cycle jitter (start 0.01) |
 | `spin <s>` | rotary guns: spin-up time (0: none) |
+| `laser <from> <to> <over>` | a laser instead of a firearm: a falling chirp from `from` Hz to `to` Hz over `over` s (A laser's bolt) |
 
 - **`action`, `event`, `weight` and `ring` change nothing you hear** while every mix has the mechanism
   off (decided 45), but for `action rotary`'s shorter table. The sound board and `numbers.txt` leave
   them out.
+- **A laser leaves `action`, `weight` and `impulse` out:** its `laser` line is its sound, while its
+  `calibre` still sets the damage and the hit sound of its bolts and its `energy` their level. A
+  firearm still needs all six fields.
 - **A gun type with no spec plays its calibre's generic spec** (`rifle`, `heavy`, `cannon20`,
   ...), so a new gun type always sounds. A test fails if a gun type used by any plane has no spec
   (as a missing engine row does).
@@ -396,8 +414,35 @@ Q16 multiplies, the sine table, xorshift noise and the synth's `Svf`.
   | 30 mm | 200 ms |
   | 37-40 mm | 300 ms |
   | 57 mm | 450 ms |
+  | A laser (the XF-77 Starling's L-7) | its chirp and a tail: 1.5 × `over` + 20 ms (50-770 ms) |
 
-  Longer tails come from the voice's shared body (below), not from each table.
+  Longer tails come from the voice's shared body (below), not from each firearm's table. A laser's
+  table is its own whole sound, tail included.
+
+  **A laser's bolt (the XF-77 Starling's L-7, `xwing-laser`).** A spec with `laser` builds no report,
+  mechanism or thump: its table is one synthesized bolt per variant (`core/gun_model.cpp`,
+  `render_laser`), at the report's levels alone. The T-65B's four KX9s could fire all at once, a
+  quad burst (S30), and the game's four L-7s do the same; the bolt is the classic laser "pew": a
+  struck metal spring's quick high-to-low chirp (S29), synthesized here from the model's own waves
+  and not sampled.
+  - a **fundamental**: a sine with a saw under it (60% sine, 40% saw), its phase stepping at the
+    falling pitch;
+  - a **ring** at 2.74 times the pitch, 36% of the fundamental, for the metallic bite;
+  - a **low thrum** at half the pitch, 20%, for the bolt's weight;
+  - a **tick**: noise high-passed at 2.2 kHz, 18%, over the front.
+
+  The pitch falls from `from` to `to` over `over`, easing out: it does 81% of the fall in the first
+  10% of the time, the high frequencies leading. Every part rises over 2 ms (so no shot starts on a
+  tick) and dies over its share of the chirp: the fundamental over a third of it, the ring over a
+  sixth, the thrum over half, the tick over a twentieth (at least 2 ms). The table is the chirp and
+  a tail, 1.5 × `over` + 20 ms, faded over its last 3 ms. Its level is the report's, by energy,
+  from its `energy`; it has no lead, no thump and no mechanism, so close and outside are the same
+  sound and the cockpit installations are that report turned down as the table above says.
+  Variants also differ in pitch by 3% either way, on top of the model's ±1 dB and their own noise.
+  `xwing-laser` sets `jitter 0` (a laser has no mechanism to rattle its timing), and the gun voice
+  skips `start_ms` for a laser's table, so the four cannons fire together as a quad burst.
+  With the L-7's 2,400 Hz to 500 Hz over 0.11 s, a single shot measures a 3.4 kHz centre,
+  its zero-crossings falling from about 4 kHz in the first 40 ms to about 900 Hz in the last 60 ms.
 
 ## Many guns at once: the gun voice
 
@@ -488,6 +533,7 @@ Playheads are the shots in flight at once, on average: shots a second × table l
 | Beaufighter, 4 × Hispano + 6 × .303 | 43 + 115 | 13 |
 | Fw 190A-3, 2 × MG 17 + 2 × MG 151/20 + 2 × MG FF | 33 + 23 + 17 | 8 |
 | F-22A, M61A2 | 100 | 6 |
+| XF-77 Starling, 4 × L-7 laser | 67 | 12 |
 | Mosquito XVIII, 57 mm + 4 × .303 | 0.9 + 77 | 5 |
 
 The cap of 24 leaves room above the busiest fit's average. As built, only the Ju 87D's two MG 17s
@@ -698,6 +744,7 @@ Hits use the game's calibre (the projectile), not the gun type.
 | F4U-1D | metal | metal, the outer wing fabric aft of the spar (Q4) | metal (spot-welded panels) | metal; fabric rudder and plywood elevators (Q4) | a real fit (150 lb of plate) | S18 |
 | P-51D | metal | metal *nc* | metal *nc* | metal *nc* | a real fit | general |
 | F-22A | metal | metal (and composites *nc*) | metal | metal | none (no fits) | general |
+| XF-77 Starling | metal | metal | metal | metal | none (no fits) | alloy hull, `planes/xwing.md` |
 | B-10B | metal | metal | metal | metal | none (no fits) | S25 ("all-metal monoplane airframe") |
 | He 111B-2 | metal | metal *nc* | metal *nc* | metal *nc* | none (no fits) | general |
 | B-6A | metal | fabric *nc* | fabric *nc* | fabric *nc* | none (no fits) | S24 (its forebear the B-4A: "canvas-and-wood") |
@@ -1199,7 +1246,8 @@ The spec:
   thump-led. Since decided 45 each action is pinned with its mechanism turned back on too, so the
   model kept for it can't drift unheard. The synth's five hashes don't move. Step C adds one of an outside voice, passing with
   its Doppler (`tests/test_gun_voice.cpp`). Step D adds the hits' bank, a hash a surface, and hit
-  streams' (`tests/test_hit_model.cpp`, `tests/test_hit_voice.cpp`).
+  streams' (`tests/test_hit_model.cpp`, `tests/test_hit_voice.cpp`). The XF-77 Starling's L-7 adds
+  one of its laser bolt at 1,000 a minute, every mix and variant (`tests/test_gun_model.cpp`).
 - **Tests:**
   - the budget: exact counts, including a single 57 mm shot;
   - barrel 0 lands on the game's shot times, and the detunes sum to zero;
@@ -1422,10 +1470,15 @@ what to listen for.
 
 **Validation on the sheet (automatic guards, not targets):**
 
-- each gun's pulse is within 2% of its game rate (measured dry, with no body or limiter, while it
+- each firearm's pulse is within 2% of its game rate (measured dry, with no body or limiter, while it
   fires; past 50 shots a second, the M61A2's 100, the shots are a tone, so its rate is read from
   the pulse spectrum's peak near it instead);
 - the report centres fall in the energy order above;
+- `xwing-laser` is left out of the report-centre guard only: it has no report whose centre the
+  energy sets. Its dry pulse still reads its 16.7 shots a second (the sheet's full-level burst
+  picture says 33.3 Hz, that envelope's second harmonic). Its own test checks the chirp falls, its
+  close and outside mixes are the same report, its variants differ, and it starts and ends in
+  silence;
 - the loudest ARCADE fit peaks under −1 dBFS;
 - an eight-Browning burst, as played, is 4-8 dB over your engine's RMS in ARCADE and within 3 dB of
   it in SIMULATION (decided 39 and 40; until then 12-18 dB, ARCADE only);
@@ -1707,6 +1760,8 @@ step 0.
 - **S26** [Wikipedia: Hawker Typhoon](https://en.wikipedia.org/wiki/Hawker_Typhoon): the forward fuselage of "bolted and welded duralumin or steel tubes covered with skin panels"; the rear "a flush-riveted, semi-monocoque structure".
 - **S27** G. B. Whitham, "The flow pattern of a supersonic projectile", *Communications on Pure and Applied Mathematics* 5 (1952), 301-348: the N-wave's duration and peak pressure. This is the standard formula; the paper wasn't re-read for this spec.
 - **S28** Hopkinson-Cranz (cube-root) blast scaling: a blast's length and time scale with the cube root of its energy. This is the standard law, applied here by proxy.
+- **S29** [The Sound of a Laser Blaster: Acoustic Dispersion in Metal Springs Analyzed with Mobile Devices and Open-Source PC Audio Software](https://aipp.silverchair.com/aapt/pte/article/60/1/28/2848254/), *The Physics Teacher* 60 (2022), 28: a struck metal spring's signal changes from high to low pitch very quickly, "tiuu", the laser blaster's sound. The chirp's shape, not its samples: the model synthesizes its own.
+- **S30** [Wookieepedia: T-65B X-wing starfighter](https://starwars.fandom.com/wiki/T-65B_X-wing_starfighter): the four Taim & Bak KX9 lasers could fire singly, in alternating pairs, or all at once. The game's four L-7s fire as a quad burst.
 - **The game's own documents:**
   - `design/planes.md`: gun tables, rates and their sources [40], [41], [49], [54], and Flak;
   - `design/calibres.md`: the 23, 30, 37 and 57 mm, sources [1]-[17];
@@ -1725,7 +1780,8 @@ step 0.
 
 ### The six new types
 
-They make 28 gun types in all. *Game* is the rate `design/japan.md` gives one gun. The rates
+The six join the other 22 real guns, 28 real gun types in all (29 with the XF-77 Starling's L-7
+laser, A laser's bolt). *Game* is the rate `design/japan.md` gives one gun. The rates
 marked est. are the ones through the propeller.
 
 | Id | Gun | Calibre | Game rate | Velocity | Projectile | Weight | Action | Sources |

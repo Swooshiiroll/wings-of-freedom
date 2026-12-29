@@ -6,6 +6,7 @@ add_executable(wof_tests
   test_app_icon.cpp
   test_secret.cpp
   test_jet_panel.cpp
+  test_starling_panel.cpp
   test_layout.cpp
   test_menu.cpp
   test_intro.cpp

@@ -100,8 +100,11 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
 
 // A plane's name without its maker: "P-12E", "He 51B".
 [[nodiscard]] std::string short_name(PlaneId id) {
-    if (plane_type(id).secret) {
+    if (id == PlaneId::F22A) {
         return "F-22A RAPTOR"; // "Lockheed Martin" is two words of maker
+    }
+    if (id == PlaneId::XWing) {
+        return "XF-77 STARLING";
     }
     return std::string(model_name(id));
 }
@@ -401,7 +404,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     if (m.page == MenuPage::Base) {
         return m.training       ? ""
                : m.sos_landing  ? "SOS landing: service only, no shop"
-               : m.secret_plane ? "The F-22 takes no upgrades"
+               : m.secret_plane ? "This plane takes no upgrades"
                                 : "The battle waits for you";
     }
     if (m.page == MenuPage::Training) {
@@ -523,7 +526,7 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
         label = i == kBaseTakeOff ? "Take off"
                 : m.training      ? "Leave training"
                 : i == kBaseShop  ? (m.sos_landing    ? "Shop (closed after an SOS)"
-                                     : m.secret_plane ? "Shop (none for the F-22)"
+                                     : m.secret_plane ? "Shop (none for this plane)"
                                                       : "Shop")
                                   : "Stand down";
     } else if (m.page == MenuPage::Training) {
@@ -758,7 +761,7 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
             colour(r, SDL_Color{70, 82, 104, 255});
             SDL_RenderFillRect(r, &bar);
         }
-        // A row that can't be chosen is dimmed: the base's shop after an SOS or in the F-22.
+        // A row that can't be chosen is dimmed: the base's shop after an SOS or in a secret plane.
         const bool shut = m.page == MenuPage::Base && (m.sos_landing || m.secret_plane) &&
                           !m.training && i == kBaseShop;
         const SDL_Color c = shut ? dim : lit ? title : plain;

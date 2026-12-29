@@ -98,7 +98,7 @@ its own rated rpm over that.
 | 16 | Double Wasp (R-2800) | `double-wasp` | 18-cyl radial, 45.9 L, geared 0.5 | 2,700-2,800 | 2,700 | 405 Hz | 68 Hz (3-blade), 93 (4) | f6f3, f4u1d | 2 |
 | 17 | Double Wasp turbo | `double-wasp-turbo` | as 16, exhaust through a turbo-supercharger | 2,700-2,800 | 2,700 | 405 Hz | 90-93 Hz (4-blade) | p47d | 1 |
 | 18 | Cyclone (R-1820) | `cyclone` | 9-cyl radial, 29.9 L | 1,900-2,700 | 2,200 | 165 Hz | 62-76 Hz (2- and 3-blade) | b10b, b6a; p36a 3, f4f4 1 | 2 |
-| 19 | Jet (F119) | `jet` | twin-spool afterburning turbofan | - | (idle 0.6) | none (broadband) | - | f22 | 1 (music over it) |
+| 19 | Jet (F119) | `jet` | twin-spool afterburning turbofan | - | (idle 0.6) | none (broadband) | - | f22, xwing | 1 (music over it) |
 | 20 | Kotobuki | `kotobuki` | 9-cyl radial, 24.1 L, collector ring; direct drive or geared 0.6875 | 2,300-2,600 | 2,600 | 195 Hz | 60-77 Hz (2-blade), 89 (3) | a2n, a5m4, ki27b | none |
 | 21 | Sakae | `sakae` | 14-cyl radial, 27.9 L, collector ring, geared 0.6875 | 2,550-2,700 | 2,700 | 315 Hz | 62 Hz (2-blade), 88-93 (3) | a6m2, ki43, ki45 | none |
 | 22 | Sakae stacks | `sakae-stacks` | as 21, separate thrust stacks, geared 0.5833 | 2,750 | 2,750 | 321 Hz | 80 Hz (3-blade) | a6m5 | none |
@@ -125,6 +125,7 @@ owner's rule.
 | he111b | 2 x DB 600C/G | none (enemy bomber) |
 | do23g | 2 x BMW VI U (geared) | none (enemy bomber) |
 | f22 | 2 x F119-PW-100 | none |
+| xwing | 4 x FJ-77 (2 wing-pair nodes; inspired by the T-65B's 4 x Incom 4L4 fusial) | none |
 | fury1 | Kestrel IIS | 1: KESTREL S; 2: KESTREL VI; 3: KESTREL XVI (all Kestrel) |
 | gauntlet2 | Mercury VI S2 | 1: FAIREY 3-BLADE PROP, Mercury (prop only: 3-blade metal for 2-blade wooden) |
 | gladiator1 | Mercury IX | 1: MERCURY VIIIA (Mk II), Mercury, with a 3-blade metal prop for the 2-blade wooden |
@@ -172,7 +173,7 @@ tag the fit data (ladders → `tools/fit-data/gen.pl` → `fit_data.cpp`). Inste
 sits in its own table beside the ladders, owned by `wof-sound`, so the fit data stays untouched
 and the tests check the table against it.
 
-`core/engine_sound.cpp` holds every plane and engine step, 149 in all (121, and Japan's 28
+`core/engine_sound.cpp` holds every plane and engine step, 150 in all (122, and Japan's 28
 since 2026-12-22): each step's own real
 engine (owner's answer 6), its family, its rated rpm, its prop's blades and reduction, and from
 the plane, how many engines (`PlaneType::engines`). The tests (`tests/test_engine_sound.cpp`)
@@ -234,6 +235,7 @@ that's reordered, or changes its engine, fails them.
 | b6a (twin) | 0 | R-1820-1 CYCLONE | Cyclone | 1,900* | 2* | 1 (direct)* | 63.3 | 0.86 |
 | b10b (twin) | 0 | R-1820-33 CYCLONE | Cyclone | 2,200* | 3 | 0.5625* | 61.9 | 1.00 |
 | f22 (twin) | 0 | F119-PW-100 | Jet | - | - | - | - | - |
+| xwing (twin) | 0 | FJ-77 | Jet | - | - | - | - | - |
 | ar65 | 0 | BMW VI 7.3Z | BMW VI | 1,700 | 2 | 1 (direct) | 56.7 | 1.00 |
 |  | 1 | BMW VI 7.3Z | BMW VI | 1,700 | 2 | 1 (direct) | 56.7 | 1.00 |
 | he51b | 0 | BMW VI 7.3Z | BMW VI | 1,700 | 2 | 1 (direct) | 56.7 | 1.00 |
@@ -742,7 +744,8 @@ rated rpm (ground runs, taxiing and fly-pasts), so the pulse is compared with th
 
 ### 19. Jet (F119)
 
-- **Planes:** f22 (2 x F119-PW-100).
+- **Planes:** f22 (2 x F119-PW-100), and xwing (4 x FJ-77, grouped in two wing-pair nodes; the
+  XF-77 Starling's fictional engines, playing the same jet fallback with no F119 facts of its own).
 - **Facts** [26]: twin-spool afterburning turbofan, the spools counter-rotating; 3-stage fan,
   6-stage compressor, 1 + 1 turbine stages; bypass ratio 0.30; 26,000 lbf dry, over 35,000 with
   afterburner; 2D thrust-vectoring nozzle. Spool speeds and fan blade counts not found.
@@ -976,7 +979,7 @@ The table's "Its own touch" is as written since the warm rework; the pulses are 
 | `sakae-stacks` | The Sakae through separate stacks (fallback) | 321 Hz | 320.8 Hz | a sharper bark, cut at 8.5 kHz, no supercharger |
 | `ha109` | A big fourteen in a collector ring (fallback) | 309 Hz | 309.2 Hz | a strong half-rate voice (155 Hz), the darkest of Japan's fourteens (centre 399 Hz), no supercharger |
 | `homare` | A small, fast eighteen through separate stacks (fallback) | 450 Hz | 225.0 Hz (half) | the half-rate voice over the firing, as the Double Wasps; no supercharger |
-| `jet` | The F-22's broadband roar | none | none | a rumble under 220 Hz, a roar band at 300 to 900 Hz following the spool, a faint hiss, a soft afterburner crackle (bark 22, rough 0.9) and fan tones at 2.9 and 4.7 kHz (by ear: their real frequencies not found), spooling from 60% at idle; centre 534 Hz |
+| `jet` | The F-22A's and XF-77 Starling's broadband roar | none | none | a rumble under 220 Hz, a roar band at 300 to 900 Hz following the spool, a faint hiss, a soft afterburner crackle (bark 22, rough 0.9) and fan tones at 2.9 and 4.7 kHz (by ear: their real frequencies not found), spooling from 60% at idle; centre 534 Hz |
 
 **Against the recordings** (re-rendered after the warm rework, 2026-12-20): each family with a
 recording was rendered at the rpm share the recording implies, as its plane (factor, prop and
@@ -1326,7 +1329,7 @@ A5M4, and the B-6A, Heyford and Do 23G's pilots.
 | blenheim1 | closed | `design/planes/blenheim1.md`: the glazed nose of the pilot and navigator |
 | bf109b | closed | `design/planes/bf109b.md` (Crew: pilot, enclosed framed canopy) |
 | p36a | closed | `design/planes/p36a.md` (the canopy) |
-| every other plane | closed | the 1939-45 monoplanes (Hurricanes, Spitfires, Bf 109E to G, Fw 190s, Bf 110, Ju 87, P-40s, F4F, P-38, Beaufighter, Typhoon, Mosquito, Tempest, P-47, F6F, P-51s, F4U; Japan's Ki-27b, A6M2, Ki-43, Ki-44, Ki-45, Ki-61, A6M5, Ki-84 and N1K2-J) and the F-22: each one's `design/planes/<id>.md` models its canopy or hood |
+| every other plane | closed | the 1939-45 monoplanes (Hurricanes, Spitfires, Bf 109E to G, Fw 190s, Bf 110, Ju 87, P-40s, F4F, P-38, Beaufighter, Typhoon, Mosquito, Tempest, P-47, F6F, P-51s, F4U; Japan's Ki-27b, A6M2, Ki-43, Ki-44, Ki-45, Ki-61, A6M5, Ki-84 and N1K2-J), the F-22A and the XF-77 Starling: each one's `design/planes/<id>.md` models its canopy or hood |
 
 **Coming with later phases** (owner, 2026-12-19): an open cockpit also lets in more wind than a
 closed canopy (S2.4, #410), and your own guns thump through the airframe in SIMULATION (S2.2,

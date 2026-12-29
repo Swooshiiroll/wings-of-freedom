@@ -1,0 +1,20 @@
+# The XF-77 Starling's panel (design/starling_panel.md), drawn by
+# tools/dashboard-art/starling_panel.py: name x y w h (game pixels), main colour r g b.
+fill 24 27 31
+alt_face 273 14 35 53 8 10 12
+caution_face 2 2 55 65 8 10 12
+clocks_face 355 2 45 65 8 10 12
+damage_background 402 2 76 76 8 10 12
+damage_pilot_label 434 70 19 5 230 226 204
+damage_pilot_light 426 69 6 6 72 80 90
+engine_face 59 2 44 65 8 10 12
+heading_face 172 2 136 11 8 10 12
+horizon_face 311 2 42 65 8 10 12
+message_background 2 69 398 10 8 10 12
+panel_background 0 0 480 80 24 27 31
+radar_face 105 2 65 65 8 10 12
+runway_lamp_green 388 38 6 6 110 220 90
+runway_lamp_red 388 38 6 6 232 60 44
+runway_lamp_yellow 388 38 6 6 240 188 60
+speed_face 172 14 35 53 8 10 12
+target_face 208 14 64 53 8 10 12

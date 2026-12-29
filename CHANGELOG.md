@@ -5,6 +5,26 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **A second secret plane: the XF-77 Starling** (design/planes/xwing.md, design/aircraft_tree.md,
+  design/starling_panel.md). A free US easter egg beside the F-22A Raptor, outside the historical
+  lines: the **XF-77 Starling** (internal id `xwing`), an original fictional 1977 US starfighter
+  and the game's one fictional aircraft, with a shape and figures inspired by the Incom T-65B
+  X-wing from *Star Wars*; the game's own name, L-7 cannons and cockpit panel. Type
+  **STARFIGHTER** on the plane screen (either case, no time limit, a wrong letter starts over)
+  and a FREE row appears under the US planes beside RAPTOR's; `--xwing` opens
+  it unlocked and `--plane xwing` flies it at once. It is session-only (nothing is saved), takes no
+  fits or upgrades, earns no points or banked score (kills still count), is never flown by enemies
+  and is not offered on a multiplayer save. Four engines (the game's **FJ-77** jets) are modelled
+  as two wing-pair engine nodes (losing one side loses that pair and half the thrust), and four
+  **L-7** laser cannons as four separate wingtip guns, one at each S-foil tip: four 20 mm-equivalent
+  entries, 1,000 rounds a minute and 200 rounds each (800 in all), each firing a red laser bolt
+  every shot instead of a tracer, with the game's one laser sound, internal spec `xwing-laser`,
+  the 29th gun type (a synthesized 2,400 to 500 Hz falling chirp; no recording is copied). No
+  bombs. **Its own cockpit panel:** the dark, round-dial Starling panel, with a round radar,
+  analogue-style speed and altitude dials, a round attitude indicator, the L-7 charge cells and an
+  `XF-77 STARLING` plate; the F-22A keeps its jet panel. Its model is new original block art at
+  1.3 ft per u (29.7 u span, 33.8 u long, 6.1 u high), and it has its own engine, crash, hit and
+  gun-balance rows. It appears as the **XF-77 Starling** in every menu.
 - **Runway Usage can change in a flown save** (#481, design/bots_and_rules.md, Changing Runway Usage
   later). Runway Usage, Return Window and Runway Cooldown stay changeable between battles once a save's
   rules are fixed: a slot's on the plane screen's RULES, a co-op save's in the lobby by the host. Every

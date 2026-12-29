@@ -192,7 +192,7 @@ bool wrecked(const Body& b) noexcept {
 
 void CockpitDamage::update(const Body& b, const DamageParams& d, const CockpitParams& p,
                            PanelKind panel) {
-    const bool jet = panel == PanelKind::Jet;
+    const bool jet = glass_panel(panel);
     share_ = damage_share(b, d);
     const float step = std::max(0.01f, p.mark_step);
     const auto want = static_cast<std::size_t>(share_ / step + 0.001f);
@@ -306,7 +306,7 @@ void CockpitDamage::apply(PanelState& s, const CockpitParams& p, CockpitMode mod
         if (m.on_gauge) {
             s.crack[static_cast<std::size_t>(m.gauge)] = static_cast<std::uint8_t>(m.variant + 1);
         } else {
-            const bool jet = s.panel == PanelKind::Jet;
+            const bool jet = glass_panel(s.panel);
             const Spot at = m.tear ? (jet ? kJetTearSpots[m.spot % kJetTearSpots.size()]
                                           : kTearSpots[m.spot % kTearSpots.size()])
                                    : (jet ? kJetHoleSpots[m.spot % kJetHoleSpots.size()]
@@ -357,7 +357,7 @@ void CockpitDamage::apply(PanelState& s, const CockpitParams& p, CockpitMode mod
         // second. The pre-war panel's gauges, compass and clock are physical dials and never go
         // black (owner, 2026-12-02): they jitter, and can stick. The ammunition counter's drums
         // stick on a digit instead (freeze_drums).
-        const bool can_cut = g == Gauge::Bombs || s.panel == PanelKind::Jet;
+        const bool can_cut = g == Gauge::Bombs || glass_panel(s.panel);
         const std::uint32_t one_in = level >= 3 ? 5u : 8u;
         if (can_cut && (level >= 2 || digits(g)) && roll(g, s.tick / kCutSpell, 3) % one_in == 0) {
             fault.blank = true;

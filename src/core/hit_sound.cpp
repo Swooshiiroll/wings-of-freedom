@@ -81,6 +81,7 @@ constexpr std::array<Construction, kPlaneTypes> kConstructions{{
     all_of(PlaneId::A6M5, Metal),
     all_of(PlaneId::Ki84, Metal),
     all_of(PlaneId::N1K2, Metal),
+    all_of(PlaneId::XWing, Metal), // its alloy hull and S-foils
 }};
 
 } // namespace

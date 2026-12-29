@@ -51,6 +51,13 @@ enum class UnitSystem : std::uint8_t { Imperial, Metric };
     return n == Nation::UK ? ".303" : ".30";
 }
 
+// A fixed gun's name on the cockpit and in the hangar: the XF-77 Starling's laser has its own
+// (L-7), every other gun its calibre's.
+[[nodiscard]] inline const char* gun_display_label(GunType type, Calibre c, Nation n,
+                                                   UnitSystem s) noexcept {
+    return type == GunType::XWingLaser ? "L-7" : gun_label(c, n, s);
+}
+
 // What the setting means for a player of `n`.
 [[nodiscard]] constexpr UnitSystem units_of(Units setting, Nation n) noexcept {
     return setting == Units::Imperial ? UnitSystem::Imperial

@@ -306,6 +306,7 @@ TEST_CASE("The SOS escort flies two steps above yours, the line's last past its 
     CHECK(escort_type(PlaneId::Hurricane1) == PlaneId::Beaufighter1);
     CHECK(escort_type(PlaneId::Hurricane2c) == PlaneId::Typhoon1b);
     CHECK(escort_type(PlaneId::F22A) == PlaneId::P51D); // outside the line: the last
+    CHECK(escort_type(PlaneId::XWing) == PlaneId::P51D);
     CHECK(escort_type(PlaneId::A2N3) == PlaneId::A5M4);
     CHECK(escort_type(PlaneId::Ki84) == PlaneId::N1K2);
 }
@@ -397,6 +398,7 @@ TEST_CASE("Names lose their maker, two-word makers too: the Heyford isn't 'Page 
     CHECK(std::string(model_name(PlaneId::Bf109F4)) == "Bf 109F-4");
     CHECK(std::string(model_name(PlaneId::Fw190A3)) == "Fw 190A-3"); // Focke-Wulf is one word
     CHECK(std::string(model_name(PlaneId::F22A)) == "F-22A Raptor");
+    CHECK(std::string(model_name(PlaneId::XWing)) == "XF-77 Starling");
     CHECK(std::string(model_name(PlaneId::Bf110C)) == "Bf 110C");
     CHECK(std::string(model_name(PlaneId::Ju87D)) == "Ju 87D");
 }

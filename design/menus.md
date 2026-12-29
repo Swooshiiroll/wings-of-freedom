@@ -51,12 +51,16 @@ highlighted plane's stats beside them. A plane's upgrades are on its **fitting s
   than one of 1931-39, 1940-42 and 1943-45 (none does yet). Up/Down move between the nation row,
   the page row and the list; Left/Right or a click flip pages. Empty pages are hidden.
 - **A code** (owner, 2026-11-30): typing **RAPTOR** here, in either case and with no time limit,
-  unlocks the secret plane (`aircraft_tree.md`). A wrong letter or any other key starts over. The
-  letters keep their usual jobs while you type (A moves left).
+  unlocks the F-22A Raptor's row on the US tab (`aircraft_tree.md`); typing **STARFIGHTER**
+  unlocks the XF-77 Starling's row beside it (owner, 2026-12-28). Each code is its
+  own, so RAPTOR doesn't unlock the XF-77 Starling, nor the other way. A wrong letter or any other
+  key starts over. The letters keep their usual jobs while you
+  type (A moves left, S moves down, W moves up). On a pad, with Select held, the sequences are in
+  `controller.md`.
 - **Below it:** Up/Down move through the list (planes, then buttons). Enter on a plane you own, or
   buying one, makes it the one you fly and opens its fitting screen (owner, 2026-12-06); back from
   it, the cursor is on Fly. Right on a plane you own does the same as Enter (owner, 2026-12-09,
-  #298; in training, on any plane); on a plane to buy, or the secret plane, it does nothing.
+  #298; in training, on any plane); on a plane to buy, or either secret plane, it does nothing.
 - **The fitting screen:** the plane's parts down the left, ending in **Back**; the highlighted
   part's fits on the right. Up/Down move within a column, Left/Right between the parts and the
   fits, Enter buys and fits, or fits an owned one (`hangar_parts.md`, #414). Esc, or Back,

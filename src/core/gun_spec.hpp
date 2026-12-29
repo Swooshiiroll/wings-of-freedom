@@ -47,15 +47,18 @@ namespace wof {
 //                              rotary. No mix has the mechanism since decided 45
 //                              (core/gun_model.hpp, kGunMixLevels), so this, `event`, `weight`
 //                              and `ring` change nothing you hear until one does again, but that
-//                              `rotary` has a shorter table (gun_table_ms)
+//                              `rotary` has a shorter table (gun_table_ms). Not needed with
+//                              `laser`
 //   event -0.06 3200 -2 2      optional: a mechanism event, in place of the action's: its phase (a
 //                              share of the cycle, -0.5 to 1; 0 is the shot), the pitch its metal
 //                              transient is band-passed at (Hz, 100-12000), its level (dB, -40 to
 //                              12) and length (ms, 0.2-20). Up to kMaxGunEvents
 //   weight 10                  the gun's weight, kg (1-2000): its receiver ring's pitch, 2,400 Hz x
-//                              (10 kg / weight)^(1/3), and its action's events' pitch with it
+//                              (10 kg / weight)^(1/3), and its action's events' pitch with it. Not
+//                              needed with `laser`
 //   impulse 10                 the recoil's impulse a shot, N s (1-10000): the cockpit thump's
-//                              level over the .303's (10 N s) and its knock's pitch
+//                              level over the .303's (10 N s) and its knock's pitch. Not needed
+//                              with `laser`
 //   ring 2400 6                optional: the receiver ring's pitch (Hz, 200-8000) and decay (ms,
 //                              2-200: the time it falls to 1/e), in place of the weight's and
 //                              kDefaultRingMs
@@ -64,6 +67,13 @@ namespace wof {
 //                              0.01)
 //   spin 0                     optional: a rotary gun's spin-up, s (0-5; 0: none). Read, and
 //                              played from build plan B (the M61A2)
+//   laser 2400 500 0.11        optional: a laser cannon instead of a firearm: a bright falling
+//                              chirp from this pitch to that one (Hz, 200-8000 and 100-8000), over
+//                              this long (s, 0.02-0.5). Its table is a synthesized bolt, not a
+//                              muzzle report (the XF-77 Starling's L-7s). Then `action`, `weight` and
+//                              `impulse` are left out: its `calibre` still sets its damage and hit
+//                              sound, and its `energy` its level (the L-7's 55.1 kJ is the 20 mm's
+//                              figure, a stand-in so it sits among the 20 mm cannons)
 // clang-format on
 
 inline constexpr int kGunFormat = 1;
@@ -97,9 +107,9 @@ inline constexpr int kGunActions = 8;
 // The word each calibre is written with ("rifle", "heavy", "cannon20", ..., "cannon57").
 [[nodiscard]] const char* calibre_word(Calibre c) noexcept;
 
-// How long a gun's shot tables are from the shot (design/sound_guns.md, The shot tables: 60 ms
+// How long a firearm's shot tables are from the shot (design/sound_guns.md, The shot tables: 60 ms
 // for rifle calibre and the M61A2, 80 ms heavy, 150 ms 20-23 mm, 200 ms 30 mm, 300 ms 37-40 mm,
-// 450 ms 57 mm), in ms.
+// 450 ms 57 mm), in ms. A laser's table is its chirp and a tail instead: gun_laser_table_ms.
 [[nodiscard]] int gun_table_ms(Calibre calibre, GunAction action) noexcept;
 
 // A mechanism event: where in the cycle (Q16 of it, -0.5 to 1; 0 the shot), its transient's
@@ -133,9 +143,18 @@ struct GunSoundSpec {
     int variants = kDefaultGunVariants;
     std::int32_t jitter = kDefaultGunJitter; // Q16 of the cycle
     std::int32_t spin_ms = 0;
+    // A laser: a falling chirp instead of a firearm's report (`laser`).
+    bool laser = false;
+    std::int32_t laser_from_mhz = 0;
+    std::int32_t laser_to_mhz = 0;
+    std::int32_t laser_over_ms = 0;
 
     friend bool operator==(const GunSoundSpec&, const GunSoundSpec&) = default;
 };
+
+// How long a laser's table is: its `laser` line's chirp (x 1.5) and 20 ms for the thrum to die,
+// in ms (50-770 ms). With no `laser`, 0.
+[[nodiscard]] int gun_laser_table_ms(const GunSoundSpec& spec) noexcept;
 
 struct GunSpecParse {
     GunSoundSpec spec;

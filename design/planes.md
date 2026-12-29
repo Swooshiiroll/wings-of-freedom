@@ -1,8 +1,11 @@
 # Real planes, nations and eras
 
-Every plane in the game is a real aircraft, with its real stats kept in their real proportions.
-Written from the owner's answers of 2026-11-26 (five question rounds). It replaces the single
-invented fighter in `flight.md` with a roster.
+Every plane in the game but the XF-77 Starling easter egg is a real aircraft, with its real stats
+kept in their real proportions. The XF-77 Starling (`planes/xwing.md`, internal id `xwing`) is the
+game's one fictional exception, with published figures for the T-65B it is inspired by where they
+exist and game estimates otherwise. Written from the
+owner's answers of 2026-11-26 (five question rounds). It replaces the single invented fighter in
+`flight.md` with a roster.
 
 Numbers marked **(est.)** are estimates where sources give nothing or conflict; the owner checks
 them. Every game value is a **(start)** value in `tuning.txt`.
@@ -57,9 +60,9 @@ The campaign moves through them, each unlocking the next.
     against the East (USSR, and China later).
 - **Maps by theatre:** the European farmland now, and a Pacific map later for Japan.
 - **Each nation's planes have their own colour schemes,** so friend and foe read apart, and every
-  fighter wears its **real national insignia** at real size and place, of its year, with its real
-  spinner (owner, 2026-12-09, #294; `insignia.md` has each plane's set). The bombers and the F-22
-  have none.
+  real fighter wears its **real national insignia** at real size and place, of its year, with its
+  real spinner (owner, 2026-12-09, #294; `insignia.md` has each plane's set). The bombers, the F-22
+  and the XF-77 Starling have none.
 
 ## v0.1: the US against Germany, pre-war
 
@@ -1076,10 +1079,10 @@ confirmation is pending. They are Japan's row in `flak.cpp`.
 - **The game's ceiling is 65,000 ft** (1300 u at 50 ft per u, `flight.ceiling_u`; owner,
   2026-12-05, #259: "Raise it to 65,000, the flight ceiling of the F-22. High enough for all jets
   later on"). It was 30,000 ft for every plane (owner, 2026-11-26), with only the secret F-22
-  above it.
+  above it (the XF-77 Starling now reaches it too).
 - **Each plane's climb fades toward its own real service ceiling and stops there** (owner,
   2026-12-05). A 1931 Fury I tops out about 28,000 ft and a Spitfire IX about 43,000 ft, while the
-  F-22 still reaches 65,000 ft. Enemy planes follow the same rule.
+  F-22 and the XF-77 Starling still reach 65,000 ft. Enemy planes follow the same rule.
   - Each plane's ceiling is its researched **service ceiling** (`PlaneType::ceiling_ft`, in the
     table below), never above the game's 65,000 ft.
   - **The fade:** the height a climb gains falls off in a straight line, from full at **80%
@@ -1195,6 +1198,7 @@ figures are the doc's too; in the other rows they are this file's list (Sources,
 | Handley Page Heyford IA (`heyford`) | **21,000** | none: its five sources agree | `planes/heyford.md` [1][2][3][4][5] |
 | Bristol Blenheim I (`blenheim1`) | **27,280** | 32,000 ft [3] (its text); 7,500 m (24,600 ft) [3] (its table) | `planes/blenheim1.md` [4] |
 | Lockheed Martin F-22A Raptor (`f22`) | **65,000** | | the owner's (2026-12-05, #259) |
+| XF-77 Starling (`xwing`) | **65,000** | the game's ceiling; no real service ceiling (the T-65B it is inspired by has none either) | `planes/xwing.md` |
 
 Every bomber's ceiling is above the height it raids at (`raid_top_ft`). The B-6A and the Do 23G
 raid up to 12,000 ft, though, above where their climb starts to fade (80% of their ceilings: 11,280
@@ -1382,7 +1386,9 @@ open list for the other nations and the later eras.
 132. [Lone Sentry: Intelligence Bulletin, September 1943, Type 98 AA/AT gun](https://www.lonesentry.com/articles/jp_type98/)
 133. [Wikipedia: Type 88 75 mm AA gun](https://en.wikipedia.org/wiki/Type_88_75_mm_AA_gun)
 
-## The secret plane: F-22A Raptor
+## The secret planes
+
+### F-22A Raptor
 
 (owner, 2026-11-30; `aircraft_tree.md`) Figures marked (est.) are game estimates, for the owner to
 check; the real ones are classified, vary by source, or don't apply at this scale.
@@ -1413,3 +1419,42 @@ check; the real ones are classified, vary by source, or don't apply at this scal
   Hit zones and the damage diagram follow the shape.
 - **In the game's style** (owner, 2026-11-30): flat colours like the other planes: three greys
   with a dark belly, a gold canopy and a red glow in the nozzles.
+
+### The easter egg: XF-77 Starling
+
+The second secret plane (`planes/xwing.md`, `aircraft_tree.md`): the game's own **XF-77 Starling**
+(internal id `xwing`), a fictional 1977 US starfighter and the game's one exception to the
+real-aircraft rule. Its shape and figures are inspired by the Incom T-65B X-wing from *Star Wars*;
+its name, L-7 cannons and cockpit panel are the game's own. It is US-only, a FREE row on the US
+tab beside the Raptor's; type **STARFIGHTER** on the plane screen to unlock it. A developer can
+open it with `--xwing` and fly it with `--plane xwing`. Its
+figures are published T-65B figures or game estimates, with the sources in `planes/xwing.md`.
+
+| | XF-77 Starling |
+|---|---|
+| Year | 1977 |
+| Top speed | 652 mph (1,050 km/h) |
+| Climb | 40,000 ft/min (est.) |
+| Stall | 85 mph (est.) |
+| Full circle | 8 s (est.) |
+| Endurance | 4 h (est.) |
+| Ceiling | 65,000 ft (the game's ceiling) |
+| Engines | four engines, as two wing-pair nodes (one a side), inspired by the T-65B's four Incom 4L4s |
+| Guns | four **L-7 laser cannons**, one at each S-foil tip: 20 mm-equivalent laser bolts, 1,000 rounds a minute and 200 rounds a cannon (800 in all) |
+| Bombs | none (its two proton torpedo launchers aren't modelled) |
+| Hit points | engine 60, each wing 60, fuselage 100, tail 50 (deflector shields) |
+| Size | 1.25 |
+
+- **A jet in the game's rules:** constant thrust, no propeller, the 65,000 ft ceiling, and its own
+  dark round-dial **Starling panel** (`starling_panel.md`) with a round radar. Losing one
+  wing-pair engine node loses that pair and half the thrust.
+- **The model,** at 1.3 ft per u: 29.7 u across (11.76 m), 33.8 u long (13.4 m), 6.1 u high
+  (2.4 m). Off-white and light grey with red stripes, a dark canopy at mid-body with the
+  blue-and-white astromech dome behind it, four S-foils open in an X, four engine pods with a red glow
+  and four wingtip cannons; no national insignia or spinner. Original block art, on two sprite
+  cells (`model_cells` 2), as the F-22A's.
+- **No fits or upgrades**, and **no points** are earned or banked in it (kills still count); it is
+  session-only and never flies as an enemy. Its cannons use the game's 20 mm calibre for their
+  damage and hit sound, fire red laser bolts (9 u, three pixels wide, a pale core), and sound as
+  the game's one laser, `xwing-laser` (the internal spec id; its in-game name is the L-7:
+  `planes/xwing.md`, `sound_guns.md`).

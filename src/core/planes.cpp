@@ -289,7 +289,7 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      2.0f,
      12000.0f,
      13800.0f}, // its service ceiling, ft (owner, 2026-12-07, #259)
-    // Lockheed Martin F-22A Raptor, US, 2005: the secret plane. One M61A2 20 mm cannon, twin
+    // Lockheed Martin F-22A Raptor, US, 2005: the first secret plane. One M61A2 20 mm cannon, twin
     // engines side by side in the fuselage, twice a fighter's HP (owner, 2026-11-30).
     {"f22",
      "Lockheed Martin F-22A Raptor",
@@ -1769,6 +1769,47 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      0.0f,
      35300.0f},
     // --- end of Japan's ---
+    // XF-77 Starling, US easter egg, 1977 (internal id xwing): the game's fictional starfighter,
+    // named for its own setting; its shape and figures are inspired by the Incom T-65B X-wing
+    // (design/planes/xwing.md). Four L-7 laser cannons, one at each S-foil tip (two upper, two
+    // lower), firing red laser bolts with the xwing-laser sound; four wing-pair engines (one
+    // engine node a side, so a lost wing takes its pair), more hit points than a fighter's, no
+    // bombs.
+    {"xwing",
+     "XF-77 Starling",
+     Nation::US,
+     Role::Fighter,
+     1977,
+     652.0f,   // 1,050 km/h, the maximum atmospheric speed
+     40000.0f, // est.: the 3,700 G peak acceleration, kept inside the game's ceiling
+     85.0f,    // est.
+     8.0f,     // est.
+     4.0f,     // est.: enough for a long sortie
+     60.0f,
+     2,
+     {{{Calibre::Cannon20, 1000.0f, 200, -14.4f, Mount::Fixed, 1, true, GunType::XWingLaser, false,
+        2.70f},
+       {Calibre::Cannon20, 1000.0f, 200, 14.4f, Mount::Fixed, 1, true, GunType::XWingLaser, false,
+        2.70f},
+       {Calibre::Cannon20, 1000.0f, 200, -14.4f, Mount::Fixed, 1, true, GunType::XWingLaser, false,
+        -2.70f},
+       {Calibre::Cannon20, 1000.0f, 200, 14.4f, Mount::Fixed, 1, true, GunType::XWingLaser, false,
+        -2.70f}}},
+     4,
+     0.0f,
+     0,
+     60.0f,
+     60.0f,
+     100.0f,
+     50.0f,
+     ModelId::XWing,
+     0.0f,
+     1.25f, // by area against the P-36A: sqrt((29.7 x 33.8) / (29 x 22)) = 1.25
+     0.0f,
+     65000.0f,
+     true,
+     true,
+     PanelKind::Starling},
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.
@@ -1906,6 +1947,8 @@ const char* gun_type_id(GunType t) noexcept {
         return "molins-57";
     case GunType::M61a2:
         return "m61a2";
+    case GunType::XWingLaser:
+        return "xwing-laser";
     case GunType::Type89:
         return "type89";
     case GunType::Ho103:
@@ -1931,6 +1974,10 @@ const PlaneType& plane_type(int index) noexcept {
 }
 
 std::string_view model_name(PlaneId id) noexcept {
+    // The XF-77 Starling has no maker to leave off: its whole name is its designation and name.
+    if (id == PlaneId::XWing) {
+        return "XF-77 Starling";
+    }
     std::string_view name = plane_type(id).name;
     // Nicknames the short name leaves off (#246): "P-40E", not "P-40E Warhawk".
     for (const std::string_view nickname :

@@ -54,6 +54,8 @@
 //     --points N      developer tool: the hangar with N points; nothing is saved
 //     --unlock-all    developer tool: the hangar with every plane, fit and paint look; nothing
 //                     is saved
+//     --raptor        developer tool: the F-22A secret plane already unlocked (nothing is saved)
+//     --xwing         developer tool: the XF-77 Starling already unlocked (nothing is saved)
 //     --look L        your plane's paint in a shot or sheet: plain, ace or tour (#290)
 //     --units U       arrows and banners in nation, imperial or metric units (else settings.txt)
 //     --zoom Z        the play area: close, medium or far (else settings.txt); a screenshot is
@@ -128,7 +130,7 @@
 //                     preview) and NAME.png (waveform and spectrum), with numbers.txt (length,
 //                     peak, RMS, pitch for each) and exit; needs no window and plays nothing. It
 //                     also renders the engine model's specs (model-*.wav) and the gun model's
-//                     28 guns and every fighter's fit at every GUNS step, ARCADE and SIMULATION,
+//                     29 guns and every fighter's fit at every GUNS step, ARCADE and SIMULATION,
 //                     and guns, fits and bombers' gunners flown past you (gun-*.wav, #408), and
 //                     each calibre's hits on each surface and in flight (hit-*.wav, hits-*.wav),
 //                     and the bombs, crashes and flak (blast-*, rush-*, bomb*-*, crash*-*,
@@ -402,7 +404,8 @@ struct Options {
     bool fitting_armour = false;
     bool fitting_armour_fits = false;
     bool has_fits = false;   // --fits LIST
-    bool raptor = false;     // --raptor: the secret plane already unlocked
+    bool raptor = false;     // --raptor: the F-22A secret plane already unlocked
+    bool xwing = false;      // --xwing: the XF-77 Starling easter egg already unlocked
     std::string fits;        // --fits LIST, read once the plane is known
     int points = -1;         // --points N: the hangar's points
     bool unlock_all = false; // --unlock-all
@@ -466,7 +469,7 @@ bool parse_number(const char* text, float& out) {
 }
 
 // Every plane's command-line id (find_plane's), fighters and bombers in the roster's order; the
-// secret plane's works too but isn't listed, as with --plane.
+// secret planes' work too but aren't listed, as with --plane.
 std::string plane_ids() {
     std::string out;
     for (int i = 0; i < kPlaneTypes; ++i) {
@@ -830,6 +833,8 @@ int parse_options(int argc, char** argv, Options& out) {
             out.unlock_all = true;
         } else if (std::strcmp(argv[i], "--raptor") == 0) {
             out.raptor = true;
+        } else if (std::strcmp(argv[i], "--xwing") == 0) {
+            out.xwing = true;
         } else if (std::strcmp(argv[i], "--no-targets") == 0) {
             out.targets = false;
         } else if (std::strcmp(argv[i], "--targets") == 0) {
@@ -990,7 +995,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--fire] [--bomb] "
                          "[--wrecks AGE] [--wreck-plane ID] "
                          "[--nation us|de|uk|jp] [--plane ID] [--fits LIST] [--points N] "
-                         "[--unlock-all] "
+                         "[--unlock-all] [--raptor] [--xwing] "
                          "[--units nation|imperial|metric] [--zoom close|medium|far] "
                          "[--auto-target off|slight|hard] "
                          "[--sprite-sheet FILE.png] "
@@ -1394,7 +1399,7 @@ int save_sound_sheet(const char* dir) {
     if (game::save_recipe_pops(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
-    // The gun model's renders (#408): the 28 guns, every fighter's fits, and others' flown past.
+    // The gun model's renders (#408): the 29 guns, every fighter's fits, and others' flown past.
     if (game::save_gun_models(base != nullptr ? base : "", folder, numbers) != 0) {
         result = 1;
     }
@@ -2374,7 +2379,8 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
                           tuning.look.bomb_min_px);
     }
     // Tracers: a short streak behind each one, along its flight, between ticks (round_between).
-    SDL_SetRenderDrawColor(r, 255, 238, 150, 255);
+    // The XF-77 Starling's laser bolts are a little longer (9 u against 7 u), bright red-orange
+    // with a pale core and a small tip, so they read as bolts rather than yellow tracers.
     for (const Round& fired : world.rounds) {
         if (!fired.tracer) {
             continue;
@@ -2382,7 +2388,8 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         const Round round = round_between(fired, alpha);
         const float len =
             std::sqrt(round.vx * round.vx + round.vy * round.vy + round.vz * round.vz);
-        const float back = len > 0.0f ? 7.0f / len : 0.0f;
+        const bool laser = laser_round(world, fired);
+        const float back = len > 0.0f ? (laser ? 9.0f : 7.0f) / len : 0.0f;
         // From the gun the sprite shows (#304): in closer across the ground, and above or below
         // the centre line, as the plane banked, the height at the plane's own drawn size.
         const float x = round.x + round.drawn_dx_u;
@@ -2393,7 +2400,26 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         const float lift = tracer_lift_px(round) * xf.scale_at(round.z);
         a.y -= lift;
         b.y -= lift;
-        SDL_RenderLine(r, std::round(a.x), std::round(a.y), std::round(b.x), std::round(b.y));
+        if (laser) {
+            // A red-orange glow either side of the bolt and a pale core, with a small tip.
+            const float dx = b.x - a.x;
+            const float dy = b.y - a.y;
+            const float n = std::hypot(dx, dy);
+            const float nx = n > 0.0f ? -dy / n : 0.0f;
+            const float ny = n > 0.0f ? dx / n : 0.0f;
+            SDL_SetRenderDrawColor(r, 255, 64, 28, 255);
+            for (const float off : {-1.0f, 0.0f, 1.0f}) {
+                SDL_RenderLine(r, std::round(a.x + nx * off), std::round(a.y + ny * off),
+                               std::round(b.x + nx * off), std::round(b.y + ny * off));
+            }
+            SDL_SetRenderDrawColor(r, 255, 228, 150, 255);
+            SDL_RenderLine(r, std::round(a.x), std::round(a.y), std::round(b.x), std::round(b.y));
+            const SDL_FRect tip{std::round(a.x) - 1.0f, std::round(a.y) - 1.0f, 2.0f, 2.0f};
+            SDL_RenderFillRect(r, &tip);
+        } else {
+            SDL_SetRenderDrawColor(r, 255, 238, 150, 255);
+            SDL_RenderLine(r, std::round(a.x), std::round(a.y), std::round(b.x), std::round(b.y));
+        }
     }
     if (marker && plane.outcome == Outcome::Flying) {
         const GroundSpot spot = bomb_impact(plane, tuning.rules.weapon, tuning.rules.flight);
@@ -2622,14 +2648,19 @@ PanelState panel_state(const World& w, std::size_t you, const Body& before, cons
     for (int c = 0; c < kCalibres && s.ammo_count < static_cast<int>(s.ammo.size()); ++c) {
         const auto cal = static_cast<Calibre>(c);
         bool carried = false;
+        GunType carried_type = GunType::Browning303;
         for (int g = 0; g < pr.gun_count; ++g) {
             const GunSpec& gun = pr.guns[static_cast<std::size_t>(g)];
-            carried = carried || (gun.mount == Mount::Fixed && gun.calibre == cal);
+            if (gun.mount == Mount::Fixed && gun.calibre == cal) {
+                carried = true;
+                carried_type = gun.type;
+            }
         }
         if (carried) {
             // German panels name the rifle calibre in millimetres, British ones ".303".
             s.ammo[static_cast<std::size_t>(s.ammo_count++)] = {
-                gun_label(cal, nation, nation_units(nation)), rounds_left(now, pr, cal)};
+                gun_display_label(carried_type, cal, nation, nation_units(nation)),
+                rounds_left(now, pr, cal)};
         }
     }
     s.bombs = now.loadout.bombs;
@@ -3371,21 +3402,34 @@ int main(int argc, char** argv) {
         enum class FitFrom : std::uint8_t { Hangar, Base, Training };
         std::optional<Fitting> fitting;
         FitFrom fit_from = FitFrom::Hangar;
-        // The secret plane: unlocked by typing the code on the plane screen, until the game
-        // closes. Nothing about it is saved (design/aircraft_tree.md).
-        bool raptor_unlocked = opts.raptor;
-        bool raptor_chosen = false; // the campaign flies it
-        CodeEntry secret_code;
-        // The plane screen shows it once unlocked, on the US tab.
-        const auto show_secret = [&]() {
-            const bool chosen = training_hangar
-                                    ? settings.range.plane == static_cast<int>(PlaneId::F22A)
-                                    : raptor_chosen;
-            hangar_secret(hangar, raptor_unlocked && nation == Nation::US, chosen);
+        // The secret planes: unlocked by typing their codes on the plane screen, until the game
+        // closes. Nothing about them is saved (design/aircraft_tree.md).
+        // A shot with --plane on a secret plane shows that plane in the hangar, unlocked and
+        // chosen, as --raptor/--xwing do for the rows (dev options never save).
+        const auto shot_plane = [&](PlaneId id) {
+            return shot_mode && opts.has_plane && opts.plane == id;
         };
-        show_secret();
+        bool raptor_unlocked = opts.raptor || shot_plane(PlaneId::F22A);
+        bool xwing_unlocked = opts.xwing || shot_plane(PlaneId::XWing);
+        bool raptor_chosen = shot_plane(PlaneId::F22A); // the campaign flies the F-22A
+        bool xwing_chosen = shot_plane(PlaneId::XWing); // the campaign flies the XF-77 Starling
+        CodeEntry secret_code;
+        CodeEntry xwing_code;
+        // The plane screen shows each once unlocked, on the US tab.
+        const auto show_secret = [&]() {
+            const bool us = nation == Nation::US;
+            const auto chosen = [&](PlaneId id, bool campaign_chosen) {
+                return training_hangar ? settings.range.plane == static_cast<int>(id)
+                                       : campaign_chosen;
+            };
+            hangar_secret(hangar, PlaneId::F22A, raptor_unlocked && us,
+                          chosen(PlaneId::F22A, raptor_chosen));
+            hangar_secret(hangar, PlaneId::XWing, xwing_unlocked && us,
+                          chosen(PlaneId::XWing, xwing_chosen));
+        };
         hangar.multiplayer = opts.mp_hangar; // --menu mp-hangar: DONE and PAINT, no Quit
         hangar.vault = opts.mp_hangar_vault;
+        show_secret();
         // How long the Hangar's INSUFFICIENT FUNDS has left (the host refused a purchase; owner).
         constexpr float kRefusedShowS = 3.0f;
         float refused_s = opts.mp_hangar_refused ? 1e6f : 0.0f;
@@ -5214,6 +5258,7 @@ int main(int argc, char** argv) {
         std::optional<SDL_JoystickID> offered; // USE THIS PAD? is up, for this one
         std::size_t pad_row_shown = 0;         // the Controller page's Pad row, last synced
         PadCode pad_code;
+        PadCode xwing_pad(kPadCodeXwing);
         struct HeldKey {
             SDL_Scancode key = SDL_SCANCODE_UNKNOWN;
             RepeatTimer timer;
@@ -5439,7 +5484,7 @@ int main(int argc, char** argv) {
             fit_from = from;
             if (fit_free()) {
                 const PlaneId plane = range_plane(settings.range, nation);
-                if (!plane_type(plane).secret) { // the F-22 takes none
+                if (!plane_type(plane).secret) { // the secret planes take none
                     fitting =
                         open_fitting(plane, hangar.step,
                                      settings.range.fits[static_cast<std::size_t>(plane)], true);
@@ -5685,8 +5730,11 @@ int main(int argc, char** argv) {
             const auto step_index = static_cast<std::size_t>(n.flying);
             player_type = fighter_line(nation)[step_index];
             player_fits = n.planes[step_index].fitted;
-            if (raptor_unlocked && raptor_chosen && nation == Nation::US) {
+            if (nation == Nation::US && raptor_unlocked && raptor_chosen) {
                 player_type = PlaneId::F22A;
+                player_fits = Outfit{};
+            } else if (nation == Nation::US && xwing_unlocked && xwing_chosen) {
+                player_type = PlaneId::XWing;
                 player_fits = Outfit{};
             }
             // The refund notice was said on the way in (#267).
@@ -5793,8 +5841,13 @@ int main(int argc, char** argv) {
                              : hangar_select_training(hangar, settings.range, training_own()))
                     : (right ? hangar_right(hangar, my_progress(), tuning.rules.price)
                              : hangar_select(hangar, my_progress(), tuning.rules.price));
-            if (!training_hangar && hangar.secret) {
-                raptor_chosen = hangar.secret_flying;
+            if (!training_hangar) {
+                for (int i = 0; i < kSecretPlaneCount; ++i) {
+                    if (hangar.secret_shown[static_cast<std::size_t>(i)]) {
+                        (i == 0 ? raptor_chosen : xwing_chosen) =
+                            hangar.secret_flying[static_cast<std::size_t>(i)];
+                    }
+                }
             }
             hangar_do(action);
         };
@@ -5802,8 +5855,10 @@ int main(int argc, char** argv) {
             if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                 const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
                 const int row = game::hangar_row_at(screen.fit.w, screen.fit.h, hangar, at.x, at.y);
-                // A row that isn't there: the hidden plane's.
-                const bool absent = row == kHangarSecret && !hangar.secret;
+                // A row that isn't there: a hidden secret plane's.
+                const bool absent =
+                    row >= kHangarSecret && row < kHangarSecret + kSecretPlaneCount &&
+                    !hangar.secret_shown[static_cast<std::size_t>(row - kHangarSecret)];
                 if (row >= 0 && !absent) {
                     hangar_point(hangar, row);
                     if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
@@ -5834,8 +5889,13 @@ int main(int argc, char** argv) {
                         raptor_unlocked = true;
                         show_secret();
                     }
+                    if (code_feed_xwing(xwing_code, letter) && !xwing_unlocked) {
+                        xwing_unlocked = true;
+                        show_secret();
+                    }
                 } else {
                     secret_code = CodeEntry{};
+                    xwing_code = CodeEntry{};
                 }
                 if (key == SDL_SCANCODE_F11) {
                     toggle_fullscreen();
@@ -6521,7 +6581,7 @@ int main(int argc, char** argv) {
                 break;
             case Action::RadarRange:
                 // Only the jet has a radar.
-                if (plane_type(world.bodies[you].type).panel == PanelKind::Jet) {
+                if (glass_panel(plane_type(world.bodies[you].type).panel)) {
                     radar_range = (radar_range + 1) % static_cast<int>(kRadarMiles.size());
                     banner = format(
                         "RADAR: %d MILES",
@@ -7090,11 +7150,15 @@ int main(int argc, char** argv) {
                     }
                 }
             }
-            // The secret code, with Select held on the plane screen: nothing else answers then.
+            // The secret codes, with Select held on the plane screen: nothing else answers then.
             const bool coding = !fitting && !at_front && in_hangar && !rules_page &&
                                 menu.page == MenuPage::Closed && pad_now.down(PadButton::Back);
             if (pad_code.feed(coding ? pad_now.buttons : 0u, pad_new) && !raptor_unlocked) {
                 raptor_unlocked = true;
+                show_secret();
+            }
+            if (xwing_pad.feed(coding ? pad_now.buttons : 0u, pad_new) && !xwing_unlocked) {
+                xwing_unlocked = true;
                 show_secret();
             }
             if (coding || offered || answered || binding) {
@@ -8361,7 +8425,7 @@ int main(int argc, char** argv) {
             gauges.clock_m = clock.minute;
             gauges.targeting = settings.targeting;
             gauges.auto_holding = auto_holding;
-            if (gauges.panel == PanelKind::Jet) {
+            if (glass_panel(gauges.panel)) {
                 gauges.radar = radar_picture(world, you, settings.targeting ? lock.body : -1,
                                              kRadarMiles[static_cast<std::size_t>(radar_range)],
                                              tuning.rules.scale);

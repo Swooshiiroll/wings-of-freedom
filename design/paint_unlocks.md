@@ -17,7 +17,7 @@ it are #310, `menus.md`). Every fighter flies **plain** by default (#289); its o
   spinner colours.
 - **Paint only:** a look never changes a plane's shape, hits or how it flies.
 - **Who wears them:** only your plane. Enemies and escorts always fly plain. The bombers and the
-  secret plane have no other looks.
+  secret planes have no other looks.
 - **Wrecks** keep the look's paint, still without insignia (owner, 2026-12-09).
 - **Code:** `core/look.hpp` (`Look`, `look_info`), `airframe_model` and `plane_model` by look
   (`core/fighter.hpp`), one file per line (`core/looks_us.inc`, `looks_de.inc`, `looks_uk.inc`,
@@ -81,7 +81,7 @@ chosen (the fitting screen has no Paint part).
 ## Training (#310)
 
 Training sits inside a save. It offers only the planes you own there, their bought fits and their
-unlocked looks. The secret F-22, once unlocked by its code, can still be practised there
+unlocked looks. The secret planes, once unlocked by their codes, can still be practised there
 (owner, 2026-12-10). What you choose in Training doesn't change the save, and it earns, loses and
 unlocks nothing.
 

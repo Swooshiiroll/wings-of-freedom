@@ -18,9 +18,9 @@ crosses of its air force in the plane's year, **at their real size and in their 
   Balkenkreuz in the disc; the wartime tails carry a Balkenkreuz where the swastika was. The tests
   check every German mark is its own mirror image (a swastika never is).
 - **Enemies and escorts** fly the plain looks, so they wear the insignia too.
-- **The bombers** (out of the game for now) **and the F-22** have none of these; of the bombers
-  only the Heyford and the Blenheim carry marks, the red, white and blue rings round their bodies
-  they were built with, and every bomber keeps its red spinners.
+- **The bombers** (out of the game for now) **and the secret planes** have none of these; of the
+  bombers only the Heyford and the Blenheim carry marks, the red, white and blue rings round their
+  bodies they were built with, and every bomber keeps its red spinners.
 - **Each plain look has its real spinner** (below), and the Gladiator its silver-grey struts,
   cabane and legs and its natural metal cowling.
 - **Foreign looks** (#290) wear their own air force's insignia: the AVG's Chinese sun, No.

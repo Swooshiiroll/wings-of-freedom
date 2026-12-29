@@ -16,6 +16,10 @@ is on main.
   and `wof-texture` draws how they look (owner, #177). The same layers must go into the owner's
   `pixel-dashboard.psd` before it is reconverted, or the converter's `layout.txt` drops them, so
   say so whenever one is added or resized.
+- **`dashboard-art/starling_panel.py` draws the XF-77 Starling's own panel** into
+  `assets/dashboard_starling/` (`design/starling_panel.md`): our own art, drawn in Python/Pillow
+  until or unless the owner paints a PSD for it; files of the same names in
+  `custom/dashboard_starling/` take their place beside the game.
 - **`damage-art/make.ps1` draws the cockpit damage art** into `assets/damage/` (flat colours, our
   own art). Don't run it over art the owner has repainted; their versions go in `custom/damage/`
   beside the game, which updates leave alone.

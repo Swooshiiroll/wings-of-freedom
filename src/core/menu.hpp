@@ -221,7 +221,7 @@ struct Menu {
     bool confirm_main = false; // Main menu pressed once in a campaign run: its points are lost
     Nation home = Nation::US;  // the hangar's nation: whose first fighter training starts with
     bool sos_landing = false;  // at base after an SOS: no shop
-    bool secret_plane = false; // at base in the secret F-22: it takes no upgrades, so no shop
+    bool secret_plane = false; // at base in a secret plane: it takes no upgrades, so no shop
     // A network game (#338): 0 none, 1 a player's, 2 the host's. Its pause page has no Restart,
     // and the host's has Players.
     int network = 0;

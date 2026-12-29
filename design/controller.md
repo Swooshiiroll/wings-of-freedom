@@ -315,12 +315,18 @@ end menus.
 - **The mouse pointer** hides when the pad or keyboard is used, and comes back when the mouse
   moves. While you fly with a mouse button bound, it stays hidden (#445; `menus.md`, Controls).
 
-### The secret code
+### The secret codes
 
-RAPTOR on the keyboard stays as it is. On a pad (owner, 2026-12-09):
+The keyboard codes stay as they are (`menus.md`): RAPTOR for the F-22A and STARFIGHTER for the
+XF-77 Starling. On a pad (owner, 2026-12-09; the Starling's added with its easter egg):
 
-- **The sequence:** hold Select (Share) and press R2, A, L3, B, L1, L1, R1, Up, on the plane
-  screen.
+- **The F-22A's sequence:** hold Select (Share) and press R2, A, L3, B, L1, L1, R1, Up, on the
+  plane screen.
+- **The XF-77 Starling's:** hold Select and press Up, Up, Down, Down, Left, Right, Left, Right (the
+  Konami sequence).
+- Both are `kPadCodeRaptor` and `kPadCodeXwing` in `core/menu_nav.hpp`, and both are fed only
+  while Select is held. Each unlocks its own plane: RAPTOR does not unlock the XF-77 Starling, nor
+  the other way.
 - **While Select is held,** those buttons do nothing else, so nothing is bought and you don't
   leave the screen.
 - **A wrong press starts over;** letting go of Select does too.
@@ -470,7 +476,7 @@ Each phase is its own pull request and test build:
      - pad prompts in the pad's colours;
      - the Controller page (pad choice, options, bindings, each button's job);
      - the "use this pad?" offer;
-     - the secret code.
+     - the secret codes.
    **Alongside it, its own pull request:** the launcher's pad support (the next launcher release
    after 1.0.4).
 3. **The pad keyboard** for naming.
@@ -491,7 +497,7 @@ Each phase is its own pull request and test build:
   - **Guns and cannons:** which guns fire for one-kind and mixed planes.
   - **Settings:** the new settings and bindings, read and written back the same; binding a used
     button moves it.
-  - **Menus:** the repeat timing; the pad code with Select held (and reset).
+  - **Menus:** the repeat timing; the pad codes with Select held (and reset).
   - **Pads:** the pad family and its button pictures; which pad is yours (remembered, stand-in,
     the offer).
   - **The pad keyboard:** its grid editing.
